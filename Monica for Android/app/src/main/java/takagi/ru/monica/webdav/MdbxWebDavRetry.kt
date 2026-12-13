@@ -28,7 +28,7 @@ internal class MdbxWebDavRetry(
                 val classified = WebDavErrorClassifier.classify(error)
                 if (retries >= 2) throw error
                 if (classified.kind != WebDavErrorKind.RateLimited) {
-                    // Only metadata operations opt in. Directory creation starts with a fresh
+                    // Only metadata and atomic downloads opt in. Directory creation starts with a fresh
                     // PROPFIND, so a lost MKCOL reply never implies another MKCOL is needed.
                     val cause = classified.cause
                     if (!recheckAfterDisconnect || retriedDisconnect ||

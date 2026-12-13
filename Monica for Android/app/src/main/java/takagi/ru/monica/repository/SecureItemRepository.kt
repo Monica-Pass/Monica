@@ -118,6 +118,14 @@ class SecureItemRepository(
         return withOriginalKeePass(secureItemDao.getFavoriteItems()) { it.isFavorite }
     }
     
+    internal fun transferMatches(expected: SecureItem, saved: SecureItem): Boolean {
+        fun plain(value: String) = decryptSensitiveValue?.invoke(value) ?: value
+        return !saved.isDeleted && saved.itemType == expected.itemType && saved.title == expected.title &&
+            saved.isFavorite == expected.isFavorite && saved.isArchived == expected.isArchived &&
+            plain(saved.notes) == plain(expected.notes) &&
+            walletTransferContentMatches(expected.itemType, plain(expected.itemData), plain(saved.itemData))
+    }
+
     suspend fun getItemById(id: Long): SecureItem? {
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) return monicaKeePassStore.value?.getSecure(id, true)
         val item = secureItemDao.getItemById(id) ?: return null

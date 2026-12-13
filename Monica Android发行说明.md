@@ -4,6 +4,10 @@
 
 ## 中文
 
+- 跨库移动笔记、验证器和卡证时，先保存并核对目标，再将 Bitwarden 来源加入回收站队列。笔记列表复制会保留自定义字段和隐藏属性，写入完成后才计入成功。
+- Bitwarden 首次上传期间的编辑会保留。SSH 密钥、笔记、卡证和通行密钥等若丢失创建回执，会在同步时核对密文，无法唯一确认时保留本地记录并暂缓重发。
+- 修复部分旧版 Bitwarden 账号无法管理主密码和 KDF 的问题，统一输入校验。可单独识别的异常文件夹或 Send 不再阻止正常登录条目上传。
+- MDBX 通过 WebDAV 下载遇到短暂断线时可自动重试。后台同步会尊重服务器限流时间，并限制连续重试次数。
 - 自动填充设置按系统选择和应用内开关显示启用状态，移除按品牌或输入法推测的兼容性提示。HyperOS 用户可从「系统设置」分组验证身份后直达「HyperOS 兼容设置」。
 - 修复在横屏应用中点选自动填充账号时，验证页可能反复切换屏幕方向并重新要求指纹验证的问题。
 - 自动填充读取 KeePass 数据库期间若授权失效，会丢弃本次读取产生的解码缓存。
@@ -47,6 +51,10 @@
 
 ## English
 
+- Notes, authenticators, cards and IDs now verify the destination before queuing the Bitwarden source for trash. Note list copies retain custom fields and their hidden status and count as successful only after saving.
+- Bitwarden keeps edits made during the first upload. If a creation response goes missing for an SSH key, note, card, ID or passkey, sync checks the encrypted record and defers resending when it cannot identify a unique match.
+- Restored password and KDF management for affected legacy Bitwarden accounts and aligned input validation. An isolated malformed folder or Send no longer blocks new login uploads.
+- MDBX retries WebDAV downloads after brief disconnects. Background sync respects server backoff and limits consecutive retries.
 - Autofill settings show whether Monica is selected in Android and enabled in the app. Device brands and keyboards no longer trigger compatibility warnings. On HyperOS, a shortcut under System settings opens the existing compatibility page after verification.
 - Fixed an issue where selecting an autofill suggestion in a landscape app could rotate the screen repeatedly and prompt for fingerprint verification again.
 - Autofill now discards the decoded KeePass cache if authorization expires while reading the database.

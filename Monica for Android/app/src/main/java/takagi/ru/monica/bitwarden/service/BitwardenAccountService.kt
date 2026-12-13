@@ -24,7 +24,6 @@ import takagi.ru.monica.bitwarden.api.*
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
 import takagi.ru.monica.bitwarden.crypto.BitwardenV2Registration
 import takagi.ru.monica.utils.AppLocaleStringResolver
-import takagi.ru.monica.utils.PasswordStrengthAnalyzer
 
 internal data class BitwardenRegistrationTicket(
     val serverUrl: String,
@@ -121,9 +120,10 @@ internal class BitwardenAccountService(
         requireCurrent(environment)
         check(ticket.appGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value)
         require(password == confirmation) { strings.get(R.string.bitwarden_account_password_mismatch) }
-        require(password.length >= 12 && PasswordStrengthAnalyzer.calculateStrength(password) >= 61) {
+        require(BitwardenAccountRules.validPassword(password)) {
             strings.get(R.string.bitwarden_account_password_requirements)
         }
+        require(BitwardenAccountRules.validHint(hint))
         val request = BitwardenRegistrationKeys.request(ticket, password, hint)
         currentCoroutineContext().ensureActive()
         requireCurrent(environment)

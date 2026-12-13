@@ -11,6 +11,26 @@ import takagi.ru.monica.data.*
 import takagi.ru.monica.data.model.*
 
 class BankBranchSyncInstrumentedTest {
+    @Test fun noteListCopyCommitsTextAndHiddenFieldsBeforeReportingSuccess() = runBlocking<Unit> {
+        val f = TransferFixture()
+        try {
+            val target = f.bitwarden(unlocked = false)
+            val fields = listOf(SecureCustomField("visible", "text"),
+                SecureCustomField("protected", "synthetic", SecureCustomFieldType.HIDDEN))
+            val codec = takagi.ru.monica.notes.domain.NoteContentCodec
+            val (data, notes) = codec.encode("content", listOf("tag"), true, fields)
+            val source = SecureItem(itemType = ItemType.NOTE, title = f.prefix, itemData = data, notes = notes, isFavorite = true)
+            val model = takagi.ru.monica.viewmodel.NoteViewModel(f.secureItems,
+                strings = takagi.ru.monica.utils.AppLocaleStringResolver(f.context))
+            val id = requireNotNull(model.copyNoteToStorage(source, null, null, null, target.databaseId, null, null, null))
+            val saved = requireNotNull(f.db.secureItemDao().getItemById(id))
+            assertEquals(target.databaseId, saved.bitwardenVaultId)
+            assertTrue(saved.isFavorite)
+            assertEquals(codec.decodeFromItem(source), codec.decodeFromItem(saved))
+            assertEquals(fields, codec.decodeFromItem(saved).customFields)
+        } finally { f.close() }
+    }
+
     @Test fun encryptedBitwardenUploadAndFreshDownloadRetainBranchWithoutDuplicateCustomField() = runBlocking {
         val f = TransferFixture()
         try {

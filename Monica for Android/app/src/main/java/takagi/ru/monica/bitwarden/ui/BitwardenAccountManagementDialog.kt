@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.ui
 
+import takagi.ru.monica.bitwarden.service.BitwardenAccountRules
 import takagi.ru.monica.ui.navigation.MonicaPageContent
 import takagi.ru.monica.ui.navigation.MonicaPageDialogMotion
 
@@ -434,10 +435,8 @@ private fun managementShape(first: Boolean = false, last: Boolean = false) = Rou
             "bitwarden_management_hint_clear") { draft.hintChoice = HintChoice.CLEAR; draft.hint = "" }
     }
     if (draft.hintChoice == HintChoice.REPLACE) OutlinedTextField(draft.hint, { draft.hint = it }, enabled = !busy, saveTextState = false,
-        isError = info.signedAccount && draft.hint.length > 50,
-        supportingText = if (info.signedAccount) {
-            { Text(stringResource(R.string.transfer_items_progress, draft.hint.length, 50)) }
-        } else null,
+        isError = !BitwardenAccountRules.validHint(draft.hint),
+        supportingText = { Text(stringResource(R.string.transfer_items_progress, draft.hint.length, BitwardenAccountRules.HINT_LIMIT)) },
         label = { Text(stringResource(R.string.bitwarden_management_hint_value)) }, modifier = Modifier.fillMaxWidth().testTag("bitwarden_management_hint_value"))
 }
 
@@ -455,6 +454,8 @@ private fun managementShape(first: Boolean = false, last: Boolean = false) = Rou
             Text(stringResource(R.string.bitwarden_account_password_requirements))
             ManagementPasswordField(draft.newPassword, { draft.newPassword = it }, busy, R.string.bitwarden_management_new_password, "bitwarden_management_new_password")
             ManagementPasswordField(draft.confirmation, { draft.confirmation = it }, busy, R.string.bitwarden_management_confirm_password_value, "bitwarden_management_confirm_password_value")
+            if (draft.newPassword.isNotEmpty() && !BitwardenAccountRules.validPassword(draft.newPassword))
+                Text(stringResource(R.string.password_strength_weak), color = MaterialTheme.colorScheme.error)
             if (draft.confirmation.isNotEmpty() && draft.confirmation != draft.newPassword) Text(stringResource(R.string.bitwarden_management_password_mismatch), color = MaterialTheme.colorScheme.error)
             if (!info.hintPresent) Text(stringResource(R.string.bitwarden_management_hint_unavailable))
             ManagementHintChoices(info, draft, busy, preserve = true)
@@ -558,27 +559,22 @@ private class AccountManagementDraft {
     }
     fun selectedKdf(): BitwardenAccountMutationKdf? {
         val count = iterations.toIntOrNull() ?: return null
-        val limits = BitwardenAccountMutationKdfLimits()
-        return when (kdfType) {
-            0 -> if (count in 600_000..limits.maxPbkdf2Iterations) BitwardenAccountMutationKdf(0, count) else null
-            1 -> {
-                val mem = memory.toIntOrNull() ?: return null
-                val parallel = parallelism.toIntOrNull() ?: return null
-                if (count in 2..limits.maxArgonIterations && mem in 16..limits.maxArgonMemoryMiB && parallel in 1..limits.maxArgonParallelism)
-                    BitwardenAccountMutationKdf(1, count, mem, parallel) else null
-            }
-            else -> null
+        val choice = when (kdfType) {
+            0 -> BitwardenAccountMutationKdf(0, count)
+            1 -> BitwardenAccountMutationKdf(1, count, memory.toIntOrNull(), parallelism.toIntOrNull())
+            else -> return null
         }
+        return runCatching { BitwardenAccountRules.validateKdf(choice, newChoice = true); choice }.getOrNull()
     }
     private fun hintReady(info: BitwardenAccountManagementInfo) = when (hintChoice) {
         HintChoice.PRESERVE -> info.hintPresent
-        HintChoice.REPLACE -> hint.isNotEmpty() && hint.length <= (if (info.signedAccount) 50 else 4096) && '\u0000' !in hint
+        HintChoice.REPLACE -> hint.isNotEmpty() && BitwardenAccountRules.validHint(hint)
         HintChoice.CLEAR -> true
         else -> false
     }
     fun ready(info: BitwardenAccountManagementInfo): Boolean = currentPassword.isNotEmpty() && currentPassword.length <= 4096 && when (screen) {
         ManagementPage.HINT -> hintReady(info) && (info.hintPresent || hintWithPassword)
-        ManagementPage.PASSWORD -> newPassword.length in 12..4096 && newPassword == confirmation && hintReady(info)
+        ManagementPage.PASSWORD -> newPassword == confirmation && BitwardenAccountRules.validPassword(newPassword) && hintReady(info)
         ManagementPage.KDF -> selectedKdf()?.let { it != info.kdf } == true
         ManagementPage.DELETE -> emailConfirmation == info.email
         else -> false

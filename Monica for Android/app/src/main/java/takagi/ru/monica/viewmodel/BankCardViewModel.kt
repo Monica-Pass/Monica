@@ -479,31 +479,23 @@ class BankCardViewModel internal constructor(
                 updatedAt = Date(),
                 imagePaths = imagePaths
             )
-            var pendingSourceDelete: (suspend () -> Result<Unit>)? = null
             val transition = SecureItemBitwardenTransitionResolver.resolve(
-        context = transferContext,
+                context = transferContext,
                 tag = "BankCardViewModel",
                 existingItem = existingItem,
                 targetVaultId = bitwardenVaultId,
                 targetFolderId = bitwardenFolderId,
                 forcePendingWhenKeepingCipher = bitwardenVaultId != null &&
                     existingItem.bitwardenVaultId == bitwardenVaultId &&
-                    existingItem.bitwardenCipherId != null,
-                abortOnQueueFailure = true
+                    existingItem.bitwardenCipherId != null
             ) { vaultId, cipherId, entryId ->
-                val vaultRepository = bitwardenRepository
-                if (vaultRepository == null) null else {
-                    pendingSourceDelete = {
-                        vaultRepository.queueTransferredCipherDelete(
-                            vaultId = vaultId,
-                            cipherId = cipherId,
-                            entryId = entryId,
-                            itemType = BitwardenPendingOperation.ITEM_TYPE_CARD,
-                            reviewedRevision = existingItem.bitwardenRevisionDate
-                        )
-                    }
-                    Result.success(Unit)
-                }
+                bitwardenRepository?.queueTransferredCipherDelete(
+                    vaultId = vaultId,
+                    cipherId = cipherId,
+                    entryId = entryId,
+                    itemType = BitwardenPendingOperation.ITEM_TYPE_CARD,
+                    reviewedRevision = existingItem.bitwardenRevisionDate
+                )
             } ?: throw IllegalStateException("Secure item could not be saved")
             val finalUpdatedItem = updatedItem.copy(
                 bitwardenLocalModified = transition.localModified,
@@ -518,9 +510,8 @@ class BankCardViewModel internal constructor(
                     repository.updateItem(persistedItem)
                     try {
                         onUpdated(id)
-                        pendingSourceDelete?.invoke()?.getOrThrow()
                     } catch (error: Exception) {
-                        if (existingItem.mdbxDatabaseId == null) repository.updateItem(existingItem)
+                        if (existingItem.mdbxDatabaseId == null && repository.getItemById(id) == persistedItem) repository.updateItem(existingItem)
                         throw error
                     }
                 }
@@ -532,8 +523,7 @@ class BankCardViewModel internal constructor(
                 )
                 throw IllegalStateException("Secure item could not be saved")
             }
-
-
+            transition.finishAfterSave()
             requestBitwardenMutationSync(bitwardenVaultId)
             id
         } ?: throw IllegalStateException("Secure item no longer exists")
@@ -599,31 +589,23 @@ class BankCardViewModel internal constructor(
                 mdbxFolderId = targetMdbxFolderId,
                 updatedAt = Date()
             )
-            var pendingSourceDelete: (suspend () -> Result<Unit>)? = null
             val transition = SecureItemBitwardenTransitionResolver.resolve(
-        context = transferContext,
+                context = transferContext,
                 tag = "BankCardViewModel",
                 existingItem = existingItem,
                 targetVaultId = bitwardenVaultId,
                 targetFolderId = bitwardenFolderId,
                 forcePendingWhenKeepingCipher = bitwardenVaultId != null &&
                     existingItem.bitwardenVaultId == bitwardenVaultId &&
-                    existingItem.bitwardenCipherId != null,
-                abortOnQueueFailure = true
+                    existingItem.bitwardenCipherId != null
             ) { vaultId, cipherId, entryId ->
-                val vaultRepository = bitwardenRepository
-                if (vaultRepository == null) null else {
-                    pendingSourceDelete = {
-                        vaultRepository.queueTransferredCipherDelete(
-                            vaultId = vaultId,
-                            cipherId = cipherId,
-                            entryId = entryId,
-                            itemType = BitwardenPendingOperation.ITEM_TYPE_CARD,
-                            reviewedRevision = existingItem.bitwardenRevisionDate
-                        )
-                    }
-                    Result.success(Unit)
-                }
+                bitwardenRepository?.queueTransferredCipherDelete(
+                    vaultId = vaultId,
+                    cipherId = cipherId,
+                    entryId = entryId,
+                    itemType = BitwardenPendingOperation.ITEM_TYPE_CARD,
+                    reviewedRevision = existingItem.bitwardenRevisionDate
+                )
             } ?: return false
             val finalUpdatedItem = updatedItem.copy(
                 bitwardenLocalModified = transition.localModified,
@@ -646,9 +628,8 @@ class BankCardViewModel internal constructor(
                                 ownerBackendChanged = true
                             ).getOrThrow()
                         }
-                        pendingSourceDelete?.invoke()?.getOrThrow()
                     } catch (error: Exception) {
-                        repository.updateItem(existingItem)
+                        if (repository.getItemById(id) == persistedItem) repository.updateItem(existingItem)
                         throw error
                     }
                 }
@@ -660,6 +641,7 @@ class BankCardViewModel internal constructor(
                 )
                 return false
             }
+            transition.finishAfterSave()
             requestBitwardenMutationSync(bitwardenVaultId)
             true
         } catch (error: CancellationException) {

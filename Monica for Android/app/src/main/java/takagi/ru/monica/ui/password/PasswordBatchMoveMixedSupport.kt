@@ -693,23 +693,10 @@ internal suspend fun executeMixedPasswordBatchMove(
                 return@forEach
             }
 
-            val decodedNote = withContext(Dispatchers.IO) { decodedBatchNote(item, securityManager) }
             val saved = committedSupplementaryCopy {
-                noteViewModel.addNoteAwait(
-                    content = decodedNote.content,
-                    title = item.title,
-                    tags = decodedNote.tags,
-                    customFields = decodedNote.customFields,
-                    isMarkdown = decodedNote.isMarkdown,
-                    isFavorite = item.isFavorite,
-                    categoryId = targetCategoryId,
-                    imagePaths = item.imagePaths,
-                    keepassDatabaseId = targetKeepassDatabaseId,
-                    keepassGroupPath = targetKeepassGroupPath,
-                    mdbxDatabaseId = targetMdbxDatabaseId,
-                    mdbxFolderId = targetMdbxFolderId,
-                    bitwardenVaultId = targetBitwardenVaultId,
-                    bitwardenFolderId = targetBitwardenFolderId
+                noteViewModel.copyNoteToStorage(
+                    item, targetCategoryId, targetKeepassDatabaseId, targetKeepassGroupPath,
+                    targetBitwardenVaultId, targetBitwardenFolderId, targetMdbxDatabaseId, targetMdbxFolderId
                 )
             }
             if (saved) successCount++ else failedCount++
@@ -1411,7 +1398,7 @@ internal suspend fun executeMixedPasswordBatchMove(
 }
 
 /** The editor starts a save in its own scope; a batch must wait for an actual destination ID. */
-private suspend fun committedSupplementaryCopy(write: suspend () -> Long?): Boolean = try {
+internal suspend fun committedSupplementaryCopy(write: suspend () -> Long?): Boolean = try {
     write() != null
 } catch (cancelled: CancellationException) {
     throw cancelled

@@ -196,20 +196,13 @@ class CipherSyncProcessor(
         cipher: CipherApiResponse
     ): CipherSyncResult? {
         if (existing.bitwardenLocalModified != true) return null
-        if (existing.bitwardenVaultId != vault.id || existing.bitwardenFolderId != cipher.folderId) {
-            secureItemDao.update(
-                existing.copy(
-                    bitwardenVaultId = vault.id,
-                    bitwardenFolderId = cipher.folderId,
-                    updatedAt = Date()
-                )
-            )
-        }
+        check(existing.bitwardenVaultId == vault.id)
+        // The local folder can itself be the pending edit.
         if (!BitwardenCipherRevisionGuard.matches(existing.bitwardenRevisionDate, cipher.revisionDate)) {
             BitwardenConflictStore(context).record(existing, cipher)
             return CipherSyncResult.Conflict
         }
-        return CipherSyncResult.Skipped("Local changes pending upload")
+        return CipherSyncResult.Skipped("Local changes pending upload", CipherSkip.LOCAL_DIRTY)
     }
     
     private val database = PasswordDatabase.getDatabase(context)
@@ -246,7 +239,7 @@ class CipherSyncProcessor(
             forensicsCollector?.invoke(BitwardenSyncForensicsSummary(
                 cipherId = cipher.id, cipherType = cipher.type, syncOutcome = "SKIPPED",
                 deleted = cipher.deletedDate != null, message = "FORMAT_${formatRejection.name}"))
-            return CipherSyncResult.Skipped("Unsupported or incomplete cipher format; source retained")
+            return CipherSyncResult.Skipped("Unsupported or incomplete cipher format; source retained", CipherSkip.UNSUPPORTED)
         }
         val historySession = if (cipher.type == 1) passwordHistoryStore.captureSession(vault.id) else null
         return BitwardenCipherKeyResolver.withCipherKey(cipher, symmetricKey, TAG, organizationKeys) { effectiveKey ->
@@ -293,7 +286,7 @@ class CipherSyncProcessor(
                 else -> CipherSyncResult.Skipped("Unknown cipher type: ${cipher.type}")
             }
             if (historySession != null && (syncResult is CipherSyncResult.Added || syncResult is CipherSyncResult.Updated ||
-                    syncResult is CipherSyncResult.Skipped && syncResult.reason == SKIP_REMOTE_UNCHANGED)) {
+                    syncResult is CipherSyncResult.Skipped && syncResult.kind == CipherSkip.UNCHANGED)) {
                 passwordEntryDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)?.let { entry ->
                     if (!entry.loginType.equals(LOGIN_TYPE_SSH_KEY, true)) {
                         passwordHistoryStore.refresh(entry.id, cipher, effectiveKey, historySession)
@@ -302,7 +295,7 @@ class CipherSyncProcessor(
             }
             if (hasUnreadableCustomFields && (syncResult is CipherSyncResult.Added ||
                     syncResult is CipherSyncResult.Updated || syncResult is CipherSyncResult.Skipped &&
-                    syncResult.reason == SKIP_REMOTE_UNCHANGED)) {
+                    syncResult.kind == CipherSkip.UNCHANGED)) {
                 unreadableCustomFieldsCollector?.invoke(requireNotNull(fieldRecovery).unreadableIndexes.size)
             }
             val outcome = mapCipherSyncOutcome(syncResult)
@@ -356,7 +349,7 @@ class CipherSyncProcessor(
     ): CipherSyncResult {
         val passwordResult = syncPasswordCipher(vault, cipher, symmetricKey, serverDeletedAt, serverArchivedAt, hasUnreadableCustomFields, emojiFor)
         val passwordRemoteUnchanged =
-            passwordResult is CipherSyncResult.Skipped && passwordResult.reason == SKIP_REMOTE_UNCHANGED
+            passwordResult is CipherSyncResult.Skipped && passwordResult.kind == CipherSkip.UNCHANGED
         val supplementalResult = when {
             PasskeyMapper.isPasskeyCipher(cipher) -> {
                 syncPasskeyCipher(vault, cipher, symmetricKey, passwordRemoteUnchanged)
@@ -437,7 +430,7 @@ class CipherSyncProcessor(
             !passwordCustomFieldsChanged && !incomingCustomFieldMerge.needsUpload && emoji?.changes(existing) != true
         if (remoteUnchanged && !hasUnreadableCustomFields) {
             passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
-            return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+            return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
         }
         
         // 解密字段
@@ -447,7 +440,7 @@ class CipherSyncProcessor(
         // login.password 有值但无法解密时，不能回写为空，否则会制造“幽灵空密码”副本。
         if (!login.password.isNullOrBlank() && decryptedPassword == null) {
             android.util.Log.w(TAG, "Skip cipher ${cipher.id}: password decrypt failed")
-            return CipherSyncResult.Skipped("Password decrypt failed")
+            return CipherSyncResult.Skipped("Password decrypt failed", CipherSkip.DECRYPTION)
         }
         val password = decryptedPassword ?: ""
         val notes = decryptString(cipher.notes, symmetricKey) ?: ""
@@ -507,7 +500,7 @@ class CipherSyncProcessor(
         }
         if (remoteUnchanged) {
             passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
-            return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+            return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
         }
         // 调试：记录 SSH 识别结果
         if (customFields.isNotEmpty()) {
@@ -618,7 +611,7 @@ class CipherSyncProcessor(
                     BitwardenConflictStore(context).record(existing, cipher)
                     return CipherSyncResult.Conflict
                 }
-                return CipherSyncResult.Skipped("Local changes pending upload")
+                return CipherSyncResult.Skipped("Local changes pending upload", CipherSkip.LOCAL_DIRTY)
             }
             
             // 如果本地是 SSH 密钥但服务端返回空数据（Type 5 被降级），
@@ -852,7 +845,7 @@ class CipherSyncProcessor(
                 allowSshKeySkip = true
             )
         ) {
-            return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+            return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
         }
 
         val name = decryptString(cipher.name, symmetricKey) ?: "SSH Key"
@@ -900,7 +893,7 @@ class CipherSyncProcessor(
                 BitwardenConflictStore(context).record(existing, cipher)
                 return CipherSyncResult.Conflict
             }
-            return CipherSyncResult.Skipped("Local changes pending upload")
+            return CipherSyncResult.Skipped("Local changes pending upload", CipherSkip.LOCAL_DIRTY)
         }
 
         passwordEntryDao.update(
@@ -1203,7 +1196,7 @@ class CipherSyncProcessor(
         if (existing != null && !isServerDeleted) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
             if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
-                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
         }
         
@@ -1295,7 +1288,7 @@ class CipherSyncProcessor(
         if (existing != null && !isServerDeleted) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
             if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
-                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
         }
 
@@ -1388,7 +1381,7 @@ class CipherSyncProcessor(
         if (existing != null && !isServerDeleted) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
             if (!hasLegacyCardFields && shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
-                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
         }
         val (name, notes, raw) = readCard(cipher, card, symmetricKey, existing, decryptedFields)
@@ -1478,7 +1471,7 @@ class CipherSyncProcessor(
         if (existing != null && !isServerDeleted) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
             if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
-                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
         }
         
@@ -1568,7 +1561,7 @@ class CipherSyncProcessor(
         if (remoteUnchanged) {
             val existingPasskeys = passkeyDao.getAllByBitwardenCipherIdInVault(vault.id, cipher.id)
             if (existingPasskeys.isNotEmpty() && existingPasskeys.all { it.syncStatus == "SYNCED" }) {
-                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED)
+                return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
         }
 

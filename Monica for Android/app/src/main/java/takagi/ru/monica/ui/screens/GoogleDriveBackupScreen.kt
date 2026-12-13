@@ -37,6 +37,7 @@ internal fun GoogleDriveBackupScreen(passwords: PasswordRepository, items: Secur
 @Composable
 private fun GoogleBackupAccountScreen(passwords: PasswordRepository, items: SecureItemRepository, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     var account by remember { mutableStateOf<String?>(null) }
     var location by remember { mutableStateOf<GoogleBackupLocation?>(null) }
     var initializing by remember { mutableStateOf(true) }
@@ -47,14 +48,14 @@ private fun GoogleBackupAccountScreen(passwords: PasswordRepository, items: Secu
         account = it.accountId; signing = false; accountError = null
     }, onError = {
         signing = false
-        if (it !is CancellationException) accountError = it.localizedMessage ?: context.getString(R.string.keepass_gdrive_sign_in_failed)
+        if (it !is CancellationException) accountError = it.localizedMessage ?: resources.getString(R.string.keepass_gdrive_sign_in_failed)
     })
     LaunchedEffect(Unit) {
         try {
             location = withContext(Dispatchers.IO) { GoogleBackupSettings(context).read() }
             account = location?.account
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { accountError = context.getString(R.string.folder_backup_failed) }
+        catch (_: Exception) { accountError = resources.getString(R.string.folder_backup_failed) }
         finally { initializing = false }
     }
     val signIn = { signing = true; accountError = null; picker() }
@@ -69,6 +70,7 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
     connecting: Boolean, accountError: String?, signIn: () -> Unit, passwords: PasswordRepository,
     items: SecureItemRepository, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val source = remember(location) { location?.let { GoogleDriveBackup(context, it) } }
     var revision by remember { mutableIntStateOf(0) }
@@ -88,7 +90,7 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
         scope.launch {
             try { block() }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = e.localizedMessage ?: context.getString(R.string.folder_backup_failed) }
+            catch (e: Exception) { error = e.localizedMessage ?: resources.getString(R.string.folder_backup_failed) }
             finally { working = false }
         }
     }
@@ -97,7 +99,7 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
         reading = true; error = null
         try { history = source.history() }
         catch (e: CancellationException) { throw e }
-        catch (e: Exception) { history = emptyList(); error = e.localizedMessage ?: context.getString(R.string.keepass_gdrive_load_files_failed) }
+        catch (e: Exception) { history = emptyList(); error = e.localizedMessage ?: resources.getString(R.string.keepass_gdrive_load_files_failed) }
         finally { reading = false }
     }
     CloudBackupPage(title = Setting.GOOGLE_DRIVE_BACKUP.title(), configured = source != null,
@@ -179,6 +181,7 @@ private fun GoogleBackupChoices(options: BackupPreferences, update: (BackupPrefe
 @Composable
 private fun GoogleBackupFolderPicker(account: String, dismiss: () -> Unit, select: (GoogleBackupLocation) -> Unit) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val drive = remember(account) { GoogleDriveFiles(context, account) }
     var trail by remember { mutableStateOf(listOf("root" to "")) }
@@ -192,7 +195,7 @@ private fun GoogleBackupFolderPicker(account: String, dismiss: () -> Unit, selec
     LaunchedEffect(parent, revision) {
         try { entries = drive.list(parent).filter { it.folder }.sortedBy { it.name }.map { FileSourceEntry(id = it.id, name = it.name, path = it.id, isDirectory = true) } }
         catch (e: CancellationException) { throw e }
-        catch (e: Exception) { error = e.localizedMessage ?: context.getString(R.string.keepass_gdrive_load_files_failed) }
+        catch (e: Exception) { error = e.localizedMessage ?: resources.getString(R.string.keepass_gdrive_load_files_failed) }
     }
     CloudBackupFolderSheet(account, label, entries.orEmpty(), creating || (entries == null && error == null), true, error,
         onNavigateUp = { if (trail.size > 1) trail = trail.dropLast(1) }, onRefresh = { revision++ },
@@ -208,7 +211,7 @@ private fun GoogleBackupFolderPicker(account: String, dismiss: () -> Unit, selec
                 scope.launch {
                     try { drive.folder(parent, childName); revision++ }
                     catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { error = e.localizedMessage ?: context.getString(R.string.keepass_webdav_create_folder_failed) }
+                    catch (e: Exception) { error = e.localizedMessage ?: resources.getString(R.string.keepass_webdav_create_folder_failed) }
                     finally { creating = false }
                 }
             }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) } },

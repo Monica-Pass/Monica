@@ -501,6 +501,15 @@ interface BitwardenPendingOperationDao {
     """)
     suspend fun getUnconfirmedPasswordCreateIds(vaultId: Long): List<Long>
     
+    @Query("""SELECT EXISTS(SELECT 1 FROM bitwarden_pending_operations WHERE vault_id = :vaultId
+        AND entry_id = :row AND item_type = :kind AND target_type = 'CIPHER'
+        AND operation_type = 'CONFIRM_CREATE' AND status = 'IN_PROGRESS')""")
+    suspend fun hasCreateReceipt(vaultId: Long, row: Long, kind: String): Boolean
+
+    @Query("""SELECT * FROM bitwarden_pending_operations WHERE vault_id = :vaultId
+        AND target_type = 'CIPHER' AND operation_type = 'CONFIRM_CREATE' AND status = 'IN_PROGRESS'""")
+    suspend fun pendingCreateReceipts(vaultId: Long): List<BitwardenPendingOperation>
+
     @Query("SELECT COUNT(*) FROM bitwarden_pending_operations WHERE status = 'PENDING'")
     fun getPendingCountFlow(): Flow<Int>
     

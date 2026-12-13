@@ -66,6 +66,23 @@ internal data class BitwardenAccountMutationKdfLimits(
     val maxArgonParallelism: Int = 16,
 )
 
+internal object BitwardenAccountRules {
+    const val HINT_LIMIT = 50
+    fun validHint(value: String?) = value == null || (value.length <= HINT_LIMIT && '\u0000' !in value)
+    fun validPassword(value: String) = value.length in 12..4096 && PasswordStrengthAnalyzer.calculateStrength(value) >= 61
+
+    fun validateKdf(kdf: BitwardenAccountMutationKdf, newChoice: Boolean, limits: BitwardenAccountMutationKdfLimits = BitwardenAccountMutationKdfLimits()) {
+        when (kdf.type) {
+            0 -> require(kdf.memoryMiB == null && kdf.parallelism == null &&
+                kdf.iterations in (if (newChoice) 600_000 else 1)..(if (newChoice) limits.maxPbkdf2Iterations else Int.MAX_VALUE))
+            1 -> require(kdf.iterations in (if (newChoice) 2 else 1)..(if (newChoice) limits.maxArgonIterations else Int.MAX_VALUE) &&
+                kdf.memoryMiB != null && kdf.memoryMiB in (if (newChoice) 16 else 1)..(if (newChoice) limits.maxArgonMemoryMiB else Int.MAX_VALUE / 1024) &&
+                kdf.parallelism != null && kdf.parallelism in 1..(if (newChoice) limits.maxArgonParallelism else 16))
+            else -> error("Account KDF is unsupported")
+        }
+    }
+}
+
 /** Missing hint metadata is not an empty hint. Unsupported crypto/auth must be explicit. */
 internal class BitwardenAccountMutationSnapshot(
     val binding: BitwardenAccountMutationBinding,
@@ -138,9 +155,7 @@ internal class BitwardenAccountMutationPrepared internal constructor(
 
 internal class BitwardenAccountMutationProtocol(
     private val limits: BitwardenAccountMutationKdfLimits = BitwardenAccountMutationKdfLimits(),
-    private val passwordAllowed: (String) -> Boolean = {
-        it.length >= 12 && PasswordStrengthAnalyzer.calculateStrength(it) >= 61
-    },
+    private val passwordAllowed: (String) -> Boolean = BitwardenAccountRules::validPassword,
 ) {
     fun prepare(
         snapshot: BitwardenAccountMutationSnapshot,
@@ -161,7 +176,7 @@ internal class BitwardenAccountMutationProtocol(
             require(snapshot.salt.isNotBlank() && snapshot.salt.length <= 256)
         }
         require(currentPassword.isNotEmpty() && currentPassword.length <= 4096)
-        validateKdf(snapshot.kdf, newChoice = false)
+        BitwardenAccountRules.validateKdf(snapshot.kdf, newChoice = false, limits = limits)
         requirePasswordWrapper(snapshot.wrappedUserKey)
         val kind = when (action) {
             is BitwardenAccountMutationAction.HintProfile -> BitwardenAccountMutationKind.HINT_PROFILE
@@ -187,7 +202,7 @@ internal class BitwardenAccountMutationProtocol(
             }
             else -> null
         }
-        require(hint == null || (hint.length <= (if (snapshot.legacyUserKey) 4096 else 50) && '\u0000' !in hint)) { "Invalid password hint" }
+        require(BitwardenAccountRules.validHint(hint)) { "Invalid password hint" }
         if (kind == BitwardenAccountMutationKind.HINT_WITH_PASSWORD || kind == BitwardenAccountMutationKind.PASSWORD) {
             require(snapshot.hintEditingAllowed || hint.isNullOrEmpty()) { "Server disallows password hints" }
         }
@@ -197,7 +212,7 @@ internal class BitwardenAccountMutationProtocol(
             action.password
         } else currentPassword
         val nextKdf = (action as? BitwardenAccountMutationAction.Kdf)?.kdf ?: snapshot.kdf
-        if (action is BitwardenAccountMutationAction.Kdf) validateKdf(nextKdf, newChoice = true)
+        if (action is BitwardenAccountMutationAction.Kdf) BitwardenAccountRules.validateKdf(nextKdf, newChoice = true, limits = limits)
         val oldMaster = derive(currentPassword, snapshot.salt, snapshot.kdf)
         val oldStretched = BitwardenCrypto.stretchMasterKey(oldMaster)
         var unwrapped: ByteArray? = null
@@ -296,17 +311,6 @@ internal class BitwardenAccountMutationProtocol(
         record.binding.transportRevision == freshBinding.transportRevision &&
         record.binding.transportSecretRef == freshBinding.transportSecretRef &&
         recoveredUserKey == preservedUserKey
-
-    private fun validateKdf(kdf: BitwardenAccountMutationKdf, newChoice: Boolean) {
-        when (kdf.type) {
-            0 -> require(kdf.memoryMiB == null && kdf.parallelism == null &&
-                kdf.iterations in (if (newChoice) 600_000 else 1)..(if (newChoice) limits.maxPbkdf2Iterations else Int.MAX_VALUE))
-            1 -> require(kdf.iterations in (if (newChoice) 2 else 1)..(if (newChoice) limits.maxArgonIterations else Int.MAX_VALUE) &&
-                kdf.memoryMiB != null && kdf.memoryMiB in (if (newChoice) 16 else 1)..(if (newChoice) limits.maxArgonMemoryMiB else Int.MAX_VALUE / 1024) &&
-                kdf.parallelism != null && kdf.parallelism in 1..(if (newChoice) limits.maxArgonParallelism else 16))
-            else -> error("Account KDF is unsupported")
-        }
-    }
 
     private fun derive(password: String, salt: String, kdf: BitwardenAccountMutationKdf): ByteArray = when (kdf.type) {
         0 -> BitwardenCrypto.deriveMasterKeyPbkdf2(password, salt, kdf.iterations)

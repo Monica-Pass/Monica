@@ -1,5 +1,8 @@
 package takagi.ru.monica.bitwarden.service
 
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
+
 import android.util.Base64
 import takagi.ru.monica.bitwarden.sync.SyncItemType
 import java.security.KeyStore
@@ -142,6 +145,7 @@ class CipherUploadProcessor(
     }
     
     private val database = PasswordDatabase.getDatabase(context)
+    private val receipts = BitwardenCreateReceipts(database)
     private val passwordEntryDao = database.passwordEntryDao()
     private val secureItemDao = database.secureItemDao()
     private val passkeyDao = database.passkeyDao()
@@ -174,9 +178,14 @@ class CipherUploadProcessor(
             val wire = BitwardenSealedCipher.create(request, symmetricKey)
             val requestPayload = wire.toString()
             
-            val response = vaultApi.createCipherSource("Bearer $accessToken", wire)
+            requireActive(vault, symmetricKey)
+            val receipt = receipts.begin(vault, item.id, BitwardenCreateReceipts.kind(item), wire) {
+                !item.isDeleted && item.bitwardenVaultId == vault.id && item.bitwardenCipherId == null && secureItemDao.getItemById(item.id) == item
+            }
+            val response = receipts.send(receipt) { vaultApi.createCipherSource("Bearer $accessToken", wire) }
             
             if (!response.isSuccessful) {
+                receipts.rejected(receipt, response.code())
                 captureRawExchange(
                     vaultId = vault.id,
                     operation = "upload_secure_item_create",
@@ -194,9 +203,10 @@ class CipherUploadProcessor(
             val createdCipher = response.body()?.let { body ->
                 val source = BitwardenCipherDocument.read(body)
                 val created = BitwardenCipherDocument.decode(source)
+                check(created.type == wire.getValue("type").jsonPrimitive.int && created.organizationId.isNullOrBlank() &&
+                    created.deletedDate == null && created.revisionDate.isNotBlank() && created.edit != false && created.viewPassword != false)
                 if (BitwardenSealedCipher.isSealedData(wire["data"])) {
-                    check(BitwardenCipherDocument.confirmsCreate(wire, source) && created.organizationId.isNullOrBlank() &&
-                        created.deletedDate == null && created.revisionDate.isNotBlank() && BitwardenCipherDocument.canProject(created))
+                    check(BitwardenCipherDocument.confirmsCreate(wire, source) && BitwardenCipherDocument.canProject(created))
                 }
                 created
             }
@@ -234,14 +244,19 @@ class CipherUploadProcessor(
                 vaultKey = symmetricKey,
                 phase = SyncIssuePhase.CREATE,
             )
-            val updatedItem = item.copy(
-                bitwardenCipherId = createdCipher.id,
-                bitwardenRevisionDate = createdCipher.revisionDate,
-                bitwardenLocalModified = cardFaceAttachmentResult.isFailure,
-                syncStatus = if (cardFaceAttachmentResult.isSuccess) "SYNCED" else "FAILED",
-                updatedAt = Date()
-            )
-            secureItemDao.update(updatedItem)
+            database.withTransaction {
+                requireActive(vault, symmetricKey)
+                val current = requireNotNull(secureItemDao.getItemById(item.id))
+                check(current.bitwardenVaultId == vault.id)
+                val updated = BitwardenCreateReceipts.acknowledge(item, current, createdCipher.id,
+                    createdCipher.revisionDate, cardFaceAttachmentResult.isSuccess)
+                secureItemDao.update(updated)
+                if (BitwardenCipherDocument.confirmsCreate(wire, requireNotNull(createdCipher.sourceDocument))) {
+                    cipherSourceStore.accept(vault.copy(userId = requireNotNull(request.encryptedFor)), createdCipher, updated.bitwardenRevisionDate)
+                }
+                receipts.finish(receipt)
+                requireActive(vault, symmetricKey)
+            }
 
             if (cardFaceAttachmentResult.isFailure) {
                 return UploadItemResult.Error("Card face attachment upload failed")
@@ -249,6 +264,8 @@ class CipherUploadProcessor(
             
             android.util.Log.d(TAG, "Uploaded SecureItem ${item.id} as cipher ${createdCipher.id}")
             UploadItemResult.Success(createdCipher.id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             captureRawExchange(
                 vaultId = vault.id,
@@ -535,6 +552,13 @@ class CipherUploadProcessor(
     /**
      * 上传 Passkey 元数据到 Bitwarden
      */
+    private suspend fun markCreateFailed(sent: PasskeyEntry, vault: BitwardenVault, key: SymmetricCryptoKey) {
+        database.withTransaction {
+            if (sessionIsActive?.invoke(vault.id, key) != false && transportIsActive?.invoke(vault) != false &&
+                passkeyDao.getPasskeyByRecordId(sent.id) == sent) passkeyDao.markFailedByRecordId(sent.id)
+        }
+    }
+
     suspend fun uploadPasskey(
         vault: BitwardenVault,
         passkey: PasskeyEntry,
@@ -543,7 +567,7 @@ class CipherUploadProcessor(
     ): UploadItemResult {
         return try {
             suspend fun fail(message: String): UploadItemResult {
-                passkeyDao.markFailedByRecordId(passkey.id)
+                markCreateFailed(passkey, vault, symmetricKey)
                 return UploadItemResult.Error(message)
             }
 
@@ -567,9 +591,14 @@ class CipherUploadProcessor(
             val requestPayload = wire.toString()
             
             val vaultApi = apiManager.getVaultApi(vault)
-            val response = vaultApi.createCipherSource("Bearer $accessToken", wire)
+            requireActive(vault, symmetricKey)
+            val receipt = receipts.begin(vault, passkey.id, takagi.ru.monica.data.bitwarden.BitwardenPendingOperation.ITEM_TYPE_PASSKEY, wire) {
+                passkey.bitwardenVaultId == vault.id && passkey.bitwardenCipherId == null && passkeyDao.getPasskeyByRecordId(passkey.id) == passkey
+            }
+            val response = receipts.send(receipt) { vaultApi.createCipherSource("Bearer $accessToken", wire) }
             
             if (!response.isSuccessful) {
+                receipts.rejected(receipt, response.code())
                 captureRawExchange(
                     vaultId = vault.id,
                     operation = "upload_passkey_create",
@@ -587,9 +616,10 @@ class CipherUploadProcessor(
             val createdCipher = response.body()?.let { body ->
                 val source = BitwardenCipherDocument.read(body)
                 val created = BitwardenCipherDocument.decode(source)
+                check(created.type == wire.getValue("type").jsonPrimitive.int && created.organizationId.isNullOrBlank() &&
+                    created.deletedDate == null && created.revisionDate.isNotBlank() && created.edit != false && created.viewPassword != false)
                 if (BitwardenSealedCipher.isSealedData(wire["data"])) {
-                    check(BitwardenCipherDocument.confirmsCreate(wire, source) && created.organizationId.isNullOrBlank() &&
-                        created.deletedDate == null && created.revisionDate.isNotBlank() && BitwardenCipherDocument.canProject(created))
+                    check(BitwardenCipherDocument.confirmsCreate(wire, source) && BitwardenCipherDocument.canProject(created))
                 }
                 created
             }
@@ -623,12 +653,23 @@ class CipherUploadProcessor(
             }
             
             // 更新本地 Passkey
-            passkeyDao.markSyncedByRecordId(passkey.id, createdCipher.id)
+            database.withTransaction {
+                requireActive(vault, symmetricKey)
+                val latest = requireNotNull(passkeyDao.getPasskeyByRecordId(passkey.id))
+                check(latest.bitwardenVaultId == vault.id && latest.bitwardenCipherId == null &&
+                    latest.credentialId == passkey.credentialId && latest.syncStatus != "REFERENCE")
+                passkeyDao.update(latest.copy(bitwardenCipherId = createdCipher.id,
+                    syncStatus = if (latest == passkey) "SYNCED" else "PENDING"))
+                receipts.finish(receipt)
+                requireActive(vault, symmetricKey)
+            }
             
             android.util.Log.d(TAG, "Uploaded Passkey as cipher")
             UploadItemResult.Success(createdCipher.id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
-            runCatching { passkeyDao.markFailedByRecordId(passkey.id) }
+            markCreateFailed(passkey, vault, symmetricKey)
             captureRawExchange(
                 vaultId = vault.id,
                 operation = "upload_passkey_create",

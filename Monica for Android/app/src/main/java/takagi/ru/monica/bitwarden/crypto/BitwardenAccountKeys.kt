@@ -77,6 +77,15 @@ internal object BitwardenAccountKeys {
         return wrapped
     }
 
+    fun requireLegacyKeys(keys: JsonObject, privateKey: String?, strict: Boolean = true) {
+        if (strict) require(keys.keys.all { name -> listOf("publicKeyEncryptionKeyPair", "signatureKeyPair", "securityState").any { it.equals(name, true) } })
+        val rsa = requireNotNull(keys.obj("publicKeyEncryptionKeyPair"))
+        val wrapped = requireNotNull(rsa.text("wrappedPrivateKey"))
+        require(keys.obj("signatureKeyPair") == null && keys.obj("securityState") == null &&
+            rsa.text("signedPublicKey") == null && !wrapped.startsWith("7.") &&
+            (privateKey == null || privateKey == wrapped)) { "Inconsistent account security state" }
+    }
+
     fun verify(profile: ProfileResponse, key: SymmetricCryptoKey): String? {
         val wrapped = privateEnvelope(profile)
         val keys = profile.accountKeys
@@ -84,8 +93,7 @@ internal object BitwardenAccountKeys {
         val state = keys?.obj("securityState")
         val rsa = keys?.obj("publicKeyEncryptionKeyPair")
         if (!requiresSignedState(key)) {
-            require(signing == null && state == null && rsa?.text("signedPublicKey") == null &&
-                !(keys != null && wrapped?.startsWith("7.") == true)) { "Inconsistent account security state" }
+            if (keys != null) requireLegacyKeys(keys, profile.privateKey, strict = false)
             return wrapped
         }
         require(wrapped != null && wrapped.startsWith("7.") && rsa != null && state != null && signing != null)

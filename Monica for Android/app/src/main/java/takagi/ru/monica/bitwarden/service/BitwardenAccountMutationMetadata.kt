@@ -53,12 +53,16 @@ internal object BitwardenAccountMutationMetadata {
         val organizations = field(profile, "organizations")
         require(organizations is JsonArray && organizations.isEmpty()) { "Organization account management is unsupported" }
         field(profile, "organizationsNew")?.takeUnless { it == JsonNull }?.let { require(it.jsonArray.isEmpty()) }
-        val keyId = if (field(profile, "accountKeys") !in listOf(null, JsonNull)) {
-            require(sessionKey != null && BitwardenAccountKeys.requiresSignedState(sessionKey) &&
-                sessionKey.verifiedAccountId == binding.userId)
+        val keys = field(profile, "accountKeys")?.takeUnless { it == JsonNull }?.jsonObject
+        val keyId = if (sessionKey != null && BitwardenAccountKeys.requiresSignedState(sessionKey)) {
+            require(keys != null && sessionKey.verifiedAccountId == binding.userId)
             sessionKey.keyId.joinToString("") { "%02x".format(it) }
         } else {
             require(sessionKey?.isLegacy != false && salt == binding.canonicalEmail)
+            if (keys != null) {
+                require(sessionKey?.isLegacy == true)
+                BitwardenAccountKeys.requireLegacyKeys(keys, string(profile, "privateKey"))
+            }
             null
         }
         require(field(profile, "usesKeyConnector") in listOf(null, JsonNull, JsonPrimitive(false)))

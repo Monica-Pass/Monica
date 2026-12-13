@@ -49,18 +49,25 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
                         SecurityManager(applicationContext), backgroundOnly = true))
                     })["sync", MdbxViewModel::class.java]
                 }
+                fun retryPending() = if (attempt < 6) Result.retry() else Result.failure()
                 when (vm.syncAutomatically(id, localMutation)) {
                     is SyncTaskAwaitResult.Completed -> {
                         val after = db.localMdbxDatabaseDao().getDatabaseById(id)
-                        if (after?.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name) Result.retry() else {
+                        if (after?.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name) retryPending() else {
                             if (after?.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name) {
                                 preferences.recordSuccess(id, before != states.read(id).syncedCommitInventory)
                             }
                             Result.success()
                         }
                     }
-                    is SyncTaskAwaitResult.Skipped -> Result.success()
-                    else -> if (attempt < 6) Result.retry() else Result.failure()
+                    is SyncTaskAwaitResult.Skipped -> {
+                        // A concurrent manual sync may have started before the last local edit.
+                        val after = db.localMdbxDatabaseDao().getDatabaseById(id)
+                        if (SessionManager.isUnlocked.value && preferences.isEnabled(id) &&
+                            after?.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name && eligible(after)) retryPending()
+                        else Result.success()
+                    }
+                    else -> retryPending()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

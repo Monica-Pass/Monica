@@ -24,6 +24,29 @@ class BitwardenAccountMutationMetadataTest {
         "id" to JsonPrimitive("user"), "email" to JsonPrimitive("synthetic@example.test"),
         "securityStamp" to JsonPrimitive("stamp"), "key" to JsonPrimitive("2.iv|cipher|mac"),
         "organizations" to JsonArray(emptyList()), "name" to JsonPrimitive("Synthetic")) + extra)
+    @Test fun legacyRsaPairAcceptedOnlyWithConsistentAccountMetadata() {
+        val key = takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey(ByteArray(32), ByteArray(32))
+        val pair = buildJsonObject { put("wrappedPrivateKey", "2.synthetic"); put("publicKey", "synthetic") }
+        val keys = buildJsonObject { put("publicKeyEncryptionKeyPair", pair); put("securityState", JsonNull) }
+        fun read(k: JsonObject, privateKey: String = "2.synthetic") = BitwardenAccountMutationMetadata.snapshot(binding, kdf,
+            profile(mapOf("accountKeys" to k, "privateKey" to JsonPrimitive(privateKey))), key)
+        assertTrue(read(keys).legacyUserKey)
+        assertThrows(Exception::class.java) { read(keys, "2.different") }
+        for (member in listOf("securityState", "signatureKeyPair", "unknown")) {
+            assertThrows(Exception::class.java) { read(JsonObject(keys + (member to buildJsonObject {}))) }
+        }
+    }
+
+    @Test fun oldKdfMayBeReadButCannotBeNewlySelected() {
+        for (old in listOf(BitwardenAccountMutationKdf(0, 100000), BitwardenAccountMutationKdf(1, 1, 8, 1))) {
+            BitwardenAccountRules.validateKdf(old, false)
+            assertThrows(Exception::class.java) { BitwardenAccountRules.validateKdf(old, true) }
+        }
+        BitwardenAccountRules.validateKdf(kdf, true)
+        assertTrue(BitwardenAccountRules.validHint("a".repeat(50)))
+        assertFalse(BitwardenAccountRules.validHint("a".repeat(51)))
+    }
+
     @Test fun absentHintDiffersFromExplicitClear() {
         assertFalse(BitwardenAccountMutationMetadata.snapshot(binding, kdf, profile()).hintPresent)
         val explicit = BitwardenAccountMutationMetadata.snapshot(binding, kdf, profile(mapOf("masterPasswordHint" to JsonNull)))

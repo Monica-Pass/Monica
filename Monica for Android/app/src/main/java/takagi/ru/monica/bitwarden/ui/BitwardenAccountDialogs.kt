@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.ui
 
+import takagi.ru.monica.bitwarden.service.BitwardenAccountRules
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -131,14 +132,18 @@ internal fun BitwardenRegistrationDialog(
                     } else {
                         Text(stringResource(R.string.bitwarden_account_password_requirements), style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(saveTextState = false, value = password, onValueChange = { password = it }, enabled = !busy,
+                            isError = password.isNotEmpty() && !BitwardenAccountRules.validPassword(password),
                             label = { Text(stringResource(R.string.master_password)) }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier.fillMaxWidth().testTag("bitwarden_registration_password"))
                         OutlinedTextField(saveTextState = false, value = confirmation, onValueChange = { confirmation = it }, enabled = !busy,
+                            isError = confirmation.isNotEmpty() && confirmation != password,
                             label = { Text(stringResource(R.string.confirm_master_password)) }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier.fillMaxWidth().testTag("bitwarden_registration_confirmation"))
                         OutlinedTextField(saveTextState = false, value = hint, onValueChange = { hint = it }, enabled = !busy,
+                            isError = !BitwardenAccountRules.validHint(hint),
+                            supportingText = { Text(stringResource(R.string.transfer_items_progress, hint.length, BitwardenAccountRules.HINT_LIMIT)) },
                             label = { Text(stringResource(R.string.bitwarden_account_password_hint)) },
                             modifier = Modifier.fillMaxWidth())
                     }
@@ -151,7 +156,7 @@ internal fun BitwardenRegistrationDialog(
                 val registeredEmail = email
                 operation.dispose(); clearProof(); email = ""; name = ""
                 currentRegistered(registeredEmail)
-            } else submit() } }, enabled = !busy,
+            } else submit() } }, enabled = !busy && BitwardenAccountRules.validHint(hint),
                 modifier = Modifier.testTag("bitwarden_registration_submit")) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(stringResource(when {

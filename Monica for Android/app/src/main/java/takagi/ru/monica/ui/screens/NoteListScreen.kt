@@ -447,23 +447,13 @@ fun NoteListScreen(
                             failedCount++
                         }
                     } else {
-                        val decodedNote = NoteContentCodec.decodeFromItem(item)
-                        viewModel.addNote(
-                            content = decodedNote.content,
-                            title = item.title,
-                            tags = decodedNote.tags,
-                            isMarkdown = decodedNote.isMarkdown,
-                            isFavorite = item.isFavorite,
-                            categoryId = targetCategoryId,
-                            imagePaths = item.imagePaths,
-                            keepassDatabaseId = targetKeepassDatabaseId,
-                            keepassGroupPath = targetKeepassGroupPath,
-                            bitwardenVaultId = targetBitwardenVaultId,
-                            bitwardenFolderId = targetBitwardenFolderId,
-                            mdbxDatabaseId = targetMdbxDatabaseId,
-                            mdbxFolderId = targetMdbxFolderId
-                        )
-                        movedCount++
+                        val saved = takagi.ru.monica.ui.committedSupplementaryCopy {
+                            viewModel.copyNoteToStorage(
+                                item, targetCategoryId, targetKeepassDatabaseId, targetKeepassGroupPath,
+                                targetBitwardenVaultId, targetBitwardenFolderId, targetMdbxDatabaseId, targetMdbxFolderId
+                            )
+                        }
+                        if (saved) movedCount++ else failedCount++
                     }
                 } else {
                     val moved = if (target is UnifiedMoveCategoryTarget.MonicaCategory || target == UnifiedMoveCategoryTarget.Uncategorized) {

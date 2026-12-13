@@ -40,7 +40,7 @@ class WebDavMdbxRemoteTransport internal constructor(
     }
 
     override suspend fun readTo(path: String, destination: File) {
-        retry.run { source.readFileTo(MdbxRemoteSyncPaths.normalizePath(path), destination) }
+        retry.run(recheckAfterDisconnect = true) { source.readFileTo(MdbxRemoteSyncPaths.normalizePath(path), destination) }
     }
 
     override suspend fun writeFrom(

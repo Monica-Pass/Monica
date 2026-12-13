@@ -31,7 +31,7 @@
             android:contentDescription="@null"
             android:scaleType="fitCenter"
             android:src="@drawable/autofill_dd_ic_clover_vault"
-            android:tint="@null" />
+            />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -79,8 +79,6 @@
             android:contentDescription="@null"
             android:padding="5dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/autofill_dd_ic_chevron_right"
-            android:tint="@color/autofill_dd_action_chevron_fg"
-            android:tintMode="src_in" />
+            android:src="@drawable/autofill_dd_ic_chevron_right" />
     </LinearLayout>
 </FrameLayout>

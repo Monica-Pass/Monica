@@ -99,6 +99,46 @@ class BitwardenSshNativeSyncInstrumentedTest {
         }
     }
 
+    @Test fun lostCreateResponseRecoversOriginalSshWithoutRepostingOrOverwritingEdits(): Unit = runBlocking {
+        scenario {
+            val id = db.passwordEntryDao().insert(local(sourceData))
+            loseCreateResponse = true
+            assertEquals(1, (service.uploadLocalEntries(vault, token, key) as UploadResult.Success).failed)
+            assertEquals(1, bodies.size)
+            val saved = requireNotNull(db.passwordEntryDao().getPasswordEntryById(id))
+            assertNull(saved.bitwardenCipherId)
+            db.passwordEntryDao().update(saved.copy(title = "offline edit"))
+            val restarted = BitwardenSyncService(context)
+            restarted.uploadLocalEntries(vault, token, key)
+            assertEquals(1, bodies.size)
+            restarted.fullSync(vault, token, key)
+            val bound = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "synthetic-ssh"))
+            assertEquals(id, bound.id)
+            assertEquals("offline edit", bound.title)
+            assertTrue(bound.bitwardenLocalModified)
+            assertTrue(db.bitwardenPendingOperationDao().pendingCreateReceipts(vault.id).isEmpty())
+            assertEquals(1, bodies.size)
+        }
+    }
+
+    @Test fun ambiguousReceiptDefersBothCandidatesUntilOnlyOneRemains(): Unit = runBlocking {
+        scenario {
+            val id = db.passwordEntryDao().insert(local(sourceData))
+            loseCreateResponse = true
+            service.uploadLocalEntries(vault, token, key)
+            remote["other"] = remote.getValue("synthetic-ssh").copy(id = "other")
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            for (remoteId in remote.keys) {
+                assertNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, remoteId))
+            }
+            assertEquals(1, db.bitwardenPendingOperationDao().pendingCreateReceipts(vault.id).size)
+            remote.remove("other")
+            service.fullSync(vault, token, key)
+            assertEquals(id, db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "synthetic-ssh")?.id)
+            assertEquals(1, bodies.size)
+        }
+    }
+
     @Test fun serverFailureKeepsNativeSshChangesPendingAndNeverFallsBackToLogin(): Unit = runBlocking {
         scenario {
             seedNative()
@@ -172,6 +212,7 @@ class BitwardenSshNativeSyncInstrumentedTest {
         val bodies = CopyOnWriteArrayList<JsonObject>()
         val revision1 = "2026-11-04T00:00:00Z"
         private val revision2 = "2026-11-04T01:00:00Z"
+        @Volatile var loseCreateResponse = false
         var updateStatus = 200
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         lateinit var vault: BitwardenVault
@@ -195,6 +236,7 @@ class BitwardenSshNativeSyncInstrumentedTest {
                         if (body["encryptedFor"]?.jsonPrimitive?.content != account || body["type"]?.jsonPrimitive?.content != "5") return MockResponse().setResponseCode(400)
                         val cipher = json.decodeFromJsonElement(CipherApiResponse.serializer(), body).copy(id = "synthetic-ssh", revisionDate = revision1)
                         remote[cipher.id] = cipher
+                        if (loseCreateResponse) return MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST)
                         return ok(cipher)
                     }
                     val source = remote[path.removePrefix("/ciphers/")] ?: return MockResponse().setResponseCode(404)
@@ -234,6 +276,7 @@ class BitwardenSshNativeSyncInstrumentedTest {
                 db.passkeyDao().deleteAllByBitwardenVaultId(vault.id)
                 db.bitwardenConflictBackupDao().deleteByVault(vault.id)
                 db.bitwardenSyncRawEntryRecordDao().deleteByVault(vault.id)
+                db.bitwardenPendingOperationDao().deleteByVault(vault.id)
                 db.bitwardenVaultDao().deleteById(vault.id)
             }
             key.clear()

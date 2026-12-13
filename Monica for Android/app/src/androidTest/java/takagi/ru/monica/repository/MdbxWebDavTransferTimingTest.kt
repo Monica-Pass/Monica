@@ -81,6 +81,18 @@ class MdbxWebDavTransferTimingTest {
         } }
     }
 
+    @Test fun interruptedGetRecoversWithoutReplacingTheFileWithPartialData() = runBlocking {
+        withServer { server, transport, dir ->
+            val target = File(dir, "vault.mdbx").apply { writeText("previous") }
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+            server.enqueue(MockResponse().setBody("complete"))
+            transport.readTo("vault.mdbx", target)
+            assertEquals("complete", target.readText())
+            assertEquals(listOf("GET", "GET"), List(server.requestCount) { server.takeRequest().method })
+            assertEquals(listOf(target.name), dir.list()?.toList())
+        }
+    }
+
     @Test fun neitherPartialResponseNorTruncatedBodyReplacesLastCompleteFile() = runBlocking {
         withServer { server, transport, dir ->
             val target = File(dir, "vault.mdbx").apply { writeText("previous") }

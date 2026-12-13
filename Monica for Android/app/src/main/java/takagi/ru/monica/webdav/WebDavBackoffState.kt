@@ -71,7 +71,7 @@ object WebDavBackoffState {
             } else {
                 computeExponentialWait(attempt)
             }
-            state.blockUntil = maxOf(state.blockUntil, now + waitMs)
+            state.blockUntil = maxOf(state.blockUntil, now + waitMs.coerceAtMost(Long.MAX_VALUE - now))
 
             if (attempt >= DISABLE_THRESHOLD) {
                 state.disableUntil = maxOf(state.disableUntil, now + DISABLE_DURATION_MS)
@@ -129,7 +129,7 @@ object WebDavBackoffState {
 
     internal fun computeExponentialWait(attempt: Int): Long {
         val safeAttempt = attempt.coerceAtLeast(1)
-        if (safeAttempt >= 64) return EXPONENTIAL_CAP_MS
+        if (safeAttempt >= 7) return EXPONENTIAL_CAP_MS
         val naive = EXPONENTIAL_BASE_MS shl (safeAttempt - 1)
         return minOf(EXPONENTIAL_CAP_MS, naive)
     }

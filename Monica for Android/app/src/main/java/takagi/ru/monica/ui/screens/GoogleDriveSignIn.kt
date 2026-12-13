@@ -21,6 +21,7 @@ import takagi.ru.monica.utils.GoogleDriveAuthorizationStep
 @Composable
 internal fun rememberGoogleDriveSignIn(onAccount: (GoogleDriveAccountSession) -> Unit, onError: (Throwable) -> Unit): () -> Unit {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val auth = remember(context) { GoogleDriveAuthManager(context) }
     val scope = rememberCoroutineScope()
     val success by rememberUpdatedState(onAccount)
@@ -30,8 +31,8 @@ internal fun rememberGoogleDriveSignIn(onAccount: (GoogleDriveAccountSession) ->
     fun fail(e: Throwable) {
         busy = false; pending = null
         failure(when ((e as? ApiException)?.statusCode) {
-            CommonStatusCodes.DEVELOPER_ERROR -> IllegalStateException(context.getString(R.string.drive_oauth_setup))
-            CommonStatusCodes.CANCELED -> CancellationException(context.getString(R.string.cloud_message_google_cancelled))
+            CommonStatusCodes.DEVELOPER_ERROR -> IllegalStateException(resources.getString(R.string.drive_oauth_setup))
+            CommonStatusCodes.CANCELED -> CancellationException(resources.getString(R.string.cloud_message_google_cancelled))
             else -> e
         })
     }
@@ -40,7 +41,7 @@ internal fun rememberGoogleDriveSignIn(onAccount: (GoogleDriveAccountSession) ->
     }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val email = pending
-        if (email == null || result.resultCode != Activity.RESULT_OK) fail(CancellationException(context.getString(R.string.cloud_message_google_cancelled)))
+        if (email == null || result.resultCode != Activity.RESULT_OK) fail(CancellationException(resources.getString(R.string.cloud_message_google_cancelled)))
         else scope.launch {
             try { finish(auth.completeAuthorization(result.data,email)) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -51,7 +52,7 @@ internal fun rememberGoogleDriveSignIn(onAccount: (GoogleDriveAccountSession) ->
         val account = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)?.trim()
         if (result.resultCode != Activity.RESULT_OK || account.isNullOrEmpty() ||
             result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE) != "com.google") {
-            fail(CancellationException(context.getString(R.string.cloud_message_google_cancelled)))
+            fail(CancellationException(resources.getString(R.string.cloud_message_google_cancelled)))
         } else scope.launch {
             pending = account
             try {

@@ -493,10 +493,9 @@ class NoteViewModel internal constructor(
                 targetVaultId = bitwardenVaultId,
                 targetFolderId = bitwardenFolderId,
                 forcePendingWhenKeepingCipher = bitwardenVaultId != null &&
-                    !existingItem?.bitwardenCipherId.isNullOrBlank(),
-                abortOnQueueFailure = true
+                    !existingItem?.bitwardenCipherId.isNullOrBlank()
             ) ?: run {
-                Log.e(TAG, "Skip note update $id: failed to queue Bitwarden delete")
+                Log.e(TAG, "Skip note update $id: Bitwarden transfer unavailable")
                 return@launch
             }
             
@@ -552,6 +551,13 @@ class NoteViewModel internal constructor(
                     "NoteViewModel",
                     "KeePass note update failed before local update: ${keepassSync.exceptionOrNull()?.message}"
                 )
+                return@launch
+            }
+            try {
+                transition.finishAfterSave()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
                 return@launch
             }
             requestBitwardenMutationSync(bitwardenVaultId)
@@ -908,8 +914,7 @@ class NoteViewModel internal constructor(
             forcePendingWhenKeepingCipher = item.bitwardenVaultId == bitwardenVaultId &&
                 item.bitwardenFolderId != bitwardenFolderId &&
                 bitwardenVaultId != null &&
-                !item.bitwardenCipherId.isNullOrBlank(),
-            abortOnQueueFailure = true
+                !item.bitwardenCipherId.isNullOrBlank()
         ) ?: return false
 
         val keepassIdentity = resolveKeePassMutationIdentity(
@@ -948,8 +953,34 @@ class NoteViewModel internal constructor(
             )
             return false
         }
+        try {
+            transition.finishAfterSave()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
         requestBitwardenMutationSync(bitwardenVaultId)
         return true
+    }
+
+    internal suspend fun copyNoteToStorage(
+        item: SecureItem, categoryId: Long?, keepassDatabaseId: Long?, keepassGroupPath: String?,
+        bitwardenVaultId: Long?, bitwardenFolderId: String?, mdbxDatabaseId: Long?, mdbxFolderId: String?
+    ): Long? {
+        if (item.itemType != ItemType.NOTE || item.hasOwnershipConflict()) return null
+        takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, item, bitwardenVaultId)
+        val decoded = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            fun plain(value: String) = securityManager?.decryptDataIfMonicaCiphertext(value) ?: value
+            NoteContentCodec.decode(plain(item.itemData), plain(item.notes))
+        }
+        return addNoteAwait(
+            content = decoded.content, title = item.title, tags = decoded.tags, customFields = decoded.customFields,
+            isMarkdown = decoded.isMarkdown, isFavorite = item.isFavorite, categoryId = categoryId,
+            imagePaths = item.imagePaths, keepassDatabaseId = keepassDatabaseId, keepassGroupPath = keepassGroupPath,
+            bitwardenVaultId = bitwardenVaultId, bitwardenFolderId = bitwardenFolderId,
+            mdbxDatabaseId = mdbxDatabaseId, mdbxFolderId = mdbxFolderId
+        )
     }
 
     suspend fun copyNoteToMonicaLocal(
@@ -1276,16 +1307,14 @@ class NoteViewModel internal constructor(
         existingItem: SecureItem?,
         targetVaultId: Long?,
         targetFolderId: String?,
-        forcePendingWhenKeepingCipher: Boolean,
-        abortOnQueueFailure: Boolean
+        forcePendingWhenKeepingCipher: Boolean
     ) = SecureItemBitwardenTransitionResolver.resolve(
         context = transferContext,
         tag = TAG,
         existingItem = existingItem,
         targetVaultId = targetVaultId,
         targetFolderId = targetFolderId,
-        forcePendingWhenKeepingCipher = forcePendingWhenKeepingCipher,
-        abortOnQueueFailure = abortOnQueueFailure
+        forcePendingWhenKeepingCipher = forcePendingWhenKeepingCipher
     ) { vaultId, cipherId, entryId ->
         bitwardenRepository?.queueTransferredCipherDelete(
             vaultId = vaultId,

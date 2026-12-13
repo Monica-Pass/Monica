@@ -173,7 +173,12 @@ internal object BitwardenCipherDocument {
     private val syncNames = names("profile folders ciphers collections policies sends")
     internal fun syncEnvelope(source: JsonObject) = normalize(source, syncNames)
 
-    /** An export or pending-create reconciliation must never use a partial result. */
+    /** Creating a cipher needs every candidate, but does not depend on Send or folder contents. */
+    fun decodeCreateReadback(source: JsonObject): SyncResponse = BitwardenDownloadSnapshot.decode(source).also {
+        require(it.unreadable.none { (kind, _) -> kind == SyncIssueKind.CIPHER }) { "Incomplete cipher list" }
+    }.response
+
+    /** Exports must not use partial results. */
     fun decodeSync(source: JsonObject, requireFolders: Boolean = false): SyncResponse =
         BitwardenDownloadSnapshot.decode(source).also {
             require(it.unreadable.isEmpty() && (!requireFolders || it.folderIds != null)) { "Incomplete sync document" }

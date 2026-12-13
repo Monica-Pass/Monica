@@ -1599,8 +1599,7 @@ class TotpViewModel internal constructor(
             forcePendingWhenKeepingCipher = !shouldFollowBoundPassword &&
                 resolvedBitwardenVaultId != null &&
                 existingItem?.bitwardenVaultId == resolvedBitwardenVaultId &&
-                !existingItem?.bitwardenCipherId.isNullOrBlank(),
-            abortOnQueueFailure = true
+                !existingItem?.bitwardenCipherId.isNullOrBlank()
         ) ?: run {
             Log.e(
                 "TotpViewModel",
@@ -1678,6 +1677,13 @@ class TotpViewModel internal constructor(
                     "TotpViewModel",
                     "KeePass TOTP update failed before local update: ${keepassSync.exceptionOrNull()?.message}"
                 )
+                return null
+            }
+            try {
+                transition.finishAfterSave()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
                 return null
             }
             requestBitwardenMutationSync(resolvedBitwardenVaultId)
@@ -2233,8 +2239,7 @@ class TotpViewModel internal constructor(
                 forcePendingWhenKeepingCipher =
                     bitwardenVaultId != null &&
                         item.bitwardenVaultId == bitwardenVaultId &&
-                        !item.bitwardenCipherId.isNullOrBlank(),
-                abortOnQueueFailure = true
+                        !item.bitwardenCipherId.isNullOrBlank()
             ) ?: return false
             val finalUpdatedItem = updatedItem.copy(
                 bitwardenCipherId = transition.cipherId,
@@ -2256,8 +2261,17 @@ class TotpViewModel internal constructor(
                 )
                 return false
             }
+            try {
+                transition.finishAfterSave()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return false
+            }
             requestBitwardenMutationSync(bitwardenVaultId)
             true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Log.e("TotpViewModel", "TOTP move failed id=$id", e)
             false
@@ -2312,16 +2326,14 @@ class TotpViewModel internal constructor(
         existingItem: SecureItem?,
         targetVaultId: Long?,
         targetFolderId: String?,
-        forcePendingWhenKeepingCipher: Boolean,
-        abortOnQueueFailure: Boolean
+        forcePendingWhenKeepingCipher: Boolean
     ) = SecureItemBitwardenTransitionResolver.resolve(
         context = applicationContext,
         tag = "TotpViewModel",
         existingItem = existingItem,
         targetVaultId = targetVaultId,
         targetFolderId = targetFolderId,
-        forcePendingWhenKeepingCipher = forcePendingWhenKeepingCipher,
-        abortOnQueueFailure = abortOnQueueFailure
+        forcePendingWhenKeepingCipher = forcePendingWhenKeepingCipher
     ) { vaultId, cipherId, entryId ->
         bitwardenRepository?.queueTransferredCipherDelete(
             vaultId = vaultId,

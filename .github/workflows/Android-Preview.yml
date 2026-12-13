@@ -331,22 +331,19 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          release_id="$(gh api repos/${{ github.repository }}/releases/tags/preview --jq '.id' 2>/dev/null || true)"
+          # A missing preview is normal. Listing avoids treating gh's JSON 404 body as an ID.
+          release_id="$(gh api --paginate "repos/${{ github.repository }}/releases" \
+            --jq '.[] | select(.tag_name == "preview" and .draft == false and .prerelease == true) | .id')"
           if [ -z "$release_id" ]; then
             echo "No existing preview release assets to clean"
             exit 0
           fi
-
-          asset_ids="$(gh api repos/${{ github.repository }}/releases/${release_id}/assets --paginate --jq '.[].id')"
-          if [ -z "$asset_ids" ]; then
-            echo "Preview release has no existing assets"
-            exit 0
-          fi
-
+          [[ "$release_id" =~ ^[0-9]+$ ]] || exit 1
+          asset_ids="$(gh api --paginate "repos/${{ github.repository }}/releases/${release_id}/assets" --jq '.[].id | tostring')"
           while IFS= read -r asset_id; do
             [ -z "$asset_id" ] && continue
-            echo "Deleting previous preview asset id=${asset_id}"
-            gh api -X DELETE repos/${{ github.repository }}/releases/assets/${asset_id}
+            [[ "$asset_id" =~ ^[0-9]+$ ]] || exit 1
+            gh api -X DELETE "repos/${{ github.repository }}/releases/assets/${asset_id}"
           done <<< "$asset_ids"
 
       - name: Publish Preview to Release
