@@ -1,22 +1,36 @@
 package design.monica.details.accountsync
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import design.monica.details.approvaldesign.*
 import kotlinx.coroutines.launch
-import takagi.ru.monica.bitwarden.ui.BitwardenVaultMotion
-import takagi.ru.monica.bitwarden.ui.bitwardenActionEntrance
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,7 +54,7 @@ private fun AccountPanel(onClose: () -> Unit, content: @Composable ColumnScope.(
 internal fun AddAccountSheet(onClose: () -> Unit, onAdd: (Provider) -> Unit) {
     var choice by remember { mutableStateOf<Provider?>(null) }
     AccountPanel(onClose = { choice?.let(onAdd) ?: onClose() }) { close ->
-        Text("添加账号", style = MaterialTheme.typography.headlineSmall)
+        Text("登录账号", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
         Provider.entries.forEachIndexed { index, provider ->
             Surface(
@@ -56,52 +70,163 @@ internal fun AddAccountSheet(onClose: () -> Unit, onAdd: (Provider) -> Unit) {
                 }
             }
         }
-        Text("预览使用示例账号，无需登录。", Modifier.padding(top = 12.dp),
+        Text("选择服务后将模拟登录，仅添加示例账号。", Modifier.padding(top = 12.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun AccountActions(
-    account: SyncAccount, motion: BitwardenVaultMotion, expanded: Boolean, onRun: () -> Unit, onRemove: () -> Unit,
+internal fun ConfigureAccountSheet(
+    owner: SyncAccount, onClose: () -> Unit, onAdd: (TargetKind, String) -> Unit,
 ) {
-    val action = if (account.backup) "备份" else "同步"
-    val busy = account.phase == SyncPhase.RUNNING
-    var confirming by remember(expanded) { mutableStateOf(false) }
-    if (confirming && !busy) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("移除账号？") },
-            text = { Text("从此设备移除 ${account.identity}，云端文件会保留。") },
-            confirmButton = {
-                TextButton(onClick = onRemove, modifier = Modifier.testTag("confirm_remove")) {
-                    Text("确认移除", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("取消") } },
-            modifier = Modifier.semantics { testTagsAsResourceId = true },
-        )
-    }
-    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) {
-        account.issue?.let { issue ->
-            Text(issue, Modifier.padding(vertical = 4.dp).bitwardenActionEntrance(motion),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    var choice by remember { mutableStateOf<TargetKind?>(null) }
+    var confirmed by remember { mutableStateOf<Pair<TargetKind, String>?>(null) }
+    val options = listOfNotNull(TargetKind.KDBX, TargetKind.MDBX, TargetKind.BACKUP.takeUnless { owner.hasBackup })
+    val enabled = LocalApprovalMotionEnabled.current
+    val motion = LocalApprovalMotion.current
+    AccountPanel(onClose = { confirmed?.let { onAdd(it.first, it.second) } ?: onClose() }) { close ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ProviderIcon(owner.provider, Modifier.size(30.dp))
+            Column {
+                Text(owner.provider.title, style = MaterialTheme.typography.titleLarge)
+                Text(owner.identity, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        FlowRow(Modifier.fillMaxWidth().bitwardenActionEntrance(motion, stage = 1),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = { confirming = true }, enabled = expanded && !busy,
-                modifier = Modifier.testTag("remove_account")) { Text("移除账号") }
-            FilledTonalButton(onClick = onRun, enabled = expanded && !busy, shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.testTag("run_target")) {
-                Text(when (account.phase) {
-                    SyncPhase.RUNNING -> "正在$action"
-                    SyncPhase.FAILED -> "重试$action"
-                    SyncPhase.SIGN_IN -> "模拟重新登录"
-                    SyncPhase.LOCKED -> "模拟解锁"
-                    else -> "立即$action"
-                })
+        Spacer(Modifier.height(16.dp))
+        AnimatedContent(choice, transitionSpec = {
+            if (enabled) (expandVertically(motion.defaultSpatialSpec(), Alignment.Top) togetherWith
+                shrinkVertically(motion.defaultSpatialSpec(), Alignment.Top)).using(null)
+            else EnterTransition.None togetherWith ExitTransition.None
+        }, label = "targetChoice") { kind ->
+            Column(Modifier.fillMaxWidth()) {
+                if (kind == null) {
+                    options.forEachIndexed { index, option ->
+                        val (icon, title, detail) = when (option) {
+                            TargetKind.KDBX -> Triple(Icons.Rounded.Key, "新建 KDBX 密码库", "兼容 KeePass")
+                            TargetKind.MDBX -> Triple(Icons.Rounded.Storage, "新建 MDBX 密码库", "使用 Monica 原生格式")
+                            TargetKind.BACKUP -> Triple(Icons.Rounded.CloudUpload, "设置全量备份", "将 Monica 数据备份到此账号")
+                            TargetKind.BITWARDEN -> return@forEachIndexed
+                        }
+                        Surface(onClick = { choice = option }, shape = staticGroupedShape(index, options.size),
+                            color = approvalRaisedCardColor(),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 3.dp).testTag("choose_${option.name}")) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f)) {
+                                    Text(title, style = MaterialTheme.typography.titleMedium)
+                                    Text(detail, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                            }
+                        }
+                    }
+                } else {
+                    val backup = kind == TargetKind.BACKUP
+                    var input by remember(kind) { mutableStateOf("") }
+                    val name = input.trim().let {
+                        if (it.endsWith(kind.extension, ignoreCase = true)) it.dropLast(kind.extension.length).trim() else it
+                    }
+                    val file = name + kind.extension
+                    val duplicate = owner.targets.any { it.name.equals(file, ignoreCase = true) }
+                    val invalid = name.any { it in "/\\:*?\"<>|" } || name == "." || name == ".."
+                    if (backup) {
+                        Text("设置全量备份", style = MaterialTheme.typography.titleMedium)
+                        Text("添加后可手动备份。全部同步只更新密码库。", Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        VaultNameField(kind, input, onChange = { input = it },
+                            error = when {
+                                duplicate -> "此账号下已有同名密码库"
+                                invalid -> "请输入有效的文件名"
+                                else -> null
+                            })
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                        TextButton(onClick = { choice = null }) { Text("返回") }
+                        Button(onClick = {
+                            if (confirmed == null) {
+                                confirmed = kind to if (backup) kind.title else file
+                                close()
+                            }
+                        }, modifier = Modifier.testTag("confirm_target"), shapes = ButtonDefaults.shapes(),
+                            enabled = backup || (name.isNotBlank() && !invalid && !duplicate)) {
+                            Text(if (backup) "添加备份" else "创建密码库")
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun VaultNameField(kind: TargetKind, value: String, onChange: (String) -> Unit, error: String?) {
+    val colors = MaterialTheme.colorScheme
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val enabled = LocalApprovalMotionEnabled.current
+    val motion = LocalApprovalMotion.current
+    val radius by animateDpAsState(if (focused) 18.dp else 28.dp,
+        if (enabled) motion.fastSpatialSpec() else snap(), label = "vaultNameCorner")
+    val container by animateColorAsState(when {
+        error != null -> colors.errorContainer
+        focused -> colors.primaryContainer
+        else -> approvalRaisedCardColor()
+    }, if (enabled) motion.fastEffectsSpec() else snap(), label = "vaultNameSurface")
+    TextField(
+        value = value, onValueChange = onChange, singleLine = true, interactionSource = interactions,
+        modifier = Modifier.fillMaxWidth().testTag("vault_name"), shape = RoundedCornerShape(radius),
+        textStyle = MaterialTheme.typography.titleMedium, isError = error != null,
+        label = { Text("密码库名称", maxLines = 1) },
+        leadingIcon = {
+            ApprovalMorphingBadge(
+                icon = if (kind == TargetKind.KDBX) Icons.Rounded.Key else Icons.Rounded.Storage,
+                active = focused, inactivePolygon = MaterialShapes.Circle, activePolygon = MaterialShapes.Cookie7Sided,
+                activeContainer = if (error == null) colors.primary else colors.error,
+                activeContent = if (error == null) colors.onPrimary else colors.onError,
+                inactiveContainer = colors.secondaryContainer, inactiveContent = colors.onSecondaryContainer,
+                modifier = Modifier.padding(start = 12.dp, end = 4.dp), size = 36.dp, iconSize = 18.dp,
+            )
+        },
+        trailingIcon = {
+            Surface(Modifier.padding(end = 12.dp), shape = CircleShape,
+                color = if (focused || error != null) approvalRaisedCardColor() else colors.surfaceContainerHigh) {
+                Text(kind.extension, Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceVariant, maxLines = 1)
+            }
+        },
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = container, unfocusedContainerColor = container, errorContainerColor = container,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent, focusedTextColor = colors.onPrimaryContainer,
+            errorTextColor = colors.onErrorContainer,
+        ),
+    )
+    if (error != null) {
+        Text(error, Modifier.padding(start = 12.dp, top = 4.dp), style = MaterialTheme.typography.bodySmall,
+            color = colors.error)
+    }
+}
+
+@Composable
+internal fun RemoveAccountDialog(account: SyncAccount, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("移除账号？") },
+        text = { Text("从此设备移除 ${account.identity}，云端文件会保留。") },
+        confirmButton = {
+            TextButton(onClick = onRemove, enabled = !account.busy, modifier = Modifier.testTag("confirm_remove")) {
+                Text("确认移除", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+    )
 }

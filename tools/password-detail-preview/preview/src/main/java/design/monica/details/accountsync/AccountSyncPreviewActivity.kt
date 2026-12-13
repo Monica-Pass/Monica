@@ -46,11 +46,13 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
     val accounts = remember {
         val initial = when (scenario) {
             "empty" -> emptyList()
-            "current" -> demoAccounts.map { it.copy(phase = SyncPhase.CURRENT, issue = null) }
+            "current" -> demoAccounts.map { it.copy(targets = it.targets.map { t -> t.copy(phase = SyncPhase.CURRENT, issue = null) }) }
             "blocked" -> demoAccounts.map {
                 when (it.id) {
-                    "one" -> it.copy(phase = SyncPhase.SIGN_IN, issue = "需要重新登录")
-                    "drive" -> it.copy(phase = SyncPhase.LOCKED, issue = "请先解锁密码库")
+                    "one" -> it.copy(needsLogin = true)
+                    "drive" -> it.copy(targets = it.targets.map { t ->
+                        if (t.backup) t else t.copy(phase = SyncPhase.LOCKED)
+                    })
                     else -> it
                 }
             }
@@ -61,10 +63,14 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
     var serial by remember { mutableIntStateOf(0) }
+    var openId by remember { mutableStateOf<String?>(null) }
+    var configuring by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
+    val approvalOwner = demoAccounts.first { it.provider == Provider.BITWARDEN }
     var approval by remember {
         val fixture = ApprovalDesignFixtures.bitwardenStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
         mutableStateOf(fixture.copy(
-            account = fixture.account.copy(email = demoAccounts.first().identity),
+            account = fixture.account.copy(email = approvalOwner.identity),
             requests = when (scenario) {
                 "empty", "current" -> emptyList()
                 "multiple" -> fixture.requests
@@ -84,15 +90,26 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
         LoginNotice(approval.account.email, it.device, approval.requests.size)
     }
 
-    fun runTarget(target: SyncAccount) {
-        val index = accounts.indexOfFirst { it.id == target.id && it.canRun }
-        if (index < 0) return
-        val running = accounts[index].copy(phase = SyncPhase.RUNNING, issue = null)
-        accounts[index] = running
+    fun updateAccount(id: String, change: (SyncAccount) -> SyncAccount) {
+        val index = accounts.indexOfFirst { it.id == id }
+        if (index >= 0) accounts[index] = change(accounts[index])
+    }
+
+    fun runTarget(owner: SyncAccount, target: SyncTarget) {
+        val account = accounts.firstOrNull { it.id == owner.id && !it.needsLogin } ?: return
+        if (target !in account.targets || target.phase == SyncPhase.RUNNING) return
+        fun replace(previous: SyncTarget, next: SyncTarget) = updateAccount(account.id) { current ->
+            current.copy(targets = current.targets.map { if (it == previous) next else it })
+        }
+        if (target.phase == SyncPhase.LOCKED) {
+            replace(target, target.copy(phase = SyncPhase.PENDING, issue = null))
+            return
+        }
+        val running = target.copy(phase = SyncPhase.RUNNING, issue = null)
+        replace(target, running)
         scope.launch {
-            delay(2300L + index * 350L)
-            val position = accounts.indexOf(running)
-            if (position >= 0) accounts[position] = running.copy(phase = SyncPhase.CURRENT, lastSuccess = "刚刚")
+            delay(2300L)
+            replace(running, running.copy(phase = SyncPhase.CURRENT, lastSuccess = "刚刚"))
         }
     }
 
@@ -106,28 +123,47 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
     AccountSyncScreen(
         accounts = accounts.toList(), request = notice, onBack = onBack,
         onReview = ::openRequests,
-        onSyncAll = { accounts.filter { !it.backup && it.canRun }.forEach(::runTarget) },
-        onAdd = { adding = true },
-        onRun = { selected ->
-            if (selected.canRun) runTarget(selected)
-            else if (selected.phase == SyncPhase.LOCKED || selected.phase == SyncPhase.SIGN_IN) {
-                val index = accounts.indexOf(selected)
-                if (index >= 0) accounts[index] = selected.copy(phase = SyncPhase.PENDING, issue = null)
+        openId = openId, onExpand = { openId = it },
+        onSyncAll = {
+            accounts.toList().filterNot { it.needsLogin }.forEach { owner ->
+                owner.vaults.filter { it.canRun }.forEach { runTarget(owner, it) }
             }
         },
-        onRemove = { selected ->
-            if (accounts.remove(selected) && selected.id == "bw") approval = approval.copy(requests = emptyList())
-        },
+        onAdd = { adding = true }, onRun = ::runTarget,
+        onConfigure = { configuring = it.id },
+        onSignIn = { owner -> updateAccount(owner.id) { it.copy(needsLogin = false) } },
+        onRemove = { removing = it.id },
     )
     if (adding) {
         AddAccountSheet(onClose = { adding = false }) { provider ->
             serial++
-            val template = demoAccounts.first { it.provider == provider }
-            accounts.add(template.copy(
-                id = "added$serial", identity = if (provider == Provider.WEBDAV) "nas$serial.example.com" else "studio$serial@example.com",
-                phase = SyncPhase.PENDING, lastSuccess = null, issue = null,
-            ))
+            val id = "added$serial"
+            val identity = if (provider == Provider.WEBDAV) "nas$serial.example.com" else "studio$serial@example.com"
+            // Bitwarden exposes the signed-in user's existing vault. Cloud storage starts unconfigured.
+            val existing = if (provider == Provider.BITWARDEN) {
+                listOf(SyncTarget("personal$id", "个人保险库", TargetKind.BITWARDEN))
+            } else emptyList()
+            accounts.add(SyncAccount(id, provider, identity, existing))
             adding = false
+            openId = id
+        }
+    }
+    accounts.firstOrNull { it.id == configuring }?.let { owner ->
+        ConfigureAccountSheet(owner, onClose = { configuring = null }) { kind, name ->
+            updateAccount(owner.id) { current ->
+                val target = SyncTarget("target${++serial}", name, kind)
+                current.copy(targets = current.targets + target)
+            }
+            configuring = null
+        }
+    }
+    accounts.firstOrNull { it.id == removing }?.let { owner ->
+        RemoveAccountDialog(owner, onDismiss = { removing = null }) {
+            if (!owner.busy && accounts.remove(owner)) {
+                if (owner.id == approvalOwner.id) approval = approval.copy(requests = emptyList())
+                openId = null
+            }
+            removing = null
         }
     }
     BitwardenLoginApprovalBottomSheet(

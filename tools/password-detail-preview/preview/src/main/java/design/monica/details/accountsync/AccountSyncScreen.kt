@@ -51,15 +51,19 @@ internal fun AccountSyncScreen(
     onReview: () -> Unit,
     onSyncAll: () -> Unit,
     onAdd: () -> Unit,
-    onRun: (SyncAccount) -> Unit,
+    openId: String?,
+    onExpand: (String?) -> Unit,
+    onRun: (SyncAccount, SyncTarget) -> Unit,
+    onConfigure: (SyncAccount) -> Unit,
+    onSignIn: (SyncAccount) -> Unit,
     onRemove: (SyncAccount) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val enabled = LocalApprovalMotionEnabled.current
     val motion = LocalApprovalMotion.current
-    val (backups, vaults) = accounts.partition { it.backup }
-    var openId by remember { mutableStateOf<String?>(null) }
-    BackHandler(openId != null) { openId = null }
+    val vaults = accounts.filterNot { it.needsLogin }.flatMap { it.vaults }
+    val scroll = rememberScrollState()
+    BackHandler(openId != null) { onExpand(null) }
     val background = if (colors.surface.luminance() > .5f) colors.surfaceContainerLow else colors.surface
     Scaffold(
         containerColor = background,
@@ -75,7 +79,7 @@ internal fun AccountSyncScreen(
                 Text("账号与同步", Modifier.weight(1f).padding(start = 10.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 14.dp)) {
                 AnimatedContent(
                     targetState = request,
                     transitionSpec = {
@@ -89,36 +93,34 @@ internal fun AccountSyncScreen(
                     }
                 }
                 if (accounts.isEmpty()) EmptyAccountSyncStage()
-                for (group in listOf(vaults, backups)) {
-                    if (group.isEmpty()) continue
-                    val backup = group.first().backup
+                else {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (backup) "备份" else "密码库同步", Modifier.weight(1f).semantics { heading() },
+                        Text("已添加的账号", Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.titleSmall, color = colors.primary)
-                        if (!backup) {
-                            val running = group.any { it.phase == SyncPhase.RUNNING }
-                            TextButton(onClick = onSyncAll, enabled = !running && group.any { it.canRun },
+                        if (vaults.isNotEmpty()) {
+                            val running = vaults.any { it.phase == SyncPhase.RUNNING }
+                            TextButton(onClick = onSyncAll, enabled = !running && vaults.any { it.canRun },
                                 modifier = Modifier.testTag("sync_all")) {
                                 if (running) ApprovalExpressiveSpinner(colors.primary, Modifier.size(18.dp))
                                 else Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text(when {
                                     running -> "同步中"
-                                    group.any { !it.canRun } -> "同步可用库"
+                                    accounts.any { it.needsLogin } || vaults.any { !it.canRun } -> "同步可用库"
                                     else -> "全部同步"
                                 })
                             }
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        group.forEachIndexed { index, account ->
+                        accounts.forEachIndexed { index, account ->
                             key(account.id) {
                                 val expanded = openId == account.id
-                                SyncAccountItemCard(account, index, group.size, expanded, accounts.size,
-                                    onToggle = { openId = if (expanded) null else account.id },
-                                    onRun = { onRun(account) },
-                                    onRemove = { openId = null; onRemove(account) })
+                                SyncAccountItemCard(account, index, accounts.size, expanded, scroll.viewportSize,
+                                    onToggle = { onExpand(if (expanded) null else account.id) },
+                                    onRun = { onRun(account, it) }, onConfigure = { onConfigure(account) },
+                                    onSignIn = { onSignIn(account) }, onRemove = { onRemove(account) })
                             }
                         }
                     }
@@ -182,8 +184,9 @@ private fun LoginNoticeBanner(
 
 @Composable
 private fun SyncAccountItemCard(
-    account: SyncAccount, index: Int, count: Int, expanded: Boolean, totalAccounts: Int,
-    onToggle: () -> Unit, onRun: () -> Unit, onRemove: () -> Unit,
+    account: SyncAccount, index: Int, count: Int, expanded: Boolean, viewportHeight: Int,
+    onToggle: () -> Unit, onRun: (SyncTarget) -> Unit, onConfigure: () -> Unit,
+    onSignIn: () -> Unit, onRemove: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val motion = rememberBitwardenVaultMotion(expanded)
@@ -192,9 +195,27 @@ private fun SyncAccountItemCard(
     val shape = rememberExpressiveGroupedShape(index, count, pressed)
     val large = LocalDensity.current.fontScale > 1.25f
     val status = @Composable {
-        SyncPhaseBadge(account.phase, account.backup, LocalApprovalMotionEnabled.current, LocalApprovalMotion.current)
+        val target = account.attentionTarget
+        if (account.needsLogin) {
+            Text("需重新登录", style = MaterialTheme.typography.labelMedium, color = colors.error)
+        } else if (target != null) {
+            SyncPhaseBadge(target.phase, target.backup, LocalApprovalMotionEnabled.current, LocalApprovalMotion.current)
+        }
     }
-    Surface(Modifier.fillMaxWidth(), shape = shape, color = approvalRaisedCardColor()) {
+    val actions = remember { BringIntoViewRequester() }
+    val actionSize = remember { mutableStateOf(IntSize.Zero) }
+    val clearance = with(LocalDensity.current) { FabClearance.toPx() }
+    LaunchedEffect(expanded, count, account.targets.size, account.needsLogin, viewportHeight, clearance) {
+        if (expanded && viewportHeight > 0) {
+            snapshotFlow { motion.spatialProgress() }.first { it >= .999f }
+            withFrameNanos { }
+            val size = actionSize.value
+            val height = (size.height + clearance).coerceAtMost(viewportHeight.toFloat())
+            actions.bringIntoView(Rect(0f, 0f, size.width.toFloat(), height))
+        }
+    }
+    Surface(Modifier.fillMaxWidth().bringIntoViewRequester(actions).onSizeChanged { actionSize.value = it },
+        shape = shape, color = approvalRaisedCardColor()) {
         Column {
             Row(Modifier.fillMaxWidth().testTag("account_${account.id}")
                 .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
@@ -217,26 +238,14 @@ private fun SyncAccountItemCard(
                     Text(account.identity, Modifier.bitwardenIdentityMotion(motion), style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (large) status()
-                    Text(listOfNotNull(account.target, account.lastSuccess).joinToString(" · "),
+                    Text(account.summary,
                         Modifier.bitwardenIdentityMotion(motion, depth = 1), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
                 }
                 BitwardenVaultToggleButton(expanded, motion, onToggle)
             }
-            val actions = remember { BringIntoViewRequester() }
-            val actionSize = remember { mutableStateOf(IntSize.Zero) }
-            val clearance = with(LocalDensity.current) { FabClearance.toPx() }
-            LaunchedEffect(expanded, totalAccounts, account.issue, clearance) {
-                if (expanded) {
-                    snapshotFlow { motion.spatialProgress() }.first { it >= .999f }
-                    withFrameNanos { }
-                    val size = actionSize.value
-                    actions.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + clearance))
-                }
-            }
-            BitwardenExpandableSection(motion, Modifier.bringIntoViewRequester(actions)
-                .onSizeChanged { actionSize.value = it }) {
-                AccountActions(account, motion, expanded, onRun, onRemove)
+            BitwardenExpandableSection(motion) {
+                AccountContents(account, motion, expanded, onRun, onConfigure, onSignIn, onRemove)
             }
         }
     }
@@ -258,7 +267,6 @@ private fun SyncPhaseBadge(
         SyncPhase.RUNNING -> colors.primaryContainer
         SyncPhase.PENDING -> colors.surfaceContainerHighest
         SyncPhase.FAILED -> colors.errorContainer
-        SyncPhase.SIGN_IN -> colors.tertiaryContainer
         SyncPhase.LOCKED -> colors.surfaceContainerHighest
     }
     val targetContent = when (phase) {
@@ -266,7 +274,6 @@ private fun SyncPhaseBadge(
         SyncPhase.RUNNING -> colors.onPrimaryContainer
         SyncPhase.PENDING -> colors.onSurfaceVariant
         SyncPhase.FAILED -> colors.onErrorContainer
-        SyncPhase.SIGN_IN -> colors.onTertiaryContainer
         SyncPhase.LOCKED -> colors.onSurface
     }
 
@@ -302,7 +309,6 @@ private fun SyncPhaseBadge(
                 SyncPhase.RUNNING -> if (backup) "备份中" else "同步中"
                 SyncPhase.PENDING -> if (backup) "待备份" else "待同步"
                 SyncPhase.FAILED -> if (backup) "备份失败" else "同步失败"
-                SyncPhase.SIGN_IN -> "需重新登录"
                 SyncPhase.LOCKED -> "已锁定"
             }
 
@@ -321,7 +327,6 @@ private fun SyncPhaseBadge(
                         SyncPhase.CURRENT -> if (backup) Icons.Rounded.CloudDone else Icons.Rounded.CheckCircle
                         SyncPhase.PENDING -> Icons.Rounded.Schedule
                         SyncPhase.FAILED -> Icons.Rounded.ErrorOutline
-                        SyncPhase.SIGN_IN -> Icons.Rounded.Key
                         SyncPhase.LOCKED -> Icons.Rounded.Lock
                         SyncPhase.RUNNING -> Icons.Rounded.Sync
                     }
@@ -403,7 +408,7 @@ private fun EmptyAccountSyncStage() {
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "添加账号后，在这里查看密码库同步和备份状态。",
+                    text = "点击右下角的加号登录账号，再选择密码库或全量备份。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -464,6 +469,6 @@ private fun AddAccountFab(onAdd: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp, pressedElevation = 6.dp),
     ) {
-        Icon(Icons.Rounded.Add, "添加账号", Modifier.size(26.dp))
+        Icon(Icons.Rounded.Add, "登录账号", Modifier.size(26.dp))
     }
 }
