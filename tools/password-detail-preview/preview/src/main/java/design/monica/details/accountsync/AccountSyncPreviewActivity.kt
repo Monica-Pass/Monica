@@ -4,17 +4,22 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Density
 import design.monica.details.approvaldesign.*
+import design.monica.details.settings.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -33,7 +38,7 @@ class AccountSyncPreviewActivity : ComponentActivity() {
             CompositionLocalProvider(LocalDensity provides Density(density.density, scale.coerceIn(0.8f, 2.2f))) {
                 ApprovalDesignTheme(darkTheme = dark, motionEnabled = motion) {
                     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                        AccountSyncPreview(intent.getStringExtra("scenario"), onBack = { finish() })
+                        AccountSyncPreview(intent.getStringExtra("scenario") ?: "dock", onBack = { finish() })
                     }
                 }
             }
@@ -43,8 +48,12 @@ class AccountSyncPreviewActivity : ComponentActivity() {
 
 @Composable
 private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
+    val fromSettings = scenario?.startsWith("dock") == true
+    val fixtureName = scenario?.removePrefix("dock-")
+    var managing by remember { mutableStateOf(!fromSettings) }
+    val motion = LocalApprovalMotionEnabled.current
     val accounts = remember {
-        val initial = when (scenario) {
+        val initial = when (fixtureName) {
             "empty" -> emptyList()
             "current" -> demoAccounts.map { it.copy(targets = it.targets.map { t -> t.copy(phase = SyncPhase.CURRENT, issue = null) }) }
             "blocked" -> demoAccounts.map {
@@ -71,8 +80,8 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
         val fixture = ApprovalDesignFixtures.bitwardenStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
         mutableStateOf(fixture.copy(
             account = fixture.account.copy(email = approvalOwner.identity),
-            requests = when (scenario) {
-                "empty", "current" -> emptyList()
+            requests = when (fixtureName) {
+                "dock", "empty", "current" -> emptyList()
                 "multiple" -> fixture.requests
                 else -> fixture.requests.take(1)
             },
@@ -81,6 +90,15 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
     var review by remember { mutableStateOf(false) }
     var session by remember { mutableIntStateOf(0) }
     var step by remember { mutableStateOf<ApprovalSheetStep>(ApprovalSheetStep.ListStep) }
+    // Inject one local event so both the idle and incoming states are reachable without a server.
+    LaunchedEffect(scenario) {
+        if (scenario != "dock") return@LaunchedEffect
+        delay(4000)
+        if (accounts.any { it.id == approvalOwner.id }) {
+            val incoming = ApprovalDesignFixtures.bitwardenStateFor(ApprovalScenario.LIST, System.currentTimeMillis())
+            approval = approval.copy(requests = incoming.requests.take(1))
+        }
+    }
     LaunchedEffect(approval.requests) {
         val expiry = approval.requests.minOfOrNull { it.expiresAtMs } ?: return@LaunchedEffect
         delay((expiry - System.currentTimeMillis()).coerceAtLeast(1L))
@@ -120,20 +138,50 @@ private fun AccountSyncPreview(scenario: String?, onBack: () -> Unit) {
         review = true
     }
 
-    AccountSyncScreen(
-        accounts = accounts.toList(), request = notice, onBack = onBack,
-        onReview = ::openRequests,
-        openId = openId, onExpand = { openId = it },
-        onSyncAll = {
-            accounts.toList().filterNot { it.needsLogin }.forEach { owner ->
-                owner.vaults.filter { it.canRun }.forEach { runTarget(owner, it) }
+    fun syncAll() {
+        accounts.toList().filterNot { it.needsLogin }.forEach { owner ->
+            owner.vaults.filter { it.canRun }.forEach { runTarget(owner, it) }
+        }
+    }
+    fun leaveAccounts() {
+        openId = null
+        if (fromSettings) managing = false else onBack()
+    }
+    BackHandler(fromSettings && managing, ::leaveAccounts)
+    val saved = rememberSaveableStateHolder()
+    AnimatedContent(managing, transitionSpec = {
+        if (!motion) EnterTransition.None togetherWith ExitTransition.None
+        else {
+            val direction = if (targetState) 1 else -1
+            (slideInHorizontally(tween(260)) { direction * it / 5 } + fadeIn(tween(180))) togetherWith
+                (slideOutHorizontally(tween(220)) { -direction * it / 6 } + fadeOut(tween(150)))
+        }
+    }, label = "settingsAccounts") { showAccounts ->
+        if (showAccounts) {
+            AccountSyncScreen(
+                accounts = accounts.toList(), request = notice, onBack = ::leaveAccounts,
+                onReview = ::openRequests, openId = openId, onExpand = { openId = it },
+                onSyncAll = ::syncAll, onAdd = { adding = true }, onRun = ::runTarget,
+                onConfigure = { configuring = it.id },
+                onSignIn = { owner -> updateAccount(owner.id) { it.copy(needsLogin = false) } },
+                onRemove = { removing = it.id },
+            )
+        } else saved.SaveableStateProvider("settings") {
+            val entry = syncDockEntry()
+            SettingsDesignPreviewScreen(
+                options = SettingsPreviewOptions(plusActivated = true, reduceMotion = !motion),
+                callbacks = SettingsPreviewCallbacks(onOpenSetting = { if (it == entry.id) managing = true }),
+                extraEntry = entry,
+            ) { searching, progress, bottom, search ->
+                SyncDock(accounts.toList(), notice, searching, progress, bottom, search,
+                    onManage = { accountId ->
+                        openId = accountId
+                        managing = true
+                        adding = accounts.isEmpty()
+                    }, onReview = ::openRequests, onSyncAll = ::syncAll)
             }
-        },
-        onAdd = { adding = true }, onRun = ::runTarget,
-        onConfigure = { configuring = it.id },
-        onSignIn = { owner -> updateAccount(owner.id) { it.copy(needsLogin = false) } },
-        onRemove = { removing = it.id },
-    )
+        }
+    }
     if (adding) {
         AddAccountSheet(onClose = { adding = false }) { provider ->
             serial++

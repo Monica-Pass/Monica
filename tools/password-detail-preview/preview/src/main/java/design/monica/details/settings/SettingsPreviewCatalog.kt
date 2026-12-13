@@ -611,13 +611,14 @@ object SettingsPreviewCatalog {
     fun searchGrouped(
         plusActivated: Boolean,
         query: String,
+        extraEntry: PreviewSettingDefinition? = null,
     ): List<GroupedSettingsSearchSection> {
         val normalized = normalizeQuery(query)
         if (normalized.isEmpty()) return emptyList()
         val words = normalized.split(Regex("\\s+")).filter(String::isNotBlank)
         if (words.isEmpty()) return emptyList()
 
-        val rankedMatches = searchableDefinitions(plusActivated).mapNotNull { entry ->
+        val rankedMatches = (searchableDefinitions(plusActivated) + listOfNotNull(extraEntry)).mapNotNull { entry ->
             val title = normalizeQuery(entry.title)
             val aliases = normalizeQuery(entry.keywords)
             val summary = normalizeQuery(entry.summary)

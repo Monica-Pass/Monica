@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">收起概览</string>
+
+    <string name="sync_overview_summary_empty">未连接账号</string>
+    <string name="sync_overview_summary_running">正在同步</string>
+    <string name="sync_overview_summary_attention">%1$d 项需处理</string>
+    <string name="sync_overview_summary_pending">%1$d 项待同步</string>
+    <string name="sync_overview_summary_synced">%1$d 个账号已同步</string>
+    <string name="sync_overview_summary_accounts">%1$d 个账号</string>
+
+    <string name="sync_overview_login_request_single">登录请求</string>
+    <string name="sync_overview_login_request_multi">%1$d 条登录请求</string>
+    <string name="sync_overview_review_action">查看</string>
+    <string name="sync_overview_review_cd">查看登录请求</string>
+
+    <string name="sync_overview_status_reauth">需登录</string>
+    <string name="sync_overview_status_failed">同步失败</string>
+    <string name="sync_overview_status_backup_failed">备份失败</string>
+    <string name="sync_overview_status_running">同步中</string>
+    <string name="sync_overview_status_backup_running">备份中</string>
+    <string name="sync_overview_status_locked">已锁定</string>
+    <string name="sync_overview_status_pending">待同步</string>
+    <string name="sync_overview_status_backup_pending">待备份</string>
+    <string name="sync_overview_status_synced">已同步</string>
+    <string name="sync_overview_status_backed_up">已备份</string>
+    <string name="sync_overview_status_unconfigured">未配置</string>
+
+
+    <string name="sync_overview_action_sync">同步</string>
+    <string name="sync_overview_action_syncing">同步中</string>
+    <string name="sync_overview_action_manage">管理账号</string>
+    <string name="sync_overview_action_add">添加账号</string>
+</resources>

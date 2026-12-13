@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 
 /**
  * Standalone Material 3 Expressive preview for Monica's redesigned Settings Home & Settings Search.
@@ -69,6 +71,9 @@ import androidx.compose.ui.unit.dp
 fun SettingsDesignPreviewScreen(
     options: SettingsPreviewOptions = SettingsPreviewOptions(),
     callbacks: SettingsPreviewCallbacks = SettingsPreviewCallbacks(),
+    extraEntry: PreviewSettingDefinition? = null,
+    dock: @Composable BoxScope.(Boolean, Float, Dp, @Composable (Modifier) -> Unit) -> Unit =
+        { _, _, bottom, search -> search(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom)) },
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -113,10 +118,11 @@ fun SettingsDesignPreviewScreen(
         label = "settingsSearchExpand",
     )
 
-    val groupedSearchResults = remember(options.plusActivated, query) {
+    val groupedSearchResults = remember(options.plusActivated, query, extraEntry) {
         SettingsPreviewCatalog.searchGrouped(
             plusActivated = options.plusActivated,
             query = query,
+            extraEntry = extraEntry,
         )
     }
 
@@ -352,20 +358,20 @@ fun SettingsDesignPreviewScreen(
         }
 
         // Layer 3: Floating Search FAB <-> Gaussian-Blurred Bottom Search Dock (above Nav Bar or IME).
-        FloatingSearchDock(
-            searchOpen = searchOpen,
-            expandProgress = expandProgress,
-            query = query,
-            blurState = blurState,
-            focusRequester = focusRequester,
-            drawInvalidationRead = blurInvalidationRead,
-            onOpenSearch = openSearchInteractively,
-            onQueryChange = { query = it },
-            onCloseSearch = closeSearch,
-            onSubmitSearch = { keyboardController?.hide() },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = currentDockBottomDp),
-        )
+        dock(searchOpen, expandProgress, currentDockBottomDp) { modifier ->
+            FloatingSearchDock(
+                searchOpen = searchOpen,
+                expandProgress = expandProgress,
+                query = query,
+                blurState = blurState,
+                focusRequester = focusRequester,
+                drawInvalidationRead = blurInvalidationRead,
+                onOpenSearch = openSearchInteractively,
+                onQueryChange = { query = it },
+                onCloseSearch = closeSearch,
+                onSubmitSearch = { keyboardController?.hide() },
+                modifier = modifier,
+            )
+        }
     }
 }
