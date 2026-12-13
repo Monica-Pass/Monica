@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <dimen name="autofill_dd_outer_inset">4dp</dimen>
+    <dimen name="autofill_dd_half_gap">1dp</dimen>
+    <dimen name="autofill_dd_outer_radius">4dp</dimen>
+    <dimen name="autofill_dd_inner_radius">2dp</dimen>
     <dimen name="autofill_auth_dialog_padding">24dp</dimen>
     <dimen name="autofill_auth_field_spacing">12dp</dimen>
     <dimen name="autofill_auth_box_corner_radius">20dp</dimen>

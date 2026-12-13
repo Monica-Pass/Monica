@@ -2,24 +2,20 @@ package takagi.ru.monica.autofill_ng.builder
 
 import android.content.Context
 import android.graphics.drawable.Icon
-import android.util.TypedValue
 import android.view.View
 import android.view.autofill.AutofillId
 import android.widget.RemoteViews
 import takagi.ru.monica.R
 import takagi.ru.monica.utils.AppLocaleStringResolver
-import kotlin.math.roundToInt
 
 internal enum class AutofillDropdownPosition(
     val credentialBackground: Int,
     val actionBackground: Int,
-    val topPaddingDp: Int,
-    val bottomPaddingDp: Int,
 ) {
-    SINGLE(R.drawable.autofill_dd_credential_bg, R.drawable.autofill_dd_action_bg, 4, 4),
-    FIRST(R.drawable.autofill_dd_credential_bg_top, R.drawable.autofill_dd_action_bg_top, 4, 1),
-    MIDDLE(R.drawable.autofill_dd_credential_bg_middle, R.drawable.autofill_dd_action_bg_middle, 1, 1),
-    LAST(R.drawable.autofill_dd_credential_bg_bottom, R.drawable.autofill_dd_action_bg_bottom, 1, 4),
+    SINGLE(R.drawable.autofill_dd_credential_bg, R.drawable.autofill_dd_action_bg),
+    FIRST(R.drawable.autofill_dd_credential_bg_top, R.drawable.autofill_dd_action_bg_top),
+    MIDDLE(R.drawable.autofill_dd_credential_bg_middle, R.drawable.autofill_dd_action_bg_middle),
+    LAST(R.drawable.autofill_dd_credential_bg_bottom, R.drawable.autofill_dd_action_bg_bottom),
 }
 
 /** Each field can show a different subset of the same FillResponse. Count only rows we attached. */
@@ -48,8 +44,6 @@ internal class AutofillDropdownOrder(
 }
 
 internal object AutofillDropdownPresentation {
-    private const val OUTER_HORIZONTAL_PADDING_DP = 4
-
     fun credential(
         context: Context,
         title: String,
@@ -59,15 +53,8 @@ internal object AutofillDropdownPresentation {
     ): RemoteViews {
         val primary = account.ifBlank { title }
         val secondary = title.takeIf { it.isNotBlank() && it != primary }
-        val sidePad = dp(context, OUTER_HORIZONTAL_PADDING_DP)
         return RemoteViews(context.packageName, R.layout.autofill_dd_row_credential).apply {
-            setViewPadding(
-                R.id.autofill_dd_credential_root,
-                sidePad,
-                dp(context, position.topPaddingDp),
-                sidePad,
-                dp(context, position.bottomPaddingDp),
-            )
+            applyInsets(context, R.id.autofill_dd_credential_root, position)
             setInt(R.id.autofill_dd_credential_card, "setBackgroundResource", position.credentialBackground)
             // Always bind both states: Android may reapply this row to an existing view.
             if (entryIcon != null) setImageViewIcon(R.id.autofill_dd_app_icon, entryIcon)
@@ -112,15 +99,8 @@ internal object AutofillDropdownPresentation {
         subtitle: Int,
     ): RemoteViews {
         val strings = AppLocaleStringResolver(context)
-        val sidePad = dp(context, OUTER_HORIZONTAL_PADDING_DP)
         return RemoteViews(context.packageName, R.layout.autofill_dd_row_action).apply {
-            setViewPadding(
-                R.id.autofill_dd_action_root,
-                sidePad,
-                dp(context, position.topPaddingDp),
-                sidePad,
-                dp(context, position.bottomPaddingDp),
-            )
+            applyInsets(context, R.id.autofill_dd_action_root, position)
             setInt(R.id.autofill_dd_action_card, "setBackgroundResource", background)
             setImageViewResource(R.id.autofill_dd_action_emblem, emblem)
             setTextViewText(R.id.autofill_dd_action_title, strings.get(title))
@@ -128,10 +108,16 @@ internal object AutofillDropdownPresentation {
         }
     }
 
-    private fun dp(context: Context, value: Int): Int =
-        TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            value.toFloat(),
-            context.resources.displayMetrics,
-        ).roundToInt()
+    private fun RemoteViews.applyInsets(context: Context, root: Int, position: AutofillDropdownPosition) {
+        val resources = context.resources
+        val outer = resources.getDimensionPixelSize(R.dimen.autofill_dd_outer_inset)
+        val inner = resources.getDimensionPixelSize(R.dimen.autofill_dd_half_gap)
+        setViewPadding(
+            root,
+            outer,
+            if (position == AutofillDropdownPosition.FIRST || position == AutofillDropdownPosition.SINGLE) outer else inner,
+            outer,
+            if (position == AutofillDropdownPosition.LAST || position == AutofillDropdownPosition.SINGLE) outer else inner,
+        )
+    }
 }

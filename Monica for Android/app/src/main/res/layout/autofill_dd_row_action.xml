@@ -6,10 +6,7 @@
     android:layout_height="wrap_content"
     android:background="@android:color/transparent"
     android:forceDarkAllowed="false"
-    android:paddingStart="4dp"
-    android:paddingTop="2dp"
-    android:paddingEnd="4dp"
-    android:paddingBottom="2dp"
+    android:padding="@dimen/autofill_dd_outer_inset"
     tools:targetApi="q">
 
     <LinearLayout
