@@ -11,5 +11,6 @@
         <activity android:name="design.monica.details.approvaldesign.ApprovalPreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
         <activity android:name=".accountsync.AccountSyncPreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
         <activity android:name=".deletedesign.DeletePreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name=".swipedesign.SwipePreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
     </application>
 </manifest>

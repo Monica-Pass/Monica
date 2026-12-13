@@ -1,0 +1,9 @@
+<resources>
+    <string name="swipe_design_select">تحديد</string>
+    <string name="swipe_design_deselect">إلغاء التحديد</string>
+    <string name="swipe_design_passwords">كلمات المرور</string>
+    <string name="swipe_design_totp">رموز التحقق</string>
+    <string name="swipe_design_notes">الملاحظات</string>
+    <string name="swipe_design_work">العمل</string>
+    <string name="swipe_design_personal">شخصي</string>
+</resources>

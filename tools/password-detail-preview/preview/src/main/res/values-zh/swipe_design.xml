@@ -1,0 +1,9 @@
+<resources>
+    <string name="swipe_design_select">选择</string>
+    <string name="swipe_design_deselect">取消选择</string>
+    <string name="swipe_design_passwords">密码</string>
+    <string name="swipe_design_totp">验证器</string>
+    <string name="swipe_design_notes">笔记</string>
+    <string name="swipe_design_work">工作</string>
+    <string name="swipe_design_personal">个人</string>
+</resources>

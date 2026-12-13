@@ -1,0 +1,9 @@
+<resources>
+    <string name="swipe_design_select">Select</string>
+    <string name="swipe_design_deselect">Deselect</string>
+    <string name="swipe_design_passwords">Passwords</string>
+    <string name="swipe_design_totp">Authenticators</string>
+    <string name="swipe_design_notes">Notes</string>
+    <string name="swipe_design_work">Work</string>
+    <string name="swipe_design_personal">Personal</string>
+</resources>

@@ -72,7 +72,7 @@ class DeletePreviewActivity : ComponentActivity() {
     }
 }
 
-private enum class Sample(val id: String, val title: Int, val target: Int, val icon: ImageVector) {
+internal enum class Sample(val id: String, val title: Int, val target: Int, val icon: ImageVector) {
     Password("password", R.string.delete_design_password, R.string.delete_design_sample_password, Icons.Rounded.Key),
     Totp("totp", R.string.delete_design_totp, R.string.delete_design_sample_totp, Icons.Rounded.Shield),
     Note("note", R.string.delete_design_note, R.string.delete_design_note_name, Icons.Rounded.Description),
@@ -107,7 +107,13 @@ private fun DeletePreview(selection: String?, motion: Boolean, select: (String?)
             }
         }
     }
-    val sample = Sample.entries.find { it.id == selection } ?: return
+    Sample.entries.find { it.id == selection }?.let { sample ->
+        SampleDeleteDialog(sample, motion) { select(null) }
+    }
+}
+
+@Composable
+internal fun SampleDeleteDialog(sample: Sample, motion: Boolean, onClosed: () -> Unit) {
     key(sample) {
         var length by remember { mutableIntStateOf(0) }
         var failed by remember { mutableStateOf(false) }
@@ -132,7 +138,7 @@ private fun DeletePreview(selection: String?, motion: Boolean, select: (String?)
             requirePassword = verify, password = "•".repeat(length),
             error = if (failed) stringResource(R.string.delete_design_error) else null,
             busy = pending, biometricAvailable = verify && sample != Sample.Totp, motionEnabled = motion,
-            closing = closing, onClosed = { select(null) },
+            closing = closing, onClosed = onClosed,
             onPasswordChange = { length = it.length.coerceAtMost(128); failed = false },
             onBiometric = { biometric = true; length = 0; failed = false; pending = true },
             onDismiss = { closing = true },
