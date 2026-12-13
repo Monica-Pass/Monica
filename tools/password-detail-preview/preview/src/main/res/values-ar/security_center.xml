@@ -1,0 +1,28 @@
+<resources>
+    <string name="sc_title">مركز الأمان</string>
+    <string name="sc_back">رجوع</string>
+    <string name="sc_all">كل الخزائن</string>
+    <string name="sc_local">الخزنة المحلية</string>
+    <string name="sc_score">درجة الأمان</string>
+    <string name="sc_scan">افحص الآن</string>
+    <string name="sc_running">جارٍ الفحص…</string>
+    <string name="sc_strength">قوة كلمات المرور</string>
+    <string-array name="sc_bands"><item>ضعيفة</item><item>متوسطة</item><item>قوية</item><item>قوية جدًا</item></string-array>
+    <string name="sc_review">عناصر الفحص</string>
+    <string name="sc_sites">روابط مشبوهة</string>
+    <string name="sc_leaks">كلمات مرور مسرّبة</string>
+    <string name="sc_reuse">كلمات مرور مكرّرة</string>
+    <string name="sc_twofactor">التحقق بخطوتين غير مفعّل</string>
+    <string name="sc_passkeys">مفاتيح المرور المتاحة</string>
+    <string name="sc_urls">روابط مكرّرة</string>
+    <string name="sc_auto">الفحص التلقائي</string>
+    <string name="sc_mixed">تجمع هذه النطاقات بين أحرف سيريلية ولاتينية متشابهة في الشكل.</string>
+    <string name="sc_saved">النطاق المحفوظ</string>
+    <string name="sc_similar">نطاق مشابه</string>
+    <string name="sc_encoded">ترميز النطاق</string>
+    <string name="sc_cyrillic">سيريلي</string>
+    <string name="sc_latin">لاتيني</string>
+    <string name="sc_clear">لا توجد عناصر للمراجعة</string>
+    <string name="sc_collapse">طيّ</string>
+    <string name="sc_compare">مقارنة الأحرف</string>
+</resources>

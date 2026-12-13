@@ -1,0 +1,28 @@
+<resources>
+    <string name="sc_title">Security center</string>
+    <string name="sc_back">Back</string>
+    <string name="sc_all">All vaults</string>
+    <string name="sc_local">Local vault</string>
+    <string name="sc_score">Security score</string>
+    <string name="sc_scan">Check now</string>
+    <string name="sc_running">Checking…</string>
+    <string name="sc_strength">Password strength</string>
+    <string-array name="sc_bands"><item>Weak</item><item>Fair</item><item>Strong</item><item>Very strong</item></string-array>
+    <string name="sc_review">Review</string>
+    <string name="sc_sites">Suspicious URLs</string>
+    <string name="sc_leaks">Exposed passwords</string>
+    <string name="sc_reuse">Reused passwords</string>
+    <string name="sc_twofactor">Missing 2FA</string>
+    <string name="sc_passkeys">Passkeys available</string>
+    <string name="sc_urls">Duplicate URLs</string>
+    <string name="sc_auto">Automatic checks</string>
+    <string name="sc_mixed">These saved domains mix similar-looking Cyrillic and Latin letters.</string>
+    <string name="sc_saved">Saved domain</string>
+    <string name="sc_similar">Similar domain</string>
+    <string name="sc_encoded">Punycode</string>
+    <string name="sc_cyrillic">Cyrillic</string>
+    <string name="sc_latin">Latin</string>
+    <string name="sc_clear">Nothing to review</string>
+    <string name="sc_collapse">Collapse</string>
+    <string name="sc_compare">Compare letters</string>
+</resources>

@@ -1,0 +1,28 @@
+<resources>
+    <string name="sc_title">安全中心</string>
+    <string name="sc_back">返回</string>
+    <string name="sc_all">全部数据库</string>
+    <string name="sc_local">本地数据库</string>
+    <string name="sc_score">安全评分</string>
+    <string name="sc_scan">立即检查</string>
+    <string name="sc_running">检查中…</string>
+    <string name="sc_strength">密码强度</string>
+    <string-array name="sc_bands"><item>弱</item><item>中等</item><item>强</item><item>很强</item></string-array>
+    <string name="sc_review">检查项目</string>
+    <string name="sc_sites">可疑网址</string>
+    <string name="sc_leaks">已泄露密码</string>
+    <string name="sc_reuse">重复密码</string>
+    <string name="sc_twofactor">未启用两步验证</string>
+    <string name="sc_passkeys">可用通行密钥</string>
+    <string name="sc_urls">重复网址</string>
+    <string name="sc_auto">自动检查</string>
+    <string name="sc_mixed">这些域名混用了外形相似的西里尔字母和拉丁字母。</string>
+    <string name="sc_saved">已保存的域名</string>
+    <string name="sc_similar">相似域名</string>
+    <string name="sc_encoded">域名编码</string>
+    <string name="sc_cyrillic">西里尔字母</string>
+    <string name="sc_latin">拉丁字母</string>
+    <string name="sc_clear">没有需要核对的条目</string>
+    <string name="sc_collapse">收起</string>
+    <string name="sc_compare">对比字母</string>
+</resources>
