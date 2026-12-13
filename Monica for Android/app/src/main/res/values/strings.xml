@@ -3824,9 +3824,7 @@
     <string name="password_list_quick_folders_style_classic">Classic</string>
     <string name="password_list_quick_folders_style_m3">Card</string>
     <string name="password_list_quick_folder_path_banner_switch_title">Show folder path</string>
-    <string name="password_list_quick_folder_path_banner_switch_desc"></string>
     <string name="password_list_system_back_to_parent_folder_switch_title">Back goes up one folder</string>
-    <string name="password_list_system_back_to_parent_folder_switch_desc"></string>
     <string name="category_selection_menu_databases">Databases</string>
     <string name="category_selection_menu_quick_filters">Quick filters</string>
     <string name="category_selection_menu_folders">Category folders</string>

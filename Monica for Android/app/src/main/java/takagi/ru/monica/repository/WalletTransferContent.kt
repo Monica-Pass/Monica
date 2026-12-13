@@ -4,6 +4,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.model.*
+import takagi.ru.monica.util.TotpDataResolver
 
 /** Card faces refer to attachment bytes by name; copying the JSON alone cannot recreate an image. */
 internal fun walletFaceAttachment(type: ItemType, payload: String, decrypt: (String) -> String): String? {
@@ -24,7 +25,7 @@ internal fun walletTransferContentMatches(type: ItemType, source: String, target
         if (Json.parseToJsonElement(source) == Json.parseToJsonElement(target)) return true
         when (type) {
             ItemType.NOTE -> Json.decodeFromString<NoteData>(source) == Json.decodeFromString<NoteData>(target)
-            ItemType.TOTP -> Json.decodeFromString<TotpData>(source) == Json.decodeFromString<TotpData>(target)
+            ItemType.TOTP -> TotpDataResolver.transferContentMatches(source, target)
             ItemType.BANK_CARD -> Json.decodeFromString<BankCardData>(source) == Json.decodeFromString<BankCardData>(target)
             ItemType.DOCUMENT -> Json.decodeFromString<DocumentData>(source) == Json.decodeFromString<DocumentData>(target)
             ItemType.BILLING_ADDRESS -> Json.decodeFromString<BillingAddressData>(source) == Json.decodeFromString<BillingAddressData>(target)

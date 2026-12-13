@@ -635,11 +635,12 @@ class MoveGateRollbackTest {
             portable.contains("if (sourceCommitted) throw PortableTransferSourceCommittedException(failure)") &&
                 portable.contains("throw PortableTransferSourceRetainedException(failure)"),
         )
-        val sourceDelete = portable.indexOf("if (!copy) {")
-        val destinationVerified = portable.indexOf("\"Attachment content differs. The source was retained.\"")
+        val destinationVerified = portable.indexOf("check(expectedAssets == actualAssets)")
+        val sourceDelete = portable.indexOf("repo.mdbx.managerDeleteVerifiedSource(")
+        val retained = portable.indexOf("throw PortableTransferSourceRetainedException(failure)")
         assertTrue(
             "“源已保留”标记只允许出现在目标写入与读回校验之后",
-            sourceDelete > destinationVerified && destinationVerified >= 0,
+            destinationVerified >= 0 && sourceDelete > destinationVerified && retained > sourceDelete,
         )
         assertTrue(
             "数据库管理器必须把该标记带进失败报告",

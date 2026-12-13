@@ -198,7 +198,11 @@ android {
     testOptions {
         unitTests.includeAndroidResources = true
         // Release old Robolectric sandboxes between groups; keep production KDF headroom checks intact.
-        unitTests.all { forkEvery = 64 }
+        unitTests.all {
+            forkEvery = 64
+            // Robolectric and the real Argon2 registration vectors share a test worker.
+            maxHeapSize = '1024m'
+        }
     }
 
     sourceSets {

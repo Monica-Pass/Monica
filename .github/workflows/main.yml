@@ -48,7 +48,7 @@ concurrency:
 
 jobs:
   android-ci:
-    name: Lint, test diagnostics, and debug build
+    name: Lint, unit tests, and debug build
     runs-on: ubuntu-latest
     timeout-minutes: 75
     defaults:
@@ -116,8 +116,7 @@ jobs:
       - name: Verify nearby sync with real Room and host JNI
         run: ./gradlew :app:testDebugUnitTest --tests 'takagi.ru.monica.lansync.*' --stacktrace --no-daemon
 
-      - name: Run unit tests (diagnostic)
-        continue-on-error: true
+      - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
 
       - name: Upload unit test reports

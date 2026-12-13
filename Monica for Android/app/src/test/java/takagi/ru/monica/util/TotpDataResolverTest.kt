@@ -1,12 +1,26 @@
 package takagi.ru.monica.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.model.OtpType
 import takagi.ru.monica.data.model.TotpData
+import takagi.ru.monica.repository.walletTransferContentMatches
 
 class TotpDataResolverTest {
+
+    @Test
+    fun transferAcceptsExplicitDefaultsButRejectsLostFieldsAndRewrittenParameters() {
+        val source = """{"secret":"ABC","counter":7}"""
+        fun matches(target: String) = walletTransferContentMatches(ItemType.TOTP, source, target)
+        assertTrue(matches("""{"counter":7,"digits":6,"secret":"ABC"}"""))
+        assertFalse(matches("""{"secret":"ABC"}"""))
+        assertFalse(matches("""{"secret":"ABC","counter":7,"future":true}"""))
+        assertFalse(matches("""{"secret":"abc","counter":7}"""))
+        assertFalse(matches("""{"secret":"ABC","counter":7,"period":0}"""))
+    }
 
     @Test
     fun nativeWriteDistinguishesUnboundFromMalformedStoredProjects() {

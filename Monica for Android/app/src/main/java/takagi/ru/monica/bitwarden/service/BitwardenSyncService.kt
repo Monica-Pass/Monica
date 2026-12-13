@@ -2012,12 +2012,14 @@ class BitwardenSyncService(
         )
     }
 
-    private fun resolveBitwardenTotpPayload(entry: PasswordEntry): String {
-        val plainAuthenticatorKey = resolvePlainStoredSensitiveValueForBitwardenUpload(
+    private fun readPlainAuthenticatorKey(entry: PasswordEntry): String =
+        resolvePlainStoredSensitiveValueForBitwardenUpload(
             storedValue = entry.authenticatorKey,
             entryId = entry.id,
             fieldName = "authenticatorKey"
         )
+
+    private fun resolveBitwardenTotpPayload(entry: PasswordEntry, plainAuthenticatorKey: String = readPlainAuthenticatorKey(entry)): String {
         return TotpDataResolver.fromAuthenticatorKey(
             rawKey = plainAuthenticatorKey,
             fallbackIssuer = entry.website,
@@ -2171,7 +2173,7 @@ class BitwardenSyncService(
                     mayCreate += current // Native SSH uses the exact encrypted receipt journal, never a type-1 login.
                     continue
                 }
-                val matches = byContent[localLoginFingerprint(current)].orEmpty()
+                val matches = localLoginFingerprints(current).flatMap { byContent[it].orEmpty() }
                 if (matches.size > 1) continue
                 if (matches.isEmpty()) {
                     mayCreate += current
@@ -2263,20 +2265,19 @@ class BitwardenSyncService(
             cipher.favorite, cipher.folderId, remoteAppPackage, remoteWebsites)
     }
 
-    private fun localLoginFingerprint(entry: PasswordEntry): String {
+    private fun localLoginFingerprints(entry: PasswordEntry): Set<String> {
         val localWebsites = PasswordWebsiteCodec.parse(entry.website)
             .filter { it.isNotBlank() }
             .map(::normalizeWebsiteKey)
             .distinct()
         val localPassword = resolvePlainPasswordForBitwardenUpload(entry.password, entry.id)
-        val localAuthenticatorKey = resolvePlainStoredSensitiveValueForBitwardenUpload(
-            storedValue = entry.authenticatorKey,
-            entryId = entry.id,
-            fieldName = "authenticatorKey"
-        )
-
-        return loginFingerprint(entry.title, entry.username, localPassword, entry.notes, localAuthenticatorKey,
+        // A default otpauth URI uploads as Base32. Older copies may retain the original URI.
+        // Look up both forms so two different matching records are still treated as ambiguous.
+        val original = readPlainAuthenticatorKey(entry)
+        val uploaded = resolveBitwardenTotpPayload(entry, original)
+        fun fingerprint(otp: String) = loginFingerprint(entry.title, entry.username, localPassword, entry.notes, otp,
             entry.isFavorite, entry.bitwardenFolderId, entry.appPackageName, localWebsites)
+        return if (original == uploaded) setOf(fingerprint(original)) else setOf(fingerprint(original), fingerprint(uploaded))
     }
 
     private fun appendPasswordUploadFailureLog(

@@ -49,17 +49,31 @@ class PasswordBatchAttachmentTransferRegressionGuardTest {
 
         val portable = projectFile("app/src/main/java/takagi/ru/monica/repository/DatabaseManagerPortable.kt").readText()
             .substringAfter("suspend fun managerTransferPortable(", missingDelimiterValue = "")
+            .substringBefore("internal fun managerDecryptStoredSensitiveValue(")
         val listTransfer = projectFile("app/src/main/java/takagi/ru/monica/viewmodel/MdbxListTransfer.kt").readText()
         val moves = viewModelSource.substringAfter("suspend fun movePasswordsToMdbxFoldersAwait(")
         val confirmed = moves.indexOf("confirmPasswordMoveSourceDeletionOrThrow(sourceDeleteGate, crossStore")
         assertTrue(confirmed >= 0 && moves.indexOf("transfer.transfer(crossStore, target, folderIdsByPasswordId") > confirmed)
         assertTrue(listTransfer.contains("repo.transfer(DatabaseManagerLocation(from), DatabaseManagerLocation(target)") &&
             listTransfer.contains("it.sourceRetainedAfterCopy"))
+        val sessionCheck = portable.substringAfter("fun checkSessions() {", "").substringBefore("val loader =")
+        assertTrue("Recheck both the app and vault sessions before deleting the source",
+            sessionCheck.contains("SessionManager.isUnlocked.value") &&
+                sessionCheck.contains("SessionManager.lockGeneration.value == appGeneration") &&
+                sessionCheck.contains("bw.isVaultUnlocked(id)") && sessionCheck.contains("bw.getVaultSessionGeneration(id) == generation"))
         val checks = listOf("check(copiedAssets.size == assets.size)", "NativeApiTokenAssets.digest(bytes)",
-            "val bytes = actual.read()", "check(expectedAssets == actualAssets)", "check(SessionManager.isUnlocked.value)", "if (!copy)")
+            "val bytes = actual.read()", "check(expectedAssets == actualAssets)")
         val offsets = checks.map(portable::indexOf)
         assertTrue("Destination attachment count, digest and contents must be verified before source removal",
             offsets.all { it >= 0 } && offsets.zipWithNext().all { (a, b) -> a < b })
+        // Bitwarden also uses a move-only branch for destination acknowledgement before readback.
+        val move = portable.indexOf("if (!copy) {", offsets.last())
+        val recheck = portable.indexOf("checkSessions()", move)
+        assertTrue("Recheck sessions inside the move-only branch", move > offsets.last() && recheck > move)
+        for (removal in listOf(".queueTransferredCipherDelete(", ".managerDeleteVerifiedSource(",
+            ".deleteNativeEntries(", "password.copy(isDeleted = true", "item.copy(isDeleted = true")) {
+            assertTrue("$removal must follow attachment readback and session validation", portable.indexOf(removal) > recheck)
+        }
         assertTrue(viewModelSource.contains("facade.cloneAttachmentsToNewParent(entry.id, newId)"))
         assertTrue(viewModelSource.contains("facade.purgeByPassword(entry.id)"))
         assertTrue(viewModelSource.contains("attachmentRepository.convertSourceToLocal("))

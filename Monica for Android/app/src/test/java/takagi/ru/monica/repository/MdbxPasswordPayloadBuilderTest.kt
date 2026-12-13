@@ -109,20 +109,20 @@ class MdbxPasswordPayloadBuilderTest {
         val rows = listOf(
             CustomField(id = 2, entryId = 42, title = " pinned ", value = "v2", isProtected = true, sortOrder = 0),
             CustomField(id = 1, entryId = 42, title = "a", value = "v1", isProtected = false, sortOrder = 0),
-            CustomField(id = 3, entryId = 42, title = "", value = "dropped", isProtected = false, sortOrder = 0),
+            CustomField(id = 3, entryId = 42, title = "", value = "unnamed", isProtected = true, sortOrder = 1),
+            CustomField(id = 4, entryId = 42, title = "  ", value = "spaces", isProtected = false, sortOrder = 2),
         )
         val fields = build(customFieldRows = rows).getJSONArray("custom_fields")
-        assertEquals(2, fields.length())
-        val first = fields.getJSONObject(0)
-        val second = fields.getJSONObject(1)
-        assertEquals(setOf("title", "value", "is_protected", "sort_order"), first.keys().asSequence().toSet())
-        assertEquals("a", first.getString("title"))
-        assertEquals("v1", first.getString("value"))
-        assertFalse(first.getBoolean("is_protected"))
-        // 依 (sort_order, id) 排序、标题原样保留（跨端契约：不归一化标题）。
-        assertEquals(" pinned ", second.getString("title"))
-        assertEquals("v2", second.getString("value"))
-        assertTrue(second.getBoolean("is_protected"))
+        // A saved field without a title can still contain a value. Preserve it and its protection flag.
+        assertEquals(rows.size, fields.length())
+        listOf(rows[1], rows[0], rows[2], rows[3]).forEachIndexed { index, expected ->
+            val actual = fields.getJSONObject(index)
+            assertEquals(setOf("title", "value", "is_protected", "sort_order"), actual.keys().asSequence().toSet())
+            assertEquals(expected.title, actual.getString("title"))
+            assertEquals(expected.value, actual.getString("value"))
+            assertEquals(expected.isProtected, actual.getBoolean("is_protected"))
+            assertEquals(expected.sortOrder, actual.getInt("sort_order"))
+        }
     }
 
     @Test fun contentExtensionSecretsUseTheCallerSuppliedDecryption() {

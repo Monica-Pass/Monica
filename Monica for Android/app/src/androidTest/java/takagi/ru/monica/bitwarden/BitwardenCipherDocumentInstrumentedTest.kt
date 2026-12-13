@@ -925,6 +925,37 @@ class BitwardenCipherDocumentInstrumentedTest {
         }
     }
 
+    @Test fun pendingCreateRebindsUsingTheUploadedOtpRepresentation(): Unit = runBlocking {
+        val secret = "JBSWY3DPEHPK3PXP"
+        val uri = "otpauth://totp/Synthetic?secret=$secret&digits=6&period=30"
+        for (values in listOf(listOf(secret), listOf(uri), listOf(secret, uri))) scenario {
+            seed("lost-otp", 1)
+            val source = remote.getValue("lost-otp")
+            for ((index, value) in values.withIndex()) {
+                val cipherId = if (index == 0) "lost-otp" else "duplicate"
+                val login = source.getValue("login").jsonObject + ("totp" to JsonPrimitive(BitwardenCrypto.encryptString(value, key)))
+                remote[cipherId] = JsonObject(source + ("id" to JsonPrimitive(cipherId)) + ("login" to JsonObject(login)))
+            }
+            val storedOtp = security.encryptData(uri)
+            val id = db.passwordEntryDao().insert(takagi.ru.monica.data.PasswordEntry(
+                title = "Synthetic lost-otp", website = "", username = "synthetic-user",
+                password = security.encryptData("synthetic-secret"), notes = "Synthetic notes", authenticatorKey = storedOtp,
+                bitwardenVaultId = vault.id, bitwardenCipherType = 1, bitwardenLocalModified = true))
+            val result = service.uploadLocalEntries(vault, token, key) as UploadResult.Success
+            assertEquals(0, attemptedPosts)
+            val rebound = requireNotNull(db.passwordEntryDao().getPasswordEntryById(id))
+            if (values.size == 1) {
+                assertEquals(0, result.failed)
+                assertEquals("lost-otp", rebound.bitwardenCipherId)
+            } else {
+                assertEquals(1, result.failed)
+                assertNull(rebound.bitwardenCipherId)
+                assertTrue(rebound.bitwardenLocalModified)
+            }
+            assertEquals(storedOtp, rebound.authenticatorKey)
+        }
+    }
+
     @Test fun lostCreateRebindsWithoutPostingAgainAndKeepsExplicitHistoryClear(): Unit = runBlocking {
         scenario {
             seed("lost-create", 1)

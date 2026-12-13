@@ -291,10 +291,17 @@ class BiometricUnlockRegressionGuardTest {
             bitwardenSyncSource.contains("private fun resolvePlainStoredSensitiveValueForBitwardenUpload(") &&
                 bitwardenSyncSource.contains("securityManager.looksLikeMonicaCiphertext(storedValue)") &&
                 bitwardenSyncSource.contains("securityManager.decryptData(storedValue)") &&
-                bitwardenSyncSource.contains("val plainAuthenticatorKey = resolvePlainStoredSensitiveValueForBitwardenUpload(") &&
+                bitwardenSyncSource.contains("resolvePlainStoredSensitiveValueForBitwardenUpload(") &&
+                bitwardenSyncSource.contains("storedValue = entry.authenticatorKey") &&
                 bitwardenSyncSource.contains("rawKey = plainAuthenticatorKey") &&
-                bitwardenSyncSource.contains("val localAuthenticatorKey = resolvePlainStoredSensitiveValueForBitwardenUpload(") &&
-                bitwardenSyncSource.contains("localAuthenticatorKey == remoteTotp")
+                bitwardenSyncSource.contains("crypto.encryptString(resolveBitwardenTotpPayload(entry), symmetricKey)") &&
+                bitwardenSyncSource.contains("val original = readPlainAuthenticatorKey(entry)") &&
+                bitwardenSyncSource.contains("val uploaded = resolveBitwardenTotpPayload(entry, original)") &&
+                bitwardenSyncSource.contains("val remoteTotp = decryptReconciliationField(login.totp, symmetricKey)") &&
+                bitwardenSyncSource.contains("loginFingerprint(entry.title, entry.username, localPassword, entry.notes, otp,") &&
+                bitwardenSyncSource.contains("loginFingerprint(remoteTitle, remoteUsername, remotePassword, remoteNotes, remoteTotp,") &&
+                bitwardenSyncSource.contains("add(otp)") &&
+                bitwardenSyncSource.contains("localLoginFingerprints(current).flatMap { byContent[it].orEmpty() }")
         )
         assertTrue(
             "ZIP/WebDAV/OneDrive backup must export portable TOTP values instead of device-local Room ciphertext.",
@@ -355,6 +362,8 @@ class BiometricUnlockRegressionGuardTest {
                 passwordViewModelSource.contains("authenticatorKey = encodeAuthenticatorKeyForStorage(normalizedBoundEntry.authenticatorKey)") &&
                 passwordViewModelSource.contains("repository.updateAuthenticatorKey(id, encodeAuthenticatorKeyForStorage(authenticatorKey))")
         )
+        val standaloneSync = cipherSyncSource.substringAfter("private suspend fun syncTotpCipher(")
+            .substringBefore("private suspend fun ")
         assertTrue(
             "Bitwarden sync imports must store TOTP locally encrypted, while upload paths still decrypt before sending.",
             bitwardenSyncSource.contains("private fun encodeBitwardenTotpForLocalStorage(totpPayload: String): String") &&
@@ -363,7 +372,10 @@ class BiometricUnlockRegressionGuardTest {
                 cipherSyncSource.contains("private fun encodeBitwardenTotpForLocalStorage(totpPayload: String): String") &&
                 cipherSyncSource.contains("val storedTotp = encodeBitwardenTotpForLocalStorage(totp)") &&
                 cipherSyncSource.contains("authenticatorKey = storedTotp") &&
-                cipherSyncSource.contains("securityManager.encryptDataLegacyCompat(json.encodeToString(totpData))") &&
+                cipherSyncSource.contains("return WalletContents(name, notes, json.encodeToString(totpData))") &&
+                standaloneSync.contains("val (name, notes, raw) = readTotp(cipher, symmetricKey, existing)") &&
+                standaloneSync.contains("val itemData = securityManager.encryptDataLegacyCompat(raw)") &&
+                standaloneSync.contains("itemData = itemData") && !standaloneSync.contains("itemData = raw") &&
                 cipherSyncSource.contains("decryptIfNeeded = securityManager::decryptDataIfMonicaCiphertext")
         )
     }
@@ -907,8 +919,8 @@ class BiometricUnlockRegressionGuardTest {
             .substringBefore("private suspend fun preparePasswordAutofill(")
         val prepareBody = pickerSource.substringAfter("private suspend fun preparePasswordAutofill(")
             .substringBefore("private fun handleGeneratedPasswordFill(")
-        val otpActionBody = pickerSource.substringAfter("private suspend fun processSelectedOtpActions(password: PasswordEntry) {")
-            .substringBefore("private suspend fun generateOtpCodeForPassword")
+        val otpActions = projectFile("app/src/main/java/takagi/ru/monica/autofill_ng/AutofillOtpActions.kt").readSourceText()
+        val otpActionBody = otpActions.substringAfter("fun launchAfterFill(").substringBefore("fun hasUsableSecret(")
 
         assertFalse(
             "Autofill button confirmation must not decrypt passwords directly on the main-thread return path.",
@@ -933,11 +945,14 @@ class BiometricUnlockRegressionGuardTest {
         assertFalse("Stale ID-only plaintext prewarming must not return", pickerSource.contains("private fun prewarmPasswordAutofill("))
         assertTrue(
             "OTP copy/notification side effects should use suspending IO reads instead of runBlocking on the selection path.",
-            otpActionBody.contains("AutofillOtpActions(applicationContext).process(password, isAuthorized = {") &&
-                otpActionBody.contains("!AutofillPasswordSource.isNative(password) || source?.isCurrent(password) == true") &&
-                !otpActionBody.contains("runBlocking") &&
-                projectFile("app/src/main/java/takagi/ru/monica/autofill_ng/AutofillOtpActions.kt").readSourceText()
-                    .let { it.contains("withContext(Dispatchers.IO)") && !it.contains("runBlocking") }
+            handleBody.substringAfter("onFilled = {").contains("AutofillOtpActions.launchAfterFill(applicationContext, password.id, selected, generation)") &&
+                otpActions.contains("withContext(Dispatchers.IO)") && !otpActions.contains("runBlocking") &&
+                otpActionBody.contains("postFillScope.launch") &&
+                otpActionBody.contains("SecurityManager.dataReadGeneration.value == generation") &&
+                otpActionBody.contains("source.getSelected(selection)") &&
+                otpActionBody.contains("current() && source.matchesSelection(entry, selection)") &&
+                otpActionBody.contains("AutofillOtpActions(appContext).process(password)") &&
+                otpActionBody.contains("current() && security.isDataReadCurrent(generation)")
         )
         assertTrue(
             "Autofill picker initial load should use the password-list M3E loading indicator and move first database reads off the main thread.",

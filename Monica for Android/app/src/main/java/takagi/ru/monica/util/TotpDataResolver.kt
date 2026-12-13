@@ -24,6 +24,10 @@ object TotpDataResolver {
     internal fun storedProjectBinding(plaintext: String): Long? =
         json.decodeFromString<TotpData>(plaintext).boundPasswordId
 
+    /** Transfer verification compares decrypted JSON without normalizing or dropping unknown fields. */
+    internal fun transferContentMatches(source: String, target: String): Boolean =
+        Json.decodeFromString<TotpData>(source) == Json.decodeFromString<TotpData>(target)
+
     fun fromAuthenticatorKey(
         rawKey: String,
         fallbackIssuer: String = "",

@@ -10,6 +10,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -343,19 +344,32 @@ class DeviceManualSyncTest {
         val gate = ReflectionHelpers.getField<Mutex>(fixture.coordinator, "gate")
         val issue = DevicePasskeySyncIssue("fixture", "Synthetic account", "example.test",
             takagi.ru.monica.passkey.PasskeyPortability.COUNTER_HISTORY, skipForCounter = true)
-        suspend fun await(check: () -> Boolean) = withTimeout(10_000) { while (!check()) delay(10) }
+        suspend fun awaitState(check: (DeviceSyncState) -> Boolean) = withTimeout(10_000) {
+            fixture.coordinator.state.first { check(it) }
+        }
         try {
             val stale = consent.review(listOf(issue), setOf("phone"))!!
             val current = consent.review(listOf(issue.copy(identity = "new")), setOf("phone"))!!
             fixture.coordinator.confirmPasskeySync(stale, true)
-            await { fixture.coordinator.state.value.passkeyReview == current }
+            awaitState { it.passkeyReview == current }
             assertFalse(fixture.store.passkeyNoticeSuppressed())
-            fixture.coordinator.cancelPasskeySync()
-            await { fixture.coordinator.state.value.passkeyReview == null }
+            // Cancel hides the dialog immediately, but pause() clears pending consent under the gate.
+            // Keep those phases distinct so cleanup cannot invalidate the next review.
+            gate.withLock {
+                fixture.coordinator.cancelPasskeySync()
+                assertEquals("cancelling", fixture.coordinator.state.value.phase)
+                assertNull(fixture.coordinator.state.value.passkeyReview)
+                assertEquals(current, consent.pending)
+            }
+            awaitState { it.phase == "cancelled" && it.passkeyReview == null }
             assertFalse(fixture.store.passkeyNoticeSuppressed())
-            val accepted = gate.withLock { consent.review(listOf(issue), setOf("phone"))!! }
+            val accepted = gate.withLock {
+                assertNull(consent.pending)
+                consent.review(listOf(issue), setOf("phone"))!!
+            }
             fixture.coordinator.confirmPasskeySync(accepted, true)
-            await { fixture.store.passkeyNoticeSuppressed() }
+            awaitState { it.passkeyNoticeSuppressed && it.passkeyReview == null }
+            assertTrue(fixture.store.passkeyNoticeSuppressed())
             val reopened = DeviceSyncPreferenceStore(context, SecurityManager(context), fixture.preferenceName)
             assertTrue(reopened.passkeyNoticeSuppressed())
             fixture.store.save(fixture.settings)
