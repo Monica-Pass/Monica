@@ -641,11 +641,6 @@ fun SimpleMainScreen(
     // 目前 SwipeableAddFab 应该自己处理了返回键（如果有 BackHandler）
     // 为了安全起见，我们只在最外层处理
     BackHandler(enabled = true) {
-        if (passwordHistoryPageMode.isVisible) {
-            passwordHistoryPageMode = PasswordHistoryPageMode.NONE
-            passwordHistoryInitialTrashScopeKey = null
-            return@BackHandler
-        }
         if (backPressedOnce) {
             // 第二次按返回键,退出应用
             (context as? android.app.Activity)?.finish()
@@ -735,6 +730,7 @@ fun SimpleMainScreen(
 
     // CardWallet state
     var cardWalletSubTab by rememberSaveable { mutableStateOf(CardWalletTab.ALL) }
+    var walletTrashOpen by rememberSaveable { mutableStateOf(false) }
     var cardWalletBitwardenVaultId by rememberSaveable { mutableStateOf<Long?>(null) }
     var noteBitwardenVaultId by remember { mutableStateOf<Long?>(null) }
     var walletUnifiedAddType by rememberSaveable { mutableStateOf(CardWalletTab.BANK_CARDS) }
@@ -1105,11 +1101,22 @@ fun SimpleMainScreen(
         passwordHistoryInitialTrashScopeKey = newItemFilter.toTrashScopeFilter().key
         passwordHistoryPageMode = PasswordHistoryPageMode.TRASH
     }
+    val showingTrash = when (currentTab) {
+        BottomNavItem.CardWallet -> walletTrashOpen
+        BottomNavItem.Passwords, BottomNavItem.VaultV2 -> passwordHistoryPageMode.isVisible
+        else -> false
+    }
     val closeHistoryPage: () -> Unit = {
         trashSelectionMode.value = false
-        passwordHistoryPageMode = PasswordHistoryPageMode.NONE
-        passwordHistoryInitialTrashScopeKey = null
+        isFabVisible = true
+        if (currentTab == BottomNavItem.CardWallet) {
+            walletTrashOpen = false
+        } else {
+            passwordHistoryPageMode = PasswordHistoryPageMode.NONE
+            passwordHistoryInitialTrashScopeKey = null
+        }
     }
+    BackHandler(enabled = showingTrash, onBack = closeHistoryPage)
     val isPasskeyDataNeeded = currentTab == BottomNavItem.Passkey ||
         currentTab == BottomNavItem.VaultV2 ||
         selectedPasskey != null ||
@@ -1679,6 +1686,13 @@ fun SimpleMainScreen(
     val cardWalletContentState = CardWalletContentState(
         currentTab = cardWalletSubTab,
         onTabSelected = { cardWalletSubTab = it },
+        showTrash = walletTrashOpen,
+        onOpenTrash = {
+            isDocumentSelectionMode = false
+            isBankCardSelectionMode = false
+            walletTrashOpen = true
+        },
+        onTrashSelectionModeChange = onTrashSelectionModeChange,
         onCardClick = { cardId ->
             handleBankCardOpen(cardId)
         },
@@ -2555,7 +2569,7 @@ fun SimpleMainScreen(
         wideFabHostWidth = wideFabHostWidth,
         vaultV2HasWideDetail = vaultV2SuppressesFab,
         appSettings = appSettings,
-        passwordHistoryPageMode = passwordHistoryPageMode,
+        isHistoryPage = showingTrash,
         onNavigateBackFromHistory = closeHistoryPage,
         isAnySelectionMode = isAnySelectionMode,
         isAddingPasswordInline = isAddingPasswordInline,

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import takagi.ru.monica.ui.screens.CardWalletScreen
 import takagi.ru.monica.ui.screens.CardWalletTab
+import takagi.ru.monica.ui.screens.TrashScreen
 import takagi.ru.monica.viewmodel.BankCardViewModel
 import takagi.ru.monica.viewmodel.BillingAddressViewModel
 import takagi.ru.monica.viewmodel.DocumentViewModel
@@ -11,6 +12,9 @@ import takagi.ru.monica.viewmodel.DocumentViewModel
 internal data class CardWalletContentState(
     val currentTab: CardWalletTab,
     val onTabSelected: (CardWalletTab) -> Unit,
+    val showTrash: Boolean,
+    val onOpenTrash: () -> Unit,
+    val onTrashSelectionModeChange: (Boolean) -> Unit,
     val onCardClick: (Long) -> Unit,
     val onDocumentClick: (Long) -> Unit,
     val onBillingAddressClick: (Long) -> Unit,
@@ -33,6 +37,14 @@ internal fun CardWalletContent(
     showStandaloneSettingsEntry: Boolean = false,
     onOpenStandaloneSettings: () -> Unit = {}
 ) {
+    if (state.showTrash) {
+        TrashScreen(
+            showBackButton = true,
+            showReturnFab = false,
+            onTrashSelectionModeChange = state.onTrashSelectionModeChange
+        )
+        return
+    }
     saveableStateHolder.SaveableStateProvider("card_wallet") {
         CardWalletScreen(
             bankCardViewModel = bankCardViewModel,
@@ -42,6 +54,7 @@ internal fun CardWalletContent(
             bitwardenViewModel = bitwardenViewModel,
             currentTab = state.currentTab,
             onTabSelected = state.onTabSelected,
+            onOpenTrash = state.onOpenTrash,
             onCardClick = state.onCardClick,
             onDocumentClick = state.onDocumentClick,
             onBillingAddressClick = state.onBillingAddressClick,

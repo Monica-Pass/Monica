@@ -13,6 +13,7 @@
 - 普通 Android 版新增 Google 云端硬盘：可为 Monica 本地数据创建加密备份或恢复，在 KeePass 和 MDBX 管理页连接云端数据库。只申请应用文件访问权限；切换 Google 账号不会解除原账号的授权。
 
 - 修复银行卡和证件详情展开字段菜单时，卡片位置和间距发生跳动的问题。
+- 从卡包打开回收站时，「新建」不再遮住返回按钮。点击返回按钮或使用系统返回都能回到卡包。
 - 快速初始化采用新的分页与图形动效，可预览预设、调整底栏和笔记布局。导入后有多个可用数据库时，可为 ALL 视图选择默认新建位置；只有本地库时会跳过这一步。
 - 新安装默认使用分层文件夹、密码列表快捷筛选，验证器和笔记使用磁贴，密码卡片显示绑定的验证码。升级保留原有布局，包括从未手动调整的设置。
 - 在「数据库与备份 → 数据库工具」可为 ALL 视图固定新建数据库。默认沿用上次新建的位置，包括文件夹；在指定库中新建仍跟随当前库。
@@ -52,6 +53,7 @@
 - The regular Android app adds Google Drive for encrypted backup and restore of Monica local data, and for cloud databases in the KeePass and MDBX managers. Monica requests per-file access; switching Google accounts keeps the previous account’s grant intact.
 
 - Fixed card and ID detail tiles shifting when a field action menu opens.
+- In Trash opened from Wallet, Add no longer covers the Back button. Both the button and Android's Back action return to Wallet.
 - Quick setup now previews presets and lets you adjust the Dock and note tiles. After importing, choose where new items in ALL are saved if you have more than one database. With only Monica Local, setup skips this step.
 - Fresh installs use a folder hierarchy, quick filters, and tiles for notes and authenticator codes. Password cards show linked codes. Upgrades keep the previous layout, including settings you never changed.
 - In Database & Backup → Database tools, choose a default database for new items in ALL. By default, Monica remembers the database and folder from the last new item. Creating from a specific database still uses that database.

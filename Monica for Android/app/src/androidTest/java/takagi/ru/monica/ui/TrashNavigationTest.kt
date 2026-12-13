@@ -157,6 +157,108 @@ class TrashNavigationTest {
         }
     }
 
+    @Test fun walletTrashReplacesAddWithOneTappableReturnButton() {
+        showWallet()
+        val addBounds = action(R.string.add).fetchSemanticsNode().boundsInRoot
+        openWalletTrash()
+        awaitText("$prefix wallet")
+        settleFrames()
+        capture("wallet-trash-return")
+        action(R.string.add).assertDoesNotExist()
+        assertEquals(addBounds, action(R.string.back).fetchSemanticsNode().boundsInRoot)
+        action(R.string.back).performTouchInput { click() }
+        settleFrames()
+        assertWalletList()
+    }
+
+    @Test fun walletTrashSystemBackExitsSelectionThenSearchThenReturnsToWallet() {
+        showWallet()
+        openWalletTrash()
+        awaitText("$prefix wallet")
+        settleFrames()
+        action(R.string.search).performClick()
+        settleFrames()
+        compose.onNode(hasSetTextAction()).performTextInput(prefix)
+        settleFrames()
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithText("$prefix wallet").performTouchInput { longClick() }
+        settleFrames()
+        action(R.string.restore).assertIsDisplayed()
+        action(R.string.back).assertDoesNotExist()
+        Espresso.pressBack()
+        settleFrames()
+        compose.onNode(hasSetTextAction()).assertTextEquals(prefix)
+        action(R.string.restore).assertDoesNotExist()
+        Espresso.pressBack()
+        settleFrames()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("$prefix wallet").assertIsDisplayed()
+        Espresso.pressBack()
+        settleFrames()
+        assertWalletList()
+    }
+
+    @Test fun walletTrashSurvivesRecreationAndBackWorksWithoutBottomNavigation() {
+        showWallet(standalone = true)
+        openWalletTrash()
+        awaitText("$prefix wallet")
+        restoration.emulateSavedInstanceStateRestore()
+        awaitText("$prefix wallet")
+        settleFrames()
+        action(R.string.back).assertIsDisplayed()
+        action(R.string.add).assertDoesNotExist()
+        Espresso.pressBack()
+        settleFrames()
+        assertWalletList()
+    }
+
+    @Test fun walletTrashOnlyOwnsTheButtonWhileWalletIsActive() {
+        showWallet()
+        openWalletTrash()
+        awaitText("$prefix wallet")
+        fun tab(label: Int) = compose.onNode(hasText(context.getString(label)) and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        tab(R.string.nav_passwords_short).performClick()
+        settleFrames()
+        tab(R.string.nav_passwords_short).assertIsSelected()
+        action(R.string.add).assertIsDisplayed()
+        action(R.string.back).assertDoesNotExist()
+        tab(R.string.nav_card_wallet_short).performClick()
+        awaitText("$prefix wallet")
+        action(R.string.add).assertDoesNotExist()
+        action(R.string.back).assertIsDisplayed()
+        Espresso.pressBack()
+        settleFrames()
+        assertWalletList()
+    }
+
+    private fun showWallet(standalone: Boolean = false) {
+        runBlocking {
+            settings.updateBottomNavVisibility(BottomNavContentTab.CARD_WALLET, true)
+            if (standalone) BottomNavContentTab.entries.filter { it != BottomNavContentTab.CARD_WALLET }
+                .forEach { settings.updateBottomNavVisibility(it, false) }
+            settings.updateAutoHideBottomNavWhenSingleTab(standalone)
+        }
+        addDeletedPassword("wallet")
+        showMain(startTab = 3)
+        settleFrames()
+        assertWalletList()
+    }
+
+    private fun openWalletTrash() {
+        compose.onNodeWithContentDescription(context.getString(R.string.more_options)).performClick()
+        settleFrames()
+        compose.onNode(hasText(context.getString(R.string.timeline_trash_title)) and hasAnyAncestor(isPopup()))
+            .assertIsDisplayed().performClick()
+    }
+
+    private fun assertWalletList() {
+        compose.onNodeWithText("$prefix wallet").assertDoesNotExist()
+        action(R.string.back).assertDoesNotExist()
+        action(R.string.add).assertIsDisplayed()
+        compose.onAllNodesWithText(context.getString(R.string.nav_card_wallet)).onFirst().assertIsDisplayed()
+    }
+
     @Test fun returnFabAndSharedSelectionActionsWorkOnThePasswordPage() {
         verifyReturnAndSelection(startTab = 1)
     }

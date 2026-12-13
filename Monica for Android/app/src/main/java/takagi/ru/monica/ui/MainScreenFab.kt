@@ -67,7 +67,7 @@ internal fun BoxScope.MainScreenFabOverlay(
     wideFabHostWidth: Dp,
     vaultV2HasWideDetail: Boolean,
     appSettings: takagi.ru.monica.data.AppSettings,
-    passwordHistoryPageMode: PasswordHistoryPageMode,
+    isHistoryPage: Boolean,
     onNavigateBackFromHistory: () -> Unit,
     isAnySelectionMode: Boolean,
     isAddingPasswordInline: Boolean,
@@ -163,7 +163,6 @@ internal fun BoxScope.MainScreenFabOverlay(
     }
 
     val isVaultLikeTab = currentTab == BottomNavItem.Passwords || currentTab == BottomNavItem.VaultV2
-    val isHistoryPage = isVaultLikeTab && passwordHistoryPageMode.isVisible
     val showFab = (
         currentTab == BottomNavItem.VaultV2 ||
             currentTab == BottomNavItem.Passwords ||
@@ -244,8 +243,8 @@ internal fun BoxScope.MainScreenFabOverlay(
         onFastScrollStripVisibleChange(false)
     }
 
-    AnimatedVisibility(
-        visible = isHistoryPage && !isAnySelectionMode,
+    if (isHistoryPage) AnimatedVisibility(
+        visible = !isAnySelectionMode,
         enter = fadeIn(animationSpec = tween(160)),
         exit = fadeOut(animationSpec = tween(120)),
         modifier = fabOverlayModifier
@@ -262,9 +261,7 @@ internal fun BoxScope.MainScreenFabOverlay(
                 )
             }
         )
-    }
-
-    AnimatedVisibility(
+    } else AnimatedVisibility(
         visible = showFab && (isFabVisible || fastScrollStripVisible),
         enter = slideInHorizontally(initialOffsetX = { it * 2 }) + fadeIn(),
         exit = slideOutHorizontally(targetOffsetX = { it * 2 }) + fadeOut(),
@@ -482,19 +479,8 @@ internal fun BoxScope.MainScreenFabOverlay(
         }
     }
 
-    LaunchedEffect(currentTab, quickAccessEnabled, passwordHistoryPageMode) {
-        val quickAccessTabAllowed =
-            currentTab == BottomNavItem.Passwords || currentTab == BottomNavItem.VaultV2
-        val shouldHideBecausePasswordHistory =
-            currentTab == BottomNavItem.Passwords && passwordHistoryPageMode.isVisible
-        if (
-            (
-                !quickAccessTabAllowed ||
-                    !quickAccessEnabled ||
-                    shouldHideBecausePasswordHistory
-                ) &&
-            showPasswordQuickAccessSheet
-        ) {
+    LaunchedEffect(currentTab, quickAccessEnabled, isHistoryPage) {
+        if ((!isVaultLikeTab || !quickAccessEnabled || isHistoryPage) && showPasswordQuickAccessSheet) {
             onShowPasswordQuickAccessSheetChange(false)
         }
     }

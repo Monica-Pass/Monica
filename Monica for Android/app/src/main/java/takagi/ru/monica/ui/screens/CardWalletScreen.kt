@@ -257,6 +257,7 @@ fun CardWalletScreen(
     isWalletDetailVisible: Boolean = false,
     showStandaloneSettingsEntry: Boolean = false,
     onOpenStandaloneSettings: () -> Unit = {},
+    onOpenTrash: () -> Unit = {},
     onBitwardenScopeChanged: (Long?) -> Unit = {},
     bitwardenViewModel: takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel? = null,
     modifier: Modifier = Modifier
@@ -326,7 +327,6 @@ fun CardWalletScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var isSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var showTopActionsMenu by remember { mutableStateOf(false) }
-    var showHistoryPage by rememberSaveable { mutableStateOf(false) }
     var showCategoryFilterDialog by remember { mutableStateOf(false) }
     var categoryPillBoundsInWindow by remember { mutableStateOf<Rect?>(null) }
     var selectedCategoryFilter by rememberSaveable(stateSaver = cardWalletCategoryFilterSaver) {
@@ -870,14 +870,6 @@ fun CardWalletScreen(
         }
     }
 
-    if (showHistoryPage) {
-        TrashScreen(
-            showBackButton = true,
-            onNavigateBack = { showHistoryPage = false }
-        )
-        return
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -1092,9 +1084,8 @@ fun CardWalletScreen(
                                 leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
                                 onClick = {
                                     showTopActionsMenu = false
-                                    isSelectionMode = false
-                                    selectedIds = emptySet()
-                                    showHistoryPage = true
+                                    exitSelection()
+                                    onOpenTrash()
                                 }
                             )
                         }
