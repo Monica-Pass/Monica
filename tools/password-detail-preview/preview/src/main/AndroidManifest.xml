@@ -8,5 +8,6 @@
         <activity android:name="design.monica.details.securityanalysis.SecurityAnalysisPreviewActivity" android:exported="true" />
         <activity android:name="design.monica.details.quicksetup.QuickSetupPreviewActivity" android:exported="true" />
         <activity android:name="design.monica.details.autofilldesign.AutofillDropdownPreviewActivity" android:exported="true" />
+        <activity android:name="design.monica.details.approvaldesign.ApprovalPreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
     </application>
 </manifest>
