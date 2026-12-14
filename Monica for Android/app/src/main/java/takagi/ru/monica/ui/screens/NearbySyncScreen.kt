@@ -92,11 +92,15 @@ fun LanSyncScreen(onNavigateBack: () -> Unit, onScanPairingQr: () -> Unit) {
                 hotspot.host { coordinator.pair() }
             } else { pendingHost = true; permissions.launch(NearbyHotspotSession.requiredPermissions()) }
         }, cancelHotspot = { hotspot.close(); coordinator.cancelPairing() }, hotspotInvitation = hotspot::invitation),
-        databases.filter { it.isUsable }, hotspotState)
+        databases.filter { it.isUsable }, hotspotState, networkGranted = localNetworkGranted())
 }
 
 @Composable
 fun LanSyncScannerScreen(onNavigateBack: () -> Unit) {
+    if (!localNetworkGranted()) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
     val context = LocalContext.current
     val coordinator = remember { DeviceSyncCoordinator.get(context) }
     val hotspot = remember { NearbyHotspotSession.get(context) }
@@ -200,9 +204,10 @@ internal data class NearbySyncActions(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncActions, databases: List<LocalMdbxDatabase> = emptyList(), hotspot: NearbyHotspotState = NearbyHotspotState()) {
+internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncActions, databases: List<LocalMdbxDatabase> = emptyList(),
+    hotspot: NearbyHotspotState = NearbyHotspotState(), networkGranted: Boolean = true) {
     val context = LocalContext.current
-    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    var sheet by rememberSaveable(networkGranted) { mutableStateOf<String?>(null) }
     var invitation by remember { mutableStateOf("") }
     var minutes by rememberSaveable { mutableStateOf("10") }
     var custom by rememberSaveable { mutableStateOf(false) }
@@ -246,6 +251,9 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
     }
     if (takagi.ru.monica.ui.password.LocalNearbySyncMenu.current == null) state.deletionReview?.let { review ->
         NearbyDeletionReviewDialog(review, actions.cancelSync) { actions.receivedDeletions(review, it) }
+    }
+    LaunchedEffect(networkGranted) {
+        if (!networkGranted && sheet in setOf("qr", "hotspot", "link")) closeSheet()
     }
     if (sheet != null) ModalBottomSheet(onDismissRequest = ::closeSheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -351,8 +359,10 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
     }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            NearbySyncStatus(state, diagnostics = { sheet = "details" }, cancelPairing = actions.cancelPairing,
-                sync = actions.sync, cancelSync = actions.cancelSync)
+            if (networkGranted) {
+                NearbySyncStatus(state, diagnostics = { sheet = "details" }, cancelPairing = actions.cancelPairing,
+                    sync = actions.sync, cancelSync = actions.cancelSync)
+            } else LocalNetworkPermissionCard()
             Text(stringResource(R.string.nearby_intro), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SettingsPanelGroup(stringResource(R.string.nearby_settings)) {
@@ -369,7 +379,7 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
             NearbyPairedDevices(state.peers) { ids ->
                 actions.forgetDevices?.invoke(ids) ?: ids.forEach(actions.forget)
             }
-            SettingsPanelGroup(stringResource(R.string.nearby_add_device)) {
+            if (networkGranted) SettingsPanelGroup(stringResource(R.string.nearby_add_device)) {
                 SettingsPanelRow(Icons.Default.QrCode2, Setting.DEVICE_SYNC_SHOW_QR, Setting.DEVICE_SYNC_SHOW_QR.summary(),
                     onClick = { sheet = "qr"; actions.showQr() }, enabled = !state.pairing)
                 SettingsPanelRow(Icons.Default.QrCodeScanner, Setting.LAN_SCAN, Setting.LAN_SCAN.summary(),

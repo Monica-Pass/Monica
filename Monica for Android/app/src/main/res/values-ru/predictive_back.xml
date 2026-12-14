@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Предиктивный жест «Назад»</string>
+    <string name="predictive_back_summary">Предпросмотр предыдущего экрана при жесте «Назад» (Android 14 и новее)</string>
+</resources>

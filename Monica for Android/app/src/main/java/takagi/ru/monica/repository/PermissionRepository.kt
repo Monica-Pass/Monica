@@ -34,7 +34,8 @@ class PermissionRepository(private val context: Context) {
             val runtime = if (name == Manifest.permission.ACCESS_FINE_LOCATION) {
                 listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).filter { it in declared }
             } else if (name in setOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_COARSE_LOCATION,
-                    Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.ACCESS_LOCAL_NETWORK,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
                     Manifest.permission.POST_NOTIFICATIONS) && p.category == PermissionCategory.RUNTIME) listOf(name) else emptyList()
             p.copy(runtimePermissions = runtime)
         }.toMutableList()
@@ -83,6 +84,10 @@ class PermissionRepository(private val context: Context) {
             "CAMERA" -> known("CAMERA", R.string.permission_camera_name, R.string.pm_camera, PermissionCategory.RUNTIME, PermissionSettingsTarget.APP)
             "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION" -> known(short, R.string.permission_location_name,
                 R.string.pm_location, PermissionCategory.RUNTIME, PermissionSettingsTarget.APP)
+            "ACCESS_LOCAL_NETWORK" -> {
+                known(short, R.string.pm_lan_name, R.string.pm_lan, PermissionCategory.RUNTIME, PermissionSettingsTarget.APP)
+                p = p.copy(minSdk = 37)
+            }
             "NEARBY_WIFI_DEVICES" -> {
                 known(short, R.string.pm_nearby_name, R.string.pm_nearby, PermissionCategory.RUNTIME, PermissionSettingsTarget.APP)
                 p = p.copy(minSdk = 33)

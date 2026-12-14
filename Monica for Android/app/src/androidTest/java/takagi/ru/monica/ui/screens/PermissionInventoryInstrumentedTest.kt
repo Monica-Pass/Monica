@@ -50,6 +50,10 @@ class PermissionInventoryInstrumentedTest {
                 Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.BIND_AUTOFILL_SERVICE)) assertFalse(removed in declared)
         assertTrue(Manifest.permission.NFC in declared)
         assertTrue(Manifest.permission.ACCESS_FINE_LOCATION in declared)
+        val localNetwork = list.single { it.id == "ACCESS_LOCAL_NETWORK" }
+        assertEquals(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK), localNetwork.runtimePermissions)
+        if (Build.VERSION.SDK_INT < 37) assertEquals(PermissionStatus.UNAVAILABLE, localNetwork.status)
+        else assertEquals(PermissionCategory.RUNTIME, localNetwork.category)
         assertTrue(Manifest.permission.ACCESS_COARSE_LOCATION in declared)
         assertTrue(Manifest.permission.WAKE_LOCK in declared)
         assertTrue(list.any { it.id == "SHIZUKU" })

@@ -267,6 +267,10 @@ class SettingsViewModel(
         viewModelScope.launch { settingsManager.updateHapticFeedbackStrength(strength) }
     }
 
+    fun updatePredictiveBack(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.updatePredictiveBack(enabled) }
+    }
+
     fun updateHapticFeedbackEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsManager.updateHapticFeedbackEnabled(enabled)

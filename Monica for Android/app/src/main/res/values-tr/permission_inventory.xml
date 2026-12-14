@@ -22,7 +22,9 @@
     <string name="pm_storage">Android 8–9, oluşturulan görüntüleri kaydetmek için depolama iznine ihtiyaç duyuyor. Bu eski sistemler aynı zamanda yazma iznine okuma erişimi de ekler. Fotoğrafların seçilmesi her zaman seçilen dosyanın URI iznini kullanır.</string>
     <string name="pm_location">Sorduğunuzda mevcut konumunuzdan bir adres girin. Android 12 ve önceki sürümlerdeki geçici erişim noktaları için de kesin konum gereklidir. Adresler için yaklaşık konum kullanılabilir; arka planda konum istenmez.</string>
     <string name="pm_nearby_name">Yakındaki Wi-Fi cihazları</string>
-    <string name="pm_nearby">Android 13 ve sonraki sürümlerde geçici bir senkronizasyon erişim noktası oluşturun veya katılın. Reddedilirse mevcut Wi-Fi senkronizasyonu kullanılabilir durumda kalır. Bu izin konum türetmek için kullanılmaz.</string>
+    <string name="pm_nearby">Android 13 ve sonraki sürümlerde geçici bir senkronizasyon erişim noktası oluşturun veya katılın. Bu izin konum türetmek için kullanılmaz.</string>
+    <string name="pm_lan_name">Yerel ağ</string>
+    <string name="pm_lan">Yakındaki cihazlarla eşitlemeye ve yerel ağdaki sunuculara bağlanmaya izin verin.</string>
     <string name="pm_nfc_name">NFC kartları ve güvenlik anahtarları</string>
     <string name="pm_nfc">Desteklenen temassız banka kartlarından herkesin erişebileceği ayrıntıları okuyun ve Geçiş Anahtarları için NFC FIDO güvenlik anahtarlarını bağlayın. NFC etkinleştirilmiş, NFC özellikli bir cihaz gerektirir. Şifreler, OTP ve Wi-Fi senkronizasyonu NFC\'ya bağlı değildir.</string>
     <string name="pm_biometric">İsteğe bağlı biyometrik kimlik doğrulama; Android 8 eski parmak izi bildirimini kullanır.</string>

@@ -298,6 +298,7 @@ class SettingsManager(private val context: Context) {
         private val PRESET_CUSTOM_FIELDS_KEY = stringPreferencesKey("preset_custom_fields")
         
         // 减少动画 - 解决部分设备动画卡顿问题
+        private val PREDICTIVE_BACK_KEY = booleanPreferencesKey("predictive_back_enabled")
         private val REDUCE_ANIMATIONS_KEY = booleanPreferencesKey("reduce_animations")
 
         // 智能去重
@@ -774,6 +775,7 @@ class SettingsManager(private val context: Context) {
                 addressInfo = preferences[FIELD_ADDRESS_INFO_KEY] ?: true,
                 paymentInfo = preferences[FIELD_PAYMENT_INFO_KEY] ?: true
             ),
+            predictiveBackEnabled = preferences[PREDICTIVE_BACK_KEY] ?: false,
             reduceAnimations = preferences[REDUCE_ANIMATIONS_KEY] ?: false,
             smartDeduplicationEnabled = preferences[SMART_DEDUPLICATION_ENABLED_KEY] ?: true,
             passwordContentEditorEnabled = preferences[PASSWORD_CONTENT_EDITOR_ENABLED_KEY] ?: false,
@@ -1029,6 +1031,10 @@ class SettingsManager(private val context: Context) {
             preferences[HAPTIC_FEEDBACK_ENABLED_KEY] = value > 0
             if (value > 0) preferences[HAPTIC_FEEDBACK_STRENGTH_KEY] = value
         }
+    }
+
+    suspend fun updatePredictiveBack(enabled: Boolean) {
+        dataStore.edit { it[PREDICTIVE_BACK_KEY] = enabled }
     }
 
     suspend fun updateHapticFeedbackEnabled(enabled: Boolean) {

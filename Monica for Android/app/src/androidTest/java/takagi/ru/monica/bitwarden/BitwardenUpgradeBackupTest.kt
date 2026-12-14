@@ -21,7 +21,11 @@ class BitwardenUpgradeBackupTest {
     private val password = "Synthetic-PR198-upgrade!"
     private val backupPassword = "Synthetic-PR198-backup!"
     private fun authorize() {
-        check(context.packageName == "takagi.ru.monica.autofilllandscapemain334.scrollfix")
+        check(context.packageName in setOf(
+            "takagi.ru.monica.autofilllandscapemain334.scrollfix",
+            "takagi.ru.monica.prf335main.localedebug",
+            "takagi.ru.monica.prf335fd.localedebug",
+        ))
         check(InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName)
     }
     private fun key() = BitwardenCrypto.SymmetricCryptoKey(ByteArray(32) { it.toByte() }, ByteArray(32) { (it + 32).toByte() })

@@ -40,6 +40,7 @@ class NearbySyncNavigationTest {
         }
     }
     private fun open() {
+        grantLocalNetworkForSyncFixture()
         InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(compose.activity.packageName, Manifest.permission.CAMERA)
         SessionManager.markUnlocked()
         compose.setContent { MonicaTheme {

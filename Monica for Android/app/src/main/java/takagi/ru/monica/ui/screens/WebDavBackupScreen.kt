@@ -114,7 +114,10 @@ private class WebDavBackupScreenState(
     var partialBackupSaved by mutableStateOf(false)
     private var listRefreshJob: kotlinx.coroutines.Job? = null
 
+    private var connectionJob: kotlinx.coroutines.Job? = null
+
     fun connectWebDav() {
+        if (isTesting) return
         if (serverUrl.isBlank()) {
             errorMessage = context.getString(R.string.webdav_fill_all_fields)
             return
@@ -134,10 +137,8 @@ private class WebDavBackupScreenState(
 
         isTesting = true
         errorMessage = ""
-        webDavHelper.configure(serverUrl, username, password, useSubfolder, subfolderName)
-
-        coroutineScope.launch {
-            webDavHelper.testConnection().fold(
+        connectionJob = coroutineScope.launch {
+            webDavHelper.testAndConfigure(serverUrl, username, password, useSubfolder, subfolderName).fold(
                 onSuccess = {
                     isConfigured = true
                     isEditingConnection = false
@@ -147,11 +148,8 @@ private class WebDavBackupScreenState(
                         context.getString(R.string.webdav_connection_success),
                         Toast.LENGTH_SHORT
                     ).show()
-                    // 加载备份列表
-                    loadBackups(webDavHelper) { list, error ->
-                        backupList = list
-                        error?.let { errorMessage = it }
-                    }
+                    backupList = emptyList()
+                    refreshBackupList()
                 },
                 onFailure = { e ->
                     isTesting = false
@@ -279,6 +277,7 @@ private class WebDavBackupScreenState(
 
     fun editConnection() {
         webDavHelper.getCurrentConfig()?.let { config ->
+            listRefreshJob?.cancel()
             serverUrl = config.serverUrl
             username = config.username
             password = webDavHelper.getCurrentPasswordForEdit()
@@ -291,6 +290,9 @@ private class WebDavBackupScreenState(
     }
 
     fun cancelConnectionEdit() {
+        connectionJob?.cancel()
+        isTesting = false
+        pendingUntrustedCertificate = null
         isEditingConnection = false
         isConfigured = webDavHelper.isConfigured()
         passwordVisible = false
@@ -342,8 +344,11 @@ fun WebDavBackupScreen(
     }
     // One refresh owner for both initial entry and backup completion, including re-entry
     // after a finished task. Progress-only updates must not trigger directory requests.
-    LaunchedEffect(backupJob?.id, backupJob?.status) {
-        if (webDavHelper.isConfigured() && backupJob?.status != ExportJobStatus.RUNNING) {
+    val lanGranted = localNetworkGranted()
+    LaunchedEffect(backupJob?.id, backupJob?.status, lanGranted) {
+        val saved = webDavHelper.getCurrentConfig()
+        if (saved != null && !screenState.isEditingConnection && backupJob?.status != ExportJobStatus.RUNNING &&
+            (lanGranted || !takagi.ru.monica.lansync.isLocalServer(saved.serverUrl))) {
             screenState.refreshBackupList()
         }
     }
@@ -443,6 +448,7 @@ fun WebDavBackupScreen(
                     Spacer(Modifier.height(12.dp))
                 }
                 val config = if (isConfigured) webDavHelper.getCurrentConfig() else null
+                LocalServerPermission(config?.serverUrl ?: serverUrl)
                 CloudBackupLocationCard(
                     title = config?.serverUrl?.substringAfter("://")?.substringBefore("/") ?: "WebDAV",
                     subtitle = config?.let { listOf(it.serverUrl, it.username).filter(String::isNotBlank).joinToString("\n") }
@@ -845,25 +851,8 @@ fun WebDavBackupScreen(
                 certificate = certificate,
                 onDismiss = { pendingUntrustedCertificate = null },
                 onContinue = {
-                        pendingUntrustedCertificate = null
-                        isTesting = true
-                        coroutineScope.launch {
-                            webDavHelper.configure(serverUrl, username, password, useSubfolder, subfolderName)
-                            webDavHelper.testConnection().fold(
-                                onSuccess = {
-                                    isTesting = false
-                                    isConfigured = true
-                                    loadBackups(webDavHelper) { list, error ->
-                                        backupList = list
-                                        error?.let { errorMessage = it }
-                                    }
-                                },
-                                onFailure = { retryError ->
-                                    isTesting = false
-                                    errorMessage = retryError.message ?: screenStrings.get(R.string.webdav_connection_failed, "")
-                                }
-                            )
-                        }
+                    pendingUntrustedCertificate = null
+                    connectWebDav()
                 }
             )
         }

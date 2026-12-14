@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Predictive back</string>
+    <string name="predictive_back_summary">Preview the previous screen as you swipe back (Android 14+)</string>
+</resources>

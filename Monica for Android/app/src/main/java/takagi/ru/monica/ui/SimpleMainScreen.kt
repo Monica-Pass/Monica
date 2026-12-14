@@ -634,13 +634,7 @@ fun SimpleMainScreen(
         mutableStateOf(emptySet())
     }
 
-    // --- Global back behavior ---
-    // 处理返回键 - 需要按两次才能退出
-    // 只有在没有子页面（如添加页面）打开时才启用
-    // FAB 展开状态由内部 SwipeableAddFab 管理，这里不需要干预，除非我们需要在 FAB 展开时拦截返回键
-    // 目前 SwipeableAddFab 应该自己处理了返回键（如果有 BackHandler）
-    // 为了安全起见，我们只在最外层处理
-    BackHandler(enabled = true) {
+    BackHandler {
         if (backPressedOnce) {
             // 第二次按返回键,退出应用
             (context as? android.app.Activity)?.finish()

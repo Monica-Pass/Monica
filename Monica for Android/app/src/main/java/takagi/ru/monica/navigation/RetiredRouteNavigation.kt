@@ -3,7 +3,7 @@ package takagi.ru.monica.navigation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.composable
+import takagi.ru.monica.navigation.monicaDestination as composable
 
 /** Restore old saved navigation without keeping the removed feature or its state alive. */
 internal fun NavGraphBuilder.addRetiredFeatureDestinations(navController: NavHostController) {

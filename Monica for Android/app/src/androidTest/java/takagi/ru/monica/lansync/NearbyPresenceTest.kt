@@ -17,6 +17,7 @@ class NearbyPresenceTest {
     }
 
     @Test fun serviceAnnouncementsDiscoverAnOpenedPeerAndRemoveAClosedPeer() {
+        grantLocalNetworkForSyncFixture()
         val firstId = UUID.randomUUID().toString().replace("-", "")
         val secondId = UUID.randomUUID().toString().replace("-", "")
         val first = AndroidDeviceSyncPresence(context)

@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">予測型「戻る」ジェスチャー</string>
+    <string name="predictive_back_summary">スワイプで戻るときに前の画面をプレビューします（Android 14 以降）</string>
+</resources>

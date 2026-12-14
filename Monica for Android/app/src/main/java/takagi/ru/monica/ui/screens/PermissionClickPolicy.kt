@@ -44,7 +44,7 @@ internal fun resolvePermissionClickAction(
         } else {
             PermissionClickAction.OPEN_BIOMETRIC_SETTINGS
         }
-        "CAMERA", "STORAGE", "NOTIFICATION", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "NEARBY_WIFI_DEVICES" -> {
+        "CAMERA", "STORAGE", "NOTIFICATION", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "NEARBY_WIFI_DEVICES", "ACCESS_LOCAL_NETWORK" -> {
             if (status == PermissionStatus.GRANTED) {
                 PermissionClickAction.OPEN_APP_SETTINGS
             } else {

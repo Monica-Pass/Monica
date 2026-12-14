@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Retour prédictif</string>
+    <string name="predictive_back_summary">Prévisualisez la page précédente en balayant pour revenir (Android 14 ou version ultérieure)</string>
+</resources>

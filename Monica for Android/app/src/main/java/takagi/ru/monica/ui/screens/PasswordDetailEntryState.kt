@@ -122,18 +122,29 @@ internal fun PasswordDetailDestination(
         destinationLife.currentStateFlow.first { it == Lifecycle.State.RESUMED }
         entry.clear()
     }
+    // A preview is not a navigation commit. An unavailable detail must stay hidden, but it
+    // cannot redirect or pop the editor that is still on top during a cancelled gesture.
+    val allowed = resume.isSuccess && returned?.frame?.openings?.get(id)?.access?.currentInEditor() != false
+    if (!allowed) {
+        LaunchedEffect(entry, id) {
+            destinationLife.currentStateFlow.first { it == Lifecycle.State.RESUMED }
+            onUnavailable()
+        }
+        return
+    }
     LaunchedEffect(entry, model, id) {
-        if (resume.isFailure) { onUnavailable(); return@LaunchedEffect }
         if (selected != null) return@LaunchedEffect
         val read = try {
             withContext(Dispatchers.IO) { requireNotNull(model.readPasswordDetail(id)).also { it.requireCurrent() } }
                 .also { it.requireCurrent(); check(!it.entry.isDeleted) }
         } catch (e: CancellationException) { throw e }
-          catch (_: Exception) { onUnavailable(); return@LaunchedEffect }
+          catch (_: Exception) {
+            destinationLife.currentStateFlow.first { it == Lifecycle.State.RESUMED }
+            onUnavailable()
+            return@LaunchedEffect
+        }
         if (!redirect(read.entry)) selected = read
     }
-    val allowed = returned?.frame?.openings?.get(id)?.access?.currentInEditor() != false
-    if (!allowed) { LaunchedEffect(id) { onUnavailable() }; return }
     selected?.let { snap -> CompositionLocalProvider(LocalPasswordDetailEntry provides entry,
         LocalReturnedPasswordDetail provides returned) { content(snap) } }
 }

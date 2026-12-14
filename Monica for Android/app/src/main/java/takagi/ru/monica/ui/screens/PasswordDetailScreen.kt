@@ -124,6 +124,7 @@ import takagi.ru.monica.autofill_ng.ui.rememberAppIcon
 import takagi.ru.monica.autofill_ng.ui.rememberFavicon
 import takagi.ru.monica.ui.password.BitwardenSyncSnapshotSection
 import takagi.ru.monica.ui.password.getPasswordInfoKey
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import java.text.DateFormat
 import java.util.Locale
@@ -234,13 +235,29 @@ fun PasswordDetailScreen(
     val mdbxDatabases = mdbxDatabaseState.orEmpty()
     val bitwardenVaults by database.bitwardenVaultDao().getAllVaultsFlow().collectAsState(initial = emptyList())
     var isLeavingDetail by remember(passwordId) { mutableStateOf(false) }
+    var frame by remember(viewModel, passwordId) { mutableStateOf(returned?.frame) }
+    val currentBack by rememberUpdatedState(onNavigateBack)
+    val destinationLife = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    fun invalidateDetail(showError: Boolean = false) {
+        frame = null
+        entryState?.clear()
+        if (isLeavingDetail) return
+        isLeavingDetail = true
+        // A preview can lose its source while the editor is still on top. Hide it now, but
+        // leave the stack untouched unless this destination actually resumes.
+        coroutineScope.launch {
+            if (entryState != null) destinationLife.currentStateFlow.first { it == androidx.lifecycle.Lifecycle.State.RESUMED }
+            if (showError) Toast.makeText(context, R.string.legacy_ui_view_load_failed, Toast.LENGTH_SHORT).show()
+            currentBack()
+        }
+    }
+    if (isLeavingDetail && frame == null) return
     val nativeDatabaseId = viewModel.nativeKeePassDatabaseId(passwordId)
     val nativeLockVersions by takagi.ru.monica.utils.KeePassKdbxService.nativeLockVersions.collectAsState()
     val originalNativeLockVersion = remember(passwordId) { nativeLockVersions[nativeDatabaseId] ?: 0L }
     LaunchedEffect(nativeDatabaseId, nativeLockVersions[nativeDatabaseId]) {
         if (nativeDatabaseId != null && (nativeLockVersions[nativeDatabaseId] ?: 0L) != originalNativeLockVersion) {
-            isLeavingDetail = true
-            onNavigateBack()
+            invalidateDetail()
         }
     }
     fun requestNavigateBack() {
@@ -248,10 +265,9 @@ fun PasswordDetailScreen(
         isLeavingDetail = true
         onNavigateBack()
     }
-    BackHandler(onBack = ::requestNavigateBack)
+    // A routed detail belongs to NavHost. Only an embedded detail must consume Back itself.
+    BackHandler(enabled = entryState == null, onBack = ::requestNavigateBack)
     
-    // 密码条目状态
-    var frame by remember(viewModel, passwordId) { mutableStateOf(returned?.frame) }
     val passwordEntry = frame?.selected?.entry ?: initialSnapshot?.entry?.takeUnless { isLeavingDetail || it.isMdbxEntry() || it.isKeePassEntry() }
     val groupPasswords = frame?.rows.orEmpty()
     fun showEntryChange(updated: PasswordEntry) {
@@ -499,16 +515,12 @@ fun PasswordDetailScreen(
     val passwordReadFailures = frame?.failures.orEmpty()
     val allPasswords by (if (passwordEntry?.isArchived == true) viewModel.archivedPasswordsForUi
         else viewModel.allPasswordsForUi).collectAsState()
-    val currentBack by rememberUpdatedState(onNavigateBack)
     val currentEntry by rememberUpdatedState(passwordEntry)
     DisposableEffect(passwordId) {
         val listener = takagi.ru.monica.repository.Mdbx2NativeReadSessions.onRevoke {
             coroutineScope.launch {
                 if (currentEntry?.isMdbxEntry() == true) {
-                    isLeavingDetail = true
-                    frame = null
-                    entryState?.clear()
-                    currentBack()
+                    invalidateDetail()
                 }
             }
         }
@@ -527,18 +539,13 @@ fun PasswordDetailScreen(
             (source == null || snapshot.sourceIdentity != withContext(Dispatchers.IO) {
                 runCatching { takagi.ru.monica.repository.MdbxOperationJournal.source(source) }.getOrNull()
             })) {
-            frame = null
-            entryState?.clear()
-            requestNavigateBack()
+            invalidateDetail()
         }
     }
 
     fun detailUnavailable(error: Exception) {
         android.util.Log.w("PasswordDetailScreen", "Detail unavailable: ${error::class.simpleName}")
-        frame = null
-        entryState?.clear()
-        Toast.makeText(context, R.string.legacy_ui_view_load_failed, Toast.LENGTH_SHORT).show()
-        requestNavigateBack()
+        invalidateDetail(showError = true)
     }
 
     suspend fun resolveDetailSnapshots(

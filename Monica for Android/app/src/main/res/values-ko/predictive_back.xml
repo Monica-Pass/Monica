@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">예측 뒤로 가기</string>
+    <string name="predictive_back_summary">뒤로 스와이프할 때 이전 화면 미리보기 (Android 14 이상)</string>
+</resources>

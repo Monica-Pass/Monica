@@ -40,6 +40,8 @@ fun ExtensionsScreen(
     onNavigateToMonicaPlus: () -> Unit = {},
     onNavigateToQuickSetup: () -> Unit = {},
     isPlusActivated: Boolean = false,
+    predictiveBackEnabled: Boolean = false,
+    onPredictiveBackChange: (Boolean) -> Unit = {},
     hapticFeedbackEnabled: Boolean = true,
     hapticFeedbackStrength: Int = 1,
     onHapticStrengthChange: (Int) -> Unit = {},
@@ -245,6 +247,14 @@ fun ExtensionsScreen(
                     setting = Setting.PASSWORD_DETAIL_SECURITY_ANALYSIS_TITLE,
                     checked = passwordDetailSecurityAnalysisEnabled,
                     onCheckedChange = onPasswordDetailSecurityAnalysisEnabledChange
+                )
+
+                ExtensionSwitchItem(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    setting = Setting.PREDICTIVE_BACK,
+                    checked = predictiveBackEnabled,
+                    enabled = android.os.Build.VERSION.SDK_INT >= 34,
+                    onCheckedChange = onPredictiveBackChange
                 )
 
                 ExtensionSegmentedItem(

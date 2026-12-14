@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Przewidywanie powrotu</string>
+    <string name="predictive_back_summary">Podejrzyj poprzedni ekran podczas przesuwania wstecz (Android 14 lub nowszy)</string>
+</resources>

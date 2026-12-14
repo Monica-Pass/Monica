@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Quay lại có dự đoán</string>
+    <string name="predictive_back_summary">Xem trước màn hình trước đó khi vuốt để quay lại (Android 14 trở lên)</string>
+</resources>

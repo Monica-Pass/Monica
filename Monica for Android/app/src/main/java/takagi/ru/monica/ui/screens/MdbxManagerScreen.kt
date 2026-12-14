@@ -2583,6 +2583,9 @@ internal fun MdbxVaultDetailPage(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
+                if (database.sourceTypeEnum == MdbxSourceType.REMOTE_WEBDAV) {
+                    WebDavSourcePermission(database.sourceId) { db, id -> db.mdbxRemoteSourceDao().getSourceById(id)?.baseUrl }
+                }
                 MdbxSyncOverview(database, isDefault, diagnostics, supportsSync, onSync)
             }
             item {

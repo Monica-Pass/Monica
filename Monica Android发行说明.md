@@ -4,6 +4,10 @@
 
 ## 中文
 
+- 目标版本升级至 Android 17（targetSdk 37），最低支持版本仍为 Android 8.0（minSdk 26）。
+- Android 14 及以上可在「设置 → 功能拓展」开启应用内预测性返回，默认关闭。在支持的页面上，滑动返回可预览上一页，取消手势即可留在当前页。首页仍需连续返回两次才会退出。
+- Android 17 及以上使用附近同步或连接局域网内的 WebDAV、Bitwarden 服务器时，可按需授权访问局域网。未授权时，附近同步暂停，已配对设备和同步设置保留。可在「权限管理 → 局域网」重新授权。
+- 测试 WebDAV 连接失败或取消时，保留原备份地址和凭据。
 - 修复带验证码的 Bitwarden 登录条目在上传回执丢失后，可能因验证码格式不同而重复创建的问题。匹配到多条记录时保留本地修改，等待确认。
 - 跨库移动笔记、验证器和卡证时，先保存并核对目标，再将 Bitwarden 来源加入回收站队列。笔记列表复制会保留自定义字段和隐藏属性，写入完成后才计入成功。
 - Bitwarden 首次上传期间的编辑会保留。SSH 密钥、笔记、卡证和通行密钥等若丢失创建回执，会在同步时核对密文，无法唯一确认时保留本地记录并暂缓重发。
@@ -53,6 +57,10 @@
 
 ## English
 
+- Monica now targets Android 17 (targetSdk 37) and still supports Android 8.0 and later (minSdk 26).
+- On Android 14 and later, you can enable in-app predictive back under Settings → Extensions. It is off by default. On supported screens, swipe back to preview the previous page or cancel the gesture to stay where you are. Press Back twice to exit from the home screen as before.
+- On Android 17 and later, you can grant local network access when syncing with nearby devices or connecting to WebDAV or Bitwarden servers on your network. Without permission, nearby sync pauses and keeps your paired devices and settings. You can grant access again under Permission Management → Local network.
+- If a WebDAV connection test fails or is cancelled, Monica keeps your previous backup address and credentials.
 - Bitwarden now recognizes both the original and uploaded one-time password formats when a login creation response is lost. Ambiguous matches keep pending edits without posting a duplicate.
 - Notes, authenticators, cards and IDs now verify the destination before queuing the Bitwarden source for trash. Note list copies retain custom fields and their hidden status and count as successful only after saving.
 - Bitwarden keeps edits made during the first upload. If a creation response goes missing for an SSH key, note, card, ID or passkey, sync checks the encrypted record and defers resending when it cannot identify a unique match.

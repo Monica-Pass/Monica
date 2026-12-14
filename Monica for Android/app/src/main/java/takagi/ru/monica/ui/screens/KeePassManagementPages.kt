@@ -767,6 +767,9 @@ private fun KeePassExpressiveVaultCard(
                         .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (expanded && database.sourceType == KeePassDatabaseSourceType.REMOTE_WEBDAV) {
+                        WebDavSourcePermission(database.sourceId) { db, id -> db.keepassRemoteSourceDao().getSourceById(id)?.baseUrl }
+                    }
                     // Stage 0: Responsive Connected M3E Action Bar
                     val syncNowLabel = stringResource(R.string.sync_now)
                     val setDefaultLabel = stringResource(R.string.set_as_default)

@@ -114,7 +114,8 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
             lifecycle.removeObserver(observer)
         }
     }
-    LaunchedEffect(vaultId, reload, resumed, foregroundGeneration, unlocked, accountIdentity, vaultGeneration, appGeneration) {
+    val lanGranted = takagi.ru.monica.ui.screens.localNetworkGranted()
+    LaunchedEffect(vaultId, reload, resumed, foregroundGeneration, unlocked, accountIdentity, vaultGeneration, appGeneration, lanGranted) {
         devices = emptyList()
         error = null
         if (!resumed || !unlocked) { busy = false; return@LaunchedEffect }
@@ -248,6 +249,8 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
         BitwardenAccountContent(
             modifier = Modifier.fillMaxSize().padding(padding),
             displayName = vault?.displayLabel(vaultRemarks), email = vault?.email.orEmpty(), serverUrl = vault?.serverUrl.orEmpty(),
+            apiUrl = vault?.apiUrl, identityUrl = vault?.identityUrl,
+            webVaultUrl = vault?.webVaultUrl, notificationsUrl = vault?.notificationsUrl,
             devices = if (unlocked && resumed) devices else emptyList(), busy = busy && unlocked,
             error = if (unlocked) error else stringResource(R.string.legacy_ui_vault_locked),
             onFingerprint = { if (fingerprintSessionCurrent()) showFingerprint = true },
@@ -288,6 +291,8 @@ internal fun BitwardenAccountContent(
     webSettingsEnabled: Boolean = true,
     onNativeManagement: (() -> Unit)? = null, nativeManagementEnabled: Boolean = false,
     onLogins: (() -> Unit)? = null,
+    apiUrl: String? = null, identityUrl: String? = null,
+    webVaultUrl: String? = null, notificationsUrl: String? = null,
 ) {
     LazyColumn(modifier.testTag("bitwarden_account_screen"),
         contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -304,6 +309,9 @@ internal fun BitwardenAccountContent(
                     }
                 }
             }
+        }
+        item {
+            takagi.ru.monica.ui.screens.LocalServerPermission(serverUrl, apiUrl, identityUrl, webVaultUrl, notificationsUrl)
         }
         item { BitwardenSectionTitle(stringResource(R.string.bitwarden_settings_account_management)) }
         if (onLogins != null) item {

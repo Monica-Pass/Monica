@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">الرجوع التنبؤي</string>
+    <string name="predictive_back_summary">عاين الشاشة السابقة أثناء السحب للرجوع (Android 14 أو أحدث)</string>
+</resources>

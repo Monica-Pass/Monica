@@ -23,6 +23,8 @@ import java.util.UUID
 class NearbyAutomaticSyncTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @org.junit.Before fun grantLocalNetwork() = grantLocalNetworkForSyncFixture()
+
     private inner class Fixture(id: String, peer: String, mode: DeviceSyncMode, realPresence: Boolean = false) {
         val root = File(context.cacheDir, "automatic-fixture-${UUID.randomUUID()}")
         val db = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()

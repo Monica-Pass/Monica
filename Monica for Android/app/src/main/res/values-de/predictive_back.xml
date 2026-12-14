@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Vorausschauende Zurück-Geste</string>
+    <string name="predictive_back_summary">Beim Zurückwischen die vorherige Seite sehen (ab Android 14)</string>
+</resources>

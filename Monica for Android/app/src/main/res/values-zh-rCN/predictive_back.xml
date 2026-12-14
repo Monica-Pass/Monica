@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">预测性返回</string>
+    <string name="predictive_back_summary">滑动返回时预览上一页（Android 14 及以上）</string>
+</resources>

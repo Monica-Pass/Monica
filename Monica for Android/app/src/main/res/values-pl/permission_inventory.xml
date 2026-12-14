@@ -22,7 +22,9 @@
     <string name="pm_storage">Android 8–9 wymaga dostępu do pamięci, aby zapisywać wygenerowane obrazy. Te starsze systemy dodają również dostęp do odczytu do uprawnienia zapisu. Wybieranie zdjęć zawsze korzysta tylko z uprawnienia URI wybranego pliku.</string>
     <string name="pm_location">Uzupełnianie adresu z bieżącej lokalizacji na Twoje żądanie. Tymczasowe hotspoty na Androidzie 12 i starszym wymagają też dokładnej lokalizacji. Adres może używać przybliżonej lokalizacji; lokalizacja w tle nie jest żądana.</string>
     <string name="pm_nearby_name">Urządzenia Wi-Fi w pobliżu</string>
-    <string name="pm_nearby">Tworzenie lub dołączanie do tymczasowego hotspotu synchronizacji na Androidzie 13 i nowszym. Po odmowie synchronizacja w istniejącym Wi-Fi pozostaje dostępna. Uprawnienie nie służy do określania lokalizacji.</string>
+    <string name="pm_nearby">Tworzenie lub dołączanie do tymczasowego hotspotu synchronizacji na Androidzie 13 i nowszym. Uprawnienie nie służy do określania lokalizacji.</string>
+    <string name="pm_lan_name">Sieć lokalna</string>
+    <string name="pm_lan">Zezwól na synchronizację z urządzeniami w pobliżu i łączenie się z serwerami w sieci lokalnej.</string>
     <string name="pm_nfc_name">Karty i klucze bezpieczeństwa NFC</string>
     <string name="pm_nfc">Odczytywanie publicznie dostępnych danych obsługiwanych zbliżeniowych kart bankowych oraz łączenie kluczy bezpieczeństwa FIDO przez NFC dla Passkey. Wymaga urządzenia z obsługą NFC i włączonym NFC. Hasła, OTP i synchronizacja Wi-Fi nie zależą od NFC.</string>
     <string name="pm_biometric">Opcjonalne uwierzytelnianie biometryczne; Android 8 używa starszej deklaracji uprawnienia odcisku palca.</string>

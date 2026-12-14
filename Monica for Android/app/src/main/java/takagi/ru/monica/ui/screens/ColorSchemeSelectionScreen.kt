@@ -45,7 +45,6 @@ fun ColorSchemeSelectionScreen(
     val settings by settingsViewModel.settings.collectAsState()
     var leaving by remember { mutableStateOf(false) }
     val back = { if (!leaving) { leaving = true; onNavigateBack() } }
-    androidx.activity.compose.BackHandler(onBack = back)
     PaletteGallery(settings, settingsViewModel::updateColorScheme, settingsViewModel::updatePaletteTuning,
         back, onNavigateToCustomColors)
 }

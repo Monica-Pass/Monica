@@ -631,6 +631,7 @@ internal fun MdbxWebDavConnectionSection(
         modifier = Modifier.fillMaxWidth()
     )
 
+    LocalServerPermission(serverUrl)
     DatabaseManagementConnectedActionButton(
         label = when (connectionState) {
             is ConnectionState.Connected -> stringResource(R.string.mdbx_connection_success)

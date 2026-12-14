@@ -7,6 +7,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -59,6 +61,55 @@ class WebDavBackupSequenceTest {
             <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>
             <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>
         """.trimIndent())
+
+    @Test fun rejectedAndCancelledProbesKeepPreviousTargetUntilCorrectedUrlSucceeds() = runBlocking {
+        IsolatedContext(base).use { context -> MockWebServer().use { server ->
+            val started = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                    "/denied" -> MockResponse().setResponseCode(403)
+                    "/slow" -> {
+                        started.countDown()
+                        release.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                        directory("/slow")
+                    }
+                    "/dav" -> directory("/dav")
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+            server.start()
+            val helper = helper(context, server)
+            val previous = "https://previous.example.invalid/dav"
+            helper.configure(previous, "previous-user", "synthetic-old", false, "Original")
+            fun assertPrevious() {
+                for (current in listOf(helper, WebDavHelper(context))) {
+                    assertEquals(WebDavHelper.WebDavConfig(previous, "previous-user", false, "Original"), current.getCurrentConfig())
+                    assertEquals("synthetic-old", current.getCurrentPasswordForEdit())
+                }
+            }
+            suspend fun probe(path: String) = helper.testAndConfigure(
+                server.url(path).toString(), "new-user", "synthetic-new", true, "NewFolder")
+            assertTrue(probe("/denied").isFailure)
+            assertPrevious()
+            val job = launch(Dispatchers.IO) { probe("/slow") }
+            try {
+                assertTrue(started.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                assertPrevious()
+            } finally {
+                job.cancel()
+                release.countDown()
+                job.join()
+            }
+            assertPrevious()
+            probe("/").getOrThrow()
+            for (current in listOf(helper, WebDavHelper(context))) {
+                assertEquals(WebDavHelper.WebDavConfig(server.url("/dav").toString(), "new-user", true, "NewFolder"), current.getCurrentConfig())
+                assertEquals("synthetic-new", current.getCurrentPasswordForEdit())
+            }
+            assertEquals(listOf("/denied", "/slow", "/", "/dav"), List(server.requestCount) { server.takeRequest().path })
+        } }
+    }
 
     @Test fun listingNeedsOnlyOneDirectoryRequest() = runBlocking {
         IsolatedContext(base).use { context -> MockWebServer().use { server ->

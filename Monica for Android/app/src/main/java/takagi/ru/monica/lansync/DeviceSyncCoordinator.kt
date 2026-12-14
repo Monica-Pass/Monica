@@ -297,7 +297,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
     }
 
     private fun beginManualSync() {
-        if (!appVisible.value || cancellationRequested.get()) return
+        if (!appVisible.value || cancellationRequested.get() || !hasLocalNetworkAccess(app)) return
         val settings = settings()
         if (pairing || settings.peers.isEmpty()) return
         settings.syncRequest = Math.addExact(settings.syncRequest, 1)
@@ -442,7 +442,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
     }
 
     fun pair(invitation: String? = null) = action {
-        if (pairing || !appVisible.value) return@action
+        if (pairing || !appVisible.value || !hasLocalNetworkAccess(app)) return@action
         DeviceSyncDiagLogger.event(if (invitation == null) "show_pairing_qr" else "connect_from_invitation")
         phase = "preparing"; failureStage = ""; failureKind = ""; failureOperation = ""; connectionAttempts = 0
         if (invitation != null && LanPairingInvitation.parse(invitation)?.version != 2) throw LanSyncException("unsupported_protocol")
@@ -594,6 +594,11 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             cleanSnapshots()
             if (transfers.isEmpty() && SystemClock.elapsedRealtime() < loadAfter) return
             val settings = settings()
+            if (!hasLocalNetworkAccess(app)) {
+                // Keep the saved peers and automatic-sync preference available for offline management.
+                if (!paused || pairing || manualPeers.isNotEmpty()) pause(locked = false)
+                return
+            }
             if (!settings.enabled && manualPeers.isEmpty() && !pairing && transfers.isEmpty()) {
                 if (!paused) pause(locked = false)
                 return

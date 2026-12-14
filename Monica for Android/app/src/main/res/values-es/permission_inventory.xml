@@ -22,7 +22,9 @@
     <string name="pm_storage">Android 8–9 necesita permiso de almacenamiento para guardar imágenes generadas. Estos sistemas antiguos también añaden acceso de lectura al permiso de escritura. Al elegir fotos se usa únicamente el permiso URI del archivo seleccionado.</string>
     <string name="pm_location">Rellenar una dirección con tu ubicación actual cuando lo pidas. Los puntos de acceso temporales en Android 12 o anterior también requieren ubicación precisa. Para direcciones puede usarse la ubicación aproximada; no se solicita ubicación en segundo plano.</string>
     <string name="pm_nearby_name">Dispositivos Wi-Fi cercanos</string>
-    <string name="pm_nearby">Crear o unirse a un punto de acceso temporal de sincronización en Android 13 o posterior. Si lo deniegas, sigue disponible la sincronización por una red Wi-Fi existente. No se usa para determinar tu ubicación.</string>
+    <string name="pm_nearby">Crear o unirse a un punto de acceso temporal de sincronización en Android 13 o posterior. No se usa para determinar tu ubicación.</string>
+    <string name="pm_lan_name">Red local</string>
+    <string name="pm_lan">Permite sincronizar con dispositivos cercanos y conectar con servidores de la red local.</string>
     <string name="pm_nfc_name">Tarjetas y llaves de seguridad NFC</string>
     <string name="pm_nfc">Leer información de acceso público de tarjetas bancarias sin contacto compatibles y conectar llaves de seguridad FIDO por NFC para usar Passkeys. Requiere un dispositivo compatible con NFC activado. Las contraseñas, OTP y sincronización Wi-Fi no dependen de NFC.</string>
     <string name="pm_biometric">Autenticación biométrica opcional. Android 8 usa la declaración antigua de huella digital.</string>

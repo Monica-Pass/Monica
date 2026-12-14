@@ -12,13 +12,16 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
+import takagi.ru.monica.navigation.monicaDestination as composable
+import takagi.ru.monica.navigation.LocalCommitOnlyBack
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -49,13 +52,44 @@ import takagi.ru.monica.credentialexchange.TransferFixture
 class PasswordDetailReturnTest {
     @get:Rule val compose = createComposeRule()
 
-    private enum class Trip { BACK, BITWARDEN_BACK, SAVE, CHANGE, FIELD, REMOVE, LOCK, VAULT_LOCK }
+    @Test fun extensionsCanEnableAndDisableBackPreviews() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = takagi.ru.monica.utils.SettingsManager(context)
+        val initial = runBlocking { store.settingsFlow.first() }
+        assertFalse(AppSettings().predictiveBackEnabled)
+        try {
+            compose.setContent {
+                val settings by store.settingsFlow.collectAsState(initial)
+                val scope = rememberCoroutineScope()
+                MaterialTheme {
+                    ExtensionsScreen(onNavigateBack = {}, predictiveBackEnabled = settings.predictiveBackEnabled,
+                        onPredictiveBackChange = { enabled -> scope.launch { store.updatePredictiveBack(enabled) } })
+                }
+            }
+            val row = compose.onNodeWithText(context.getString(R.string.predictive_back)).performScrollTo()
+            if (android.os.Build.VERSION.SDK_INT < 34) { row.assertIsNotEnabled(); return }
+            if (initial.predictiveBackEnabled) row.performClick()
+            row.assertIsOff().performClick()
+            compose.waitUntil(5000) { compose.onAllNodes(isOn() and hasText(context.getString(R.string.predictive_back))).fetchSemanticsNodes().isNotEmpty() }
+            assertTrue(runBlocking { store.settingsFlow.first().predictiveBackEnabled })
+            row.performClick()
+            compose.waitUntil(5000) { compose.onAllNodes(isOff() and hasText(context.getString(R.string.predictive_back))).fetchSemanticsNodes().isNotEmpty() }
+            assertFalse(runBlocking { store.settingsFlow.first().predictiveBackEnabled })
+        } finally { runBlocking { store.updatePredictiveBack(initial.predictiveBackEnabled) } }
+    }
+
+    @Test fun detailBackPreviewsListCancelsThenCommitsOnce() = checkTrip(Trip.DETAIL_GESTURE)
+
+    @Test fun disabledBackDoesNotMountTheListBeforeCommit() = checkTrip(Trip.COMMIT_ONLY)
+
+    private enum class Trip { COMMIT_ONLY, DETAIL_GESTURE, BACK, BITWARDEN_BACK, SAVE, CHANGE, FIELD, REMOVE, PREVIEW_REMOVE, LOCK, VAULT_LOCK }
     @Test fun twoBackTripsShowTheWholeGroupOnTheFirstReturningFrame() = checkTrip(Trip.BACK)
     @Test fun unlockedBitwardenAlsoReturnsWithoutAnEmptyFrame() = checkTrip(Trip.BITWARDEN_BACK)
     @Test fun savedTitleReturnsFromStorage() = checkTrip(Trip.SAVE)
     @Test fun changedRowsDoNotReplayTheOldDetail() = checkTrip(Trip.CHANGE)
     @Test fun changedCustomFieldsAloneDiscardTheOldDetail() = checkTrip(Trip.FIELD)
     @Test fun deletedItemReturnsToTheList() = checkTrip(Trip.REMOVE)
+    @Test fun removingDetailDuringBackPreviewDoesNotPopEditorOnCancel() = checkTrip(Trip.PREVIEW_REMOVE)
     @Test fun appLockAndUnlockWhileEditingDiscardsTheDetail() = checkTrip(Trip.LOCK)
     @Test fun aBitwardenLockAloneDiscardsTheDetail() = checkTrip(Trip.VAULT_LOCK)
 
@@ -108,7 +142,8 @@ class PasswordDetailReturnTest {
             compose.setContent {
                 nav = rememberNavController()
                 activity = LocalActivity.current as ComponentActivity
-                CompositionLocalProvider(LocalUiSecurityManager provides security,
+                CompositionLocalProvider(LocalCommitOnlyBack provides nav.takeIf { trip == Trip.COMMIT_ONLY },
+                    LocalUiSecurityManager provides security,
                     LocalPasswordEditorOpenings provides rememberPasswordEditorOpenings(),
                     LocalDensity provides Density(LocalDensity.current.density * 0.7f)) {
                     MaterialTheme {
@@ -153,6 +188,36 @@ class PasswordDetailReturnTest {
                     compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
             }
+            if (trip == Trip.DETAIL_GESTURE || trip == Trip.COMMIT_ONLY) {
+                val dispatcher = activity.onBackPressedDispatcher
+                val detail = compose.runOnIdle { nav.currentBackStackEntry }
+                for (edge in listOf(BackEventCompat.EDGE_LEFT, BackEventCompat.EDGE_RIGHT)) {
+                    compose.runOnUiThread {
+                        dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 100f, 0f, edge))
+                        dispatcher.dispatchOnBackProgressed(BackEventCompat(100f, 100f, .5f, edge))
+                    }
+                    if (trip == Trip.COMMIT_ONLY) {
+                        compose.waitForIdle()
+                        compose.onNodeWithText("Open return fixture").assertDoesNotExist()
+                        compose.onNode(owned).assertIsDisplayed()
+                    } else compose.waitUntil(5000) { compose.onAllNodesWithText("Open return fixture").fetchSemanticsNodes().isNotEmpty() }
+                    compose.runOnIdle { assertSame(detail, nav.currentBackStackEntry) }
+                    if (edge == BackEventCompat.EDGE_LEFT) {
+                        compose.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+                        compose.waitForIdle()
+                        compose.onNodeWithText("Open return fixture").assertDoesNotExist()
+                        compose.onNode(owned).assertIsDisplayed()
+                        compose.runOnIdle { assertSame(detail, nav.currentBackStackEntry) }
+                    } else {
+                        compose.runOnUiThread { dispatcher.onBackPressed() }
+                        compose.waitForIdle()
+                        compose.onNodeWithText("Open return fixture").assertIsDisplayed()
+                        compose.onNode(owned).assertDoesNotExist()
+                        compose.runOnIdle { assertEquals("list", nav.currentDestination?.route) }
+                    }
+                }
+                return
+            }
             capture("before")
             val top = compose.onNode(owned).fetchSemanticsNode().boundsInRoot.top
             val account = compose.onNode(second).fetchSemanticsNode().boundsInRoot
@@ -169,6 +234,30 @@ class PasswordDetailReturnTest {
                 compose.onAllNodesWithContentDescription(context.getString(R.string.edit)).onFirst().performClick()
                 compose.waitUntil(20000) { !detailMounted.get() &&
                     compose.onAllNodes(hasTestTag("password_editor_save") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+                if (trip == Trip.PREVIEW_REMOVE) {
+                    val dispatcher = activity.onBackPressedDispatcher
+                    val editor = compose.runOnIdle { requireNotNull(nav.currentBackStackEntry) }
+                    compose.runOnUiThread {
+                        dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 100f, 0f, BackEventCompat.EDGE_LEFT))
+                        dispatcher.dispatchOnBackProgressed(BackEventCompat(100f, 100f, .5f, BackEventCompat.EDGE_LEFT))
+                    }
+                    compose.waitUntil(15000) { compose.onAllNodes(owned).fetchSemanticsNodes().isNotEmpty() }
+                    runBlocking {
+                        val dao = db.passwordEntryDao()
+                        dao.deletePasswordEntry(requireNotNull(dao.getPasswordEntryById(ids.first())))
+                    }
+                    compose.waitUntil(15000) { compose.onAllNodes(first).fetchSemanticsNodes().isEmpty() }
+                    compose.onNode(owned).assertDoesNotExist()
+                    compose.runOnIdle { assertSame(editor, nav.currentBackStackEntry) }
+                    compose.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+                    compose.waitForIdle()
+                    compose.onNodeWithTag("password_content_editor").assertIsDisplayed()
+                    compose.runOnIdle { assertSame(editor, nav.currentBackStackEntry) }
+                    compose.runOnUiThread { dispatcher.onBackPressed() }
+                    compose.waitUntil(15000) { compose.onAllNodesWithText("Open return fixture").fetchSemanticsNodes().isNotEmpty() }
+                    compose.runOnIdle { assertEquals("list", nav.currentDestination?.route) }
+                    return
+                }
                 if (trip == Trip.SAVE) {
                     compose.onNodeWithTag("password_content_editor").performScrollToNode(hasTestTag("password_editor_title"))
                     compose.onNodeWithTag("password_editor_title").performTextReplacement("Saved return")

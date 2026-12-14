@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Gesto de voltar preditivo</string>
+    <string name="predictive_back_summary">Veja a tela anterior ao deslizar para voltar (Android 14 ou superior)</string>
+</resources>

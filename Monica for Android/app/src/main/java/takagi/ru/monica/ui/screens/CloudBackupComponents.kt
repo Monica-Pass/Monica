@@ -97,7 +97,10 @@ internal fun CloudBackupPage(
             else -> onNavigateBack()
         }
     }
-    BackHandler(onBack = navigateBack)
+    BackHandler(
+        enabled = if (configured) selectedTab != 0 else onCancelConnection != null,
+        onBack = navigateBack,
+    )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val layout = computeCloudBackupLayoutMetrics(

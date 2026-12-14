@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">預覽前頁</string>
+    <string name="predictive_back_summary">滑而返時，先見前頁（Android 14 以上）</string>
+</resources>

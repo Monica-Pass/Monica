@@ -501,6 +501,7 @@ fun KeepassWebDavBrowserBottomSheet(
                             }
                         )
 
+                        LocalServerPermission(serverUrl)
                         if (isConnected) {
                             DatabaseManagementConnectedActionButton(
                                 label = stringResource(R.string.webdav_test_connection),

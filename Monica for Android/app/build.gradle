@@ -90,7 +90,7 @@ android {
     defaultConfig {
         applicationId "takagi.ru.monica"
         minSdk 26
-        targetSdk 34
+        targetSdk 37
         versionCode appVersionCode
         // Android system App Info and crash reports should expose the exact APK build.
         versionName fullVersionName

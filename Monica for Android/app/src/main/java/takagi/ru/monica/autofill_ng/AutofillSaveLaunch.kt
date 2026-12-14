@@ -12,6 +12,13 @@ internal object AutofillSaveLaunch {
     const val EXTRA_REQUEST_ID = "monica_autofill_save_request_id"
     const val EXTRA_COMPATIBILITY_MODE = "monica_autofill_save_compatibility_mode"
 
+    @androidx.annotation.RequiresApi(34)
+    fun visibleLaunchMode(): Int = if (Build.VERSION.SDK_INT >= 36) {
+        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+    } else {
+        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+    }
+
     fun pendingIntent(context: Context, saveIntent: Intent, requestId: String, compatibilityMode: Boolean = false): PendingIntent {
         require(saveIntent.component == ComponentName(context, AutofillSaveTransparentActivity::class.java))
         val launch = Intent(saveIntent).apply {
@@ -29,7 +36,7 @@ internal object AutofillSaveLaunch {
                 // Grant only this explicit, immutable, one-use capability handed
                 // to Autofill. This does not override a ROM's background UI policy.
                 setPendingIntentCreatorBackgroundActivityStartMode(
-                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    visibleLaunchMode()
                 )
             }.toBundle()
         } else null

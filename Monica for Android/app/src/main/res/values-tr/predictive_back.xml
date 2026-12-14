@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Tahmine dayalı geri hareketi</string>
+    <string name="predictive_back_summary">Geri kaydırırken önceki ekranı önizleyin (Android 14 ve üzeri)</string>
+</resources>

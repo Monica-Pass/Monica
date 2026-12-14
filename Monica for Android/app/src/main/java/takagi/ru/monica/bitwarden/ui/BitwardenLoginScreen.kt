@@ -359,6 +359,10 @@ fun BitwardenLoginScreen(
                     onClick = { resetPendingAuthentication(clearPassword = true); showServerConfiguration = true },
                     modifier = Modifier.testTag("bitwarden_server_configure"),
                 )
+                takagi.ru.monica.ui.screens.LocalServerPermission(
+                    resolveServerUrlForLogin(), environmentDraft.apiUrl, environmentDraft.identityUrl,
+                    environmentDraft.webUrl, environmentDraft.notificationsUrl,
+                )
                 if (existingAccount) {
                     Text(stringResource(R.string.bitwarden_server_reauthenticate_hint),
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))

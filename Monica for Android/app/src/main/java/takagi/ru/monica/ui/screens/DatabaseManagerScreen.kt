@@ -181,7 +181,11 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
         }
         return
     }
-    BackHandler(enabled = comparisonDatabaseId == null) { if (detail != null) detail = null else back() }
+    val handlesBack = detail != null || busy || current.isSelecting || current.query.isNotBlank() ||
+        current.search || current.folderId != null || current.databaseKey != null
+    BackHandler(enabled = comparisonDatabaseId == null && handlesBack) {
+        if (detail != null) detail = null else back()
+    }
     comparisonDatabaseId?.let { databaseId ->
         // Keep this route while the system document picker is open. The comparison screen
         // independently clears plaintext and validates the session before accepting a result.

@@ -331,6 +331,7 @@ internal fun SettingsSearchEntry.searchResultIcon(): ImageVector = when (setting
     Setting.HYPEROS_HOOK_CHOOSER,
     Setting.HYPEROS_HOOK_HYBRID,
     Setting.AUTOFILL_SAVE_OVERLAY_PERMISSION_ACTION -> Icons.Rounded.PhoneAndroid
+    Setting.PREDICTIVE_BACK,
     Setting.REDUCE_ANIMATIONS -> Icons.Rounded.Animation
     Setting.PAGE_ADJUST_CUSTOM_TITLE,
     Setting.VAULT_V2_HIERARCHICAL_LAYOUT_TITLE,

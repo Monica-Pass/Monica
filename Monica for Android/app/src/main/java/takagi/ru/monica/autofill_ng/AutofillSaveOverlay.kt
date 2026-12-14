@@ -145,7 +145,7 @@ internal object AutofillSaveOverlay {
             }
             try {
                 val options = if (Build.VERSION.SDK_INT >= 34) ActivityOptions.makeBasic().apply {
-                    setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                    setPendingIntentBackgroundActivityStartMode(AutofillSaveLaunch.visibleLaunchMode())
                 }.toBundle() else null
                 // Keep the overlay visible until the user-initiated launch is sent.
                 // Dismissing first would remove the visible-window BAL eligibility.

@@ -1260,22 +1260,24 @@ class WebDavHelper(
         useSubfolder: Boolean = true,
         folderName: String = takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER,
     ) {
-        serverUrl = normalizeServerUrl(url)
-        username = user.trim()
-        password = pass
-        backupSubfolderEnabled = useSubfolder
+        val normalizedUrl = normalizeServerUrl(url)
+        val normalizedUser = user.trim()
         val requestedFolder = folderName.trim()
-        backupSubfolderName = requestedFolder
+        val folder = requestedFolder
             .takeIf(takagi.ru.monica.webdav.WebDavUrlBuilder::isValidBackupFolderName)
             ?: takagi.ru.monica.webdav.WebDavUrlBuilder.DEFAULT_BACKUP_FOLDER.also {
                 if (requestedFolder.isNotEmpty()) {
                     android.util.Log.w("WebDavHelper", "Invalid backup folder name; using the default")
                 }
             }
-        sardine = createSardineClient()
-        android.util.Log.d("WebDavHelper", "Configured WebDAV credentials")
-        // 
-        saveConfig()
+        val client = createSardineClient(normalizedUrl, normalizedUser, pass)
+        saveConfig(normalizedUrl, normalizedUser, pass, useSubfolder, folder)
+        serverUrl = normalizedUrl
+        username = normalizedUser
+        password = pass
+        backupSubfolderEnabled = useSubfolder
+        backupSubfolderName = folder
+        sardine = client
     }
 
     private fun applyCredentialsIfPresent() {
@@ -1286,7 +1288,13 @@ class WebDavHelper(
     /**
      * 
      */
-    private fun saveConfig() {
+    private fun saveConfig(
+        serverUrl: String = this.serverUrl,
+        username: String = this.username,
+        password: String = this.password,
+        backupSubfolderEnabled: Boolean = this.backupSubfolderEnabled,
+        backupSubfolderName: String = this.backupSubfolderName,
+    ) {
         // Keep the old configuration until all protected fields are committed together.
         securityManager.putProtectedStrings(mapOf(
             SECURE_KEY_SERVER_URL to serverUrl.ifBlank { null },
@@ -1673,9 +1681,18 @@ class WebDavHelper(
     /**
      * 
      */
-    suspend fun testConnection(): Result<Boolean> = withContext(Dispatchers.IO) {
+    internal suspend fun testAndConfigure(
+        url: String, user: String, pass: String, useSubfolder: Boolean, folderName: String,
+    ): Result<Unit> {
+        // Probe a separate client. Failed or cancelled edits must never become the backup target.
+        val resolved = probeConnection(normalizeServerUrl(url), user.trim(), pass)
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        return resolved.mapCatching { configure(it, user, pass, useSubfolder, folderName) }
+    }
+
+    private suspend fun probeConnection(serverUrl: String, user: String, pass: String): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val client = sardine ?: return@withContext Result.failure(Exception("WebDAV not configured"))
+            val client = createSardineClient(serverUrl, user, pass)
 
             checkNetworkAndTimeSync(context)
 
@@ -1689,6 +1706,7 @@ class WebDavHelper(
 
             withTimeout(20_000L) {
                 for (candidateUrl in candidateUrls) {
+                    ensureActive()
                     lastCandidateTried = candidateUrl
                     try {
                         // 单次 PROPFIND（sardine.list 默认 Depth: 1）即可确认可达性与鉴权。
@@ -1723,15 +1741,9 @@ class WebDavHelper(
                 val message = buildConnectionErrorMessage(lastClassified, lastCandidateTried)
                 return@withContext Result.failure(Exception(message, lastClassified?.cause))
             }
-            if (resolved != serverUrl) {
-                serverUrl = resolved
-                saveConfig()
-                android.util.Log.d("WebDavHelper", "Connection URL updated: $serverUrl")
-            }
-            android.util.Log.d("WebDavHelper", "Connection test SUCCESSFUL")
-            return@withContext Result.success(true)
-
+            return@withContext Result.success(resolved)
         } catch (e: Exception) {
+            ensureActive()
             android.util.Log.e("WebDavHelper", "Connection test FAILED", e)
             val classified = takagi.ru.monica.webdav.WebDavErrorClassifier.classify(e)
             val message = buildConnectionErrorMessage(
@@ -5856,7 +5868,11 @@ class WebDavHelper(
         takagi.ru.monica.webdav.WebDavGateway.buildHttpClient(
             takagi.ru.monica.webdav.WebDavCredentials(username, password), serverUrl))
 
-    private fun createSardineClient(): Sardine {
+    private fun createSardineClient(
+        serverUrl: String = this.serverUrl,
+        username: String = this.username,
+        password: String = this.password,
+    ): Sardine {
         // 通过统一的 Gateway 构造，确保所有请求都经过预置式 Basic 鉴权、
         // 速率限制与 User-Agent 拦截器链（与 Kazumi webdav_client 一致）。
         return takagi.ru.monica.webdav.WebDavGateway.buildClient(

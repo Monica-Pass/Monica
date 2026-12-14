@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Kembali prediktif</string>
+    <string name="predictive_back_summary">Pratinjau layar sebelumnya saat menggeser untuk kembali (Android 14 ke atas)</string>
+</resources>

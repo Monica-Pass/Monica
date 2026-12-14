@@ -1,0 +1,4 @@
+<resources>
+    <string name="predictive_back">Indietro predittivo</string>
+    <string name="predictive_back_summary">Visualizza la schermata precedente mentre scorri indietro (Android 14 o successivo)</string>
+</resources>
