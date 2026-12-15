@@ -1,20 +1,22 @@
 package takagi.ru.monica.attachments.ui
 
-import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,20 +24,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 
-/**
- * 应用内附件预览对话框。
- *
- * 通过 ContentResolver 读取由 FileProvider 提供的 content URI，
- * 支持图片 / PDF / 纯文本的应用内预览，其他类型降级为外部应用打开。
- */
 @Composable
 fun AttachmentPreviewDialog(
     previewUri: Uri,
@@ -45,254 +50,231 @@ fun AttachmentPreviewDialog(
     onOpenExternally: () -> Unit,
     onSaveToDevice: () -> Unit
 ) {
-    val context = LocalContext.current
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalDensity provides density, LocalLayoutDirection provides direction) {
+            PreviewWindow(previewUri, mimeType, fileName, onDismiss, onOpenExternally, onSaveToDevice)
+        }
+    }
+}
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+@Composable
+private fun PreviewWindow(
+    previewUri: Uri, mimeType: String, fileName: String,
+    onDismiss: () -> Unit, onOpenExternally: () -> Unit, onSaveToDevice: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        val compact = maxHeight < 400.dp
+        val text = mimeType.startsWith("text/")
+        val motion = localExpressiveMotionEnabled()
+        val inset = if (compact) 10.dp else 16.dp
         Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.85f),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+            modifier = Modifier.widthIn(max = if (text) 560.dp else 840.dp).fillMaxWidth()
+                .heightIn(max = maxHeight * if (compact) 1f else 0.92f),
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // 标题栏
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = fileName,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1
-                    )
-                    IconButton(onClick = onSaveToDevice) {
-                        Icon(
-                            Icons.Default.Download,
-                            contentDescription = stringResource(R.string.attachment_save_to_device)
-                        )
-                    }
-                    IconButton(onClick = onOpenExternally) {
-                        Icon(
-                            Icons.Default.OpenInNew,
-                            contentDescription = stringResource(R.string.attachment_open)
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
-                    }
-                }
-
-                HorizontalDivider()
-
-                // 预览内容
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f)
-                ) {
-                    when {
-                        mimeType.startsWith("image/") -> {
-                            ImagePreview(uri = previewUri)
-                        }
-                        mimeType == "application/pdf" -> {
-                            PdfPreview(uri = previewUri)
-                        }
-                        mimeType.startsWith("text/") -> {
-                            TextPreview(uri = previewUri)
-                        }
-                        else -> {
-                            UnsupportedPreview(fileName = fileName)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ImagePreview(uri: Uri) {
-    val context = LocalContext.current
-    val bitmap = remember(uri) {
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)?.asImageBitmap()
-            }
-        }.getOrNull()
-    }
-
-    if (bitmap == null) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.attachment_error_io),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-        return
-    }
-
-    Image(
-        bitmap = bitmap,
-        contentDescription = null,
-        modifier = Modifier.fillMaxSize(),
-        contentScale = ContentScale.Fit
-    )
-}
-
-@Composable
-private fun PdfPreview(uri: Uri) {
-    val context = LocalContext.current
-    var currentPage by remember { mutableStateOf(0) }
-    var pageCount by remember { mutableStateOf(0) }
-    var pageBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var error by remember { mutableStateOf(false) }
-
-    LaunchedEffect(uri, currentPage) {
-        error = false
-        var fd: ParcelFileDescriptor? = null
-        var renderer: PdfRenderer? = null
-        try {
-            fd = context.contentResolver.openFileDescriptor(uri, "r")
-                ?: throw IllegalStateException("Cannot open file descriptor")
-            renderer = PdfRenderer(fd)
-            pageCount = renderer.pageCount
-            if (currentPage in 0 until renderer.pageCount) {
-                val page = renderer.openPage(currentPage)
-                try {
-                    val bmp = android.graphics.Bitmap.createBitmap(
-                        page.width, page.height,
-                        android.graphics.Bitmap.Config.ARGB_8888
-                    )
-                    bmp.eraseColor(android.graphics.Color.WHITE)
-                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    pageBitmap = bmp
-                } finally {
-                    page.close()
-                }
-            }
-        } catch (_: Exception) {
-            error = true
-        } finally {
-            renderer?.close()
-            fd?.close()
-        }
-    }
-
-    if (error) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.attachment_error_io),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-        return
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            pageBitmap?.let { bmp ->
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
-                )
-            } ?: CircularProgressIndicator()
-        }
-
-        if (pageCount > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                Modifier.then(if (motion) Modifier.animateContentSize() else Modifier).padding(inset),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp),
             ) {
-                TextButton(
-                    onClick = { if (currentPage > 0) currentPage-- },
-                    enabled = currentPage > 0
+                PreviewHeader(fileName, mimeType, compact, onDismiss)
+                Surface(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 ) {
-                    Text(stringResource(R.string.previous))
+                    key(previewUri, mimeType) {
+                        when {
+                            text -> TextPreview(previewUri)
+                            mimeType.startsWith("image/") -> ImagePreview(previewUri)
+                            mimeType == "application/pdf" -> PdfPreview(previewUri, compact)
+                            else -> PreviewMessage(unsupported = true)
+                        }
+                    }
                 }
-                Text(
-                    text = "${currentPage + 1} / $pageCount",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                TextButton(
-                    onClick = { if (currentPage < pageCount - 1) currentPage++ },
-                    enabled = currentPage < pageCount - 1
-                ) {
-                    Text(stringResource(R.string.next))
+                PreviewActions(onSaveToDevice, onOpenExternally)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PreviewHeader(name: String, mime: String, compact: Boolean, onDismiss: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val image = mime.startsWith("image/")
+    val pdf = mime == "application/pdf"
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(
+            modifier = Modifier.size(if (compact) 44.dp else 52.dp),
+            shape = when {
+                image -> MaterialShapes.Sunny
+                pdf -> MaterialShapes.Clover4Leaf
+                else -> MaterialShapes.Cookie7Sided
+            }.toShape(),
+            color = when {
+                image -> colors.tertiaryContainer
+                pdf -> colors.secondaryContainer
+                else -> colors.primaryContainer
+            },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(when {
+                    image -> Icons.Rounded.Image
+                    pdf -> Icons.Rounded.PictureAsPdf
+                    mime.startsWith("text/") -> Icons.Rounded.Description
+                    else -> Icons.AutoMirrored.Rounded.InsertDriveFile
+                }, null, Modifier.size(24.dp))
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+            if (!compact) {
+                val extension = name.substringAfterLast('.', "").takeIf { it.length in 1..8 && it.all(Char::isLetterOrDigit) }
+                Text(extension?.uppercase() ?: mime, style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        FilledTonalIconButton(onClick = onDismiss) {
+            Icon(Icons.Rounded.Close, stringResource(R.string.close))
+        }
+    }
+}
+
+@Composable
+private fun PreviewActions(save: () -> Unit, open: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val iconsOnly = maxWidth.value / LocalDensity.current.fontScale < 265f
+        val saveLabel = stringResource(R.string.attachment_save_to_device)
+        val openLabel = stringResource(R.string.attachment_open)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            FilledTonalButton(onClick = open, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(28.dp, 6.dp, 6.dp, 28.dp), contentPadding = PaddingValues(8.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, if (iconsOnly) openLabel else null, Modifier.size(20.dp))
+                if (!iconsOnly) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(openLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
+            Button(onClick = save, modifier = Modifier.weight(1.35f).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(6.dp, 28.dp, 28.dp, 6.dp), contentPadding = PaddingValues(8.dp)) {
+                Icon(Icons.Rounded.Download, if (iconsOnly) saveLabel else null, Modifier.size(20.dp))
+                if (!iconsOnly) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(saveLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+// Scope results to this dialog and source. A late read must never replace a different preview.
+@Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun <T : Any> PreviewData(load: () -> T?, content: @Composable (T) -> Unit) {
+    val result by produceState<Result<T>?>(null) {
+        value = try {
+            Result.success(withContext(Dispatchers.IO) { requireNotNull(load()) })
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Result.failure(failure)
+        }
+    }
+    val data = result?.getOrNull()
+    when {
+        data != null -> content(data)
+        result != null -> PreviewMessage()
+        else -> Box(Modifier.fillMaxWidth().height(88.dp), contentAlignment = Alignment.Center) {
+            LoadingIndicator()
         }
     }
 }
 
 @Composable
 private fun TextPreview(uri: Uri) {
-    val context = LocalContext.current
-    val text = remember(uri) {
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-        }.getOrNull().orEmpty()
+    val resolver = LocalContext.current.contentResolver
+    PreviewData({ resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }) { text ->
+        Text(text, modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp)
+            .verticalScroll(rememberScrollState()).padding(20.dp),
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
     }
+}
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .verticalScroll(rememberScrollState())
-            .horizontalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
-        if (text.isEmpty()) {
-            Text(
-                text = stringResource(R.string.attachment_error_io),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
-        } else {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+@Composable
+private fun ImagePreview(uri: Uri) {
+    val resolver = LocalContext.current.contentResolver
+    PreviewData({ resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }) { bitmap ->
+        Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize().testTag("attachment_image"),
+            contentScale = ContentScale.Fit)
+    }
+}
+
+private data class RenderedPage(val bitmap: Bitmap, val count: Int)
+
+@Composable
+private fun PdfPreview(uri: Uri, compact: Boolean) {
+    val resolver = LocalContext.current.contentResolver
+    var current by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val index = current
+        key(index) {
+            PreviewData({
+                resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                    PdfRenderer(descriptor).use { renderer ->
+                        renderer.openPage(index).use { page ->
+                            val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                            bitmap.eraseColor(android.graphics.Color.WHITE)
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            RenderedPage(bitmap, renderer.pageCount)
+                        }
+                    }
+                }
+            }) { page ->
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val pageSize = if (compact) {
+                            Modifier.widthIn(max = 400.dp).verticalScroll(rememberScrollState()).fillMaxWidth()
+                                .aspectRatio(page.bitmap.width.toFloat() / page.bitmap.height)
+                        } else Modifier.fillMaxSize()
+                        Image(page.bitmap.asImageBitmap(), null, pageSize.padding(8.dp),
+                            contentScale = ContentScale.Fit)
+                    }
+                    if (page.count > 1) {
+                        Surface(Modifier.padding(bottom = 8.dp), shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(enabled = index > 0, onClick = { current = index - 1 }) {
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous))
+                                }
+                                Text("${index + 1} / ${page.count}", Modifier.padding(horizontal = 8.dp),
+                                    style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                IconButton(enabled = index < page.count - 1, onClick = { current = index + 1 }) {
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun UnsupportedPreview(fileName: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = stringResource(R.string.attachment_preview_unsupported),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.attachment_preview_unsupported_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
+private fun PreviewMessage(unsupported: Boolean = false) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(if (unsupported) Icons.AutoMirrored.Rounded.InsertDriveFile else Icons.Rounded.ErrorOutline, null,
+            tint = if (unsupported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+        Text(stringResource(if (unsupported) R.string.attachment_preview_unsupported else R.string.attachment_error_io),
+            textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+        if (unsupported) Text(stringResource(R.string.attachment_preview_unsupported_hint),
+            textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
