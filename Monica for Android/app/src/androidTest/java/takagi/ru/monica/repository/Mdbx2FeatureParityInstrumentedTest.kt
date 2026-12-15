@@ -154,14 +154,20 @@ class Mdbx2FeatureParityInstrumentedTest {
     @Test
     fun projectTagsReplaceAggregateSearchAndSurviveReopen() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        check(takagi.ru.monica.security.SecureStorageStartup.prepareForEntry(context)
+            is takagi.ru.monica.security.SecureStartupResult.Ready)
         val room = PasswordDatabase.getDatabase(context)
         val databaseDao = room.localMdbxDatabaseDao()
         val securityManager = SecurityManager(context)
         val password = "tags-${UUID.randomUUID()}"
         val repository = Mdbx2Repository(context, databaseDao, securityManager)
         val vaultFile = repository.createInitializedVaultFile(MdbxTigaMode.SKY, password)
+        val wasForeground = Mdbx2NativeReadSessions.isForeground
+        val wasUnlocked = takagi.ru.monica.security.SessionManager.isUnlocked.value
         var databaseId = 0L
         try {
+            Mdbx2NativeReadSessions.updateForeground(true)
+            takagi.ru.monica.security.SessionManager.markUnlocked()
             databaseId = insertPasswordDatabase(
                 databaseDao = databaseDao,
                 securityManager = securityManager,
@@ -194,6 +200,8 @@ class Mdbx2FeatureParityInstrumentedTest {
             )
             assertFalse(reopened.listAllProjectTags(databaseId).any { it.tag.equals("Work", true) })
         } finally {
+            if (!wasUnlocked) takagi.ru.monica.security.SessionManager.markLocked()
+            Mdbx2NativeReadSessions.updateForeground(wasForeground)
             if (databaseId > 0L) databaseDao.deleteDatabaseById(databaseId)
             repository.deleteOwnedVaultFile(vaultFile)
         }

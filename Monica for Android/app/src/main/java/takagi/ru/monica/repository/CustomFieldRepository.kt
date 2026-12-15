@@ -2,6 +2,9 @@ package takagi.ru.monica.repository
 
 import takagi.ru.monica.data.model.ProjectCredentialGroup
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import takagi.ru.monica.data.SearchFieldRow
 import takagi.ru.monica.data.CustomField
 import takagi.ru.monica.data.CustomFieldDao
 import takagi.ru.monica.data.CustomFieldDraft
@@ -70,8 +73,16 @@ class CustomFieldRepository(
      * 搜索包含指定关键词的条目ID（用于扩展搜索功能）
      */
     suspend fun searchEntryIdsByFieldContent(query: String): List<Long> {
-        return customFieldDao.searchEntryIdsByFieldContent(query)
+        val term = query.trim().lowercase()
+        if (term.isEmpty()) return emptyList()
+        return customFieldDao.allSearchRows().asSequence()
+            .filter { term in it.title.lowercase() || term in it.value.lowercase() }
+            .map { it.entryId }.distinct().toList()
     }
+
+    internal fun observeSearchRows(ids: List<Long>): Flow<List<SearchFieldRow>> =
+        if (ids.isEmpty()) flowOf(emptyList())
+        else customFieldDao.observeSearchChanges().map { customFieldDao.scopedSearchRows(ids) }
     
     // =============== 保存操作 ===============
     

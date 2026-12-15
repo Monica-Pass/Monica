@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 密码搜索会复用当前范围的搜索数据。自定义字段修改后自动刷新，% 和 _ 按字面匹配，受保护字段只搜标题。减少 MDBX 项目搜索和自动填充读取的无关数据。
 - [#212](https://github.com/Monica-Pass/Monica/issues/212)：验证身份后，可将所选库的 TOTP 密钥、账号、发行方、算法、位数和周期批量导出为明文 CSV。导入与导出类型均新增 Google 验证器二维码，每张最多 10 个账号，多张可分批扫描、收齐后勾选导入。
 - 通行密钥按网站偏好与目标库协商，新增后量子 ML-DSA-44/65/87 和传统 P-384。Bitwarden 原生写入支持 P-256、P-384（ES384），不接收 ML-DSA。新凭证签名计数保持为零，已有正数计数不再归零。
 - 新版「安全中心」在本机检查已保存的网址，标出域名中混用不同文字的易混字符。打开「可疑网址」，可对照已保存的域名、外观相似的写法和编码域名。
@@ -67,6 +68,7 @@
 
 ## English
 
+- Password searches reuse data within the current scope. Custom field edits refresh results, % and _ match literally, and protected fields are searched by title only. MDBX project search and autofill read less unrelated data.
 - [#212](https://github.com/Monica-Pass/Monica/issues/212): After verification, export TOTP secrets, accounts, issuers, algorithms, digits and periods from the selected vault as plaintext CSV. Google Authenticator QR codes are now available for import and export, with up to 10 accounts per code. Scan all pages before choosing accounts to import.
 - Passkeys now negotiate post-quantum ML-DSA-44/65/87 and classical P-384 according to the site's preferences and vault support. Native Bitwarden writes support P-256 and P-384 (ES384), not ML-DSA. New credentials keep a zero signature counter; existing positive counters no longer reset.
 - The redesigned Security center checks saved URLs on your device and flags lookalike characters from different scripts in the same domain. Open Suspicious websites to compare the saved domain, its lookalike and its encoded form.

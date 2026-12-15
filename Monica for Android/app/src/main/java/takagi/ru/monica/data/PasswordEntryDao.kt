@@ -782,9 +782,20 @@ interface PasswordEntryDao {
                 AND (:databaseId IS NULL OR keepassDatabaseId = :databaseId))
             OR (:source = 'BITWARDEN' AND bitwarden_vault_id IS NOT NULL
                 AND (:databaseId IS NULL OR bitwarden_vault_id = :databaseId)))
+          AND (:hint IS NULL
+            OR instr(lower(website), :hint) > 0 OR instr(website, '%') > 0
+            OR website GLOB '*[^ -~]*'
+            OR (:byPackage AND (instr(lower(appPackageName), :hint) > 0
+                OR appPackageName GLOB '*[^ -~]*'
+                OR (:label IS NOT NULL AND (instr(lower(title), :label) > 0 OR instr(lower(appName), :label) > 0
+                    OR title GLOB '*[^ -~]*' OR appName GLOB '*[^ -~]*'))))
+            OR EXISTS(SELECT 1 FROM custom_fields
+                WHERE entry_id = password_entries.id AND title = 'monica.autofill.url_rules'))
         ORDER BY isFavorite DESC, sortOrder ASC, updatedAt DESC
     """)
-    suspend fun getScopedRoomAutofillCandidates(source: String, databaseId: Long?): List<PasswordEntry>
+    suspend fun getScopedRoomAutofillCandidates(
+        source: String, databaseId: Long?, hint: String? = null, byPackage: Boolean = false, label: String? = null,
+    ): List<PasswordEntry>
 
     /** Local hide state only; native credentials and their revision never come from this projection. */
     @Query("""

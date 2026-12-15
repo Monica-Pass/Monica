@@ -539,7 +539,9 @@ class PasswordRepository(
     
     suspend fun getPasswordsByIds(ids: List<Long>): List<PasswordEntry> {
         val nativeIds = ids.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it) }
-        val rows = passwordEntryDao.getPasswordsByIds(ids - nativeIds.toSet()).map { row ->
+        val rows = (ids - nativeIds.toSet()).distinct().chunked(800).flatMap { batch ->
+            passwordEntryDao.getPasswordsByIds(batch)
+        }.map { row ->
             if (row.mdbxDatabaseId != null && !MdbxUnknownEntry.isProjection(row))
                 requireNotNull(mdbxRepository).loadNativePassword(row) else row
         }

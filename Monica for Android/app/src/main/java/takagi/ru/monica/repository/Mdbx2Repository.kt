@@ -2120,13 +2120,15 @@ class Mdbx2Repository(
         val normalizedRequiredTags = normalizeProjectTags(requiredTags)
             .map { it.normalizedProjectTagKey() }
         vault.listAllProjects()
+            .asSequence()
             .filterNot { it.title == Mdbx2VaultSessionExecutor.ROOT_PROJECT_TITLE }
+            .filter { normalized.isEmpty() || it.title.contains(normalized, ignoreCase = true) }
             .map { project ->
                 val tags = projectTagRecords(vault, project.collectionId).map { it.name }
                 project to tags
             }
-            .filter { (project, tags) ->
-                (normalized.isBlank() || project.title.contains(normalized, ignoreCase = true)) &&
+            .filter { (_, tags) ->
+                normalizedRequiredTags.isEmpty() ||
                     tags.map { it.normalizedProjectTagKey() }.containsAll(normalizedRequiredTags)
             }
             .map { project ->
@@ -2135,13 +2137,22 @@ class Mdbx2Repository(
                     projectId = summary.collectionId,
                     title = summary.title,
                     parentFolderId = summary.groupId,
-                    entryTypes = vault.listEntries(summary.collectionId, null)
-                        .map { it.entryType }
-                        .distinct(),
+                    entryTypes = vault.projectEntryTypes(summary.collectionId),
                     tags = tags.sortedWith(String.CASE_INSENSITIVE_ORDER),
                     updatedAt = summary.updatedAt
                 )
-            }
+            }.toList()
+    }
+
+    private fun MdbxVault.projectEntryTypes(collectionId: String): List<String> {
+        val types = linkedSetOf<String>()
+        var cursor: String? = null
+        do {
+            val page = listObjectSummaries(collectionId, null, 100u, cursor)
+            for (item in page.items) if (!item.deleted) types += item.objectTypeId
+            cursor = page.nextCursor
+        } while (cursor != null)
+        return types.toList()
     }
 
     override suspend fun getCurrentHeadCommitId(databaseId: Long): String? =

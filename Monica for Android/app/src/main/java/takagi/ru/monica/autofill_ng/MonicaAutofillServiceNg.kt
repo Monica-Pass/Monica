@@ -692,13 +692,15 @@ class MonicaAutofillServiceNg : AutofillService() {
             val canReadNative = takagi.ru.monica.security.SecurityManager.hasRuntimeUnlockCache() &&
                 (!effectiveAuthenticationRequired || (!takagi.ru.monica.security.SessionManager.isSessionExpired() &&
                     (defaultScope == AutofillScope.All || defaultScope is AutofillScope.KeePass)))
-            val allPasswords = (if (canReadNative) nativeSource.load(defaultScope)
-                else AutofillPasswordSource.loadRoomEntries(PasswordDatabase.getDatabase(applicationContext)))
+            val strictOnly = autofillPreferences.isBitwardenStrictModeEnabled.first()
+            val hint = if (!strictOnly || isPasswordOnlyLogin || WifiAutofillAssist.isWifiSettingsPackage(packageName))
+                null else AutofillRoomHint.forTarget(webDomain, packageName, appDisplayName)
+            val allPasswords = (if (canReadNative) nativeSource.loadForFill(defaultScope, hint)
+                else AutofillPasswordSource.loadRoomEntries(PasswordDatabase.getDatabase(applicationContext), defaultScope, hint))
                 .filterNot { it.isKeyCredential() }
             val scopedPasswords = allPasswords.filter { it.matchesAutofillScope(defaultScope) }
             candidatePasswordCount = scopedPasswords.size
             currentCandidates = scopedPasswords
-            val strictOnly = autofillPreferences.isBitwardenStrictModeEnabled.first()
             val allowSubdomainToggle = autofillPreferences.isBitwardenSubdomainMatchEnabled.first()
             val uriStrategy = autofillPreferences.domainMatchStrategy.first()
             val uriConfig = AutofillSuggestionPolicy.resolveUriStrategyConfig(uriStrategy, allowSubdomainToggle)

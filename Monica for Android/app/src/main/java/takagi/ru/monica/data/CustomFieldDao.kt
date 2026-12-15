@@ -3,6 +3,8 @@ package takagi.ru.monica.data
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
+class SearchFieldRow(val entryId: Long, val title: String, val value: String)
+
 /**
  * 自定义字段的数据访问对象 (DAO)
  * 
@@ -74,24 +76,25 @@ interface CustomFieldDao {
     @Query("SELECT COUNT(*) FROM custom_fields WHERE entry_id = :entryId")
     suspend fun getFieldCountByEntryId(entryId: Long): Int
     
-    /**
-     * 搜索自定义字段（根据标题或值）
-     */
+    // Room emits on table invalidation even if the existence flag is unchanged.
+    @Query("SELECT EXISTS(SELECT 1 FROM custom_fields)")
+    fun observeSearchChanges(): Flow<Boolean>
+
     @Query("""
-        SELECT * FROM custom_fields 
-        WHERE title LIKE '%' || :query || '%' OR value LIKE '%' || :query || '%'
-        ORDER BY entry_id, sort_order ASC
+        SELECT entry_id AS entryId, title, CASE WHEN is_protected = 0 THEN value ELSE '' END AS value
+        FROM custom_fields WHERE entry_id IN (:ids) AND title NOT LIKE 'monica.%'
     """)
-    suspend fun searchFields(query: String): List<CustomField>
-    
-    /**
-     * 获取包含指定关键词的条目ID列表（用于搜索功能扩展）
-     */
+    suspend fun searchRows(ids: List<Long>): List<SearchFieldRow>
+
+    @Transaction
+    suspend fun scopedSearchRows(ids: List<Long>): List<SearchFieldRow> =
+        ids.chunked(800).flatMap { searchRows(it) }
+
     @Query("""
-        SELECT DISTINCT entry_id FROM custom_fields 
-        WHERE title LIKE '%' || :query || '%' OR value LIKE '%' || :query || '%'
+        SELECT entry_id AS entryId, title, CASE WHEN is_protected = 0 THEN value ELSE '' END AS value
+        FROM custom_fields WHERE title NOT LIKE 'monica.%'
     """)
-    suspend fun searchEntryIdsByFieldContent(query: String): List<Long>
+    suspend fun allSearchRows(): List<SearchFieldRow>
     
     // =============== 插入操作 ===============
     

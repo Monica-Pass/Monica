@@ -140,7 +140,10 @@ class AutofillPasswordSource(
         }
     }
 
-    private suspend fun loadLocked(scope: AutofillScope = AutofillScope.All): List<PasswordEntry> = withContext(Dispatchers.IO) {
+    internal suspend fun loadForFill(scope: AutofillScope, hint: AutofillRoomHint?): List<PasswordEntry> =
+        mutex.withLock { loadLocked(scope, hint) }
+
+    private suspend fun loadLocked(scope: AutofillScope = AutofillScope.All, hint: AutofillRoomHint? = null): List<PasswordEntry> = withContext(Dispatchers.IO) {
         if (!authorized()) {
             clear()
             return@withContext emptyList()
@@ -152,13 +155,7 @@ class AutofillPasswordSource(
                 .filter { scope.databaseId == null || it.id == scope.databaseId }
             else -> emptyList()
         }
-        val local = when (scope) {
-            AutofillScope.Local -> database.passwordEntryDao().getActiveLocalAutofillCandidates().filter { it.isLocalOnlyEntry() }
-            AutofillScope.All -> database.passwordEntryDao().getScopedRoomAutofillCandidates("ALL", null)
-            is AutofillScope.KeePass -> database.passwordEntryDao().getScopedRoomAutofillCandidates("KEEPASS", scope.databaseId)
-            is AutofillScope.Bitwarden -> database.passwordEntryDao().getScopedRoomAutofillCandidates("BITWARDEN", scope.vaultId)
-            is AutofillScope.Mdbx -> emptyList()
-        }.filterNot { it.isExternalSteamMaFileEntry() || isNativeId(it.id) || it.mdbxDatabaseId != null }
+        val local = loadRoomEntries(database, scope, hint)
         val next = linkedMapOf<Long, NativeRows>()
         val failed = linkedSetOf<Long>()
         for (registration in registrations) {
@@ -657,10 +654,23 @@ class AutofillPasswordSource(
 
         fun isSelectionFromCurrentProcess(selection: NativeAutofillSelection): Boolean = selection.processNonce == processNonce
 
-        suspend fun loadRoomEntries(database: PasswordDatabase): List<PasswordEntry> = withContext(Dispatchers.IO) {
-            val registered = database.localKeePassDatabaseDao().getAllDatabases().first().map { it.id }.toSet()
-            PasswordRepository(database.passwordEntryDao()).getAllPasswordEntries().first()
-                .filterNot { it.keepassDatabaseId in registered || it.mdbxDatabaseId != null || isNativeId(it.id) }
+        suspend fun loadRoomEntries(database: PasswordDatabase): List<PasswordEntry> =
+            loadRoomEntries(database, AutofillScope.All, null)
+
+        internal suspend fun loadRoomEntries(
+            database: PasswordDatabase, scope: AutofillScope, hint: AutofillRoomHint?,
+        ): List<PasswordEntry> = withContext(Dispatchers.IO) {
+            val dao = database.passwordEntryDao()
+            suspend fun scoped(source: String, id: Long?) = dao.getScopedRoomAutofillCandidates(
+                source, id, hint?.needle, hint?.byPackage == true, hint?.label,
+            )
+            when (scope) {
+                AutofillScope.Local -> dao.getActiveLocalAutofillCandidates().filter { it.isLocalOnlyEntry() }
+                AutofillScope.All -> scoped("ALL", null)
+                is AutofillScope.KeePass -> scoped("KEEPASS", scope.databaseId)
+                is AutofillScope.Bitwarden -> scoped("BITWARDEN", scope.vaultId)
+                is AutofillScope.Mdbx -> emptyList()
+            }.filterNot { it.isExternalSteamMaFileEntry() || isNativeId(it.id) || it.mdbxDatabaseId != null }
         }
     }
 }

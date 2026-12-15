@@ -77,7 +77,7 @@ import takagi.ru.monica.repository.asMdbxBatchMove
 import takagi.ru.monica.repository.findMdbxReplicaTargetConflictIds
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
-import takagi.ru.monica.rustcore.RustPasswordListCore
+import takagi.ru.monica.data.SearchFieldRow
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.utils.KeePassCustomFieldData
@@ -318,7 +318,8 @@ private data class KeePassCustomFieldFingerprint(
 )
 
 private data class PasswordEntriesFilterRequest(
-    val query: String,
+    val searching: Boolean,
+    val generation: Long?,
     val filter: CategoryFilter,
 )
 private const val PASSWORD_SCROLL_DEBUG_LOGS_ENABLED = false
@@ -692,9 +693,7 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    private val debouncedSearchQuery: Flow<String> = searchQuery
-        .debounce(300)
-        .distinctUntilChanged()
+    private val searchTerms = searchQuery.map { it.trim() }.distinctUntilChanged()
 
     private val passwordFlowSharingStarted = SharingStarted.WhileSubscribed(5000)
 
@@ -724,104 +723,92 @@ class PasswordViewModel internal constructor(
 
     internal fun filterNativeListRows(
         rows: List<PasswordEntry>, scope: takagi.ru.monica.keepass.KeePassPasswordNativeScope, query: String,
-    ): List<PasswordEntry> = rows.filter { row ->
-        !row.isArchived && !row.isDeleted && monicaKeePassStore?.matchesScope(row, scope) == true &&
-            (query.isBlank() || matchesSearchQuery(row, query) ||
-                monicaKeePassStore?.fields(row.id).orEmpty().any { it.value.contains(query, true) })
+    ): List<PasswordEntry> {
+        val store = monicaKeePassStore ?: return emptyList()
+        val scoped = rows.filter { !it.isArchived && !it.isDeleted && store.matchesScope(it, scope) }
+        val term = query.trim().lowercase()
+        if (term.isEmpty()) return scoped
+        return scoped.filter { row ->
+            term in row.title.lowercase() || term in row.username.lowercase() || term in row.website.lowercase() ||
+                term in row.appName.lowercase() || term in row.appPackageName.lowercase() ||
+                store.fields(row.id).any { field ->
+                    !field.title.startsWith("monica.", ignoreCase = true) &&
+                        (term in field.title.lowercase() || (!field.isProtected && term in field.value.lowercase()))
+                }
+        }
+    }
+
+    internal suspend fun prepareNativeListSearch(rows: List<PasswordEntry>): suspend (String) -> List<PasswordEntry> {
+        val generation = SessionManager.lockGeneration.value
+        val text = PasswordSearchSnapshot.prepare(rows)
+        val fields = PasswordSearchSnapshot.fields(nativeSearchFields(rows))
+        return { term ->
+            text.filter(rows, fields, term).takeIf {
+                SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation
+            }.orEmpty()
+        }
+    }
+
+    private fun nativeSearchFields(rows: List<PasswordEntry>): List<SearchFieldRow> = buildList {
+        val store = monicaKeePassStore ?: return@buildList
+        for (row in rows) {
+            if (!takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(row.id)) continue
+            store.fields(row.id).forEach { field ->
+                if (!field.title.startsWith("monica.", ignoreCase = true)) {
+                    add(SearchFieldRow(row.id, field.title, if (field.isProtected) "" else field.value))
+                }
+            }
+        }
+    }
+
+    private fun searchRows(rows: List<PasswordEntry>, generation: Long): Flow<List<PasswordEntry>> = flow {
+        val snapshot = PasswordSearchSnapshot.prepare(rows)
+        val native = nativeSearchFields(rows)
+        val roomIds = rows.mapNotNull { it.id.takeIf { id -> id > 0 } }
+        val fields = (customFieldRepository?.observeSearchRows(roomIds) ?: flowOf(emptyList()))
+            .catch { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                Log.w("PasswordViewModel", "Custom field search unavailable: ${error.javaClass.simpleName}")
+                emit(emptyList())
+            }.mapLatest { PasswordSearchSnapshot.fields(if (native.isEmpty()) it else it + native) }
+        emitAll(combine(fields, searchTerms.filter { it.isNotEmpty() }) { values, term -> values to term }
+            .mapLatest { (values, term) ->
+                snapshot.filter(rows, values, term).takeIf {
+                    SessionManager.isUnlocked.value && generation == SessionManager.lockGeneration.value
+                }.orEmpty()
+            })
     }
 
     private val passwordEntriesSource: Flow<List<PasswordEntry>> = combine(
-        debouncedSearchQuery,
-        _categoryFilter,
-    ) { query, filter ->
-        PasswordEntriesFilterRequest(
-            query = query,
-            filter = filter,
-        )
+        searchTerms.map { it.isNotEmpty() }.distinctUntilChanged(),
+        _categoryFilter, SessionManager.isUnlocked, SessionManager.lockGeneration,
+    ) { searching, filter, unlocked, generation ->
+        PasswordEntriesFilterRequest(searching, if (searching && unlocked) generation else null, filter)
     }
         .distinctUntilChanged()
         .flatMapLatest { request ->
-            val query = request.query
+            val searching = request.searching
             val filter = request.filter
             val localCategoryIdsInScope =
                 (filter as? CategoryFilter.Custom)?.categoryId?.let(::setOf).orEmpty()
             val nativeScope = takagi.ru.monica.keepass.KeePassPasswordNativeScope.from(filter)
-            val baseFlow: Flow<List<PasswordEntry>> = if (nativeScope != null && monicaKeePassStore != null) {
-                monicaKeePassStore.rows(nativeScope.databaseId).map { rows ->
-                    rows.filter { row ->
-                        !row.isArchived && !row.isDeleted &&
-                            monicaKeePassStore.matchesScope(row, nativeScope) &&
-                            (query.isBlank() || matchesSearchQuery(row, query) || monicaKeePassStore.fields(row.id).any { it.value.contains(query, true) })
-                    }
+            val baseFlow: Flow<List<PasswordEntry>> = if (searching && request.generation == null) {
+                flowOf(emptyList())
+            } else if (nativeScope != null && monicaKeePassStore != null) {
+                val scoped = monicaKeePassStore.rows(nativeScope.databaseId).map { rows ->
+                    rows.filter { !it.isArchived && !it.isDeleted && monicaKeePassStore.matchesScope(it, nativeScope) }
                 }.catch { error ->
+                    if (error is kotlinx.coroutines.CancellationException) throw error
                     Log.w("PasswordViewModel", "KeePass original-vault read failed: ${error.javaClass.simpleName}")
                     emit(emptyList())
                 }
-            } else if (query.isNotBlank()) {
-                // Extended search: query + custom fields, then apply current category filter in-memory.
-                val searchFlow = rawAllPasswordsSource.map { allEntries ->
-                    val baseResults = RustPasswordListCore.filterEntries(allEntries, query)
-                        ?: allEntries.filter { matchesSearchQuery(it, query) }
-                    val customFieldMatchIds = try {
-                        customFieldRepository?.searchEntryIdsByFieldContent(query) ?: emptyList()
-                    } catch (e: Exception) {
-                        Log.w("PasswordViewModel", "Custom field search failed", e)
-                        emptyList()
-                    }
-                    
-                    if (customFieldMatchIds.isEmpty()) {
-                        baseResults
-                    } else {
-                        val baseIds = baseResults.map { it.id }.toSet()
-                        val additionalIds = customFieldMatchIds.filter { it !in baseIds }
-                        
-                        if (additionalIds.isEmpty()) {
-                            baseResults
-                        } else {
-                            val additionalEntries = try {
-                                repository.getActivePasswordsByIds(additionalIds)
-                            } catch (e: Exception) {
-                                Log.w("PasswordViewModel", "Failed to fetch custom field matched entries", e)
-                                emptyList()
-                            }
-                            (baseResults + additionalEntries).distinctBy { it.id }
-                        }
-                    }
-                }
-
-                when (filter) {
-                    is CategoryFilter.Archived -> rawArchivedPasswordsSource.map { archivedEntries ->
-                        val byText = archivedEntries.filter { matchesSearchQuery(it, query) }
-                        val customFieldMatchIds = try {
-                            customFieldRepository?.searchEntryIdsByFieldContent(query)?.toSet() ?: emptySet()
-                        } catch (e: Exception) {
-                            Log.w("PasswordViewModel", "Custom field search failed in archived view", e)
-                            emptySet()
-                        }
-                        if (customFieldMatchIds.isEmpty()) {
-                            byText
-                        } else {
-                            val existingIds = byText.map { it.id }.toHashSet()
-                            byText + archivedEntries.filter { it.id in customFieldMatchIds && it.id !in existingIds }
-                        }
-                    }
-                    is CategoryFilter.LocalOnly -> combine(
-                        searchFlow,
-                        rawAllPasswordsSource
-                    ) { searchResults, allEntries ->
-                        val localOnlyIds = filterLocalOnlyComparedToBitwarden(allEntries)
-                            .asSequence()
-                            .map { it.id }
-                            .toHashSet()
-                        searchResults.filter { it.id in localOnlyIds }
-                    }
-                    else -> searchFlow.map { searchResults ->
-                        applyCategoryFilterInMemory(
-                            entries = searchResults,
-                            filter = filter,
-                            localCategoryIdsInScope = localCategoryIdsInScope,
-                        )
-                    }
+                if (!searching) scoped else scoped.flatMapLatest { searchRows(it, checkNotNull(request.generation)) }
+            } else if (searching) {
+                val source = if (filter is CategoryFilter.Archived) rawArchivedPasswordsSource else rawAllPasswordsSource
+                source.flatMapLatest { rows ->
+                    val scoped = if (filter is CategoryFilter.LocalOnly) filterLocalOnlyComparedToBitwarden(rows)
+                        else applyCategoryFilterInMemory(rows, filter, localCategoryIdsInScope)
+                    searchRows(scoped, checkNotNull(request.generation))
                 }
             } else {
 
@@ -903,8 +890,8 @@ class PasswordViewModel internal constructor(
                 }
                 
                 // Smart dedupe is only for non-search "All" view and does not mutate source data.
-                val shouldDedupe = query.isBlank() && !isExplicitSourceView && smartDedupe && filter is CategoryFilter.All
-                val shouldKeepRawDisplay = query.isNotBlank() || isExplicitSourceView
+                val shouldDedupe = !searching && !isExplicitSourceView && smartDedupe && filter is CategoryFilter.All
+                val shouldKeepRawDisplay = searching || isExplicitSourceView
                 
                 val filtered = if (shouldDedupe) {
                     dedupeSmart(entries)
@@ -1343,15 +1330,6 @@ class PasswordViewModel internal constructor(
         return value.trim().lowercase(Locale.ROOT)
     }
 
-    private fun matchesSearchQuery(entry: PasswordEntry, query: String): Boolean {
-        val normalizedQuery = query.trim().lowercase(Locale.ROOT)
-        if (normalizedQuery.isBlank()) return true
-        return entry.title.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-            entry.website.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-            entry.username.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-            entry.appName.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-            entry.appPackageName.lowercase(Locale.ROOT).contains(normalizedQuery)
-    }
 
     private fun extractComparableDomain(value: String): String {
         val raw = value.trim()

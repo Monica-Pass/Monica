@@ -380,12 +380,25 @@ fun PasswordListContent(
         }
         return
     }
-    val nativeSearch by viewModel.searchQuery.collectAsState()
-    val nativeRows = key(nativeListRead.snapshot, nativeScope, nativeSearch) {
+    val nativeRows = key(nativeListRead.snapshot, nativeScope) {
         produceState<List<PasswordEntry>?>(null) {
             val snapshot = nativeListRead.snapshot
-            if (snapshot != null && nativeScope != null) value = withContext(Dispatchers.Default) {
-                viewModel.filterNativeListRows(snapshot.rows, nativeScope, nativeSearch)
+            if (snapshot != null && nativeScope != null) {
+                val scoped = withContext(Dispatchers.Default) {
+                    viewModel.filterNativeListRows(snapshot.rows, nativeScope, "")
+                }
+                var search: (suspend (String) -> List<PasswordEntry>)? = null
+                viewModel.searchQuery.collectLatest { term ->
+                    if (term.isBlank()) {
+                        search = null
+                        value = scoped
+                    } else {
+                        value = withContext(Dispatchers.Default) {
+                            val prepared = search ?: viewModel.prepareNativeListSearch(scoped).also { search = it }
+                            prepared(term)
+                        }
+                    }
+                }
             }
         }.value
     }
