@@ -31,6 +31,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -81,6 +85,7 @@ internal fun SettingsFloatingSearchDock(
     val isDark = colors.surface.luminance() < 0.5f
     val p = expandProgress.value.coerceIn(0f, 1f)
     val searchHint = stringResource(R.string.settings_search_hint)
+    val closeSearch = androidx.compose.runtime.rememberUpdatedState(onCloseSearch)
     val closeSearchLabel = stringResource(R.string.topbar_close_search)
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -166,7 +171,25 @@ internal fun SettingsFloatingSearchDock(
                         .width(currentBarWidth)
                         .heightIn(min = fabSize)
                         .then(
-                            if (searchOpen) Modifier.testTag("settings_search_bar")
+                            if (searchOpen) Modifier.testTag("settings_search_bar").pointerInput(Unit) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(false, PointerEventPass.Initial)
+                                    val threshold = 48.dp.toPx()
+                                    while (true) {
+                                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+                                        if (change.id != down.id || change.isConsumed) break
+                                        val delta = change.position - down.position
+                                        if (kotlin.math.abs(delta.y) > viewConfiguration.touchSlop &&
+                                            kotlin.math.abs(delta.y) >= delta.x * .65f) break
+                                        if (delta.x >= threshold) {
+                                            change.consume()
+                                            closeSearch.value()
+                                            break
+                                        }
+                                        if (!change.pressed || delta.x < -viewConfiguration.touchSlop) break
+                                    }
+                                }
+                            }
                             else Modifier,
                         ),
                 ) {

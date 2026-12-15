@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Les demandes de connexion à Bitwarden des autres appareils apparaissent ici. Fermer cette fenêtre ne les refuse pas.</string>
+    <string name="bw_approval_all_expired">Toutes les demandes affichées ont expiré. Actualisez pour voir les nouvelles.</string>
+    <string name="bw_approval_cannot_review">Cette demande a expiré. Vous ne pouvez plus l’accepter ni la refuser. Actualisez pour voir les nouvelles.</string>
+    <string name="bw_approval_device">Appareil demandeur</string>
+    <string name="bw_approval_host">Compte et serveur</string>
+    <string name="bw_approval_approve">Autoriser la connexion</string>
+    <string name="bw_approval_close_hint">Fermer cette fenêtre ne refuse aucune demande en attente</string>
+    <string name="bw_approval_no_active">Aucune demande active</string>
+    <string name="bw_approval_expired_phrase">Demande expirée, vérification impossible</string>
+    <string name="bw_approval_full_phrase">Vérifier la phrase d’empreinte complète</string>
+    <string name="bw_approval_expired_request">Délai de la demande dépassé</string>
+    <string name="bw_approval_matched">Correspondance confirmée</string>
+    <string name="bw_approval_match_hint">Comparez chaque mot avec l’appareil demandeur</string>
+    <string name="bw_approval_confirm_hint">Cochez la case pour autoriser. Vous pouvez refuser sans la cocher.</string>
+    <string name="bw_approval_return_list">Retour à la liste</string>
+    <string name="bw_approval_done">Terminé</string>
+</resources>

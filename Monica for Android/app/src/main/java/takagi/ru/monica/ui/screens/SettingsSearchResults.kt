@@ -178,6 +178,7 @@ internal fun SettingsSearchEntry.searchResultIcon(): ImageVector = when (setting
     Setting.RECOVERY_PROTECTION,
     Setting.SECURITY_QUESTIONS -> Icons.Rounded.HealthAndSafety
     Setting.AUTO_LOCK -> Icons.Rounded.LockClock
+    Setting.ACCOUNT_SYNC,
     Setting.SYNC_BACKUP_TITLE,
     Setting.EXPORT_DATA,
     Setting.IMPORT_DATA -> Icons.Rounded.Sync

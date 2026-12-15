@@ -45,6 +45,7 @@ class SecondaryPasswordVerificationUiTest {
     private var visible by mutableStateOf(true)
     private var successes = 0
     private var dismissals = 0
+    private var deleteTarget by mutableStateOf<String?>(null)
     private var requirePassword by mutableStateOf(true)
     private var confirmEnabled by mutableStateOf(true)
     private val requestCurrent = AtomicBoolean(true)
@@ -75,6 +76,7 @@ class SecondaryPasswordVerificationUiTest {
                             successes++; visible = false
                         },
                         isRequestCurrent = requestCurrent::get,
+                        deleteTarget = deleteTarget,
                         requirePassword = requirePassword,
                         confirmEnabled = confirmEnabled,
                     )
@@ -161,6 +163,47 @@ class SecondaryPasswordVerificationUiTest {
         compose.runOnIdle { confirmEnabled = true; requestCurrent.set(false) }
         compose.onNodeWithText(label(R.string.confirm)).performClick()
         compose.runOnIdle { assertEquals(0, successes) }
+        assertFalse(SecurityManager.hasRuntimeUnlockCache())
+    }
+
+    @Test fun cancelDeleteFinishesOnlyAfterExit() {
+        compose.runOnIdle { deleteTarget = "Synthetic entry" }
+        compose.onNodeWithTag("delete_cancel").assertExists()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("delete_cancel").performClick()
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onNodeWithTag("delete_confirm").assertIsNotEnabled()
+                compose.runOnIdle { assertEquals(0, dismissals) }
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.onNodeWithTag("delete_cancel").assertDoesNotExist()
+        assertEquals(1, dismissals)
+        assertEquals(0, successes)
+    }
+
+    @Test fun pauseDuringDeleteExitRevokesConfirmationImmediately() {
+        compose.runOnIdle {
+            requirePassword = false
+            deleteTarget = "Synthetic entry"
+        }
+        compose.onNodeWithTag("delete_confirm").assertIsEnabled()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("delete_confirm").performClick()
+            compose.runOnUiThread {
+                lifecycle.registry.currentState = Lifecycle.State.STARTED
+                assertEquals(1, dismissals)
+                assertEquals(0, successes)
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.onNodeWithTag("delete_confirm").assertDoesNotExist()
+        assertEquals(0, successes)
         assertFalse(SecurityManager.hasRuntimeUnlockCache())
     }
 

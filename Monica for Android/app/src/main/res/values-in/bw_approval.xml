@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Permintaan masuk Bitwarden dari perangkat lain muncul di sini. Menutup jendela ini tidak akan menolak permintaan apa pun.</string>
+    <string name="bw_approval_all_expired">Semua permintaan yang ditampilkan telah kedaluwarsa. Segarkan untuk melihat permintaan baru.</string>
+    <string name="bw_approval_cannot_review">Permintaan ini sudah kedaluwarsa dan tidak dapat disetujui atau ditolak. Segarkan untuk melihat permintaan baru.</string>
+    <string name="bw_approval_device">Perangkat peminta</string>
+    <string name="bw_approval_host">Akun dan server</string>
+    <string name="bw_approval_approve">Setujui login</string>
+    <string name="bw_approval_close_hint">Menutup jendela tidak akan menolak permintaan tertunda</string>
+    <string name="bw_approval_no_active">Tidak ada permintaan aktif</string>
+    <string name="bw_approval_expired_phrase">Permintaan kedaluwarsa, tidak dapat diperiksa</string>
+    <string name="bw_approval_full_phrase">Periksa seluruh frasa sidik jari</string>
+    <string name="bw_approval_expired_request">Waktu permintaan habis</string>
+    <string name="bw_approval_matched">Kecocokan frasa dikonfirmasi</string>
+    <string name="bw_approval_match_hint">Bandingkan setiap kata dengan perangkat peminta</string>
+    <string name="bw_approval_confirm_hint">Centang untuk menyetujui. Anda dapat menolak tanpa mencentang.</string>
+    <string name="bw_approval_return_list">Kembali ke daftar</string>
+    <string name="bw_approval_done">Selesai</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">ログインの確認</string>
+    <string name="steam_approval_account">Steam アカウント</string>
+    <string name="steam_approval_detected">検出日時</string>
+    <string name="steam_approval_ip">IP アドレス</string>
+    <string name="steam_approval_client">クライアント ID</string>
+    <string name="steam_approval_approve">ログインを承認</string>
+    <string name="steam_approval_unknown_location">場所不明</string>
+    <string name="steam_approval_hint">ご自身の端末からのログインか確認してください。この画面を閉じても保留中のリクエストは拒否されません。</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">核对登录</string>
+    <string name="steam_approval_account">Steam 账号</string>
+    <string name="steam_approval_detected">检测时间</string>
+    <string name="steam_approval_ip">IP 地址</string>
+    <string name="steam_approval_client">客户端 ID</string>
+    <string name="steam_approval_approve">批准登录</string>
+    <string name="steam_approval_unknown_location">位置未知</string>
+    <string name="steam_approval_hint">请确认本次登录来自本人设备；关闭弹窗不会拒绝待处理请求</string>
+</resources>

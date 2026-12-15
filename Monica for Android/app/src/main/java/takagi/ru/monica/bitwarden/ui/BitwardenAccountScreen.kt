@@ -227,11 +227,15 @@ fun BitwardenAccountScreen(viewModel: BitwardenViewModel, vaultId: Long, onNavig
                 }
             })
     }
-    MonicaPageContent(pageKey = if (showLogins) "logins" else editing?.lockedGeneration, modifier = Modifier.fillMaxSize()) {
     if (showLogins && unlocked && resumed && vault != null) {
-        LoginRequestsScreen(repository, vaultId, vault.email, vault.serverUrl,
-            isCurrent = ::fingerprintSessionCurrent, onBack = { showLogins = false })
-    } else if (editing != null) {
+        takagi.ru.monica.ui.components.LoginApprovalSheet(takagi.ru.monica.notifications.LoginService.Bitwarden,
+            onDismiss = { showLogins = false }) {
+            LoginRequestsScreen(repository, vaultId, vault.email, vault.serverUrl,
+                isCurrent = ::fingerprintSessionCurrent, onBack = { showLogins = false })
+        }
+    }
+    MonicaPageContent(pageKey = editing?.lockedGeneration, modifier = Modifier.fillMaxSize()) {
+    if (editing != null) {
         key(editing) {
             BitwardenLoginScreen(viewModel,
                 onNavigateBack = { discardConfiguration(); reload++ },

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Свернуть обзор</string>
+    <string name="sync_overview_summary_empty">Нет подключённых аккаунтов</string>
+    <string name="sync_overview_summary_running">Идёт синхронизация</string>
+    <string name="sync_overview_summary_attention">Требуют внимания: %1$d</string>
+    <string name="sync_overview_summary_pending">Ожидают синхронизации: %1$d</string>
+    <string name="sync_overview_summary_synced">Синхронизировано аккаунтов: %1$d</string>
+    <string name="sync_overview_summary_accounts">Аккаунты: %1$d</string>
+    <string name="sync_overview_login_request_multi">Запрос на вход в %1$s × %2$d</string>
+    <string name="sync_overview_review_action">Проверить</string>
+    <string name="sync_overview_review_cd">Проверить запросы на вход</string>
+    <string name="sync_overview_status_reauth">Требуется вход</string>
+    <string name="sync_overview_status_failed">Ошибка синхронизации</string>
+    <string name="sync_overview_status_backup_failed">Ошибка резервного копирования</string>
+    <string name="sync_overview_status_running">Идёт синхронизация</string>
+    <string name="sync_overview_status_backup_running">Идёт резервное копирование</string>
+    <string name="sync_overview_status_locked">Заблокировано</string>
+    <string name="sync_overview_status_pending">Ожидает синхронизации</string>
+    <string name="sync_overview_status_backup_pending">Ожидает резервного копирования</string>
+    <string name="sync_overview_status_synced">Синхронизировано</string>
+    <string name="sync_overview_status_backed_up">Резервная копия создана</string>
+    <string name="sync_overview_status_unconfigured">Не настроено</string>
+    <string name="sync_overview_action_sync">Синхронизировать</string>
+    <string name="sync_overview_action_syncing">Идёт синхронизация</string>
+    <string name="sync_overview_action_manage">Управление аккаунтами</string>
+    <string name="sync_overview_action_add">Добавить аккаунт</string>
+    <string name="sync_dock_title">Аккаунты и синхронизация</string>
+    <string name="sync_dock_request">Запрос на вход в %1$s</string>
+    <string name="sync_dock_show">Развернуть обзор синхронизации</string>
+    <string name="sync_dock_count">Запросы на вход: %1$d</string>
+    <string name="sync_dock_search">Подтверждение входа, облачная синхронизация и резервное копирование</string>
+    <string name="preview_vaults">Хранилища: %1$d</string>
+    <string name="preview_full">Полная резервная копия</string>
+    <string name="preview_no_vault">Хранилища ещё не добавлены</string>
+    <string name="preview_remove_title">Удалить аккаунт с устройства?</string>
+    <string name="preview_remove_detail">Аккаунт %1$s будет удалён с этого устройства. Файлы в облаке сохранятся.</string>
+    <string name="preview_confirm_remove">Подтвердить удаление</string>
+    <string name="preview_remove">Удалить аккаунт с устройства</string>
+</resources>

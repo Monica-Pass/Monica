@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">Security center</string>
+    <string name="center_sites">Suspicious websites</string>
+    <string name="center_saved">Saved</string>
+    <string name="center_similar">Looks like</string>
+    <string name="center_encoded">Encoded domain</string>
+    <string name="center_clear">No mixed-script lookalikes found</string>
+    <string name="center_mixed">Check these similar letters from different scripts before signing in.</string>
+    <string name="account_sync_title">Accounts &amp; sync</string>
+    <string name="login_review_hint">Open Monica to review the request.</string>
+    <string name="login_request_service">%1$s login request</string>
+    <string name="sync_available_items">Sync available items</string>
+</resources>

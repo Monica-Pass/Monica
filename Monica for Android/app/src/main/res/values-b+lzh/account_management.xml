@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">已連之帳號</string>
+    <string name="account_management_available">同步可用諸庫</string>
+    <string name="account_management_all">悉數同步</string>
+    <string name="account_management_review">核驗登入之請</string>
+    <string name="account_management_reauth">須復登入</string>
+    <string name="account_management_expanded">已展</string>
+    <string name="account_management_collapsed">已收</string>
+    <string name="account_management_no_accounts">尚無帳號相連</string>
+    <string name="account_management_add_hint">按右下加號以登入，繼擇密庫或全備。</string>
+    <string name="account_management_sign_in">登入帳號</string>
+    <string name="account_management_kdbx">添 KDBX 密庫</string>
+    <string name="account_management_compatible">與 KeePass 相容</string>
+    <string name="account_management_mdbx">添 MDBX 密庫</string>
+    <string name="account_management_native">用 Monica 本有之式</string>
+    <string name="account_management_setup_backup">設全備</string>
+    <string name="account_management_backup_summary">備 Monica 之資料於此帳號</string>
+    <string name="account_management_manual">可於設定中手動備份。悉數同步惟更新密庫。</string>
+    <string name="account_management_reauth_existing">復登入，乃可同步、解鎖或備份下列諸項</string>
+    <string name="account_management_reauth_empty">復登入，乃可擇所同步之庫或啟全備</string>
+    <string name="account_management_personal_hint">登入後即見所屬私庫</string>
+    <string name="account_management_create_hint">可添 KDBX、MDBX 密庫，或設全備</string>
+    <string name="account_management_no_available">暫無可同步之庫</string>
+    <string name="account_management_not_set">尚未擇所同步者</string>
+    <string name="account_management_last">前次 %1$s</string>
+    <string name="account_management_sign_again">復登入</string>
+    <string name="account_management_add_target">添庫或備份</string>
+</resources>

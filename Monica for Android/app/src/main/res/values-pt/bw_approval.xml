@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Os pedidos de início de sessão no Bitwarden de outros dispositivos aparecem aqui. Fechar a janela não recusa nenhum pedido.</string>
+    <string name="bw_approval_all_expired">Todos os pedidos apresentados expiraram. Atualize para ver novos pedidos.</string>
+    <string name="bw_approval_cannot_review">Este pedido expirou e já não pode ser aprovado nem recusado. Atualize para ver novos pedidos.</string>
+    <string name="bw_approval_device">Dispositivo de origem</string>
+    <string name="bw_approval_host">Conta e servidor</string>
+    <string name="bw_approval_approve">Aprovar acesso</string>
+    <string name="bw_approval_close_hint">Fechar a janela não recusa os pedidos pendentes</string>
+    <string name="bw_approval_no_active">Sem pedidos ativos</string>
+    <string name="bw_approval_expired_phrase">Pedido expirado, verificação indisponível</string>
+    <string name="bw_approval_full_phrase">Verificar a frase de impressão digital completa</string>
+    <string name="bw_approval_expired_request">O pedido excedeu o tempo limite</string>
+    <string name="bw_approval_matched">Correspondência da frase confirmada</string>
+    <string name="bw_approval_match_hint">Compare cada palavra com o dispositivo de origem</string>
+    <string name="bw_approval_confirm_hint">Marque para aprovar. Pode recusar sem marcar.</string>
+    <string name="bw_approval_return_list">Voltar à lista</string>
+    <string name="bw_approval_done">Concluído</string>
+</resources>

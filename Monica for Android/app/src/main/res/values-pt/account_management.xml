@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Contas ligadas</string>
+    <string name="account_management_available">Sincronizar cofres disponíveis</string>
+    <string name="account_management_all">Sincronizar tudo</string>
+    <string name="account_management_review">Rever pedido de início de sessão</string>
+    <string name="account_management_reauth">Inicie sessão novamente</string>
+    <string name="account_management_expanded">Expandido</string>
+    <string name="account_management_collapsed">Recolhido</string>
+    <string name="account_management_no_accounts">Ainda não há contas ligadas</string>
+    <string name="account_management_add_hint">Toque no botão mais para iniciar sessão e escolha um cofre ou uma cópia de segurança completa.</string>
+    <string name="account_management_sign_in">Iniciar sessão</string>
+    <string name="account_management_kdbx">Adicionar cofre KDBX</string>
+    <string name="account_management_compatible">Compatível com o KeePass</string>
+    <string name="account_management_mdbx">Adicionar cofre MDBX</string>
+    <string name="account_management_native">Utiliza o formato nativo da Monica</string>
+    <string name="account_management_setup_backup">Configurar cópia de segurança completa</string>
+    <string name="account_management_backup_summary">Guardar uma cópia dos dados da Monica nesta conta</string>
+    <string name="account_management_manual">Pode iniciar a cópia nas definições. Sincronizar tudo só atualiza os cofres.</string>
+    <string name="account_management_reauth_existing">Inicie sessão novamente para sincronizar, desbloquear ou criar cópias dos itens seguintes.</string>
+    <string name="account_management_reauth_empty">Inicie sessão novamente para escolher cofres ou configurar uma cópia completa.</string>
+    <string name="account_management_personal_hint">O seu cofre pessoal aparece após o início de sessão.</string>
+    <string name="account_management_create_hint">Adicione um cofre KDBX ou MDBX ou configure uma cópia de segurança completa.</string>
+    <string name="account_management_no_available">Não há cofres disponíveis para sincronizar</string>
+    <string name="account_management_not_set">Nada selecionado para sincronizar</string>
+    <string name="account_management_last">Última vez %1$s</string>
+    <string name="account_management_sign_again">Iniciar sessão novamente</string>
+    <string name="account_management_add_target">Adicionar cofre ou cópia</string>
+</resources>

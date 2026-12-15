@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Verbundene Konten</string>
+    <string name="account_management_available">Verfügbare Tresore synchronisieren</string>
+    <string name="account_management_all">Alle synchronisieren</string>
+    <string name="account_management_review">Anmeldeanfrage prüfen</string>
+    <string name="account_management_reauth">Erneut anmelden</string>
+    <string name="account_management_expanded">Ausgeklappt</string>
+    <string name="account_management_collapsed">Eingeklappt</string>
+    <string name="account_management_no_accounts">Noch keine Konten verbunden</string>
+    <string name="account_management_add_hint">Tippe zum Anmelden auf das Pluszeichen und wähle dann einen Tresor oder eine vollständige Sicherung aus.</string>
+    <string name="account_management_sign_in">Anmelden</string>
+    <string name="account_management_kdbx">KDBX-Tresor hinzufügen</string>
+    <string name="account_management_compatible">Mit KeePass kompatibel</string>
+    <string name="account_management_mdbx">MDBX-Tresor hinzufügen</string>
+    <string name="account_management_native">Verwendet das native Monica-Format</string>
+    <string name="account_management_setup_backup">Vollständige Sicherung einrichten</string>
+    <string name="account_management_backup_summary">Monica-Daten in diesem Konto sichern</string>
+    <string name="account_management_manual">Du kannst die Sicherung in den Einstellungen starten. „Alle synchronisieren“ aktualisiert nur Tresore.</string>
+    <string name="account_management_reauth_existing">Melde dich erneut an, um die folgenden Elemente zu synchronisieren, zu entsperren oder zu sichern.</string>
+    <string name="account_management_reauth_empty">Melde dich erneut an, um Tresore auszuwählen oder eine vollständige Sicherung einzurichten.</string>
+    <string name="account_management_personal_hint">Dein persönlicher Tresor erscheint nach der Anmeldung.</string>
+    <string name="account_management_create_hint">Füge einen KDBX- oder MDBX-Tresor hinzu oder richte eine vollständige Sicherung ein.</string>
+    <string name="account_management_no_available">Keine Tresore zum Synchronisieren verfügbar</string>
+    <string name="account_management_not_set">Nichts zum Synchronisieren ausgewählt</string>
+    <string name="account_management_last">Zuletzt %1$s</string>
+    <string name="account_management_sign_again">Erneut anmelden</string>
+    <string name="account_management_add_target">Tresor oder Sicherung hinzufügen</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Verifica accesso</string>
+    <string name="steam_approval_account">Account Steam</string>
+    <string name="steam_approval_detected">Ora di rilevamento</string>
+    <string name="steam_approval_ip">Indirizzo IP</string>
+    <string name="steam_approval_client">ID client</string>
+    <string name="steam_approval_approve">Approva accesso</string>
+    <string name="steam_approval_unknown_location">Posizione sconosciuta</string>
+    <string name="steam_approval_hint">Verifica che l’accesso provenga dal tuo dispositivo. Chiudere la finestra non rifiuta la richiesta in sospeso.</string>
+</resources>

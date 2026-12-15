@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Hier erscheinen Bitwarden-Anmeldeanfragen anderer Geräte. Beim Schließen wird keine Anfrage abgelehnt.</string>
+    <string name="bw_approval_all_expired">Alle angezeigten Anfragen sind abgelaufen. Aktualisiere die Liste, um neue Anfragen zu sehen.</string>
+    <string name="bw_approval_cannot_review">Diese Anfrage ist abgelaufen und kann weder genehmigt noch abgelehnt werden. Aktualisiere die Liste.</string>
+    <string name="bw_approval_device">Anfragendes Gerät</string>
+    <string name="bw_approval_host">Konto und Server</string>
+    <string name="bw_approval_approve">Anmeldung genehmigen</string>
+    <string name="bw_approval_close_hint">Beim Schließen werden offene Anfragen nicht abgelehnt</string>
+    <string name="bw_approval_no_active">Keine aktiven Anfragen</string>
+    <string name="bw_approval_expired_phrase">Anfrage abgelaufen, Prüfung nicht möglich</string>
+    <string name="bw_approval_full_phrase">Vollständige Fingerabdruckphrase prüfen</string>
+    <string name="bw_approval_expired_request">Zeit für die Anfrage abgelaufen</string>
+    <string name="bw_approval_matched">Übereinstimmung bestätigt</string>
+    <string name="bw_approval_match_hint">Wort für Wort mit dem anfragenden Gerät vergleichen</string>
+    <string name="bw_approval_confirm_hint">Zum Genehmigen das Kästchen aktivieren. Zum Ablehnen ist dies optional.</string>
+    <string name="bw_approval_return_list">Zurück zur Liste</string>
+    <string name="bw_approval_done">Fertig</string>
+</resources>

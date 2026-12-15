@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">他機所請登入 Bitwarden 者列於此。閉窗不駁其請。</string>
+    <string name="bw_approval_all_expired">所列諸請皆逾期，請更新以覽新請。</string>
+    <string name="bw_approval_cannot_review">此請已逾期，無從准駁。請更新以覽新請。</string>
+    <string name="bw_approval_device">請求之機</string>
+    <string name="bw_approval_host">帳號與伺服器</string>
+    <string name="bw_approval_approve">准予登入</string>
+    <string name="bw_approval_close_hint">閉窗不駁待決之請</string>
+    <string name="bw_approval_no_active">今無有效之請</string>
+    <string name="bw_approval_expired_phrase">此請逾期，無從核對</string>
+    <string name="bw_approval_full_phrase">核對指紋全詞</string>
+    <string name="bw_approval_expired_request">此請逾期失效</string>
+    <string name="bw_approval_matched">已核諸詞相符</string>
+    <string name="bw_approval_match_hint">與請求之機逐詞核對</string>
+    <string name="bw_approval_confirm_hint">准前須勾選以明相符，駁則免勾</string>
+    <string name="bw_approval_return_list">返列表</string>
+    <string name="bw_approval_done">畢</string>
+</resources>

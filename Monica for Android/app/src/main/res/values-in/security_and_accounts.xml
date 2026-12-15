@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">Pusat keamanan</string>
+    <string name="center_sites">Situs mencurigakan</string>
+    <string name="center_saved">Tersimpan</string>
+    <string name="center_similar">Mirip dengan</string>
+    <string name="center_encoded">Domain tersandi</string>
+    <string name="center_clear">Tidak ada huruf mirip dari aksara berbeda</string>
+    <string name="center_mixed">Periksa huruf serupa dari aksara berbeda ini sebelum masuk.</string>
+    <string name="account_sync_title">Akun dan sinkronisasi</string>
+    <string name="login_review_hint">Buka Monica untuk memeriksa permintaan.</string>
+    <string name="login_request_service">Permintaan masuk %1$s</string>
+    <string name="sync_available_items">Sinkronkan item yang tersedia</string>
+</resources>

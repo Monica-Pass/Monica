@@ -4,6 +4,12 @@
 
 ## 中文
 
+- 新版「安全中心」在本机检查已保存的网址，标出域名中混用不同文字的易混字符。打开「可疑网址」，可对照已保存的域名、外观相似的写法和编码域名。
+- 新增「账号与同步」页，可集中查看账号状态、手动同步。展开动态胶囊可查看账号概览，收到登录请求时可点按胶囊核对。
+- 在设置搜索中向右滑动，即可直接收起搜索框和结果列表。
+- 在 Monica 前台收到 Bitwarden 或 Steam 登录请求时，可在底部弹窗中核对登录信息。提醒优先使用实况通知，实况通知不可用时改用普通通知。
+- 更新删除确认弹窗，调整列表项侧滑后回弹的动效。
+
 - 支持导入 1Password 的未加密 1PUX v3 文件。各类项目以密码条目保存，保留分组自定义字段、隐藏状态、历史密码、文档和附件。缺少引用的附件时，导入会在写入前停止。
 
 - 目标版本升级至 Android 17（targetSdk 37），最低支持版本仍为 Android 8.0（minSdk 26）。
@@ -58,6 +64,12 @@
 - 设置 → 自动填充与通行密钥中可为新通行密钥启用 WebAuthn PRF，默认关闭。仅在网站请求且保存到本地、KeePass 或 MDBX 时生效；已有密钥不变。含 PRF 的密钥标明不能迁入 Bitwarden，无法保留 PRF 的移动和复制会被阻止。通过 Android 向其他密码管理器发送凭据时，会跳过未验证可保留 PRF 的通行密钥，并保留原件。
 
 ## English
+
+- The redesigned Security center checks saved URLs on your device and flags lookalike characters from different scripts in the same domain. Open Suspicious websites to compare the saved domain, its lookalike and its encoded form.
+- The new Accounts & sync page shows account status and lets you sync manually. Expand the dynamic pill for an overview or tap it to review an incoming login request.
+- Swipe right in Settings search to close the search field and results in one gesture.
+- Review Bitwarden and Steam login requests in a bottom sheet while Monica is in the foreground. Alerts use Live Updates when available and fall back to standard notifications.
+- Redesigned the delete confirmation dialog and adjusted how list items spring back after a swipe.
 
 - Import unencrypted 1Password 1PUX v3 exports as password entries with section labels, protected custom fields, password history, documents and attachments. Missing attachment references stop the import before any entries are written.
 

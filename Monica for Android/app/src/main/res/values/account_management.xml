@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Connected accounts</string>
+    <string name="account_management_available">Sync available vaults</string>
+    <string name="account_management_all">Sync all</string>
+    <string name="account_management_review">Review login request</string>
+    <string name="account_management_reauth">Sign-in required</string>
+    <string name="account_management_expanded">Expanded</string>
+    <string name="account_management_collapsed">Collapsed</string>
+    <string name="account_management_no_accounts">No accounts connected yet</string>
+    <string name="account_management_add_hint">Tap the plus button to sign in, then choose a vault or a full backup.</string>
+    <string name="account_management_sign_in">Sign in</string>
+    <string name="account_management_kdbx">Add a KDBX vault</string>
+    <string name="account_management_compatible">Compatible with KeePass</string>
+    <string name="account_management_mdbx">Add an MDBX vault</string>
+    <string name="account_management_native">Uses Monica’s native format</string>
+    <string name="account_management_setup_backup">Set up a full backup</string>
+    <string name="account_management_backup_summary">Back up Monica data to this account</string>
+    <string name="account_management_manual">You can start a backup in settings. Sync all only updates vaults.</string>
+    <string name="account_management_reauth_existing">Sign in again to sync, unlock or back up the items below.</string>
+    <string name="account_management_reauth_empty">Sign in again to choose vaults or set up a full backup.</string>
+    <string name="account_management_personal_hint">Your personal vault appears after you sign in.</string>
+    <string name="account_management_create_hint">Add a KDBX or MDBX vault or set up a full backup.</string>
+    <string name="account_management_no_available">No vaults available to sync</string>
+    <string name="account_management_not_set">Nothing selected for sync</string>
+    <string name="account_management_last">Last time %1$s</string>
+    <string name="account_management_sign_again">Sign in again</string>
+    <string name="account_management_add_target">Add vault or backup</string>
+</resources>

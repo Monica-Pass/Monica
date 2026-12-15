@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Thu gọn phần tổng quan</string>
+    <string name="sync_overview_summary_empty">Chưa kết nối tài khoản nào</string>
+    <string name="sync_overview_summary_running">Đang đồng bộ</string>
+    <string name="sync_overview_summary_attention">%1$d mục cần xử lý</string>
+    <string name="sync_overview_summary_pending">%1$d mục chờ đồng bộ</string>
+    <string name="sync_overview_summary_synced">Đã đồng bộ %1$d tài khoản</string>
+    <string name="sync_overview_summary_accounts">%1$d tài khoản</string>
+    <string name="sync_overview_login_request_multi">Yêu cầu đăng nhập %1$s × %2$d</string>
+    <string name="sync_overview_review_action">Xem</string>
+    <string name="sync_overview_review_cd">Xem yêu cầu đăng nhập</string>
+    <string name="sync_overview_status_reauth">Cần đăng nhập</string>
+    <string name="sync_overview_status_failed">Đồng bộ thất bại</string>
+    <string name="sync_overview_status_backup_failed">Sao lưu thất bại</string>
+    <string name="sync_overview_status_running">Đang đồng bộ</string>
+    <string name="sync_overview_status_backup_running">Đang sao lưu</string>
+    <string name="sync_overview_status_locked">Đã khóa</string>
+    <string name="sync_overview_status_pending">Chờ đồng bộ</string>
+    <string name="sync_overview_status_backup_pending">Chờ sao lưu</string>
+    <string name="sync_overview_status_synced">Đã đồng bộ</string>
+    <string name="sync_overview_status_backed_up">Đã sao lưu</string>
+    <string name="sync_overview_status_unconfigured">Chưa thiết lập</string>
+    <string name="sync_overview_action_sync">Đồng bộ</string>
+    <string name="sync_overview_action_syncing">Đang đồng bộ</string>
+    <string name="sync_overview_action_manage">Quản lý tài khoản</string>
+    <string name="sync_overview_action_add">Thêm tài khoản</string>
+    <string name="sync_dock_title">Tài khoản và đồng bộ</string>
+    <string name="sync_dock_request">Yêu cầu đăng nhập %1$s</string>
+    <string name="sync_dock_show">Mở rộng phần tổng quan đồng bộ</string>
+    <string name="sync_dock_count">%1$d yêu cầu đăng nhập</string>
+    <string name="sync_dock_search">Phê duyệt đăng nhập, đồng bộ đám mây và sao lưu</string>
+    <string name="preview_vaults">%1$d kho mật khẩu</string>
+    <string name="preview_full">Sao lưu toàn bộ</string>
+    <string name="preview_no_vault">Chưa thêm kho mật khẩu nào</string>
+    <string name="preview_remove_title">Xóa tài khoản khỏi thiết bị?</string>
+    <string name="preview_remove_detail">Tài khoản %1$s sẽ bị xóa khỏi thiết bị này. Các tệp trên đám mây vẫn được giữ lại.</string>
+    <string name="preview_confirm_remove">Xác nhận xóa</string>
+    <string name="preview_remove">Xóa tài khoản khỏi thiết bị</string>
+</resources>

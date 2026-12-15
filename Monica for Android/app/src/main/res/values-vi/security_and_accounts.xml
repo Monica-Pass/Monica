@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">Trung tâm bảo mật</string>
+    <string name="center_sites">Trang đáng ngờ</string>
+    <string name="center_saved">Đã lưu</string>
+    <string name="center_similar">Trông giống</string>
+    <string name="center_encoded">Tên miền mã hóa</string>
+    <string name="center_clear">Không có chữ giống nhau từ các bảng chữ cái khác nhau</string>
+    <string name="center_mixed">Kiểm tra các chữ giống nhau từ những bảng chữ cái khác nhau trước khi đăng nhập.</string>
+    <string name="account_sync_title">Tài khoản và đồng bộ</string>
+    <string name="login_review_hint">Mở Monica để kiểm tra yêu cầu.</string>
+    <string name="login_request_service">Yêu cầu đăng nhập %1$s</string>
+    <string name="sync_available_items">Đồng bộ các mục khả dụng</string>
+</resources>

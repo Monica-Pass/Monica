@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Kiểm tra đăng nhập</string>
+    <string name="steam_approval_account">Tài khoản Steam</string>
+    <string name="steam_approval_detected">Thời gian phát hiện</string>
+    <string name="steam_approval_ip">Địa chỉ IP</string>
+    <string name="steam_approval_client">ID ứng dụng khách</string>
+    <string name="steam_approval_approve">Duyệt đăng nhập</string>
+    <string name="steam_approval_unknown_location">Không rõ vị trí</string>
+    <string name="steam_approval_hint">Hãy xác nhận lượt đăng nhập này đến từ thiết bị của bạn. Đóng cửa sổ sẽ không từ chối yêu cầu đang chờ.</string>
+</resources>

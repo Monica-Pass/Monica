@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">مركز الأمان</string>
+    <string name="center_sites">مواقع مشبوهة</string>
+    <string name="center_saved">المحفوظ</string>
+    <string name="center_similar">يشبه</string>
+    <string name="center_encoded">النطاق المرمّز</string>
+    <string name="center_clear">لم يتم العثور على أحرف متشابهة من أبجديات مختلفة</string>
+    <string name="center_mixed">تحقق من هذه الأحرف المتشابهة من أبجديات مختلفة قبل تسجيل الدخول.</string>
+    <string name="account_sync_title">الحسابات والمزامنة</string>
+    <string name="login_review_hint">افتح Monica لمراجعة الطلب.</string>
+    <string name="login_request_service">طلب تسجيل الدخول إلى %1$s</string>
+    <string name="sync_available_items">مزامنة العناصر المتاحة</string>
+</resources>

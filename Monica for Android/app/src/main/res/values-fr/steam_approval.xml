@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Vérifier la connexion</string>
+    <string name="steam_approval_account">Compte Steam</string>
+    <string name="steam_approval_detected">Heure de détection</string>
+    <string name="steam_approval_ip">Adresse IP</string>
+    <string name="steam_approval_client">ID du client</string>
+    <string name="steam_approval_approve">Autoriser la connexion</string>
+    <string name="steam_approval_unknown_location">Lieu inconnu</string>
+    <string name="steam_approval_hint">Vérifiez que cette connexion provient de votre appareil. Fermer cette fenêtre ne refusera pas la demande en attente.</string>
+</resources>

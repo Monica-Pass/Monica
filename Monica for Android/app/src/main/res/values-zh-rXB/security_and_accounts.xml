@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">安全中心</string>
+    <string name="center_sites">可疑网址</string>
+    <string name="center_saved">已保存</string>
+    <string name="center_similar">看起来像</string>
+    <string name="center_encoded">编码域名</string>
+    <string name="center_clear">未发现混用文字的相似字母</string>
+    <string name="center_mixed">这些域名混用了形似的不同文字字母，登录前请核对。</string>
+    <string name="account_sync_title">账号与同步</string>
+    <string name="login_review_hint">打开 Monica 核对登录请求。</string>
+    <string name="login_request_service">%1$s 登录请求</string>
+    <string name="sync_available_items">同步可用项目</string>
+</resources>

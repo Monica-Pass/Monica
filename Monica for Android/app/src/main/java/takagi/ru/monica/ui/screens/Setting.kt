@@ -60,6 +60,8 @@ enum class Setting(
         listOf(R.string.settings_title, R.string.security), summaryRes = R.string.master_password_and_locking_description, focusTitleRes = 0),
     PERMISSION_MANAGEMENT_TITLE(R.string.permission_management_title, Screen.PermissionManagement.route,
         listOf(R.string.settings_title, R.string.security), summaryRes = R.string.permission_management_subtitle, focusTitleRes = 0),
+    ACCOUNT_SYNC(R.string.account_sync_title, takagi.ru.monica.ui.accountsync.ACCOUNTS_ROUTE,
+        listOf(R.string.settings_title, R.string.data_management), focusTitleRes = 0, keywords = "account sync WebDAV"),
     SYNC_BACKUP_TITLE(R.string.sync_backup_title, Screen.SyncBackup.route,
         listOf(R.string.settings_title, R.string.data_management), summaryRes = R.string.sync_backup_description, focusTitleRes = 0),
     AUTOFILL_PASSKEY_SETTINGS_TITLE(R.string.autofill_passkey_settings_title, Screen.AutofillSettings.route,

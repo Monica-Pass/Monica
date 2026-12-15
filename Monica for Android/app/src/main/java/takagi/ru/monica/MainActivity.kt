@@ -464,6 +464,7 @@ class MainActivity : BaseMonicaActivity() {
         takagi.ru.monica.security.RuntimeDiagnostics.mainActivityCreated()
         handleExternalTotpIntent(intent)
         takagi.ru.monica.transfer.DataTaskNavigation.receive(this, intent)
+        takagi.ru.monica.notifications.LoginRequestNotifications.receive(intent)
 
         // 注意：enableEdgeToEdge() 已在基类调用，这里不再重复
 
@@ -592,6 +593,7 @@ class MainActivity : BaseMonicaActivity() {
         nfcCardEntry?.receive(intent)
         handleExternalTotpIntent(intent)
         takagi.ru.monica.transfer.DataTaskNavigation.receive(this, intent)
+        takagi.ru.monica.notifications.LoginRequestNotifications.receive(intent)
     }
 
     private fun handleExternalTotpIntent(incomingIntent: Intent?) {
@@ -1321,6 +1323,10 @@ fun MonicaContent(
         takagi.ru.monica.ui.screens.LocalPasswordEditorOpenings provides takagi.ru.monica.ui.screens.rememberPasswordEditorOpenings(),
         takagi.ru.monica.attachments.ui.LocalRecentAttachmentThumbnails provides takagi.ru.monica.attachments.ui.rememberRecentAttachmentThumbnails(),
         takagi.ru.monica.ui.screens.LocalSettingsSearchNavigation provides settingsSearchNavigation,
+        takagi.ru.monica.ui.accountsync.LocalAccounts provides remember(settings.isPlusActivated, navController) {
+            takagi.ru.monica.ui.accountsync.AccountHost(bitwardenViewModel, localKeePassViewModel, mdbxViewModel,
+                settings.isPlusActivated) { route -> navController.navigate(route) { launchSingleTop = true } }
+        },
         takagi.ru.monica.update.LocalAppUpdateController provides appUpdateController,
         takagi.ru.monica.ui.password.LocalNearbySyncMenu provides
             takagi.ru.monica.navigation.rememberNearbySyncMenu(navController),
@@ -1339,9 +1345,14 @@ fun MonicaContent(
         takagi.ru.monica.ui.LocalHapticFeedbackEnabled provides settings.hapticFeedbackEnabled
     ) {
         takagi.ru.monica.ui.screens.NearbyDeletionReviewHost()
-        if (settingsLoaded && isAuthenticated && !shouldRequireAuthentication && !isOnAuthRoute &&
-            currentRoute != "bitwarden/account/{vaultId}") {
-            takagi.ru.monica.bitwarden.ui.LoginRequestPrompt()
+        if (settingsLoaded && isAuthenticated && !shouldRequireAuthentication && !isOnAuthRoute) {
+            takagi.ru.monica.bitwarden.ui.LoginRequestPrompt(autoOpen = currentRoute != "bitwarden/account/{vaultId}")
+            if (settings.bottomNavVisibility.steam) {
+                val mainEntry = remember(currentRoute, navController) {
+                    runCatching { navController.getBackStackEntry(Screen.Main.routePattern) }.getOrNull()
+                }
+                if (mainEntry != null) takagi.ru.monica.steam.ui.SteamLoginPrompt(mainEntry, currentRoute == Screen.Main.routePattern)
+            }
         }
         takagi.ru.monica.update.AppUpdateHost(
             controller = appUpdateController,
@@ -4158,6 +4169,11 @@ fun MonicaContent(
         }
         
         nearbySyncDestinations(navController)
+
+        composable(takagi.ru.monica.ui.accountsync.ACCOUNTS_ROUTE,
+            enterTransition = { easyNotesScreenEnter() }, popExitTransition = { easyNotesScreenExit() }) {
+            takagi.ru.monica.ui.accountsync.AccountSyncScreen { navController.popBackStack() }
+        }
 
         composable(
             route = Screen.SyncBackup.route,

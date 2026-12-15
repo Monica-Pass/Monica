@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Akun terhubung</string>
+    <string name="account_management_available">Sinkronkan brankas tersedia</string>
+    <string name="account_management_all">Sinkronkan semua</string>
+    <string name="account_management_review">Tinjau permintaan masuk</string>
+    <string name="account_management_reauth">Perlu masuk lagi</string>
+    <string name="account_management_expanded">Diperluas</string>
+    <string name="account_management_collapsed">Diciutkan</string>
+    <string name="account_management_no_accounts">Belum ada akun yang terhubung</string>
+    <string name="account_management_add_hint">Ketuk tombol tambah untuk masuk, lalu pilih brankas atau pencadangan penuh.</string>
+    <string name="account_management_sign_in">Masuk</string>
+    <string name="account_management_kdbx">Tambah brankas KDBX</string>
+    <string name="account_management_compatible">Kompatibel dengan KeePass</string>
+    <string name="account_management_mdbx">Tambah brankas MDBX</string>
+    <string name="account_management_native">Menggunakan format asli Monica</string>
+    <string name="account_management_setup_backup">Atur pencadangan penuh</string>
+    <string name="account_management_backup_summary">Cadangkan data Monica ke akun ini</string>
+    <string name="account_management_manual">Cadangkan secara manual di setelan. Sinkronkan semua hanya memperbarui brankas.</string>
+    <string name="account_management_reauth_existing">Masuk lagi untuk menyinkronkan, membuka kunci, atau mencadangkan item berikut.</string>
+    <string name="account_management_reauth_empty">Masuk lagi untuk memilih brankas atau mengatur pencadangan penuh.</string>
+    <string name="account_management_personal_hint">Brankas pribadi akan muncul setelah Anda masuk.</string>
+    <string name="account_management_create_hint">Tambah brankas KDBX atau MDBX, atau atur pencadangan penuh.</string>
+    <string name="account_management_no_available">Tidak ada brankas yang bisa disinkronkan</string>
+    <string name="account_management_not_set">Belum ada pilihan untuk sinkronisasi</string>
+    <string name="account_management_last">Terakhir %1$s</string>
+    <string name="account_management_sign_again">Masuk lagi</string>
+    <string name="account_management_add_target">Tambah brankas atau cadangan</string>
+</resources>

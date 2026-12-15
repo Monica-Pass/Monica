@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">ستظهر طلبات دخول Bitwarden من الأجهزة الأخرى هنا. الإغلاق لا يرفض أي طلب.</string>
+    <string name="bw_approval_all_expired">انتهت صلاحية كل الطلبات المعروضة. حدّث القائمة.</string>
+    <string name="bw_approval_cannot_review">انتهت صلاحية الطلب ولا يمكن قبوله أو رفضه. حدّث القائمة.</string>
+    <string name="bw_approval_device">الجهاز الطالب</string>
+    <string name="bw_approval_host">الحساب والخادم</string>
+    <string name="bw_approval_approve">قبول الدخول</string>
+    <string name="bw_approval_close_hint">إغلاق النافذة لا يرفض الطلبات المعلّقة</string>
+    <string name="bw_approval_no_active">لا توجد طلبات نشطة</string>
+    <string name="bw_approval_expired_phrase">انتهت صلاحية الطلب</string>
+    <string name="bw_approval_full_phrase">مراجعة عبارة البصمة كاملة</string>
+    <string name="bw_approval_expired_request">انتهت مهلة الطلب</string>
+    <string name="bw_approval_matched">تم تأكيد التطابق</string>
+    <string name="bw_approval_match_hint">طابق كل كلمة مع الجهاز الطالب</string>
+    <string name="bw_approval_confirm_hint">أكّد التطابق قبل القبول. لا يلزم التأكيد للرفض.</string>
+    <string name="bw_approval_return_list">العودة إلى القائمة</string>
+    <string name="bw_approval_done">تم</string>
+</resources>

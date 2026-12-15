@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Połączone konta</string>
+    <string name="account_management_available">Synchronizuj dostępne sejfy</string>
+    <string name="account_management_all">Synchronizuj wszystko</string>
+    <string name="account_management_review">Sprawdź prośbę o logowanie</string>
+    <string name="account_management_reauth">Zaloguj się ponownie</string>
+    <string name="account_management_expanded">Rozwinięte</string>
+    <string name="account_management_collapsed">Zwinięte</string>
+    <string name="account_management_no_accounts">Brak połączonych kont</string>
+    <string name="account_management_add_hint">Dotknij przycisku plus, aby się zalogować, a następnie wybierz sejf lub pełną kopię zapasową.</string>
+    <string name="account_management_sign_in">Zaloguj się</string>
+    <string name="account_management_kdbx">Dodaj sejf KDBX</string>
+    <string name="account_management_compatible">Zgodny z KeePass</string>
+    <string name="account_management_mdbx">Dodaj sejf MDBX</string>
+    <string name="account_management_native">Używa natywnego formatu Monica</string>
+    <string name="account_management_setup_backup">Skonfiguruj pełną kopię zapasową</string>
+    <string name="account_management_backup_summary">Utwórz kopię danych Monica na tym koncie</string>
+    <string name="account_management_manual">Kopię można utworzyć ręcznie w ustawieniach. Opcja „Synchronizuj wszystko” aktualizuje tylko sejfy.</string>
+    <string name="account_management_reauth_existing">Zaloguj się ponownie, aby zsynchronizować lub odblokować poniższe elementy albo utworzyć ich kopie zapasowe.</string>
+    <string name="account_management_reauth_empty">Zaloguj się ponownie, aby wybrać sejfy lub skonfigurować pełną kopię zapasową.</string>
+    <string name="account_management_personal_hint">Po zalogowaniu pojawi się Twój sejf osobisty.</string>
+    <string name="account_management_create_hint">Dodaj sejf KDBX lub MDBX albo skonfiguruj pełną kopię zapasową.</string>
+    <string name="account_management_no_available">Brak dostępnych sejfów do synchronizacji</string>
+    <string name="account_management_not_set">Nie wybrano elementów do synchronizacji</string>
+    <string name="account_management_last">Ostatnio %1$s</string>
+    <string name="account_management_sign_again">Zaloguj się ponownie</string>
+    <string name="account_management_add_target">Dodaj sejf lub kopię</string>
+</resources>

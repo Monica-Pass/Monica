@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Tutaj pojawiają się prośby o zalogowanie do Bitwarden z innych urządzeń. Zamknięcie okna nie odrzuca próśb.</string>
+    <string name="bw_approval_all_expired">Wszystkie widoczne prośby wygasły. Odśwież, aby zobaczyć nowe.</string>
+    <string name="bw_approval_cannot_review">Ta prośba wygasła. Nie można jej zatwierdzić ani odrzucić. Odśwież, aby zobaczyć nowe prośby.</string>
+    <string name="bw_approval_device">Urządzenie wysyłające prośbę</string>
+    <string name="bw_approval_host">Konto i serwer</string>
+    <string name="bw_approval_approve">Zatwierdź logowanie</string>
+    <string name="bw_approval_close_hint">Zamknięcie okna nie odrzuca oczekujących próśb</string>
+    <string name="bw_approval_no_active">Brak aktywnych próśb</string>
+    <string name="bw_approval_expired_phrase">Prośba wygasła, nie można jej sprawdzić</string>
+    <string name="bw_approval_full_phrase">Sprawdź całą frazę odcisku</string>
+    <string name="bw_approval_expired_request">Upłynął czas na odpowiedź</string>
+    <string name="bw_approval_matched">Potwierdzono zgodność frazy</string>
+    <string name="bw_approval_match_hint">Porównaj każde słowo z tym na drugim urządzeniu</string>
+    <string name="bw_approval_confirm_hint">Zaznacz, aby zatwierdzić. Możesz odrzucić bez zaznaczania.</string>
+    <string name="bw_approval_return_list">Wróć do listy</string>
+    <string name="bw_approval_done">Gotowe</string>
+</resources>

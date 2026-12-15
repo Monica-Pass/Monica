@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Periksa login</string>
+    <string name="steam_approval_account">Akun Steam</string>
+    <string name="steam_approval_detected">Waktu deteksi</string>
+    <string name="steam_approval_ip">Alamat IP</string>
+    <string name="steam_approval_client">ID klien</string>
+    <string name="steam_approval_approve">Setujui login</string>
+    <string name="steam_approval_unknown_location">Lokasi tidak diketahui</string>
+    <string name="steam_approval_hint">Pastikan login ini berasal dari perangkat Anda. Menutup jendela ini tidak akan menolak permintaan yang tertunda.</string>
+</resources>

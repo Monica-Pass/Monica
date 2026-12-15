@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Sprawdź logowanie</string>
+    <string name="steam_approval_account">Konto Steam</string>
+    <string name="steam_approval_detected">Czas wykrycia</string>
+    <string name="steam_approval_ip">Adres IP</string>
+    <string name="steam_approval_client">ID klienta</string>
+    <string name="steam_approval_approve">Zatwierdź logowanie</string>
+    <string name="steam_approval_unknown_location">Nieznana lokalizacja</string>
+    <string name="steam_approval_hint">Sprawdź, czy próba logowania pochodzi z Twojego urządzenia. Zamknięcie okna nie odrzuci oczekującej prośby.</string>
+</resources>

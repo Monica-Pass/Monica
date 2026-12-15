@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Collapse overview</string>
+    <string name="sync_overview_summary_empty">No accounts connected</string>
+    <string name="sync_overview_summary_running">Syncing</string>
+    <string name="sync_overview_summary_attention">Needs attention: %1$d</string>
+    <string name="sync_overview_summary_pending">Pending sync: %1$d</string>
+    <string name="sync_overview_summary_synced">Accounts synced: %1$d</string>
+    <string name="sync_overview_summary_accounts">Accounts: %1$d</string>
+    <string name="sync_overview_login_request_multi">%1$s login request × %2$d</string>
+    <string name="sync_overview_review_action">Review</string>
+    <string name="sync_overview_review_cd">Review login requests</string>
+    <string name="sync_overview_status_reauth">Sign-in required</string>
+    <string name="sync_overview_status_failed">Sync failed</string>
+    <string name="sync_overview_status_backup_failed">Backup failed</string>
+    <string name="sync_overview_status_running">Syncing</string>
+    <string name="sync_overview_status_backup_running">Backing up</string>
+    <string name="sync_overview_status_locked">Locked</string>
+    <string name="sync_overview_status_pending">Pending sync</string>
+    <string name="sync_overview_status_backup_pending">Pending backup</string>
+    <string name="sync_overview_status_synced">Synced</string>
+    <string name="sync_overview_status_backed_up">Backed up</string>
+    <string name="sync_overview_status_unconfigured">Not configured</string>
+    <string name="sync_overview_action_sync">Sync</string>
+    <string name="sync_overview_action_syncing">Syncing</string>
+    <string name="sync_overview_action_manage">Manage accounts</string>
+    <string name="sync_overview_action_add">Add account</string>
+    <string name="sync_dock_title">Accounts &amp; sync</string>
+    <string name="sync_dock_request">%1$s login request</string>
+    <string name="sync_dock_show">Expand sync overview</string>
+    <string name="sync_dock_count">Login requests: %1$d</string>
+    <string name="sync_dock_search">Login approvals, cloud sync and backup</string>
+    <string name="preview_vaults">Vaults: %1$d</string>
+    <string name="preview_full">Full backup</string>
+    <string name="preview_no_vault">No vaults added yet</string>
+    <string name="preview_remove_title">Remove account?</string>
+    <string name="preview_remove_detail">This will remove %1$s from this device. Your files will stay in the cloud.</string>
+    <string name="preview_confirm_remove">Confirm removal</string>
+    <string name="preview_remove">Remove account</string>
+</resources>

@@ -232,6 +232,8 @@ class SecurityAnalysisViewModel(
                     compromisedPasswords = scopedCompromised,
                     no2FAAccounts = result.no2FAAccounts,
                     inactivePasskeyAccounts = result.inactivePasskeyAccounts,
+                    domainReviews = result.domainReviews,
+                    domainReviewEntryIds = result.domainReviewEntryIds,
                     passwordStrengthDistribution = result.distribution,
                     selectedScopeKey = selectedScopeKey,
                     availableScopes = scopeOptions,
@@ -545,7 +547,19 @@ class SecurityAnalysisViewModel(
             inactivePasskeyAccounts = inactivePasskeyAccounts
         )
 
+        val reviewedIds = mutableSetOf<Long>()
+        val sites = linkedSetOf<takagi.ru.monica.security.DomainReview>()
+        for ((id, cached) in cachedEntriesById) {
+            if (!inScope(id)) continue
+            val reviews = takagi.ru.monica.security.reviewWebsites(cached.entry.website)
+            if (reviews.isNotEmpty()) {
+                reviewedIds.add(id)
+                sites.addAll(reviews)
+            }
+        }
         return AnalysisResult(
+            domainReviews = sites.toList(),
+            domainReviewEntryIds = reviewedIds,
             duplicatePasswords = duplicatePasswords,
             duplicateUrls = duplicateUrls,
             no2FAAccounts = no2FAAccounts,
@@ -907,6 +921,8 @@ class SecurityAnalysisViewModel(
     )
 
     private data class AnalysisResult(
+        val domainReviews: List<takagi.ru.monica.security.DomainReview>,
+        val domainReviewEntryIds: Set<Long>,
         val duplicatePasswords: List<DuplicatePasswordGroup>,
         val duplicateUrls: List<DuplicateUrlGroup>,
         val no2FAAccounts: List<No2FAAccount>,

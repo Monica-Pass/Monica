@@ -49,7 +49,7 @@ class CardWalletSwipeActionsGuardTest {
 
         assertTrue(cardSource.contains("val MonicaItemCardShape = RoundedCornerShape(8.dp)"))
         assertTrue(swipeSource.contains("cardShape: Shape = RoundedCornerShape(16.dp)"))
-        assertTrue(swipeSource.contains("val componentShape = cardShape"))
+        assertTrue(swipeSource.contains("val shape = cardShape") && swipeSource.contains(".clip(shape)"))
     }
 
     private fun projectFile(path: String): File {

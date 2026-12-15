@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Подключённые аккаунты</string>
+    <string name="account_management_available">Синхронизировать доступные</string>
+    <string name="account_management_all">Синхронизировать всё</string>
+    <string name="account_management_review">Проверить запрос на вход</string>
+    <string name="account_management_reauth">Нужен повторный вход</string>
+    <string name="account_management_expanded">Развёрнуто</string>
+    <string name="account_management_collapsed">Свёрнуто</string>
+    <string name="account_management_no_accounts">Нет подключённых аккаунтов</string>
+    <string name="account_management_add_hint">Нажмите на плюс, чтобы войти, затем выберите хранилище или полное резервное копирование.</string>
+    <string name="account_management_sign_in">Войти</string>
+    <string name="account_management_kdbx">Добавить хранилище KDBX</string>
+    <string name="account_management_compatible">Совместимо с KeePass</string>
+    <string name="account_management_mdbx">Добавить хранилище MDBX</string>
+    <string name="account_management_native">Использует собственный формат Monica</string>
+    <string name="account_management_setup_backup">Настроить полное резервное копирование</string>
+    <string name="account_management_backup_summary">Сохранить копию данных Monica в этом аккаунте</string>
+    <string name="account_management_manual">Создать копию можно в настройках. Команда «Синхронизировать всё» обновляет только хранилища.</string>
+    <string name="account_management_reauth_existing">Войдите снова, чтобы синхронизировать, разблокировать или создать копию указанных ниже данных.</string>
+    <string name="account_management_reauth_empty">Войдите снова, чтобы выбрать хранилища или настроить полное резервное копирование.</string>
+    <string name="account_management_personal_hint">После входа появится личное хранилище.</string>
+    <string name="account_management_create_hint">Добавьте хранилище KDBX или MDBX либо настройте полное резервное копирование.</string>
+    <string name="account_management_no_available">Нет доступных хранилищ для синхронизации</string>
+    <string name="account_management_not_set">Ничего не выбрано для синхронизации</string>
+    <string name="account_management_last">Последний раз %1$s</string>
+    <string name="account_management_sign_again">Войти снова</string>
+    <string name="account_management_add_target">Добавить хранилище или копию</string>
+</resources>

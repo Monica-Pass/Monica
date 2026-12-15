@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">概要を折りたたむ</string>
+    <string name="sync_overview_summary_empty">接続中のアカウントはありません</string>
+    <string name="sync_overview_summary_running">同期中</string>
+    <string name="sync_overview_summary_attention">要対応 %1$d 件</string>
+    <string name="sync_overview_summary_pending">同期待ち %1$d 件</string>
+    <string name="sync_overview_summary_synced">%1$d 件のアカウントを同期済み</string>
+    <string name="sync_overview_summary_accounts">アカウント %1$d 件</string>
+    <string name="sync_overview_login_request_multi">%1$s のログイン要求 × %2$d</string>
+    <string name="sync_overview_review_action">確認</string>
+    <string name="sync_overview_review_cd">ログイン要求を確認</string>
+    <string name="sync_overview_status_reauth">ログインが必要です</string>
+    <string name="sync_overview_status_failed">同期に失敗しました</string>
+    <string name="sync_overview_status_backup_failed">バックアップに失敗しました</string>
+    <string name="sync_overview_status_running">同期中</string>
+    <string name="sync_overview_status_backup_running">バックアップ中</string>
+    <string name="sync_overview_status_locked">ロック中</string>
+    <string name="sync_overview_status_pending">同期待ち</string>
+    <string name="sync_overview_status_backup_pending">バックアップ待ち</string>
+    <string name="sync_overview_status_synced">同期済み</string>
+    <string name="sync_overview_status_backed_up">バックアップ済み</string>
+    <string name="sync_overview_status_unconfigured">未設定</string>
+    <string name="sync_overview_action_sync">同期</string>
+    <string name="sync_overview_action_syncing">同期中</string>
+    <string name="sync_overview_action_manage">アカウントを管理</string>
+    <string name="sync_overview_action_add">アカウントを追加</string>
+    <string name="sync_dock_title">アカウントと同期</string>
+    <string name="sync_dock_request">%1$s のログイン要求</string>
+    <string name="sync_dock_show">同期の概要を展開</string>
+    <string name="sync_dock_count">ログイン要求 %1$d 件</string>
+    <string name="sync_dock_search">ログインの承認、クラウド同期とバックアップ</string>
+    <string name="preview_vaults">保管庫 %1$d 件</string>
+    <string name="preview_full">完全バックアップ</string>
+    <string name="preview_no_vault">保管庫はまだ追加されていません</string>
+    <string name="preview_remove_title">アカウントを削除しますか？</string>
+    <string name="preview_remove_detail">このデバイスから %1$s を削除します。クラウド上のファイルは保持されます。</string>
+    <string name="preview_confirm_remove">削除する</string>
+    <string name="preview_remove">アカウントを削除</string>
+</resources>

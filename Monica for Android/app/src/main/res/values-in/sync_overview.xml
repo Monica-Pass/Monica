@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Ciutkan ringkasan</string>
+    <string name="sync_overview_summary_empty">Tidak ada akun yang terhubung</string>
+    <string name="sync_overview_summary_running">Menyinkronkan</string>
+    <string name="sync_overview_summary_attention">%1$d item perlu ditangani</string>
+    <string name="sync_overview_summary_pending">%1$d item menunggu sinkronisasi</string>
+    <string name="sync_overview_summary_synced">%1$d akun telah disinkronkan</string>
+    <string name="sync_overview_summary_accounts">%1$d akun</string>
+    <string name="sync_overview_login_request_multi">Permintaan masuk %1$s × %2$d</string>
+    <string name="sync_overview_review_action">Tinjau</string>
+    <string name="sync_overview_review_cd">Tinjau permintaan masuk</string>
+    <string name="sync_overview_status_reauth">Perlu masuk</string>
+    <string name="sync_overview_status_failed">Sinkronisasi gagal</string>
+    <string name="sync_overview_status_backup_failed">Pencadangan gagal</string>
+    <string name="sync_overview_status_running">Menyinkronkan</string>
+    <string name="sync_overview_status_backup_running">Mencadangkan</string>
+    <string name="sync_overview_status_locked">Terkunci</string>
+    <string name="sync_overview_status_pending">Menunggu sinkronisasi</string>
+    <string name="sync_overview_status_backup_pending">Menunggu pencadangan</string>
+    <string name="sync_overview_status_synced">Tersinkron</string>
+    <string name="sync_overview_status_backed_up">Sudah dicadangkan</string>
+    <string name="sync_overview_status_unconfigured">Belum dikonfigurasi</string>
+    <string name="sync_overview_action_sync">Sinkronkan</string>
+    <string name="sync_overview_action_syncing">Menyinkronkan</string>
+    <string name="sync_overview_action_manage">Kelola akun</string>
+    <string name="sync_overview_action_add">Tambah akun</string>
+    <string name="sync_dock_title">Akun dan sinkronisasi</string>
+    <string name="sync_dock_request">Permintaan masuk %1$s</string>
+    <string name="sync_dock_show">Perluas ringkasan sinkronisasi</string>
+    <string name="sync_dock_count">%1$d permintaan masuk</string>
+    <string name="sync_dock_search">Persetujuan masuk, sinkronisasi cloud, dan pencadangan</string>
+    <string name="preview_vaults">%1$d brankas</string>
+    <string name="preview_full">Pencadangan penuh</string>
+    <string name="preview_no_vault">Belum ada brankas yang ditambahkan</string>
+    <string name="preview_remove_title">Hapus akun dari perangkat?</string>
+    <string name="preview_remove_detail">Akun %1$s akan dihapus dari perangkat ini. File Anda tetap tersimpan di cloud.</string>
+    <string name="preview_confirm_remove">Konfirmasi penghapusan</string>
+    <string name="preview_remove">Hapus akun dari perangkat</string>
+</resources>

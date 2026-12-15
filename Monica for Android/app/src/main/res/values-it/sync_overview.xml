@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Comprimi riepilogo</string>
+    <string name="sync_overview_summary_empty">Nessun account collegato</string>
+    <string name="sync_overview_summary_running">Sincronizzazione in corso</string>
+    <string name="sync_overview_summary_attention">Elementi da verificare: %1$d</string>
+    <string name="sync_overview_summary_pending">In attesa di sincronizzazione: %1$d</string>
+    <string name="sync_overview_summary_synced">Account sincronizzati: %1$d</string>
+    <string name="sync_overview_summary_accounts">Account: %1$d</string>
+    <string name="sync_overview_login_request_multi">Richiesta di accesso a %1$s × %2$d</string>
+    <string name="sync_overview_review_action">Esamina</string>
+    <string name="sync_overview_review_cd">Esamina le richieste di accesso</string>
+    <string name="sync_overview_status_reauth">Accesso richiesto</string>
+    <string name="sync_overview_status_failed">Sincronizzazione non riuscita</string>
+    <string name="sync_overview_status_backup_failed">Backup non riuscito</string>
+    <string name="sync_overview_status_running">Sincronizzazione in corso</string>
+    <string name="sync_overview_status_backup_running">Backup in corso</string>
+    <string name="sync_overview_status_locked">Bloccato</string>
+    <string name="sync_overview_status_pending">Sincronizzazione in attesa</string>
+    <string name="sync_overview_status_backup_pending">Backup in attesa</string>
+    <string name="sync_overview_status_synced">Sincronizzato</string>
+    <string name="sync_overview_status_backed_up">Backup eseguito</string>
+    <string name="sync_overview_status_unconfigured">Non configurato</string>
+    <string name="sync_overview_action_sync">Sincronizza</string>
+    <string name="sync_overview_action_syncing">Sincronizzazione in corso</string>
+    <string name="sync_overview_action_manage">Gestisci account</string>
+    <string name="sync_overview_action_add">Aggiungi account</string>
+    <string name="sync_dock_title">Account e sincronizzazione</string>
+    <string name="sync_dock_request">Richiesta di accesso a %1$s</string>
+    <string name="sync_dock_show">Espandi il riepilogo della sincronizzazione</string>
+    <string name="sync_dock_count">Richieste di accesso: %1$d</string>
+    <string name="sync_dock_search">Approvazione degli accessi, sincronizzazione cloud e backup</string>
+    <string name="preview_vaults">Casseforti: %1$d</string>
+    <string name="preview_full">Backup completo</string>
+    <string name="preview_no_vault">Nessuna cassaforte aggiunta finora</string>
+    <string name="preview_remove_title">Rimuovere l’account?</string>
+    <string name="preview_remove_detail">L’account %1$s verrà rimosso da questo dispositivo. I file resteranno nel cloud.</string>
+    <string name="preview_confirm_remove">Conferma rimozione</string>
+    <string name="preview_remove">Rimuovi account</string>
+</resources>

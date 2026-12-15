@@ -1,5 +1,6 @@
 package takagi.ru.monica.steam.ui
 
+import takagi.ru.monica.security.SessionManager
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -232,7 +233,15 @@ class SteamViewModel(
     }
     override fun onCleared() { nativeRevocation.close(); super.onCleared() }
 
+    private var loginEpoch = 0L
+
     init {
+        viewModelScope.launch {
+            SessionManager.lockGeneration.collect {
+                loginEpoch++
+                _uiState.value = _uiState.value.copy(pendingLogins = emptyList())
+            }
+        }
         SteamDiagLogger.initialize(appContext.applicationContext)
         viewModelScope.launch {
             repository.observeAccounts().collect { accounts ->
@@ -1626,6 +1635,12 @@ class SteamViewModel(
 
     fun refreshPendingLogins(silent: Boolean = false) {
         val account = selectedAccount() ?: return
+        if (!SessionManager.isUnlocked.value) return
+        val generation = SessionManager.lockGeneration.value
+        val source = _uiState.value.storageSource
+        fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+            source == _uiState.value.storageSource && selectedAccount()?.id == account.id
+        val epoch = ++loginEpoch
         viewModelScope.launch {
             if (!silent) setLoading(true)
             runCatching {
@@ -1636,6 +1651,7 @@ class SteamViewModel(
                     ?: throw IllegalStateException(account.loginApprovalUnavailableMessage())
                 withContext(Dispatchers.IO) { loginApprovalService.pendingLogins(freshAccount) }
             }.onSuccess { pending ->
+                if (!current() || epoch != loginEpoch) return@onSuccess
                 val previousSeenTimes = _uiState.value.pendingLogins.associate {
                     it.clientId to it.detectedAtMillis
                 }
@@ -1721,6 +1737,14 @@ class SteamViewModel(
 
     fun respondPendingLogin(login: SteamPendingLogin, approve: Boolean) {
         val account = selectedAccount() ?: return
+        if (!SessionManager.isUnlocked.value) return
+        val generation = SessionManager.lockGeneration.value
+        val source = _uiState.value.storageSource
+        fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+            source == _uiState.value.storageSource && selectedAccount()?.id == account.id &&
+            login in _uiState.value.pendingLogins
+        if (!current()) return
+        loginEpoch++
         viewModelScope.launch {
             setLoading(true)
             val failureReason = account.loginApprovalUnavailableMessage()
@@ -1729,6 +1753,7 @@ class SteamViewModel(
             } else runCatching {
                 val freshAccount = ensureSteamSession(account) ?: return@runCatching false
                 withContext(Dispatchers.IO) {
+                    if (!current()) return@withContext false
                     loginApprovalService.respondToSession(
                         account = freshAccount,
                         clientId = login.clientId,
@@ -1737,6 +1762,10 @@ class SteamViewModel(
                     )
                 }
             }.getOrDefault(false)
+            if (ok && current()) {
+                loginEpoch++
+                _uiState.value = _uiState.value.copy(pendingLogins = _uiState.value.pendingLogins - login)
+            }
             setMessage(if (ok) appContext.getString(R.string.steam_done) else failureReason ?: appContext.getString(R.string.steam_login_response_failed))
             refreshPendingLogins(silent = true)
             setLoading(false)

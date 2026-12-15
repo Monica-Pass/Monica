@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">보안 센터</string>
+    <string name="center_sites">의심스러운 사이트</string>
+    <string name="center_saved">저장된 값</string>
+    <string name="center_similar">유사한 값</string>
+    <string name="center_encoded">인코딩된 도메인</string>
+    <string name="center_clear">서로 다른 문자 체계의 유사 문자가 없습니다</string>
+    <string name="center_mixed">로그인 전에 서로 다른 문자 체계의 비슷한 글자를 확인하세요.</string>
+    <string name="account_sync_title">계정 및 동기화</string>
+    <string name="login_review_hint">Monica를 열어 요청을 확인하세요.</string>
+    <string name="login_request_service">%1$s 로그인 요청</string>
+    <string name="sync_available_items">사용 가능한 항목 동기화</string>
+</resources>

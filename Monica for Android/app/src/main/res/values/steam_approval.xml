@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Review sign-in</string>
+    <string name="steam_approval_account">Steam account</string>
+    <string name="steam_approval_detected">Detected at</string>
+    <string name="steam_approval_ip">IP address</string>
+    <string name="steam_approval_client">Client ID</string>
+    <string name="steam_approval_approve">Approve sign-in</string>
+    <string name="steam_approval_unknown_location">Unknown location</string>
+    <string name="steam_approval_hint">Confirm this sign-in is from your device. Closing this sheet won’t deny the pending request.</string>
+</resources>

@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Cuentas conectadas</string>
+    <string name="account_management_available">Sincronizar bóvedas disponibles</string>
+    <string name="account_management_all">Sincronizar todo</string>
+    <string name="account_management_review">Revisar solicitud de inicio de sesión</string>
+    <string name="account_management_reauth">Vuelve a iniciar sesión</string>
+    <string name="account_management_expanded">Expandido</string>
+    <string name="account_management_collapsed">Contraído</string>
+    <string name="account_management_no_accounts">Aún no hay cuentas conectadas</string>
+    <string name="account_management_add_hint">Pulsa el botón más para iniciar sesión y elige una bóveda o una copia completa.</string>
+    <string name="account_management_sign_in">Iniciar sesión</string>
+    <string name="account_management_kdbx">Añadir bóveda KDBX</string>
+    <string name="account_management_compatible">Compatible con KeePass</string>
+    <string name="account_management_mdbx">Añadir bóveda MDBX</string>
+    <string name="account_management_native">Usa el formato nativo de Monica</string>
+    <string name="account_management_setup_backup">Configurar copia completa</string>
+    <string name="account_management_backup_summary">Guardar una copia de los datos de Monica en esta cuenta</string>
+    <string name="account_management_manual">Puedes iniciar la copia en los ajustes. Sincronizar todo solo actualiza las bóvedas.</string>
+    <string name="account_management_reauth_existing">Vuelve a iniciar sesión para sincronizar, desbloquear o hacer una copia de los siguientes elementos.</string>
+    <string name="account_management_reauth_empty">Vuelve a iniciar sesión para elegir bóvedas o configurar una copia completa.</string>
+    <string name="account_management_personal_hint">Tu bóveda personal aparecerá al iniciar sesión.</string>
+    <string name="account_management_create_hint">Añade una bóveda KDBX o MDBX o configura una copia completa.</string>
+    <string name="account_management_no_available">No hay bóvedas disponibles para sincronizar</string>
+    <string name="account_management_not_set">No has seleccionado qué sincronizar</string>
+    <string name="account_management_last">Última vez %1$s</string>
+    <string name="account_management_sign_again">Volver a iniciar sesión</string>
+    <string name="account_management_add_target">Añadir bóveda o copia</string>
+</resources>

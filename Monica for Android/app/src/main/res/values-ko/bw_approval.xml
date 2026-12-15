@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">다른 기기의 Bitwarden 로그인 요청이 여기에 표시됩니다. 이 창을 닫아도 요청이 거부되지 않습니다.</string>
+    <string name="bw_approval_all_expired">표시된 요청이 모두 만료되었습니다. 새로고침하여 새 요청을 확인하세요.</string>
+    <string name="bw_approval_cannot_review">만료된 요청은 승인하거나 거부할 수 없습니다. 새로고침하여 새 요청을 확인하세요.</string>
+    <string name="bw_approval_device">요청 기기</string>
+    <string name="bw_approval_host">계정 및 서버</string>
+    <string name="bw_approval_approve">로그인 승인</string>
+    <string name="bw_approval_close_hint">창을 닫아도 대기 중인 요청은 거부되지 않습니다</string>
+    <string name="bw_approval_no_active">활성 요청 없음</string>
+    <string name="bw_approval_expired_phrase">요청이 만료되어 확인할 수 없습니다</string>
+    <string name="bw_approval_full_phrase">전체 지문 문구 확인</string>
+    <string name="bw_approval_expired_request">요청 시간이 초과되었습니다</string>
+    <string name="bw_approval_matched">문구 일치 확인됨</string>
+    <string name="bw_approval_match_hint">요청 기기의 문구와 단어별로 비교하세요</string>
+    <string name="bw_approval_confirm_hint">승인하려면 체크하세요. 거부할 때는 체크할 필요가 없습니다.</string>
+    <string name="bw_approval_return_list">목록으로 돌아가기</string>
+    <string name="bw_approval_done">완료</string>
+</resources>

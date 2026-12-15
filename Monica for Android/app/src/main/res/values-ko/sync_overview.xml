@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">개요 접기</string>
+    <string name="sync_overview_summary_empty">연결된 계정 없음</string>
+    <string name="sync_overview_summary_running">동기화 중</string>
+    <string name="sync_overview_summary_attention">확인 필요 %1$d건</string>
+    <string name="sync_overview_summary_pending">동기화 대기 %1$d건</string>
+    <string name="sync_overview_summary_synced">계정 %1$d개 동기화 완료</string>
+    <string name="sync_overview_summary_accounts">계정 %1$d개</string>
+    <string name="sync_overview_login_request_multi">%1$s 로그인 요청 × %2$d</string>
+    <string name="sync_overview_review_action">확인</string>
+    <string name="sync_overview_review_cd">로그인 요청 확인</string>
+    <string name="sync_overview_status_reauth">로그인 필요</string>
+    <string name="sync_overview_status_failed">동기화 실패</string>
+    <string name="sync_overview_status_backup_failed">백업 실패</string>
+    <string name="sync_overview_status_running">동기화 중</string>
+    <string name="sync_overview_status_backup_running">백업 중</string>
+    <string name="sync_overview_status_locked">잠김</string>
+    <string name="sync_overview_status_pending">동기화 대기 중</string>
+    <string name="sync_overview_status_backup_pending">백업 대기 중</string>
+    <string name="sync_overview_status_synced">동기화 완료</string>
+    <string name="sync_overview_status_backed_up">백업 완료</string>
+    <string name="sync_overview_status_unconfigured">미설정</string>
+    <string name="sync_overview_action_sync">동기화</string>
+    <string name="sync_overview_action_syncing">동기화 중</string>
+    <string name="sync_overview_action_manage">계정 관리</string>
+    <string name="sync_overview_action_add">계정 추가</string>
+    <string name="sync_dock_title">계정 및 동기화</string>
+    <string name="sync_dock_request">%1$s 로그인 요청</string>
+    <string name="sync_dock_show">동기화 개요 펼치기</string>
+    <string name="sync_dock_count">로그인 요청 %1$d건</string>
+    <string name="sync_dock_search">로그인 승인, 클라우드 동기화 및 백업</string>
+    <string name="preview_vaults">보관함 %1$d개</string>
+    <string name="preview_full">전체 백업</string>
+    <string name="preview_no_vault">아직 추가한 보관함이 없습니다</string>
+    <string name="preview_remove_title">계정을 삭제할까요?</string>
+    <string name="preview_remove_detail">이 기기에서 %1$s 계정을 삭제합니다. 클라우드에 있는 파일은 그대로 유지됩니다.</string>
+    <string name="preview_confirm_remove">삭제 확인</string>
+    <string name="preview_remove">계정 삭제</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">セキュリティセンター</string>
+    <string name="center_sites">疑わしいサイト</string>
+    <string name="center_saved">保存済み</string>
+    <string name="center_similar">似た文字列</string>
+    <string name="center_encoded">エンコード済みドメイン</string>
+    <string name="center_clear">異なる文字体系の類似文字はありません</string>
+    <string name="center_mixed">異なる文字体系の似た文字が混在しています。ログイン前に確認してください。</string>
+    <string name="account_sync_title">アカウントと同期</string>
+    <string name="login_review_hint">Monica を開いてリクエストを確認してください。</string>
+    <string name="login_request_service">%1$s のログイン要求</string>
+    <string name="sync_available_items">利用可能な項目を同期</string>
+</resources>

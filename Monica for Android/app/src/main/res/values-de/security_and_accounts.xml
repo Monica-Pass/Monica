@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">Sicherheitscenter</string>
+    <string name="center_sites">Verdächtige Websites</string>
+    <string name="center_saved">Gespeichert</string>
+    <string name="center_similar">Ähnlich wie</string>
+    <string name="center_encoded">Codierte Domain</string>
+    <string name="center_clear">Keine ähnlichen Zeichen verschiedener Schriften gefunden</string>
+    <string name="center_mixed">Prüfe vor der Anmeldung diese ähnlichen Zeichen aus verschiedenen Schriften.</string>
+    <string name="account_sync_title">Konten &amp; Synchronisierung</string>
+    <string name="login_review_hint">Öffne Monica, um die Anfrage zu prüfen.</string>
+    <string name="login_request_service">Anmeldeanfrage für %1$s</string>
+    <string name="sync_available_items">Verfügbare Einträge synchronisieren</string>
+</resources>

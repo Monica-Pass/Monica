@@ -2,14 +2,9 @@ package takagi.ru.monica.bitwarden.ui
 
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,22 +12,18 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -65,22 +56,19 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,9 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -108,7 +94,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,6 +101,12 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
 import takagi.ru.monica.R
+import takagi.ru.monica.notifications.LoginService
+import takagi.ru.monica.ui.components.LoginApprovalActions
+import takagi.ru.monica.ui.components.LoginApprovalDetail
+import takagi.ru.monica.ui.components.LoginApprovalDetails
+import takagi.ru.monica.ui.components.LoginApprovalHeader
+import takagi.ru.monica.ui.components.LoginApprovalPair
 import takagi.ru.monica.ui.navigation.MonicaPageContent
 
 private const val DEFAULT_REQUEST_LIFETIME_MS = 15 * 60_000L
@@ -134,7 +125,6 @@ internal fun LoginRequestsContent(
     onRespond: (LoginRequestItem, Boolean) -> Unit,
 ) {
     val motion = bitwardenMotionEnabled()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(requests) {
@@ -176,114 +166,47 @@ internal fun LoginRequestsContent(
         selectedRequestId = null
     }
 
-    val pageBackground = bitwardenPageBackgroundColor()
-    val scrolledTopBarColor = bitwardenScrolledBarColor()
-
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = pageBackground,
-        topBar = {
-            Column(Modifier.fillMaxWidth()) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(
-                                if (inReview) {
-                                    R.string.bw_login_requests_review_title
-                                } else {
-                                    R.string.bw_login_requests_title
-                                },
-                            ),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    navigationIcon = {
+    MonicaPageContent(
+        pageKey = if (activeReviewRequest != null) "review:${activeReviewRequest.id}" else "list",
+        modifier = Modifier.fillMaxWidth(),
+        animate = motion,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LoginApprovalHeader(
+                service = LoginService.Bitwarden,
+                title = stringResource(
+                    if (inReview) R.string.bw_login_requests_review_title else R.string.bw_login_requests_title,
+                ),
+                onDismiss = onBack,
+                navigation = if (inReview) {
+                    {
                         BitwardenTonalIconAction(
                             icon = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.bw_login_requests_back),
-                            onClick = {
-                                if (inReview) {
-                                    selectedRequestId = null
-                                } else {
-                                    onBack()
-                                }
-                            },
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
-                    },
-                    actions = {
-                        BitwardenTonalIconAction(
-                            icon = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(R.string.bw_login_requests_refresh),
-                            onClick = onRefresh,
-                            enabled = !busy,
-                            modifier = Modifier.padding(end = 6.dp),
-                            iconContent = if (busy) {
-                                {
-                                    BitwardenExpressiveSpinner(
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        )
-                    },
-                    scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = pageBackground,
-                        scrolledContainerColor = scrolledTopBarColor,
-                    ),
-                )
-                AnimatedVisibility(
-                    visible = busy,
-                    enter = if (motion) {
-                        expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
-                            fadeIn(MaterialTheme.motionScheme.fastEffectsSpec())
-                    } else {
-                        fadeIn(snap())
-                    },
-                    exit = if (motion) {
-                        shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
-                            fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
-                    } else {
-                        fadeOut(snap())
-                    },
-                ) {
-                    if (motion) {
-                        LinearWavyProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 2.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 2.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            onClick = { selectedRequestId = null },
                         )
                     }
-                }
-            }
-        },
-    ) { innerPadding ->
-        MonicaPageContent(
-            pageKey = if (activeReviewRequest != null) "review:${activeReviewRequest.id}" else "list",
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            animate = motion,
-        ) {
+                } else null,
+                actions = {
+                    BitwardenTonalIconAction(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.bw_login_requests_refresh),
+                        onClick = onRefresh,
+                        enabled = !busy,
+                        iconContent = if (busy) {
+                            {
+                                BitwardenExpressiveSpinner(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else null,
+                    )
+                },
+            )
             if (activeReviewRequest != null) {
                 LoginRequestReviewStep(
                     request = activeReviewRequest,
@@ -346,81 +269,41 @@ private fun LoginRequestsListStep(
     val activeCount = requests.count { nowMs < it.expiresAt }
     val allExpired = requests.isNotEmpty() && activeCount == 0
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!error.isNullOrBlank()) {
-            item(key = "error_banner") {
-                LoginRequestsErrorCard(
-                    error = error,
-                    busy = busy,
-                    onRetry = onRefresh,
-                )
-            }
+            LoginRequestsErrorCard(error = error, busy = busy, onRetry = onRefresh)
         }
-
-        item(key = "account_header") {
-            AccountIdentityCard(
-                email = email,
-                server = server,
-                activeCount = activeCount,
-            )
-        }
-
+        AccountIdentityCard(email = email, server = server, activeCount = activeCount)
         when {
-            busy && requests.isEmpty() && error.isNullOrBlank() -> {
-                item(key = "loading_state") {
-                    LoginRequestsLoadingCard()
-                }
-            }
-
-            requests.isEmpty() -> {
-                item(key = "empty_state") {
-                    LoginRequestsEmptyCard(
+            busy && requests.isEmpty() && error.isNullOrBlank() -> LoginRequestsLoadingCard()
+            requests.isEmpty() -> LoginRequestsEmptyCard(busy = busy, onRefresh = onRefresh)
+            else -> {
+                BitwardenSectionTitle(
+                    title = stringResource(R.string.bw_login_requests_pending_section),
+                    badgeText = activeCount.toString(),
+                )
+                if (allExpired) {
+                    LoginRequestsExpiredNoticeCard(
+                        message = stringResource(R.string.bw_login_requests_all_expired),
                         busy = busy,
                         onRefresh = onRefresh,
                     )
                 }
-            }
-
-            else -> {
-                item(key = "pending_header") {
-                    BitwardenSectionTitle(
-                        title = stringResource(R.string.bw_login_requests_pending_section),
-                        badgeText = activeCount.toString(),
-                    )
-                }
-
-                if (allExpired) {
-                    item(key = "all_expired_banner") {
-                        LoginRequestsExpiredNoticeCard(
-                            message = stringResource(R.string.bw_login_requests_all_expired),
-                            busy = busy,
-                            onRefresh = onRefresh,
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    requests.forEachIndexed { index, item ->
+                        key(item.id) {
+                            LoginRequestListCard(
+                                item = item,
+                                nowMs = nowMs,
+                                busy = busy,
+                                first = index == 0,
+                                last = index == requests.lastIndex,
+                                onClick = { onSelectRequest(item) },
+                            )
+                        }
                     }
                 }
-
-                itemsIndexed(
-                    items = requests,
-                    key = { _, item -> item.id },
-                ) { index, item ->
-                    LoginRequestListCard(
-                        item = item,
-                        nowMs = nowMs,
-                        busy = busy,
-                        first = index == 0,
-                        last = index == requests.lastIndex,
-                        onClick = { onSelectRequest(item) },
-                    )
-                }
             }
-        }
-
-        item(key = "bottom_spacer") {
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -444,7 +327,7 @@ private fun AccountIdentityCard(
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(10.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -603,7 +486,7 @@ private fun LoginRequestsExpiredNoticeCard(
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(10.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -672,7 +555,7 @@ private fun LoginRequestsLoadingCard() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 40.dp),
+                .padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -714,7 +597,7 @@ private fun LoginRequestsEmptyCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 36.dp),
+                .padding(horizontal = 16.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1025,7 +908,6 @@ private fun LoginRequestReviewStep(
     onDeny: () -> Unit,
 ) {
     val context = LocalContext.current
-    val colorScheme = MaterialTheme.colorScheme
     val motion = bitwardenMotionEnabled()
     val remainingMs = (request.expiresAt - nowMs).coerceAtLeast(0L)
     val isExpired = nowMs >= request.expiresAt
@@ -1033,13 +915,7 @@ private fun LoginRequestReviewStep(
     val progress = computeRemainingProgress(request.createdAt, request.expiresAt, remainingMs)
     val actionsEnabled = !busy && !isExpired
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!error.isNullOrBlank()) {
             LoginRequestsErrorCard(
                 error = error,
@@ -1092,8 +968,6 @@ private fun LoginRequestReviewStep(
             onApprove = onApprove,
             onDeny = onDeny,
         )
-
-        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -1144,7 +1018,7 @@ private fun ReviewCountdownBanner(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FlowRow(
@@ -1251,8 +1125,8 @@ private fun FingerprintPhraseStageCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1273,8 +1147,8 @@ private fun FingerprintPhraseStageCard(
                     fromPolygon = MaterialShapes.Circle,
                     toPolygon = MaterialShapes.Sunny,
                     progress = { morphProgress },
-                    size = 44.dp,
-                    iconSize = 22.dp,
+                    size = 36.dp,
+                    iconSize = 18.dp,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -1311,14 +1185,14 @@ private fun FingerprintPhraseStageCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         text = styledPhrase,
-                        style = MaterialTheme.typography.headlineSmall.copy(
+                        style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.SemiBold,
-                            lineHeight = 34.sp,
+                            lineHeight = 28.sp,
                             letterSpacing = 0.15.sp,
                             lineBreak = LineBreak.Heading,
                             localeList = LocaleList("en"),
@@ -1361,56 +1235,43 @@ private fun RequestDetailsCard(
     server: String,
     requestedTime: String,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(BitwardenGroupOuterRadius),
-        color = bitwardenCardSurfaceColor(),
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.26f)),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.bw_login_requests_details_title),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.primary,
-                modifier = Modifier.semantics { heading() },
+    LoginApprovalDetails {
+        Text(
+            text = stringResource(R.string.bw_login_requests_details_title),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        val deviceLabel = stringResource(R.string.bw_login_requests_device_label)
+        if (requestedTime.isBlank()) {
+            RequestDetailRow(deviceIcon, deviceLabel, device)
+        } else {
+            LoginApprovalPair(
+                first = { RequestDetailRow(deviceIcon, deviceLabel, device) },
+                second = {
+                    RequestDetailRow(
+                        icon = Icons.Outlined.Schedule,
+                        label = stringResource(R.string.bw_login_requests_requested_label),
+                        value = requestedTime,
+                        tabular = true,
+                    )
+                },
             )
+        }
+        RequestDetailRow(
+            icon = Icons.Outlined.Public,
+            label = stringResource(R.string.bw_login_requests_ip_label),
+            value = ip,
+            tabular = true,
+        )
+        if (email.isNotBlank() || server.isNotBlank()) {
             RequestDetailRow(
-                icon = deviceIcon,
-                label = stringResource(R.string.bw_login_requests_device_label),
-                value = device,
+                icon = Icons.Outlined.AlternateEmail,
+                label = stringResource(R.string.bw_login_requests_account_label),
+                value = email.ifBlank { server },
+                supporting = if (email.isNotBlank() && server.isNotBlank()) server else null,
             )
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.24f), thickness = 1.dp)
-            RequestDetailRow(
-                icon = Icons.Outlined.Public,
-                label = stringResource(R.string.bw_login_requests_ip_label),
-                value = ip,
-                tabular = true,
-            )
-            if (email.isNotBlank() || server.isNotBlank()) {
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.24f), thickness = 1.dp)
-                RequestDetailRow(
-                    icon = Icons.Outlined.AlternateEmail,
-                    label = stringResource(R.string.bw_login_requests_account_label),
-                    value = email.ifBlank { server },
-                    supporting = if (email.isNotBlank() && server.isNotBlank()) server else null,
-                )
-            }
-            if (requestedTime.isNotBlank()) {
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.24f), thickness = 1.dp)
-                RequestDetailRow(
-                    icon = Icons.Outlined.Schedule,
-                    label = stringResource(R.string.bw_login_requests_requested_label),
-                    value = requestedTime,
-                    tabular = true,
-                )
-            }
         }
     }
 }
@@ -1423,50 +1284,7 @@ private fun RequestDetailRow(
     supporting: String? = null,
     tabular: Boolean = false,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .size(18.dp),
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = value,
-                style = if (tabular) {
-                    MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-                } else {
-                    MaterialTheme.typography.bodyMedium
-                },
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.onSurface,
-            )
-            if (!supporting.isNullOrBlank()) {
-                Text(
-                    text = supporting,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
+    LoginApprovalDetail(icon, label, value, supporting, tabular)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -1524,8 +1342,8 @@ private fun FingerprintMatchConfirmationCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1569,51 +1387,20 @@ private fun ReviewDecisionActions(
     onDeny: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val fontScale = LocalDensity.current.fontScale
-
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val stackVertically = maxWidth < 340.dp || fontScale >= 1.35f
-        if (stackVertically) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ApproveDecisionButton(
-                    busy = busy,
-                    enabled = canApprove,
-                    onClick = onApprove,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                DenyDecisionButton(
-                    enabled = canDeny,
-                    onClick = onDeny,
-                    containerColor = colorScheme.errorContainer,
-                    contentColor = colorScheme.onErrorContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DenyDecisionButton(
-                    enabled = canDeny,
-                    onClick = onDeny,
-                    containerColor = colorScheme.errorContainer,
-                    contentColor = colorScheme.onErrorContainer,
-                    modifier = Modifier.weight(1f),
-                )
-                ApproveDecisionButton(
-                    busy = busy,
-                    enabled = canApprove,
-                    onClick = onApprove,
-                    modifier = Modifier.weight(1.25f),
-                )
-            }
-        }
-    }
+    LoginApprovalActions(
+        deny = { modifier ->
+            DenyDecisionButton(
+                enabled = canDeny,
+                onClick = onDeny,
+                containerColor = colorScheme.errorContainer,
+                contentColor = colorScheme.onErrorContainer,
+                modifier = modifier,
+            )
+        },
+        approve = { modifier ->
+            ApproveDecisionButton(busy = busy, enabled = canApprove, onClick = onApprove, modifier = modifier)
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -1628,8 +1415,9 @@ private fun ApproveDecisionButton(
         onClick = onClick,
         enabled = enabled,
         shapes = ButtonDefaults.shapes(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
         modifier = modifier
-            .heightIn(min = 54.dp)
+            .heightIn(min = 48.dp)
             .testTag("bw_request_approve"),
     ) {
         if (busy) {
@@ -1670,8 +1458,9 @@ private fun DenyDecisionButton(
             containerColor = containerColor,
             contentColor = contentColor,
         ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
         modifier = modifier
-            .heightIn(min = 54.dp)
+            .heightIn(min = 48.dp)
             .testTag("bw_request_deny"),
     ) {
         Icon(

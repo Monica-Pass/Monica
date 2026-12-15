@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Здесь появляются запросы на вход в Bitwarden с других устройств. Закрытие окна не отклоняет запросы.</string>
+    <string name="bw_approval_all_expired">Срок действия всех показанных запросов истёк. Обновите список, чтобы увидеть новые.</string>
+    <string name="bw_approval_cannot_review">Срок действия запроса истёк. Его нельзя одобрить или отклонить. Обновите список запросов.</string>
+    <string name="bw_approval_device">Устройство отправителя</string>
+    <string name="bw_approval_host">Аккаунт и сервер</string>
+    <string name="bw_approval_approve">Одобрить вход</string>
+    <string name="bw_approval_close_hint">Закрытие окна не отклоняет ожидающие запросы</string>
+    <string name="bw_approval_no_active">Нет активных запросов</string>
+    <string name="bw_approval_expired_phrase">Срок запроса истёк, проверка недоступна</string>
+    <string name="bw_approval_full_phrase">Сверить всю фразу отпечатка</string>
+    <string name="bw_approval_expired_request">Время ожидания истекло</string>
+    <string name="bw_approval_matched">Совпадение фразы подтверждено</string>
+    <string name="bw_approval_match_hint">Сверьте каждое слово с устройством отправителя</string>
+    <string name="bw_approval_confirm_hint">Для одобрения поставьте флажок. Отклонить можно без него.</string>
+    <string name="bw_approval_return_list">К списку</string>
+    <string name="bw_approval_done">Готово</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">Güvenlik merkezi</string>
+    <string name="center_sites">Şüpheli siteler</string>
+    <string name="center_saved">Kayıtlı</string>
+    <string name="center_similar">Benzeri</string>
+    <string name="center_encoded">Kodlanmış alan adı</string>
+    <string name="center_clear">Farklı alfabelerden benzer harfler bulunamadı</string>
+    <string name="center_mixed">Oturum açmadan önce farklı alfabelerdeki bu benzer harfleri kontrol edin.</string>
+    <string name="account_sync_title">Hesaplar ve eşitleme</string>
+    <string name="login_review_hint">İsteği incelemek için Monica uygulamasını açın.</string>
+    <string name="login_request_service">%1$s oturum açma isteği</string>
+    <string name="sync_available_items">Kullanılabilir öğeleri eşitle</string>
+</resources>

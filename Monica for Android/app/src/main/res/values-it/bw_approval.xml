@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Qui appaiono le richieste di accesso a Bitwarden da altri dispositivi. Chiudere la finestra non rifiuta alcuna richiesta.</string>
+    <string name="bw_approval_all_expired">Tutte le richieste visualizzate sono scadute. Aggiorna per vedere le nuove richieste.</string>
+    <string name="bw_approval_cannot_review">Questa richiesta è scaduta e non si può più approvare né rifiutare. Aggiorna per vedere le nuove richieste.</string>
+    <string name="bw_approval_device">Dispositivo richiedente</string>
+    <string name="bw_approval_host">Account e server</string>
+    <string name="bw_approval_approve">Approva accesso</string>
+    <string name="bw_approval_close_hint">Chiudere la finestra non rifiuta le richieste in sospeso</string>
+    <string name="bw_approval_no_active">Nessuna richiesta attiva</string>
+    <string name="bw_approval_expired_phrase">Richiesta scaduta, verifica impossibile</string>
+    <string name="bw_approval_full_phrase">Verifica la frase di impronta completa</string>
+    <string name="bw_approval_expired_request">Tempo per la richiesta scaduto</string>
+    <string name="bw_approval_matched">Corrispondenza confermata</string>
+    <string name="bw_approval_match_hint">Confronta ogni parola con il dispositivo richiedente</string>
+    <string name="bw_approval_confirm_hint">Spunta la casella per approvare. Puoi rifiutare senza spuntarla.</string>
+    <string name="bw_approval_return_list">Torna all’elenco</string>
+    <string name="bw_approval_done">Fine</string>
+</resources>

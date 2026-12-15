@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">طي النظرة العامة</string>
+    <string name="sync_overview_summary_empty">لا توجد حسابات متصلة</string>
+    <string name="sync_overview_summary_running">جارٍ إجراء المزامنة</string>
+    <string name="sync_overview_summary_attention">عناصر تتطلب الانتباه: %1$d</string>
+    <string name="sync_overview_summary_pending">عناصر بانتظار المزامنة: %1$d</string>
+    <string name="sync_overview_summary_synced">الحسابات التي تمت مزامنتها: %1$d</string>
+    <string name="sync_overview_summary_accounts">الحسابات: %1$d</string>
+    <string name="sync_overview_login_request_multi">طلب تسجيل الدخول إلى %1$s × %2$d</string>
+    <string name="sync_overview_review_action">مراجعة</string>
+    <string name="sync_overview_review_cd">مراجعة طلبات تسجيل الدخول</string>
+    <string name="sync_overview_status_reauth">يلزم تسجيل الدخول</string>
+    <string name="sync_overview_status_failed">فشلت المزامنة</string>
+    <string name="sync_overview_status_backup_failed">فشل النسخ الاحتياطي</string>
+    <string name="sync_overview_status_running">جارٍ إجراء المزامنة</string>
+    <string name="sync_overview_status_backup_running">جارٍ النسخ الاحتياطي</string>
+    <string name="sync_overview_status_locked">مقفل</string>
+    <string name="sync_overview_status_pending">بانتظار المزامنة</string>
+    <string name="sync_overview_status_backup_pending">بانتظار النسخ الاحتياطي</string>
+    <string name="sync_overview_status_synced">تمت المزامنة</string>
+    <string name="sync_overview_status_backed_up">تم النسخ الاحتياطي</string>
+    <string name="sync_overview_status_unconfigured">غير مهيأ</string>
+    <string name="sync_overview_action_sync">مزامنة</string>
+    <string name="sync_overview_action_syncing">جارٍ إجراء المزامنة</string>
+    <string name="sync_overview_action_manage">إدارة الحسابات</string>
+    <string name="sync_overview_action_add">إضافة حساب</string>
+    <string name="sync_dock_title">الحسابات والمزامنة</string>
+    <string name="sync_dock_request">طلب تسجيل الدخول إلى %1$s</string>
+    <string name="sync_dock_show">توسيع النظرة العامة على المزامنة</string>
+    <string name="sync_dock_count">طلبات تسجيل الدخول: %1$d</string>
+    <string name="sync_dock_search">الموافقة على تسجيل الدخول والمزامنة السحابية والنسخ الاحتياطي</string>
+    <string name="preview_vaults">خزائن كلمات المرور: %1$d</string>
+    <string name="preview_full">نسخ احتياطي كامل</string>
+    <string name="preview_no_vault">لم تتم إضافة أي خزائن بعد</string>
+    <string name="preview_remove_title">إزالة الحساب؟</string>
+    <string name="preview_remove_detail">ستتم إزالة %1$s من هذا الجهاز. ستبقى ملفاتك محفوظة في السحابة.</string>
+    <string name="preview_confirm_remove">تأكيد الإزالة</string>
+    <string name="preview_remove">إزالة الحساب</string>
+</resources>

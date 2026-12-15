@@ -1,5 +1,10 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.accountsync.*
+import takagi.ru.monica.notifications.LoginService
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.activity.OnBackPressedDispatcher
@@ -7,6 +12,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import takagi.ru.monica.ui.main.layout.AdaptiveMainScaffold
+import takagi.ru.monica.ui.main.navigation.BottomNavItem
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -97,7 +105,7 @@ class SettingsSearchInstrumentedTest {
         )
     }
 
-    private fun show(dark: Boolean = false, large: Boolean = false, plus: Boolean = false, showTopBar: Boolean = true) {
+    private fun show(dark: Boolean = false, large: Boolean = false, plus: Boolean = false, showTopBar: Boolean = true, dock: Boolean = false) {
         val configuration = Configuration(context.resources.configuration).apply { setLocale(Locale.SIMPLIFIED_CHINESE) }
         val localized = context.createConfigurationContext(configuration)
         compose.setContent {
@@ -108,7 +116,26 @@ class SettingsSearchInstrumentedTest {
             searchNavigation = navigation
             val density = LocalDensity.current.density
             val resultRegistryOwner = checkNotNull(LocalActivityResultRegistryOwner.current)
+            val source = androidx.compose.runtime.remember(nav) {
+                object : AccountSource {
+                    override val navigate: (String) -> Unit = { nav.navigate(it) }
+                    override val providers = mapOf(R.string.keepass_webdav_database_badge to "webdav", R.string.filter_bitwarden to "vault")
+                    @Composable override fun notices() = listOf(
+                        LoginNotice(LoginService.Bitwarden, 1, "Chrome · Windows 11"),
+                        LoginNotice(LoginService.Steam, 1, "Steam Deck · Gaming Mode"),
+                    )
+                    @Composable override fun accounts() = listOf(
+                        SyncAccount(R.string.keepass_webdav_database_badge, "cloud", "demo@example.org", "webdav", listOf(
+                            SyncItem("Monica.kdbx", R.string.sync_status_synced_short, "webdav") {},
+                            SyncItem("Work.mdbx", R.string.sync_status_synced_short, "webdav", TargetKind.MDBX) {},
+                            SyncItem("Backup", R.string.sync_status_failed_short, "webdav", TargetKind.BACKUP, sync = null),
+                        )),
+                        SyncAccount(R.string.filter_bitwarden, "demo", "demo@example.net", "vault"),
+                    )
+                }
+            }
             CompositionLocalProvider(
+                LocalAccounts provides if (dock) source else null,
                 LocalActivityResultRegistryOwner provides resultRegistryOwner,
                 LocalContext provides localized,
                 LocalConfiguration provides configuration,
@@ -117,9 +144,18 @@ class SettingsSearchInstrumentedTest {
                 takagi.ru.monica.ui.LocalReduceAnimations provides true, // MainActivity disables shared transitions.
             ) {
                 MonicaTheme(darkTheme = dark) {
-                    Box(Modifier.width(if (large) 320.dp else 390.dp).fillMaxHeight()) {
+                    Box(Modifier.width(if (large) 320.dp else if (dock) 360.dp else 390.dp).fillMaxHeight()) {
                         NavHost(navController = nav, startDestination = "search-test") {
-                            composable("search-test") { Root(showTopBar) }
+                            composable(ACCOUNTS_ROUTE) { AccountSyncScreen { nav.popBackStack() } }
+                            composable("search-test") {
+                                if (dock) {
+                                    AdaptiveMainScaffold(true, listOf(BottomNavItem.Passwords, BottomNavItem.Authenticator,
+                                        BottomNavItem.Passkey, BottomNavItem.CardWallet, BottomNavItem.Notes, BottomNavItem.Settings),
+                                        BottomNavItem.Settings, {}) { insets ->
+                                        Box(Modifier.padding(insets)) { Root(false) }
+                                    }
+                                } else Root(showTopBar)
+                            }
                             composable(Screen.Settings.route) { Root(showTopBar) }
                             composable(Screen.DeveloperSettings.route) {
                                 DeveloperSettingsScreen(model, onNavigateBack = { nav.popBackStack() }, onNavigateToLogs = {})
@@ -156,6 +192,43 @@ class SettingsSearchInstrumentedTest {
                 }
             }
         }
+    }
+
+    @Test fun dockAndSwipe() = checkDock(false)
+
+    @Test fun dockAndSwipeLarge() = checkDock(true)
+
+    private fun checkDock(large: Boolean) {
+        val suffix = if (large) "-large" else ""
+        fun snapshot(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("capture") == "true") capture("$name$suffix.png")
+        }
+        show(dark = true, large = large, dock = true)
+        compose.onNodeWithTag("sync_manage").assertIsDisplayed()
+        snapshot("dock")
+        compose.onNodeWithTag("sync_dock").performTouchInput { swipe(center, center - Offset(0f, 240.dp.toPx())) }
+        compose.onNodeWithTag("sync_overview").assertIsDisplayed()
+        compose.onNodeWithTag("overview_review_login").assertIsDisplayed()
+        compose.onNodeWithTag("overview_review_steam").assertIsDisplayed()
+        compose.onNodeWithTag("overview_manage").assertExists()
+        compose.onNodeWithTag("overview_sync_all").assertExists()
+        snapshot("overview")
+        compose.runOnIdle { backDispatcher.onBackPressed() }
+        compose.onNodeWithTag("sync_overview").assertDoesNotExist()
+        openSearch()
+        compose.onNodeWithTag("settings_search_input").assertIsDisplayed()
+        snapshot("search")
+        compose.onNodeWithTag("settings_search_bar").performTouchInput { swipe(center, center + Offset(22.dp.toPx(), 0f)) }
+        compose.onNodeWithTag("settings_search_input").assertIsDisplayed()
+        compose.onNodeWithTag("settings_search_bar").performTouchInput { swipe(center, center + Offset(90.dp.toPx(), 0f)) }
+        compose.onNodeWithTag("settings_search_fab").assertIsDisplayed()
+        compose.onNodeWithTag("sync_manage").performClick()
+        compose.onNodeWithText("demo@example.org").performClick()
+        compose.onNodeWithText("Monica.kdbx").assertIsDisplayed()
+        compose.onNodeWithText("Work.mdbx").assertIsDisplayed()
+        snapshot("accounts")
+        compose.onNodeWithTag("account_add").performClick()
+        compose.onNodeWithTag("account_providers").assertIsDisplayed()
     }
 
     private fun openSearch() {

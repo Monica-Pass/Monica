@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">其他裝置發起的 Bitwarden 登入要求會顯示在這裡，關閉視窗不會拒絕任何要求。</string>
+    <string name="bw_approval_all_expired">目前顯示的要求均已過期，請重新整理以查看最新要求。</string>
+    <string name="bw_approval_cannot_review">此要求已過期，無法核准或拒絕，請重新整理以查看最新要求。</string>
+    <string name="bw_approval_device">提出要求的裝置</string>
+    <string name="bw_approval_host">帳號與伺服器</string>
+    <string name="bw_approval_approve">核准登入</string>
+    <string name="bw_approval_close_hint">關閉視窗不會拒絕待處理的要求</string>
+    <string name="bw_approval_no_active">沒有有效的要求</string>
+    <string name="bw_approval_expired_phrase">要求已過期，無法核對</string>
+    <string name="bw_approval_full_phrase">核對完整指紋短語</string>
+    <string name="bw_approval_expired_request">要求已逾時失效</string>
+    <string name="bw_approval_matched">已確認短語一致</string>
+    <string name="bw_approval_match_hint">與提出要求的裝置逐字核對</string>
+    <string name="bw_approval_confirm_hint">核准前須勾選確認，直接拒絕無須勾選</string>
+    <string name="bw_approval_return_list">返回清單</string>
+    <string name="bw_approval_done">完成</string>
+</resources>

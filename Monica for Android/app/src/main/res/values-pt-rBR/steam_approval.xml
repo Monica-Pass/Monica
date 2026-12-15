@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Verificar login</string>
+    <string name="steam_approval_account">Conta Steam</string>
+    <string name="steam_approval_detected">Hora da detecção</string>
+    <string name="steam_approval_ip">Endereço IP</string>
+    <string name="steam_approval_client">ID do cliente</string>
+    <string name="steam_approval_approve">Aprovar login</string>
+    <string name="steam_approval_unknown_location">Localização desconhecida</string>
+    <string name="steam_approval_hint">Confirme que o login veio do seu dispositivo. Fechar esta janela não recusará a solicitação pendente.</string>
+</resources>

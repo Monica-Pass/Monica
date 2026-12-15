@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Aquí aparecen las solicitudes de inicio de sesión de Bitwarden de otros dispositivos. Cerrar esta ventana no rechaza ninguna solicitud.</string>
+    <string name="bw_approval_all_expired">Todas las solicitudes mostradas han caducado. Actualiza para ver las nuevas.</string>
+    <string name="bw_approval_cannot_review">Esta solicitud ha caducado y ya no se puede aprobar ni rechazar. Actualiza para ver las nuevas.</string>
+    <string name="bw_approval_device">Dispositivo solicitante</string>
+    <string name="bw_approval_host">Cuenta y servidor</string>
+    <string name="bw_approval_approve">Aprobar acceso</string>
+    <string name="bw_approval_close_hint">Cerrar esta ventana no rechaza las solicitudes pendientes</string>
+    <string name="bw_approval_no_active">Sin solicitudes activas</string>
+    <string name="bw_approval_expired_phrase">Solicitud caducada. No se puede revisar</string>
+    <string name="bw_approval_full_phrase">Comprueba la frase de huella completa</string>
+    <string name="bw_approval_expired_request">Se agotó el tiempo de la solicitud</string>
+    <string name="bw_approval_matched">Coincidencia confirmada</string>
+    <string name="bw_approval_match_hint">Compara cada palabra con el dispositivo solicitante</string>
+    <string name="bw_approval_confirm_hint">Marca la casilla para aprobar. Puedes rechazar sin marcarla.</string>
+    <string name="bw_approval_return_list">Volver a la lista</string>
+    <string name="bw_approval_done">Listo</string>
+</resources>

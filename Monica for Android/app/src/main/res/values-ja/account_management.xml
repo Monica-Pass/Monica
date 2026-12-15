@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">接続済みのアカウント</string>
+    <string name="account_management_available">利用可能な保管庫を同期</string>
+    <string name="account_management_all">すべて同期</string>
+    <string name="account_management_review">ログインリクエストを確認</string>
+    <string name="account_management_reauth">再ログインが必要</string>
+    <string name="account_management_expanded">展開済み</string>
+    <string name="account_management_collapsed">折りたたみ済み</string>
+    <string name="account_management_no_accounts">接続済みのアカウントはありません</string>
+    <string name="account_management_add_hint">右下の＋をタップしてログインし、保管庫または完全バックアップを選択してください。</string>
+    <string name="account_management_sign_in">ログイン</string>
+    <string name="account_management_kdbx">KDBX 保管庫を追加</string>
+    <string name="account_management_compatible">KeePass と互換性あり</string>
+    <string name="account_management_mdbx">MDBX 保管庫を追加</string>
+    <string name="account_management_native">Monica 独自の形式を使用</string>
+    <string name="account_management_setup_backup">完全バックアップを設定</string>
+    <string name="account_management_backup_summary">このアカウントに Monica のデータをバックアップ</string>
+    <string name="account_management_manual">設定から手動でバックアップできます。「すべて同期」では保管庫のみを更新します。</string>
+    <string name="account_management_reauth_existing">再ログインすると、以下の項目を同期、ロック解除、バックアップできます。</string>
+    <string name="account_management_reauth_empty">再ログインして同期する保管庫を選ぶか、完全バックアップを設定してください。</string>
+    <string name="account_management_personal_hint">ログインすると個人用保管庫が表示されます。</string>
+    <string name="account_management_create_hint">KDBX または MDBX 保管庫を追加するか、完全バックアップを設定できます。</string>
+    <string name="account_management_no_available">同期できる保管庫がありません</string>
+    <string name="account_management_not_set">同期対象が選択されていません</string>
+    <string name="account_management_last">前回 %1$s</string>
+    <string name="account_management_sign_again">再ログイン</string>
+    <string name="account_management_add_target">保管庫かバックアップを追加</string>
+</resources>

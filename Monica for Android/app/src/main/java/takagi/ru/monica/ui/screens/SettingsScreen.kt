@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.accountsync.SyncDock
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -820,23 +821,24 @@ fun SettingsScreen(
             }
 
             // Layer 2: Floating Search FAB <-> Gaussian-Blurred Bottom Search Dock.
-            SettingsFloatingSearchDock(
-                searchOpen = settingsSearchOpen,
-                expandProgress = expandProgress,
-                query = settingsSearchQuery,
-                blurState = blurState,
-                requestKeyboardOnOpen = requestKeyboardOnOpen,
-                onKeyboardRequested = { requestKeyboardOnOpen = false },
-                drawInvalidationRead = blurInvalidationRead,
-                onOpenSearch = openSettingsSearch,
-                onQueryChange = { settingsSearchQuery = it },
-                onCloseSearch = closeSettingsSearch,
-                onSubmitSearch = { searchKeyboard?.hide() },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .readableWidth()
-                    .padding(dockPadding),
-            )
+            Box(Modifier.align(Alignment.BottomCenter).readableWidth().fillMaxSize()) {
+                SyncDock(settingsSearchOpen, expandProgress.value, dockPadding) { dockModifier ->
+                    SettingsFloatingSearchDock(
+                        searchOpen = settingsSearchOpen,
+                        expandProgress = expandProgress,
+                        query = settingsSearchQuery,
+                        blurState = blurState,
+                        requestKeyboardOnOpen = requestKeyboardOnOpen,
+                        onKeyboardRequested = { requestKeyboardOnOpen = false },
+                        drawInvalidationRead = blurInvalidationRead,
+                        onOpenSearch = openSettingsSearch,
+                        onQueryChange = { settingsSearchQuery = it },
+                        onCloseSearch = closeSettingsSearch,
+                        onSubmitSearch = { searchKeyboard?.hide() },
+                        modifier = dockModifier,
+                    )
+                }
+            }
         }
     }
     

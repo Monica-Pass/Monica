@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">他のデバイスからの Bitwarden ログインリクエストがここに表示されます。画面を閉じてもリクエストは拒否されません。</string>
+    <string name="bw_approval_all_expired">表示中のリクエストはすべて期限切れです。更新して新しいリクエストを確認してください。</string>
+    <string name="bw_approval_cannot_review">期限切れのため承認も拒否もできません。更新して新しいリクエストを確認してください。</string>
+    <string name="bw_approval_device">リクエスト元のデバイス</string>
+    <string name="bw_approval_host">アカウントとサーバー</string>
+    <string name="bw_approval_approve">ログインを承認</string>
+    <string name="bw_approval_close_hint">閉じても保留中のリクエストは拒否されません</string>
+    <string name="bw_approval_no_active">有効なリクエストなし</string>
+    <string name="bw_approval_expired_phrase">期限切れのため確認できません</string>
+    <string name="bw_approval_full_phrase">フィンガープリントフレーズ全体を確認</string>
+    <string name="bw_approval_expired_request">リクエストがタイムアウトしました</string>
+    <string name="bw_approval_matched">フレーズの一致を確認済み</string>
+    <string name="bw_approval_match_hint">リクエスト元のデバイスと単語ごとに照合</string>
+    <string name="bw_approval_confirm_hint">承認するにはチェックが必要です。拒否する場合は不要です。</string>
+    <string name="bw_approval_return_list">一覧に戻る</string>
+    <string name="bw_approval_done">完了</string>
+</resources>

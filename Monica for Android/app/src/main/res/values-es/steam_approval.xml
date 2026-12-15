@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Verificar inicio de sesión</string>
+    <string name="steam_approval_account">Cuenta de Steam</string>
+    <string name="steam_approval_detected">Hora de detección</string>
+    <string name="steam_approval_ip">Dirección IP</string>
+    <string name="steam_approval_client">ID del cliente</string>
+    <string name="steam_approval_approve">Aprobar acceso</string>
+    <string name="steam_approval_unknown_location">Ubicación desconocida</string>
+    <string name="steam_approval_hint">Comprueba que el inicio de sesión procede de tu dispositivo. Cerrar esta ventana no rechazará la solicitud pendiente.</string>
+</resources>

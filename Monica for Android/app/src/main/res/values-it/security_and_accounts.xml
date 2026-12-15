@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">Centro sicurezza</string>
+    <string name="center_sites">Siti sospetti</string>
+    <string name="center_saved">Salvato</string>
+    <string name="center_similar">Simile a</string>
+    <string name="center_encoded">Dominio codificato</string>
+    <string name="center_clear">Nessuna lettera simile di alfabeti diversi</string>
+    <string name="center_mixed">Controlla queste lettere simili di alfabeti diversi prima di accedere.</string>
+    <string name="account_sync_title">Account e sincronizzazione</string>
+    <string name="login_review_hint">Apri Monica per verificare la richiesta.</string>
+    <string name="login_request_service">Richiesta di accesso a %1$s</string>
+    <string name="sync_available_items">Sincronizza elementi disponibili</string>
+</resources>

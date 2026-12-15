@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Bağlı hesaplar</string>
+    <string name="account_management_available">Kullanılabilir kasaları eşitle</string>
+    <string name="account_management_all">Tümünü eşitle</string>
+    <string name="account_management_review">Oturum açma isteğini incele</string>
+    <string name="account_management_reauth">Yeniden giriş gerekli</string>
+    <string name="account_management_expanded">Genişletildi</string>
+    <string name="account_management_collapsed">Daraltıldı</string>
+    <string name="account_management_no_accounts">Henüz bağlı hesap yok</string>
+    <string name="account_management_add_hint">Oturum açmak için artı düğmesine dokunun, ardından bir kasa veya tam yedekleme seçin.</string>
+    <string name="account_management_sign_in">Oturum aç</string>
+    <string name="account_management_kdbx">KDBX kasası ekle</string>
+    <string name="account_management_compatible">KeePass ile uyumlu</string>
+    <string name="account_management_mdbx">MDBX kasası ekle</string>
+    <string name="account_management_native">Monica’nın kendi biçimini kullanır</string>
+    <string name="account_management_setup_backup">Tam yedeklemeyi ayarla</string>
+    <string name="account_management_backup_summary">Monica verilerini bu hesaba yedekle</string>
+    <string name="account_management_manual">Ayarlardan elle yedekleme başlatabilirsiniz. Tümünü eşitle yalnızca kasaları günceller.</string>
+    <string name="account_management_reauth_existing">Aşağıdaki öğeleri eşitlemek, kilitlerini açmak veya yedeklemek için yeniden oturum açın.</string>
+    <string name="account_management_reauth_empty">Kasaları seçmek veya tam yedeklemeyi ayarlamak için yeniden oturum açın.</string>
+    <string name="account_management_personal_hint">Oturum açtığınızda kişisel kasanız görünür.</string>
+    <string name="account_management_create_hint">KDBX veya MDBX kasası ekleyin ya da tam yedeklemeyi ayarlayın.</string>
+    <string name="account_management_no_available">Eşitlenebilecek kasa yok</string>
+    <string name="account_management_not_set">Eşitlenecek öğe seçilmedi</string>
+    <string name="account_management_last">Son işlem %1$s</string>
+    <string name="account_management_sign_again">Yeniden oturum aç</string>
+    <string name="account_management_add_target">Kasa veya yedek ekle</string>
+</resources>

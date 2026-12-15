@@ -1,5 +1,26 @@
 package takagi.ru.monica.steam.ui
 
+import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.components.ApprovalCompactDetailCard
+import takagi.ru.monica.ui.components.ApprovalDecisionButtonBar
+import takagi.ru.monica.ui.components.ApprovalDetailCell
+import takagi.ru.monica.ui.components.ApprovalDetailPairRow
+import takagi.ru.monica.ui.components.ApprovalShapedBadge
+import takagi.ru.monica.ui.components.SteamReviewDialog
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -374,8 +395,8 @@ fun SteamScreen(
     var removeAuthenticatorVerifyMode by remember { mutableStateOf(SteamAuthenticatorRemovalMode.REMOTE) }
 
     var scannedQrPayload by remember { mutableStateOf<String?>(null) }
-    var pendingLoginAction by remember { mutableStateOf<LoginActionRequest?>(null) }
-    var autoPromptedLoginClientIds by remember(selectedAccount?.id) { mutableStateOf<Set<Long>>(emptySet()) }
+
+
     val pendingConfirmationCount = if (selectedAccount?.canUseConfirmations == true) {
         uiState.confirmations.size
     } else {
@@ -702,59 +723,6 @@ fun SteamScreen(
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             viewModel.consumeMarketActionResult()
         }
-    }
-
-    LaunchedEffect(selectedAccount?.id, selectedAccount?.canApproveLogins, uiState.pendingLogins) {
-        val activeIds = uiState.pendingLogins.map { it.clientId }.toSet()
-        val promptedActiveIds = autoPromptedLoginClientIds.intersect(activeIds)
-        if (promptedActiveIds != autoPromptedLoginClientIds) {
-            autoPromptedLoginClientIds = promptedActiveIds
-        }
-        if (selectedAccount?.canApproveLogins == true && pendingLoginAction == null) {
-            val login = uiState.pendingLogins.firstOrNull { it.clientId !in promptedActiveIds }
-            if (login != null) {
-                autoPromptedLoginClientIds = promptedActiveIds + login.clientId
-                SteamLoginNotificationHelper.show(context, login)
-                pendingLoginAction = LoginActionRequest(login)
-            }
-        }
-    }
-
-    pendingLoginAction?.let { request ->
-        AlertDialog(
-            onDismissRequest = { pendingLoginAction = null },
-            title = {
-                Text(stringResource(R.string.steam_login_request_title))
-            },
-            text = {
-                LoginActionDetails(request.login)
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = {
-                            viewModel.respondPendingLogin(request.login, false)
-                            pendingLoginAction = null
-                        }
-                    ) {
-                        Text(stringResource(R.string.steam_reject))
-                    }
-                    TextButton(
-                        onClick = {
-                            viewModel.respondPendingLogin(request.login, true)
-                            pendingLoginAction = null
-                        }
-                    ) {
-                        Text(stringResource(R.string.steam_approve))
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingLoginAction = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
     }
 
     if (showAddAccountDialog) {
@@ -1355,7 +1323,8 @@ fun SteamScreen(
         SteamAccountDetailContent(
             account = account,
             appSettings = appSettings,
-            pendingLogins = uiState.pendingLogins,
+            pendingLogins = if (account.id == selectedAccount?.id) uiState.pendingLogins else emptyList(),
+            loginBusy = uiState.loading,
             authorizedDevices = uiState.authorizedDevices,
             pendingScannedQr = scannedQrPayload,
             onScannedQrHandled = { scannedQrPayload = null },
@@ -1366,7 +1335,13 @@ fun SteamScreen(
             onRevokeAuthorizedDevice = { device, userName, password ->
                 viewModel.revokeAuthorizedDevice(account.id, device, userName, password)
             },
-            onRespondPending = viewModel::respondPendingLogin,
+            onRespondPending = { login, approve ->
+                val current = viewModel.uiState.value
+                if (current.storageSource == uiState.storageSource && current.selectedAccountId == account.id &&
+                    !current.loading && login in current.pendingLogins) {
+                    viewModel.respondPendingLogin(login, approve)
+                }
+            },
             onRespondQr = viewModel::respondQr
         )
     }
@@ -2282,6 +2257,7 @@ private fun SteamAccountDetailContent(
     account: SteamAccount,
     appSettings: AppSettings,
     pendingLogins: List<SteamPendingLogin>,
+    loginBusy: Boolean,
     authorizedDevices: List<SteamAuthorizedDevice>,
     pendingScannedQr: String?,
     onScannedQrHandled: () -> Unit,
@@ -2393,6 +2369,7 @@ private fun SteamAccountDetailContent(
                 SteamLoginApprovalSection(
                     account = account,
                     pendingLogins = pendingLogins,
+                    loginBusy = loginBusy,
                     onRefresh = onRefreshLogins,
                     onRespondPending = onRespondPending,
                     onRespondQr = onRespondQr
@@ -3045,18 +3022,9 @@ private fun isSteamConfirmationImageCacheExpired(cacheFile: File): Boolean {
 
 @Composable
 private fun DetailLine(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            modifier = Modifier.width(120.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -3966,12 +3934,13 @@ private fun SteamScannedQrActionDialog(
 private fun SteamLoginApprovalSection(
     account: SteamAccount,
     pendingLogins: List<SteamPendingLogin>,
+    loginBusy: Boolean,
     onRefresh: () -> Unit,
     onRespondPending: (SteamPendingLogin, Boolean) -> Unit,
     onRespondQr: (String, Boolean) -> Unit
 ) {
     var qrText by remember { mutableStateOf("") }
-    var pendingAction by remember { mutableStateOf<LoginActionRequest?>(null) }
+    var pendingAction by remember(account.id) { mutableStateOf<LoginActionRequest?>(null) }
     var pendingQrAction by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val loginApprovalUnavailableReason = if (account.canApproveLogins) {
         null
@@ -3980,40 +3949,20 @@ private fun SteamLoginApprovalSection(
     }
 
     pendingAction?.let { request ->
-        AlertDialog(
-            onDismissRequest = { pendingAction = null },
-            title = {
-                Text(stringResource(R.string.steam_login_request_title))
-            },
-            text = {
-                LoginActionDetails(request.login)
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = {
-                            onRespondPending(request.login, false)
-                            pendingAction = null
-                        }
-                    ) {
-                        Text(stringResource(R.string.steam_reject))
-                    }
-                    TextButton(
-                        onClick = {
-                            onRespondPending(request.login, true)
-                            pendingAction = null
-                        }
-                    ) {
-                        Text(stringResource(R.string.steam_approve))
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingAction = null }) {
-                    Text(stringResource(R.string.cancel))
+        if (request.login in pendingLogins && account.canApproveLogins) {
+            SteamApprovalSheet(
+                account = account,
+                login = request.login,
+                busy = loginBusy,
+                onRefresh = onRefresh,
+                dismiss = { pendingAction = null },
+            ) { approve ->
+                if (pendingAction == request) {
+                    pendingAction = null
+                    onRespondPending(request.login, approve)
                 }
             }
-        )
+        } else LaunchedEffect(request) { pendingAction = null }
     }
 
     pendingQrAction?.let { (rawQr, approve) ->
@@ -4136,16 +4085,170 @@ private fun SteamLoginApprovalSection(
 }
 
 @Composable
-private fun LoginActionDetails(login: SteamPendingLogin) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DetailLine(
-            stringResource(R.string.steam_device_label),
-            login.deviceName.ifBlank { stringResource(R.string.steam_unknown_device) }
+internal fun SteamApprovalSheet(
+    account: SteamAccount,
+    login: SteamPendingLogin,
+    busy: Boolean,
+    onRefresh: () -> Unit,
+    dismiss: () -> Unit,
+    respond: (Boolean) -> Unit,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val state by lifecycle.currentStateAsState()
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    val generation = remember(account.id, login) { SessionManager.lockGeneration.value }
+    var submitted by remember(account.id, login) { mutableStateOf(false) }
+    fun canAct() = !busy && !submitted && account.canApproveLogins && SessionManager.isUnlocked.value &&
+        SessionManager.lockGeneration.value == generation && lifecycle.currentState == Lifecycle.State.RESUMED
+
+    if (!unlocked || !account.canApproveLogins || state != Lifecycle.State.RESUMED) {
+        LaunchedEffect(Unit) { dismiss() }
+        return
+    }
+    SteamReviewDialog(
+        busy = busy || submitted,
+        onRefresh = { if (canAct()) onRefresh() },
+        onDismiss = dismiss,
+    ) { closing ->
+        fun confirm(approve: Boolean) {
+            if (!closing && canAct()) {
+                submitted = true
+                respond(approve)
+            }
+        }
+        SteamReviewStage(
+            login = login,
+            displayName = account.displayName,
+            accountName = account.accountName,
+            steamId = account.visibleSteamId,
+            busy = busy || submitted,
+            onApprove = { confirm(true) },
+            onDeny = { confirm(false) },
         )
-        DetailLine(stringResource(R.string.steam_location_label), login.location.ifBlank { "-" })
-        DetailLine(stringResource(R.string.steam_time_label), formatSteamLoginTime(login.detectedAtMillis))
-        DetailLine(stringResource(R.string.steam_ip_label), login.ip.ifBlank { "-" })
-        DetailLine(stringResource(R.string.steam_client_label), login.clientId.toString())
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SteamReviewStage(
+    login: SteamPendingLogin,
+    displayName: String,
+    accountName: String,
+    steamId: String,
+    busy: Boolean,
+    onApprove: () -> Unit,
+    onDeny: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val canAct = !busy
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ApprovalShapedBadge(
+                    icon = Icons.Rounded.Computer,
+                    polygon = MaterialShapes.Cookie9Sided,
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary,
+                    size = 44.dp,
+                    iconSize = 21.dp,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = login.deviceName.ifBlank { stringResource(R.string.steam_unknown_device) },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onPrimaryContainer,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = listOf(
+                            login.location.ifBlank { stringResource(R.string.steam_approval_unknown_location) },
+                            formatSteamLoginTime(login.detectedAtMillis),
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.84f),
+                    )
+                }
+            }
+        }
+
+        ApprovalCompactDetailCard(
+            rows = listOf(
+                ApprovalDetailPairRow(
+                    primary = ApprovalDetailCell(
+                        icon = Icons.Rounded.Person,
+                        label = stringResource(R.string.steam_approval_account),
+                        value = displayName.ifBlank { accountName },
+                        supporting = "$accountName · $steamId",
+                    ),
+                ),
+                ApprovalDetailPairRow(
+                    primary = ApprovalDetailCell(
+                        icon = Icons.Rounded.LocationOn,
+                        label = stringResource(R.string.steam_location_label),
+                        value = login.location.ifBlank { "-" },
+                    ),
+                    secondary = ApprovalDetailCell(
+                        icon = Icons.Rounded.Schedule,
+                        label = stringResource(R.string.steam_approval_detected),
+                        value = formatSteamLoginTime(login.detectedAtMillis),
+                        tabular = true,
+                    ),
+                ),
+                ApprovalDetailPairRow(
+                    primary = ApprovalDetailCell(
+                        icon = Icons.Rounded.Public,
+                        label = stringResource(R.string.steam_approval_ip),
+                        value = login.ip.ifBlank { "-" },
+                        tabular = true,
+                    ),
+                    secondary = ApprovalDetailCell(
+                        icon = Icons.Rounded.Tag,
+                        label = stringResource(R.string.steam_approval_client),
+                        value = login.clientId.toString(),
+                        tabular = true,
+                    ),
+                ),
+            ),
+        )
+
+        ApprovalDecisionButtonBar(
+            busy = busy,
+            approveLabel = stringResource(R.string.steam_approval_approve),
+            denyLabel = stringResource(R.string.steam_reject),
+            canApprove = canAct,
+            canDeny = canAct,
+            approveTag = "approval_steam_approve",
+            denyTag = "approval_steam_deny",
+            onApprove = onApprove,
+            onDeny = onDeny,
+        )
+
+        Text(
+            text = stringResource(R.string.steam_approval_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

@@ -27,7 +27,9 @@ data class SecurityAnalysisData(
     // 分析进度 (0-100)
     val analysisProgress: Int = 0,
     // 错误信息
-    val error: String? = null
+    val error: String? = null,
+    val domainReviews: List<takagi.ru.monica.security.DomainReview> = emptyList(),
+    val domainReviewEntryIds: Set<Long> = emptySet(),
 )
 
 enum class SecurityAnalysisScopeType {

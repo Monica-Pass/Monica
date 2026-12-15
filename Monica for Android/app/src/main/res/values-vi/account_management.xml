@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Tài khoản đã kết nối</string>
+    <string name="account_management_available">Đồng bộ kho khả dụng</string>
+    <string name="account_management_all">Đồng bộ tất cả</string>
+    <string name="account_management_review">Xem xét yêu cầu đăng nhập</string>
+    <string name="account_management_reauth">Cần đăng nhập lại</string>
+    <string name="account_management_expanded">Đã mở rộng</string>
+    <string name="account_management_collapsed">Đã thu gọn</string>
+    <string name="account_management_no_accounts">Chưa kết nối tài khoản nào</string>
+    <string name="account_management_add_hint">Nhấn dấu cộng để đăng nhập, sau đó chọn kho hoặc sao lưu toàn bộ.</string>
+    <string name="account_management_sign_in">Đăng nhập</string>
+    <string name="account_management_kdbx">Thêm kho KDBX</string>
+    <string name="account_management_compatible">Tương thích với KeePass</string>
+    <string name="account_management_mdbx">Thêm kho MDBX</string>
+    <string name="account_management_native">Dùng định dạng gốc của Monica</string>
+    <string name="account_management_setup_backup">Thiết lập sao lưu toàn bộ</string>
+    <string name="account_management_backup_summary">Sao lưu dữ liệu Monica vào tài khoản này</string>
+    <string name="account_management_manual">Bạn có thể sao lưu thủ công trong phần cài đặt. Đồng bộ tất cả chỉ cập nhật các kho.</string>
+    <string name="account_management_reauth_existing">Đăng nhập lại để đồng bộ, mở khóa hoặc sao lưu các mục bên dưới.</string>
+    <string name="account_management_reauth_empty">Đăng nhập lại để chọn kho cần đồng bộ hoặc thiết lập sao lưu toàn bộ.</string>
+    <string name="account_management_personal_hint">Kho cá nhân sẽ xuất hiện sau khi bạn đăng nhập.</string>
+    <string name="account_management_create_hint">Thêm kho KDBX, MDBX hoặc thiết lập sao lưu toàn bộ.</string>
+    <string name="account_management_no_available">Không có kho nào để đồng bộ</string>
+    <string name="account_management_not_set">Chưa chọn nội dung đồng bộ</string>
+    <string name="account_management_last">Lần trước %1$s</string>
+    <string name="account_management_sign_again">Đăng nhập lại</string>
+    <string name="account_management_add_target">Thêm kho hoặc bản sao lưu</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Anmeldung prüfen</string>
+    <string name="steam_approval_account">Steam-Konto</string>
+    <string name="steam_approval_detected">Erkannt am</string>
+    <string name="steam_approval_ip">IP-Adresse</string>
+    <string name="steam_approval_client">Client-ID</string>
+    <string name="steam_approval_approve">Anmeldung zulassen</string>
+    <string name="steam_approval_unknown_location">Unbekannter Standort</string>
+    <string name="steam_approval_hint">Prüfe, ob die Anmeldung von deinem Gerät stammt. Beim Schließen wird die offene Anfrage nicht abgelehnt.</string>
+</resources>

@@ -96,6 +96,7 @@ fun DeleteConfirmDialog(
         confirmText = stringResource(R.string.delete),
         icon = Icons.Default.Warning,
         destructiveConfirm = true,
+        deleteTarget = itemTitle,
         onBiometricClick = biometricAction,
         biometricHintText = if (biometricAction == null) screenStrings.get(R.string.biometric_not_available) else null,
     )

@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Проверка входа</string>
+    <string name="steam_approval_account">Аккаунт Steam</string>
+    <string name="steam_approval_detected">Время обнаружения</string>
+    <string name="steam_approval_ip">IP-адрес</string>
+    <string name="steam_approval_client">ID клиента</string>
+    <string name="steam_approval_approve">Разрешить вход</string>
+    <string name="steam_approval_unknown_location">Место неизвестно</string>
+    <string name="steam_approval_hint">Убедитесь, что вход выполняется с вашего устройства. При закрытии окна запрос останется на рассмотрении.</string>
+</resources>

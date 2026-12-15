@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Übersicht einklappen</string>
+    <string name="sync_overview_summary_empty">Keine Konten verbunden</string>
+    <string name="sync_overview_summary_running">Synchronisierung läuft</string>
+    <string name="sync_overview_summary_attention">Handlungsbedarf: %1$d</string>
+    <string name="sync_overview_summary_pending">Zur Synchronisierung ausstehend: %1$d</string>
+    <string name="sync_overview_summary_synced">Synchronisierte Konten: %1$d</string>
+    <string name="sync_overview_summary_accounts">Konten: %1$d</string>
+    <string name="sync_overview_login_request_multi">Anmeldeanfrage für %1$s × %2$d</string>
+    <string name="sync_overview_review_action">Prüfen</string>
+    <string name="sync_overview_review_cd">Anmeldeanfragen prüfen</string>
+    <string name="sync_overview_status_reauth">Anmeldung erforderlich</string>
+    <string name="sync_overview_status_failed">Synchronisierung fehlgeschlagen</string>
+    <string name="sync_overview_status_backup_failed">Sicherung fehlgeschlagen</string>
+    <string name="sync_overview_status_running">Synchronisierung läuft</string>
+    <string name="sync_overview_status_backup_running">Sicherung läuft</string>
+    <string name="sync_overview_status_locked">Gesperrt</string>
+    <string name="sync_overview_status_pending">Synchronisierung ausstehend</string>
+    <string name="sync_overview_status_backup_pending">Sicherung ausstehend</string>
+    <string name="sync_overview_status_synced">Synchronisiert</string>
+    <string name="sync_overview_status_backed_up">Gesichert</string>
+    <string name="sync_overview_status_unconfigured">Nicht eingerichtet</string>
+    <string name="sync_overview_action_sync">Synchronisieren</string>
+    <string name="sync_overview_action_syncing">Synchronisierung läuft</string>
+    <string name="sync_overview_action_manage">Konten verwalten</string>
+    <string name="sync_overview_action_add">Konto hinzufügen</string>
+    <string name="sync_dock_title">Konten &amp; Synchronisierung</string>
+    <string name="sync_dock_request">Anmeldeanfrage für %1$s</string>
+    <string name="sync_dock_show">Synchronisierungsübersicht aufklappen</string>
+    <string name="sync_dock_count">Anmeldeanfragen: %1$d</string>
+    <string name="sync_dock_search">Anmeldungen bestätigen, Cloud-Synchronisierung und Sicherung</string>
+    <string name="preview_vaults">Tresore: %1$d</string>
+    <string name="preview_full">Vollständige Sicherung</string>
+    <string name="preview_no_vault">Noch keine Tresore hinzugefügt</string>
+    <string name="preview_remove_title">Konto entfernen?</string>
+    <string name="preview_remove_detail">%1$s wird von diesem Gerät entfernt. Deine Dateien bleiben in der Cloud erhalten.</string>
+    <string name="preview_confirm_remove">Entfernen bestätigen</string>
+    <string name="preview_remove">Konto entfernen</string>
+</resources>

@@ -47,17 +47,18 @@ class TotpSwipeSelectionRegressionGuardTest {
         )
         assertTrue(
             "Pointer input must restart when direction gates change.",
-            source.contains(".pointerInput(enabled, allowSwipeLeft, allowSwipeRight, canInteract)")
+            source.contains("remember(width, direction, motionEnabled, interactive)") &&
+                source.contains(".pointerInput(offset, canDelete, canSelect)")
         )
         assertTrue(
             "Offsets from a now-disabled direction must be reset instead of leaving a card visually stuck.",
-            source.contains("(!allowSwipeLeft && total < 0f)") &&
-                source.contains("(!allowSwipeRight && total > 0f)")
+            source.contains("raw < 0f && !canDelete -> 0f") &&
+                source.contains("raw > 0f && !canSelect -> 0f")
         )
         assertTrue(
             "Swipe callbacks must only fire for directions the caller currently allows.",
-            source.contains("if (allowSwipeLeft && animatableOffset.value < -dynamicThreshold)") &&
-                source.contains("} else if (allowSwipeRight && animatableOffset.value > dynamicThreshold)")
+            source.contains("if (canDelete) ({ if (canInteract()) onSwipeLeft() }) else null") &&
+                source.contains("if (canSelect) ({ if (canInteract()) onSwipeRight() }) else null")
         )
     }
 

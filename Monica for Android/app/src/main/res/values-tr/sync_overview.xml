@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Özeti daralt</string>
+    <string name="sync_overview_summary_empty">Bağlı hesap yok</string>
+    <string name="sync_overview_summary_running">Eşitleniyor</string>
+    <string name="sync_overview_summary_attention">%1$d öğe işlem gerektiriyor</string>
+    <string name="sync_overview_summary_pending">%1$d öğe eşitlenmeyi bekliyor</string>
+    <string name="sync_overview_summary_synced">%1$d hesap eşitlendi</string>
+    <string name="sync_overview_summary_accounts">%1$d hesap</string>
+    <string name="sync_overview_login_request_multi">%1$s oturum açma isteği × %2$d</string>
+    <string name="sync_overview_review_action">İncele</string>
+    <string name="sync_overview_review_cd">Oturum açma isteklerini incele</string>
+    <string name="sync_overview_status_reauth">Oturum açmanız gerekiyor</string>
+    <string name="sync_overview_status_failed">Eşitleme başarısız oldu</string>
+    <string name="sync_overview_status_backup_failed">Yedekleme başarısız oldu</string>
+    <string name="sync_overview_status_running">Eşitleniyor</string>
+    <string name="sync_overview_status_backup_running">Yedekleniyor</string>
+    <string name="sync_overview_status_locked">Kilitli</string>
+    <string name="sync_overview_status_pending">Eşitleme bekleniyor</string>
+    <string name="sync_overview_status_backup_pending">Yedekleme bekleniyor</string>
+    <string name="sync_overview_status_synced">Eşitlendi</string>
+    <string name="sync_overview_status_backed_up">Yedeklendi</string>
+    <string name="sync_overview_status_unconfigured">Yapılandırılmadı</string>
+    <string name="sync_overview_action_sync">Eşitle</string>
+    <string name="sync_overview_action_syncing">Eşitleniyor</string>
+    <string name="sync_overview_action_manage">Hesapları yönet</string>
+    <string name="sync_overview_action_add">Hesap ekle</string>
+    <string name="sync_dock_title">Hesaplar ve eşitleme</string>
+    <string name="sync_dock_request">%1$s oturum açma isteği</string>
+    <string name="sync_dock_show">Eşitleme özetini genişlet</string>
+    <string name="sync_dock_count">%1$d oturum açma isteği</string>
+    <string name="sync_dock_search">Oturum açma onayı, bulut eşitleme ve yedekleme</string>
+    <string name="preview_vaults">%1$d kasa</string>
+    <string name="preview_full">Tam yedekleme</string>
+    <string name="preview_no_vault">Henüz kasa eklenmedi</string>
+    <string name="preview_remove_title">Hesap kaldırılsın mı?</string>
+    <string name="preview_remove_detail">%1$s hesabı bu cihazdan kaldırılacak. Buluttaki dosyalarınız korunacak.</string>
+    <string name="preview_confirm_remove">Kaldırmayı onayla</string>
+    <string name="preview_remove">Hesabı kaldır</string>
+</resources>

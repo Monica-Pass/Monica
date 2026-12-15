@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Account collegati</string>
+    <string name="account_management_available">Sincronizza casseforti disponibili</string>
+    <string name="account_management_all">Sincronizza tutto</string>
+    <string name="account_management_review">Controlla richiesta di accesso</string>
+    <string name="account_management_reauth">Accedi di nuovo</string>
+    <string name="account_management_expanded">Espanso</string>
+    <string name="account_management_collapsed">Compresso</string>
+    <string name="account_management_no_accounts">Nessun account collegato</string>
+    <string name="account_management_add_hint">Tocca il pulsante più per accedere, poi scegli una cassaforte o un backup completo.</string>
+    <string name="account_management_sign_in">Accedi</string>
+    <string name="account_management_kdbx">Aggiungi cassaforte KDBX</string>
+    <string name="account_management_compatible">Compatibile con KeePass</string>
+    <string name="account_management_mdbx">Aggiungi cassaforte MDBX</string>
+    <string name="account_management_native">Usa il formato nativo di Monica</string>
+    <string name="account_management_setup_backup">Configura backup completo</string>
+    <string name="account_management_backup_summary">Salva i dati di Monica in questo account</string>
+    <string name="account_management_manual">Puoi avviare il backup dalle impostazioni. Sincronizza tutto aggiorna solo le casseforti.</string>
+    <string name="account_management_reauth_existing">Accedi di nuovo per sincronizzare, sbloccare o eseguire il backup degli elementi seguenti.</string>
+    <string name="account_management_reauth_empty">Accedi di nuovo per scegliere le casseforti o configurare un backup completo.</string>
+    <string name="account_management_personal_hint">La tua cassaforte personale apparirà dopo l’accesso.</string>
+    <string name="account_management_create_hint">Aggiungi una cassaforte KDBX o MDBX oppure configura un backup completo.</string>
+    <string name="account_management_no_available">Nessuna cassaforte da sincronizzare</string>
+    <string name="account_management_not_set">Nessun elemento selezionato per la sincronizzazione</string>
+    <string name="account_management_last">Ultima volta %1$s</string>
+    <string name="account_management_sign_again">Accedi di nuovo</string>
+    <string name="account_management_add_target">Aggiungi cassaforte o backup</string>
+</resources>

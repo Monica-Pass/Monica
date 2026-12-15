@@ -10,11 +10,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,42 +22,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
-import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,25 +56,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.Event
 import takagi.ru.monica.ui.cardwallet.WalletExpiryScan
 import takagi.ru.monica.ui.cardwallet.WalletScanState
 import takagi.ru.monica.ui.cardwallet.rememberWalletToday
@@ -104,12 +79,15 @@ import takagi.ru.monica.data.InactivePasskeyAccount
 import takagi.ru.monica.data.No2FAAccount
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.primaryLinkedAppPackageName
-import takagi.ru.monica.data.PasswordStrengthDistribution
 import takagi.ru.monica.data.SecurityAnalysisData
 import takagi.ru.monica.data.SecurityAnalysisScopeOption
 import takagi.ru.monica.data.SecurityAnalysisScopeType
-import kotlinx.coroutines.delay
 import takagi.ru.monica.security.securityPasswordMask
+import takagi.ru.monica.ui.securitycenter.CenterIssue
+import takagi.ru.monica.ui.securitycenter.CenterState
+import takagi.ru.monica.ui.securitycenter.DomainReviews
+import takagi.ru.monica.ui.securitycenter.SecurityCenterScreen
+import takagi.ru.monica.ui.securitycenter.StrengthBand
 
 private enum class SecurityIssueType {
     DUPLICATE_PASSWORDS,
@@ -117,8 +95,18 @@ private enum class SecurityIssueType {
     COMPROMISED,
     NO_2FA,
     INACTIVE_PASSKEY,
+    SITES,
     WALLET_EXPIRY
 }
+
+internal fun SecurityAnalysisData.affectedAccountCount(): Int = buildSet<Long> {
+    addAll(domainReviewEntryIds)
+    duplicatePasswords.forEach { group -> group.entries.mapTo(this) { it.id } }
+    duplicateUrls.forEach { group -> group.entries.mapTo(this) { it.id } }
+    compromisedPasswords.mapTo(this) { it.entry.id }
+    no2FAAccounts.forEach { if (it.supports2FA) add(it.entry.id) }
+    inactivePasskeyAccounts.mapTo(this) { it.entry.id }
+}.size
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,169 +137,78 @@ internal fun SecurityAnalysisScreen(
     var selectedIssue by rememberSaveable { mutableStateOf<SecurityIssueType?>(null) }
     var lastSelectedIssue by rememberSaveable { mutableStateOf(SecurityIssueType.DUPLICATE_PASSWORDS) }
 
-    val duplicatePasswordGroupCount = analysisData.duplicatePasswords.size
-    val duplicatePasswordItemCount = analysisData.duplicatePasswords.sumOf { it.count }
-    val duplicateUrlGroupCount = analysisData.duplicateUrls.size
-    val duplicateUrlItemCount = analysisData.duplicateUrls.sumOf { it.count }
-    val compromisedCount = analysisData.compromisedPasswords.size
-    val no2faCount = analysisData.no2FAAccounts.count { it.supports2FA }
-    val inactivePasskeyCount = analysisData.inactivePasskeyAccounts.size
-    val affectedAccountCount = buildSet {
-        analysisData.duplicatePasswords.flatMap { it.entries }.forEach { add(it.id) }
-        analysisData.duplicateUrls.flatMap { it.entries }.forEach { add(it.id) }
-        analysisData.compromisedPasswords.forEach { add(it.entry.id) }
-        analysisData.no2FAAccounts.filter { it.supports2FA }.forEach { add(it.entry.id) }
-        analysisData.inactivePasskeyAccounts.forEach { add(it.entry.id) }
-    }.size
-    var showAnalyzingUi by remember { mutableStateOf(analysisData.isAnalyzing) }
-    LaunchedEffect(analysisData.isAnalyzing) {
-        if (analysisData.isAnalyzing) {
-            delay(300)
-            if (analysisData.isAnalyzing) {
-                showAnalyzingUi = true
-            }
+    val context = LocalContext.current
+    var showScope by remember { mutableStateOf(false) }
+    val distribution = analysisData.passwordStrengthDistribution
+    val selected = scopes.firstOrNull { it.key == analysisData.selectedScopeKey }
+    val walletCount = walletReport.expired.size + walletReport.upcoming.size
+    val riskTitle = stringResource(R.string.security_risk_cards_title)
+    val reviewTitle = if (analysisData.analysisProgress == 100) {
+        val count = remember(analysisData) { analysisData.affectedAccountCount() }
+        val summary = if (count == 0) {
+            stringResource(R.string.security_no_accounts_need_attention)
         } else {
-            showAnalyzingUi = false
+            stringResource(R.string.security_accounts_need_attention, count)
         }
+        "$riskTitle · $summary"
+    } else {
+        riskTitle
     }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.security_analysis)) },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back)
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = onStartAnalysis) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = stringResource(R.string.refresh)
-                            )
-                        }
-                    }
-                )
-            }
-        ) { paddingValues ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-            item {
-                SecurityOverviewHeader(
-                    score = analysisData.securityScore,
-                    affectedAccountCount = affectedAccountCount,
-                    isAnalyzing = showAnalyzingUi
-                )
-            }
-
-            item {
-                SecurityIssueGrid(
-                    items = listOf(
-                        SecurityIssueGridItem(
-                            icon = Icons.Default.Warning,
-                            title = stringResource(R.string.compromised_passwords),
-                            count = compromisedCount,
-                            subtitle = stringResource(R.string.security_issue_simple_count_subtitle, compromisedCount),
-                            issueType = SecurityIssueType.COMPROMISED
-                        ),
-                        SecurityIssueGridItem(
-                            icon = Icons.Default.ContentCopy,
-                            title = stringResource(R.string.duplicate_passwords),
-                            count = duplicatePasswordItemCount,
-                            subtitle = stringResource(
-                                R.string.security_issue_duplicate_password_subtitle,
-                                duplicatePasswordGroupCount,
-                                duplicatePasswordItemCount
-                            ),
-                            issueType = SecurityIssueType.DUPLICATE_PASSWORDS
-                        ),
-                        SecurityIssueGridItem(
-                            icon = Icons.Default.Security,
-                            title = stringResource(R.string.no_twofa),
-                            count = no2faCount,
-                            subtitle = stringResource(R.string.security_issue_simple_count_subtitle, no2faCount),
-                            issueType = SecurityIssueType.NO_2FA
-                        ),
-                        SecurityIssueGridItem(
-                            icon = Icons.Default.VpnKey,
-                            title = stringResource(R.string.inactive_passkeys),
-                            count = inactivePasskeyCount,
-                            subtitle = stringResource(R.string.security_issue_simple_count_subtitle, inactivePasskeyCount),
-                            issueType = SecurityIssueType.INACTIVE_PASSKEY
-                        ),
-                        SecurityIssueGridItem(
-                            icon = Icons.Default.Link,
-                            title = stringResource(R.string.duplicate_urls),
-                            count = duplicateUrlItemCount,
-                            subtitle = stringResource(
-                                R.string.security_issue_duplicate_url_subtitle,
-                                duplicateUrlGroupCount,
-                                duplicateUrlItemCount
-                            ),
-                            issueType = SecurityIssueType.DUPLICATE_URLS
-                        ),
-                        SecurityIssueGridItem(
-                            icon = Icons.Default.Event,
-                            title = stringResource(R.string.wallet_expiry_title),
-                            count = (walletReport.expired.size + walletReport.upcoming.size)
-                                .takeIf { walletScan.state == WalletScanState.READY && (!walletReport.incomplete || it > 0) },
-                            subtitle = when (walletScan.state) {
-                                WalletScanState.IDLE -> stringResource(R.string.wallet_expiry_idle)
-                                WalletScanState.READING -> stringResource(R.string.loading)
-                                WalletScanState.FAILED -> stringResource(R.string.wallet_expiry_partial)
-                                WalletScanState.READY -> if (walletReport.incomplete) stringResource(R.string.wallet_expiry_partial)
-                                    else stringResource(R.string.wallet_expiry_summary, walletReport.expired.size, walletReport.upcoming.size)
-                            },
-                            issueType = SecurityIssueType.WALLET_EXPIRY
-                        )
-                    ),
-                    onSelectIssue = {
-                        if (it == SecurityIssueType.WALLET_EXPIRY && walletScan.state == WalletScanState.IDLE) onScanWallet()
-                        lastSelectedIssue = it
-                        selectedIssue = it
-                    }
-                )
-            }
-
-            item {
-                SecurityStrengthDistributionCard(
-                    distribution = analysisData.passwordStrengthDistribution
-                )
-            }
-
-            item {
-                ScopeSelectorCard(
-                    scopes = scopes,
-                    selectedScopeKey = analysisData.selectedScopeKey,
-                    onSelectScope = onSelectScope
-                )
-            }
-
-            item {
-                AutoAnalysisToggleCard(
-                    autoAnalysisEnabled = autoAnalysisEnabled,
-                    onAutoAnalysisEnabledChange = onAutoAnalysisEnabledChange
-                )
-            }
+    val state = CenterState(
+        title = stringResource(R.string.center_title), back = stringResource(R.string.back),
+        scope = scopeDisplayName(selected ?: SecurityAnalysisScopeOption.all(), context),
+        score = analysisData.securityScore.takeIf { analysisData.analysisProgress == 100 },
+        scoreLabel = stringResource(R.string.security_analysis_score),
+        scan = stringResource(if (analysisData.isAnalyzing) R.string.security_analysis_in_progress_short else R.string.refresh),
+        scanning = analysisData.isAnalyzing, motion = takagi.ru.monica.ui.components.localExpressiveMotionEnabled(),
+        strengthTitle = stringResource(R.string.security_strength_distribution),
+        strengths = listOf(
+            StrengthBand(stringResource(R.string.strength_weak), distribution.weak),
+            StrengthBand(stringResource(R.string.security_strength_medium), distribution.medium),
+            StrengthBand(stringResource(R.string.strength_strong), distribution.strong),
+            StrengthBand(stringResource(R.string.security_strength_very_strong), distribution.veryStrong),
+        ),
+        reviewTitle = reviewTitle,
+        issues = listOf(
+            CenterIssue(SecurityIssueType.SITES.name, stringResource(R.string.center_sites), analysisData.domainReviews.size, Icons.Default.Public),
+            CenterIssue(SecurityIssueType.COMPROMISED.name, stringResource(R.string.compromised_passwords), analysisData.compromisedPasswords.size, Icons.Default.Warning),
+            CenterIssue(SecurityIssueType.DUPLICATE_PASSWORDS.name, stringResource(R.string.duplicate_passwords), analysisData.duplicatePasswords.sumOf { it.count }, Icons.Default.ContentCopy),
+            CenterIssue(SecurityIssueType.NO_2FA.name, stringResource(R.string.no_twofa), analysisData.no2FAAccounts.count { it.supports2FA }, Icons.Default.Security),
+            CenterIssue(SecurityIssueType.INACTIVE_PASSKEY.name, stringResource(R.string.inactive_passkeys), analysisData.inactivePasskeyAccounts.size, Icons.Default.VpnKey),
+            CenterIssue(SecurityIssueType.DUPLICATE_URLS.name, stringResource(R.string.duplicate_urls), analysisData.duplicateUrls.sumOf { it.count }, Icons.Default.Link),
+            CenterIssue(SecurityIssueType.WALLET_EXPIRY.name, stringResource(R.string.wallet_expiry_title),
+                walletCount.takeIf { walletScan.state == WalletScanState.READY && (!walletReport.incomplete || it > 0) }, Icons.Default.Event,
+                when (walletScan.state) {
+                    WalletScanState.IDLE -> stringResource(R.string.wallet_expiry_idle)
+                    WalletScanState.READING -> stringResource(R.string.loading)
+                    WalletScanState.FAILED -> stringResource(R.string.wallet_expiry_partial)
+                    WalletScanState.READY -> if (walletReport.incomplete) stringResource(R.string.wallet_expiry_partial)
+                        else stringResource(R.string.wallet_expiry_summary, walletReport.expired.size, walletReport.upcoming.size)
+                }),
+        ),
+        autoLabel = stringResource(R.string.security_analysis_auto_toggle_title), auto = autoAnalysisEnabled,
+    )
+    Box(Modifier.fillMaxSize()) {
+        SecurityCenterScreen(state, onNavigateBack, onStartAnalysis, { showScope = true }, onAutoAnalysisEnabledChange) { issue ->
+            val type = SecurityIssueType.valueOf(issue.key)
+            if (type == SecurityIssueType.WALLET_EXPIRY && walletScan.state == WalletScanState.IDLE) onScanWallet()
+            lastSelectedIssue = type
+            selectedIssue = type
         }
-
-            analysisData.error?.let { error ->
-                Snackbar(modifier = Modifier.padding(16.dp)) {
-                    Text(error)
+        if (showScope) {
+            androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showScope = false }) {
+                LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+                    items(scopes, key = { it.key }) { scope ->
+                        androidx.compose.material3.ListItem(
+                            headlineContent = { Text(scopeDisplayName(scope, context)) },
+                            trailingContent = { Text(scope.itemCount.toString()) },
+                            modifier = Modifier.clickable { showScope = false; onSelectScope(scope.key) },
+                        )
+                    }
                 }
             }
         }
-
+        analysisData.error?.let { Snackbar(Modifier.align(Alignment.BottomCenter).padding(16.dp)) { Text(it) } }
         AnimatedVisibility(
             visible = selectedIssue != null,
             enter = slideInHorizontally(
@@ -332,350 +229,6 @@ internal fun SecurityAnalysisScreen(
                 onNavigateToPassword = onNavigateToPassword
             )
         }
-    }
-}
-
-@Composable
-private fun AutoAnalysisToggleCard(
-    autoAnalysisEnabled: Boolean,
-    onAutoAnalysisEnabledChange: (Boolean) -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = stringResource(R.string.security_analysis_auto_toggle_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = stringResource(R.string.security_analysis_auto_toggle_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(
-            checked = autoAnalysisEnabled,
-            onCheckedChange = onAutoAnalysisEnabledChange
-        )
-    }
-}
-
-@Composable
-private fun SecurityOverviewHeader(
-    score: Int,
-    affectedAccountCount: Int,
-    isAnalyzing: Boolean
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val scoreColor = when {
-        score >= 80 -> Color(0xFF22C55E)
-        score >= 55 -> Color(0xFFF59E0B)
-        else -> colorScheme.error
-    }
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.22f)),
-        modifier = Modifier.fillMaxWidth().testTag("security-overview")
-    ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(20.dp)) {
-            if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SecurityScoreIndicator(score, isAnalyzing, scoreColor)
-                    SecurityOverviewSummary(score, affectedAccountCount, isAnalyzing)
-                }
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    SecurityScoreIndicator(score, isAnalyzing, scoreColor)
-                    SecurityOverviewSummary(score, affectedAccountCount, isAnalyzing, Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SecurityScoreIndicator(score: Int, isAnalyzing: Boolean, scoreColor: Color) {
-    val indicatorColor = if (isAnalyzing) MaterialTheme.colorScheme.primary else scoreColor
-    val labelColor = if (indicatorColor.luminance() > 0.179f) Color.Black else Color.White
-    val description = stringResource(
-        if (isAnalyzing) R.string.security_analysis_in_progress_short else R.string.security_score_out_of_100
-    )
-    Box(
-        Modifier.size(120.dp).testTag("security-score-indicator").semantics(mergeDescendants = true) {
-            contentDescription = description
-            if (isAnalyzing) progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-        },
-        contentAlignment = Alignment.Center
-    ) {
-        if (isAnalyzing) {
-            LoadingIndicator(Modifier.size(112.dp).clearAndSetSemantics {}, color = indicatorColor)
-        } else {
-            LoadingIndicator(
-                progress = { 0f },
-                modifier = Modifier.size(112.dp).clearAndSetSemantics {},
-                color = indicatorColor,
-                polygons = LoadingIndicatorDefaults.IndeterminateIndicatorPolygons
-            )
-        }
-        // analysisProgress may already be 100 while breach checks are pending.
-        // Keep the busy state indeterminate; only the completed score is numeric.
-        Text(
-            text = if (isAnalyzing) "…" else score.coerceIn(0, 100).toString(),
-            modifier = Modifier.width(72.dp),
-            style = MaterialTheme.typography.headlineSmall,
-            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 24.sp),
-            fontWeight = FontWeight.Bold,
-            color = labelColor,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
-@Composable
-private fun SecurityOverviewSummary(
-    score: Int,
-    affectedAccountCount: Int,
-    isAnalyzing: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier.testTag("security-score-summary"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = stringResource(
-                if (isAnalyzing) R.string.security_analysis_in_progress_short
-                else when {
-                    score >= 80 -> R.string.security_score_good
-                    score >= 55 -> R.string.security_score_fair
-                    else -> R.string.security_score_needs_attention
-                }
-            ),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            text = stringResource(R.string.security_score_out_of_100),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = if (affectedAccountCount == 0) {
-                stringResource(R.string.security_no_accounts_need_attention)
-            } else {
-                stringResource(R.string.security_accounts_need_attention, affectedAccountCount)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun ScopeSelectorCard(
-    scopes: List<SecurityAnalysisScopeOption>,
-    selectedScopeKey: String,
-    onSelectScope: (String) -> Unit
-) {
-    val context = LocalContext.current
-    val scrollState = rememberScrollState()
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = stringResource(R.string.security_analysis_scope_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Row(
-                modifier = Modifier.horizontalScroll(scrollState),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                scopes.forEach { scope ->
-                    FilterChip(
-                        selected = scope.key == selectedScopeKey,
-                        onClick = { onSelectScope(scope.key) },
-                        label = { Text("${scopeDisplayName(scope, context)} ${scope.itemCount}") }
-                    )
-                }
-            }
-    }
-}
-
-@Composable
-private fun SecurityStrengthDistributionCard(
-    distribution: PasswordStrengthDistribution
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val total = distribution.total
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.security_strength_distribution),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(18.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                val segments = listOf(
-                    Pair(distribution.weak, colorScheme.error),
-                    Pair(distribution.medium, colorScheme.tertiary),
-                    Pair(distribution.strong, colorScheme.secondary),
-                    Pair(distribution.veryStrong, colorScheme.primary)
-                )
-                if (total > 0) {
-                    segments.forEach { (count, color) ->
-                        if (count > 0) {
-                            val rawWeight = count / total.toFloat()
-                            val weight = if (rawWeight < 0.08f) 0.08f else rawWeight
-                            Box(
-                                modifier = Modifier
-                                    .weight(weight)
-                                    .fillMaxSize()
-                                    .background(
-                                        color = color.copy(alpha = 0.72f),
-                                        shape = RoundedCornerShape(6.dp)
-                                    )
-                            )
-                        }
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    StrengthStatistic(stringResource(R.string.strength_weak), distribution.weak, colorScheme.error, Modifier.weight(1f))
-                    StrengthStatistic(stringResource(R.string.security_strength_medium), distribution.medium, colorScheme.tertiary, Modifier.weight(1f))
-                }
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    StrengthStatistic(stringResource(R.string.strength_strong), distribution.strong, colorScheme.secondary, Modifier.weight(1f))
-                    StrengthStatistic(stringResource(R.string.security_strength_very_strong), distribution.veryStrong, colorScheme.primary, Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StrengthStatistic(
-    label: String,
-    count: Int,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            color = color,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-private data class SecurityIssueGridItem(
-    val icon: ImageVector,
-    val title: String,
-    val count: Int?,
-    val subtitle: String,
-    val issueType: SecurityIssueType
-)
-
-@Composable
-private fun SecurityIssueGrid(
-    items: List<SecurityIssueGridItem>,
-    onSelectIssue: (SecurityIssueType) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = stringResource(R.string.security_risk_cards_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold
-        )
-        items.forEach { item ->
-            SecurityIssueRow(
-                item = item,
-                onClick = { onSelectIssue(item.issueType) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun SecurityIssueRow(
-    item: SecurityIssueGridItem,
-    onClick: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val accent = when (item.count) { null -> colorScheme.onSurfaceVariant; 0 -> Color(0xFF22C55E); else -> colorScheme.error }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(accent.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text = item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = item.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        item.count?.let { Text(text = it.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -700,6 +253,7 @@ private fun SecurityIssueDetailScreen(
                 title = {
                     Text(
                         when (issueType) {
+                            SecurityIssueType.SITES -> stringResource(R.string.center_sites)
                             SecurityIssueType.WALLET_EXPIRY -> stringResource(R.string.wallet_expiry_title)
                             SecurityIssueType.DUPLICATE_PASSWORDS -> stringResource(R.string.duplicate_passwords)
                             SecurityIssueType.DUPLICATE_URLS -> stringResource(R.string.duplicate_urls)
@@ -721,6 +275,7 @@ private fun SecurityIssueDetailScreen(
         }
     ) { paddingValues ->
         when (issueType) {
+            SecurityIssueType.SITES -> DomainReviews(analysisData.domainReviews, Modifier.padding(paddingValues))
             SecurityIssueType.WALLET_EXPIRY -> WalletExpiryResults(walletReport, walletState, today, onOpenWallet, onScanWallet, Modifier.padding(paddingValues))
             SecurityIssueType.DUPLICATE_PASSWORDS -> DuplicatePasswordsFlatList(
                 groups = analysisData.duplicatePasswords,

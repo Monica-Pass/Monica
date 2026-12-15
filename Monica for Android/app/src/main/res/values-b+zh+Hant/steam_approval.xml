@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">核對登入</string>
+    <string name="steam_approval_account">Steam 帳號</string>
+    <string name="steam_approval_detected">偵測時間</string>
+    <string name="steam_approval_ip">IP 位址</string>
+    <string name="steam_approval_client">用戶端 ID</string>
+    <string name="steam_approval_approve">批准登入</string>
+    <string name="steam_approval_unknown_location">位置未知</string>
+    <string name="steam_approval_hint">請確認這次登入來自您本人的裝置。關閉視窗不會拒絕待處理的請求。</string>
+</resources>

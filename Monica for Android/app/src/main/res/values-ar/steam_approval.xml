@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">مراجعة تسجيل الدخول</string>
+    <string name="steam_approval_account">حساب Steam</string>
+    <string name="steam_approval_detected">وقت الاكتشاف</string>
+    <string name="steam_approval_ip">عنوان IP</string>
+    <string name="steam_approval_client">معرّف العميل</string>
+    <string name="steam_approval_approve">الموافقة على الدخول</string>
+    <string name="steam_approval_unknown_location">الموقع غير معروف</string>
+    <string name="steam_approval_hint">تأكّد من أن تسجيل الدخول هذا من جهازك. إغلاق النافذة لن يرفض الطلب المعلّق.</string>
+</resources>

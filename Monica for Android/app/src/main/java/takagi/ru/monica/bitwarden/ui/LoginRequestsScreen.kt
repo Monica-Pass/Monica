@@ -17,6 +17,7 @@ import takagi.ru.monica.bitwarden.service.LoginRequest
 import takagi.ru.monica.bitwarden.service.LoginRequestChanged
 import takagi.ru.monica.bitwarden.service.LoginAnswerUnconfirmed
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.ui.components.LocalLoginApprovalDismiss
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
 
 internal class LoginRequestItem(
@@ -30,7 +31,8 @@ private fun LoginRequest.item() = LoginRequestItem(id, device, ip, createdAt, ex
 @Composable
 internal fun LoginRequestsScreen(
     repository: BitwardenRepository, vaultId: Long, email: String, server: String,
-    isCurrent: () -> Boolean, onBack: () -> Unit,
+    isCurrent: () -> Boolean, onBack: () -> Unit, onEmpty: () -> Unit = {},
+    onPending: (String, Int) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -40,16 +42,20 @@ internal fun LoginRequestsScreen(
     var busy by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf<LoginRequest?>(null) }
     var error by remember { mutableStateOf<Int?>(null) }
+    var step by remember { mutableStateOf<BitwardenStep>(BitwardenStep.Requests) }
     var initialized by remember { mutableStateOf(false) }
     var epoch by remember { mutableIntStateOf(0) }
+    val dismiss = LocalLoginApprovalDismiss.current ?: onBack
     fun close() {
-        foreground.set(false)
-        onBack()
+        if (foreground.compareAndSet(true, false)) dismiss()
     }
     BackHandler { close() }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) close()
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                foreground.set(false)
+                onBack()
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { foreground.set(false); lifecycle.removeObserver(observer) }
@@ -64,6 +70,7 @@ internal fun LoginRequestsScreen(
             if (active() && epoch == expected) {
                 if (requests != result) confirmation = null
                 requests = result
+                if (result.isEmpty()) onEmpty() else onPending(result.first().device, result.size)
                 error = null
             }
         } catch (e: CancellationException) { throw e }
@@ -71,6 +78,7 @@ internal fun LoginRequestsScreen(
             if (active() && epoch == expected) {
                 requests = emptyList()
                 confirmation = null
+                step = BitwardenStep.Requests
                 error = R.string.bitwarden_account_operation_failed
             }
         } finally {
@@ -94,6 +102,8 @@ internal fun LoginRequestsScreen(
                 repository.loginRequests(vaultId, foreground::get, request to approved)
                 if (active()) {
                     requests = requests - request
+                    step = BitwardenStep.Outcome(approved, request.device, request.ip, System.currentTimeMillis())
+                    if (requests.isEmpty()) onEmpty() else onPending(requests.first().device, requests.size)
                     android.widget.Toast.makeText(context, if (approved) R.string.bw_login_approved
                         else R.string.bw_login_denied, android.widget.Toast.LENGTH_SHORT).show()
                 }
@@ -113,14 +123,31 @@ internal fun LoginRequestsScreen(
     // Bind callbacks to the rendered snapshot, even if a refresh reuses the ID.
     val snapshot = requests
     val items = remember(snapshot) { snapshot.map { it.item() } }
-    LoginRequestsContent(email, server, items, busy || !initialized, error?.let { stringResource(it) },
-        onRefresh = { scope.launch { load(false) } }, onBack = ::close,
+    val account = remember(email, server) {
+        val host = server.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')
+        BitwardenApprovalAccount(email, host)
+    }
+    BitwardenApprovalStages(
+        state = BitwardenApprovalUiState(
+            account = account,
+            requests = items,
+            busy = busy || !initialized || confirmation != null,
+            error = error?.let { stringResource(it) },
+        ),
+        step = step,
+        onStepChange = { step = it },
+        onRefresh = { scope.launch { load(false) } },
+        onDismiss = ::close,
         onRespond = { item, approve ->
             val shown = snapshot.getOrNull(items.indexOfFirst { it === item })
-            if (shown != null && shown in requests && !busy && active() && confirmation == null) {
+            if (shown != null && (step as? BitwardenStep.Review)?.requestId == shown.id &&
+                shown in requests && !busy && active() && confirmation == null &&
+                System.currentTimeMillis() < shown.expiresAt
+            ) {
                 if (approve) confirmation = shown else respond(shown, false)
             }
-        })
+        },
+    )
     confirmation?.let { shown ->
         val manager = remember { SecurityManager(context) }
         LaunchedEffect(shown) {

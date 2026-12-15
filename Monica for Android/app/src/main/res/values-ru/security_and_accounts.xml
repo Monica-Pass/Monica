@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">Центр безопасности</string>
+    <string name="center_sites">Подозрительные сайты</string>
+    <string name="center_saved">Сохранено</string>
+    <string name="center_similar">Похоже на</string>
+    <string name="center_encoded">Кодировка домена</string>
+    <string name="center_clear">Похожие буквы из разных алфавитов не найдены</string>
+    <string name="center_mixed">Перед входом проверьте похожие буквы из разных алфавитов.</string>
+    <string name="account_sync_title">Аккаунты и синхронизация</string>
+    <string name="login_review_hint">Откройте Monica для проверки запроса.</string>
+    <string name="login_request_service">Запрос на вход в %1$s</string>
+    <string name="sync_available_items">Синхронизировать доступные записи</string>
+</resources>

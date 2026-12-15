@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">其他设备发起的 Bitwarden 登录请求会显示在这里，关闭弹窗不会拒绝任何请求。</string>
+    <string name="bw_approval_all_expired">当前显示的请求均已过期，请刷新查看最新请求。</string>
+    <string name="bw_approval_cannot_review">此请求已过期，无法批准或拒绝，请刷新查看最新请求。</string>
+    <string name="bw_approval_device">请求设备</string>
+    <string name="bw_approval_host">账号与服务器</string>
+    <string name="bw_approval_approve">批准登录</string>
+    <string name="bw_approval_close_hint">关闭弹窗不会拒绝待处理请求</string>
+    <string name="bw_approval_no_active">无活跃请求</string>
+    <string name="bw_approval_expired_phrase">请求已过期，无法核对</string>
+    <string name="bw_approval_full_phrase">核对完整指纹短语</string>
+    <string name="bw_approval_expired_request">请求已超时失效</string>
+    <string name="bw_approval_matched">已确认短语一致</string>
+    <string name="bw_approval_match_hint">与请求设备逐词核对</string>
+    <string name="bw_approval_confirm_hint">批准前需勾选确认；直接拒绝无需勾选</string>
+    <string name="bw_approval_return_list">返回列表</string>
+    <string name="bw_approval_done">完成</string>
+</resources>

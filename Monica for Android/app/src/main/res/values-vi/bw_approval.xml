@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Yêu cầu đăng nhập Bitwarden từ các thiết bị khác sẽ xuất hiện ở đây. Đóng cửa sổ này sẽ không từ chối yêu cầu nào.</string>
+    <string name="bw_approval_all_expired">Tất cả yêu cầu đang hiển thị đã hết hạn. Làm mới để xem yêu cầu mới.</string>
+    <string name="bw_approval_cannot_review">Yêu cầu này đã hết hạn nên không thể phê duyệt hay từ chối. Làm mới để xem yêu cầu mới.</string>
+    <string name="bw_approval_device">Thiết bị yêu cầu</string>
+    <string name="bw_approval_host">Tài khoản và máy chủ</string>
+    <string name="bw_approval_approve">Duyệt đăng nhập</string>
+    <string name="bw_approval_close_hint">Đóng cửa sổ sẽ không từ chối các yêu cầu đang chờ</string>
+    <string name="bw_approval_no_active">Không có yêu cầu còn hiệu lực</string>
+    <string name="bw_approval_expired_phrase">Yêu cầu đã hết hạn, không thể kiểm tra</string>
+    <string name="bw_approval_full_phrase">Đối chiếu toàn bộ cụm từ dấu vân tay</string>
+    <string name="bw_approval_expired_request">Yêu cầu đã quá hạn</string>
+    <string name="bw_approval_matched">Đã xác nhận cụm từ trùng khớp</string>
+    <string name="bw_approval_match_hint">Đối chiếu từng từ với thiết bị yêu cầu</string>
+    <string name="bw_approval_confirm_hint">Đánh dấu để phê duyệt. Bạn có thể từ chối mà không cần đánh dấu.</string>
+    <string name="bw_approval_return_list">Về danh sách</string>
+    <string name="bw_approval_done">Xong</string>
+</resources>

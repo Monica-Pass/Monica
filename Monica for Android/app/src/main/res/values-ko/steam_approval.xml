@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">로그인 확인</string>
+    <string name="steam_approval_account">Steam 계정</string>
+    <string name="steam_approval_detected">감지 시각</string>
+    <string name="steam_approval_ip">IP 주소</string>
+    <string name="steam_approval_client">클라이언트 ID</string>
+    <string name="steam_approval_approve">로그인 승인</string>
+    <string name="steam_approval_unknown_location">위치 알 수 없음</string>
+    <string name="steam_approval_hint">본인 기기에서 시도한 로그인인지 확인하세요. 창을 닫아도 대기 중인 요청은 거부되지 않습니다.</string>
+</resources>

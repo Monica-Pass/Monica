@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Zwiń podsumowanie</string>
+    <string name="sync_overview_summary_empty">Brak połączonych kont</string>
+    <string name="sync_overview_summary_running">Trwa synchronizacja</string>
+    <string name="sync_overview_summary_attention">Wymagają uwagi: %1$d</string>
+    <string name="sync_overview_summary_pending">Do synchronizacji: %1$d</string>
+    <string name="sync_overview_summary_synced">Zsynchronizowane konta: %1$d</string>
+    <string name="sync_overview_summary_accounts">Konta: %1$d</string>
+    <string name="sync_overview_login_request_multi">Prośba o logowanie do %1$s × %2$d</string>
+    <string name="sync_overview_review_action">Sprawdź</string>
+    <string name="sync_overview_review_cd">Sprawdź prośby o logowanie</string>
+    <string name="sync_overview_status_reauth">Wymagane logowanie</string>
+    <string name="sync_overview_status_failed">Synchronizacja nie powiodła się</string>
+    <string name="sync_overview_status_backup_failed">Tworzenie kopii zapasowej nie powiodło się</string>
+    <string name="sync_overview_status_running">Trwa synchronizacja</string>
+    <string name="sync_overview_status_backup_running">Tworzenie kopii zapasowej</string>
+    <string name="sync_overview_status_locked">Zablokowano</string>
+    <string name="sync_overview_status_pending">Oczekuje na synchronizację</string>
+    <string name="sync_overview_status_backup_pending">Oczekuje na kopię zapasową</string>
+    <string name="sync_overview_status_synced">Zsynchronizowano</string>
+    <string name="sync_overview_status_backed_up">Utworzono kopię zapasową</string>
+    <string name="sync_overview_status_unconfigured">Nie skonfigurowano</string>
+    <string name="sync_overview_action_sync">Synchronizuj</string>
+    <string name="sync_overview_action_syncing">Trwa synchronizacja</string>
+    <string name="sync_overview_action_manage">Zarządzaj kontami</string>
+    <string name="sync_overview_action_add">Dodaj konto</string>
+    <string name="sync_dock_title">Konta i synchronizacja</string>
+    <string name="sync_dock_request">Prośba o logowanie do %1$s</string>
+    <string name="sync_dock_show">Rozwiń podsumowanie synchronizacji</string>
+    <string name="sync_dock_count">Prośby o logowanie: %1$d</string>
+    <string name="sync_dock_search">Zatwierdzanie logowania, synchronizacja z chmurą i kopie zapasowe</string>
+    <string name="preview_vaults">Sejfy: %1$d</string>
+    <string name="preview_full">Pełna kopia zapasowa</string>
+    <string name="preview_no_vault">Nie dodano jeszcze żadnych sejfów</string>
+    <string name="preview_remove_title">Usunąć konto?</string>
+    <string name="preview_remove_detail">Konto %1$s zostanie usunięte z tego urządzenia. Pliki w chmurze zostaną zachowane.</string>
+    <string name="preview_confirm_remove">Potwierdź usunięcie</string>
+    <string name="preview_remove">Usuń konto</string>
+</resources>

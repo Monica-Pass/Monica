@@ -22,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
@@ -42,6 +43,7 @@ internal fun SecondaryPasswordVerificationDialog(
     icon: ImageVector = Icons.Default.Lock,
     destructiveConfirm: Boolean = false,
     biometricHintText: String? = null,
+    deleteTarget: String? = null,
     isRequestCurrent: () -> Boolean = { true },
     onBiometricClick: (() -> Unit)? = null,
 ) {
@@ -53,6 +55,9 @@ internal fun SecondaryPasswordVerificationDialog(
     val entryGeneration = remember(manager) { generation }
     val active = remember(manager) { AtomicBoolean(true) }
     val requestCurrent = rememberUpdatedState(isRequestCurrent)
+    val canConfirm = rememberUpdatedState(confirmEnabled)
+    val passwordRequired = rememberUpdatedState(requirePassword)
+    val currentTarget = rememberUpdatedState(deleteTarget)
     val dismiss = rememberUpdatedState(onDismiss)
     val success = rememberUpdatedState(onSuccess)
     var password by remember(manager) { mutableStateOf("") }
@@ -62,11 +67,16 @@ internal fun SecondaryPasswordVerificationDialog(
     var pending by remember(manager) { mutableStateOf<SecurityManager.PasswordVerificationAttempt?>(null) }
     var work by remember(manager) { mutableStateOf<Job?>(null) }
 
+    var afterExit by remember(manager) { mutableStateOf<(() -> Unit)?>(null) }
+
     fun current() = active.get() && manager.isDataReadCurrent(entryGeneration)
     fun foreground() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
         context.getSystemService(PowerManager::class.java)?.isInteractive == true &&
         context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
+    fun validConfirmation() = current() && foreground() && requestCurrent.value() &&
+        canConfirm.value && passwordRequired.value == requirePassword && currentTarget.value == deleteTarget
     fun revoke() {
+        afterExit = null
         active.set(false)
         pending?.cancel()
         pending = null
@@ -78,7 +88,7 @@ internal fun SecondaryPasswordVerificationDialog(
         keyboard?.hide()
     }
     fun close() {
-        if (!active.get()) return
+        if (!active.get() && afterExit == null) return
         revoke()
         dismiss.value()
     }
@@ -92,24 +102,26 @@ internal fun SecondaryPasswordVerificationDialog(
     LaunchedEffect(generation) {
         if (generation != entryGeneration || !current()) close()
     }
-    if (ended || generation != entryGeneration) return
+    if ((ended && afterExit == null) || generation != entryGeneration) return
 
-    M3IdentityVerifyDialog(
-        title = title,
-        message = if (busy) stringResource(R.string.loading) else message,
-        passwordValue = password,
-        onPasswordChange = { password = it; failureText = null },
-        onDismiss = ::close,
-        onConfirm = {
-            if (confirmEnabled && !busy && (!requirePassword || password.isNotEmpty()) && current() && foreground() && requestCurrent.value()) {
-                if (!requirePassword) {
-                    // Only the caller's existing explicit no-password policy may select this path.
+    val confirm: () -> Unit = {
+        if (afterExit == null && confirmEnabled && !busy && (!requirePassword || password.isNotEmpty()) && current() && foreground() && requestCurrent.value()) {
+            if (!requirePassword) {
+                // Only the caller's existing explicit no-password policy may select this path.
+                fun completeConfirmation() {
+                    if (!validConfirmation()) {
+                        close()
+                        return
+                    }
+                    afterExit = null
                     active.set(false)
                     ended = true
-                    password = ""
-                    keyboard?.hide()
                     success.value(entryGeneration)
-                } else {
+                }
+                password = ""
+                keyboard?.hide()
+                if (deleteTarget == null) completeConfirmation() else afterExit = ::completeConfirmation
+            } else {
                 val submitted = password
                 val attempt = SecurityManager.PasswordVerificationAttempt()
                 pending = attempt
@@ -126,13 +138,22 @@ internal fun SecondaryPasswordVerificationDialog(
                         }
                         if (!current() || pending !== attempt) return@launch
                         if (!foreground() || !requestCurrent.value()) { close(); return@launch }
+                        if (verified == true && deleteTarget != null) {
+                            if (!validConfirmation()) { close(); return@launch }
+                            val closed = CompletableDeferred<Unit>()
+                            afterExit = { closed.complete(Unit) }
+                            closed.await()
+                            if (pending !== attempt || !validConfirmation()) { close(); return@launch }
+                        }
                         if (verified == true && attempt.commit()) {
+                            afterExit = null
                             // No suspension between the final gate and the caller's action.
                             pending = null
                             active.set(false)
                             ended = true
                             success.value(entryGeneration)
                         } else failureText = when {
+                            afterExit != null -> { close(); return@launch }
                             verified == false -> R.string.current_password_incorrect
                             else -> R.string.secure_startup_title
                         }
@@ -142,9 +163,42 @@ internal fun SecondaryPasswordVerificationDialog(
                         busy = false
                     }
                 }
-                }
             }
-        },
+        }
+    }
+    if (deleteTarget != null) {
+        takagi.ru.monica.ui.common.dialog.DeleteConfirmationDialog(
+            title = title, target = deleteTarget, message = message,
+            requirePassword = requirePassword, password = password,
+            error = failureText?.let { stringResource(it) }, busy = busy || !confirmEnabled,
+            biometricAvailable = onBiometricClick != null,
+            motionEnabled = localExpressiveMotionEnabled(),
+            closing = afterExit != null,
+            onClosed = { afterExit?.invoke() },
+            onPasswordChange = {
+                if (afterExit == null && active.get()) {
+                    password = it
+                    failureText = null
+                }
+            },
+            onBiometric = { if (afterExit == null && !busy && validConfirmation()) onBiometricClick?.invoke() },
+            onDismiss = {
+                if (afterExit == null && active.get()) {
+                    revoke()
+                    afterExit = ::close
+                }
+            },
+            onConfirm = confirm,
+        )
+        return
+    }
+    M3IdentityVerifyDialog(
+        title = title,
+        message = if (busy) stringResource(R.string.loading) else message,
+        passwordValue = password,
+        onPasswordChange = { password = it; failureText = null },
+        onDismiss = ::close,
+        onConfirm = confirm,
         confirmText = confirmText,
         icon = icon,
         confirmEnabled = confirmEnabled && !busy && (!requirePassword || password.isNotEmpty()),

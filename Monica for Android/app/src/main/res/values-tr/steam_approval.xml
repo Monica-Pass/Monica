@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_approval_review">Girişi doğrula</string>
+    <string name="steam_approval_account">Steam hesabı</string>
+    <string name="steam_approval_detected">Algılanma zamanı</string>
+    <string name="steam_approval_ip">IP adresi</string>
+    <string name="steam_approval_client">İstemci kimliği</string>
+    <string name="steam_approval_approve">Girişi onayla</string>
+    <string name="steam_approval_unknown_location">Konum bilinmiyor</string>
+    <string name="steam_approval_hint">Bu girişin size ait bir cihazdan yapıldığını doğrulayın. Pencereyi kapatmak bekleyen isteği reddetmez.</string>
+</resources>

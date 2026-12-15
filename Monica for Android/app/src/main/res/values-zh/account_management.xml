@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">已添加的账号</string>
+    <string name="account_management_available">同步可用库</string>
+    <string name="account_management_all">全部同步</string>
+    <string name="account_management_review">核对登录请求</string>
+    <string name="account_management_reauth">需重新登录</string>
+    <string name="account_management_expanded">已展开</string>
+    <string name="account_management_collapsed">已收起</string>
+    <string name="account_management_no_accounts">还没有连接账号</string>
+    <string name="account_management_add_hint">点击右下角的加号登录账号，再选择密码库或全量备份。</string>
+    <string name="account_management_sign_in">登录账号</string>
+    <string name="account_management_kdbx">添加 KDBX 密码库</string>
+    <string name="account_management_compatible">兼容 KeePass</string>
+    <string name="account_management_mdbx">添加 MDBX 密码库</string>
+    <string name="account_management_native">使用 Monica 原生格式</string>
+    <string name="account_management_setup_backup">设置全量备份</string>
+    <string name="account_management_backup_summary">将 Monica 数据备份到此账号</string>
+    <string name="account_management_manual">可在设置中手动备份。全部同步只更新密码库。</string>
+    <string name="account_management_reauth_existing">重新登录后可继续同步、解锁或备份以下项目</string>
+    <string name="account_management_reauth_empty">重新登录后可选择要同步的库或开启全量备份</string>
+    <string name="account_management_personal_hint">登录后将自动展示关联的个人保险库</string>
+    <string name="account_management_create_hint">可添加 KDBX、MDBX 密码库，或设置全量备份</string>
+    <string name="account_management_no_available">暂无可同步的保险库</string>
+    <string name="account_management_not_set">尚未选择同步内容</string>
+    <string name="account_management_last">上次 %1$s</string>
+    <string name="account_management_sign_again">重新登录</string>
+    <string name="account_management_add_target">添加库或备份</string>
+</resources>

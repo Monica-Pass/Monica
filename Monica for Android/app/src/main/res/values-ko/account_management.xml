@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">연결된 계정</string>
+    <string name="account_management_available">사용 가능한 보관함 동기화</string>
+    <string name="account_management_all">모두 동기화</string>
+    <string name="account_management_review">로그인 요청 검토</string>
+    <string name="account_management_reauth">다시 로그인 필요</string>
+    <string name="account_management_expanded">펼쳐짐</string>
+    <string name="account_management_collapsed">접힘</string>
+    <string name="account_management_no_accounts">연결된 계정이 없습니다</string>
+    <string name="account_management_add_hint">오른쪽 아래의 더하기 버튼을 눌러 로그인한 후 보관함 또는 전체 백업을 선택하세요.</string>
+    <string name="account_management_sign_in">로그인</string>
+    <string name="account_management_kdbx">KDBX 보관함 추가</string>
+    <string name="account_management_compatible">KeePass와 호환</string>
+    <string name="account_management_mdbx">MDBX 보관함 추가</string>
+    <string name="account_management_native">Monica 자체 형식 사용</string>
+    <string name="account_management_setup_backup">전체 백업 설정</string>
+    <string name="account_management_backup_summary">이 계정에 Monica 데이터 백업</string>
+    <string name="account_management_manual">설정에서 수동으로 백업할 수 있습니다. 모두 동기화는 보관함만 업데이트합니다.</string>
+    <string name="account_management_reauth_existing">다시 로그인하면 아래 항목을 동기화하거나 잠금 해제 또는 백업할 수 있습니다.</string>
+    <string name="account_management_reauth_empty">다시 로그인하여 동기화할 보관함을 선택하거나 전체 백업을 설정하세요.</string>
+    <string name="account_management_personal_hint">로그인하면 개인 보관함이 표시됩니다.</string>
+    <string name="account_management_create_hint">KDBX 또는 MDBX 보관함을 추가하거나 전체 백업을 설정하세요.</string>
+    <string name="account_management_no_available">동기화 가능한 보관함이 없습니다</string>
+    <string name="account_management_not_set">동기화할 항목을 선택하지 않았습니다</string>
+    <string name="account_management_last">지난번 %1$s</string>
+    <string name="account_management_sign_again">다시 로그인</string>
+    <string name="account_management_add_target">보관함 또는 백업 추가</string>
+</resources>

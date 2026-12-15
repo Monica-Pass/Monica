@@ -1,0 +1,13 @@
+<resources>
+    <string name="center_title">安全中樞</string>
+    <string name="center_sites">可疑網址</string>
+    <string name="center_saved">所存</string>
+    <string name="center_similar">貌似</string>
+    <string name="center_encoded">域名編碼</string>
+    <string name="center_clear">未見異文形似之字</string>
+    <string name="center_mixed">域名雜用異文形似之字，登入前宜詳察。</string>
+    <string name="account_sync_title">帳號與同步</string>
+    <string name="login_review_hint">請啟 Monica 核驗登入之請。</string>
+    <string name="login_request_service">%1$s 登入之請</string>
+    <string name="sync_available_items">同步可用之項</string>
+</resources>

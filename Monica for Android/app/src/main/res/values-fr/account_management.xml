@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">Comptes connectés</string>
+    <string name="account_management_available">Synchroniser les coffres disponibles</string>
+    <string name="account_management_all">Tout synchroniser</string>
+    <string name="account_management_review">Vérifier la demande de connexion</string>
+    <string name="account_management_reauth">Reconnexion requise</string>
+    <string name="account_management_expanded">Développé</string>
+    <string name="account_management_collapsed">Réduit</string>
+    <string name="account_management_no_accounts">Aucun compte connecté</string>
+    <string name="account_management_add_hint">Appuyez sur le bouton plus pour vous connecter, puis choisissez un coffre ou une sauvegarde complète.</string>
+    <string name="account_management_sign_in">Se connecter</string>
+    <string name="account_management_kdbx">Ajouter un coffre KDBX</string>
+    <string name="account_management_compatible">Compatible avec KeePass</string>
+    <string name="account_management_mdbx">Ajouter un coffre MDBX</string>
+    <string name="account_management_native">Utilise le format natif de Monica</string>
+    <string name="account_management_setup_backup">Configurer une sauvegarde complète</string>
+    <string name="account_management_backup_summary">Sauvegarder les données de Monica sur ce compte</string>
+    <string name="account_management_manual">Vous pouvez lancer une sauvegarde dans les paramètres. « Tout synchroniser » ne met à jour que les coffres.</string>
+    <string name="account_management_reauth_existing">Reconnectez-vous pour synchroniser, déverrouiller ou sauvegarder les éléments suivants.</string>
+    <string name="account_management_reauth_empty">Reconnectez-vous pour choisir les coffres ou configurer une sauvegarde complète.</string>
+    <string name="account_management_personal_hint">Votre coffre personnel s’affichera après la connexion.</string>
+    <string name="account_management_create_hint">Ajoutez un coffre KDBX ou MDBX ou configurez une sauvegarde complète.</string>
+    <string name="account_management_no_available">Aucun coffre disponible pour la synchronisation</string>
+    <string name="account_management_not_set">Aucun élément à synchroniser sélectionné</string>
+    <string name="account_management_last">Dernière fois %1$s</string>
+    <string name="account_management_sign_again">Se reconnecter</string>
+    <string name="account_management_add_target">Ajouter un coffre ou une sauvegarde</string>
+</resources>

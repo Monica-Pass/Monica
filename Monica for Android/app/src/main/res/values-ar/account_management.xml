@@ -1,0 +1,28 @@
+<resources>
+    <string name="account_management_connected">الحسابات المتصلة</string>
+    <string name="account_management_available">مزامنة الخزائن المتاحة</string>
+    <string name="account_management_all">مزامنة الكل</string>
+    <string name="account_management_review">مراجعة طلب تسجيل الدخول</string>
+    <string name="account_management_reauth">يلزم تسجيل الدخول مجددًا</string>
+    <string name="account_management_expanded">موسّع</string>
+    <string name="account_management_collapsed">مطوي</string>
+    <string name="account_management_no_accounts">لا توجد حسابات متصلة بعد</string>
+    <string name="account_management_add_hint">اضغط على زر الإضافة لتسجيل الدخول، ثم اختر خزينة أو نسخة احتياطية كاملة.</string>
+    <string name="account_management_sign_in">تسجيل الدخول</string>
+    <string name="account_management_kdbx">إضافة خزينة KDBX</string>
+    <string name="account_management_compatible">متوافقة مع KeePass</string>
+    <string name="account_management_mdbx">إضافة خزينة MDBX</string>
+    <string name="account_management_native">تستخدم تنسيق Monica الأصلي</string>
+    <string name="account_management_setup_backup">إعداد نسخ احتياطي كامل</string>
+    <string name="account_management_backup_summary">نسخ بيانات Monica احتياطيًا إلى هذا الحساب</string>
+    <string name="account_management_manual">يمكنك النسخ احتياطيًا يدويًا من الإعدادات. تقتصر مزامنة الكل على تحديث الخزائن.</string>
+    <string name="account_management_reauth_existing">سجّل الدخول مجددًا لمزامنة العناصر التالية أو فتحها أو نسخها احتياطيًا.</string>
+    <string name="account_management_reauth_empty">سجّل الدخول مجددًا لاختيار الخزائن أو إعداد نسخ احتياطي كامل.</string>
+    <string name="account_management_personal_hint">تظهر خزانتك الشخصية بعد تسجيل الدخول.</string>
+    <string name="account_management_create_hint">أضف خزينة KDBX أو MDBX أو أعدّ نسخًا احتياطيًا كاملًا.</string>
+    <string name="account_management_no_available">لا توجد خزائن متاحة للمزامنة</string>
+    <string name="account_management_not_set">لم يتم اختيار ما تريد مزامنته</string>
+    <string name="account_management_last">آخر مرة %1$s</string>
+    <string name="account_management_sign_again">تسجيل الدخول مجددًا</string>
+    <string name="account_management_add_target">إضافة خزينة أو نسخة احتياطية</string>
+</resources>

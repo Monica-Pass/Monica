@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_overview_collapse">Contraer resumen</string>
+    <string name="sync_overview_summary_empty">No hay cuentas conectadas</string>
+    <string name="sync_overview_summary_running">Sincronizando</string>
+    <string name="sync_overview_summary_attention">Requieren atención: %1$d</string>
+    <string name="sync_overview_summary_pending">Pendientes de sincronizar: %1$d</string>
+    <string name="sync_overview_summary_synced">Cuentas sincronizadas: %1$d</string>
+    <string name="sync_overview_summary_accounts">Cuentas: %1$d</string>
+    <string name="sync_overview_login_request_multi">Solicitud de inicio de sesión en %1$s × %2$d</string>
+    <string name="sync_overview_review_action">Revisar</string>
+    <string name="sync_overview_review_cd">Revisar solicitudes de inicio de sesión</string>
+    <string name="sync_overview_status_reauth">Se requiere iniciar sesión</string>
+    <string name="sync_overview_status_failed">Error de sincronización</string>
+    <string name="sync_overview_status_backup_failed">Error en la copia de seguridad</string>
+    <string name="sync_overview_status_running">Sincronizando</string>
+    <string name="sync_overview_status_backup_running">Creando copia de seguridad</string>
+    <string name="sync_overview_status_locked">Bloqueado</string>
+    <string name="sync_overview_status_pending">Sincronización pendiente</string>
+    <string name="sync_overview_status_backup_pending">Copia de seguridad pendiente</string>
+    <string name="sync_overview_status_synced">Sincronizado</string>
+    <string name="sync_overview_status_backed_up">Copia de seguridad creada</string>
+    <string name="sync_overview_status_unconfigured">Sin configurar</string>
+    <string name="sync_overview_action_sync">Sincronizar</string>
+    <string name="sync_overview_action_syncing">Sincronizando</string>
+    <string name="sync_overview_action_manage">Gestionar cuentas</string>
+    <string name="sync_overview_action_add">Añadir cuenta</string>
+    <string name="sync_dock_title">Cuentas y sincronización</string>
+    <string name="sync_dock_request">Solicitud de inicio de sesión en %1$s</string>
+    <string name="sync_dock_show">Ampliar resumen de sincronización</string>
+    <string name="sync_dock_count">Solicitudes de inicio de sesión: %1$d</string>
+    <string name="sync_dock_search">Aprobación de inicios de sesión, sincronización en la nube y copias de seguridad</string>
+    <string name="preview_vaults">Bóvedas: %1$d</string>
+    <string name="preview_full">Copia de seguridad completa</string>
+    <string name="preview_no_vault">Aún no se han añadido bóvedas</string>
+    <string name="preview_remove_title">¿Quitar cuenta?</string>
+    <string name="preview_remove_detail">Se quitará %1$s de este dispositivo. Tus archivos se conservarán en la nube.</string>
+    <string name="preview_confirm_remove">Confirmar</string>
+    <string name="preview_remove">Quitar cuenta</string>
+</resources>

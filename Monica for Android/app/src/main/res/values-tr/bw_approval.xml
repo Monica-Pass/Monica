@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Diğer cihazlardan gelen Bitwarden oturum açma istekleri burada görünür. Pencereyi kapatmak istekleri reddetmez.</string>
+    <string name="bw_approval_all_expired">Görüntülenen tüm isteklerin süresi doldu. Yeni istekleri görmek için yenileyin.</string>
+    <string name="bw_approval_cannot_review">Bu isteğin süresi doldu. Artık onaylanamaz veya reddedilemez. Yeni istekleri görmek için yenileyin.</string>
+    <string name="bw_approval_device">İstekte bulunan cihaz</string>
+    <string name="bw_approval_host">Hesap ve sunucu</string>
+    <string name="bw_approval_approve">Girişi onayla</string>
+    <string name="bw_approval_close_hint">Pencereyi kapatmak bekleyen istekleri reddetmez</string>
+    <string name="bw_approval_no_active">Etkin istek yok</string>
+    <string name="bw_approval_expired_phrase">İsteğin süresi doldu, kontrol edilemiyor</string>
+    <string name="bw_approval_full_phrase">Parmak izi ifadesinin tamamını kontrol edin</string>
+    <string name="bw_approval_expired_request">İstek zaman aşımına uğradı</string>
+    <string name="bw_approval_matched">İfadelerin eşleştiği doğrulandı</string>
+    <string name="bw_approval_match_hint">İstekte bulunan cihazla kelime kelime karşılaştırın</string>
+    <string name="bw_approval_confirm_hint">Onaylamak için işaretleyin. İşaretlemeden reddedebilirsiniz.</string>
+    <string name="bw_approval_return_list">Listeye dön</string>
+    <string name="bw_approval_done">Bitti</string>
+</resources>

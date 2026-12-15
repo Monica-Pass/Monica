@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_approval_bw_hint">Bitwarden login requests from other devices appear here. Closing this sheet won’t deny any requests.</string>
+    <string name="bw_approval_all_expired">All displayed requests have expired. Refresh to check for new requests.</string>
+    <string name="bw_approval_cannot_review">This request has expired and can no longer be approved or denied. Refresh to check for new requests.</string>
+    <string name="bw_approval_device">Requesting device</string>
+    <string name="bw_approval_host">Account and server</string>
+    <string name="bw_approval_approve">Approve login</string>
+    <string name="bw_approval_close_hint">Closing this sheet won’t deny pending requests</string>
+    <string name="bw_approval_no_active">No active requests</string>
+    <string name="bw_approval_expired_phrase">Request expired. Review unavailable</string>
+    <string name="bw_approval_full_phrase">Check the full fingerprint phrase</string>
+    <string name="bw_approval_expired_request">Request timed out</string>
+    <string name="bw_approval_matched">Phrase confirmed to match</string>
+    <string name="bw_approval_match_hint">Compare each word with the requesting device</string>
+    <string name="bw_approval_confirm_hint">Check to approve. You can deny without checking.</string>
+    <string name="bw_approval_return_list">Back to list</string>
+    <string name="bw_approval_done">Done</string>
+</resources>
