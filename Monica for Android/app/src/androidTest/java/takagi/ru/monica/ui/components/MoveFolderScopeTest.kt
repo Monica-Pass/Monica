@@ -44,8 +44,10 @@ class MoveFolderScopeTest {
 
     private fun chooseDatabase(name: String) {
         compose.onNodeWithTag("storage_picker_sources").performClick()
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(name) and hasClickAction())
-        compose.onNode(hasText(name) and hasClickAction()).performClick()
+        val list = hasScrollToIndexAction()
+        val row = hasText(name) and hasClickAction()
+        compose.onNode(list).performScrollToNode(row)
+        compose.onNode(row and hasAnyAncestor(list)).performClick()
     }
 
     private fun capture(name: String) {

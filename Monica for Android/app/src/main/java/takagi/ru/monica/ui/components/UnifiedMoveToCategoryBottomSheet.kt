@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -570,14 +572,16 @@ fun UnifiedMoveToCategoryBottomSheet(
     var browsingSources by remember { mutableStateOf(false) }
     var sourceQuery by remember { mutableStateOf("") }
     var folderQuery by remember { mutableStateOf("") }
-    val listState = rememberLazyListState()
+    val sourceListState = rememberLazyListState()
+    val folderListState = rememberLazyListState()
+    val activeQuery = if (browsingSources) sourceQuery else folderQuery
     val matchingSources = sources.filter { labelForSource(it).contains(sourceQuery.trim(), ignoreCase = true) }
     val matchingTargets = remember(activeTargets, folderQuery) {
         activeTargets.filter { it.title.contains(folderQuery.trim(), ignoreCase = true) ||
             it.supportingText.orEmpty().contains(folderQuery.trim(), ignoreCase = true) }
     }
-    LaunchedEffect(browsingSources, sourceQuery, folderQuery, activeSourceKey.value) {
-        listState.scrollToItem(0)
+    LaunchedEffect(browsingSources, activeQuery, activeSourceKey.value) {
+        (if (browsingSources) sourceListState else folderListState).scrollToItem(0)
     }
     val callerDensity = LocalDensity.current
     val callerDirection = LocalLayoutDirection.current
@@ -586,8 +590,15 @@ fun UnifiedMoveToCategoryBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         val keyboard = LocalSoftwareKeyboardController.current
+        val focusManager = LocalFocusManager.current
+        fun browseSources(showSources: Boolean) {
+            if (browsingSources == showSources) return
+            focusManager.clearFocus()
+            keyboard?.hide()
+            browsingSources = showSources
+        }
         CompositionLocalProvider(LocalDensity provides callerDensity, LocalLayoutDirection provides callerDirection) {
-            StoragePickerBrowserBackHandler(enabled = browsingSources) { keyboard?.hide(); browsingSources = false }
+            StoragePickerBrowserBackHandler(enabled = browsingSources) { browseSources(false) }
             Column(
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(0.90f)
                     .navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
@@ -627,73 +638,86 @@ fun UnifiedMoveToCategoryBottomSheet(
                         )
                     }
                 }
-                if (sources.isNotEmpty()) StoragePickerBrowserBar(
-                    sourceLabel = labelForSource(activeSource), sourceIcon = activeSource.icon,
-                    browsingSources = browsingSources, onBrowseSources = { browsingSources = it },
-                    query = if (browsingSources) sourceQuery else folderQuery,
-                    onQueryChange = { if (browsingSources) sourceQuery = it else folderQuery = it }
-                )
-                LazyColumn(
-                    state = listState,
+                StoragePickerBrowserContent(
+                    browsingSources = browsingSources,
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    if (browsingSources) {
-                        item(key = "databases_title") {
-                            StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_databases))
-                        }
-                        if (matchingSources.isEmpty()) item(key = "no_sources") {
-                            Text(stringResource(R.string.no_results), modifier = Modifier.padding(16.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        itemsIndexed(matchingSources, key = { _, source -> "source:${source.key}" }) { index, source ->
-                            StoragePickerRow(
-                                selected = source.key == activeSourceKey.value,
-                                onClick = {
-                                    hasManualSourceSelection.value = true
-                                    activeSourceKey.value = source.key
-                                    selectedTarget.value = null
-                                    selectedTargetLabel.value = null
-                                    stageRootTargetForSource(source)
-                                    browsingSources = false
-                                    folderQuery = ""
-                                    keyboard?.hide()
-                                },
-                                label = labelForSource(source), icon = source.icon,
-                                supportingText = supportingLabelForSource(source),
-                                position = index, lastIndex = matchingSources.lastIndex
+                    header = { revealProgress ->
+                        if (sources.isNotEmpty()) {
+                            StoragePickerBrowserBar(
+                                sourceLabel = labelForSource(activeSource),
+                                sourceIcon = activeSource.icon,
+                                browsingSources = browsingSources,
+                                revealProgress = revealProgress,
+                                onBrowseSources = ::browseSources,
+                                query = activeQuery,
+                                onQueryChange = { if (browsingSources) sourceQuery = it else folderQuery = it },
                             )
                         }
-                    } else {
-                        item(key = "folders_title") {
-                            StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))
-                        }
-                        if (matchingTargets.isEmpty()) {
-                            item(key = "empty") {
-                                Text(if (folderQuery.isNotBlank()) stringResource(R.string.no_results) else categoryNoneLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp))
+                    },
+                ) { showSources ->
+                    LazyColumn(
+                        state = if (showSources) sourceListState else folderListState,
+                        modifier = Modifier.fillMaxSize().testTag("storage_picker_list"),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (showSources) {
+                            item(key = "databases_title") {
+                                StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_databases))
+                            }
+                            if (matchingSources.isEmpty()) item(key = "no_sources") {
+                                Text(stringResource(R.string.no_results), modifier = Modifier.padding(16.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            itemsIndexed(matchingSources, key = { _, source -> "source:${source.key}" }) { index, source ->
+                                StoragePickerRow(
+                                    selected = source.key == activeSourceKey.value,
+                                    onClick = {
+                                        if (!browsingSources) return@StoragePickerRow
+                                        hasManualSourceSelection.value = true
+                                        activeSourceKey.value = source.key
+                                        selectedTarget.value = null
+                                        selectedTargetLabel.value = null
+                                        stageRootTargetForSource(source)
+                                        folderQuery = ""
+                                        browseSources(false)
+                                    },
+                                    label = labelForSource(source), icon = source.icon,
+                                    supportingText = supportingLabelForSource(source),
+                                    position = index, lastIndex = matchingSources.lastIndex
+                                )
                             }
                         } else {
-                            itemsIndexed(matchingTargets) { index, target ->
-                                StoragePickerRow(
-                                    label = target.title, icon = target.icon, depth = target.depth,
-                                    supportingText = target.supportingText ?: supportingLabelForSource(activeSource),
-                                    selected = selectedTarget.value == target.target,
-                                    position = index, lastIndex = matchingTargets.lastIndex,
-                                    onClick = {
-                                        if (activeSource is MovePickerSource.KeePassDatabase) {
-                                            selectKeePassTarget(
-                                                database = activeSource.database,
-                                                target = target.target,
-                                                label = target.label
-                                            )
-                                        } else {
-                                            stageTarget(target.target, target.label)
+                            item(key = "folders_title") {
+                                StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))
+                            }
+                            if (matchingTargets.isEmpty()) {
+                                item(key = "empty") {
+                                    Text(if (folderQuery.isNotBlank()) stringResource(R.string.no_results) else categoryNoneLabel,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp))
+                                }
+                            } else {
+                                itemsIndexed(matchingTargets) { index, target ->
+                                    StoragePickerRow(
+                                        label = target.title, icon = target.icon, depth = target.depth,
+                                        supportingText = target.supportingText ?: supportingLabelForSource(activeSource),
+                                        selected = selectedTarget.value == target.target,
+                                        position = index, lastIndex = matchingTargets.lastIndex,
+                                        onClick = {
+                                            if (browsingSources) return@StoragePickerRow
+                                            if (activeSource is MovePickerSource.KeePassDatabase) {
+                                                selectKeePassTarget(
+                                                    database = activeSource.database,
+                                                    target = target.target,
+                                                    label = target.label
+                                                )
+                                            } else {
+                                                stageTarget(target.target, target.label)
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }

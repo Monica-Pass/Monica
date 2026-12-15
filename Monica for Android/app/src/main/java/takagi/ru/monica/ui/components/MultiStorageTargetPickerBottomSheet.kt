@@ -693,7 +693,7 @@ private val StorageBrowserRevealSpec = spring<Float>(
 )
 
 @Composable
-private fun StoragePickerBrowserContent(
+internal fun StoragePickerBrowserContent(
     browsingSources: Boolean,
     modifier: Modifier,
     header: @Composable (revealProgress: () -> Float) -> Unit,

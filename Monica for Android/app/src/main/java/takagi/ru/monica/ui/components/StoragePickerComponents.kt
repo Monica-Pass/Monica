@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,30 +61,16 @@ internal fun StoragePickerBrowserBar(
     onBrowseSources: (Boolean) -> Unit,
     query: String,
     onQueryChange: (String) -> Unit,
-    revealProgress: (() -> Float)? = null,
+    revealProgress: () -> Float,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    if (browsingSources && revealProgress == null) {
-        TextButton(
-            onClick = { keyboard?.hide(); onBrowseSources(false) },
-            modifier = Modifier.testTag("storage_picker_folders").heightIn(min = 48.dp),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.category_selection_menu_folders))
-        }
-    } else {
-        StoragePickerDatabaseButton(
-            sourceLabel = sourceLabel,
-            sourceIcon = sourceIcon,
-            browsingSources = browsingSources,
-            revealProgress = revealProgress,
-            onClick = {
-                keyboard?.hide()
-                onBrowseSources(!browsingSources)
-            },
-        )
-    }
+    StoragePickerDatabaseButton(
+        sourceLabel = sourceLabel,
+        sourceIcon = sourceIcon,
+        browsingSources = browsingSources,
+        revealProgress = revealProgress,
+        onClick = { onBrowseSources(!browsingSources) },
+    )
     TextField(
         value = query, onValueChange = onQueryChange,
         modifier = Modifier.fillMaxWidth().testTag("storage_picker_search"),
@@ -113,24 +98,19 @@ private fun StoragePickerDatabaseButton(
     sourceLabel: String,
     sourceIcon: ImageVector,
     browsingSources: Boolean,
-    revealProgress: (() -> Float)?,
+    revealProgress: () -> Float,
     onClick: () -> Unit,
 ) {
-    val buttonAction = if (revealProgress == null) {
-        Modifier.clickable(onClick = onClick)
-    } else {
-        Modifier.clickable(
-            role = Role.Button,
-            onClickLabel = stringResource(if (browsingSources) {
-                R.string.category_selection_menu_folders
-            } else R.string.category_selection_menu_databases),
-            onClick = onClick,
-        )
-    }
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.secondaryContainer)
-            .then(buttonAction)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(if (browsingSources) {
+                    R.string.category_selection_menu_folders
+                } else R.string.category_selection_menu_databases),
+                onClick = onClick,
+            )
             .testTag(if (browsingSources) "storage_picker_folders" else "storage_picker_sources")
             .heightIn(min = 60.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -146,8 +126,7 @@ private fun StoragePickerDatabaseButton(
         }
         Icon(
             Icons.Default.ExpandMore, null,
-            modifier = if (revealProgress == null) Modifier
-                else Modifier.graphicsLayer { rotationZ = revealProgress() * 180f },
+            modifier = Modifier.graphicsLayer { rotationZ = revealProgress() * 180f },
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     }

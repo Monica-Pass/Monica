@@ -109,16 +109,45 @@ class StoragePickerPresentationTest {
 
     @Test fun browserExpandsAndCollapsesWhileSheetTitleStaysStill() {
         show()
+        checkBrowserMotion(compose.onNodeWithText(context.getString(R.string.vault_select_storage)), "browser")
+        compose.runOnIdle { assertEquals(listOf(StorageTarget.MonicaLocal(1)), selected.value) }
+    }
+
+    @Test fun moveAndCopyUseTheSameDatabaseRevealWithoutShiftingConfirmation() {
+        compose.setContent {
+            CompositionLocalProvider(LocalReduceAnimations provides true, LocalExpansionAnimationsEnabled provides true) {
+                MonicaTheme {
+                    UnifiedMoveToCategoryBottomSheet(
+                        visible = true, onDismiss = {}, allowCopy = true,
+                        categories = listOf(Category(4, "Destination")),
+                        keepassDatabases = keepass, mdbxDatabases = mdbx, bitwardenVaults = vaults,
+                        getBitwardenFolders = { flowOf(emptyList()) }, getKeePassGroups = { flowOf(emptyList()) },
+                        onTargetSelected = { _, _ -> fail("Browsing must not confirm a transfer") },
+                    )
+                }
+            }
+        }
+        compose.waitUntil { compose.onAllNodesWithTag("transfer_confirm")
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        val confirm = compose.onNodeWithTag("transfer_confirm")
+        checkBrowserMotion(confirm, "move")
+        confirm.assertIsNotEnabled()
+        row("Destination").performClick()
+        compose.onNodeWithTag("transfer_action_copy").performClick()
+        checkBrowserMotion(confirm, "copy")
+        confirm.assertIsEnabled()
+    }
+
+    private fun checkBrowserMotion(anchor: SemanticsNodeInteraction, prefix: String) {
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         val viewport = compose.onNodeWithTag("storage_picker_database_viewport")
         val folders = compose.onNodeWithTag("storage_picker_folder_viewport")
-        val title = compose.onNodeWithText(context.getString(R.string.vault_select_storage))
         val collapsedButton = compose.onNodeWithTag("storage_picker_sources")
         val expandedButton = compose.onNodeWithTag("storage_picker_folders")
         val search = compose.onNodeWithTag("storage_picker_search")
         val restingViewport = folders.fetchSemanticsNode().positionInRoot
-        val restingY = title.fetchSemanticsNode().positionInRoot.y
+        val restingY = anchor.fetchSemanticsNode().positionInRoot.y
         val buttonBounds = collapsedButton.fetchSemanticsNode().boundsInRoot
         val searchBounds = search.fetchSemanticsNode().boundsInRoot
 
@@ -127,13 +156,13 @@ class StoragePickerPresentationTest {
             assertEquals(restingViewport.x, position.x, 1f)
             assertEquals(restingViewport.y, position.y, 1f)
             assertEquals(restingViewport.y + height, folders.fetchSemanticsNode().positionInRoot.y, 1f)
-            assertEquals(restingY, title.fetchSemanticsNode().positionInRoot.y, 1f)
+            assertEquals(restingY, anchor.fetchSemanticsNode().positionInRoot.y, 1f)
             assertEquals(searchBounds, search.fetchSemanticsNode().boundsInRoot)
             compose.onAllNodes(hasScrollToIndexAction()).assertCountEquals(1)
         }
 
         viewport.assertDoesNotExist()
-        capture("browser-resting")
+        capture("$prefix-resting")
         compose.mainClock.autoAdvance = false
         try {
             collapsedButton.performClick()
@@ -142,7 +171,7 @@ class StoragePickerPresentationTest {
             assertExpansionFrame(enteringHeight)
             assertEquals(buttonBounds, expandedButton.fetchSemanticsNode().boundsInRoot)
             collapsedButton.assertDoesNotExist()
-            capture("browser-database-entering")
+            capture("$prefix-database-entering")
             compose.mainClock.advanceTimeBy(48)
             val laterHeight = viewport.fetchSemanticsNode().size.height
             assertExpansionFrame(laterHeight)
@@ -151,7 +180,7 @@ class StoragePickerPresentationTest {
             assertTrue("Expected successive expansion frames: $enteringHeight, $laterHeight, $fullHeight",
                 enteringHeight in 1 until laterHeight && laterHeight < fullHeight)
             folders.assertDoesNotExist()
-            capture("browser-database-open")
+            capture("$prefix-database-open")
 
             expandedButton.performClick()
             compose.mainClock.advanceTimeBy(48)
@@ -160,7 +189,7 @@ class StoragePickerPresentationTest {
             assertExpansionFrame(returningHeight)
             assertEquals(buttonBounds, collapsedButton.fetchSemanticsNode().boundsInRoot)
             expandedButton.assertDoesNotExist()
-            capture("browser-folder-returning")
+            capture("$prefix-folder-returning")
             compose.mainClock.advanceTimeBy(48)
             val smallerHeight = viewport.fetchSemanticsNode().size.height
             assertTrue("Database viewport should keep shrinking", smallerHeight < returningHeight)
@@ -177,7 +206,6 @@ class StoragePickerPresentationTest {
             compose.mainClock.advanceTimeBy(1_000)
             viewport.assertDoesNotExist()
             assertEquals(restingViewport, folders.fetchSemanticsNode().positionInRoot)
-            compose.runOnIdle { assertEquals(listOf(StorageTarget.MonicaLocal(1)), selected.value) }
         } finally {
             compose.mainClock.autoAdvance = true
         }
