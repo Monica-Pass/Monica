@@ -32,7 +32,7 @@ private fun LoginRequest.item() = LoginRequestItem(id, device, ip, createdAt, ex
 internal fun LoginRequestsScreen(
     repository: BitwardenRepository, vaultId: Long, email: String, server: String,
     isCurrent: () -> Boolean, onBack: () -> Unit, onEmpty: () -> Unit = {},
-    onPending: (String, Int) -> Unit = { _, _ -> },
+    onPending: (LoginRequest, Int) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -70,7 +70,7 @@ internal fun LoginRequestsScreen(
             if (active() && epoch == expected) {
                 if (requests != result) confirmation = null
                 requests = result
-                if (result.isEmpty()) onEmpty() else onPending(result.first().device, result.size)
+                if (result.isEmpty()) onEmpty() else onPending(result.first(), result.size)
                 error = null
             }
         } catch (e: CancellationException) { throw e }
@@ -103,7 +103,7 @@ internal fun LoginRequestsScreen(
                 if (active()) {
                     requests = requests - request
                     step = BitwardenStep.Outcome(approved, request.device, request.ip, System.currentTimeMillis())
-                    if (requests.isEmpty()) onEmpty() else onPending(requests.first().device, requests.size)
+                    if (requests.isEmpty()) onEmpty() else onPending(requests.first(), requests.size)
                     android.widget.Toast.makeText(context, if (approved) R.string.bw_login_approved
                         else R.string.bw_login_denied, android.widget.Toast.LENGTH_SHORT).show()
                 }

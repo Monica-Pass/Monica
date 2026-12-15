@@ -649,7 +649,8 @@ class SteamBoundaryGuardTest {
             .substringAfter("private fun selectRuntimeAccount(id: Long)")
             .substringBefore("private suspend fun saveMaFilePayload")
         assertTrue(selectRuntimeAccountContent.contains("confirmations = emptyList()"))
-        assertTrue(selectRuntimeAccountContent.contains("pendingLogins = emptyList()"))
+        assertFalse(selectRuntimeAccountContent.substringBefore("private fun applyListingsPage")
+            .contains("pendingLogins = emptyList()"))
         assertTrue(selectRuntimeAccountContent.contains("authorizedDevices = emptyList()"))
         assertTrue(selectRuntimeAccountContent.contains("selectedConfirmationIds = emptySet()"))
 
@@ -712,11 +713,14 @@ class SteamBoundaryGuardTest {
         assertTrue(screenSource.contains("pendingScannedQr"))
         assertTrue(screenSource.contains("R.string.steam_qr_login_title"))
         assertTrue(screenSource.contains("R.string.scan_qr_code"))
-        assertTrue(screenSource.contains("autoPromptedLoginClientIds"))
-        assertTrue(screenSource.contains("SteamLoginNotificationHelper.show(context, login)"))
+        val prompt = projectFile("app/src/main/java/takagi/ru/monica/steam/ui/SteamLoginNotificationHelper.kt")
+            .readSourceText()
+        assertTrue(prompt.contains("LoginRequestNotifications.Observe("))
+        assertTrue(prompt.contains("ui.loginsFor(account)"))
+        assertTrue(prompt.contains("model.respondPendingLogin(account.id, login, approve)"))
         assertTrue(screenSource.contains("selectedSection == SteamSection.CODE"))
-        assertTrue(screenSource.contains("R.string.steam_login_request_title"))
-        assertTrue(screenSource.contains("R.string.steam_time_label"))
+        assertTrue(screenSource.contains("SteamApprovalSheet("))
+        assertTrue(screenSource.contains("R.string.steam_approval_detected"))
         assertTrue(screenSource.contains("formatSteamLoginTime(login.detectedAtMillis)"))
         assertTrue(screenSource.contains("R.string.select_all"))
 
@@ -1020,7 +1024,7 @@ class SteamBoundaryGuardTest {
         assertTrue(viewModelSource.contains("private fun SteamAccount.confirmationUnavailableMessage(): String?"))
         assertTrue(viewModelSource.contains("sharedSecret.isBlank() -> appContext.getString(R.string.steam_no_login_missing_shared_secret)"))
         assertTrue(viewModelSource.contains("identitySecret.isNullOrBlank() -> appContext.getString(R.string.steam_no_confirmation_missing_identity_secret)"))
-        assertTrue(viewModelSource.contains("account.loginApprovalUnavailableMessage()?.let"))
+        assertTrue(viewModelSource.contains("val failureReason = account.loginApprovalUnavailableMessage()"))
         assertTrue(viewModelSource.contains("account.confirmationUnavailableMessage()?.let"))
 
         listOf(

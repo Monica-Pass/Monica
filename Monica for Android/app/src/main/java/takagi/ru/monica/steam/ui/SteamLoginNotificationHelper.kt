@@ -23,13 +23,21 @@ internal fun SteamLoginPrompt(owner: NavBackStackEntry, autoOpen: Boolean) {
     val state by lifecycle.currentStateAsState()
     val pending by remember(model) {
         model.uiState.map { ui ->
-            val account = ui.accounts.firstOrNull { it.id == ui.selectedAccountId } ?: ui.accounts.firstOrNull()
-            Triple(ui.storageSource, account?.takeIf { it.canApproveLogins }, ui.pendingLogins)
+            val accounts = ui.accounts.filter { it.canApproveLogins }
+            Triple(ui.storageSource, accounts.map { it.id to it.steamId }, accounts.flatMap { account ->
+                ui.loginsFor(account)?.requests.orEmpty().map { account to it }
+            })
         }.distinctUntilChanged()
     }.collectAsState(initial = null)
-    val (source, account, logins) = pending ?: return
-    if (account == null) return
-    logins.forEach { login ->
+    val (source, owners, logins) = pending ?: return
+    LaunchedEffect(model, source, owners, state) {
+        if (owners.isEmpty() || !state.isAtLeast(Lifecycle.State.STARTED)) return@LaunchedEffect
+        while (true) {
+            model.refreshLoginAccounts()
+            kotlinx.coroutines.delay(15_000L)
+        }
+    }
+    logins.forEach { (account, login) ->
         key(source, account.id, login.clientId, login.version) {
             val request = remember(login.deviceName, account.displayName, account.accountName) {
                 LoginRequestNotifications.Pending(LoginService.Steam, login.deviceName, account.displayName.ifBlank { account.accountName })
@@ -42,18 +50,18 @@ internal fun SteamLoginPrompt(owner: NavBackStackEntry, autoOpen: Boolean) {
                     fun isCurrent(): Boolean {
                         val current = model.uiState.value
                         return lifecycle.currentState == Lifecycle.State.RESUMED &&
-                            current.storageSource == source && current.selectedAccountId == account.id &&
-                            !current.loading && login in current.pendingLogins
+                            current.storageSource == source && SessionManager.isUnlocked.value &&
+                            !current.loading && login in current.loginsFor(account)?.requests.orEmpty()
                     }
                     SteamApprovalSheet(
                         account = account,
                         login = login,
                         busy = busy,
-                        onRefresh = { if (isCurrent()) model.refreshPendingLogins() },
+                        onRefresh = { if (isCurrent()) model.refreshPendingLogins(accountId = account.id) },
                         dismiss = dismiss,
                     ) { approve ->
                         dismiss()
-                        if (isCurrent()) model.respondPendingLogin(login, approve)
+                        if (isCurrent()) model.respondPendingLogin(account.id, login, approve)
                     }
                 }
             }

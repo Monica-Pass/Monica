@@ -7,6 +7,11 @@ import android.view.Window
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.window.SecureFlagPolicy
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 
@@ -69,6 +74,18 @@ internal tailrec fun Context.screenshotActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> if (baseContext !== this) baseContext.screenshotActivity() else null
     else -> null
+}
+
+@Composable
+internal fun rememberDialogScreenshotPolicy(): SecureFlagPolicy {
+    val context = LocalContext.current
+    val protection = remember(context.applicationContext) {
+        SettingsManager(context.applicationContext).settingsFlow
+            .map { it.screenshotProtectionEnabled }.distinctUntilChanged()
+    }
+    val enabled = protection.collectAsState(initial = true).value
+    val forced = context.screenshotActivity()?.window?.let(ScreenshotProtectionUtil::hasForcedProtection) ?: true
+    return if (enabled || forced) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
 }
 
 /**

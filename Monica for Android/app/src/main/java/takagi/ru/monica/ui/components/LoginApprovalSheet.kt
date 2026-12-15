@@ -84,7 +84,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import kotlinx.coroutines.launch
@@ -337,7 +336,7 @@ private fun LoginApprovalDialog(
     Dialog(
         onDismissRequest = ::requestAnimatedClose,
         properties = DialogProperties(
-            securePolicy = SecureFlagPolicy.SecureOn,
+            securePolicy = takagi.ru.monica.utils.rememberDialogScreenshotPolicy(),
             dismissOnBackPress = false,
             dismissOnClickOutside = false,
             usePlatformDefaultWidth = false,

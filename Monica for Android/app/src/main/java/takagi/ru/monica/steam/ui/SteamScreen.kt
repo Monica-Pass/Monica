@@ -615,7 +615,7 @@ fun SteamScreen(
 
     LaunchedEffect(detailAccount?.id, detailAccount?.canApproveLogins) {
         if (detailAccount?.canApproveLogins == true) {
-            viewModel.refreshPendingLogins(silent = true)
+            viewModel.refreshPendingLogins(silent = true, accountId = detailAccount.id)
         }
     }
 
@@ -1323,26 +1323,29 @@ fun SteamScreen(
         SteamAccountDetailContent(
             account = account,
             appSettings = appSettings,
-            pendingLogins = if (account.id == selectedAccount?.id) uiState.pendingLogins else emptyList(),
+            pendingLogins = uiState.loginsFor(account)?.requests.orEmpty(),
+            loginReadFailed = uiState.loginsFor(account)?.failed == true,
             loginBusy = uiState.loading,
             authorizedDevices = uiState.authorizedDevices,
             pendingScannedQr = scannedQrPayload,
             onScannedQrHandled = { scannedQrPayload = null },
             onEditRemark = { editRemarkAccount = account },
             onCompleteSteamIdLogin = { steamIdCompletionAccountId = account.id },
-            onRefreshLogins = { viewModel.refreshPendingLogins() },
+            onRefreshLogins = { viewModel.refreshPendingLogins(accountId = account.id) },
             onRefreshAuthorizedDevices = { viewModel.refreshAuthorizedDevices(account.id) },
             onRevokeAuthorizedDevice = { device, userName, password ->
                 viewModel.revokeAuthorizedDevice(account.id, device, userName, password)
             },
             onRespondPending = { login, approve ->
                 val current = viewModel.uiState.value
-                if (current.storageSource == uiState.storageSource && current.selectedAccountId == account.id &&
-                    !current.loading && login in current.pendingLogins) {
-                    viewModel.respondPendingLogin(login, approve)
+                if (current.storageSource == uiState.storageSource &&
+                    !current.loading && login in current.loginsFor(account)?.requests.orEmpty()) {
+                    viewModel.respondPendingLogin(account.id, login, approve)
                 }
             },
-            onRespondQr = viewModel::respondQr
+            onRespondQr = { raw, approve ->
+                if (viewModel.uiState.value.storageSource == uiState.storageSource) viewModel.respondQr(account, raw, approve)
+            }
         )
     }
 
@@ -2257,6 +2260,7 @@ private fun SteamAccountDetailContent(
     account: SteamAccount,
     appSettings: AppSettings,
     pendingLogins: List<SteamPendingLogin>,
+    loginReadFailed: Boolean,
     loginBusy: Boolean,
     authorizedDevices: List<SteamAuthorizedDevice>,
     pendingScannedQr: String?,
@@ -2369,6 +2373,7 @@ private fun SteamAccountDetailContent(
                 SteamLoginApprovalSection(
                     account = account,
                     pendingLogins = pendingLogins,
+                    loginReadFailed = loginReadFailed,
                     loginBusy = loginBusy,
                     onRefresh = onRefreshLogins,
                     onRespondPending = onRespondPending,
@@ -3934,6 +3939,7 @@ private fun SteamScannedQrActionDialog(
 private fun SteamLoginApprovalSection(
     account: SteamAccount,
     pendingLogins: List<SteamPendingLogin>,
+    loginReadFailed: Boolean,
     loginBusy: Boolean,
     onRefresh: () -> Unit,
     onRespondPending: (SteamPendingLogin, Boolean) -> Unit,
@@ -4040,6 +4046,8 @@ private fun SteamLoginApprovalSection(
                 EmptyState(
                     steamLoginApprovalUnavailableText(account)
                 )
+            } else if (loginReadFailed) {
+                EmptyState(stringResource(R.string.steam_cannot_refresh_logins))
             } else if (pendingLogins.isEmpty()) {
                 EmptyState(stringResource(R.string.steam_no_pending_logins))
             } else {

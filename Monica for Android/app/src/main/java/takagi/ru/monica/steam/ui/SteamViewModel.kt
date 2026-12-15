@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -145,6 +148,17 @@ private data class SteamSellOutcome(
         get() = listedByStackKey.values.sum()
 }
 
+data class SteamAccountLogins(
+    val accountId: Long,
+    val steamId: String,
+    val requests: List<SteamPendingLogin>,
+    val failed: Boolean = false
+)
+
+internal fun SteamUiState.loginsFor(account: SteamAccount) = pendingLogins.firstOrNull {
+    it.accountId == account.id && it.steamId == account.steamId && account.canApproveLogins
+}
+
 data class SteamUiState(
     val storageSource: SteamStorageSource = SteamStorageSource.Local,
     val folderId: String? = null,
@@ -154,7 +168,7 @@ data class SteamUiState(
     val secondsRemaining: Int = 30,
     val periodProgress: Float = 1f,
     val confirmations: List<SteamConfirmation> = emptyList(),
-    val pendingLogins: List<SteamPendingLogin> = emptyList(),
+    val pendingLogins: List<SteamAccountLogins> = emptyList(),
     val authorizedDevices: List<SteamAuthorizedDevice> = emptyList(),
     val selectedConfirmationIds: Set<String> = emptySet(),
     val inventoryMarket: SteamInventoryMarketUiState = SteamInventoryMarketUiState(),
@@ -233,12 +247,23 @@ class SteamViewModel(
     }
     override fun onCleared() { nativeRevocation.close(); super.onCleared() }
 
+    private val loginReads = mutableMapOf<Long, Job>()
+    private val responding = mutableSetOf<Pair<Long, Long>>()
+    private val refreshAfterRead = mutableSetOf<Long>()
+    private val loginSlots = Semaphore(2)
     private var loginEpoch = 0L
+
+    private fun invalidateLoginReads() {
+        loginEpoch++
+        refreshAfterRead.clear()
+        loginReads.values.toList().forEach { it.cancel() }
+        loginReads.clear()
+    }
 
     init {
         viewModelScope.launch {
             SessionManager.lockGeneration.collect {
-                loginEpoch++
+                invalidateLoginReads()
                 _uiState.value = _uiState.value.copy(pendingLogins = emptyList())
             }
         }
@@ -261,15 +286,6 @@ class SteamViewModel(
                 delay(CODE_TICK_INTERVAL_MS)
             }
         }
-        viewModelScope.launch {
-            while (isActive) {
-                delay(15_000L)
-                val account = selectedAccount()
-                if (account?.canApproveLogins == true) {
-                    refreshPendingLogins(silent = true)
-                }
-            }
-        }
         val initialSource = readSteamStorageSource(appContext)
         if (initialSource !is SteamStorageSource.Local) {
             selectStorageSource(initialSource, persist = false)
@@ -290,6 +306,7 @@ class SteamViewModel(
     ) {
         if (transferInProgress) return
         if (!forceRefresh && source == _uiState.value.storageSource) return
+        invalidateLoginReads()
         sourceLoadJob?.cancel()
         if (persist) saveSteamStorageSource(appContext, source)
         _uiState.value = _uiState.value.copy(folderId = readSteamFolderId(appContext, source))
@@ -432,6 +449,13 @@ class SteamViewModel(
         }
         viewModelScope.launch(Dispatchers.IO) {
             repository.select(selectedId)
+        }
+    }
+
+    internal fun refreshLoginAccounts() {
+        if (!SessionManager.isUnlocked.value) return
+        _uiState.value.accounts.filter { it.canApproveLogins }.forEach {
+            refreshPendingLogins(silent = true, accountId = it.id)
         }
     }
 
@@ -1633,40 +1657,59 @@ class SteamViewModel(
         updateInventoryMarket { it.copy(lastActionResult = null) }
     }
 
-    fun refreshPendingLogins(silent: Boolean = false) {
-        val account = selectedAccount() ?: return
+    fun refreshPendingLogins(silent: Boolean = false, accountId: Long? = _uiState.value.selectedAccountId) {
+        val account = _uiState.value.accounts.firstOrNull { it.id == accountId && it.canApproveLogins } ?: return
         if (!SessionManager.isUnlocked.value) return
+        if ((loginEpoch to account.id) in responding) return
+        if (loginReads[account.id]?.isActive == true) {
+            if (!silent) refreshAfterRead.add(account.id)
+            return
+        }
         val generation = SessionManager.lockGeneration.value
         val source = _uiState.value.storageSource
+        val epoch = loginEpoch
         fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
-            source == _uiState.value.storageSource && selectedAccount()?.id == account.id
-        val epoch = ++loginEpoch
-        viewModelScope.launch {
-            if (!silent) setLoading(true)
-            runCatching {
-                account.loginApprovalUnavailableMessage()?.let { reason ->
-                    throw IllegalStateException(reason)
+            epoch == loginEpoch && source == _uiState.value.storageSource && _uiState.value.accounts.any {
+                it.id == account.id && it.steamId == account.steamId && it.canApproveLogins
+            }
+        fun publish(requests: List<SteamPendingLogin>, failed: Boolean) {
+            val state = _uiState.value
+            val result = SteamAccountLogins(account.id, account.steamId, requests, failed)
+            _uiState.value = state.copy(pendingLogins = state.pendingLogins.filterNot { it.accountId == account.id } + result)
+        }
+        val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                val pending = loginSlots.withPermit {
+                    if (!current()) return@launch
+                    val freshAccount = ensureSteamSession(account)
+                        ?: throw IllegalStateException(account.loginApprovalUnavailableMessage())
+                    if (!current()) return@launch
+                    withContext(Dispatchers.IO) { loginApprovalService.pendingLogins(freshAccount) }
                 }
-                val freshAccount = ensureSteamSession(account)
-                    ?: throw IllegalStateException(account.loginApprovalUnavailableMessage())
-                withContext(Dispatchers.IO) { loginApprovalService.pendingLogins(freshAccount) }
-            }.onSuccess { pending ->
-                if (!current() || epoch != loginEpoch) return@onSuccess
-                val previousSeenTimes = _uiState.value.pendingLogins.associate {
-                    it.clientId to it.detectedAtMillis
+                if (!current()) return@launch
+                val previousSeenTimes = _uiState.value.loginsFor(account)?.requests.orEmpty().associate {
+                    (it.clientId to it.version) to it.detectedAtMillis
                 }
                 val now = System.currentTimeMillis()
-                val pendingWithSeenTimes = pending.map { login ->
-                    login.copy(detectedAtMillis = previousSeenTimes[login.clientId] ?: now)
+                publish(pending.map { login ->
+                    login.copy(detectedAtMillis = previousSeenTimes[login.clientId to login.version] ?: now)
+                }, failed = false)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (current()) {
+                    publish(emptyList(), failed = true)
+                    if (!silent) setMessage(R.string.steam_cannot_refresh_logins)
                 }
-                _uiState.value = _uiState.value.copy(pendingLogins = pendingWithSeenTimes)
-            }.onFailure { error ->
-                if (!silent) setMessage(
-                    error.message ?: appContext.getString(R.string.steam_cannot_refresh_logins)
-                )
+            } finally {
+                if (loginReads[account.id] === coroutineContext[Job]) {
+                    loginReads.remove(account.id)
+                    if (refreshAfterRead.remove(account.id) && current()) refreshPendingLogins(accountId = account.id)
+                }
             }
-            if (!silent) setLoading(false)
         }
+        loginReads[account.id] = job
+        job.start()
     }
 
     fun refreshAuthorizedDevices(accountId: Long, silent: Boolean = false) {
@@ -1735,16 +1778,19 @@ class SteamViewModel(
         }
     }
 
-    fun respondPendingLogin(login: SteamPendingLogin, approve: Boolean) {
-        val account = selectedAccount() ?: return
+    fun respondPendingLogin(accountId: Long, login: SteamPendingLogin, approve: Boolean) {
+        val account = _uiState.value.accounts.firstOrNull { it.id == accountId } ?: return
         if (!SessionManager.isUnlocked.value) return
+        val epoch = loginEpoch
         val generation = SessionManager.lockGeneration.value
         val source = _uiState.value.storageSource
-        fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
-            source == _uiState.value.storageSource && selectedAccount()?.id == account.id &&
-            login in _uiState.value.pendingLogins
-        if (!current()) return
-        loginEpoch++
+        fun current() = epoch == loginEpoch && SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+            source == _uiState.value.storageSource && _uiState.value.accounts.any {
+                it.id == account.id && it.steamId == account.steamId && it.canApproveLogins
+            } && login in _uiState.value.loginsFor(account)?.requests.orEmpty()
+        if (!current() || !responding.add(epoch to accountId)) return
+        refreshAfterRead.remove(accountId)
+        loginReads.remove(account.id)?.cancel()
         viewModelScope.launch {
             setLoading(true)
             val failureReason = account.loginApprovalUnavailableMessage()
@@ -1762,18 +1808,27 @@ class SteamViewModel(
                     )
                 }
             }.getOrDefault(false)
-            if (ok && current()) {
-                loginEpoch++
-                _uiState.value = _uiState.value.copy(pendingLogins = _uiState.value.pendingLogins - login)
+            responding.remove(epoch to accountId)
+            setLoading(false)
+            if (!current()) return@launch
+            if (ok) {
+                _uiState.value = _uiState.value.copy(pendingLogins = _uiState.value.pendingLogins.map {
+                    if (it.accountId == accountId) it.copy(requests = it.requests - login) else it
+                })
             }
             setMessage(if (ok) appContext.getString(R.string.steam_done) else failureReason ?: appContext.getString(R.string.steam_login_response_failed))
-            refreshPendingLogins(silent = true)
-            setLoading(false)
+            refreshPendingLogins(silent = true, accountId = accountId)
         }
     }
 
-    fun respondQr(rawQr: String, approve: Boolean) {
-        val account = selectedAccount() ?: return
+    fun respondQr(account: SteamAccount, rawQr: String, approve: Boolean) {
+        val generation = SessionManager.lockGeneration.value
+        val epoch = loginEpoch
+        fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+            epoch == loginEpoch && _uiState.value.accounts.any {
+                it.id == account.id && it.steamId == account.steamId && it.canApproveLogins
+            }
+        if (!current()) return
         val challenge = SteamQrChallenge.parse(rawQr)
         if (challenge == null) {
             setMessage(R.string.steam_invalid_qr_link)
@@ -1786,7 +1841,7 @@ class SteamViewModel(
                 false
             } else runCatching {
                 val freshAccount = ensureSteamSession(account) ?: return@runCatching false
-                withContext(Dispatchers.IO) { loginApprovalService.respondToQr(freshAccount, challenge, approve) }
+                withContext(Dispatchers.IO) { current() && loginApprovalService.respondToQr(freshAccount, challenge, approve) }
             }.getOrDefault(false)
             setMessage(if (ok) appContext.getString(R.string.steam_done) else failureReason ?: appContext.getString(R.string.steam_qr_response_failed))
             setLoading(false)
@@ -2167,7 +2222,6 @@ class SteamViewModel(
             accounts = accounts,
             selectedAccountId = accounts.firstOrNull { it.id == id }?.id ?: accounts.firstOrNull()?.id,
             confirmations = emptyList(),
-            pendingLogins = emptyList(),
             authorizedDevices = emptyList(),
             selectedConfirmationIds = emptySet(),
             inventoryMarket = SteamInventoryMarketUiState()
@@ -2488,6 +2542,7 @@ class SteamViewModel(
     }
 
     private suspend fun ensureSteamSession(account: SteamAccount): SteamAccount? = withContext(Dispatchers.IO) {
+        val source = _uiState.value.storageSource
         val authorize = if (account.mdbxBaseline != null) mdbxAttachmentAuthorization() else ({})
         if (!account.hasRealSteamId) {
             SteamDiagLogger.append("session_refresh skipped missing_steamid")
@@ -2513,11 +2568,14 @@ class SteamViewModel(
             )
             persistRefreshedSession(account, refreshedAccount)
             kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
-            _uiState.value = _uiState.value.copy(
-                accounts = _uiState.value.accounts.map { existing ->
-                    if (existing.id == refreshedAccount.id) refreshedAccount else existing
-                }
-            )
+            _uiState.update { state ->
+                if (state.storageSource != source) state else state.copy(accounts = state.accounts.map { existing ->
+                    if (existing.id == account.id && existing.steamId == account.steamId) existing.copy(
+                        accessToken = refreshedAccount.accessToken, refreshToken = refreshedAccount.refreshToken,
+                        steamLoginSecure = refreshedAccount.steamLoginSecure
+                    ) else existing
+                })
+            }
             SteamDiagLogger.append("session_refresh success refresh_rotated=${!refreshResult.refreshToken.isNullOrBlank()}")
             refreshedAccount
         }
@@ -2544,7 +2602,10 @@ class SteamViewModel(
             secondsRemaining = secondsRemaining(nowMillis),
             periodProgress = periodProgress(nowMillis),
             confirmations = if (selectedChanged || clearAccountScopedState) emptyList() else previous.confirmations,
-            pendingLogins = if (selectedChanged || clearAccountScopedState) emptyList() else previous.pendingLogins,
+            pendingLogins = if (clearAccountScopedState || previous.storageSource != storageSource) emptyList()
+                else previous.pendingLogins.filter { result ->
+                    accounts.any { it.id == result.accountId && it.steamId == result.steamId && it.canApproveLogins }
+                },
             authorizedDevices = if (selectedChanged || clearAccountScopedState) emptyList() else previous.authorizedDevices,
             selectedConfirmationIds = if (selectedChanged || clearAccountScopedState) emptySet() else previous.selectedConfirmationIds,
             inventoryMarket = if (selectedChanged || clearAccountScopedState) {

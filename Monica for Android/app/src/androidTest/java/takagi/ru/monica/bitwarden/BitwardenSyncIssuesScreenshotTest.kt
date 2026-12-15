@@ -40,6 +40,28 @@ import takagi.ru.monica.utils.SettingsManager
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 29)
 class BitwardenSyncIssuesScreenshotTest {
+    @Test fun bitwardenReviewUsesGlobalSetting() =
+        checkApproval(takagi.ru.monica.notifications.LoginService.Bitwarden)
+
+    @Test fun steamReviewUsesGlobalSetting() =
+        checkApproval(takagi.ru.monica.notifications.LoginService.Steam)
+
+    private fun checkApproval(service: takagi.ru.monica.notifications.LoginService) {
+        setProtection(false)
+        visible = true
+        compose.setContent {
+            if (visible) takagi.ru.monica.ui.components.LoginApprovalSheet(service, { visible = false }) {
+                androidx.compose.material3.Text("Synthetic login review")
+            }
+        }
+        val dialog = awaitWindowProtection(false, false, "review-allowed")
+        setProtection(true)
+        assertSame(dialog, awaitWindowProtection(true, true, "review-protected"))
+        setProtection(false)
+        assertSame(dialog, awaitWindowProtection(false, false, "review-allowed-again"))
+        dismissAndAssertParent(false)
+    }
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val settings by lazy { SettingsManager(instrumentation.targetContext) }

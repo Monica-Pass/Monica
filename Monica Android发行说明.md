@@ -4,6 +4,7 @@
 
 ## 中文
 
+- Bitwarden 和 Steam 登录批准弹窗跟随全局防截屏设置。Bitwarden 在前台按自动同步和网络设置补查已解锁账号的登录请求；Steam 分账号检查登录请求，修复非默认账号详情可能看不到请求的问题。关闭弹窗后仍可在「账号与同步」查看待处理请求。
 - 修复 Bitwarden 同步请求合并或跳过后误报成功的问题。退出页面不再把取消等待记为同步失败；全库下载意外断开时，客户端会单独重试一次下载，不重复提交本轮修改。
 - 密码搜索会复用当前范围的搜索数据。自定义字段修改后自动刷新，% 和 _ 按字面匹配，受保护字段只搜标题。减少 MDBX 项目搜索和自动填充读取的无关数据。
 - [#212](https://github.com/Monica-Pass/Monica/issues/212)：验证身份后，可将所选库的 TOTP 密钥、账号、发行方、算法、位数和周期批量导出为明文 CSV。导入与导出类型均新增 Google 验证器二维码，每张最多 10 个账号，多张可分批扫描、收齐后勾选导入。
@@ -69,6 +70,7 @@
 
 ## English
 
+- Bitwarden and Steam login reviews now follow the global screenshot setting. In the foreground, Bitwarden checks unlocked accounts for missed requests according to sync and network preferences. Steam checks accounts separately so requests for non-default accounts appear in their details. Pending requests remain available in Accounts & Sync after dismissal.
 - Fixed Bitwarden reporting success for merged or skipped sync requests. Leaving a page no longer counts a cancelled wait as a sync failure. An interrupted vault download is retried once without resubmitting changes from that sync.
 - Password searches reuse data within the current scope. Custom field edits refresh results, % and _ match literally, and protected fields are searched by title only. MDBX project search and autofill read less unrelated data.
 - [#212](https://github.com/Monica-Pass/Monica/issues/212): After verification, export TOTP secrets, accounts, issuers, algorithms, digits and periods from the selected vault as plaintext CSV. Google Authenticator QR codes are now available for import and export, with up to 10 accounts per code. Scan all pages before choosing accounts to import.

@@ -25,6 +25,7 @@ internal object LoginRequestNotifications {
     private const val ID = 770001
     class Pending(val service: LoginService, val device: String, val account: String, val count: Int = 1)
     private val active = mutableStateMapOf<String, Pending>()
+    private val lastOpened = mutableMapOf<LoginService, String>()
     val pending get() = active.values.toList()
     var review by mutableStateOf<String?>(null)
         private set
@@ -34,7 +35,11 @@ internal object LoginRequestNotifications {
     }
 
     fun open(service: LoginService) {
-        review = active.entries.firstOrNull { it.value.service == service }?.key
+        val tags = active.filterValues { it.service == service }.keys.toList()
+        if (tags.isEmpty()) return
+        val next = tags[(tags.indexOf(lastOpened[service]) + 1) % tags.size]
+        lastOpened[service] = next
+        review = next
     }
 
     fun close(tag: String) {
@@ -42,21 +47,29 @@ internal object LoginRequestNotifications {
     }
 
     @Composable
-    fun Observe(request: Pending, autoOpen: Boolean, content: @Composable (() -> Unit) -> Unit) {
+    fun Observe(request: Pending, autoOpen: Boolean, requestId: String? = null, content: @Composable (() -> Unit) -> Unit) {
         val context = LocalContext.current.applicationContext
         val tag = remember { UUID.randomUUID().toString() }
+        var presented by remember(tag, requestId) { mutableStateOf(false) }
         val service = request.service
         DisposableEffect(tag) {
             active[tag] = request
-            if (autoOpen && review == null) review = tag
             post(context, service, tag)
             onDispose {
                 active.remove(tag)
+                if (lastOpened[service] == tag) lastOpened.remove(service)
                 close(tag)
                 cancel(context, tag)
             }
         }
         SideEffect { if (active[tag] !== request) active[tag] = request }
+        LaunchedEffect(tag, requestId, autoOpen, review) {
+            if (review == tag) presented = true
+            else if (!presented && autoOpen && review == null) {
+                presented = true
+                review = tag
+            }
+        }
         if (review == tag) content { close(tag) }
     }
 

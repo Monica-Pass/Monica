@@ -108,15 +108,14 @@ data class SteamPendingLogin(
 }
 
 class SteamLoginApprovalService(
-    private val api: SteamApiClient = SteamApiClient()
+    private val api: SteamApiClient = SteamApiClient(okhttp3.OkHttpClient.Builder()
+        .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build())
 ) {
     fun pendingLogins(account: SteamAccount): List<SteamPendingLogin> {
         if (!account.hasRealSteamId) return emptyList()
         val token = account.accessToken ?: return emptyList()
         val ids = pendingLoginClientIds(token)
-        return ids.mapNotNull { clientId ->
-            runCatching { sessionInfo(account, clientId) }.getOrNull()
-        }
+        return loadPendingLoginDetails(ids) { sessionInfo(account, it) }
     }
 
     fun sessionInfo(account: SteamAccount, clientId: Long): SteamPendingLogin? {
@@ -205,4 +204,23 @@ class SteamLoginApprovalService(
             }
         }
     }
+}
+
+internal fun loadPendingLoginDetails(
+    ids: List<Long>,
+    load: (Long) -> SteamPendingLogin?
+): List<SteamPendingLogin> {
+    var failure: Exception? = null
+    val logins = ids.distinct().mapNotNull { id ->
+        try {
+            load(id)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failure = error
+            null
+        }
+    }
+    if (logins.isEmpty()) failure?.let { throw it }
+    return logins
 }
