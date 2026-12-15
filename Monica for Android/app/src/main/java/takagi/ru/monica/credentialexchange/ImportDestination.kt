@@ -31,7 +31,7 @@ data class ImportDestination(val kind: ImportDestinationKind, val databaseId: Lo
                     "largeBlob" in fields -> CxfCredentialCodec.SkipReason.BW_LARGE
                     key.algorithm == PasskeyEntry.ALGORITHM_RS256 -> CxfCredentialCodec.SkipReason.BW_RS256
                     key.algorithm == PasskeyEntry.ALGORITHM_EDDSA -> CxfCredentialCodec.SkipReason.BW_EDDSA
-                    key.algorithm != PasskeyEntry.ALGORITHM_ES256 -> CxfCredentialCodec.SkipReason.BW_OTHER_ALGORITHM
+                    key.algorithm !in takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenCurves -> CxfCredentialCodec.SkipReason.BW_OTHER_ALGORITHM
                     else -> return@filter true
                 }
                 skipped[reason] = (skipped[reason] ?: 0) + 1

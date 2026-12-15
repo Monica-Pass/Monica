@@ -55,7 +55,6 @@ import androidx.credentials.provider.PendingIntentHandler
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import takagi.ru.monica.R
@@ -95,12 +94,7 @@ import takagi.ru.monica.utils.BiometricAuthHelper
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.utils.SettingsManager
 import takagi.ru.monica.utils.decodeKeePassPathForDisplay
-import java.io.ByteArrayOutputStream
-import java.security.KeyPairGenerator
 import java.security.MessageDigest
-import java.security.interfaces.ECPublicKey
-import java.security.interfaces.RSAPublicKey
-import java.security.spec.ECGenParameterSpec
 import java.util.UUID
 
 /**
@@ -846,12 +840,25 @@ class PasskeyCreateActivity : FragmentActivity() {
             // 解析 challenge
             val challengeB64 = json.optString("challenge")
             
-            // 解析算法偏好
-            val pubKeyCredParams = json.optJSONArray("pubKeyCredParams")
-            val algorithm = getPreferredAlgorithm(pubKeyCredParams)
-                ?: throw IllegalStateException(
-                    "No supported algorithm in pubKeyCredParams: ${extractRequestedAlgorithms(pubKeyCredParams).joinToString(",")}"
-                )
+            val resolvedBoundTarget = withContext(Dispatchers.IO) {
+                pendingBoundPasswordId
+                    ?.let { passwordId -> database.passwordEntryDao().getPasswordEntryById(passwordId) }
+                    ?.let(::resolveStorageFromPassword)
+            }
+            val initialCategoryId = resolvedBoundTarget?.categoryId ?: pendingCategoryId
+            val initialKeepassDatabaseId = resolvedBoundTarget?.keepassDatabaseId ?: pendingKeepassDatabaseId
+            val initialKeepassGroupPath = resolvedBoundTarget?.keepassGroupPath ?: pendingKeepassGroupPath
+            val initialBitwardenVaultId = resolvedBoundTarget?.bitwardenVaultId ?: pendingBitwardenVaultId
+            val initialBitwardenFolderId = resolvedBoundTarget?.bitwardenFolderId ?: pendingBitwardenFolderId
+            val initialMdbxDatabaseId = resolvedBoundTarget?.mdbxDatabaseId ?: pendingMdbxDatabaseId
+            val initialMdbxFolderId = resolvedBoundTarget?.mdbxFolderId ?: pendingMdbxFolderId
+
+            check(authorized())
+            val requested = if (json.has("pubKeyCredParams")) {
+                extractRequestedAlgorithms(json.getJSONArray("pubKeyCredParams"))
+            } else listOf(PasskeyEntry.ALGORITHM_ES256)
+            val algorithm = PasskeyAlgorithms.select(requested, bitwarden = initialBitwardenVaultId != null)
+                ?: error("No supported algorithm for this Passkey destination")
             
             // 生成凭据 ID
             val credentialId = generateCredentialId()
@@ -861,11 +868,11 @@ class PasskeyCreateActivity : FragmentActivity() {
             )
             
             // 根据调用方请求算法生成密钥对，并构建对应 COSE 公钥
-            val keyPair = generateKeyPairForAlgorithm(algorithm)
-            val cosePublicKey = createCosePublicKeyFromKeyPair(
-                keyPair = keyPair,
-                algorithm = algorithm
-            )
+            val (keyPair, cosePublicKey) = withContext(Dispatchers.Default) {
+                val pair = PasskeyAlgorithms.generate(algorithm)
+                pair to takagi.ru.monica.credentialexchange.CxfPasskeyMaterial.cosePublicKey(pair.public.encoded, algorithm)
+            }
+            check(authorized())
             
             // 创建 attestation object
             val authenticatorData = createAuthenticatorData(
@@ -884,18 +891,6 @@ class PasskeyCreateActivity : FragmentActivity() {
 
             val discoverable = parseDiscoverable(requestJson)
             val normalizedRpId = PasskeyRpIdNormalizer.normalize(rpId) ?: rpId
-            val resolvedBoundTarget = kotlinx.coroutines.runBlocking {
-                pendingBoundPasswordId
-                    ?.let { passwordId -> database.passwordEntryDao().getPasswordEntryById(passwordId) }
-                    ?.let(::resolveStorageFromPassword)
-            }
-            val initialCategoryId = resolvedBoundTarget?.categoryId ?: pendingCategoryId
-            val initialKeepassDatabaseId = resolvedBoundTarget?.keepassDatabaseId ?: pendingKeepassDatabaseId
-            val initialKeepassGroupPath = resolvedBoundTarget?.keepassGroupPath ?: pendingKeepassGroupPath
-            val initialBitwardenVaultId = resolvedBoundTarget?.bitwardenVaultId ?: pendingBitwardenVaultId
-            val initialBitwardenFolderId = resolvedBoundTarget?.bitwardenFolderId ?: pendingBitwardenFolderId
-            val initialMdbxDatabaseId = resolvedBoundTarget?.mdbxDatabaseId ?: pendingMdbxDatabaseId
-            val initialMdbxFolderId = resolvedBoundTarget?.mdbxFolderId ?: pendingMdbxFolderId
 
             val passkeyMode = if (initialKeepassDatabaseId != null) {
                 PasskeyEntry.MODE_KEEPASS_COMPAT
@@ -943,7 +938,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                 isDiscoverable = discoverable,
                 signCount = 0L,
                 backupEligible = true,
-                backupState = true,
+                backupState = false,
                 boundPasswordId = pendingBoundPasswordId,
                 categoryId = initialCategoryId,
                 keepassDatabaseId = initialKeepassDatabaseId,
@@ -1209,25 +1204,6 @@ class PasskeyCreateActivity : FragmentActivity() {
         }.getOrNull()
     }
     
-    private fun getPreferredAlgorithm(pubKeyCredParams: JSONArray?): Int? {
-        // 对缺失字段保持兼容，默认 ES256
-        if (pubKeyCredParams == null || pubKeyCredParams.length() == 0) {
-            return PasskeyEntry.ALGORITHM_ES256
-        }
-
-        val requestedAlgorithms = extractRequestedAlgorithms(pubKeyCredParams)
-        val supportedAlgorithms = setOf(
-            PasskeyEntry.ALGORITHM_ES256,
-            PasskeyEntry.ALGORITHM_RS256
-        )
-        val preferred = requestedAlgorithms.firstOrNull { it in supportedAlgorithms }
-        if (preferred != null) {
-            return preferred
-        }
-
-        Log.w(TAG, "No supported algorithm in request: ${requestedAlgorithms.joinToString(",")}")
-        return null
-    }
 
     private fun extractRequestedAlgorithms(pubKeyCredParams: JSONArray?): List<Int> {
         if (pubKeyCredParams == null || pubKeyCredParams.length() == 0) return emptyList()
@@ -1235,7 +1211,7 @@ class PasskeyCreateActivity : FragmentActivity() {
         for (i in 0 until pubKeyCredParams.length()) {
             val param = pubKeyCredParams.optJSONObject(i) ?: continue
             if (param.optString("type", "public-key") != "public-key") continue
-            val alg = param.optInt("alg", 0)
+            val alg = (param.opt("alg") as? Number)?.toString()?.toIntOrNull() ?: continue
             if (alg != 0) requested += alg
         }
         return requested.toList()
@@ -1253,152 +1229,6 @@ class PasskeyCreateActivity : FragmentActivity() {
         return bytes
     }
     
-    private fun generateKeyPairForAlgorithm(algorithm: Int): java.security.KeyPair {
-        return when (algorithm) {
-            PasskeyEntry.ALGORITHM_ES256 -> {
-                val generator = KeyPairGenerator.getInstance("EC").apply {
-                    val spec = ECGenParameterSpec("secp256r1")
-                    initialize(spec)
-                }
-                generator.genKeyPair()
-            }
-            PasskeyEntry.ALGORITHM_RS256 -> {
-                val generator = KeyPairGenerator.getInstance("RSA").apply {
-                    initialize(2048)
-                }
-                generator.genKeyPair()
-            }
-            else -> throw IllegalStateException("Unsupported algorithm: $algorithm")
-        }
-    }
-
-    private fun createCosePublicKeyFromKeyPair(
-        keyPair: java.security.KeyPair,
-        algorithm: Int
-    ): ByteArray {
-        return when (algorithm) {
-            PasskeyEntry.ALGORITHM_ES256 -> createEs256CosePublicKey(keyPair.public as ECPublicKey)
-            PasskeyEntry.ALGORITHM_RS256 -> createRs256CosePublicKey(keyPair.public as RSAPublicKey)
-            else -> throw IllegalStateException("Unsupported COSE algorithm: $algorithm")
-        }
-    }
-
-    /**
-     * 构建 ES256 的 COSE_Key。
-     * 参考 RFC 9052 / WebAuthn:
-     * {1:2, 3:-7, -1:1, -2:x, -3:y}
-     */
-    private fun createEs256CosePublicKey(ecPubKey: ECPublicKey): ByteArray {
-        val ecPoint = ecPubKey.w
-        
-        // 验证坐标长度
-        if (ecPoint.affineX.bitLength() > 256 || ecPoint.affineY.bitLength() > 256) {
-            throw IllegalStateException("EC point coordinates exceed 256 bits")
-        }
-        
-        val byteX = bigIntToByteArray32(ecPoint.affineX)
-        val byteY = bigIntToByteArray32(ecPoint.affineY)
-        return encodeCborMap(
-            encodeCborInt(1) to encodeCborInt(2),
-            encodeCborInt(3) to encodeCborInt(PasskeyEntry.ALGORITHM_ES256),
-            encodeCborInt(-1) to encodeCborInt(1),
-            encodeCborInt(-2) to encodeCborByteString(byteX),
-            encodeCborInt(-3) to encodeCborByteString(byteY)
-        )
-    }
-
-    /**
-     * 构建 RS256 的 COSE_Key。
-     * 参考 RFC 9053:
-     * {1:3, 3:-257, -1:n, -2:e}
-     */
-    private fun createRs256CosePublicKey(rsaPubKey: RSAPublicKey): ByteArray {
-        val modulus = bigIntToUnsignedByteArray(rsaPubKey.modulus)
-        val exponent = bigIntToUnsignedByteArray(rsaPubKey.publicExponent)
-        return encodeCborMap(
-            encodeCborInt(1) to encodeCborInt(3),
-            encodeCborInt(3) to encodeCborInt(PasskeyEntry.ALGORITHM_RS256),
-            encodeCborInt(-1) to encodeCborByteString(modulus),
-            encodeCborInt(-2) to encodeCborByteString(exponent)
-        )
-    }
-
-    private fun bigIntToUnsignedByteArray(bigInteger: java.math.BigInteger): ByteArray {
-        val bytes = bigInteger.toByteArray()
-        if (bytes.size > 1 && bytes[0] == 0.toByte()) {
-            return bytes.copyOfRange(1, bytes.size)
-        }
-        return bytes
-    }
-    
-    private fun bigIntToByteArray32(bigInteger: java.math.BigInteger): ByteArray {
-        var ba = bigInteger.toByteArray()
-        // 如果长度不足 32，前面补零
-        if (ba.size < 32) {
-            val padded = ByteArray(32)
-            System.arraycopy(ba, 0, padded, 32 - ba.size, ba.size)
-            ba = padded
-        }
-        // 如果长度超过 32（由于符号位），取最后 32 字节
-        return ba.copyOfRange(ba.size - 32, ba.size)
-    }
-
-    private fun encodeCborMap(vararg entries: Pair<ByteArray, ByteArray>): ByteArray {
-        val output = ByteArrayOutputStream()
-        output.write(encodeCborMajorTypeAndLength(5, entries.size.toLong()))
-        entries.forEach { (key, value) ->
-            output.write(key)
-            output.write(value)
-        }
-        return output.toByteArray()
-    }
-
-    private fun encodeCborInt(value: Int): ByteArray {
-        return if (value >= 0) {
-            encodeCborMajorTypeAndLength(0, value.toLong())
-        } else {
-            val encoded = -1L - value.toLong()
-            encodeCborMajorTypeAndLength(1, encoded)
-        }
-    }
-
-    private fun encodeCborByteString(value: ByteArray): ByteArray {
-        return encodeCborMajorTypeAndLength(2, value.size.toLong()) + value
-    }
-
-    private fun encodeCborMajorTypeAndLength(majorType: Int, length: Long): ByteArray {
-        require(majorType in 0..7) { "Invalid CBOR major type: $majorType" }
-        require(length >= 0) { "CBOR length must be non-negative" }
-
-        val head = (majorType shl 5)
-        return when {
-            length < 24 -> byteArrayOf((head or length.toInt()).toByte())
-            length <= 0xFF -> byteArrayOf((head or 24).toByte(), length.toByte())
-            length <= 0xFFFF -> byteArrayOf(
-                (head or 25).toByte(),
-                ((length shr 8) and 0xFF).toByte(),
-                (length and 0xFF).toByte()
-            )
-            length <= 0xFFFFFFFFL -> byteArrayOf(
-                (head or 26).toByte(),
-                ((length shr 24) and 0xFF).toByte(),
-                ((length shr 16) and 0xFF).toByte(),
-                ((length shr 8) and 0xFF).toByte(),
-                (length and 0xFF).toByte()
-            )
-            else -> byteArrayOf(
-                (head or 27).toByte(),
-                ((length shr 56) and 0xFF).toByte(),
-                ((length shr 48) and 0xFF).toByte(),
-                ((length shr 40) and 0xFF).toByte(),
-                ((length shr 32) and 0xFF).toByte(),
-                ((length shr 24) and 0xFF).toByte(),
-                ((length shr 16) and 0xFF).toByte(),
-                ((length shr 8) and 0xFF).toByte(),
-                (length and 0xFF).toByte()
-            )
-        }
-    }
     
     private fun createAuthenticatorData(
         rpId: String,
@@ -1408,18 +1238,7 @@ class PasskeyCreateActivity : FragmentActivity() {
     ): ByteArray {
         val rpIdHash = MessageDigest.getInstance("SHA-256").digest(rpId.toByteArray())
         
-        // 参照 KeePassDX AuthenticatorData.buildAuthenticatorData
-        // Flags: UP (0x01) | UV (0x04) | BE (0x08) | BS (0x10) | AT (0x40)
-        // UP = User Present
-        // UV = User Verified  
-        // BE = Backup Eligibility
-        // BS = Backup State
-        // AT = Attested Credential Data included
-        var flags = 0x01 // UP
-        flags = flags or 0x04 // UV
-        flags = flags or 0x08 // BE - Backup Eligibility
-        flags = flags or 0x10 // BS - Backup State
-        flags = flags or 0x40 // AT - Attested Credential Data
+        val flags = PasskeyBackupFlags.authenticatorFlags(backupEligible = true, backupState = false) or 0x40
         
         val signCountBytes = ByteArray(4)
         signCountBytes[0] = ((signCount shr 24) and 0xFF).toByte()

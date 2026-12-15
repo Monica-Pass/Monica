@@ -36,13 +36,16 @@ internal object BitwardenJsonLocalExporter {
             put("name", it.label); put("value", it.value); put("type", when (it.type) { SecureCustomFieldType.TEXT -> 0; SecureCustomFieldType.HIDDEN -> 1; SecureCustomFieldType.BOOLEAN -> 2 }); put("linkedId", JsonNull)
         } })
         fun fido(key: PasskeyEntry, index: Int, title: String): JsonObject {
-            if (key.publicKeyAlgorithm != PasskeyEntry.ALGORITHM_ES256 || key.backupEligible == false) issue(index, title, "fido2Credentials.algorithm")
-            val material = resolveKey(key.privateKeyAlias)?.let(PasskeyPrivateKeySupport::exportPkcs8Base64)
+            val curve = takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenCurves[key.publicKeyAlgorithm]
+            if (curve == null || key.backupEligible == false) issue(index, title, "fido2Credentials.algorithm")
+            val material = resolveKey(key.privateKeyAlias)?.let(PasskeyPrivateKeySupport::decodeFlexiblePrivateKey)
+                ?.takeIf { it.publicKeyAlgorithm == key.publicKeyAlgorithm }
+                ?.let { java.util.Base64.getEncoder().encodeToString(it.pkcs8Bytes) }
             if (material == null) issue(index, title, "fido2Credentials.keyValue", BitwardenJsonIssue.Reason.UNAVAILABLE)
             val credentialId = PasskeyCredentialIdCodec.toBitwardenCredentialId(key.credentialId)
             if (!PasskeyCredentialIdCodec.isValid(key.credentialId) || credentialId == null) issue(index, title, "fido2Credentials.credentialId")
             return buildJsonObject {
-                put("credentialId", credentialId.orEmpty()); put("keyType", "public-key"); put("keyAlgorithm", "ECDSA"); put("keyCurve", "P-256")
+                put("credentialId", credentialId.orEmpty()); put("keyType", "public-key"); put("keyAlgorithm", "ECDSA"); put("keyCurve", curve)
                 put("keyValue", material.orEmpty()); put("rpId", key.rpId); put("rpName", key.rpName); put("userHandle", key.userId)
                 put("userName", key.userName); put("userDisplayName", key.userDisplayName); put("counter", key.signCount.toString())
                 put("discoverable", key.isDiscoverable.toString()); put("creationDate", Instant.ofEpochMilli(key.createdAt).toString())

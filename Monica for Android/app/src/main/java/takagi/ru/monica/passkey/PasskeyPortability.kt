@@ -29,7 +29,7 @@ internal sealed interface PasskeyPortability {
             backupEligible == false && backupState == true -> INVALID_FLAGS
             backupEligible == false -> BACKUP_RESTRICTED
             signCount > 0 -> COUNTER_HISTORY
-            algorithm != PasskeyEntry.ALGORITHM_ES256 -> ALGORITHM_RESTRICTED
+            algorithm !in PasskeyAlgorithms.portable -> ALGORITHM_RESTRICTED
             else -> PORTABLE
         }
 

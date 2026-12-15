@@ -631,6 +631,7 @@ fun mergeKeePassImportedPasskeys(
                 boundPasswordId = existing.boundPasswordId,
                 categoryId = existing.categoryId,
                 isBackedUp = existing.isBackedUp || imported.isBackedUp,
+                signCount = maxOf(existing.signCount, imported.signCount),
                 backupEligible = takagi.ru.monica.passkey.PasskeyBackupFlags.mergeEligibility(existing.backupEligible, imported.backupEligible),
                 backupState = imported.backupState ?: existing.backupState,
                 keepassDatabaseId = databaseId,

@@ -23,7 +23,7 @@ internal object PasskeyCipherUpdate {
         }
         require(original.value("edit")?.jsonPrimitive?.booleanOrNull != false) { "Passkey source is read-only" }
         require(item.backupEligible != false) { "Bitwarden cannot preserve backup-ineligible credentials" }
-        require(item.publicKeyAlgorithm == PasskeyEntry.ALGORITHM_ES256) { "Unsupported Bitwarden passkey algorithm" }
+        require(item.publicKeyAlgorithm in takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenCurves) { "Unsupported Bitwarden passkey algorithm" }
         val revision = original.text("revisionDate")?.takeIf(String::isNotBlank)
             ?: error("Passkey source revision is missing")
         val source = BitwardenCipherDocument.decode(original)
@@ -45,6 +45,9 @@ internal object PasskeyCipherUpdate {
             require(targets.size == 1) { "Passkey target is missing or ambiguous" }
             val index = targets.single()
             val target = credentials[index].jsonObject
+            require(takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenAlgorithm(
+                decrypt(target.text("keyAlgorithm")), decrypt(target.text("keyCurve"))) == item.publicKeyAlgorithm)
+            require(PasskeyPrivateKeySupport.decodeFlexiblePrivateKey(item.privateKeyAlias)?.publicKeyAlgorithm == item.publicKeyAlgorithm)
             require(decrypt(target.text("rpId")).equals(item.rpId, ignoreCase = true)) { "Passkey relying party changed" }
             val remoteHandle = decrypt(target.text("userHandle"))
             require(PasskeyCredentialIdCodec.normalize(remoteHandle) == PasskeyCredentialIdCodec.normalize(item.userId)) {

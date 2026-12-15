@@ -51,9 +51,11 @@ class CxfProviderCeremonyTest {
     private val prefs get() = context.getSharedPreferences("cxf-ceremony-fixture", 0)
     private val rp = "rp.monica.test"
     private val password get() = requireNotNull(args.getString("syntheticMasterPassword"))
-    private fun ready() {
+    private fun ready(isolatedAlgorithmFixture: Boolean = false) {
+        val dedicatedPackage = isolatedAlgorithmFixture && args.getString("isolatedPasskeyAlgorithms") == "true" &&
+            context.packageName in setOf("takagi.ru.monica.prf335pqmain.localedebug", "takagi.ru.monica.prf335pqfd.localedebug")
         assumeTrue(args.getString("cxfCeremony") == "true" && context.packageName.endsWith(".localedebug") &&
-            android.os.Process.myUid() / 100000 > 0)
+            (android.os.Process.myUid() / 100000 > 0 || dedicatedPackage))
         check(runBlocking { SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready })
     }
     @Test fun prepare() {
@@ -130,19 +132,19 @@ class CxfProviderCeremonyTest {
         return CxfCredentialCodec.base64Url(MessageDigest.getInstance("SHA-256").digest(bytes))
     }
 
-    private fun withLocalRegistration(block: (String) -> Unit) {
-        ready()
+    private fun withLocalRegistration(isolatedAlgorithmFixture: Boolean = false, block: (String) -> Unit) {
+        ready(isolatedAlgorithmFixture)
         val security = SecurityManager(context)
         check(if (security.isMasterPasswordSet()) security.verifyMasterPassword(password) else security.setMasterPassword(password))
         val name = "registration-" + java.util.UUID.randomUUID()
         withFixtureProxy { block(name) }
     }
 
-    private fun launchRegistration(name: String, exclude: String? = null): ActivityScenario<PasskeyCreateActivity> {
+    private fun launchRegistration(name: String, exclude: String? = null, algorithm: Int = -7): ActivityScenario<PasskeyCreateActivity> {
         val options = JSONObject().put("challenge", CxfCredentialCodec.base64Url(ByteArray(32).also(SecureRandom()::nextBytes)))
             .put("rp", JSONObject().put("id", rp).put("name", rp))
             .put("user", JSONObject().put("id", "AQID").put("name", name).put("displayName", name))
-            .put("pubKeyCredParams", JSONArray("""[{"type":"public-key","alg":-7}]"""))
+            .put("pubKeyCredParams", JSONArray().put(JSONObject().put("type", "public-key").put("alg", algorithm)))
         if (exclude != null) options.put("excludeCredentials", JSONArray().put(JSONObject().put("type", "public-key").put("id", exclude)))
         val request = CreatePublicKeyCredentialRequest(options.toString())
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
@@ -174,7 +176,7 @@ class CxfProviderCeremonyTest {
         PasswordDatabase.getDatabase(context).passkeyDao().getAllPasskeysSync().filter { it.userName == name }
     }
 
-    private fun registered(name: String, exclude: String? = null): JSONObject = launchRegistration(name, exclude).use {
+    private fun registered(name: String, exclude: String? = null, algorithm: Int = -7): JSONObject = launchRegistration(name, exclude, algorithm).use {
         beginRegistration()
         confirmRegistration()
         val response = PendingIntentHandler.retrieveCreateCredentialResponse(
@@ -209,6 +211,34 @@ class CxfProviderCeremonyTest {
             assertEquals(JSONObject(response.registrationResponseJson).getString("id"), rowsFor(name).single().credentialId)
         }
     }
+
+    @Test fun registerMlDsa44() = advancedPasskey(-48)
+    @Test fun registerMlDsa65() = advancedPasskey(-49)
+    @Test fun registerMlDsa87() = advancedPasskey(-50)
+    @Test fun registerEs384() = advancedPasskey(-35)
+    @Test fun registerEsp384() = advancedPasskey(-51)
+
+    private fun advancedPasskey(algorithm: Int) =
+        withLocalRegistration(isolatedAlgorithmFixture = true) { name ->
+            val account = name + algorithm
+            val response = registered(account, algorithm = algorithm)
+            val row = rowsFor(account).single()
+            val registration = response.getJSONObject("response")
+            assertEquals(algorithm, registration.getInt("publicKeyAlgorithm"))
+            assertEquals(algorithm, row.publicKeyAlgorithm)
+            val data = Base64.getUrlDecoder().decode(registration.getString("authenticatorData"))
+            assertEquals(0x4d, data[32].toInt())
+            assertArrayEquals(ByteArray(4), data.copyOfRange(33, 37))
+            val publicKey = Base64.getUrlDecoder().decode(registration.getString("publicKey"))
+            val id = Base64.getUrlDecoder().decode(response.getString("id"))
+            assertArrayEquals(id, data.copyOfRange(55, 55 + id.size))
+            assertArrayEquals(CxfPasskeyMaterial.cosePublicKey(publicKey, algorithm),
+                data.copyOfRange(55 + id.size, data.size))
+            assertCeremony(row, publicKey, "advanced", false)
+            val used = rowsFor(account).single()
+            assertEquals(0L, used.signCount)
+            assertEquals(1, used.useCount)
+        }
 
     @Test fun independentRequestsCanRegisterTwoUsableKeysForSameAccount() = withLocalRegistration { name ->
         val first = registered(name)
@@ -475,7 +505,8 @@ class CxfProviderCeremonyTest {
         ActivityScenario.launchActivityForResult<PasskeyAuthActivity>(intent).use { activity ->
             val label = context.getString(R.string.use_master_password)
             compose.waitUntil(15000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText(label).performClick()
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.waitUntil(15000) { compose.onAllNodes(hasSetTextAction() and isEnabled()).fetchSemanticsNodes().size == 1 }
             compose.onNode(hasSetTextAction()).performTextInput(password)
             compose.onNodeWithText(context.getString(R.string.confirm)).performClick()
             compose.waitUntil(30_000) { activity.state == androidx.lifecycle.Lifecycle.State.DESTROYED }
@@ -492,8 +523,19 @@ class CxfProviderCeremonyTest {
             val sha = MessageDigest.getInstance("SHA-256")
             assertArrayEquals(sha.digest(rp.toByteArray()), data.copyOfRange(0, 32))
             assertEquals(5, data[32].toInt() and 5)
-            val pub = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicBytes))
-            assertTrue(Signature.getInstance("SHA256withECDSA").run {
+            val ml = PasskeyAlgorithms.mlDsaNames[row.publicKeyAlgorithm]
+            val factory = if (ml == null) KeyFactory.getInstance("EC") else KeyFactory.getInstance(ml, PasskeyAlgorithms.provider)
+            val pub = factory.generatePublic(X509EncodedKeySpec(publicBytes))
+            val verifier = when {
+                ml != null -> Signature.getInstance(ml, PasskeyAlgorithms.provider)
+                row.publicKeyAlgorithm in listOf(-35, -51) -> Signature.getInstance("SHA384withECDSA")
+                else -> Signature.getInstance("SHA256withECDSA")
+            }
+            if (kind == "advanced") {
+                assertEquals(0x0d, data[32].toInt())
+                assertArrayEquals(ByteArray(4), data.copyOfRange(33, 37))
+            }
+            assertTrue(verifier.run {
                 initVerify(pub); update(data); update(sha.digest(client)); verify(bytes(auth.getString("signature")))
             })
             val out = json.getJSONObject("clientExtensionResults")

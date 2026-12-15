@@ -2,12 +2,15 @@ package takagi.ru.monica.passkey
 
 import android.util.Base64
 import takagi.ru.monica.data.PasskeyEntry
-import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
+import org.bouncycastle.jcajce.interfaces.MLDSAPrivateKey
+import java.security.interfaces.ECKey
+import java.security.AlgorithmParameters
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
 import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.PrivateKey
-import java.security.Provider
-import java.security.Security
 import java.security.Signature
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
@@ -89,7 +92,16 @@ object PasskeyPrivateKeySupport {
         publicKeyAlgorithm: Int
     ): Signature {
         val signature = when (publicKeyAlgorithm) {
-            PasskeyEntry.ALGORITHM_ES256 -> Signature.getInstance("SHA256withECDSA")
+            PasskeyEntry.ALGORITHM_ES256, PasskeyEntry.ALGORITHM_ES384, PasskeyEntry.ALGORITHM_ESP384 -> {
+                val expected = if (publicKeyAlgorithm == PasskeyEntry.ALGORITHM_ES256) p256 else p384
+                require(matchesCurve(privateKey, expected)) { "Passkey curve mismatch" }
+                Signature.getInstance(if (expected === p256) "SHA256withECDSA" else "SHA384withECDSA")
+            }
+            in PasskeyAlgorithms.mlDsaNames -> {
+                val name = PasskeyAlgorithms.mlDsaNames.getValue(publicKeyAlgorithm)
+                require(privateKey is MLDSAPrivateKey && privateKey.parameterSpec.name == name)
+                Signature.getInstance(name, PasskeyAlgorithms.provider)
+            }
             PasskeyEntry.ALGORITHM_RS256 -> Signature.getInstance("SHA256withRSA")
             PasskeyEntry.ALGORITHM_PS256 -> {
                 runCatching { Signature.getInstance("SHA256withRSA/PSS") }.getOrElse {
@@ -107,7 +119,7 @@ object PasskeyPrivateKeySupport {
                 }
             }
             PasskeyEntry.ALGORITHM_EDDSA -> Signature.getInstance("Ed25519")
-            else -> defaultSignatureFor(privateKey)
+            else -> error("Unsupported Passkey algorithm")
         }
         signature.initSign(privateKey)
         return signature
@@ -125,6 +137,16 @@ object PasskeyPrivateKeySupport {
 
     private fun decodePkcs8Bytes(pkcs8Bytes: ByteArray): DecodedPrivateKey? {
         val keySpec = PKCS8EncodedKeySpec(pkcs8Bytes)
+        val info = runCatching { PrivateKeyInfo.getInstance(pkcs8Bytes) }.getOrNull() ?: return null
+        PasskeyAlgorithms.mlDsaOids[info.privateKeyAlgorithm.algorithm]?.let { algorithm ->
+            if (info.privateKeyAlgorithm.parameters != null) return null
+            return runCatching {
+                val name = PasskeyAlgorithms.mlDsaNames.getValue(algorithm)
+                val key = KeyFactory.getInstance(name, PasskeyAlgorithms.provider).generatePrivate(keySpec)
+                require(key is MLDSAPrivateKey && key.parameterSpec.name == name)
+                DecodedPrivateKey(key, pkcs8Bytes, algorithm)
+            }.getOrNull()
+        }
         val candidates = listOf(
             "EC" to PasskeyEntry.ALGORITHM_ES256,
             "RSA" to PasskeyEntry.ALGORITHM_RS256,
@@ -137,7 +159,12 @@ object PasskeyPrivateKeySupport {
                 return DecodedPrivateKey(
                     privateKey = privateKey,
                     pkcs8Bytes = pkcs8Bytes,
-                    publicKeyAlgorithm = coseAlgorithm
+                    publicKeyAlgorithm = when {
+                        keyAlgorithm != "EC" -> coseAlgorithm
+                        matchesCurve(privateKey, p256) -> PasskeyEntry.ALGORITHM_ES256
+                        matchesCurve(privateKey, p384) -> PasskeyEntry.ALGORITHM_ES384
+                        else -> return null
+                    }
                 )
             }
         }
@@ -154,33 +181,22 @@ object PasskeyPrivateKeySupport {
         }.getOrNull()
         if (defaultKey != null) return defaultKey
 
-        val provider = getBundledBouncyCastleProvider() ?: return null
         return runCatching {
-            KeyFactory.getInstance(keyAlgorithm, provider).generatePrivate(keySpec)
+            KeyFactory.getInstance(keyAlgorithm, PasskeyAlgorithms.provider).generatePrivate(keySpec)
         }.getOrNull()
     }
 
-    private fun getBundledBouncyCastleProvider(): Provider? {
-        val existing = Security.getProvider("BC")
-        if (existing?.javaClass?.name == BouncyCastleProvider::class.java.name) {
-            return existing
-        }
-
-        val provider = BouncyCastleProvider()
-        return runCatching {
-            Security.addProvider(provider)
-            provider
-        }.getOrElse {
-            provider
-        }
+    private val p256 by lazy { curve("secp256r1") }
+    private val p384 by lazy { curve("secp384r1") }
+    private fun curve(name: String): ECParameterSpec = AlgorithmParameters.getInstance("EC").run {
+        init(ECGenParameterSpec(name))
+        getParameterSpec(ECParameterSpec::class.java)
     }
 
-    private fun defaultSignatureFor(privateKey: PrivateKey): Signature {
-        return when (privateKey.algorithm.uppercase()) {
-            "RSA" -> Signature.getInstance("SHA256withRSA")
-            "ED25519" -> Signature.getInstance("Ed25519")
-            else -> Signature.getInstance("SHA256withECDSA")
-        }
+    private fun matchesCurve(key: PrivateKey, expected: ECParameterSpec): Boolean {
+        val params = (key as? ECKey)?.params ?: return false
+        return params.order == expected.order && params.curve == expected.curve &&
+            params.generator == expected.generator && params.cofactor == expected.cofactor
     }
 
     private fun decodeBase64Compat(value: String): ByteArray? {

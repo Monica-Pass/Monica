@@ -17,14 +17,16 @@ import takagi.ru.monica.passkey.PasskeyCredentialIdCodec
 /** Real upload queue, Room, Retrofit and cryptography; no user account or production server. */
 class PasskeyCipherCreateInstrumentedTest {
     private suspend fun scenario(notes: String, unnamed: Boolean = false, retry: Boolean = false,
-        backupEligible: Boolean = true) {
+        backupEligible: Boolean = true, algorithm: Int = -7) {
         val f = TransferFixture()
         try {
             val destination = f.bitwarden(unlocked = false)
             val vault = f.db.bitwardenVaultDao().getVaultById(destination.databaseId)!!
+            val pair = if (algorithm == -7) f.pair else takagi.ru.monica.passkey.PasskeyAlgorithms.generate(algorithm)
             val entry = PasskeyEntry(credentialId = f.credentialId, rpId = f.rpId, rpName = f.prefix,
                 userId = f.userHandle, userName = if (unnamed) "" else "Alice", userDisplayName = "",
-                publicKey = "synthetic-public", privateKeyAlias = Base64.getEncoder().encodeToString(f.pair.private.encoded),
+                publicKeyAlgorithm = algorithm, publicKey = Base64.getEncoder().encodeToString(pair.public.encoded),
+                privateKeyAlias = Base64.getEncoder().encodeToString(pair.private.encoded),
                 notes = notes, bitwardenVaultId = vault.id, syncStatus = "PENDING",
                 backupEligible = backupEligible, passkeyMode = PasskeyEntry.MODE_BW_COMPAT)
             f.db.passkeyDao().insert(entry)
@@ -69,7 +71,7 @@ class PasskeyCipherCreateInstrumentedTest {
                 assertEquals(listOf(original.id), f.db.passkeyDao().getLocalEntriesPendingUpload(vault.id).map { it.id })
             }
             val result = upload()
-            if (!backupEligible) {
+            if (!backupEligible || algorithm == -48) {
                 assertEquals(1, result.failed)
                 assertEquals(0, result.uploaded)
                 assertEquals(0, posts.get())
@@ -95,10 +97,11 @@ class PasskeyCipherCreateInstrumentedTest {
             assertEquals("0", plain("counter"))
             assertEquals("public-key", plain("keyType"))
             assertEquals("ECDSA", plain("keyAlgorithm"))
-            assertEquals("P-256", plain("keyCurve"))
+            assertEquals(if (algorithm == -35) "P-384" else "P-256", plain("keyCurve"))
             assertEquals("true", plain("discoverable"))
             assertEquals(java.time.Instant.ofEpochMilli(original.createdAt), java.time.Instant.parse(key.getString("creationDate")))
-            f.assertKeySigns(plain("keyValue"))
+            if (algorithm == -7) f.assertKeySigns(plain("keyValue"))
+            else assertArrayEquals(pair.private.encoded, Base64.getDecoder().decode(plain("keyValue")))
             assertEquals(0, upload().total)
             assertEquals(if (retry) 2 else 1, posts.get())
             assertEquals(1, f.remote.created.size)
@@ -111,4 +114,6 @@ class PasskeyCipherCreateInstrumentedTest {
     @Test fun absentUsernameDoesNotSendEmptyCipherString(): Unit = runBlocking { scenario("A note", unnamed = true) }
     @Test fun rejectedCreateRetainsKeyAndRetriesOnce(): Unit = runBlocking { scenario("", retry = true) }
     @Test fun backupIneligibleKeyRemainsLocal(): Unit = runBlocking { scenario("", backupEligible = false) }
+    @Test fun p384UsesNativeCurve(): Unit = runBlocking { scenario("", algorithm = -35) }
+    @Test fun mlDsaIsNeverUploadedAsEcdsa(): Unit = runBlocking { scenario("", algorithm = -48) }
 }

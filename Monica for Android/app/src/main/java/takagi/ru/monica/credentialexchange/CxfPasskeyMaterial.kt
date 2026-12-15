@@ -5,6 +5,10 @@ import org.bouncycastle.asn1.sec.SECNamedCurves
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.bouncycastle.crypto.params.ECPrivateKeyParameters
 import org.bouncycastle.crypto.params.ECPublicKeyParameters
+import org.bouncycastle.crypto.params.ECDomainParameters
+import org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
+import takagi.ru.monica.passkey.PasskeyAlgorithms
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
 import org.bouncycastle.crypto.params.RSAPrivateCrtKeyParameters
@@ -27,13 +31,16 @@ object CxfPasskeyMaterial {
         val algorithm: Int
         when (key) {
             is ECPrivateKeyParameters -> {
-                val p256 = SECNamedCurves.getByName("secp256r1")
-                require(key.parameters.n == p256.n && key.parameters.curve == p256.curve &&
-                    key.parameters.g == p256.g && key.d > BigInteger.ZERO && key.d < p256.n)
+                algorithm = ecAlgorithm(key.parameters, requestedAlgorithm)
+                require(key.d > BigInteger.ZERO && key.d < key.parameters.n)
                 val point = key.parameters.g.multiply(key.d).normalize()
-                algorithm = -7
-                fields = linkedMapOf(1 to 2, 3 to algorithm, -1 to 1,
+                fields = linkedMapOf(1 to 2, 3 to algorithm, -1 to if (algorithm == -7) 1 else 2,
                     -2 to point.affineXCoord.encoded, -3 to point.affineYCoord.encoded)
+            }
+            is MLDSAPrivateKeyParameters -> {
+                algorithm = PasskeyAlgorithms.mlDsaOids.getValue(info.privateKeyAlgorithm.algorithm)
+                require(info.privateKeyAlgorithm.parameters == null)
+                fields = linkedMapOf(1 to 7, 3 to algorithm, -1 to key.publicKey)
             }
             is RSAPrivateCrtKeyParameters -> {
                 // A generic RSA key does not identify PSS parameters. Do not guess them.
@@ -57,6 +64,7 @@ object CxfPasskeyMaterial {
             }
             else -> return null
         }
+        require(requestedAlgorithm == null || algorithm == requestedAlgorithm)
         Material(algorithm, Base64.getEncoder().encodeToString(encodeCose(fields)))
     }.getOrNull()
 
@@ -73,20 +81,39 @@ object CxfPasskeyMaterial {
             canonicalPublicKey(Base64.getDecoder().decode(second), algorithm))
     }.getOrDefault(false)
 
+    private fun ecAlgorithm(params: ECDomainParameters, requested: Int?): Int {
+        val curve = when (params.curve.fieldSize) {
+            256 -> SECNamedCurves.getByName("secp256r1")
+            384 -> SECNamedCurves.getByName("secp384r1")
+            else -> error("Unsupported Passkey curve")
+        }
+        require(params.n == curve.n && params.curve == curve.curve && params.g == curve.g)
+        val algorithm = if (params.curve.fieldSize == 256) -7 else if (requested == -51) -51 else -35
+        require(requested == null || requested == algorithm)
+        return algorithm
+    }
+
     private fun canonicalPublicKey(encoded: ByteArray, algorithm: Int): ByteArray {
-        require(algorithm in listOf(-7, -257, -37, -8))
+        require(algorithm in PasskeyAlgorithms.portable || algorithm in listOf(-257, -37, -8))
         // Sync producers use the canonical COSE representation built above.
         if (encoded.isNotEmpty() && (encoded[0].toInt() and 0xe0) == 0xa0) return encoded
+        return cosePublicKey(encoded, algorithm)
+    }
+
+    internal fun cosePublicKey(encoded: ByteArray, algorithm: Int): ByteArray {
         // Parsing the entire DER object also rejects trailing bytes.
         val info = SubjectPublicKeyInfo.getInstance(encoded)
         val fields: Map<Int, Any> = when (val key = PublicKeyFactory.createKey(info)) {
             is ECPublicKeyParameters -> {
-                val p256 = SECNamedCurves.getByName("secp256r1")
-                require(algorithm == -7 && key.parameters.n == p256.n &&
-                    key.parameters.curve == p256.curve && key.parameters.g == p256.g)
+                ecAlgorithm(key.parameters, algorithm)
                 val point = key.q.normalize()
-                linkedMapOf(1 to 2, 3 to algorithm, -1 to 1,
+                linkedMapOf(1 to 2, 3 to algorithm, -1 to if (algorithm == -7) 1 else 2,
                     -2 to point.affineXCoord.encoded, -3 to point.affineYCoord.encoded)
+            }
+            is MLDSAPublicKeyParameters -> {
+                require(info.algorithm.parameters == null && PasskeyAlgorithms.mlDsaOids[info.algorithm.algorithm] == algorithm)
+                // RFC 9964 AKP: the raw public key, without its SPKI wrapper.
+                linkedMapOf(1 to 7, 3 to algorithm, -1 to key.encoded)
             }
             is RSAKeyParameters -> {
                 require(algorithm in listOf(-257, -37) && !key.isPrivate &&

@@ -72,7 +72,8 @@ internal object DevicePasskeyShape {
             if (payload.getString(field).isBlank()) invalid("${field}_missing")
         val number = payload.opt("public_key_algorithm") as? Number ?: invalid("algorithm_missing")
         if (number.toDouble() != number.toInt().toDouble()) invalid("algorithm_invalid")
-        if (payload.getInt("public_key_algorithm") !in listOf(-7, -257, -37, -8)) invalid("algorithm_unsupported")
+        if (number.toInt() !in takagi.ru.monica.passkey.PasskeyAlgorithms.portable &&
+            number.toInt() !in listOf(-257, -37, -8)) invalid("algorithm_unsupported")
         if (payload.getString("key_status") !in listOf("portable", "reference")) invalid("key_status_invalid")
         val eligibility = backupFlag(payload, "backup_eligible")
         val state = backupFlag(payload, "backup_state")

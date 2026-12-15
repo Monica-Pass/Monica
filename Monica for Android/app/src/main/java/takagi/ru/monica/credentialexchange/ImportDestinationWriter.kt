@@ -239,7 +239,7 @@ class ImportDestinationWriter(
     fun canImportPasskey(entry: PasskeyEntry): Boolean =
         (destination.bitwardenId == null || !PasskeyPrivateKeyStore.containsBlobs(entry.privateKeyAlias)) &&
             PasskeyPrivateKeyStore.hasUsablePrivateKey(context, entry.privateKeyAlias) &&
-            (destination.bitwardenId == null || (entry.publicKeyAlgorithm == PasskeyEntry.ALGORITHM_ES256 && entry.backupEligible != false))
+            (destination.bitwardenId == null || (entry.publicKeyAlgorithm in takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenCurves && entry.backupEligible != false))
 
     suspend fun insertPassword(entry: PasswordEntry, importedFields: List<CustomFieldBackupEntry> = emptyList()): Long =
         destination.password(entry).copy(

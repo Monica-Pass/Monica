@@ -3,6 +3,7 @@ package takagi.ru.monica.bitwarden.mapper
 import takagi.ru.monica.bitwarden.BitwardenWireTime
 import takagi.ru.monica.bitwarden.api.*
 import takagi.ru.monica.data.PasskeyEntry
+import takagi.ru.monica.passkey.PasskeyAlgorithms
 import takagi.ru.monica.passkey.PasskeyCredentialIdCodec
 import takagi.ru.monica.passkey.PasskeyPrivateKeySupport
 
@@ -33,14 +34,17 @@ class PasskeyMapper : BitwardenMapper<PasskeyEntry> {
             ?: item.credentialId
         require(item.signCount in 0L..0xffffffffL) { "Invalid WebAuthn signature counter" }
         val counter = item.signCount.toString()
+        val curve = PasskeyAlgorithms.bitwardenCurves.getValue(item.publicKeyAlgorithm)
+        val decoded = PasskeyPrivateKeySupport.decodeFlexiblePrivateKey(item.privateKeyAlias)
+        require(decoded == null || decoded.publicKeyAlgorithm == item.publicKeyAlgorithm) { "Passkey curve mismatch" }
 
-        val fido2Credentials = if (canUseAsBitwardenKeyValue(item.privateKeyAlias) && item.rpId.isNotBlank()) {
+        val fido2Credentials = if (decoded != null && item.rpId.isNotBlank()) {
             listOf(
                 CipherLoginFido2CredentialApiData(
                     credentialId = bitwardenCredentialId,
                     keyType = "public-key",
-                    keyAlgorithm = algorithmToBitwarden(item.publicKeyAlgorithm),
-                    keyCurve = "P-256",
+                    keyAlgorithm = "ECDSA",
+                    keyCurve = curve,
                     keyValue = item.privateKeyAlias,
                     rpId = item.rpId,
                     rpName = item.rpName.takeIf { it.isNotBlank() },
@@ -106,8 +110,8 @@ class PasskeyMapper : BitwardenMapper<PasskeyEntry> {
             userId = fido2?.userHandle ?: metadata?.userId ?: "",
             userName = userName,
             userDisplayName = userDisplayName,
-            publicKeyAlgorithm = parseAlgorithm(
-                fido2?.keyAlgorithm,
+            publicKeyAlgorithm = PasskeyAlgorithms.bitwardenAlgorithm(
+                fido2?.keyAlgorithm, fido2?.keyCurve,
                 metadata?.publicKeyAlgorithm ?: PasskeyEntry.ALGORITHM_ES256
             ),
             publicKey = "",
@@ -259,31 +263,7 @@ class PasskeyMapper : BitwardenMapper<PasskeyEntry> {
             .getOrElse { System.currentTimeMillis() }
     }
 
-    private fun parseAlgorithm(value: String?, fallback: Int): Int {
-        val parsed = value?.trim()?.toIntOrNull()
-        if (parsed != null) return parsed
-        return when (value?.trim()?.lowercase()) {
-            "es256", "ecdsa" -> PasskeyEntry.ALGORITHM_ES256
-            "rs256", "rsa" -> PasskeyEntry.ALGORITHM_RS256
-            "ps256" -> PasskeyEntry.ALGORITHM_PS256
-            "eddsa", "ed25519" -> PasskeyEntry.ALGORITHM_EDDSA
-            else -> fallback
-        }
-    }
 
-    private fun algorithmToBitwarden(algorithm: Int): String {
-        return when (algorithm) {
-            PasskeyEntry.ALGORITHM_ES256 -> "ECDSA"
-            PasskeyEntry.ALGORITHM_RS256 -> "RSA"
-            PasskeyEntry.ALGORITHM_PS256 -> "PS256"
-            PasskeyEntry.ALGORITHM_EDDSA -> "EdDSA"
-            else -> "ECDSA"
-        }
-    }
-
-    private fun canUseAsBitwardenKeyValue(value: String): Boolean {
-        return PasskeyPrivateKeySupport.exportPkcs8Base64(value) != null
-    }
 
     private fun buildReferenceCredentialId(cipherId: String): String {
         return "bw_ref_$cipherId"

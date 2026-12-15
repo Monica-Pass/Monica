@@ -1774,7 +1774,8 @@ class CipherSyncProcessor(
             val discoverable = parseBooleanText(decryptOrPlain(credential.discoverable, key))
             val creationDate = parseCreationDateMillis(decryptOrPlain(credential.creationDate, key))
             val keyAlgorithm = decryptOrPlain(credential.keyAlgorithm, key)
-            val publicKeyAlgorithm = parseAlgorithm(keyAlgorithm)
+            val publicKeyAlgorithm = takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenAlgorithm(
+                keyAlgorithm, decryptOrPlain(credential.keyCurve, key))
 
             val hasAnySignal = credentialId.isNotBlank() ||
                 keyValue.isNotBlank() ||
@@ -1901,18 +1902,6 @@ class CipherSyncProcessor(
     private fun parseCreationDateMillis(value: String?): Long? {
         if (value.isNullOrBlank()) return null
         return runCatching { BitwardenWireTime.parse(value).toEpochMilli() }.getOrNull()
-    }
-
-    private fun parseAlgorithm(value: String?): Int {
-        val parsed = value?.trim()?.toIntOrNull()
-        if (parsed != null) return parsed
-        return when (value?.trim()?.lowercase()) {
-            "es256", "ecdsa" -> PasskeyEntry.ALGORITHM_ES256
-            "rs256", "rsa" -> PasskeyEntry.ALGORITHM_RS256
-            "ps256" -> PasskeyEntry.ALGORITHM_PS256
-            "eddsa", "ed25519" -> PasskeyEntry.ALGORITHM_EDDSA
-            else -> PasskeyEntry.ALGORITHM_ES256
-        }
     }
 
     private fun buildReferenceCredentialId(cipherId: String, index: Int): String {

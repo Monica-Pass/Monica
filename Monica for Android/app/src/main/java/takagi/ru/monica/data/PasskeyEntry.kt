@@ -182,6 +182,11 @@ data class PasskeyEntry(
      */
     fun getAlgorithmName(): String = when (publicKeyAlgorithm) {
         -7 -> "ES256 (ECDSA P-256)"
+        ALGORITHM_ES384 -> "ES384 (ECDSA P-384)"
+        ALGORITHM_ESP384 -> "ESP384 (ECDSA P-384)"
+        ALGORITHM_ML_DSA_44 -> "ML-DSA-44"
+        ALGORITHM_ML_DSA_65 -> "ML-DSA-65"
+        ALGORITHM_ML_DSA_87 -> "ML-DSA-87"
         -257 -> "RS256 (RSA PKCS#1)"
         -37 -> "PS256 (RSA PSS)"
         -8 -> "EdDSA (Ed25519)"
@@ -196,6 +201,11 @@ data class PasskeyEntry(
 
         // COSE 算法常量
         const val ALGORITHM_ES256 = -7
+        const val ALGORITHM_ES384 = -35
+        const val ALGORITHM_ESP384 = -51
+        const val ALGORITHM_ML_DSA_44 = -48
+        const val ALGORITHM_ML_DSA_65 = -49
+        const val ALGORITHM_ML_DSA_87 = -50
         const val ALGORITHM_RS256 = -257
         const val ALGORITHM_PS256 = -37
         const val ALGORITHM_EDDSA = -8

@@ -53,6 +53,10 @@ internal object PasskeyTransferPolicy {
 
     /** Recheck the stored source at the writer. Mixed selections and bindings can bypass the list preview. */
     suspend fun requirePreservedExtensions(context: Context?, source: PasskeyEntry, requested: PasskeyEntry, copy: Boolean) {
+        if (requested.bitwardenVaultId != null && (copy || source.bitwardenVaultId != requested.bitwardenVaultId)) {
+            require(source.publicKeyAlgorithm == requested.publicKeyAlgorithm &&
+                source.publicKeyAlgorithm in PasskeyAlgorithms.bitwardenCurves) { "Unsupported Bitwarden passkey algorithm" }
+        }
         if (!PasskeyPrivateKeyStore.containsBlobs(source.privateKeyAlias) && !PasskeyPrivateKeyStore.containsBlobs(requested.privateKeyAlias)) return
         check(source.credentialId == requested.credentialId && source.privateKeyAlias == requested.privateKeyAlias) {
             "Passkey material changed; retry the transfer"
@@ -77,6 +81,8 @@ internal object PasskeyTransferPolicy {
     }
 
     private fun transferRestriction(entry: PasskeyEntry, target: UnifiedMoveCategoryTarget, status: PasskeyPortability): PasskeyMoveIssueReason? {
+        if ((target is UnifiedMoveCategoryTarget.BitwardenVaultTarget || target is UnifiedMoveCategoryTarget.BitwardenFolderTarget) &&
+            entry.publicKeyAlgorithm !in PasskeyAlgorithms.bitwardenCurves) return PasskeyMoveIssueReason.TRANSFER_RESTRICTED
         val key = (status as? PasskeyPortability.WithPrf)?.signingKeyStatus ?: status
         return when (key) {
             PasskeyPortability.KEY_UNAVAILABLE -> PasskeyMoveIssueReason.KEY_UNAVAILABLE

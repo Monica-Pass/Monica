@@ -62,11 +62,13 @@ internal object BitwardenJsonLocalMapper {
                     val data = key.jsonObject
                     val path = "login.fido2Credentials[$n]"
                     if (data.string("keyType") != "public-key") issue("$path.keyType")
-                    if (data.string("keyAlgorithm") != "ECDSA" || data.string("keyCurve") != "P-256") issue("$path.keyAlgorithm")
+                    val curve = data.string("keyCurve")
+                    if (data.string("keyAlgorithm") != "ECDSA" ||
+                        curve !in takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenCurves.values) issue("$path.keyAlgorithm")
                     val decoded = PasskeyPrivateKeySupport.decodeFlexiblePrivateKey(data.string("keyValue"))
                     try {
-                        if (decoded?.publicKeyAlgorithm != PasskeyEntry.ALGORITHM_ES256 ||
-                            (decoded.privateKey as? ECPrivateKey)?.params?.order?.toString(16) != "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551") issue("$path.keyValue")
+                        if (decoded == null || takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenCurves[decoded.publicKeyAlgorithm] != curve)
+                            issue("$path.keyValue")
                     } finally { decoded?.pkcs8Bytes?.fill(0) }
                     val id = data.string("credentialId").orEmpty()
                     if (!PasskeyCredentialIdCodec.isValid(id) || !ids.add(PasskeyCredentialIdCodec.normalize(id).orEmpty())) issue("$path.credentialId")
@@ -115,7 +117,8 @@ internal object BitwardenJsonLocalMapper {
                 PasskeyEntry(credentialId = key.string("credentialId")!!, rpId = key.string("rpId")!!,
                     rpName = key.string("rpName").orEmpty(), userId = key.string("userHandle").orEmpty(),
                     userName = key.string("userName").orEmpty(), userDisplayName = key.string("userDisplayName").orEmpty(),
-                    publicKey = "", privateKeyAlias = key.string("keyValue")!!, publicKeyAlgorithm = PasskeyEntry.ALGORITHM_ES256,
+                    publicKey = "", privateKeyAlias = key.string("keyValue")!!,
+                    publicKeyAlgorithm = takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenAlgorithm("ECDSA", key.string("keyCurve")),
                     createdAt = BitwardenWireTime.parse(key.string("creationDate")!!).toEpochMilli(), lastUsedAt = 0,
                     signCount = key.string("counter")!!.toLong(), isDiscoverable = key.string("discoverable") == "true",
                     passkeyMode = PasskeyEntry.MODE_BW_COMPAT, backupEligible = true, backupState = true)
