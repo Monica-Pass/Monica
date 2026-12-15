@@ -14,6 +14,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import takagi.ru.monica.onepassword.OnePasswordArchive
+import takagi.ru.monica.security.SessionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -125,6 +129,47 @@ class DataExportImportViewModel(
         destination: ImportDestination,
     ): Result<Int> = targetedImport {
         targetedImporter.importExchange(decoded, destination)
+    }
+
+    suspend fun importOnePassword(uri: Uri, destination: ImportDestination): Result<Int> = targetedImport {
+        val generation = SessionManager.lockGeneration.value
+        val job = currentCoroutineContext()
+        fun checkActive() {
+            job.ensureActive()
+            if (!SessionManager.isUnlocked.value || generation != SessionManager.lockGeneration.value) {
+                throw CancellationException()
+            }
+        }
+        checkActive()
+        try {
+            require(uri.scheme == "content")
+            requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                OnePasswordArchive.read(input, context.cacheDir, ::checkActive) { content ->
+                    // The restore layer also accepts Monica ciphertext. Wrap literal 1PUX values first.
+                    val wrapped = content.copy(
+                        passwords = content.passwords.map { row ->
+                            checkActive()
+                            row.copy(password = securityManager.encryptData(row.password),
+                                authenticatorKey = row.authenticatorKey.takeIf { it.isNotBlank() }
+                                    ?.let { securityManager.encryptData(it) }.orEmpty())
+                        },
+                        passwordHistory = content.passwordHistory.map {
+                            checkActive()
+                            it.copy(password = securityManager.encryptData(it.password))
+                        },
+                    )
+                    checkActive()
+                    targetedImporter.apply(wrapped, destination, progress = TransferProgressReporter {
+                        checkActive()
+                        importProgressReporter.report(it)
+                    })
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            throw IllegalArgumentException(strings.get(R.string.onepassword_error))
+        }
     }
 
     private suspend fun targetedImport(block: suspend () -> ImportResultSummary): Result<Int> = withContext(Dispatchers.IO) {

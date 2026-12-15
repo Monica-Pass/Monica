@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 支持导入 1Password 的未加密 1PUX v3 文件。各类项目以密码条目保存，保留分组自定义字段、隐藏状态、历史密码、文档和附件。缺少引用的附件时，导入会在写入前停止。
+
 - 目标版本升级至 Android 17（targetSdk 37），最低支持版本仍为 Android 8.0（minSdk 26）。
 - Android 14 及以上可在「设置 → 功能拓展」开启应用内预测性返回，默认关闭。在支持的页面上，滑动返回可预览上一页，取消手势即可留在当前页。首页仍需连续返回两次才会退出。
 - Android 17 及以上使用附近同步或连接局域网内的 WebDAV、Bitwarden 服务器时，可按需授权访问局域网。未授权时，附近同步暂停，已配对设备和同步设置保留。可在「权限管理 → 局域网」重新授权。
@@ -56,6 +58,8 @@
 - 设置 → 自动填充与通行密钥中可为新通行密钥启用 WebAuthn PRF，默认关闭。仅在网站请求且保存到本地、KeePass 或 MDBX 时生效；已有密钥不变。含 PRF 的密钥标明不能迁入 Bitwarden，无法保留 PRF 的移动和复制会被阻止。通过 Android 向其他密码管理器发送凭据时，会跳过未验证可保留 PRF 的通行密钥，并保留原件。
 
 ## English
+
+- Import unencrypted 1Password 1PUX v3 exports as password entries with section labels, protected custom fields, password history, documents and attachments. Missing attachment references stop the import before any entries are written.
 
 - Monica now targets Android 17 (targetSdk 37) and still supports Android 8.0 and later (minSdk 26).
 - On Android 14 and later, you can enable in-app predictive back under Settings → Extensions. It is off by default. On supported screens, swipe back to preview the previous page or cancel the gesture to stay where you are. Press Back twice to exit from the home screen as before.

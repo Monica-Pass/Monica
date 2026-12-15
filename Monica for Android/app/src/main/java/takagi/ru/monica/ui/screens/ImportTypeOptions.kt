@@ -25,6 +25,13 @@ fun importTypeOptions(): List<ImportTypeInfo> {
             fileHint = stringResource(R.string.bw_json_import_hint)
         ),
         ImportTypeInfo(
+            key = "onepassword",
+            icon = Icons.Default.Key,
+            title = stringResource(R.string.onepassword_title),
+            description = stringResource(R.string.onepassword_description),
+            fileHint = stringResource(R.string.onepassword_hint)
+        ),
+        ImportTypeInfo(
             key = "monica_zip",
             icon = Icons.Default.Archive,
             title = stringResource(R.string.import_type_monica_backup_title),

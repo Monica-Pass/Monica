@@ -147,6 +147,7 @@ fun ImportDataScreen(
     onImportBitwardenAuthenticatorCsv: suspend (Uri) -> Result<Int> = {
         Result.failure(IllegalStateException("Bitwarden Authenticator import is unavailable"))
     },
+    onImportOnePassword: suspend (Uri) -> Result<Int> = { Result.failure(IllegalStateException()) },
     onImportProtonPassCsv: suspend (Uri) -> Result<Int> = onImport,  // Proton Pass CSV导入
     onImportChromeCsv: suspend (Uri) -> Result<Int> = onImport,  // Chrome CSV导入
     onImportPasswordKeyboardCsv: suspend (
@@ -498,6 +499,11 @@ fun ImportDataScreen(
                                         localImporting = true
                                         try {
                                             when (effectiveImportType) {
+                                                "onepassword" -> {
+                                                    val result = backgroundImporter.run(onImportOnePassword, uri)
+                                                    localImporting = false
+                                                    handleImportResult(result, context, snackbarHostState, effectiveImportType, onNavigateBack)
+                                                }
                                                 "bitwarden_json" -> {
                                                     localImporting = false
                                                     showBitwardenJsonDialog = true
@@ -1062,7 +1068,7 @@ fun ImportDataScreen(
                                     // 根据导入类型选择不同的文件过滤器
                                     when (effectiveImportType) {
                                         "monica_zip" -> FileOperationHelper.importFromZip(act)
-                                        "kdbx" -> FileOperationHelper.importFromKdbx(act)
+                                        "kdbx", "onepassword" -> FileOperationHelper.importFromKdbx(act)
                                         "keepass_csv" -> FileOperationHelper.importFromCsv(act)
                                         "bitwarden_csv" -> FileOperationHelper.importFromCsv(act)
                                         "proton_pass_csv" -> FileOperationHelper.importFromCsv(act)
@@ -1648,6 +1654,7 @@ private tailrec fun Context.findImportActivity(): Activity? = when (this) {
 internal fun importTypePolygon(key: String): RoundedPolygon = when (key) {
     "monica_zip" -> MaterialShapes.Cookie9Sided
     "kdbx" -> MaterialShapes.Gem
+    "onepassword" -> MaterialShapes.Gem
     "bitwarden_json" -> MaterialShapes.Pentagon
     "aegis" -> MaterialShapes.Cookie6Sided
     "stratum" -> MaterialShapes.Arch

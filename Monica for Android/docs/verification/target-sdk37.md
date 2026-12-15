@@ -8,6 +8,8 @@ Each final debug build passed 60 JVM cases. The API 37 rerun passed 34 checks pe
 
 All ten merged native libraries per edition and ABI (arm64-v8a and x86_64) had ELF LOAD alignment of at least 16384 bytes. Both x86_64 debug and R8 packages passed zipalign -c -P 16 4 and ELF checks. The upgrade AVD used 4096-byte pages. These checks alone do not establish 16 KB runtime behavior. Physical device, production signing and live self-hosted service compatibility remain outside this test.
 
+An additional run on the official API 37 Google APIs 16 KB x86_64 image (revision 8, `getconf PAGE_SIZE` = 16384) verified both New R8 hashes below. Each edition completed initial setup, saved a synthetic login, opened its details, restarted with a different process ID and read the secret again after unlocking. The first main attempt selected the title still in the editor behind the keyboard; the corrected run explicitly dismissed the IME and checked the list and detail before restarting. This is a separate emulator smoke test, not a physical-device upgrade.
+
 | Test build | SHA-256 |
 | --- | --- |
 | main Old R8 | `2be683ab708dd73538e05aef758cc60e301df7d6903e6384317284dc23ef7fc2` |
