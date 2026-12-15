@@ -62,13 +62,21 @@ class BitwardenSyncQueueInstrumentedTest {
 
     @Test fun actualSettingsOpensLiveQueueCountsChangeAndRetryTargetsOnlyItsAccount() = withFixture { f ->
         var showQueue by mutableStateOf(false)
+        fun openQueue() {
+            val entry = hasTestTag("bitwarden_sync_queue_entry")
+            // On phones the settings list composes this row only after scrolling past the vaults.
+            if (compose.onAllNodes(entry).fetchSemanticsNodes().isEmpty()) {
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(entry)
+            }
+            compose.onNode(entry).performScrollTo().performClick()
+        }
         compose.setContent { MonicaTheme { Surface {
             if (showQueue) BitwardenSyncQueueScreen(f.model) { showQueue = false }
             else BitwardenSettingsScreen(f.model, onNavigateBack = {}, onNavigateToLogin = {},
                 onNavigateToVault = {}, onNavigateToAccount = {}, onNavigateToSyncQueue = { showQueue = true })
         } } }
         compose.waitUntil(10000) { f.model.syncQueueSummary.value.pending == 2 }
-        compose.onNodeWithTag("bitwarden_sync_queue_entry").performScrollTo().performClick()
+        openQueue()
         compose.onNodeWithTag("bitwarden_real_sync_queue").assertIsDisplayed()
         compose.waitUntil(10000) { f.model.syncQueueByVault.value[f.first]?.let {
             f.model.isSyncQueueCurrent(it) && it.items.any { row -> row.title == f.pending.title }
@@ -79,8 +87,10 @@ class BitwardenSyncQueueInstrumentedTest {
         compose.waitUntil(10000) { compose.onAllNodesWithText(f.pending.title).fetchSemanticsNodes().isEmpty() }
         compose.runOnIdle { showQueue = false }
         compose.waitUntil(10000) { f.model.syncQueueSummary.value.pending == 1 }
-        compose.onNodeWithTag("bitwarden_sync_queue_entry").performScrollTo().performClick()
-        compose.onNodeWithTag("bitwarden_queue_retry_${f.first}").performScrollTo().performClick()
+        openQueue()
+        val retry = hasTestTag("bitwarden_queue_retry_${f.first}")
+        compose.onNodeWithTag("bitwarden_real_sync_queue").performScrollToNode(retry)
+        compose.onNode(retry).performClick()
         compose.waitUntil(10000) { f.model.syncStatusByVault.value[f.first]?.lastTriggerReason == SyncTriggerReason.MANUAL }
         assertNotEquals(SyncTriggerReason.MANUAL, f.model.syncStatusByVault.value[f.second]?.lastTriggerReason)
     }

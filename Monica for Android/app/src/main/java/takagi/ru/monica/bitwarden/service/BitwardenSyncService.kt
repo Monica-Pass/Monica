@@ -243,9 +243,9 @@ class BitwardenSyncService(
         try {
             requireCurrent()
             val vaultApi = apiManager.getVaultApi(vault)
-            val response = vaultApi.syncSource(
-                authorization = "Bearer $accessToken"
-            )
+            val response = downloadBitwardenSync(requireCurrent) {
+                vaultApi.syncSource(authorization = "Bearer $accessToken")
+            }
             
             requireCurrent()
             if (!response.isSuccessful) {

@@ -4,6 +4,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -18,6 +20,51 @@ import takagi.ru.monica.bitwarden.sync.SyncManagerConfig
 import takagi.ru.monica.bitwarden.sync.SyncTriggerReason
 
 class BitwardenSyncOrchestratorTest {
+    @Test
+    fun cancelledWaiterDoesNotScheduleAnUnrelatedRetry() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val orchestrator = BitwardenSyncOrchestrator(
+            strings = xmlTestStrings("en"), scope = this,
+            isAutoSyncEnabled = { true }, checkNetwork = { NetworkGateResult.ALLOWED },
+            isVaultUnlocked = { true },
+            executeSync = { _, _ -> entered.complete(Unit); awaitCancellation() }
+        )
+        val waiter = orchestrator.requestSync(7L, SyncTriggerReason.MANUAL)
+        withTimeout(5_000) { entered.await() }
+        waiter.cancelAndJoin()
+        val status = orchestrator.statusByVault.value.getValue(7L)
+        assertEquals(false, status.isRunning)
+        assertEquals(null, status.nextRetryAt)
+        assertEquals(null, status.lastError)
+        assertEquals(null, status.lastSuccessAt)
+    }
+
+    @Test
+    fun mergedNotificationPreservesFailureAndDoesNotThrottleNextPageSync() = runBlocking {
+        val count = AtomicInteger()
+        val orchestrator = BitwardenSyncOrchestrator(
+            strings = xmlTestStrings("en"), scope = this,
+            isAutoSyncEnabled = { true }, checkNetwork = { NetworkGateResult.ALLOWED },
+            isVaultUnlocked = { true }, nowProvider = { 100_000L },
+            executeSync = { _, _ ->
+                when (count.incrementAndGet()) {
+                    1 -> SyncExecutionOutcome.FatalError("Previous failure")
+                    2 -> SyncExecutionOutcome.NotExecuted
+                    else -> SyncExecutionOutcome.Success(2, 2, 0, 0, 0)
+                }
+            }
+        )
+        orchestrator.requestSync(7L, SyncTriggerReason.MANUAL).join()
+        orchestrator.requestSync(7L, SyncTriggerReason.REMOTE_NOTIFICATION).join()
+        val status = orchestrator.statusByVault.value.getValue(7L)
+        assertEquals("Previous failure", status.lastError)
+        assertEquals(null, status.lastSuccessAt)
+        assertEquals(false, status.isRunning)
+        orchestrator.requestSync(7L, SyncTriggerReason.PAGE_ENTER).join()
+        assertEquals(3, count.get())
+        assertEquals(100_000L, orchestrator.statusByVault.value.getValue(7L).lastSuccessAt)
+    }
+
 
     @Test
     fun pendingPageEnterWhileSyncingDoesNotBypassThrottleAfterSuccess() = runBlocking {

@@ -1264,7 +1264,11 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
             }
             BitwardenCoordinatedSyncResult.Merged,
             is BitwardenCoordinatedSyncResult.Skipped -> {
-                BitwardenRepository.SendSyncResult.Success(repository.getSends(vaultId))
+                BitwardenRepository.SendSyncResult.Warning(
+                    repository.getSends(vaultId),
+                    strings.get(if (coordinatedResult == BitwardenCoordinatedSyncResult.Merged)
+                        R.string.sync_status_syncing_short else R.string.legacy_ui_sync_cancelled)
+                )
             }
             is BitwardenCoordinatedSyncResult.Blocked -> {
                 BitwardenRepository.SendSyncResult.Error(
@@ -1881,22 +1885,8 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         return when (val coordinatedResult = runRepositorySyncThroughCoordinator(vault.id, silent)) {
             BitwardenCoordinatedSyncResult.Merged,
             is BitwardenCoordinatedSyncResult.Skipped -> {
-                if (!silent) {
-                    _syncState.value = SyncState.Success(
-                        appliedChangeCount = 0,
-                        availableOfflineCount = 0,
-                        conflictCount = 0,
-                        uploadFailedCount = 0,
-                        skippedDueToLocalDirtyCount = 0
-                    )
-                }
-                SyncExecutionOutcome.Success(
-                    appliedChangeCount = 0,
-                    availableOfflineCount = 0,
-                    conflictCount = 0,
-                    uploadFailedCount = 0,
-                    skippedDueToLocalDirtyCount = 0
-                )
+                if (!silent) _syncState.value = SyncState.Idle
+                SyncExecutionOutcome.NotExecuted
             }
 
             is BitwardenCoordinatedSyncResult.Blocked -> {
@@ -1911,14 +1901,8 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
             }
 
             is BitwardenCoordinatedSyncResult.Canceled -> {
-                val message = coordinatedResult.reason ?: strings.get(R.string.legacy_ui_sync_cancelled)
-                if (!silent) {
-                    _syncState.value = SyncState.Error(message)
-                    _events.emit(BitwardenEvent.ShowError(strings.get(R.string.legacy_ui_sync_failed_detail, message)))
-                } else {
-                    Log.w(TAG, "Silent auto sync canceled: $message")
-                }
-                classifyError(message)
+                if (!silent) _syncState.value = SyncState.Idle
+                SyncExecutionOutcome.NotExecuted
             }
 
             is BitwardenCoordinatedSyncResult.Failed -> {

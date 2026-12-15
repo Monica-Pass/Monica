@@ -142,8 +142,10 @@ suspend fun BitwardenRepository.syncForUserVisibleRequest(
 internal fun BitwardenCoordinatedSyncResult.toRepositorySyncResultForUi(strings: StringResolver): BitwardenRepository.SyncResult {
     return when (this) {
         is BitwardenCoordinatedSyncResult.Completed -> result
-        BitwardenCoordinatedSyncResult.Merged -> emptyBitwardenSyncSuccess()
-        is BitwardenCoordinatedSyncResult.Skipped -> emptyBitwardenSyncSuccess()
+        BitwardenCoordinatedSyncResult.Merged ->
+            BitwardenRepository.SyncResult.Error(strings.get(R.string.sync_status_syncing_short))
+        is BitwardenCoordinatedSyncResult.Skipped ->
+            BitwardenRepository.SyncResult.Error(strings.get(R.string.legacy_ui_sync_cancelled))
         is BitwardenCoordinatedSyncResult.Blocked -> {
             BitwardenRepository.SyncResult.Error(error.redactedMessage ?: error.kind.name)
         }
@@ -164,18 +166,4 @@ fun SyncError.toBitwardenBlockReason(): SyncBlockReason {
         SyncErrorKind.TARGET_LOCKED -> SyncBlockReason.VAULT_LOCKED
         else -> SyncBlockReason.NETWORK_UNAVAILABLE
     }
-}
-
-private fun emptyBitwardenSyncSuccess(): BitwardenRepository.SyncResult.Success {
-    return BitwardenRepository.SyncResult.Success(
-        appliedChangeCount = 0,
-        remoteAddedCount = 0,
-        remoteUpdatedCount = 0,
-        uploadedCount = 0,
-        deletedCount = 0,
-        availableOfflineCount = 0,
-        conflictCount = 0,
-        uploadFailedCount = 0,
-        skippedDueToLocalDirtyCount = 0
-    )
 }

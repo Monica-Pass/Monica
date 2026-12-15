@@ -9,6 +9,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,32 @@ import takagi.ru.monica.security.SessionManager
 /** Synthetic captured leases with real /sync, Room rollback and MDK-encrypted Send cache. */
 @RunWith(AndroidJUnit4::class)
 class BitwardenSyncPublicationInstrumentedTest {
+    @Test fun interruptedDownloadRetriesOnlyTheReadAndPublishesTheCompleteSnapshot() = scenario {
+        interruptDownload()
+        enqueue(folders = listOf(remoteFolder))
+        val result = service { action -> action() }.fullSync(vault, token, key)
+        assertTrue("Expected recovery: $result", result is SyncResult.Success)
+        assertEquals(2, server.requestCount)
+        repeat(2) {
+            val request = server.takeRequest()
+            assertEquals("GET", request.method)
+            assertTrue(request.path!!.contains("/sync?"))
+        }
+        assertNotNull(row().lastSyncAt)
+        assertEquals("Synthetic folder", database.bitwardenFolderDao().getFolderByBitwardenId(remoteFolder.id)?.name)
+    }
+
+    @Test fun persistentDisconnectPreservesLocalRowAndDoesNotMarkSuccess() = scenario {
+        val local = insertPassword()
+        repeat(2) { interruptDownload() }
+        enqueue()
+        val result = service { action -> action() }.fullSync(vault, token, key)
+        assertTrue(result is SyncResult.Error)
+        assertEquals(2, server.requestCount)
+        assertEquals(vault, row())
+        assertEquals(local, database.passwordEntryDao().getPasswordEntryById(local.id))
+    }
+
     @Test fun revokedFolderPublicationCannotInsertOrReportSuccess() = scenario {
         var reached = false
         enqueue(folders = listOf(remoteFolder))
@@ -254,6 +281,11 @@ class BitwardenSyncPublicationInstrumentedTest {
             context, apiManager, sessionIsActive = { id, captured ->
                 current && id == vault.id && captured === key && repository.isVaultUnlocked(id)
             }, transportIsActive = { current }, publication = { _, _, action -> publish(action) })
+
+        fun interruptDownload() {
+            server.enqueue(MockResponse().setBody("""{"profile":{},"ciphers":[]}""")
+                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
+        }
 
         fun enqueue(folders: List<FolderApiResponse> = emptyList(), sends: List<SendApiResponse>? = null) {
             val response = SyncResponse(ProfileResponse(id = vault.userId!!, email = vault.email, securityStamp = stamp),

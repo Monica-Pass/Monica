@@ -8,7 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,7 @@ enum class SyncBlockReason {
 }
 
 sealed class SyncExecutionOutcome {
+    data object NotExecuted : SyncExecutionOutcome()
     data class Success(
         val appliedChangeCount: Int,
         val availableOfflineCount: Int,
@@ -289,7 +292,7 @@ internal class BitwardenSyncOrchestrator(
                 executeCurrent()
             }
         } catch (error: CancellationException) {
-            SyncExecutionOutcome.RetryableError(error.message ?: strings.get(R.string.legacy_ui_sync_cancelled))
+            SyncExecutionOutcome.NotExecuted
         } catch (error: Exception) {
             SyncExecutionOutcome.RetryableError(error.message ?: strings.get(R.string.bitwarden_message_sync_failed))
         }
@@ -297,10 +300,15 @@ internal class BitwardenSyncOrchestrator(
         var pendingReasonToReplay: SyncTriggerReason? = null
         var pendingValidityToReplay: (() -> Boolean)? = null
         mutex.withLock {
-            val runtime = runtimeOf(vaultId)
+            val runtime = runtimes[vaultId] ?: return
             runtime.isRunning = false
 
             when (outcome) {
+                SyncExecutionOutcome.NotExecuted -> {
+                    // The shared coordinator owns the result. Do not advance the quiet window
+                    // or overwrite a real outcome when a waiter exits or a request is merged.
+                    updateStatus(vaultId) { it?.copy(isRunning = false, queuedReason = runtime.pendingReason) }
+                }
                 null -> {
                     runtime.retryJob?.cancel()
                     runtime.retryJob = null
@@ -391,6 +399,7 @@ internal class BitwardenSyncOrchestrator(
 
         val executionStartedAt = startedAt ?: SyncDiagnostics.now()
         when (outcome) {
+            SyncExecutionOutcome.NotExecuted -> SyncDiagnostics.skipped(taskId, target, trigger, "not_executed")
             null -> SyncDiagnostics.skipped(taskId, target, trigger, "request_revoked")
             is SyncExecutionOutcome.Success -> SyncDiagnostics.success(
                 taskId = taskId,
@@ -423,6 +432,7 @@ internal class BitwardenSyncOrchestrator(
                 detail = "retryable=false"
             )
         }
+        currentCoroutineContext().ensureActive()
     }
 
     private fun runtimeOf(vaultId: Long): VaultRuntime {

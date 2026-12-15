@@ -17,14 +17,14 @@ import takagi.ru.monica.bitwarden.sync.toRepositorySyncResultForUi
 class BitwardenRepositorySyncTest {
 
     @Test
-    fun mergedCoordinatorResultMapsToEmptySuccessForUi() {
-        val result = BitwardenCoordinatedSyncResult.Merged.toRepositorySyncResultForUi(xmlTestStrings("en"))
-
-        assertTrue(result is BitwardenRepository.SyncResult.Success)
-        result as BitwardenRepository.SyncResult.Success
-        assertEquals(0, result.appliedChangeCount)
-        assertEquals(0, result.uploadedCount)
-        assertEquals(0, result.conflictCount)
+    fun requestsWithoutAnExecutionCannotReportSuccessForUi() {
+        val strings = xmlTestStrings("en")
+        for (outcome in listOf(
+            BitwardenCoordinatedSyncResult.Merged,
+            BitwardenCoordinatedSyncResult.Skipped("throttle:100ms")
+        )) {
+            assertTrue(outcome.toRepositorySyncResultForUi(strings) is BitwardenRepository.SyncResult.Error)
+        }
     }
 
     @Test

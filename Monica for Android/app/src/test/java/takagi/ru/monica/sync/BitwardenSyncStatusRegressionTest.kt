@@ -1,5 +1,7 @@
 package takagi.ru.monica.sync
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -17,10 +19,44 @@ import takagi.ru.monica.bitwarden.sync.SyncBlockReason
 import takagi.ru.monica.bitwarden.sync.VaultSyncStatus
 import takagi.ru.monica.bitwarden.sync.awaitCoordinatedBitwardenSync
 import takagi.ru.monica.bitwarden.sync.mergeBitwardenSyncStatuses
+import takagi.ru.monica.bitwarden.sync.toRepositorySyncResultForUi
 import takagi.ru.monica.localization.xmlTestStrings
 
 class BitwardenSyncStatusRegressionTest {
     private val strings by lazy { xmlTestStrings("en") }
+
+    @Test
+    fun notificationMergedIntoFailingManualSyncCannotAcknowledgeAnUpload() = runBlocking {
+        val target = SyncTarget.BitwardenVault(92_005L)
+        val manual = SyncRequest("manual-92005", target, SyncTrigger.MANUAL, System.currentTimeMillis())
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val failure = BitwardenRepository.SyncResult.Error("Sync failed: Network I/O failed")
+        val owner = async {
+            awaitCoordinatedBitwardenSync(manual, strings) {
+                entered.complete(Unit)
+                release.await()
+                failure
+            }
+        }
+        val notification = manual.copy(requestId = "notify-92005", trigger = SyncTrigger.APP_START,
+            priority = SyncPriority.BACKGROUND, mode = SyncMode.SILENT)
+        val result = try {
+            withTimeout(5_000) {
+                entered.await()
+                awaitCoordinatedBitwardenSync(notification, strings) { error("Duplicate sync") }
+            }
+        } finally {
+            release.complete(Unit)
+        }
+        assertSame(BitwardenCoordinatedSyncResult.Merged, result)
+        assertSame(failure, (owner.await() as BitwardenCoordinatedSyncResult.Completed).result)
+        val status = withTimeout(5_000) {
+            SyncTaskRunner.observe(target).filterNotNull().first { it.phase == SyncPhase.FAILED }
+        }
+        assertNull(status.lastSuccessAtMillis)
+        assertTrue(result.toRepositorySyncResultForUi(strings) is BitwardenRepository.SyncResult.Error)
+    }
 
     @Test
     fun returnedConnectionResetFailsCoordinatorAndPreservesRepositoryError() = runBlocking {
