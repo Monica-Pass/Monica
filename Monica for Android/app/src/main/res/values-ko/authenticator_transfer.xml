@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Google OTP QR 코드</string>
+    <string name="google_otp_scan">이전용 QR 코드 스캔</string>
+    <string name="google_otp_export">QR 코드당 최대 10개 계정</string>
+    <string name="totp_csv_title">TOTP 보안 키(평문 CSV)</string>
+    <string name="totp_csv_description">선택한 보관함의 모든 TOTP 보안 키</string>
+    <string name="otp_export_warning">키가 암호화되지 않습니다. 키를 보는 사람은 누구나 인증 코드를 생성할 수 있습니다.</string>
+    <string name="otp_export_count">내보냄: %1$d개 · 건너뜀: %2$d개</string>
+</resources>

@@ -2,6 +2,7 @@ package takagi.ru.monica.ui.screens
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Keyboard
@@ -23,6 +24,13 @@ fun importTypeOptions(): List<ImportTypeInfo> {
             title = stringResource(R.string.bw_json_title),
             description = stringResource(R.string.bw_json_description),
             fileHint = stringResource(R.string.bw_json_import_hint)
+        ),
+        ImportTypeInfo(
+            key = "google_qr",
+            icon = Icons.Default.QrCodeScanner,
+            title = stringResource(R.string.google_otp_qr),
+            description = stringResource(R.string.google_otp_scan),
+            fileHint = stringResource(R.string.google_otp_scan)
         ),
         ImportTypeInfo(
             key = "onepassword",

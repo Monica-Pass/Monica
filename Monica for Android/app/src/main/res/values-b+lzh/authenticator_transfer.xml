@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Google 驗證器二維碼</string>
+    <string name="google_otp_scan">掃遷移碼</string>
+    <string name="google_otp_export">每碼至多十戶</string>
+    <string name="totp_csv_title">TOTP 明鑰（CSV）</string>
+    <string name="totp_csv_description">盡出所選庫之 TOTP 鑰</string>
+    <string name="otp_export_warning">此鑰未密，見者皆可生驗證碼。</string>
+    <string name="otp_export_count">已出 %1$d，略 %2$d</string>
+</resources>

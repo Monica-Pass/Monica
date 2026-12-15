@@ -225,17 +225,22 @@ object TotpUriParser {
         return result
     }
 
+    internal class MigrationPage(val size: Int, val index: Int, val id: Int?, val items: List<TotpParseResult>)
+
+    internal fun migrationPage(uri: String): MigrationPage {
+        val payload = parseMigrationPayload(decodeMigrationPayload(extractMigrationData(uri.trim())))
+        validateMigrationBatch(payload)
+        val size = payload.batchSize ?: 1
+        require(size <= 512 && (size == 1 || payload.batchId != null))
+        return MigrationPage(size, payload.batchIndex ?: 0, payload.batchId, payload.items.map(::toParseResult))
+    }
+
     private fun parseOtpAuthMigrationUri(uri: String): MigrationParseOutcome {
         return try {
-            val encodedData = extractMigrationData(uri)
-            val payload = decodeMigrationPayload(encodedData)
-            val parsedPayload = parseMigrationPayload(payload)
-            validateMigrationBatch(parsedPayload)
-            val items = parsedPayload.items.map(::toParseResult)
-            if (items.isEmpty()) {
-                migrationFailure(MigrationFailureReason.MALFORMED_PAYLOAD)
-            }
-            MigrationParseOutcome.Success(items)
+            val payload = parseMigrationPayload(decodeMigrationPayload(extractMigrationData(uri)))
+            validateMigrationBatch(payload)
+            if ((payload.batchSize ?: 1) > 1) migrationFailure(MigrationFailureReason.MULTI_QR_BATCH)
+            MigrationParseOutcome.Success(payload.items.map(::toParseResult))
         } catch (error: MigrationParseException) {
             MigrationParseOutcome.Failure(error.reason)
         } catch (_: Exception) {
@@ -383,9 +388,6 @@ object TotpUriParser {
         val batchIndex = payload.batchIndex ?: 0
         if (batchSize <= 0 || batchIndex < 0 || batchIndex >= batchSize) {
             migrationFailure(MigrationFailureReason.MALFORMED_PAYLOAD)
-        }
-        if (batchSize > 1) {
-            migrationFailure(MigrationFailureReason.MULTI_QR_BATCH)
         }
     }
 

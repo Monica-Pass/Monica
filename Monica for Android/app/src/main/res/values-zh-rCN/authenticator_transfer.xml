@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Google 验证器二维码</string>
+    <string name="google_otp_scan">扫描迁移二维码</string>
+    <string name="google_otp_export">每张二维码最多 10 个账号</string>
+    <string name="totp_csv_title">TOTP 明文密钥（CSV）</string>
+    <string name="totp_csv_description">导出所选库中的全部 TOTP 密钥</string>
+    <string name="otp_export_warning">密钥未加密，任何看到密钥的人都能生成你的验证码。</string>
+    <string name="otp_export_count">已导出 %1$d 个，跳过 %2$d 个</string>
+</resources>

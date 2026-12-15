@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Codici QR di Google Authenticator</string>
+    <string name="google_otp_scan">Scansiona i codici QR di trasferimento</string>
+    <string name="google_otp_export">Fino a 10 account per codice QR</string>
+    <string name="totp_csv_title">Chiavi TOTP (CSV in chiaro)</string>
+    <string name="totp_csv_description">Tutte le chiavi TOTP della cassaforte selezionata</string>
+    <string name="otp_export_warning">Le chiavi non sono cifrate. Chiunque le veda può generare i tuoi codici.</string>
+    <string name="otp_export_count">Esportate: %1$d · Ignorate: %2$d</string>
+</resources>

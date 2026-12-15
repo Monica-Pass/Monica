@@ -158,6 +158,7 @@ fun ImportDataScreen(
     onImportBitwardenJson: suspend (Uri, String?, takagi.ru.monica.bitwarden.export.BitwardenJsonPreview) -> Result<Int> = { _, _, _ -> Result.failure(IllegalStateException("JSON import unavailable")) },
     initialApplicationSource: Boolean = true,
     initialBackupUri: Uri? = null,
+    authenticatorModel: takagi.ru.monica.viewmodel.TotpViewModel? = null,
 ) {
     val context = LocalContext.current
     val screenStrings = rememberScreenStrings()
@@ -276,6 +277,12 @@ fun ImportDataScreen(
 
     val effectiveImportType = if (importType == "csv_group") csvImportType else importType
     val isSteamLoginMode = effectiveImportType == "steam" && steamImportMode == "login"
+    val googleQr = effectiveImportType == "google_qr"
+    var scanning by remember(destination, effectiveImportType) { mutableStateOf(false) }
+    if (scanning && authenticatorModel != null) {
+        GoogleAuthenticatorImport(destination, authenticatorModel) { scanning = false }
+        return
+    }
     
     val currentTypeInfo = if (importType == "csv_group") {
         csvImportTypes.find { it.key == csvImportType } ?: csvImportTypes[0]
@@ -423,6 +430,10 @@ fun ImportDataScreen(
                 // 导入按钮
                 Button(
                         onClick = {
+                            if (googleQr) {
+                                scanning = true
+                                return@Button
+                            }
                             if (isSteamLoginMode) {
                                 scope.launch {
                                     localImporting = true
@@ -649,7 +660,7 @@ fun ImportDataScreen(
                             .fillMaxWidth()
                             .heightIn(min = ButtonDefaults.MediumContainerHeight),
                         contentPadding = ButtonDefaults.MediumContentPadding,
-                        enabled = if (isSteamLoginMode) {
+                        enabled = if (googleQr) !isImporting && authenticatorModel != null else if (isSteamLoginMode) {
                             if (steamLoginPendingSessionId.isNullOrBlank()) {
                                 steamLoginUserNameInput.isNotBlank() &&
                                     steamLoginPasswordInput.isNotBlank() &&
@@ -674,13 +685,14 @@ fun ImportDataScreen(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Default.Download,
+                                imageVector = if (googleQr) Icons.Default.QrCodeScanner else Icons.Default.Download,
                                 contentDescription = null,
                                 modifier = Modifier.size(ButtonDefaults.MediumIconSize),
                             )
                             Spacer(modifier = Modifier.width(ButtonDefaults.MediumIconSpacing))
                             Text(
-                                text = if (isSteamLoginMode && !steamLoginPendingSessionId.isNullOrBlank())
+                                text = if (googleQr) stringResource(R.string.google_otp_scan)
+                                else if (isSteamLoginMode && !steamLoginPendingSessionId.isNullOrBlank())
                                     stringResource(R.string.import_type_steam_login_submit_code)
                                 else
                                     stringResource(R.string.start_import),
@@ -1047,7 +1059,7 @@ fun ImportDataScreen(
                     }
                 }
 
-                if (!isSteamLoginMode) {
+                if (!isSteamLoginMode && !googleQr) {
                     val hasFile = selectedFileUri != null
                     val dropzoneColor by animateColorAsState(
                         targetValue = if (hasFile) {

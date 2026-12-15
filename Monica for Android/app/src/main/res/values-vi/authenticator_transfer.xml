@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Mã QR Google Authenticator</string>
+    <string name="google_otp_scan">Quét mã QR chuyển tài khoản</string>
+    <string name="google_otp_export">Tối đa 10 tài khoản mỗi mã QR</string>
+    <string name="totp_csv_title">Khóa TOTP (CSV không mã hóa)</string>
+    <string name="totp_csv_description">Tất cả khóa TOTP trong kho đã chọn</string>
+    <string name="otp_export_warning">Khóa không được mã hóa. Bất kỳ ai nhìn thấy khóa đều có thể tạo mã xác minh của bạn.</string>
+    <string name="otp_export_count">Đã xuất: %1$d · Bỏ qua: %2$d</string>
+</resources>

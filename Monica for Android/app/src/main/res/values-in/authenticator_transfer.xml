@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Kode QR Google Authenticator</string>
+    <string name="google_otp_scan">Pindai kode QR transfer</string>
+    <string name="google_otp_export">Maksimal 10 akun per kode QR</string>
+    <string name="totp_csv_title">Kunci TOTP (CSV teks biasa)</string>
+    <string name="totp_csv_description">Semua kunci TOTP di brankas terpilih</string>
+    <string name="otp_export_warning">Kunci tidak dienkripsi. Siapa pun yang melihatnya dapat membuat kode Anda.</string>
+    <string name="otp_export_count">Diekspor: %1$d · Dilewati: %2$d</string>
+</resources>

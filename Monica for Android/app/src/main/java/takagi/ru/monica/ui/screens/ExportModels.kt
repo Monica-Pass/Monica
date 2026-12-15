@@ -5,6 +5,8 @@ package takagi.ru.monica.ui.screens
  */
 enum class ExportOption {
     ZIP_BACKUP,
+    GOOGLE_OTP_QR,
+    TOTP_CSV,
     KDBX,
     STEAM_MAFILE,
     BITWARDEN_JSON,

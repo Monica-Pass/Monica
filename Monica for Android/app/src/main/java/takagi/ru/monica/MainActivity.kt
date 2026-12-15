@@ -3000,6 +3000,7 @@ fun MonicaContent(
             val importSummary by dataExportImportViewModel.lastImportSummary.collectAsState()
             val importProgress by dataExportImportViewModel.importProgress.collectAsState()
             takagi.ru.monica.ui.screens.ImportDataScreen(
+                authenticatorModel = totpViewModel,
                 initialApplicationSource = backStackEntry.arguments?.getBoolean("fromApps") ?: true,
                 destination = importDestination,
                 onDestinationChange = { importDestinationKey = it.key; dataExportImportViewModel.clearImportSummary() },

@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">QR-коды Google Authenticator</string>
+    <string name="google_otp_scan">Сканировать QR-коды переноса</string>
+    <string name="google_otp_export">До 10 аккаунтов на QR-код</string>
+    <string name="totp_csv_title">Ключи TOTP (открытый CSV)</string>
+    <string name="totp_csv_description">Все ключи TOTP выбранного хранилища</string>
+    <string name="otp_export_warning">Ключи не зашифрованы. Любой, кто их увидит, сможет создавать ваши коды.</string>
+    <string name="otp_export_count">Экспортировано: %1$d · Пропущено: %2$d</string>
+</resources>

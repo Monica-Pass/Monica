@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Google Authenticator QR kodları</string>
+    <string name="google_otp_scan">Aktarım QR kodlarını tara</string>
+    <string name="google_otp_export">QR kodu başına en fazla 10 hesap</string>
+    <string name="totp_csv_title">TOTP anahtarları (düz CSV)</string>
+    <string name="totp_csv_description">Seçili kasadaki tüm TOTP anahtarları</string>
+    <string name="otp_export_warning">Anahtarlar şifrelenmez. Bunları gören herkes kodlarınızı üretebilir.</string>
+    <string name="otp_export_count">Dışa aktarılan: %1$d · Atlanan: %2$d</string>
+</resources>

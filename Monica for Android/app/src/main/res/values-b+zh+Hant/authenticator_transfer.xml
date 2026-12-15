@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Google 驗證器 QR 碼</string>
+    <string name="google_otp_scan">掃描移轉 QR 碼</string>
+    <string name="google_otp_export">每個 QR 碼最多 10 個帳號</string>
+    <string name="totp_csv_title">TOTP 明文金鑰（CSV）</string>
+    <string name="totp_csv_description">匯出所選資料庫中所有 TOTP 金鑰</string>
+    <string name="otp_export_warning">金鑰未加密，任何看到金鑰的人都能產生你的驗證碼。</string>
+    <string name="otp_export_count">已匯出 %1$d 個，略過 %2$d 個</string>
+</resources>

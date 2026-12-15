@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">Google 認証システムの QR コード</string>
+    <string name="google_otp_scan">移行用 QR コードをスキャン</string>
+    <string name="google_otp_export">QR コード 1 枚につき最大 10 アカウント</string>
+    <string name="totp_csv_title">TOTP 秘密鍵（平文 CSV）</string>
+    <string name="totp_csv_description">選択した保管庫のすべての TOTP 秘密鍵</string>
+    <string name="otp_export_warning">秘密鍵は暗号化されません。鍵を見た人は誰でも確認コードを生成できます。</string>
+    <string name="otp_export_count">出力：%1$d 件、スキップ：%2$d 件</string>
+</resources>

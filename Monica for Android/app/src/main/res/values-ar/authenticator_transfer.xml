@@ -1,0 +1,9 @@
+<resources>
+    <string name="google_otp_qr">رموز Google Authenticator‏ QR</string>
+    <string name="google_otp_scan">مسح رموز QR للنقل</string>
+    <string name="google_otp_export">حتى 10 حسابات لكل رمز QR</string>
+    <string name="totp_csv_title">مفاتيح TOTP ‏(CSV غير مشفر)</string>
+    <string name="totp_csv_description">كل مفاتيح TOTP في الخزنة المحددة</string>
+    <string name="otp_export_warning">المفاتيح غير مشفرة. يمكن لمن يراها إنشاء رموز التحقق الخاصة بك.</string>
+    <string name="otp_export_count">تم تصدير %1$d وتخطي %2$d</string>
+</resources>

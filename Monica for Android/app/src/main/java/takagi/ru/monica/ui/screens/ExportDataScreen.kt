@@ -260,6 +260,7 @@ fun ExportDataScreen(
                 uriGrantFlags = uriGrantFlags) { progress ->
                 when (request.option) {
                     ExportOption.ZIP_BACKUP -> onExportZip(uri, request.preferences, request.password, request.source, progress)
+                    ExportOption.TOTP_CSV, ExportOption.GOOGLE_OTP_QR -> error("Authenticator exports require a foreground session")
                     ExportOption.KDBX -> onExportKdbx(uri, checkNotNull(request.password), request.source, progress)
                     ExportOption.STEAM_MAFILE -> onExportSteamMaFile(uri, request.steamIds, request.source, progress)
                     ExportOption.BITWARDEN_JSON, ExportOption.BITWARDEN_JSON_ENCRYPTED -> {
@@ -403,6 +404,11 @@ fun ExportDataScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             TransferExpressiveBottomBar {
+                if (!exporting && option in listOf(ExportOption.GOOGLE_OTP_QR, ExportOption.TOTP_CSV)) {
+                    key(source, option) {
+                        AuthenticatorExportAction(source, option, dataJob?.status != ExportJobStatus.RUNNING && pending == null)
+                    }
+                } else {
                 Button(
                     onClick = { if (exporting) onNavigateBack() else begin() },
                     shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
@@ -427,6 +433,7 @@ fun ExportDataScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
+                }
                 }
             }
         },
@@ -819,6 +826,8 @@ fun ExportDataScreen(
 }
 
 private fun ExportOption.titleRes(): Int = when (this) {
+    ExportOption.GOOGLE_OTP_QR -> R.string.google_otp_qr
+    ExportOption.TOTP_CSV -> R.string.totp_csv_title
     ExportOption.ZIP_BACKUP -> R.string.transfer_zip_title
     ExportOption.KDBX -> R.string.export_option_kdbx
     ExportOption.BITWARDEN_JSON -> R.string.bw_json_title
@@ -827,6 +836,8 @@ private fun ExportOption.titleRes(): Int = when (this) {
 }
 
 private fun ExportOption.descriptionRes(): Int = when (this) {
+    ExportOption.GOOGLE_OTP_QR -> R.string.google_otp_export
+    ExportOption.TOTP_CSV -> R.string.totp_csv_description
     ExportOption.ZIP_BACKUP -> R.string.transfer_zip_description
     ExportOption.KDBX -> R.string.transfer_kdbx_description
     ExportOption.BITWARDEN_JSON, ExportOption.BITWARDEN_JSON_ENCRYPTED -> R.string.bw_json_description
@@ -834,6 +845,8 @@ private fun ExportOption.descriptionRes(): Int = when (this) {
 }
 
 private fun ExportOption.transferIcon(): ImageVector = when (this) {
+    ExportOption.GOOGLE_OTP_QR -> Icons.Default.QrCode
+    ExportOption.TOTP_CSV -> Icons.Default.TableChart
     ExportOption.ZIP_BACKUP -> Icons.Default.Archive
     ExportOption.KDBX -> Icons.Default.Key
     ExportOption.BITWARDEN_JSON -> Icons.Default.Description
@@ -843,6 +856,8 @@ private fun ExportOption.transferIcon(): ImageVector = when (this) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ExportOption.transferPolygon(): RoundedPolygon = when (this) {
+    ExportOption.GOOGLE_OTP_QR -> MaterialShapes.Cookie6Sided
+    ExportOption.TOTP_CSV -> MaterialShapes.Square
     ExportOption.ZIP_BACKUP -> MaterialShapes.Cookie9Sided
     ExportOption.KDBX -> MaterialShapes.Gem
     ExportOption.BITWARDEN_JSON -> MaterialShapes.Pentagon
