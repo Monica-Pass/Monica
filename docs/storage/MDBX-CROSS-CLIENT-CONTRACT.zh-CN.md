@@ -1,6 +1,6 @@
 # Monica MDBX 跨端存储与兼容契约
 
-日期：2026-09-28。对象：Android、CLI、桌面、浏览器、HarmonyOS 的实现者及辅助开发的 AI。
+初版：2026-09-28。适用于 Android、CLI、桌面、浏览器和 HarmonyOS 客户端。接手 Monica 具体功能时，从[客户端接入指南](../../mdbx/CLIENT_INTEGRATION_GUIDE.zh-CN.md)定位生成绑定、会话、写入回执和测试；新客户端参阅[通用接入流程](https://github.com/Monica-Pass/Mdbx/blob/8933dc84224c11c43e97ed58e6ea05247ab39a32/CLIENT_INTEGRATION_GUIDE.zh-CN.md)。
 
 本文件把现有 MDBX 核心约束、Monica 已发布的业务字段和后续客户端的兼容要求放在一起。文中的「必须」是接入要求；测试结果单独记录，不能把要求当作已通过的验收。新增端应优先复用 MDBX 引擎，不再建立独立且互不兼容的密码 JSON 格式。
 
@@ -8,14 +8,14 @@
 
 | 名称 | 当前代码中的含义 | 客户端应如何处理 |
 | --- | --- | --- |
-| MDBX3 | 原生 Rust 运行时；Android 打包版本为 `3.0.0-alpha.1` | 读取实际打包的 provenance，不能从产品名推断文件格式 |
+| MDBX3 | 原生 Rust 运行时，版本由加载后的 `mdbxRuntimeManifest()` 报告 | 与实际打包的来源及 ABI 核对，不能从产品名推断文件格式 |
 | `MDBX-2` | 当前可写文件格式 | 由引擎打开、校验、迁移，不能自行修改标记 |
 | `schema_version` | 引擎的物理 SQLite schema；参考核心兼容规范 | 由引擎报告，不在客户端硬编码升级 SQL |
 | `payload_schema_version` | 某一种对象的业务数据版本 | 由对应 Adapter 解释，独立于文件和引擎版本 |
 
 这里的 Monica MDBX 使用 SQLite 兼容存储结构和 Rust 加密/历史/同步核心，**不是 libmdbx 的键值库文件格式**。Android 中 `Mdbx2Repository`、`RUST_MDBX2` 和 `mdbx_ffi` 的旧名字也不代表正在使用旧运行时。
 
-当前 Android 运行时依据 `Monica for Android/mdbx-engine/MDBX3_RUNTIME_PROVENANCE.json`；其中列出了源码提交、附加补丁、ABI 和文件哈希。该清单是判断实际运行代码的依据，不能用工作区另一个 MDBX checkout 的 HEAD 代替。
+从 Android [运行库清单](../../Monica%20for%20Android/mdbx-engine/MDBX3_RUNTIME_PROVENANCE.json) 的 `source_manifest` 找到[源码与补丁](../../Monica%20for%20Android/mdbx-engine/NATIVE_INTEGRATION_332_SOURCE_MANIFEST.json)，核对生成绑定、目标 ABI 和打包文件哈希。工作区另一个 MDBX checkout 的 HEAD、早期测试记录或上游 ABI 基线均不能代替实际加载验证。
 
 ## 2. 唯一持久化模型
 
@@ -190,17 +190,17 @@ Android 必须运行 JVM 回归、真实原生库的设备测试和界面检查�
 - 本仓库 `Monica for Android/.../repository/Mdbx2Repository.kt`、`Mdbx2SyncEngine.kt`、`Mdbx2RemoteSyncCoordinator.kt`、`viewmodel/MdbxViewModel.kt`。
 - CLI 仓库 `docs/token-format.md`、`src/vault.rs` 及 `AGENTS.md`。若源码与旧说明冲突，以经测试的当前契约为准并修正文档，不能默默创造第三种格式。
 
-## 11. Android 本次实现边界与管理界面
+## 11. Android 实现边界与管理界面
 
-- 当前缓存导入仍复用现有全量原生读取路径；只读投影不会把未知 payload 持久化到 Room。这不等同于所有列表加载均已改成无 payload 的 summary。详情采用受控的按需 disclosure，payload 上限为 4 MiB；超限显示不可读取，不截断保存。数值文本完整保留，原生 payload 不写入 Room 密码缓存。
-- 已知类型更高 payload 版本自动只读、任意未知字段无损编辑仍是接入要求，尚未由本次未知类型功能覆盖，需单独实现和验收。
+- [原生浏览器](../../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxNativeBrowser.kt)的对象详情读取上限为 4 MiB，[自动填充](../../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxAutofillReader.kt)的单条 payload 上限为 1 MiB。按具体入口核对授权和限额；超限不能当空值或截断保存。未知 payload 不写入 Room 密码缓存。
+- 已知类型的更高 payload 版本与未知字段要按 Adapter 分别验证。密码编辑器、通用浏览器和自动填充的读取范围不同；一个入口通过不表示另一个入口可以安全写回。
 - 当前打包的 FFI 返回冲突身份、字段名、提交引用和时间，没有双方历史 payload 的受控 disclosure API；Android 明确提示历史值不可用，不伪造空值比较，不直接解密底层表绕过授权。
 - 默认提供「保留本机版本」和「采用传入版本」，再次确认后调用原生 resolve。传入版本不保证是来源设备此刻的最新版。旧 MARK_RESOLVED 是 LOCAL_WINS 的兼容别名，不能描述成无副作用的标记操作。
 - 冲突解决后以原生状态重建缓存，包括删除状态；重复点击、已消失冲突和其他数据库的过时回调不得再次提交。
 - 历史与快照以时间、操作和影响项目作为默认摘要。技术详情默认收起，完整 ID、设备、原始时间、字节数、类型及校验值可选择复制。恢复、删除快照保留确认与完整性门禁。
 - 精确的原生外键依赖错误，只有确认 checkpoint 未改变才标为待依赖；失败段不确认。其他流推进后再尝试，无进展则保留 blocked，不能忽略错误或标成成功。
 
-可编辑设计见 Android docs/design/mdbx-unknown-type/ 与 mdbx-management-details/。实际测试结果另见本目录的验证报告。
+早期行为见[2026-09-28 验证记录](MDBX-VERIFICATION-2026-09-28.zh-CN.md)，仅适用于报告所列构建和场景。
 
 ### CXF 通行密钥的附加数据（Android 1.0.333）
 

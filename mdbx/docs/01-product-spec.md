@@ -1,5 +1,7 @@
 # MDBX Product Specification
 
+> Historical design preserved for reference. See the [client guide](../CLIENT_INTEGRATION_GUIDE.md) and [current references](README.md) for integration. This document does not establish the current schema, available APIs or test results.
+
 Version: `MDBX-1-DRAFT`
 
 This document uses `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT`, and `MAY` in the RFC 2119 sense.

@@ -1,5 +1,7 @@
 # MDBX Roadmap And Acceptance
 
+> Historical design preserved for reference. See the [client guide](../CLIENT_INTEGRATION_GUIDE.md) and [current references](README.md) for integration. This document does not establish the current schema, available APIs or test results.
+
 Version: `MDBX-1-DRAFT`
 
 This document defines what to build first, what can wait, how to validate completion, and how to assign work to lower-capability models.

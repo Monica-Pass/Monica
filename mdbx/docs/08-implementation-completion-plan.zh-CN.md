@@ -1,5 +1,7 @@
 # MDBX 实现补完计划
 
+> 历史设计资料，保留原文供追溯。当前接入请查[客户端指南](../CLIENT_INTEGRATION_GUIDE.zh-CN.md)与[现行规范索引](README.zh-CN.md)。本文不代表当前表结构、接口可用性或验收结果。
+
 版本：`MDBX-1-DRAFT`
 
 本文是执行文档。它把原始设计清单、现有 `mdbx/` Rust 实现、后续 Monica Android 接入放到同一张路线图里。后续开发应优先更新本文，再按本文推进代码。

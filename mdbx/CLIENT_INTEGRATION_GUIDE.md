@@ -1,620 +1,82 @@
-# MDBX Client Integration Guide
+# Integrating MDBX in Monica
 
-This document is for implementers who want to support Monica MDBX in another client.
+[简体中文](CLIENT_INTEGRATION_GUIDE.zh-CN.md) · [Cross-client contract (Chinese)](../docs/storage/MDBX-CROSS-CLIENT-CONTRACT.zh-CN.md) · [New clients: create through reopen](https://github.com/Monica-Pass/Mdbx/blob/8933dc84224c11c43e97ed58e6ea05247ab39a32/CLIENT_INTEGRATION_GUIDE.md) · [Upstream Android examples](https://github.com/Monica-Pass/Mdbx/blob/8933dc84224c11c43e97ed58e6ea05247ab39a32/docs/android/README.md)
 
-It does not replace the full format specifications. It answers three practical questions:
+For a change in the existing app, start with the table below. For a separate client, choose a read-only, editing, sync or full management scope in the upstream guide. Use the cross-client contract for shared data semantics.
 
-- What counts as a correct MDBX integration.
-- Which management screens a user-facing client must provide.
-- Which shortcuts will break sync, history, snapshots, recovery, or cross-client consistency.
+## Find the implementation
 
-Read these lower-level specs as well:
+| Task | Trace | What to verify |
+| --- | --- | --- |
+| Select or upgrade | [MdbxRepositoryRouter](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxRepositoryRouter.kt).repositoryFor → [Mdbx2Repository](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/Mdbx2Repository.kt) | The app record ID selects the source. RUST_MDBX2 routes to Rust. KOTLIN_MDBX1 rejects normal operations here; upgrade through management. |
+| Browse, reveal or autofill | [Mdbx2VaultSessionExecutor](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/Mdbx2VaultSessionExecutor.kt) → `withNativeReadVault` / `withAutofillReadVault` | Start with summaries. Authorize disclosure for the selected entry. Autofill has its own request scope. Never retain a borrowed handle beyond its callback. |
+| Edit a password or custom field | [MdbxPasswordEditor](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditor.kt) → [MdbxPasswordEditorPayload](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxPasswordEditorPayload.kt) | Trace begin, load and saveChecked. Edit the original object and retain unknown members, protection flags and references. |
+| Batch changes | [MdbxNativeManagerBatch](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxNativeManagerBatch.kt) / [MdbxNativeTreeTransfer](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxNativeTreeTransfer.kt) → [MdbxNativeOperation](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxNativeOperation.kt) | Check the actual path. Tree copies, moves within a vault and transfers between vaults have different commit boundaries. |
+| History and diffs | [MdbxManagerScreen](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/ui/screens/MdbxManagerScreen.kt) → [MdbxViewModel](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/viewmodel/MdbxViewModel.kt) → `listDeltaHistory` / `listCommitDiff` | Trace showDeltaHistory, showCommitDiff and cache invalidation. |
+| Sync and publication | [Mdbx2RemoteSyncCoordinator](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/Mdbx2RemoteSyncCoordinator.kt) / [Mdbx2SyncEngine](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/Mdbx2SyncEngine.kt) / [MdbxExternalPublicationQueue](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxExternalPublicationQueue.kt) | Distinguish incremental sync from publication of an external working copy. Check receipts and pending state after a failure. |
 
-- `docs/01-product-spec.md`
-- `docs/02-storage-sync-spec.md`
-- `docs/03-security-spec.md`
-- `docs/06-sqlite-schema-v1.zh-CN.md`
+## Establish which APIs are available
 
-## 1. Integration Boundary
+1. [MDBX3_RUNTIME_PROVENANCE.json](../Monica%20for%20Android/mdbx-engine/MDBX3_RUNTIME_PROVENANCE.json) → [source manifest](../Monica%20for%20Android/mdbx-engine/NATIVE_INTEGRATION_332_SOURCE_MANIFEST.json) → [build.gradle](../Monica%20for%20Android/mdbx-engine/build.gradle) → [mdbx_ffi.kt](../Monica%20for%20Android/mdbx-engine/src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt). Record the base commit, patches, binding hash and native hash for each target ABI. Check the standard and F-Droid builds separately.
+2. [Mdbx2NativeRuntime](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/Mdbx2NativeRuntime.kt).ensureLoaded() loads the library. In tests inspect `mdbxRuntimeManifest()` and `mdbxBuildCapabilityManifest()`. MDBX3 is the runtime and MDBX-2 is the file format. A commit-history capability or matching UniFFI contract version alone does not prove a method is callable.
+3. This comparison covers [Monica b788e48](https://github.com/Monica-Pass/Monica/tree/b788e48b2d68c73299985048491ea35850a11bbb/Monica%20for%20Android) and [MDBX a026c02](https://github.com/Monica-Pass/Mdbx/tree/a026c0269e9305621d46c2ba13a4afcb58a196f6) sources. Upstream docs are pinned at 8933dc8. Recheck differences in both directions and test loading and invocation after every upgrade.
 
-MDBX is not just a password table stored in a SQLite file.
+| Feature | Monica Kotlin bindings at this revision |
+| --- | --- |
+| Raw history and previews | `listCommitHistory`, `listCommitHistoryV2`, `listCommitDiff` |
+| Upstream only: port exports and regenerate bindings before use | `listHistoryActivity`, `listHistoryGroups`, `describeCommit`, `listObjectHistory`, `compareEntryRevisions`, `restoreEntryContent`, `executeGroupedWriteOperation`, `groupedOperationId` are absent |
+| Downstream APIs to preserve when replacing the library | `getVaultRevision`, `executeGuardedNativeOperationReported`, `executeGuardedExternalNativeOperationReported`, `restoreCompleteBackup` |
 
-A correct client must treat MDBX as a complete vault format, including:
+Run these commands from `Monica for Android/` to find existing declarations. The second search has no matches at this baseline. If that changes, check signatures, DTOs and the packaged library.
 
-- vault metadata
-- unlock / key epochs
-- Tiga security mode
-- projects, folders, entries, and attachments
-- tombstones
-- commit DAG
-- object versions
-- snapshots
-- conflicts
-- sync state
-- diagnostics and maintenance
-
-A client may be read-only. Once a client supports writes, it must preserve history, tombstones, snapshots, and conflict metadata.
-
-## 2. Recommended Integration Levels
-
-### 2.1 L0: Read-Only Viewer
-
-A read-only viewer may implement only:
-
-- open `.mdbx` files
-- unlock vaults
-- read projects, folders, and entries
-- read attachment metadata
-- show the current head state
-
-A read-only viewer must not:
-
-- modify SQLite tables
-- prune tombstones
-- create commits
-- fake snapshots
-- auto-resolve conflicts
-
-The UI should clearly mark the vault as read-only.
-
-### 2.2 L1: Basic Read/Write Client
-
-A basic read/write client must implement:
-
-- vault creation
-- open / unlock
-- create, update, and delete entries
-- create, update, and delete folders or project containers
-- tombstone writes
-- commit generation for every user-level mutation
-- object version updates
-- device head / branch head updates
-- basic snapshot maintenance
-- local display cache refresh
-
-A basic read/write client must not create unnecessary per-object commits.
-
-For example, when the user batch-moves 100 passwords into MDBX, that is one user-level operation. The client should create one batch commit whose changed object list contains all affected objects, not 100 commits and 100 automatic snapshots.
-
-### 2.3 L2: Sync Client
-
-A sync client must additionally implement:
-
-- sync state read/write
-- commit DAG merge
-- parent commit validation
-- concurrent edit detection
-- conflict records
-- three-way merge or field-level merge
-- tombstone anti-resurrection logic
-- attachment chunk / external hash reference verification
-- pending upload flush
-- remote state download and apply/replay
-
-A sync client must not overwrite the whole vault by timestamp alone.
-
-### 2.4 L3: Full Monica-Compatible Client
-
-A full client should implement:
-
-- Monica local category / quick-folder mapping
-- nested folder create, move, and copy
-- snapshot structure preview
-- current-vs-snapshot structure comparison
-- commit history details
-- field-level change display
-- conflict merge UI
-- database diagnostics / maintenance UI
-- WebDAV / OneDrive / local external file compatibility
-- background preload for the currently selected vault, without preloading all configured vaults
-
-## 3. Recommended Code Entry Points
-
-The Rust workspace is split by responsibility:
-
-- `crates/mdbx-core`
-  - core domain types
-- `crates/mdbx-crypto`
-  - encryption, KDF, and key material handling
-- `crates/mdbx-sync`
-  - sync payload / object payload model
-- `crates/mdbx-storage`
-  - SQLite schema, vault initialization, repositories, search, snapshots, conflicts, recovery
-
-Clients should prefer storage / repository APIs over hand-written SQL.
-
-Unless you are implementing the low-level storage library itself, client code should not directly write these tables:
-
-- `commits`
-- `commit_parents`
-- `object_versions`
-- `tombstones`
-- `snapshots`
-- `key_epochs`
-- `conflicts`
-- `device_heads`
-- `branches`
-
-Direct writes to these tables often produce vaults that appear to save correctly but disagree across clients, lose delete history, explode history size, or fail snapshot recovery.
-
-## 4. Write Rules
-
-### 4.1 User-Level Operations Map To Commits
-
-Commit granularity should follow user intent, not internal object count.
-
-These operations must be coalesced into one commit:
-
-- batch delete
-- batch move
-- batch copy
-- batch import
-- importing a KDBX folder
-- migrating a group of entries from Monica local storage
-- moving a folder together with its children
-
-These operations may become multiple commits:
-
-- the user explicitly saves multiple times
-- a long transaction is interrupted and resumed
-- the client must split work for memory reasons and the UI clearly presents multiple batches
-
-### 4.2 Deletion Must Use Tombstones
-
-Deleting an object must:
-
-- mark the object deleted or remove it from the visible index
-- write a tombstone
-- write a commit
-- write an object version
-- update the device head
-
-Sync clients must use tombstones to prevent old remote state or another client from resurrecting deleted objects.
-
-Clients must not only remove a row from the current list.
-
-### 4.3 Folders And Paths
-
-Clients must preserve stable folder IDs. Do not rely only on title or path strings.
-
-Nested folders must preserve parent relationships. When the user enters `a/b/c`, breadcrumbs or path displays must be able to recover the full chain, not `a/c`.
-
-Folder lists should:
-
-- show folders before regular items
-- keep stable ordering among siblings
-- indicate nesting with indentation or guide lines
-- treat expand/collapse as UI state only
-
-Move, copy, and create-entry flows must be able to target MDBX folders, not only the vault root.
-
-### 4.4 Attachments
-
-Attachments are first-class MDBX objects.
-
-Clients must:
-
-- preserve attachment IDs
-- preserve project / entry ownership
-- verify content hashes
-- support chunk metadata
-- distinguish embedded, chunked, and external hash reference modes
-
-Clients must not rewrite unrelated attachment content when editing an entry title or password.
-
-### 4.5 Snapshots
-
-Snapshots support recovery and structure comparison. They are not ordinary logs.
-
-Clients should:
-
-- support manual snapshots
-- support automatic snapshots
-- support pruning automatic snapshots
-- require confirmation before snapshot rollback
-- show snapshot structure preview
-
-Batch operations should avoid producing many automatic snapshots.
-
-## 5. Required User Management Screens
-
-Any user-facing client that lets users manage MDBX should provide the following screens.
-
-### 5.1 MDBX Format Management Home
-
-Purpose: manage vaults by storage location.
-
-It must show:
-
-- local MDBX
-- WebDAV MDBX, if supported
-- OneDrive / cloud MDBX, if supported
-- vault count per source
-- create vault
-- open existing vault
-
-Opening "MDBX format management" should land on this home screen, not automatically enter the last opened database detail page.
-
-The password list may remember the current vault for preload. The format-management entry should remain neutral.
-
-### 5.2 Database Detail Page
-
-Purpose: manage one vault.
-
-It must show:
-
-- vault name
-- storage path
-- storage type
-- Tiga mode
-- default status
-- sync status
-- health status
-- commit count
-- snapshot count
-- tombstone count
-- attachment count and size
-
-It must provide:
-
-- sync
-- conflict management
-- snapshots
-- commit history
-- diagnostics / maintenance
-- delete vault
-
-Normal user UI should not expose developer tools such as raw bundle import/export, benchmarks, or low-level chunk debugging. They may stay behind developer mode or internal tooling.
-
-### 5.3 Folder / Structure Management
-
-Purpose: manage vault organization.
-
-It must support:
-
-- root directory
-- nested folders
-- create child folder
-- rename folder
-- move folder
-- delete folder
-- expand / collapse
-- breadcrumb path
-- quick status bar
-
-When the user creates a password while inside an MDBX subfolder, the create screen should default to that MDBX database and folder.
-
-### 5.4 Move / Copy Target Picker
-
-Purpose: move or copy items to another category or vault.
-
-Recommended flow:
-
-1. Select storage category or database.
-2. Select target folder.
-3. Confirm the operation.
-
-The picker must support MDBX folder targets.
-
-After a target is selected, the multi-select menu should close and progress should be shown by a quick status bar or background task panel. Do not leave the UI looking like the operation has not started.
-
-### 5.5 Conflict Management
-
-Purpose: resolve concurrent edits.
-
-It must show:
-
-- conflicted object title
-- object type
-- local version
-- remote / incoming version
-- conflicting fields
-- creation time
-- related commit
-
-It must support:
-
-- keep local
-- use remote
-- field-level merge, if supported
-- write a new commit after resolution
-
-Conflict display should use parsed field diffs, not raw JSON or SQL code blocks.
-
-### 5.6 Commit History
-
-Purpose: explain what changed.
-
-It must show:
-
-- commit sequence or short ID
-- commit time
-- device ID
-- operation type
-- affected object count
-- change summary
-
-Details should show field-level unified-diff-style changes:
-
-```text
-Title:
--   null
-+   example.com
-
-Username:
--   old@example.com
-+   new@example.com
+```powershell
+rg -n 'fun .?(getVaultRevision|executeGuardedNativeOperationReported|listCommitHistory|restoreCompleteBackup).?\(' mdbx-engine/src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt
+rg -n 'fun .?(listHistoryActivity|listHistoryGroups|describeCommit|listObjectHistory|compareEntryRevisions|restoreEntryContent|executeGroupedWriteOperation|groupedOperationId).?\(' mdbx-engine/src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt
 ```
 
-This is a unified diff structure, not a code view. The UI should parse fields and values so regular users can understand it.
+On Windows, if the binding SHA-256 differs, inspect line endings with `git ls-files --eol mdbx-engine/src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt`. The manifest at this baseline records LF text. Compare the committed bytes and the checkout separately to establish whether CRLF is the only difference. Resolve any remaining mismatch before proceeding. Always hash native binaries byte for byte.
 
-Deleted objects should be shown as "deleted password entry / folder", not primarily as a low-level `deleted: true/false` field change.
+## Open an existing vault
 
-### 5.7 Snapshots
+Preflight with `inspectVaultMigration`. Stop writes for an uninitialized file, a newer unsupported format or unknown critical extensions. Obtain confirmation, use the engine to archive the original, verify the database and separately retained external Blobs, then run the app's upgrade flow and reopen. Ordinary `openVault` can perform maintenance before password verification. Do not probe or preview the original this way. A single database backup, a snapshot and `exportCompleteBackup` cover different data.
 
-Purpose: recovery and structure inspection.
+Keep the app's `databaseId`, the vault's `vault.info().vaultId`, and the internal `collectionId` and `objectId` distinct. Preserve native IDs and folder mappings. Offer Sky, Multi and Power only. Report Glitter as unsupported and preserve the vault. On key or authentication failure keep ciphertext and configuration for recovery. Preview is read-only. Revoke disclosure on lock, backgrounding, cancellation or vault switch and recheck authorization before publishing late results.
 
-It must show:
+## Example: the process stops during a password save
 
-- manual snapshots
-- automatic snapshots
-- creation time
-- creating device
-- base commit
-- full / incremental marker
-- prune automatic snapshots
-- create snapshot
-- revert snapshot
+1. Retain source, entry baseline and original JSON in the edit session. Choose an adapter by type and payload version. Preserve unknown members, exact numbers and the distinction between missing and null. Restrict edits when lossless handling is uncertain. Respect `requireRoomMirrorAllowed` for Room projections.
+2. Trace `withMutatingVault`, session checks and the source lease in `saveChecked`. Capture `getVaultRevision()` before reading data used to build commands and recheck the baseline. Recover any existing [MdbxOperationJournal](../Monica%20for%20Android/app/src/main/java/takagi/ru/monica/repository/MdbxOperationJournal.kt) entry first. For new work persist the operation ID, request and command digests, targets and revision information. Mark entry into native code durably before invoking it.
+3. Submit through `commitNativeOperation`. Handle typed outcomes, never infer success from error text. Generic `executeWriteOperation` lacks the expected revision and cannot replace this guarded path.
 
-Snapshot revert must require confirmation.
+| Outcome | Next step |
+| --- | --- |
+| `Committed` | Read the native result before updating projections. After external working copy handling, `journal.finish` checks `getOperationReceipt` on the original source, projects again and rechecks authorization before completion |
+| `NotApplied` or `RevisionConflict` | Let the journal handle a confirmed rejection. On conflict reload, compare and reconfirm before editing the new revision |
+| `Unknown`, crash or receipt not yet visible | Preserve the entered intent. Check source and vault identity. Read back if a receipt exists. Without one, retry with the original ID only if request, revision, targets and commands still match. Otherwise stop and retain recovery state |
+| Committed locally, publication failed | Keep pending state, resume publication and check remote revision. Do not recreate objects or report sync success |
 
-### 5.8 Snapshot Structure Preview
+## Batches, history and recovery
 
-Purpose: inspect snapshot structure like a file explorer.
+- Within one vault prefer one atomic batch when it fits. Check command, byte and attachment limits. Reject oversize requests that must succeed together. If partial completion is allowed, persist each part's identity, progress and receipt. Tree transfers can commit per node. For cross-vault moves verify destination objects, attachments and references before acting on the original against its source revision. Report partial success.
+- `listDeltaHistory` loads at most 100 items per `listCommitHistory` page and 120 in total. To show older results pass the cursor through repository, ViewModel and UI. Deduplicate by commit ID. Walking parents from branch HEAD alone can miss other object revisions. Activity grouping changes neither commit identity nor rollback scope.
+- Treat `listCommitDiff` previews as sensitive. Keep them out of logs, persistent lists and saved state. Paths derived from the current directory tree do not establish historical locations. Distinguish field names and truncated previews from complete revisions. Mark missing evidence as unavailable.
+- Example: a present `password_plain` wins even when empty. Only an absent key invokes legacy `password` decoding. Restoring the latter alone may leave the displayed password unchanged. Check `custom_fields` and `customFields` too. Before exposing upstream restore verify mapping, device authorization, current entry head and app revision guards. Reopen and check the displayed value, untouched fields, location and attachments.
+- Persist paired checkpoints for segmented sync as specified in the cross-client contract. Confirm referenced Blobs before acknowledgment. Missing segments, authentication failures and revision conflicts cannot count as success. Check providers separately for each build. F-Droid excludes OneDrive.
 
-It must support:
+## Verify the affected behavior
 
-- folder display
-- folders before regular items
-- expand / collapse
-- nesting guide lines
-- current path title
-- snapshot version node status
+Run from the standard Android project root with JDK 17 and synthetic data. Connect only one dedicated test device for instrumentation. For x86_64 add `-PincludeX86TestAbi`.
 
-Landscape or wide mode should support side-by-side comparison:
+```powershell
+./gradlew.bat :app:testDebugUnitTest --tests '*MdbxPasswordEditorPayloadTest'
+./gradlew.bat :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=takagi.ru.monica.repository.MdbxPasswordEditorInstrumentedTest'
+```
 
-- left: current version
-- right: snapshot version
-- center: simple divider, no heavy card wrapper needed
+| Existing tests | Additional cases to verify as needed |
+| --- | --- |
+| [Mdbx2MigrationInstrumentedTest](../Monica%20for%20Android/app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2MigrationInstrumentedTest.kt), [MdbxCompleteBackupTest](../Monica%20for%20Android/app/src/androidTest/java/takagi/ru/monica/repository/MdbxCompleteBackupTest.kt) | Declined upgrade, failed backup, reopen and read external attachments after restore |
+| [MdbxPasswordEditorPayloadTest](../Monica%20for%20Android/app/src/test/java/takagi/ru/monica/repository/MdbxPasswordEditorPayloadTest.kt), [MdbxPasswordEditorInstrumentedTest](../Monica%20for%20Android/app/src/androidTest/java/takagi/ru/monica/repository/MdbxPasswordEditorInstrumentedTest.kt), [Mdbx2UnknownTypeInstrumentedTest](../Monica%20for%20Android/app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2UnknownTypeInstrumentedTest.kt) | Both password keys, explicit empty value, unknown large integer round trip, late results after lock, concurrent edits |
+| [MdbxProcessRecoveryInstrumentedTest](../Monica%20for%20Android/app/src/androidTest/java/takagi/ru/monica/repository/MdbxProcessRecoveryInstrumentedTest.kt), [Mdbx2ExternalPublicationInstrumentedTest](../Monica%20for%20Android/app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2ExternalPublicationInstrumentedTest.kt) | Process exit after commit, publication retry, reopen with exactly one object |
+| [Mdbx2RepositoryInstrumentedTest](../Monica%20for%20Android/app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2RepositoryInstrumentedTest.kt), [Mdbx2ConflictResolutionInstrumentedTest](../Monica%20for%20Android/app/src/androidTest/java/takagi/ru/monica/repository/Mdbx2ConflictResolutionInstrumentedTest.kt) | Over 120 commits, historical paths after a folder rename, changed head before restore |
 
-### 5.9 Diagnostics / Maintenance
-
-Purpose: help users and support staff judge vault health.
-
-It must show key metrics:
-
-- readable or not
-- sync status
-- pending sync count
-- unresolved conflict count
-- commit count
-- snapshot count
-- tombstone count
-- entry count
-- folder / project count
-- attachment count and size
-- file path
-
-It must show advanced details:
-
-- format version
-- default Tiga mode
-- active key epoch
-- branch count
-- device head count
-- dangling parent
-- dangling branch head
-- dangling device head
-- attachment chunk mismatch
-- external hash reference count
-
-It must provide maintenance actions:
-
-- refresh diagnostics
-- sync
-- upload pending writes
-- verify attachment chunks
-- prune automatic snapshots
-
-The diagnostics page should stay concise. Put low-frequency details in a secondary section. Do not dump benchmarks, raw bundles, or low-level payloads into the normal user page.
-
-### 5.10 Unlock And Security
-
-It must support:
-
-- password unlock
-- Tiga mode display
-- Tiga mode selection or default-mode explanation
-- retry / lockout messaging, if implemented
-- biometric or system credential wrapping, if supported by the platform
-
-Clients must clearly distinguish:
-
-- user-visible unlock method
-- cryptographic key material actually used by the storage layer
-
-Clients should present Tiga unlock policy with these semantics:
-
-- `Sky`: flexible and portable, not unsafe. Clients may use password, PIN, platform credential wrapping, or security-key unlock, but must still use MDBX KDF, AEAD, and keyring handling. This mode fits cloud-drive sync, frequent cross-device use, and recovery-first vaults.
-- `Multi`: balanced default. Clients should recommend adding a security key, but must keep a clear recovery path such as a strong password. A cloud-synced `.mdbx` file can be opened on a new device through any configured portable unlock path, or through a security-key path when the required hardware key or equivalent platform credential is available.
-- `Power`: strongest protection. Clients should guide users toward a password + security key combined unlock method. If standalone password or PIN unlock remains configured, clients should clearly warn that it weakens Power-mode resistance to offline brute-force attacks.
-
-When a security key participates in unlock, clients must not log or cache the hardware key itself, challenge responses, derived key material, or replayable equivalent material. Hardware-key support does not make cloud-drive storage unsafe or unusable by itself; portability depends on the configured unlock paths. A vault configured only with security-key unlock and no portable unlock path will require the same hardware key or equivalent platform credential on a new device, so clients should explain this recovery impact before enabling that configuration.
-
-Clients must not log master passwords, derived keys, or epoch keys.
-
-## 6. Performance Requirements
-
-### 6.1 Startup And Open
-
-Clients should:
-
-- preload only the currently selected vault
-- avoid opening every configured vault at startup
-- use stale-while-revalidate caches for list pages
-- avoid clearing a list before repopulating it, which causes blank flashes and sort jumps
-
-If a user manages many MDBX vaults, the client must not unlock all vaults, read all history, and scan all attachments on startup.
-
-### 6.2 Writes
-
-Clients should:
-
-- batch writes
-- use one transaction for one user-level operation
-- use one commit for one user-level operation
-- refresh UI incrementally after writes
-
-Clients should not:
-
-- open / close the vault once per item
-- create one snapshot per item
-- delete and rebuild the full UI cache
-
-### 6.3 Sync
-
-Sync should run in the background and report progress through a status bar or task panel.
-
-At minimum, sync state should include:
-
-- waiting
-- uploading
-- downloading
-- merging
-- conflicts pending
-- complete
-- failed
-
-## 7. Compatibility Requirements
-
-### 7.1 Format Version
-
-Clients must check `format_version` when opening a vault.
-
-If the vault contains an unknown critical extension, the client must refuse writes. Read-only mode is acceptable if it can be guaranteed safe.
-
-### 7.2 Stable IDs
-
-Clients must preserve:
-
-- vault ID
-- device ID
-- branch ID
-- project / folder ID
-- entry ID
-- attachment ID
-- commit ID
-- snapshot ID
-
-Clients must not regenerate object IDs from titles, paths, or sort positions.
-
-### 7.3 Time And Ordering
-
-Clients should use ISO-8601 UTC timestamps.
-
-List ordering should be stable. Refreshing data must not randomly reorder the same set of items because rows were re-imported.
-
-## 8. Minimum Test Checklist
-
-Before claiming MDBX support, another client should pass at least these scenarios:
-
-- Create a vault, close it, and reopen it.
-- Create an entry in the root directory.
-- Create an entry inside a nested folder.
-- Create an entry from inside an MDBX subfolder and keep that folder as target.
-- Batch move 100 entries into MDBX and create one user-level commit.
-- Batch delete 100 entries and create one user-level commit with tombstones.
-- Two clients open the same vault and show the same item count.
-- One client deletes an item; another client syncs and does not resurrect it.
-- Concurrent edits to the same field create a conflict.
-- Concurrent edits to different fields auto-merge or present a clear merge prompt.
-- Create a manual snapshot.
-- Prune automatic snapshots.
-- Snapshot rollback requires confirmation.
-- Snapshot structure shows folders, with folders before entries.
-- Attachment chunk verification failure appears in diagnostics.
-- Opening MDBX format management lands on the home screen, not the last database detail page.
-- Normal user UI does not expose raw advanced tools.
-
-## 9. Common Mistakes
-
-### 9.1 Writing Current Tables But Not History Tables
-
-Result:
-
-- empty commit history
-- unusable snapshots
-- conflict detection cannot work
-- deleted objects may resurrect
-
-### 9.2 One Commit Per Object
-
-Result:
-
-- huge history after batch operations
-- huge snapshot count
-- slower sync
-- unreadable management UI
-
-### 9.3 Storing Folders Only As Path Strings
-
-Result:
-
-- duplicate folder names collide
-- moved paths break
-- breadcrumbs are wrong
-- cross-client target selection fails
-
-### 9.4 Management Page Auto-Enters Last Vault
-
-Result:
-
-- users tap "format management" but cannot see the management home
-- users assume only one database can be managed
-- multi-vault workflows become confusing
-
-Correct behavior:
-
-- the password list may remember the current vault
-- the format-management entry always opens the MDBX management home
-- database detail opens only after explicit user selection
-
-### 9.5 Exposing Developer Tools To Normal Users
-
-Result:
-
-- users see benchmarks, raw bundles, or chunk payloads they cannot interpret
-- users may import the wrong payload
-- the management page becomes noisy
-
-Correct behavior:
-
-- normal users see sync, conflicts, snapshots, history, and diagnostics / maintenance
-- raw bundles, benchmarks, and low-level chunk debugging stay behind developer mode
-
-## 10. Completion Standard
-
-A client may claim "Monica MDBX support" only when it can at least:
-
-- open an MDBX vault created by Monica
-- display folders, entries, and attachment metadata correctly
-- create, move, and copy entries inside nested folders
-- write commits, object versions, and tombstones
-- show commit history
-- show and revert snapshots
-- detect and show conflicts
-- show diagnostics / maintenance
-- avoid generating excessive commits for batch operations
-- show the same item count as another client reading the same vault
-
-If the client can only read data and cannot preserve write history, label it as "MDBX read-only support", not full support.
+The right column lists acceptance targets. Report variant, source and patches, ABI, tests run and remaining gaps. Binding compilation alone does not verify device loading or UI behavior.

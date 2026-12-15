@@ -1,5 +1,7 @@
 # Monica Pass CLI 开发文档
 
+> 历史设计资料，保留原文供追溯。当前接入请查[客户端指南](../CLIENT_INTEGRATION_GUIDE.zh-CN.md)与[现行规范索引](README.zh-CN.md)。本文不代表当前表结构、接口可用性或验收结果。
+
 版本：`2026-05-24`
 
 本文是 Monica Pass CLI 的开发输入文档。目标是在仓库根目录新增一个独立 Rust 项目 `monica-pass-cli/`，把现有 MDBX Rust workspace 与 Monica Android 的 MDBX 数据模型作为主要数据库能力来源，开发成一个生产可用、安全至上的命令行工具。

@@ -1,5 +1,7 @@
 # MDBX Security Specification
 
+> Historical design preserved for reference. See the [client guide](../CLIENT_INTEGRATION_GUIDE.md) and [current references](README.md) for integration. This document does not establish the current schema, available APIs or test results.
+
 Version: `MDBX-1-DRAFT`
 
 This document defines the Tiga model, required cryptography, key hierarchy, and memory handling rules.
