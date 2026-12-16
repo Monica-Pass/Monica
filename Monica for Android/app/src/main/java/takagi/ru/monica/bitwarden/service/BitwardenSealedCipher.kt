@@ -23,6 +23,7 @@ internal object BitwardenSealedCipher {
         4 to setOf("title", "firstName", "middleName", "lastName", "address1", "address2", "address3", "city", "state", "postalCode", "country", "company", "email", "phone", "ssn", "username", "passportNumber", "licenseNumber"),
         5 to setOf("privateKey", "publicKey", "fingerprint")
     )
+    internal val loginPreferences = setOf("autofillOnPageLoad", "httpAuthenticationEnabled")
     private val fidoText = setOf("credentialId", "keyType", "keyAlgorithm", "keyCurve", "keyValue", "rpId", "userHandle", "userName", "rpName", "userDisplayName", "creationDate")
     private val fidoNames = fidoText + setOf("counter", "discoverable")
     private val random = SecureRandom()
@@ -81,7 +82,11 @@ internal object BitwardenSealedCipher {
 
     /** JSON export cannot carry future blob-only semantics. Report the whole item as unavailable
      * in that case; ordinary reading/editing still preserves those values inside the blob. */
-    fun exportDocument(cipher: CipherApiResponse, key: SymmetricCryptoKey): JsonObject = BitwardenCipherFieldValidator.at("data") {
+    fun exportDocument(
+        cipher: CipherApiResponse,
+        key: SymmetricCryptoKey,
+        forBitwardenJson: Boolean = false
+    ): JsonObject = BitwardenCipherFieldValidator.at("data") {
         if (!isSealed(cipher)) return requireNotNull(cipher.sourceDocument)
         val versioned = open(cipher, key)
         require(versioned.keys == setOf("version", "content")) { "Unknown sealed export metadata" }
@@ -89,14 +94,17 @@ internal object BitwardenSealedCipher {
         require(content.keys.all { it in setOf("name", "notes", "typeData", "fields", "passwordHistory") })
         val data = content.getValue("typeData").jsonObject
         val known = setOf("type") + textFields[cipher.type].orEmpty() + when (cipher.type) {
-            1 -> setOf("passwordRevisionDate", "uris", "fido2Credentials", "autofillOnPageLoad", "httpAuthenticationEnabled")
+            1 -> setOf("passwordRevisionDate", "uris", "fido2Credentials") + loginPreferences
             2 -> setOf("secureNoteType")
             else -> emptySet()
         }
         require(data.keys.all { it in known }) { "Unknown sealed export metadata" }
-        // Standard Bitwarden JSON has no corresponding switches. Never silently drop enabled ones.
-        require(data["autofillOnPageLoad"].let { it == null || it == JsonNull || it == JsonPrimitive(false) } &&
-            data["httpAuthenticationEnabled"].let { it == null || it == JsonNull || it == JsonPrimitive(false) }) { "Unsupported sealed export setting" }
+        // Only the official JSON format omits enabled preferences. Cross-vault copies must preserve them.
+        for (name in loginPreferences) {
+            val value = data[name]
+            require(value == null || value == JsonNull || value == JsonPrimitive(false) ||
+                (forBitwardenJson && value == JsonPrimitive(true))) { "Unsupported sealed export setting" }
+        }
         fun knownArray(container: JsonObject, field: String, names: Set<String>) {
             require(array(container, field).all { it.jsonObject.keys.all { name -> name in names } }) { "Unknown sealed export array metadata" }
         }

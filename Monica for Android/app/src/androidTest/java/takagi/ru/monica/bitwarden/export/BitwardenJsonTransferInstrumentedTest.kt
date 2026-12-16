@@ -29,6 +29,8 @@ import org.junit.runner.RunWith
 import takagi.ru.monica.credentialexchange.ImportDestination
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.passkey.PasskeyPrivateKeyStore
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.transfer.TransferProgressReporter
@@ -354,6 +356,7 @@ class BitwardenJsonTransferInstrumentedTest {
     }
 
     @Test fun actualExportIdentityCancelAndBackgroundClearPasswordBeforeNextAttempt() = withFixture { f ->
+        check(runBlocking { SecureStorageStartup.prepareForEntry(f.context) } is SecureStartupResult.Ready)
         var exports = 0
         takagi.ru.monica.transfer.DatabaseExportJobs.dismiss()
         compose.setContent { JsonTheme { takagi.ru.monica.ui.screens.ExportDataScreen(

@@ -6,6 +6,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
+import takagi.ru.monica.bitwarden.service.BitwardenCipherDocument
+import takagi.ru.monica.bitwarden.service.BitwardenSealedCipher
 import takagi.ru.monica.credentialexchange.ImportDestination
 import takagi.ru.monica.data.*
 import takagi.ru.monica.transfer.DatabaseExportSnapshot
@@ -168,6 +171,67 @@ class BitwardenJsonCodecTest {
             assertEquals(1, exported.attachmentCount)
             assertTrue(vaultKey.encKey.any { it != 0.toByte() })
         } finally { vaultKey.clear(); itemKey.clear() }
+    }
+
+    @Test fun syncLoginPreferencesDoNotBlockPlainOrEncryptedJson() {
+        val key = SymmetricCryptoKey(ByteArray(32) { 31 }, ByteArray(32) { 32 })
+        try {
+            val expected = plain()
+            val source = encryptedSource(expected, key, key)
+            val first = requireNotNull(source.ciphers.first().sourceDocument)
+            val login = first.getValue("login").jsonObject
+            fun withSettings(settings: JsonObject) = BitwardenCipherDocument.decode(
+                JsonObject(first + ("login" to JsonObject(login + settings)))
+            )
+            for (value in listOf(JsonPrimitive(true), JsonPrimitive(false), JsonNull)) {
+                val field = if (value == JsonNull) "AutofillOnPageLoad" else "autofillOnPageLoad"
+                val original = withSettings(buildJsonObject {
+                    put(field, value)
+                    put("httpAuthenticationEnabled", value)
+                })
+                val batch = source.copy(ciphers = listOf(original) + source.ciphers.drop(1))
+                val exported = BitwardenJsonSourceExporter.fromSync(batch, key) {}
+                assertEquals(expected, exported.document)
+                assertEquals(value, original.sourceDocument!!.getValue("login").jsonObject[field])
+                for (filePassword in listOf(null, password)) {
+                    val bytes = BitwardenJsonCodec.encode(exported.document, filePassword, BitwardenJsonCodec.Kdf(iterations = 1000))
+                    assertEquals(expected, BitwardenJsonCodec.decode(bytes, filePassword))
+                }
+            }
+            for (invalid in listOf(
+                buildJsonObject { put("autofillOnPageLoad", "true") },
+                buildJsonObject { put("httpAuthenticationEnabled", 1) },
+                buildJsonObject { put("autofillOnPageLoad", true); put("AutofillOnPageLoad", false) },
+                buildJsonObject { put("autofillOnPageLoad", true); put("futureLoginSetting", true) }
+            )) {
+                val batch = source.copy(ciphers = listOf(withSettings(invalid)))
+                assertThrows(BitwardenJsonRejected::class.java) { BitwardenJsonSourceExporter.fromSync(batch, key) {} }
+            }
+        } finally { key.clear() }
+    }
+
+    @Test fun syncLoginSealedPreferencesAreOmittedOnlyForBitwardenJson() {
+        val key = SymmetricCryptoKey(ByteArray(32) { 31 }, ByteArray(32) { 32 })
+        try {
+            val source = encryptedSource(plain(), key, key)
+            val blob = Json.parseToJsonElement("""{
+                "version":"1","content":{"name":"Synthetic login","typeData":{
+                    "type":"login","username":"fixture","autofillOnPageLoad":true,"httpAuthenticationEnabled":true
+                }}
+            }""").jsonObject
+            val cipher = BitwardenCipherDocument.decode(buildJsonObject {
+                put("id", "f57fe847-8bd3-4fe9-8aab-294b83ac312d")
+                put("type", 1)
+                put("revisionDate", "2026-12-16T00:00:00Z")
+                put("data", BitwardenSealedCipher.seal(blob, key))
+            })
+            val exported = BitwardenJsonSourceExporter.fromSync(source.copy(ciphers = listOf(cipher)), key) {}
+            val login = exported.document.items.single().jsonObject.getValue("login").jsonObject
+            assertEquals("fixture", login.string("username"))
+            assertFalse("autofillOnPageLoad" in login)
+            assertFalse("httpAuthenticationEnabled" in login)
+            assertThrows(Exception::class.java) { BitwardenSealedCipher.exportDocument(cipher, key) }
+        } finally { key.clear() }
     }
 
     @Test fun canonicalAccountExportReportsUnknownAndArchivedContentBeforeWritingAnything() {

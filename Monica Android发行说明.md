@@ -4,6 +4,7 @@
 
 ## 中文
 
+- [#213](https://github.com/Monica-Pass/Monica/issues/213) 修复从 Bitwarden 同步的登录条目带有页面加载自动填充或 HTTP 身份验证设置时，整批明文或密码加密 JSON 导出失败的问题。导出文件按 Bitwarden 标准格式省略这两个开关，原库保留设置。
 - 修复安全分析把本地库和 Bitwarden 等不同库中的同一登录凭据算作多个账号的问题。检查重复密码和重复网址时，能识别的跨库副本只计一次，其他账号复用密码仍会提示。
 - 同一条 API Key 凭据可以添加多把密钥，共用网站、接口地址和备注。每把密钥默认隐藏，可单独查看、复制、编辑或移除。
 - Bitwarden 同步冲突现在可在同步队列或同步问题中逐项比较。确认后可保留本机版本或使用服务器版本，也可稍后处理。同步结果分别统计冲突、失败和已完成的更新。
@@ -82,6 +83,7 @@
 
 ## English
 
+- [#213](https://github.com/Monica-Pass/Monica/issues/213) Fixed plain and password-protected Bitwarden JSON exports failing when synced logins included autofill-on-page-load or HTTP authentication settings. The export omits these preferences to match the Bitwarden JSON format. The source vault retains them.
 - Security analysis now counts matching copies of a login across vaults once when checking for duplicate passwords and URLs. It still flags password reuse by other accounts.
 - Store multiple keys in one API Key entry with a shared website, endpoint and notes. Each key is hidden by default and can be revealed, copied, edited or removed individually.
 - Review Bitwarden conflicts in the sync queue or sync issues. Compare each item and choose to keep the local version, use the server version, or decide later. Sync results now count conflicts, failures and completed updates separately.

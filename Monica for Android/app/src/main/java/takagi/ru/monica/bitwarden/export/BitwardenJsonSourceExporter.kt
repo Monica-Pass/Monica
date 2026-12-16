@@ -6,6 +6,7 @@ import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 import takagi.ru.monica.bitwarden.service.BitwardenCipherDocument
 import takagi.ru.monica.bitwarden.service.BitwardenCipherKeyResolver
+import takagi.ru.monica.bitwarden.service.BitwardenSealedCipher
 
 data class BitwardenJsonExport(val document: BitwardenJsonDocument, val attachmentCount: Int = 0)
 
@@ -30,7 +31,8 @@ internal object BitwardenJsonSourceExporter {
             var ownedKey: SymmetricCryptoKey? = null
             try {
                 val key = BitwardenCipherKeyResolver.resolveCipherKey(cipher, vaultKey, "JsonExport").also { ownedKey = it }
-                val source = normalize(BitwardenCipherDocument.canonicalForExport(takagi.ru.monica.bitwarden.service.BitwardenSealedCipher.exportDocument(cipher, key)), standard + transport)
+                val document = BitwardenSealedCipher.exportDocument(cipher, key, forBitwardenJson = true)
+                val source = normalize(BitwardenCipherDocument.canonicalForExport(document), standard + transport)
                 title = source.string("name")?.let { BitwardenCrypto.decryptToString(it, key) }
                 source.keys.filter { it !in standard && it !in transport }.forEach { issue(it.take(100), BitwardenJsonIssue.Reason.UNKNOWN_FIELD) }
                 if (source["archivedDate"].present()) issue("archivedDate", BitwardenJsonIssue.Reason.ARCHIVED)
@@ -56,7 +58,14 @@ internal object BitwardenJsonSourceExporter {
                 when (cipher.type) {
                     1 -> {
                         val login = decryptSection(source["login"], setOf("username", "password", "totp"),
-                            setOf("username", "password", "totp", "uris", "uri", "passwordRevisionDate", "fido2Credentials")).toMutableMap()
+                            setOf("username", "password", "totp", "uris", "uri", "passwordRevisionDate", "fido2Credentials") + BitwardenSealedCipher.loginPreferences).toMutableMap()
+                        // The SDK's JsonLogin omits nullable browser preferences, even when enabled.
+                        for (name in BitwardenSealedCipher.loginPreferences) {
+                            val value = login.remove(name)
+                            if (value.present() && value != JsonPrimitive(true) && value != JsonPrimitive(false)) {
+                                issue("login.$name", BitwardenJsonIssue.Reason.INVALID)
+                            }
+                        }
                         // Primary URI and password-revision timestamp are transport metadata in the standard exporter.
                         login.remove("uri"); login.remove("passwordRevisionDate")
                         login["uris"] = JsonArray((login["uris"] as? JsonArray).orEmpty().map { uri ->
