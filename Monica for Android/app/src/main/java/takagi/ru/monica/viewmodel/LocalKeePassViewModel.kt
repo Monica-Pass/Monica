@@ -1054,7 +1054,8 @@ class LocalKeePassViewModel(
         val job = viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             try {
                 val existing = _verificationStates.value[databaseId]
-                if (!force && existing != null && existing !is VerificationState.Unknown) {
+                if (!force && existing != null && existing !is VerificationState.Unknown &&
+                    (existing !is VerificationState.Verified || KeePassKdbxService.nativeRecordCountCache.current(databaseId) != null)) {
                     return@launch
                 }
 
@@ -1196,13 +1197,13 @@ class LocalKeePassViewModel(
                         ).let(KeePassKeyFileStore::fingerprint)
                     }
                     val verifyStart = SystemClock.elapsedRealtime()
-                    val verifyResult = workspaceRepository.inspectDatabase(
-                        databaseId = databaseId,
+                    val verified = kdbxService.inspectCredentialChange(
+                        database = database,
                         passwordOverride = passwordToUse,
                         keyFileUriOverride = keyFileUri
                     )
                     verifyElapsedMs = SystemClock.elapsedRealtime() - verifyStart
-                    val diagnostics = verifyResult.getOrElse { throw it }
+                    val diagnostics = verified.diagnostics
                     val count = diagnostics.entryCount
                     val options = diagnostics.creationOptions
                     val encryptedPassword = securityManager.encryptData(passwordToUse)
@@ -1239,24 +1240,23 @@ class LocalKeePassViewModel(
                     } else {
                         database.keyFileFingerprint
                     }
-                    dao.updateDatabase(
-                        database.copy(
-                            encryptedPassword = encryptedPassword,
-                            keyFileUri = keyFileUri?.toString() ?: database.keyFileUri,
-                            keyFileInternalPath = updatedInternalPath,
-                            keyFileName = if (keyFileUri != null) keyFileName else database.keyFileName,
-                            keyFileFingerprint = updatedKeyFileFingerprint,
-                            entryCount = count,
-                            kdbxMajorVersion = options.formatVersion.majorVersion,
-                            cipherAlgorithm = options.cipherAlgorithm.name,
-                            kdfAlgorithm = options.kdfAlgorithm.name,
-                            kdfTransformRounds = options.transformRounds,
-                            kdfMemoryBytes = options.memoryBytes,
-                            kdfParallelism = options.parallelism,
-                            lastAccessedAt = System.currentTimeMillis()
-                        )
+                    val updated = database.copy(
+                        encryptedPassword = encryptedPassword,
+                        keyFileUri = keyFileUri?.toString() ?: database.keyFileUri,
+                        keyFileInternalPath = updatedInternalPath,
+                        keyFileName = if (keyFileUri != null) keyFileName else database.keyFileName,
+                        keyFileFingerprint = updatedKeyFileFingerprint,
+                        entryCount = count,
+                        kdbxMajorVersion = options.formatVersion.majorVersion,
+                        cipherAlgorithm = options.cipherAlgorithm.name,
+                        kdfAlgorithm = options.kdfAlgorithm.name,
+                        kdfTransformRounds = options.transformRounds,
+                        kdfMemoryBytes = options.memoryBytes,
+                        kdfParallelism = options.parallelism,
+                        lastAccessedAt = System.currentTimeMillis()
                     )
-                    KeePassKdbxService.invalidateProcessCache(databaseId)
+                    dao.updateDatabase(updated)
+                    kdbxService.registrationVerified(updated, verified)
 
                     // The database now points at the newly selected external URI
                     // (or at the existing internal copy when the key was not
@@ -2774,28 +2774,28 @@ class LocalKeePassViewModel(
                         ?: throw Exception(strings.get(R.string.keepass_connection_status_missing))
                     databaseName = database.name
                     val verifyStart = SystemClock.elapsedRealtime()
-                    val verifyResult = workspaceRepository.inspectDatabase(
-                        databaseId = databaseId,
+                    val verified = kdbxService.inspectCredentialChange(
+                        database = database,
                         passwordOverride = newPassword
                     )
                     verifyElapsedMs = SystemClock.elapsedRealtime() - verifyStart
-                    val diagnostics = verifyResult.getOrElse { throw it }
+                    val diagnostics = verified.diagnostics
                     val entryCount = diagnostics.entryCount
                     val options = diagnostics.creationOptions
                     val encryptedPassword = securityManager.encryptData(newPassword)
-                    dao.updateDatabase(
-                        database.copy(
-                            encryptedPassword = encryptedPassword,
-                            entryCount = entryCount,
-                            kdbxMajorVersion = options.formatVersion.majorVersion,
-                            cipherAlgorithm = options.cipherAlgorithm.name,
-                            kdfAlgorithm = options.kdfAlgorithm.name,
-                            kdfTransformRounds = options.transformRounds,
-                            kdfMemoryBytes = options.memoryBytes,
-                            kdfParallelism = options.parallelism,
-                            lastAccessedAt = System.currentTimeMillis()
-                        )
+                    val updated = database.copy(
+                        encryptedPassword = encryptedPassword,
+                        entryCount = entryCount,
+                        kdbxMajorVersion = options.formatVersion.majorVersion,
+                        cipherAlgorithm = options.cipherAlgorithm.name,
+                        kdfAlgorithm = options.kdfAlgorithm.name,
+                        kdfTransformRounds = options.transformRounds,
+                        kdfMemoryBytes = options.memoryBytes,
+                        kdfParallelism = options.parallelism,
+                        lastAccessedAt = System.currentTimeMillis()
                     )
+                    dao.updateDatabase(updated)
+                    kdbxService.registrationVerified(updated, verified)
                     _verificationStates.update { current ->
                         current + (
                             databaseId to VerificationState.Verified(

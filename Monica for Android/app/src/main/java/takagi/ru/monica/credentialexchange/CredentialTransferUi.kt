@@ -56,7 +56,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.flow.collectLatest
 import takagi.ru.monica.R
+import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.transfer.ExpressiveDynamicBadge
 import takagi.ru.monica.transfer.ExpressiveMorphingBadge
@@ -275,35 +280,48 @@ fun TransferDestinationField(
     }
     val current = options?.firstOrNull { it.destination == destination }
     val unlocked by SessionManager.isUnlocked.collectAsState()
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val showCounts = forExport && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     val lockVersions by KeePassKdbxService.nativeLockVersions.collectAsState()
     val nativeRecordCounts by KeePassKdbxService.nativeRecordCounts.collectAsState()
     val lockGeneration by SessionManager.lockGeneration.collectAsState()
+    val dataGeneration by SecurityManager.dataReadGeneration.collectAsState()
     val counter = remember(context) { DatabaseRecordCounts(context) }
     val counts by produceState<Map<ImportDestination, DatabaseRecordCount>>(
         emptyMap(),
         options,
         destination,
         show,
-        forExport,
+        showCounts,
         unlocked,
         lockVersions,
         nativeRecordCounts,
         lockGeneration,
+        dataGeneration,
     ) {
         value = emptyMap()
-        if (forExport && unlocked) {
+        if (showCounts && unlocked) {
             val requested = if (show) {
                 options.orEmpty().sortedBy { it.destination != destination }.map { it.destination }
             } else {
                 listOf(destination)
             }
-            for (source in requested) value = value + (source to counter.load(source))
+            suspend fun refreshCounts() {
+                value = emptyMap()
+                for (source in requested) value = value + (source to counter.load(source))
+            }
+            if (requested.any { it.kind == ImportDestinationKind.KEEPASS }) {
+                // A registered file or its credentials can change while the sheet is open.
+                counter.keepassRegistrationChanges().collectLatest { refreshCounts() }
+            } else {
+                refreshCounts()
+            }
         }
     }
 
     @Composable
     fun countLabel(source: ImportDestination): String? {
-        if (!forExport) return null
+        if (!showCounts) return null
         return when (val state = if (counter.isLocked(source)) DatabaseRecordCount.Locked else counts[source]) {
             is DatabaseRecordCount.Ready -> stringResource(R.string.export_source_record_count, state.count)
             DatabaseRecordCount.Locked -> stringResource(R.string.export_source_count_locked)

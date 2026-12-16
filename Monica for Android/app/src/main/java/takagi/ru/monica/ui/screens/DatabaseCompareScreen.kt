@@ -29,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.databasecompare.*
+import takagi.ru.monica.keepass.KeePassRecordCountCache
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.utils.KeePassKdbxService
@@ -47,10 +48,9 @@ internal fun DatabaseCompareScreen(initialDatabaseId: Long, onBack: () -> Unit) 
     val lockGeneration by SessionManager.lockGeneration.collectAsState()
     val dataReadGeneration by SecurityManager.dataReadGeneration.collectAsState()
     val nativeLockVersions by KeePassKdbxService.nativeLockVersions.collectAsState()
-    val nativeVersions by KeePassKdbxService.nativeIconVersions.collectAsState()
+    val nativeRecords by KeePassKdbxService.nativeRecordCounts.collectAsState()
     var foreground by remember { mutableStateOf(true) }
     var authenticationRevision by remember { mutableIntStateOf(0) }
-    var authentication by remember { mutableStateOf<CompareAuthentication?>(null) }
     var pickingSource by remember { mutableStateOf<Boolean?>(null) }
     var controller by remember { mutableStateOf<DatabaseCompareController?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -72,9 +72,9 @@ internal fun DatabaseCompareScreen(initialDatabaseId: Long, onBack: () -> Unit) 
     var error by remember { mutableStateOf<Int?>(null) }
     var pickingLeft by remember { mutableStateOf(false) }
     var inputPickerGeneration by remember { mutableStateOf<Long?>(null) }
-    val selectedLockVersions = listOf(left, right).mapNotNull {
+    val selectedSessions = listOf(left, right).mapNotNull {
         (it as? DatabaseCompareSource.Registered)?.let { registered ->
-            registered.id to (nativeLockVersions[registered.id] ?: 0L)
+            Triple(registered.id, nativeLockVersions[registered.id] ?: 0L, nativeRecords[registered.id])
         }
     }
 
@@ -86,7 +86,7 @@ internal fun DatabaseCompareScreen(initialDatabaseId: Long, onBack: () -> Unit) 
     fun invalidate(showMessage: Boolean) {
         serial++; job?.cancel(); job = null
         controller?.invalidate(); controller = null
-        clearSecrets(); authentication = null; authenticationRevision++; pickingSource = null; busy = false
+        clearSecrets(); authenticationRevision++; pickingSource = null; busy = false
         if (page != ComparePage.SAVED) page = ComparePage.SOURCES
         if (showMessage) error = R.string.db_compare_expired
     }
@@ -112,35 +112,39 @@ internal fun DatabaseCompareScreen(initialDatabaseId: Long, onBack: () -> Unit) 
                 }.onFailure { if (it !is CancellationException) error = R.string.db_compare_failed }
         } else { invalidate(false); catalog = emptyList(); left = null; right = null }
     }
-    LaunchedEffect(lockGeneration, dataReadGeneration, selectedLockVersions) {
+    LaunchedEffect(lockGeneration, dataReadGeneration, selectedSessions) {
         if (!unlocked || controller != null) invalidate(controller != null)
     }
-    LaunchedEffect(catalog, lockGeneration, dataReadGeneration, nativeVersions, foreground, authenticationRevision) {
-        authentication = null
+    // Each refresh owns its state so a late query cannot publish into a newer session.
+    val authentication = remember(sources, catalog, unlocked, lockGeneration, dataReadGeneration,
+        nativeLockVersions, nativeRecords, foreground, authenticationRevision) {
+        mutableStateOf<Map<Long, KeePassRecordCountCache.Record>?>(null)
+    }
+    LaunchedEffect(authentication) {
         if (unlocked && foreground) {
-            try {
-                val ids = sources.authenticatedIds(catalog)
-                authentication = CompareAuthentication(lockGeneration, dataReadGeneration, nativeVersions, ids)
-            } catch (failure: Exception) {
-                if (failure is CancellationException) throw failure
-                authentication = CompareAuthentication(lockGeneration, dataReadGeneration, nativeVersions, emptySet())
-            }
+            authentication.value = sources.authenticatedRecords(catalog)
         }
     }
-    val currentAuthentication = authentication?.takeIf {
-        foreground && unlocked && it.lockGeneration == lockGeneration &&
-            it.dataGeneration == dataReadGeneration && it.nativeVersions == nativeVersions
-    }
-    fun usesSession(source: DatabaseCompareSource?) = source is DatabaseCompareSource.Registered &&
-        source.id in currentAuthentication?.ids.orEmpty()
+    val currentAuthentication = authentication.value
+    fun sessionFor(source: DatabaseCompareSource?) =
+        (source as? DatabaseCompareSource.Registered)?.let { currentAuthentication?.get(it.id) }
     fun checking(source: DatabaseCompareSource?) = source is DatabaseCompareSource.Registered && currentAuthentication == null
+
+    LaunchedEffect(sessionFor(left), sessionFor(right)) {
+        if (sessionFor(left) != null) { leftPassword = ""; leftKey = null }
+        if (sessionFor(right) != null) { rightPassword = ""; rightKey = null }
+    }
+
+    fun selection(source: DatabaseCompareSource, password: String, key: Uri?): DatabaseCompareSelection {
+        val record = sessionFor(source) ?: return DatabaseCompareSelection(source, password.toCharArray(), key)
+        return DatabaseCompareSelection(source, charArrayOf(), authenticatedRecord = record)
+    }
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) foreground = true
             if (event == Lifecycle.Event.ON_STOP) {
                 foreground = false
-                authentication = null
                 pickingSource = null
                 val keepEncryptedResult = controller?.awaitingPicker == true
                 val hadReview = plan != null || busy
@@ -203,7 +207,7 @@ internal fun DatabaseCompareScreen(initialDatabaseId: Long, onBack: () -> Unit) 
     }
 
     pickingSource?.let { targetLeft ->
-        CompareSourcePicker(catalog, currentAuthentication?.ids.orEmpty(),
+        CompareSourcePicker(catalog, currentAuthentication?.keys,
             selected = if (targetLeft) left else right,
             onDismiss = { pickingSource = null },
             onSelect = {
@@ -242,20 +246,18 @@ internal fun DatabaseCompareScreen(initialDatabaseId: Long, onBack: () -> Unit) 
                         color = MaterialTheme.colorScheme.primary)
                     Text(stringResource(R.string.db_compare_intro), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CompareSourceCard(true, left, leftPassword, leftKey, usesSession(left), checking(left),
+                    CompareSourceCard(true, left, leftPassword, leftKey, sessionFor(left) != null, checking(left),
                         { pickingSource = true }, { leftPassword = it },
                         { clearSecrets(); pickingLeft = true; inputPickerGeneration = SessionManager.lockGeneration.value; keyPicker.launch(arrayOf("*/*")) }, { leftKey = null })
-                    CompareSourceCard(false, right, rightPassword, rightKey, usesSession(right), checking(right),
+                    CompareSourceCard(false, right, rightPassword, rightKey, sessionFor(right) != null, checking(right),
                         { pickingSource = false }, { rightPassword = it },
                         { clearSecrets(); pickingLeft = false; inputPickerGeneration = SessionManager.lockGeneration.value; keyPicker.launch(arrayOf("*/*")) }, { rightKey = null })
                     Button(onClick = {
                         val a = left ?: return@Button; val b = right ?: return@Button
                         controller?.close()
                         val activeController = DatabaseCompareController(context, sources).also { controller = it }
-                        val first = DatabaseCompareSelection(a, if (usesSession(a)) charArrayOf() else leftPassword.toCharArray(),
-                            if (usesSession(a)) null else leftKey, usesSession(a))
-                        val second = DatabaseCompareSelection(b, if (usesSession(b)) charArrayOf() else rightPassword.toCharArray(),
-                            if (usesSession(b)) null else rightKey, usesSession(b))
+                        val first = selection(a, leftPassword, leftKey)
+                        val second = selection(b, rightPassword, rightKey)
                         leftPassword = ""; rightPassword = ""; error = null; busy = true
                         val attempt = ++serial
                         job = scope.launch {
@@ -327,13 +329,6 @@ internal fun DatabaseCompareScreen(initialDatabaseId: Long, onBack: () -> Unit) 
         }
     }
 }
-
-private data class CompareAuthentication(
-    val lockGeneration: Long,
-    val dataGeneration: Long,
-    val nativeVersions: Map<Long, Long>,
-    val ids: Set<Long>,
-)
 
 @Composable
 internal fun ComparePasswordField(value: String, change: (String) -> Unit, label: Int, tag: String) {

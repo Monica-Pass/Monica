@@ -8,6 +8,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -17,6 +18,7 @@ import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.resolvedActiveFilePath
 import takagi.ru.monica.data.resolvedActiveStorageLocation
+import takagi.ru.monica.keepass.KeePassRecordCountCache
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.security.SecurityManager
 
@@ -42,7 +44,7 @@ internal data class DatabaseCompareSelection(
     val source: DatabaseCompareSource,
     val password: CharArray,
     val keyFileUri: Uri? = null,
-    val reuseAuthenticatedSession: Boolean = false
+    val authenticatedRecord: KeePassRecordCountCache.Record? = null
 )
 
 internal class PreparedCompareSource(
@@ -61,10 +63,19 @@ internal class DatabaseCompareSources(context: Context) {
 
     private val service by lazy { KeePassKdbxService(this.context, dao, SecurityManager(this.context)) }
 
-    suspend fun authenticatedIds(catalog: List<DatabaseCompareSource.Registered>): Set<Long> =
+    suspend fun authenticatedRecords(
+        catalog: List<DatabaseCompareSource.Registered>,
+    ): Map<Long, KeePassRecordCountCache.Record> =
         catalog.mapNotNull { source ->
-            if (service.comparisonCredentialReader(source.id) != null) source.id else null
-        }.toSet()
+            try {
+                service.authenticatedKeePassRecord(source.id)?.let { source.id to it }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A single inaccessible registration must not hide other open libraries.
+                null
+            }
+        }.toMap()
 
     suspend fun catalog(format: CompareFormat): List<DatabaseCompareSource.Registered> =
         withContext(Dispatchers.IO) {
@@ -99,26 +110,41 @@ internal class DatabaseCompareSources(context: Context) {
             val registration = (source as? DatabaseCompareSource.Registered)?.let {
                 checkNotNull(dao.getDatabaseById(it.id)) { "Comparison source is unavailable" }
             }
-            val authenticated = if (selection.reuseAuthenticatedSession) {
-                require(source is DatabaseCompareSource.Registered && selection.password.isEmpty() && selection.keyFileUri == null)
-                checkNotNull(service.comparisonCredentialReader(source.id, checkActive)) { "KeePass authentication expired" }
-            } else null
+            val opened = selection.authenticatedRecord
             val registrationBinding = registration?.let(::binding)
             val lockVersion = registration?.let { KeePassKdbxService.nativeLockVersions.value[it.id] ?: 0L }
             val sourceUri = when (source) {
                 is DatabaseCompareSource.Document -> source.uri
                 is DatabaseCompareSource.Registered -> uriFor(checkNotNull(registration))
             }
+            fun verifyOpenedRevision(actual: CompareFingerprint) {
+                if (opened == null) return
+                val revision = checkNotNull(opened.revision)
+                if (revision.sha256 != actual.sha256 || revision.sizeBytes != actual.size) {
+                    KeePassKdbxService.invalidateChangedRecord(opened)
+                    error("Comparison source changed")
+                }
+            }
             val before = fingerprint(sourceUri, MAX_DATABASE_BYTES, ::checkRead)
+            val authenticated = opened?.let { record ->
+                require(source is DatabaseCompareSource.Registered && selection.password.isEmpty() && selection.keyFileUri == null)
+                check(KeePassKdbxService.nativeRecordCountCache.current(source.id) == record) { "KeePass authentication expired" }
+                verifyOpenedRevision(before)
+                checkNotNull(service.comparisonCredentialReader(source.id, checkActive)) { "KeePass authentication expired" }
+            }
             resolver.openInputStream(sourceUri)?.use { input ->
                 file.outputStream().buffered().use { output ->
-                    check(compareCopyAndHash(input, output, MAX_DATABASE_BYTES, ::checkRead) == before) {
+                    val copied = compareCopyAndHash(input, output, MAX_DATABASE_BYTES, ::checkRead)
+                    verifyOpenedRevision(copied)
+                    check(copied == before) {
                         "Comparison source changed while reading"
                     }
                 }
             } ?: error("Comparison source is unavailable")
             check(file.length() > 0) { "Comparison source is empty" }
-            check(fingerprint(sourceUri, MAX_DATABASE_BYTES, ::checkRead) == before) {
+            val after = fingerprint(sourceUri, MAX_DATABASE_BYTES, ::checkRead)
+            verifyOpenedRevision(after)
+            check(after == before) {
                 "Comparison source changed while reading"
             }
             val keyUri = selection.keyFileUri
@@ -153,11 +179,18 @@ internal class DatabaseCompareSources(context: Context) {
                             "Comparison source was locked"
                         }
                     }
-                    check(fingerprint(sourceUri, MAX_DATABASE_BYTES, ::checkVerification) == before) {
+                    val currentFingerprint = fingerprint(sourceUri, MAX_DATABASE_BYTES, ::checkVerification)
+                    verifyOpenedRevision(currentFingerprint)
+                    check(currentFingerprint == before) {
                         "Comparison source changed"
                     }
                     if (keyUri != null) check(fingerprint(keyUri, MAX_KEY_FILE_BYTES, ::checkVerification) == keyFingerprint) {
                         "Comparison key file changed"
+                    }
+                    if (opened != null) {
+                        check(KeePassKdbxService.nativeRecordCountCache.current(opened.scope.databaseId) == opened) {
+                            "KeePass authentication expired"
+                        }
                     }
                     checkActive()
                 }

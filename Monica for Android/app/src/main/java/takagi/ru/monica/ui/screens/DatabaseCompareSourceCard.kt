@@ -107,7 +107,7 @@ private fun sourceLocation(source: DatabaseCompareSource): String = stringResour
 @Composable
 internal fun CompareSourcePicker(
     catalog: List<DatabaseCompareSource.Registered>,
-    authenticatedIds: Set<Long>,
+    authenticatedIds: Set<Long>?,
     selected: DatabaseCompareSource?,
     onDismiss: () -> Unit,
     onSelect: (DatabaseCompareSource.Registered) -> Unit,
@@ -130,18 +130,27 @@ internal fun CompareSourcePicker(
             item { Text(stringResource(R.string.db_compare_registered), Modifier.padding(top = 16.dp, bottom = 8.dp),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
             items(catalog, key = { it.id }) { source ->
-                val ready = source.id in authenticatedIds
+                val ready = authenticatedIds?.contains(source.id)
                 val chosen = (selected as? DatabaseCompareSource.Registered)?.id == source.id
                 Surface(onClick = { onSelect(source) }, shape = MaterialTheme.shapes.large,
                     color = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth().testTag("compare_source_${source.id}")) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(if (ready) Icons.Default.CheckCircle else Icons.Default.Lock, null,
-                            tint = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (ready == null) {
+                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(if (ready) Icons.Default.CheckCircle else Icons.Default.Lock, null,
+                                tint = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(source.label, style = MaterialTheme.typography.titleMedium)
-                            Text(sourceLocation(source) + " · " + stringResource(if (ready) R.string.ime_state_unlocked else R.string.ime_state_locked),
+                            val status = when (ready) {
+                                null -> R.string.passkey_portability_checking
+                                true -> R.string.ime_state_unlocked
+                                false -> R.string.ime_state_locked
+                            }
+                            Text(sourceLocation(source) + " · " + stringResource(status),
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)

@@ -532,6 +532,7 @@ class KeePassKdbxService(
             { takagi.ru.monica.security.SessionManager.isUnlocked.value },
             { takagi.ru.monica.security.SessionManager.lockGeneration.value },
             { nativeLockVersions.value[it] ?: 0L },
+            { SecurityManager.dataReadGeneration.value },
         )
         internal val nativeRecordCounts = nativeRecordCountCache.state
         internal val nativeIconVersions = kotlinx.coroutines.flow.MutableStateFlow<Map<Long, Long>>(emptyMap())
@@ -644,6 +645,14 @@ class KeePassKdbxService(
                 }
             }
             return lockAt(0)
+        }
+
+        @Synchronized
+        internal fun invalidateChangedRecord(record: KeePassRecordCountCache.Record) {
+            val databaseId = record.scope.databaseId
+            synchronized(loadedDatabaseCache) {
+                if (nativeRecordCountCache.current(databaseId) == record) invalidateProcessCache(databaseId)
+            }
         }
 
         @Synchronized
@@ -878,26 +887,48 @@ class KeePassKdbxService(
     ): Result<KeePassDatabaseDiagnostics> = withContext(Dispatchers.IO) {
         try {
             if (passwordOverride == null && keyFileUriOverride == null) {
-                val loaded = getCachedLoadedDatabase(databaseId) ?: loadDatabase(databaseId)
+                val loaded = loadDatabase(databaseId)
                 return@withContext Result.success(buildDiagnostics(loaded.keePassDatabase))
             }
             val database = dao.getDatabaseById(databaseId) ?: throw Exception(strings.get(R.string.keepass_connection_status_missing))
-            val credentials = buildCredentials(
-                database,
-                passwordOverride = passwordOverride,
-                keyFileUriOverride = keyFileUriOverride
-            )
-            openDatabaseStreamSource(database).use { source ->
-                val (keePassDatabase, _) = decodeDatabaseWithFallback(
-                    source = source,
-                    credentialsResolution = credentials,
-                    sourceLabel = "databaseId=$databaseId",
-                    sourceName = database.resolvedActiveFilePath(),
-                )
-                Result.success(buildDiagnostics(keePassDatabase))
-            }
+            Result.success(inspectCredentialChange(database, passwordOverride, keyFileUriOverride).diagnostics)
         } catch (e: Exception) {
             Result.failure(normalizeError(e))
+        }
+    }
+
+    internal data class VerifiedRegistration(
+        val diagnostics: KeePassDatabaseDiagnostics,
+        val scope: KeePassRecordCountCache.Scope,
+        val revision: KeePassSourceRevision,
+        val count: Long,
+    )
+
+    internal suspend fun inspectCredentialChange(
+        database: LocalKeePassDatabase,
+        passwordOverride: String?,
+        keyFileUriOverride: Uri? = null,
+    ): VerifiedRegistration = withContext(Dispatchers.IO) {
+        val scope = nativeRecordCountCache.capture(database.id)
+        val credentials = buildCredentials(database, passwordOverride, keyFileUriOverride)
+        openDatabaseStreamSource(database).use { source ->
+            val (decoded, _) = decodeDatabaseWithFallback(source, credentials, "databaseId=${database.id}",
+                database.resolvedActiveFilePath())
+            VerifiedRegistration(buildDiagnostics(decoded), scope, source.revision, activeRecordCount(decoded))
+        }
+    }
+
+    /** Publish only after the exact registration checked by the user has been saved. */
+    internal fun registrationVerified(database: LocalKeePassDatabase, verified: VerifiedRegistration) {
+        val id = database.id
+        require(id == verified.scope.databaseId)
+        synchronized(Companion) {
+            synchronized(loadedDatabaseCache) {
+                if (nativeRecordCountCache.capture(id) != verified.scope) return
+                invalidateProcessCache(id)
+                val next = verified.scope.copy(invalidationVersion = verified.scope.invalidationVersion + 1)
+                nativeRecordCountCache.publish(next, verified.count, verified.revision, registrationDigest(database))
+            }
         }
     }
 
@@ -3735,12 +3766,23 @@ class KeePassKdbxService(
             }
         }
 
-    private fun sameNativeSourceConfiguration(a: LocalKeePassDatabase, b: LocalKeePassDatabase): Boolean =
-        a.filePath == b.filePath && a.storageLocation == b.storageLocation && a.sourceType == b.sourceType &&
-            a.sourceId == b.sourceId && a.workingCopyPath == b.workingCopyPath && a.cacheCopyPath == b.cacheCopyPath &&
-            a.keyFileUri == b.keyFileUri && a.keyFileInternalPath == b.keyFileInternalPath &&
-            a.keyFileFingerprint == b.keyFileFingerprint && a.encryptedPassword == b.encryptedPassword
+    private fun registrationFields(database: LocalKeePassDatabase) = with(database) {
+        listOf(filePath, storageLocation, sourceType, sourceId, openMode, workingCopyPath, cacheCopyPath,
+            keyFileUri, keyFileInternalPath, keyFileFingerprint, encryptedPassword)
+    }
 
+    private fun sameNativeSourceConfiguration(a: LocalKeePassDatabase, b: LocalKeePassDatabase): Boolean =
+        registrationFields(a) == registrationFields(b)
+
+    private fun registrationDigest(database: LocalKeePassDatabase): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        for (field in registrationFields(database)) {
+            val bytes = field?.toString()?.toByteArray(Charsets.UTF_8)
+            digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes?.size ?: -1).array())
+            if (bytes != null) digest.update(bytes)
+        }
+        return java.util.Base64.getEncoder().encodeToString(digest.digest())
+    }
 
     internal suspend fun synchronizeNativeDatabaseFrom(
         databaseId: Long, sourceUri: Uri, sourcePassword: String, sourceKeyFileUri: Uri?, expectedRevision: String,
@@ -4516,30 +4558,48 @@ class KeePassKdbxService(
         return synchronized(loadedDatabaseCache) { loadedDatabaseCache.containsKey(databaseId) }
     }
 
-    /** Borrow only a live authenticated native session; never open a library to answer this query.
-     * The caller owns the short-lived reader and must drop it on cancellation/background.
-     * Decoded LRU membership alone is insufficient after a global lock/re-authentication.
-     */
+    /** A picker may check registrations, but must never open or decode libraries to list them. */
+    internal suspend fun authenticatedKeePassRecord(databaseId: Long): KeePassRecordCountCache.Record? =
+        withContext(Dispatchers.IO) {
+            val opened = nativeRecordCountCache.current(databaseId) ?: return@withContext null
+            val database = dao.getDatabaseById(databaseId)
+            if (database == null || registrationDigest(database) != opened.registrationDigest) {
+                invalidateChangedRecord(opened)
+                return@withContext null
+            }
+            opened.takeIf { nativeRecordCountCache.current(databaseId) == it }
+        }
+
+    /** Only a selected, previously authenticated revision can supply a short-lived comparison reader. */
     internal suspend fun comparisonCredentialReader(
         databaseId: Long,
         checkActive: () -> Unit = {},
     ): (() -> Credentials)? = withContext(Dispatchers.IO) {
-        val session = takagi.ru.monica.security.SessionManager
-        val appGeneration = session.lockGeneration.value
         val dataGeneration = SecurityManager.dataReadGeneration.value
-        if (!session.isUnlocked.value || nativeRecordCountCache.count(databaseId) == null) return@withContext null
-        val loaded = getCachedLoadedDatabase(databaseId) ?: return@withContext null
-        val scope = nativeRecordCountCache.capture(databaseId)
-        val credentials = loaded.credentials
+        val opened = authenticatedKeePassRecord(databaseId) ?: return@withContext null
         fun checkSession() {
             checkActive()
-            check(session.isUnlocked.value && session.lockGeneration.value == appGeneration &&
-                SecurityManager.dataReadGeneration.value == dataGeneration &&
-                nativeRecordCountCache.capture(databaseId) == scope &&
-                nativeRecordCountCache.count(databaseId) != null) { "KeePass authentication expired" }
+            check(SecurityManager.dataReadGeneration.value == dataGeneration &&
+                nativeRecordCountCache.current(databaseId) == opened) { "KeePass authentication expired" }
         }
         checkSession()
-        // Retain protected credential hashes only for this comparison, never a native record graph.
+        val credentials = synchronized(loadedDatabaseCache) {
+            loadedDatabaseCache[databaseId]?.loaded?.takeIf {
+                it.sourceRevision == opened.revision && registrationDigest(it.database) == opened.registrationDigest
+            }?.credentials
+        } ?: run {
+            val database = dao.getDatabaseById(databaseId) ?: return@withContext null
+            if (registrationDigest(database) != opened.registrationDigest) return@withContext null
+            checkSession()
+            val resolution = buildCredentials(database)
+            // Preserve legacy key-file variants and interrupted credential transitions after eviction.
+            resolution.candidates.singleOrNull()?.credentials ?: openDatabaseStreamSource(database).use { source ->
+                check(source.revision == opened.revision) { "KeePass comparison source changed" }
+                checkSession()
+                decodeDatabaseWithFallback(source, resolution, "comparison", database.resolvedActiveFilePath()).second
+            }
+        }
+        checkSession()
         return@withContext { checkSession(); credentials }
     }
 
@@ -8029,19 +8089,7 @@ class KeePassKdbxService(
         val cached = synchronized(loadedDatabaseCache) { loadedDatabaseCache[databaseId] } ?: return null
 
         val latestDatabase = runCatching { dao.getDatabaseById(databaseId) }.getOrNull() ?: return null
-        val previous = cached.loaded.database
-        val configChanged =
-            latestDatabase.filePath != previous.filePath ||
-                latestDatabase.storageLocation != previous.storageLocation ||
-                latestDatabase.sourceType != previous.sourceType ||
-                latestDatabase.sourceId != previous.sourceId ||
-                latestDatabase.workingCopyPath != previous.workingCopyPath ||
-                latestDatabase.cacheCopyPath != previous.cacheCopyPath ||
-                latestDatabase.keyFileUri != previous.keyFileUri ||
-                latestDatabase.keyFileInternalPath != previous.keyFileInternalPath ||
-                latestDatabase.keyFileFingerprint != previous.keyFileFingerprint ||
-                latestDatabase.encryptedPassword != previous.encryptedPassword
-        if (configChanged) {
+        if (!sameNativeSourceConfiguration(latestDatabase, cached.loaded.database)) {
             invalidateLoadedDatabaseCache(databaseId)
             return null
         }
@@ -8074,10 +8122,15 @@ class KeePassKdbxService(
     }
 
     private fun publishRecordCount(loaded: LoadedDatabase, scope: KeePassRecordCountCache.Scope) {
+        nativeRecordCountCache.publish(scope, activeRecordCount(loaded.keePassDatabase), loaded.sourceRevision,
+            registrationDigest(loaded.database))
+    }
+
+    private fun activeRecordCount(database: KeePassDatabase): Long {
         // Count group membership only; do not resolve/decrypt fields, history or attachments.
-        val recycleBin = loaded.keePassDatabase.content.meta.recycleBinUuid?.takeUnless { it == UUID(0, 0) }
+        val recycleBin = database.content.meta.recycleBinUuid?.takeUnless { it == UUID(0, 0) }
         val pending = ArrayDeque<Group>()
-        pending.add(loaded.keePassDatabase.content.group)
+        pending.add(database.content.group)
         var count = 0L
         while (pending.isNotEmpty()) {
             val group = pending.removeLast()
@@ -8085,7 +8138,7 @@ class KeePassKdbxService(
             count += group.entries.size.toLong()
             pending.addAll(group.groups)
         }
-        nativeRecordCountCache.publish(scope, count, loaded.sourceRevision)
+        return count
     }
 
     private fun cacheLoadedDatabase(loaded: LoadedDatabase, recordCountScope: KeePassRecordCountCache.Scope) {

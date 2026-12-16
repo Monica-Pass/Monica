@@ -1,7 +1,12 @@
 package takagi.ru.monica.credentialexchange
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -109,6 +114,49 @@ class ExportSourceRecordCountTest {
             val item = displayed.first()
             item.service.openNativeBrowser(item.id).getOrThrow()
             assertEquals(DatabaseRecordCount.Ready(item.count), counts.load(ImportDestination(ImportDestinationKind.KEEPASS, item.id)))
+        }
+    }
+
+    @Test fun verifiedWarmDatabaseShowsFreshTotalAndLosesItWhenRegistrationChanges() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
+            val source = ImportDestination(ImportDestinationKind.KEEPASS, id)
+            val registry = PasswordDatabase.getDatabase(context).localKeePassDatabaseDao()
+            val registered = checkNotNull(registry.getDatabaseById(id))
+            service.openNativeBrowser(id).getOrThrow()
+            SessionManager.markLocked()
+            SessionManager.markUnlocked()
+            val counts = DatabaseRecordCounts(context)
+            assertEquals(DatabaseRecordCount.Locked, counts.load(source))
+            assertTrue(service.isDatabaseUnlocked(id))
+            val before = fileCounters(uri)
+            assertEquals(300, service.verifyDatabase(id).getOrThrow())
+            assertEquals(DatabaseRecordCount.Ready(300), counts.load(source))
+            val owner = object : LifecycleOwner {
+                override val lifecycle = LifecycleRegistry(this)
+            }
+            compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            compose.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    MonicaTheme { TransferDestinationField(source, onSelect = {}, forExport = true) }
+                }
+            }
+            val total = context.getString(R.string.export_source_record_count, 300L)
+            fun awaitTotal() = compose.waitUntil(15000) {
+                compose.onAllNodesWithText(total, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            awaitTotal()
+            compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.STARTED }
+            compose.onAllNodesWithText(total, useUnmergedTree = true).assertCountEquals(0)
+            compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            awaitTotal()
+            registry.updateDatabase(registered.copy(encryptedPassword = null))
+            val locked = context.getString(R.string.export_source_count_locked)
+            compose.waitUntil(15000) {
+                compose.onAllNodesWithText(locked, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodesWithText(total, useUnmergedTree = true).assertCountEquals(0)
+            assertEquals(DatabaseRecordCount.Locked, counts.load(source))
+            assertEquals(before, fileCounters(uri))
         }
     }
 
@@ -320,14 +368,15 @@ class ExportSourceRecordCountTest {
             assertEquals(DatabaseRecordCount.Ready(0), counts.load(source))
             repository.withVaultForSync(id) { _, vault ->
                 val folder = UUID.randomUUID().toString()
+                val deleted = UUID.randomUUID().toString()
                 vault.executeWriteOperation(UUID.randomUUID().toString(), "count-fixture", listOf(
                     MdbxWriteCommand.CreateProject(folder, "Folder"),
-                    MdbxWriteCommand.CreateEntry(UUID.randomUUID().toString(), folder, "com.example.future", "Future", "{}")))
+                    MdbxWriteCommand.CreateEntry(UUID.randomUUID().toString(), folder, "com.example.future", "Future", "{}"),
+                    MdbxWriteCommand.CreateEntry(deleted, folder, "login", "Deleted login", "{}")))
+                vault.executeWriteOperation(UUID.randomUUID().toString(), "count-fixture-delete",
+                    listOf(MdbxWriteCommand.DeleteEntry(deleted, folder)))
+                assertTrue(vault.getObjectSummary(deleted)!!.deleted)
             }
-            val login = PasswordEntry(title = "Deleted login", website = "", username = "", password = security.encryptData("test"),
-                mdbxDatabaseId = id, replicaGroupId = UUID.randomUUID().toString())
-            repository.upsertPassword(login)
-            repository.deletePassword(login)
             val head = repository.getCurrentHeadCommitId(id)
             assertTrue(db.passwordEntryDao().getByMdbxDatabaseIdSync(id).isEmpty())
             assertEquals(DatabaseRecordCount.Ready(1), counts.load(source))

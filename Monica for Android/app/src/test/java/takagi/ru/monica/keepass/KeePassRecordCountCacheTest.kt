@@ -7,8 +7,9 @@ class KeePassRecordCountCacheTest {
     private class Session {
         var unlocked = true
         var generation = 0L
+        var dataGeneration = 0L
         val versions = mutableMapOf<Long, Long>()
-        val cache = KeePassRecordCountCache({ unlocked }, { generation }, { versions[it] ?: 0L })
+        val cache = KeePassRecordCountCache({ unlocked }, { generation }, { versions[it] ?: 0L }, { dataGeneration })
     }
 
     @Test fun independentCountsAndZeroRemainAvailableWithoutDecodedObjects() {
@@ -30,6 +31,15 @@ class KeePassRecordCountCacheTest {
         assertFalse(s.cache.publish(scope, 99))
         assertTrue(s.cache.publish(s.cache.capture(1), 43))
         assertEquals(43L, s.cache.count(1))
+    }
+
+    @Test fun clearingRuntimeKeysRevokesCountsAndPendingReads() {
+        val s = Session()
+        val scope = s.cache.capture(1)
+        assertTrue(s.cache.publish(scope, 7))
+        s.dataGeneration++
+        assertNull(s.cache.current(1))
+        assertFalse(s.cache.publish(scope, 8))
     }
 
     @Test fun perDatabaseLockRevokesOnlyItsOwnOldScope() {

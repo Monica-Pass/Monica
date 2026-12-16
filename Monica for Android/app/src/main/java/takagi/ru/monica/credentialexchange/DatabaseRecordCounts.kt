@@ -25,23 +25,27 @@ internal sealed interface DatabaseRecordCount {
 internal class DatabaseRecordCounts(context: Context, private val db: PasswordDatabase = PasswordDatabase.getDatabase(context)) {
     private val context = context.applicationContext
     private val security by lazy { SecurityManager(this.context) }
+    private val keepass by lazy { KeePassKdbxService(this.context, db.localKeePassDatabaseDao(), security) }
     private val bitwarden by lazy { BitwardenRepository.getInstance(this.context) }
     private val mdbx by lazy { MdbxRepositoryFactory.create(this.context, db, security) }
 
-    fun isLocked(source: ImportDestination): Boolean = !SessionManager.isUnlocked.value || when (source.kind) {
-        ImportDestinationKind.KEEPASS -> KeePassKdbxService.nativeRecordCountCache.count(source.databaseId) == null
-        ImportDestinationKind.BITWARDEN -> !bitwarden.isVaultUnlocked(source.databaseId)
-        else -> false
-    }
+    fun keepassRegistrationChanges() = db.invalidationTracker.createFlow("local_keepass_databases")
+
+    private fun sessionLocked(source: ImportDestination) = !SessionManager.isUnlocked.value ||
+        source.kind == ImportDestinationKind.BITWARDEN && !bitwarden.isVaultUnlocked(source.databaseId)
+
+    fun isLocked(source: ImportDestination) = sessionLocked(source) ||
+        source.kind == ImportDestinationKind.KEEPASS && KeePassKdbxService.nativeRecordCountCache.current(source.databaseId) == null
 
     suspend fun load(source: ImportDestination): DatabaseRecordCount = withContext(Dispatchers.IO) {
-        if (isLocked(source)) return@withContext DatabaseRecordCount.Locked
+        if (sessionLocked(source)) return@withContext DatabaseRecordCount.Locked
         try {
             val count = when (source.kind) {
                 ImportDestinationKind.LOCAL -> countRoomRecords(source) +
                     SteamDatabase.getDatabase(context).steamAccountDao().count().toLong()
                 ImportDestinationKind.BITWARDEN -> countRoomRecords(source)
-                ImportDestinationKind.KEEPASS -> checkNotNull(KeePassKdbxService.nativeRecordCountCache.count(source.databaseId))
+                ImportDestinationKind.KEEPASS -> keepass.authenticatedKeePassRecord(source.databaseId)?.count
+                    ?: return@withContext DatabaseRecordCount.Locked
                 ImportDestinationKind.MDBX -> mdbx.countActiveEntries(source.databaseId)
             }
             if (isLocked(source)) DatabaseRecordCount.Locked else DatabaseRecordCount.Ready(count)

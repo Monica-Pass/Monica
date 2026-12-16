@@ -3,11 +3,12 @@ package takagi.ru.monica.keepass
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Only the total and encrypted source revision survive decoded LRU eviction. */
+/** Retain authenticated metadata across decoded LRU eviction, without credentials or entries. */
 internal class KeePassRecordCountCache(
     private val isAppUnlocked: () -> Boolean,
     private val appLockGeneration: () -> Long,
     private val databaseLockVersion: (Long) -> Long,
+    private val dataReadGeneration: () -> Long,
 ) {
     internal data class Scope(
         val databaseId: Long,
@@ -15,8 +16,14 @@ internal class KeePassRecordCountCache(
         val lockVersion: Long,
         val invalidationVersion: Long,
         val authorized: Boolean,
+        val dataGeneration: Long,
     )
-    internal data class Record(val scope: Scope, val count: Long, val revision: KeePassSourceRevision?)
+    internal data class Record(
+        val scope: Scope,
+        val count: Long,
+        val revision: KeePassSourceRevision?,
+        val registrationDigest: String?,
+    )
 
     private val invalidations = mutableMapOf<Long, Long>()
     private val records = MutableStateFlow<Map<Long, Record>>(emptyMap())
@@ -24,18 +31,23 @@ internal class KeePassRecordCountCache(
 
     @Synchronized fun capture(databaseId: Long) = Scope(
         databaseId, appLockGeneration(), databaseLockVersion(databaseId),
-        invalidations[databaseId] ?: 0L, isAppUnlocked(),
+        invalidations[databaseId] ?: 0L, isAppUnlocked(), dataReadGeneration(),
     )
 
     private fun valid(scope: Scope): Boolean = scope.authorized && isAppUnlocked() &&
-        scope.appGeneration == appLockGeneration() &&
+        scope.appGeneration == appLockGeneration() && scope.dataGeneration == dataReadGeneration() &&
         scope.lockVersion == databaseLockVersion(scope.databaseId) &&
         scope.invalidationVersion == (invalidations[scope.databaseId] ?: 0L)
 
-    @Synchronized fun publish(scope: Scope, count: Long, revision: KeePassSourceRevision? = null): Boolean {
+    @Synchronized fun publish(
+        scope: Scope,
+        count: Long,
+        revision: KeePassSourceRevision? = null,
+        registrationDigest: String? = null,
+    ): Boolean {
         require(count >= 0)
         if (!valid(scope)) return false
-        records.value = records.value + (scope.databaseId to Record(scope, count, revision))
+        records.value = records.value + (scope.databaseId to Record(scope, count, revision, registrationDigest))
         return true
     }
 

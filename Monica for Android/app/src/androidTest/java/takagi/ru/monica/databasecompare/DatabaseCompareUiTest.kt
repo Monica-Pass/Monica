@@ -135,14 +135,15 @@ class DatabaseCompareUiTest {
         leftFile = save("left.kdbx", leftSecret)
         rightFile = save("right.kdbx", rightSecret)
         leftBytes = leftFile.readBytes(); rightBytes = rightFile.readBytes()
-        fun register(file: File, name: String): LocalKeePassDatabase {
-            val record = LocalKeePassDatabase(name = name, filePath = file.relativeTo(context.filesDir).path)
-            val id = runBlocking { dao.insertDatabase(record) }
-            registrationIds += id
-            return record.copy(id = id)
-        }
         left = register(leftFile, "Compare UI current ${root.name.takeLast(8)}")
         right = register(rightFile, "Compare UI other ${root.name.takeLast(8)}")
+    }
+
+    private fun register(file: File, name: String): LocalKeePassDatabase {
+        val record = LocalKeePassDatabase(name = name, filePath = file.relativeTo(context.filesDir).path)
+        val id = runBlocking { dao.insertDatabase(record) }
+        registrationIds += id
+        return record.copy(id = id)
     }
 
     @After fun cleanOwnedFixtures() {
@@ -255,15 +256,114 @@ class DatabaseCompareUiTest {
 
     private fun back() = compose.onNodeWithContentDescription(label(R.string.back)).performClick()
 
-    private fun authenticateRegistered(database: LocalKeePassDatabase, external: Boolean = false): KeePassKdbxService {
+    private fun authenticateRegistered(
+        database: LocalKeePassDatabase,
+        external: Boolean = false,
+        password: String = inputPassword,
+    ): KeePassKdbxService {
         val security = SecurityManager(context)
         if (!security.isMasterPasswordSet()) check(security.setMasterPassword("Synthetic compare UX master!"))
-        val registration = database.copy(encryptedPassword = security.encryptData(inputPassword),
+        val registration = database.copy(encryptedPassword = security.encryptData(password),
             filePath = if (external) Uri.fromFile(File(context.filesDir, database.filePath)).toString() else database.filePath,
             storageLocation = if (external) KeePassStorageLocation.EXTERNAL else KeePassStorageLocation.INTERNAL)
         val service = KeePassKdbxService(context, dao, security)
         runBlocking { dao.updateDatabase(registration); service.openNativeSession(database.id).getOrThrow() }
         return service
+    }
+
+    @Test fun pickerReusesEarlierLibraryAfterDecodedCacheEvictionAndRevokesReviewOnInvalidation() {
+        val otherPassword = "Different synthetic library password!"
+        val other = rightFile.inputStream().use {
+            KeePassDatabase.decode(it, Credentials.from(EncryptedValue.fromString(inputPassword)),
+                contentParser = KdbxComparisonXml()) as KeePassDatabase.Ver4x
+        }.copy(credentials = Credentials.from(EncryptedValue.fromString(otherPassword)))
+        rightFile.outputStream().use { other.encode(it, contentParser = KdbxComparisonXml()) }
+        rightBytes = rightFile.readBytes()
+        val service = authenticateRegistered(right, external = true, password = otherPassword)
+        repeat(2) { index ->
+            val file = File(root, "warm-$index.kdbx").apply { writeBytes(leftBytes) }
+            authenticateRegistered(register(file, "Compare UI warm $index"))
+        }
+        authenticateRegistered(left)
+        assertFalse("The earlier library must be outside the decoded cache", service.isDatabaseUnlocked(right.id))
+        assertNotNull(KeePassKdbxService.nativeRecordCountCache.current(right.id))
+
+        show()
+        waitForTag("compare_left_authenticated")
+        compose.onNodeWithTag("compare_right_choose").performScrollTo().performClick()
+        val otherTag = "compare_source_${right.id}"
+        compose.onNodeWithTag("compare_source_picker").performScrollToNode(hasTestTag(otherTag))
+        assertFalse("Listing sources must not restore the decoded cache", service.isDatabaseUnlocked(right.id))
+        compose.onNodeWithTag(otherTag).assert(hasText(label(R.string.ime_state_unlocked), substring = true)).performClick()
+        waitForTag("compare_right_authenticated")
+        compose.onNodeWithTag("compare_right_password").assertDoesNotExist()
+        compose.onNodeWithTag("compare_start").performScrollTo().assertIsEnabled().performClick()
+        waitForTag("compare_review")
+        compose.runOnIdle { KeePassKdbxService.invalidateProcessCache(right.id) }
+        waitForTag("compare_right_password")
+        compose.onNodeWithTag("compare_review").assertDoesNotExist()
+        compose.onNodeWithTag("compare_left_authenticated").assertExists()
+    }
+
+    @Test fun managementPasswordVerificationUpdatesExportAndSecondComparisonSource() {
+        val service = authenticateRegistered(left)
+        val manager = LocalKeePassViewModel(context.applicationContext as Application, dao, SecurityManager(context))
+        model = manager
+        manager.reverifyDatabasePassword(right.id, inputPassword)
+        compose.waitUntil(15_000) {
+            manager.verificationStates.value[right.id] is LocalKeePassViewModel.VerificationState.Verified
+        }
+        val source = ImportDestination(ImportDestinationKind.KEEPASS, right.id)
+        val counts = takagi.ru.monica.credentialexchange.DatabaseRecordCounts(context)
+        assertEquals(takagi.ru.monica.credentialexchange.DatabaseRecordCount.Ready(1), runBlocking { counts.load(source) })
+        assertFalse(service.isDatabaseUnlocked(right.id))
+        show()
+        waitForTag("compare_left_authenticated")
+        compose.onNodeWithTag("compare_right_choose").performScrollTo().performClick()
+        compose.onNodeWithTag("compare_source_${right.id}").performScrollTo().performClick()
+        waitForTag("compare_right_authenticated")
+        compose.onNodeWithTag("compare_start").performScrollTo().performClick()
+        waitForTag("compare_review")
+    }
+
+    @Test fun savedPasswordWithoutAuthenticationStaysLockedUntilLibraryOpens() {
+        val service = authenticateRegistered(left)
+        val security = SecurityManager(context)
+        runBlocking { dao.updateDatabase(right.copy(encryptedPassword = security.encryptData(inputPassword))) }
+        show()
+        waitForTag("compare_left_authenticated")
+        compose.onNodeWithTag("compare_right_choose").performScrollTo().performClick()
+        val otherTag = "compare_source_${right.id}"
+        compose.onNodeWithTag("compare_source_picker").performScrollToNode(hasTestTag(otherTag))
+        compose.onNodeWithTag(otherTag).assert(hasText(label(R.string.ime_state_locked), substring = true)).performClick()
+        waitForTag("compare_right_password")
+        assertNull(KeePassKdbxService.nativeRecordCountCache.current(right.id))
+        fill("compare_right_password", "discard this manual input")
+        runBlocking { service.openNativeSession(right.id).getOrThrow() }
+        waitForTag("compare_right_authenticated")
+        compose.onNodeWithTag("compare_right_password").assertDoesNotExist()
+        compose.runOnIdle { service.lockDatabase(right.id) }
+        waitForTag("compare_right_password")
+        assertEmptyPassword("compare_right_password")
+        compose.onNodeWithTag("compare_left_authenticated").assertExists()
+    }
+
+    @Test fun replacedExternalSourceRevokesOnlyItsAuthenticationBeforeComparison() {
+        authenticateRegistered(left)
+        authenticateRegistered(right, external = true)
+        show()
+        waitForTag("compare_left_authenticated")
+        compose.onNodeWithTag("compare_right_choose").performScrollTo().performClick()
+        compose.onNodeWithTag("compare_source_${right.id}").performScrollTo().performClick()
+        waitForTag("compare_right_authenticated")
+        // The replacement is readable with the same password, but the opened revision is stale.
+        rightFile.writeBytes(leftBytes)
+        rightBytes = leftBytes.copyOf()
+        compose.onNodeWithTag("compare_start").performScrollTo().performClick()
+        waitForTag("compare_right_password")
+        compose.onNodeWithTag("compare_review").assertDoesNotExist()
+        compose.onNodeWithTag("compare_left_authenticated").assertExists()
+        assertNull(KeePassKdbxService.nativeRecordCountCache.current(right.id))
     }
 
     @Test fun authenticatedInternalAndRegisteredExternalCompareWithoutPasswordAndExport() {
@@ -344,6 +444,7 @@ class DatabaseCompareUiTest {
         compose.onNodeWithText(label(R.string.db_compare_reveal)).performClick()
         compose.onNodeWithTag("compare_details").performScrollToNode(hasText(leftSecret))
         compose.onNodeWithText(leftSecret).assertIsDisplayed()
+        compose.onNodeWithTag("compare_details").performScrollToNode(hasText(rightSecret))
         compose.onNodeWithText(rightSecret).assertIsDisplayed()
         back()
         outputForm()
@@ -495,7 +596,8 @@ class DatabaseCompareUiTest {
         compose.onNodeWithTag("manager-compare-1").assertDoesNotExist()
         Espresso.pressBack()
         val rightKey = ImportDestination(ImportDestinationKind.KEEPASS, right.id).key
-        waitForTag("manager-store-1-$rightKey")
+        waitForTag("manager-list-1")
+        compose.onNodeWithTag("manager-list-1").performScrollToNode(hasTestTag("manager-store-1-$rightKey"))
         compose.onNodeWithTag("manager-store-1-$rightKey").performScrollTo().performClick()
         openPaneMenu(1)
         compose.onNodeWithTag("manager-compare-1").assertIsEnabled().performClick()
