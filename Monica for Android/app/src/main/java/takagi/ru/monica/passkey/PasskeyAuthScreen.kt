@@ -36,6 +36,7 @@ internal fun PasskeyAuthScreen(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     onUseMasterPassword: () -> Unit,
+    delegatedOrigin: String? = null,
 ) {
     val ready = phase == PasskeyAuthPhase.Ready
     val colors = MaterialTheme.colorScheme
@@ -73,6 +74,10 @@ internal fun PasskeyAuthScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         AuthDetail(Icons.Default.Language, stringResource(R.string.passkey_rp_id), passkey.rpId,
                             RoundedCornerShape(24.dp, 24.dp, 6.dp, 6.dp))
+                        if (delegatedOrigin != null) {
+                            AuthDetail(Icons.Default.Link, stringResource(R.string.passkey_sign_in_origin),
+                                delegatedOrigin, RoundedCornerShape(6.dp))
+                        }
                         val account = passkey.authenticationTitle()
                         AuthDetail(Icons.Default.Person, stringResource(R.string.passkey_username),
                             if (passkey.userName.isNotBlank() && passkey.userName != account) "$account\n${passkey.userName}" else account,

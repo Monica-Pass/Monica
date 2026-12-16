@@ -391,7 +391,8 @@ class PasskeyAuthActivity : FragmentActivity() {
         
         // 保存请求数据用于生物识别验证后使用
         pendingRequestJson = requestJson
-        
+        val delegatedOrigin = PasskeyBrowserOrigin.read(this, pendingCallingAppInfo)
+
         setContent {
             val settingsManager = remember { SettingsManager(this@PasskeyAuthActivity) }
             val settings by settingsManager.settingsFlow.collectAsState(
@@ -416,6 +417,7 @@ class PasskeyAuthActivity : FragmentActivity() {
             ) {
                 PasskeyAuthScreen(
                     passkey = currentPasskey,
+                    delegatedOrigin = delegatedOrigin,
                     reduceAnimations = settings.reduceAnimations,
                     phase = when {
                         signingStarted -> PasskeyAuthPhase.SigningIn

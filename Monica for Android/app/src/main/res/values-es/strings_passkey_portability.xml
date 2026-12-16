@@ -16,6 +16,7 @@
     <string name="passkey_portability_restricted">Transferencia limitada</string>
     <string name="passkey_portability_unknown">No verificado</string>
     <string name="passkey_portability_unknown_hint">No se pudo verificar la capacidad de la clave. Desbloquee la base de datos de origen e inténtelo de nuevo.</string>
+    <string name="passkey_sign_in_origin">Origen del inicio de sesión</string>
     <string name="passkey_verifying_identity">Verificando la identidad…</string>
     <string name="passkey_signing_in">Iniciando sesión…</string>
     <string name="passkey_prf_setting">Activar PRF para las nuevas claves de acceso</string>

@@ -53,6 +53,7 @@ class PasskeyAuthAppearanceTest {
     }
 
     @Test fun compactHeightAndLargeTypeKeepIdentityAndActionsReachable() {
+        val origin = "https://login.${entry.rpId}:8443"
         var confirmed = 0
         var fallback = 0
         var cancelled = 0
@@ -61,12 +62,13 @@ class PasskeyAuthAppearanceTest {
                 MonicaTheme(darkTheme = true) {
                     Box(Modifier.size(320.dp, 340.dp)) {
                         PasskeyAuthScreen(entry, PasskeyAuthPhase.Ready, true,
-                            { confirmed++ }, { cancelled++ }, { fallback++ })
+                            { confirmed++ }, { cancelled++ }, { fallback++ }, delegatedOrigin = origin)
                     }
                 }
             }
         }
         ui.onNodeWithText(entry.rpId).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText(origin).performScrollTo().assertIsDisplayed()
         ui.onNodeWithText(entry.userName, substring = true).performScrollTo().assertIsDisplayed()
         listOf(R.string.passkey_auth_confirm, R.string.use_master_password, R.string.cancel).forEach {
             ui.onNodeWithText(ctx.getString(it)).performScrollTo().assertIsDisplayed().performClick()

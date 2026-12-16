@@ -16,6 +16,7 @@
     <string name="passkey_portability_restricted">Передача ограничена</string>
     <string name="passkey_portability_unknown">Не проверено</string>
     <string name="passkey_portability_unknown_hint">Не удалось проверить возможности ключа. Разблокируйте исходную базу данных и повторите попытку.</string>
+    <string name="passkey_sign_in_origin">Источник запроса на вход</string>
     <string name="passkey_verifying_identity">Проверка личности…</string>
     <string name="passkey_signing_in">Вход…</string>
     <string name="passkey_prf_setting">Включить PRF для новых ключей доступа</string>
