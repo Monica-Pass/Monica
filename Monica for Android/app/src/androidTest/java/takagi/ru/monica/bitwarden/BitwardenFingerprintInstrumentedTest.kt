@@ -51,6 +51,8 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.crypto.BitwardenAccountFingerprint
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
@@ -291,6 +293,7 @@ class BitwardenFingerprintInstrumentedTest {
     }
 
     private fun withFixture(language: Language = Language.ENGLISH, block: (Fixture) -> Unit) {
+        check(runBlocking { SecureStorageStartup.prepareForEntry(context) } is SecureStartupResult.Ready)
         val f = Fixture(language)
         var originalFailure: Throwable? = null
         try {
@@ -390,8 +393,15 @@ class BitwardenFingerprintInstrumentedTest {
         assertEquals("Display break hints must not alter the account fingerprint", f.expectedPhrase, shown.replace("\u200B", ""))
     }
 
-    private fun captureCopyAction(): () -> Boolean = requireNotNull(
-        compose.onNodeWithTag(COPY).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+    private fun captureCopyAction(): () -> Unit {
+        // Compose plays a click sound through the node before dispatching a semantics click.
+        // Capture the actual callback while attached so it can run after the sheet is disposed.
+        val element = compose.onNodeWithTag(COPY).fetchSemanticsNode().layoutInfo.getModifierInfo()
+            .map { it.modifier }.single { it.javaClass.name == "androidx.compose.foundation.ClickableElement" }
+        val callback = element.javaClass.getDeclaredField("onClick").apply { isAccessible = true }.get(element)
+        @Suppress("UNCHECKED_CAST")
+        return callback as () -> Unit
+    }
 
     private fun waitTag(tag: String) {
         compose.waitUntil(20_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }

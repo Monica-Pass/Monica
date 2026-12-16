@@ -84,8 +84,11 @@ class BitwardenAutofillColdProcessTest {
             compose.onNodeWithText(strings.get(R.string.confirm)).performClick()
             compose.waitUntil(15_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(title).performClick()
-            compose.waitUntil(15_000) { compose.onAllNodesWithTag("password_editor_save").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("password_editor_save").performClick()
+            val save = hasTestTag("password_editor_save") and isEnabled()
+            compose.waitUntil("Editor must finish loading before saving", 15_000) {
+                compose.onAllNodes(save).fetchSemanticsNodes().size == 1
+            }
+            compose.onNode(save).assertIsDisplayed().performClick()
             compose.waitUntil(15_000) { runBlocking { db.passwordEntryDao().getPasswordEntryById(id)?.let {
                 security.decryptData(it.password) == "cold-new-password"
             } == true } }

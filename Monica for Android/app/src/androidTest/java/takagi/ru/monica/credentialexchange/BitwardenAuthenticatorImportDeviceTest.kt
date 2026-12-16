@@ -7,6 +7,7 @@ import android.net.Uri
 import android.view.ContextThemeWrapper
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -109,16 +110,27 @@ class BitwardenAuthenticatorImportDeviceTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("${f.prefix}-KDBX").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("${f.prefix}-KDBX").performClick()
             assertEquals(target, selected)
-            compose.onNodeWithText(label(R.string.import_type_monica_backup_title)).performClick()
-            compose.onNodeWithText(label(R.string.import_type_csv_data_title)).performClick()
-            compose.onNodeWithText(label(R.string.import_type_csv_bitwarden_title)).assertIsDisplayed()
+            fun selectFormat(id: Int) {
+                val option = hasText(label(id)) and hasClickAction()
+                compose.waitUntil(10_000) { compose.onAllNodes(option).fetchSemanticsNodes().size == 1 }
+                compose.onNode(option).performScrollTo().assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+            }
+            selectFormat(R.string.import_type_monica_backup_title)
+            selectFormat(R.string.import_type_csv_data_title)
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(label(R.string.import_type_csv_bitwarden_title)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText(label(R.string.import_type_csv_bitwarden_title)).performScrollTo().assertIsDisplayed()
             val screenshot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             try {
                 File(f.context.getExternalFilesDir(null), "bitwarden-auth-import.png").outputStream().use {
                     screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
             } finally { screenshot.recycle() }
-            compose.onNodeWithText("Bitwarden Auth.").performClick()
+            selectFormat(R.string.import_type_csv_bitwarden_auth_title)
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(label(R.string.import_type_csv_source_title)).fetchSemanticsNodes().isEmpty()
+            }
             val source = csv(f)
             compose.runOnIdle { FileOperationHelper.handleImportResult(FileOperationHelper.REQUEST_CODE_IMPORT,
                 Activity.RESULT_OK, Intent().setData(Uri.fromFile(source))) }

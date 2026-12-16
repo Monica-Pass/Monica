@@ -12,6 +12,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.data.bitwarden.BitwardenFolder
 import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.repository.PasswordRepository
@@ -27,6 +29,8 @@ class BitwardenCredentialCreateUiTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun titleOnlyInBitwardenFolderSavesOnceAndReopensWithoutCreatingAnother() = runBlocking {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        check(SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready)
         val field = SecurityManager::class.java.getDeclaredField("processCachedMdk").apply { isAccessible = true }
         val previousMdk = field.get(null)
         val synthetic = ByteArray(32) { (it + 41).toByte() }

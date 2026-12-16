@@ -200,7 +200,21 @@ class BitwardenArchiveUriInstrumentedTest {
         }
     }
 
-    @Test fun archiveRejectsStaleItemLockedSessionAndReadOnlySourceWithoutChangingLocalState(): Unit = runBlocking {
+    @Test fun archiveRejectsLockedSessionWithoutChangingLocalState(): Unit = runBlocking {
+        scenario {
+            seed("global-lock", 2)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val item = requireNotNull(db.secureItemDao().getByBitwardenCipherIdInVault(vault.id, "global-lock"))
+            val store = BitwardenSecureItemArchiveStore(context)
+            SessionManager.markLocked()
+            val failure = runCatching { store.setArchived(item, false) }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException || failure is IllegalArgumentException)
+            assertEquals(item, db.secureItemDao().getItemById(item.id))
+            assertTrue(bodies.isEmpty())
+        }
+    }
+
+    @Test fun archiveRejectsStaleItemAndReadOnlySourceWithoutChangingLocalState(): Unit = runBlocking {
         scenario {
             seed("guards", 2)
             assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
@@ -215,9 +229,6 @@ class BitwardenArchiveUriInstrumentedTest {
             rejected { store.setArchived(item, false) }
             assertEquals("newer local title", db.secureItemDao().getItemById(item.id)?.title)
             db.secureItemDao().update(item)
-            SessionManager.markLocked()
-            rejected { store.setArchived(item, false) }
-            SessionManager.markUnlocked()
             val source = remote.getValue("guards")
             remote["guards"] = JsonObject(source + ("edit" to JsonPrimitive(false)) + ("revisionDate" to JsonPrimitive(revision2)))
             assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
@@ -307,9 +318,23 @@ class BitwardenArchiveUriInstrumentedTest {
         }
     }
 
+    @Test fun archivedZipRejectsUnrepresentedSourceFields(): Unit = runBlocking {
+        scenario {
+            seed("unknown-fields", 2)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val destination = takagi.ru.monica.credentialexchange.ImportDestination(
+                takagi.ru.monica.credentialexchange.ImportDestinationKind.BITWARDEN, vault.id)
+            val failure = runCatching {
+                takagi.ru.monica.transfer.DatabaseExportSnapshotLoader(context).load(destination, BackupPreferences(includeNotes = true))
+            }.exceptionOrNull()
+            assertTrue(failure is takagi.ru.monica.bitwarden.service.VaultTransferBlocked)
+            assertTrue(bodies.isEmpty())
+        }
+    }
+
     @Test fun archivedZipRestoresAsAccessibleLocalDataWithoutSyncIntent(): Unit = runBlocking {
         scenario {
-            (2..4).forEach { seed("zip$it", it) }
+            (2..4).forEach { seed("zip$it", it, portable = true) }
             assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
             val preferences = BackupPreferences(includePasswords = false, includeAuthenticators = false,
                 includeNotes = true, includeBankCards = true, includeDocuments = true, includePasskeys = false,
@@ -430,7 +455,7 @@ class BitwardenArchiveUriInstrumentedTest {
             }
         }
 
-        fun seed(id: String, type: Int) {
+        fun seed(id: String, type: Int, portable: Boolean = false) {
             fun enc(value: String) = JsonPrimitive(BitwardenCrypto.encryptString(value, key))
             val section = when (type) {
                 1 -> "login" to JsonObject(mapOf("username" to enc("synthetic-user"), "password" to enc("synthetic-secret"), "FutureLogin" to JsonPrimitive("keep")))
@@ -438,11 +463,16 @@ class BitwardenArchiveUriInstrumentedTest {
                 3 -> "card" to JsonObject(mapOf("number" to enc("4242424242424242"), "FutureSection" to JsonPrimitive("keep")))
                 else -> "identity" to JsonObject(mapOf("firstName" to enc("Synthetic"), "FutureSection" to JsonPrimitive("keep")))
             }
-            remote[id] = JsonObject(mapOf("id" to JsonPrimitive(id), "type" to JsonPrimitive(type), "name" to enc("Synthetic $id"),
+            val document = mapOf("id" to JsonPrimitive(id), "type" to JsonPrimitive(type), "name" to enc("Synthetic $id"),
                 "notes" to enc("Synthetic notes"), "revisionDate" to JsonPrimitive(revision1), "archivedDate" to JsonPrimitive("2026-11-02T00:00:00Z"),
                 "FutureEnvelope" to JsonObject(mapOf("keep" to JsonArray(listOf(JsonPrimitive(1), JsonPrimitive(2))))),
                 "passwordHistory" to JsonArray(listOf(JsonObject(mapOf("password" to enc("old-synthetic-secret"), "lastUsedDate" to JsonPrimitive(revision1), "FutureHistory" to JsonPrimitive(99))))),
-                "attachments" to JsonArray(emptyList()), section))
+                "attachments" to JsonArray(emptyList()), section)
+            remote[id] = if (portable) {
+                // A portable ZIP cannot represent future envelope members or wallet password history.
+                JsonObject(document - "FutureEnvelope" - "passwordHistory" +
+                    (section.first to JsonObject(section.second - "FutureSection")))
+            } else JsonObject(document)
         }
 
         fun rotateVaultSession() {

@@ -374,6 +374,22 @@ class PasswordViewModel internal constructor(
     // A replacement editor must never authorize an older queued save.
     private fun bitwardenSaveContext() = bitwardenOperationStore.asContextElement(
         BitwardenSaveStore(bitwardenPasswordHistoryStore))
+
+    private suspend fun requirePasswordSaveTarget(source: PasswordEntry, target: StorageTarget) {
+        val vaultId = (target as? StorageTarget.Bitwarden)?.vaultId
+        if (vaultId != null && vaultId == source.bitwardenVaultId) {
+            // Same-vault edits keep the source document. Use the editor session captured at
+            // dispatch so an authenticated autofill update does not require a global unlock.
+            val store = requireNotNull(bitwardenPasswordHistoryStore)
+            store.prepareEditorVault(vaultId)
+            store.captureSession(vaultId)
+        } else {
+            takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(
+                appContext, source, vaultId, copy = false
+            )
+        }
+    }
+
     private val _keepassPermissionRepairRequests = MutableSharedFlow<KeePassPermissionRepairRequest>(extraBufferCapacity = 1)
     val keepassPermissionRepairRequests: SharedFlow<KeePassPermissionRepairRequest> =
         _keepassPermissionRepairRequests.asSharedFlow()
@@ -5643,7 +5659,7 @@ class PasswordViewModel internal constructor(
 
                         originalIds.mapNotNull { getRawPasswordEntryById(it) }.forEach { source ->
                             distinctTargets.forEach { target ->
-                                takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, source, (target as? StorageTarget.Bitwarden)?.vaultId, copy = false)
+                                requirePasswordSaveTarget(source, target)
                             }
                         }
                         val currentEntry = originalIds.firstOrNull()?.let { getRawPasswordEntryById(it) }
@@ -6001,7 +6017,7 @@ class PasswordViewModel internal constructor(
             val original = originalIds.map { requireNotNull(getRawPasswordEntryById(it)) }
             check(original.none { it.isDeleted || it.hasOwnershipConflict() })
             original.forEach { source -> destinations.forEach { target ->
-                takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(appContext, source, (target as? StorageTarget.Bitwarden)?.vaultId, copy = false)
+                requirePasswordSaveTarget(source, target)
             } }
             val projectId = original.firstOrNull()?.explicitPasswordGroupId()
                 ?: commonEntry.explicitPasswordGroupId() ?: UUID.randomUUID().toString()

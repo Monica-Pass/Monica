@@ -35,6 +35,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.ui.BitwardenLoginScreen
 import takagi.ru.monica.bitwarden.ui.BitwardenSettingsScreen
@@ -57,6 +59,7 @@ class EnglishBitwardenUiInstrumentedTest {
     private lateinit var originalLanguage: Language
 
     @Before fun saveLanguage() = runBlocking {
+        check(SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready)
         originalLocale = Locale.getDefault()
         originalLanguage = settings.settingsFlow.first().language
         settings.updateLanguage(Language.ENGLISH)
@@ -84,10 +87,12 @@ class EnglishBitwardenUiInstrumentedTest {
         val english = localized(Language.ENGLISH)
         compose.onNodeWithContentDescription(english.getString(R.string.legacy_ui_add_vault)).performClick()
         compose.onNodeWithText("Log in to Bitwarden").assertIsDisplayed()
-        compose.onNodeWithText("United States").performClick()
-        compose.onNodeWithText("Self-hosted").performClick()
-        compose.onNodeWithText(english.getString(R.string.legacy_ui_tls_settings)).performScrollTo().performClick()
-        compose.onNodeWithText(english.getString(R.string.legacy_ui_tls_ca_pem)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("bitwarden_server_configure").performScrollTo().performClick()
+        compose.onNodeWithText("United States").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Self-hosted").performScrollTo().performClick()
+        compose.onNodeWithTag("bitwarden_server_base").assertIsEnabled()
+        compose.onNodeWithText(english.getString(R.string.bitwarden_server_certificates)).performScrollTo().performClick()
+        compose.onNodeWithText(english.getString(R.string.bitwarden_server_ca)).performScrollTo().assertIsDisplayed()
         assertNoChineseText()
         screenshot("english-bitwarden-self-hosted")
     }

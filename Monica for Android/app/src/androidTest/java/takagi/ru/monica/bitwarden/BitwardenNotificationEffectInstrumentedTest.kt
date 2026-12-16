@@ -21,6 +21,8 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.sync.BitwardenNotificationTestFrames
 import takagi.ru.monica.bitwarden.sync.SyncTriggerReason
@@ -114,6 +116,7 @@ class BitwardenNotificationEffectInstrumentedTest {
         block: suspend (BitwardenNotificationInstrumentedTest.Fixture, BitwardenNotificationInstrumentedTest.Account,
             BitwardenViewModel, BitwardenViewModel) -> Unit,
     ) {
+        check(SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready)
         val repository = BitwardenRepository.getInstance(context)
         check(repository.getAllVaults().none { it.syncEnabled && repository.isVaultUnlocked(it.id) }) {
             "Run only in the dedicated synthetic test user; another unlocked account must not be monitored"

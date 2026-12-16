@@ -225,15 +225,16 @@ class BitwardenAccountUiInstrumentedTest {
                 compose.onNodeWithTag("bw_request_approve").assertIsEnabled()
                 screenshotIfRequested("login-review")
                 compose.onNodeWithTag("bw_request_approve").performScrollTo().performClick()
-                waitForText(localized.getString(R.string.verify_identity))
+                waitForText(localized.getString(R.string.bw_login_approve_title))
                 if (lockBeforeAnswer) {
                     runBlocking { fixture.repository.forceLock(fixture.vaultId) }
                     compose.waitUntil(10_000) { compose.onAllNodesWithTag("bw_request_match").fetchSemanticsNodes().isEmpty() }
-                    compose.onNodeWithText(localized.getString(R.string.verify_identity)).assertDoesNotExist()
+                    compose.onNodeWithText(localized.getString(R.string.bw_login_approve_title)).assertDoesNotExist()
                     assertFalse(fixture.paths.contains("/api/auth-requests/demo"))
                 } else {
                     compose.onNode(hasSetTextAction()).performTextInput(password)
-                    compose.onNodeWithText(localized.getString(R.string.confirm)).performClick()
+                    compose.onNode(hasTestTag("delete_confirm") and hasText(localized.getString(R.string.bw_approval_approve)))
+                        .assertIsEnabled().performClick()
                     waitForText(localized.getString(R.string.bw_login_requests_empty_title))
                     val body = json.parseToJsonElement(requireNotNull(fixture.answer.get())).jsonObject
                     assertEquals(setOf("deviceIdentifier", "key", "requestApproved"), body.keys)
@@ -289,9 +290,9 @@ class BitwardenAccountUiInstrumentedTest {
                 assertTrue(fixture.deviceResponseEntered.await(20, TimeUnit.SECONDS))
                 runBlocking { fixture.repository.forceLock(fixture.vaultId) }
                 fixture.deviceResponseGate!!.countDown()
-                compose.waitUntil(20_000) {
-                    compose.onAllNodesWithText(localized.getString(R.string.legacy_ui_vault_locked)).fetchSemanticsNodes().isNotEmpty()
-                }
+                val locked = localized.getString(R.string.legacy_ui_vault_locked)
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(locked))
+                compose.onNodeWithText(locked).assertIsDisplayed()
                 compose.waitForIdle()
                 compose.onNodeWithText("Synthetic Android").assertDoesNotExist()
                 assertFalse(fixture.repository.isVaultUnlocked(fixture.vaultId))
