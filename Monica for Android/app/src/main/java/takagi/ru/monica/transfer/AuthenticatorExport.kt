@@ -25,34 +25,39 @@ internal suspend fun exportAuthenticators(
     }
     check(permit.consume(context, source))
     checkSession()
-    val snapshot = DatabaseExportSnapshotLoader(context).load(source, BackupPreferences(includeImages = false))
+    // OTP rows and bound keys come from secureItems/passwords. Skip separate Steam and API token backups.
+    val snapshot = DatabaseExportSnapshotLoader(context).load(source,
+        BackupPreferences(includeImages = false, includeAuthenticators = false, includePasswords = false))
     val security = SecurityManager(context)
     val entries = mutableListOf<TotpData>()
+    var malformed = 0
+    fun collect(entry: TotpData?) {
+        if (entry == null && output == null) malformed++ else entries += requireNotNull(entry)
+    }
     for (item in snapshot.secureItems) {
         if (item.isDeleted || item.itemType != ItemType.TOTP) continue
         checkSession()
-        entries += requireNotNull(TotpDataResolver.parseStoredItemData(item.itemData, item.title,
-            decryptIfNeeded = security::decryptDataIfMonicaCiphertext))
+        val value = security.decryptDataIfMonicaCiphertext(item.itemData)
+        collect(TotpDataResolver.parseStoredItemData(value, item.title))
     }
     val bound = entries.mapNotNull { item -> item.boundPasswordId?.let { it to item.secret.trimEnd('=') } }.toSet()
     for (password in snapshot.passwords) {
         if (password.isDeleted || password.authenticatorKey.isBlank()) continue
         checkSession()
         val value = security.decryptDataIfMonicaCiphertext(password.authenticatorKey)
-        val item = requireNotNull(TotpDataResolver.fromAuthenticatorKey(value, password.title, password.username))
-        if ((password.id to item.secret.trimEnd('=')) !in bound) entries += item
-    }
-    val supported = entries.filter {
-        if (output == null) AuthenticatorTransfer.supportsGoogle(it) else it.otpType == OtpType.TOTP
+        if (value.isBlank()) continue
+        val item = TotpDataResolver.fromAuthenticatorKey(value, password.title, password.username)
+        if (item == null || (password.id to item.secret.trimEnd('=')) !in bound) collect(item)
     }
     checkSession()
+    if (output == null) {
+        val exported = AuthenticatorTransfer.googlePages(entries)
+        checkSession()
+        return@withContext AuthenticatorExportResult(exported.pages, exported.count, malformed + entries.size - exported.count)
+    }
+    val supported = entries.filter { it.otpType == OtpType.TOTP }
     val skipped = entries.size - supported.size
     if (supported.isEmpty()) return@withContext AuthenticatorExportResult(emptyList(), 0, skipped)
-    if (output == null) {
-        val pages = AuthenticatorTransfer.googlePages(supported)
-        checkSession()
-        return@withContext AuthenticatorExportResult(pages, supported.size, skipped)
-    }
     require(output.scheme == "content")
     val bytes = AuthenticatorTransfer.csv(supported).toByteArray()
     var started = false

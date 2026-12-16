@@ -24,7 +24,7 @@ class AuthenticatorTransferTest {
         val accounts = List(21) { sample.copy(accountName = "测试:$it") }.toMutableList()
         accounts[0] = sample.copy(otpType = OtpType.HOTP, counter = 12345678901L, digits = 8, algorithm = "SHA256")
         accounts[1] = sample.copy(algorithm = "SHA512", secret = "AEBAGBAFAY")
-        val pages = AuthenticatorTransfer.googlePages(accounts).map(::scan)
+        val pages = AuthenticatorTransfer.googlePages(accounts).pages.map(::scan)
         assertEquals(listOf(10, 10, 1), pages.map { TotpUriParser.migrationPage(it).items.size })
         val batch = GoogleMigrationBatch()
         assertNull(batch.accept(pages[2]))
@@ -32,17 +32,50 @@ class AuthenticatorTransferTest {
         assertEquals(1, batch.received)
         assertNull(batch.accept(pages[0]))
         assertEquals(accounts, batch.accept(pages[1])!!.map { it.totpData })
-        assertEquals(1, AuthenticatorTransfer.googlePages(accounts.take(10)).size)
-        assertEquals(2, AuthenticatorTransfer.googlePages(accounts.take(11)).size)
+        assertEquals(1, AuthenticatorTransfer.googlePages(accounts.take(10)).pages.size)
+        assertEquals(2, AuthenticatorTransfer.googlePages(accounts.take(11)).pages.size)
+    }
+
+    @Test fun legacyLengthsKeepTheSameOtpAfterScanning() {
+        val accounts = (16..23).map { length ->
+            sample.copy(secret = "AEBAGBAF".repeat(3).take(length), accountName = "user$length")
+        }
+        val result = AuthenticatorTransfer.googlePages(accounts)
+        assertEquals(accounts.size, result.count)
+        val scanned = TotpUriParser.migrationPage(scan(result.pages.single())).items
+        assertEquals(accounts.size, scanned.size)
+        for ((before, after) in accounts.zip(scanned)) {
+            assertEquals(before.accountName, after.totpData.accountName)
+            for (time in listOf(1234567890L, 1234567920L)) {
+                assertEquals(TotpGenerator.generateTotp(before.secret, time),
+                    TotpGenerator.generateTotp(after.totpData.secret, time))
+            }
+        }
+    }
+
+    @Test fun invalidOrOversizeEntriesDoNotAbortOtherPages() {
+        val invalid = listOf(sample.copy(secret = ""), sample.copy(secret = "A"),
+            sample.copy(secret = "INVALID!"), sample.copy(secret = "A".repeat(1640)),
+            sample.copy(accountName = "名".repeat(900)), sample.copy(period = 60))
+        val accounts = List(11) { sample.copy(accountName = "user$it") }
+        val result = AuthenticatorTransfer.googlePages(accounts.take(10) + invalid + accounts.last())
+        assertEquals(11, result.count)
+        assertEquals(2, result.pages.size)
+        val batch = GoogleMigrationBatch()
+        assertNull(batch.accept(scan(result.pages.first())))
+        assertEquals(accounts, batch.accept(scan(result.pages.last()))!!.map { it.totpData })
+        val empty = AuthenticatorTransfer.googlePages(invalid)
+        assertEquals(0, empty.count)
+        assertTrue(empty.pages.isEmpty())
     }
 
     @Test fun largeNamesSplitBeforeCapacityAndMixedBatchesDoNotMerge() {
         val long = List(4) { sample.copy(accountName = "名字".repeat(100) + it) }
-        val pages = AuthenticatorTransfer.googlePages(long)
+        val pages = AuthenticatorTransfer.googlePages(long).pages
         assertTrue(pages.size > 1)
         val batch = GoogleMigrationBatch()
         assertNull(batch.accept(pages.first()))
-        assertTrue(runCatching { batch.accept(AuthenticatorTransfer.googlePages(listOf(sample)).single()) }.isFailure)
+        assertTrue(runCatching { batch.accept(AuthenticatorTransfer.googlePages(listOf(sample)).pages.single()) }.isFailure)
         assertEquals(1, batch.received)
         assertEquals(long, pages.drop(1).map { batch.accept(it) }.last()!!.map { it.totpData })
     }

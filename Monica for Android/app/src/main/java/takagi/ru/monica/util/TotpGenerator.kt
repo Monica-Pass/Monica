@@ -171,7 +171,7 @@ object TotpGenerator {
     /**
      * Base32解码
      */
-    private fun decodeBase32(encoded: String): ByteArray {
+    internal fun decodeBase32(encoded: String): ByteArray {
         // 移除空格和分隔符
         val clean = encoded.replace(Regex("[\\s\\-]"), "").uppercase()
         

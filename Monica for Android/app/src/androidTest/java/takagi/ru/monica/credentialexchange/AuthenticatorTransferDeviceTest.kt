@@ -78,7 +78,7 @@ class AuthenticatorTransferDeviceTest {
         val input = tempFile(".png")
         val owner = picker(input)
         val sample = TotpData(secret = "AEBAGBAFAYDQQCIK", issuer = "Fixture212", accountName = "Gallery")
-        val code = QRCodeWriter().encode(AuthenticatorTransfer.googlePages(listOf(sample)).single(),
+        val code = QRCodeWriter().encode(AuthenticatorTransfer.googlePages(listOf(sample)).pages.single(),
             BarcodeFormat.QR_CODE, 720, 720)
         val rgb = IntArray(720 * 720) { if (code[it % 720, it / 720]) -16777216 else -1 }
         val dao = db.secureItemDao()
@@ -173,9 +173,14 @@ class AuthenticatorTransferDeviceTest {
         try {
             runBlocking {
                 repeat(12) { index ->
-                    val data = TotpData(secret = "AEBAGBAF", issuer = "Fixture", accountName = "Account $index")
+                    val key = if (index == 0) "AEBAGBAFAYDQQCIKA" else "AEBAGBAF"
+                    val data = TotpData(secret = key, issuer = "Fixture", accountName = "Account $index")
                     ids += dao.insertItem(SecureItem(itemType = ItemType.TOTP, title = data.accountName,
                         itemData = security.encryptData(Json.encodeToString(data)), isDeleted = index == 11))
+                }
+                for (payload in listOf("{broken", "invalid!")) {
+                    ids += dao.insertItem(SecureItem(itemType = ItemType.TOTP, title = "Malformed",
+                        itemData = security.encryptData(payload)))
                 }
             }
             compose.setContent { MonicaTheme {
@@ -194,10 +199,14 @@ class AuthenticatorTransferDeviceTest {
             compose.onNode(hasSetTextAction()).performTextInput(password)
             compose.onNode(hasText(text(R.string.start_export)) and hasAnyAncestor(isDialog())).performClick()
             compose.waitUntil(15000) { compose.onAllNodesWithText("1 / 2").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText(context.getString(R.string.otp_export_count, 11, 0)).assertExists()
-            compose.onNodeWithContentDescription(text(R.string.next)).performClick()
+            compose.onNodeWithText(context.getString(R.string.otp_export_count, 11, 2)).assertExists()
+            compose.waitUntil(15000) {
+                compose.onAllNodesWithContentDescription(text(R.string.google_otp_qr)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithContentDescription(text(R.string.google_otp_qr)).assertIsDisplayed()
+            compose.onNodeWithContentDescription(text(R.string.next)).performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("2 / 2").assertIsDisplayed()
-            compose.onNodeWithContentDescription(text(R.string.previous)).performClick()
+            compose.onNodeWithContentDescription(text(R.string.previous)).performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("1 / 2").assertIsDisplayed()
             compose.runOnIdle { SessionManager.markLocked() }
             compose.onNodeWithText("1 / 2").assertDoesNotExist()

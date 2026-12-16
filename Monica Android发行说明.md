@@ -9,7 +9,7 @@
 - Bitwarden 和 Steam 登录批准弹窗跟随全局防截屏设置。Bitwarden 在前台按自动同步和网络设置补查已解锁账号的登录请求；Steam 分账号检查登录请求，修复非默认账号详情可能看不到请求的问题。关闭弹窗后仍可在「账号与同步」查看待处理请求。
 - 修复 Bitwarden 同步请求合并或跳过后误报成功的问题。退出页面不再把取消等待记为同步失败；全库下载意外断开时，客户端会单独重试一次下载，不重复提交本轮修改。
 - 密码搜索会复用当前范围的搜索数据。自定义字段修改后自动刷新，% 和 _ 按字面匹配，受保护字段只搜标题。减少 MDBX 项目搜索和自动填充读取的无关数据。
-- [#212](https://github.com/Monica-Pass/Monica/issues/212)：验证身份后，可将所选库的 TOTP 密钥、账号、发行方、算法、位数和周期批量导出为明文 CSV。导入与导出类型均新增 Google 验证器二维码，每张最多 10 个账号，多张可分批扫描、收齐后勾选导入。
+- [#212](https://github.com/Monica-Pass/Monica/issues/212)：验证身份后，可将所选库的 TOTP 密钥、账号、发行方、算法、位数和周期批量导出为明文 CSV。导入与导出类型均新增 Google 验证器二维码，每张最多 10 个账号，多张可分批扫描、收齐后勾选导入。修复部分旧密钥导致整批二维码导出失败的问题。格式无效或单张二维码容纳不下的记录会计入跳过数量，其余账号可继续导出。
 - 通行密钥按网站偏好与目标库协商，新增后量子 ML-DSA-44/65/87 和传统 P-384。Bitwarden 原生写入支持 P-256、P-384（ES384），不接收 ML-DSA。新凭证签名计数保持为零，已有正数计数不再归零。
 - 新版「安全中心」在本机检查已保存的网址，标出域名中混用不同文字的易混字符。打开「可疑网址」，可对照已保存的域名、外观相似的写法和编码域名。
 - 新增「账号与同步」页，可集中查看账号状态、手动同步。展开动态胶囊可查看账号概览，收到登录请求时可点按胶囊核对。
@@ -77,7 +77,7 @@
 - Bitwarden and Steam login reviews now follow the global screenshot setting. In the foreground, Bitwarden checks unlocked accounts for missed requests according to sync and network preferences. Steam checks accounts separately so requests for non-default accounts appear in their details. Pending requests remain available in Accounts & Sync after dismissal.
 - Fixed Bitwarden reporting success for merged or skipped sync requests. Leaving a page no longer counts a cancelled wait as a sync failure. An interrupted vault download is retried once without resubmitting changes from that sync.
 - Password searches reuse data within the current scope. Custom field edits refresh results, % and _ match literally, and protected fields are searched by title only. MDBX project search and autofill read less unrelated data.
-- [#212](https://github.com/Monica-Pass/Monica/issues/212): After verification, export TOTP secrets, accounts, issuers, algorithms, digits and periods from the selected vault as plaintext CSV. Google Authenticator QR codes are now available for import and export, with up to 10 accounts per code. Scan all pages before choosing accounts to import.
+- [#212](https://github.com/Monica-Pass/Monica/issues/212): After verification, export TOTP secrets, accounts, issuers, algorithms, digits and periods from the selected vault as plaintext CSV. Google Authenticator QR codes are now available for import and export, with up to 10 accounts per code. Scan all pages before choosing accounts to import. Fixed a QR export failure with some legacy secrets. Invalid entries and entries too large for a single code now count as skipped, and the remaining accounts still export.
 - Passkeys now negotiate post-quantum ML-DSA-44/65/87 and classical P-384 according to the site's preferences and vault support. Native Bitwarden writes support P-256 and P-384 (ES384), not ML-DSA. New credentials keep a zero signature counter; existing positive counters no longer reset.
 - The redesigned Security center checks saved URLs on your device and flags lookalike characters from different scripts in the same domain. Open Suspicious websites to compare the saved domain, its lookalike and its encoded form.
 - The new Accounts & sync page shows account status and lets you sync manually. Expand the dynamic pill for an overview or tap it to review an incoming login request.

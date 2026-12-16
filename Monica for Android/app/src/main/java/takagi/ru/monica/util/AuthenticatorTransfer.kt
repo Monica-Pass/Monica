@@ -1,6 +1,5 @@
 package takagi.ru.monica.util
 
-import org.bouncycastle.util.encoders.Base32
 import takagi.ru.monica.data.model.OtpType
 import takagi.ru.monica.data.model.TotpData
 import java.io.ByteArrayOutputStream
@@ -35,11 +34,10 @@ internal object AuthenticatorTransfer {
             item.digits in listOf(6, 8) && item.algorithm in algorithms && item.counter >= 0 &&
             (item.issuer.isNotBlank() || item.accountName.isNotBlank())
 
-    private fun secret(item: TotpData): String {
-        val value = TotpDataResolver.normalizeBase32Secret(item.secret).trimEnd('=')
-        require(value.isNotEmpty() && value.all { it in 'A'..'Z' || it in '2'..'7' })
-        return value
-    }
+    private fun secret(item: TotpData): String? =
+        TotpDataResolver.normalizeBase32Secret(item.secret).trimEnd('=').takeIf { value ->
+            value.isNotEmpty() && value.all { it in 'A'..'Z' || it in '2'..'7' }
+        }
 
     fun csv(items: List<TotpData>): String = buildString {
         fun quote(value: String): String {
@@ -49,7 +47,7 @@ internal object AuthenticatorTransfer {
         append("issuer,account,secret,algorithm,digits,period\r\n")
         for (item in items) {
             require(item.otpType == OtpType.TOTP && item.algorithm in algorithms)
-            appendLineCsv(quote(item.issuer), quote(item.accountName), secret(item), item)
+            appendLineCsv(quote(item.issuer), quote(item.accountName), requireNotNull(secret(item)), item)
         }
     }
 
@@ -58,28 +56,32 @@ internal object AuthenticatorTransfer {
         append(item.algorithm).append(',').append(item.digits).append(',').append(item.period).append("\r\n")
     }
 
-    fun googlePages(items: List<TotpData>): List<String> {
-        require(items.isNotEmpty())
+    class GoogleExport(val pages: List<String>, val count: Int)
+
+    fun googlePages(items: List<TotpData>): GoogleExport {
         val id = SecureRandom().nextInt(Int.MAX_VALUE)
         val groups = mutableListOf<MutableList<ByteArray>>()
         for (item in items) {
-            val entry = encodeItem(item)
+            val entry = encodeItem(item) ?: continue
             val current = groups.lastOrNull()
             if (current == null || current.size == 10 || uri(current + entry, 512, 511, id).length > maxUri) {
-                require(uri(listOf(entry), 512, 511, id).length <= maxUri && groups.size < 512)
+                if (uri(listOf(entry), 512, 511, id).length > maxUri) continue
+                require(groups.size < 512)
                 groups.add(mutableListOf(entry))
             } else current.add(entry)
         }
-        return groups.mapIndexed { index, group ->
+        val pages = groups.mapIndexed { index, group ->
             uri(group, groups.size, index, id).also { require(it.length <= 2331) }
         }
+        return GoogleExport(pages, groups.sumOf { it.size })
     }
 
-    private fun encodeItem(item: TotpData): ByteArray {
-        require(supportsGoogle(item))
-        val key = secret(item)
-        val raw = Base32.decode(key.padEnd((key.length + 7) / 8 * 8, '='))
-        require(raw.size in 1..1024)
+    private fun encodeItem(item: TotpData): ByteArray? {
+        if (!supportsGoogle(item) || item.issuer.length > maxUri || item.accountName.length > maxUri) return null
+        val key = secret(item) ?: return null
+        // Use the same complete bytes as the displayed OTP, including for legacy unpadded lengths.
+        if (key.length.toLong() * 5 / 8 !in 1L..1024L) return null
+        val raw = TotpGenerator.decodeBase32(key)
         return try {
             Proto().apply {
                 bytes(1, raw)
