@@ -3810,6 +3810,7 @@
     <string name="steam_search_market_hint">Cari listingan aktif</string>
     <string name="steam_inventory_empty">Tidak ada item inventaris</string>
     <string name="steam_inventory_not_marketable">Tidak dapat dipasarkan</string>
+    <string name="steam_market_listings_load_failed">Gagal memuat daftar penjualan di Pasar Steam. Segarkan untuk mencoba lagi.</string>
     <string name="steam_market_session_required">Akun ini memerlukan sesi komunitas Steam yang valid</string>
     <string name="steam_market_no_listings">Tidak ada listing aktif</string>
     <string name="steam_market_cancel_title">Batalkan daftar?</string>

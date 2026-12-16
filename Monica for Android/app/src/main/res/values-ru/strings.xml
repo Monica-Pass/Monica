@@ -3469,6 +3469,7 @@
     <string name="steam_search_market_hint">Поиск активных лотов</string>
     <string name="steam_inventory_empty">Инвентарь пуст</string>
     <string name="steam_inventory_not_marketable">Нельзя продать</string>
+    <string name="steam_market_listings_load_failed">Не удалось загрузить лоты на Торговой площадке Steam. Обновите страницу и повторите попытку.</string>
     <string name="steam_market_session_required">Требуется действующий сеанс сообщества Steam</string>
     <string name="steam_market_no_listings">Нет активных лотов</string>
     <string name="steam_market_cancel_title">Отменить лот?</string>

@@ -3378,6 +3378,7 @@
     <string name="steam_search_market_hint">Tìm vật phẩm đang bán</string>
     <string name="steam_inventory_empty">Không có vật phẩm</string>
     <string name="steam_inventory_not_marketable">Không thể bán</string>
+    <string name="steam_market_listings_load_failed">Không thể tải danh sách vật phẩm đang bán trên Chợ Steam. Hãy làm mới để thử lại.</string>
     <string name="steam_market_session_required">Cần phiên cộng đồng Steam hợp lệ</string>
     <string name="steam_market_no_listings">Không có vật phẩm đang bán</string>
     <string name="steam_market_cancel_title">Hủy đăng bán?</string>

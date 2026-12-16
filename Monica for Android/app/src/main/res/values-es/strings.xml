@@ -4066,6 +4066,7 @@
     <string name="steam_search_market_hint">Buscar listados activos</string>
     <string name="steam_inventory_empty">Sin artículos de inventario</string>
     <string name="steam_inventory_not_marketable">No comercializable</string>
+    <string name="steam_market_listings_load_failed">No se pudieron cargar los artículos en venta del Mercado de Steam. Actualiza para volver a intentarlo.</string>
     <string name="steam_market_session_required">Esta cuenta necesita una sesión comunitaria Steam válida</string>
     <string name="steam_market_no_listings">No hay listados activos</string>
     <string name="steam_market_cancel_title">¿Cancelar listado?</string>

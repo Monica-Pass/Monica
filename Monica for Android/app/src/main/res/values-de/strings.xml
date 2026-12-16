@@ -4066,6 +4066,7 @@
     <string name="steam_search_market_hint">Aktive Einträge durchsuchen</string>
     <string name="steam_inventory_empty">Keine Inventarartikel</string>
     <string name="steam_inventory_not_marketable">Nicht vermarktbar</string>
+    <string name="steam_market_listings_load_failed">Steam-Marktangebote konnten nicht geladen werden. Zum erneuten Versuch aktualisieren.</string>
     <string name="steam_market_session_required">Dieses Konto benötigt ein gültiges Konto Steam-Community-Sitzung</string>
     <string name="steam_market_no_listings">Keine aktiven Einträge</string>
     <string name="steam_market_cancel_title">Eintrag löschen?</string>

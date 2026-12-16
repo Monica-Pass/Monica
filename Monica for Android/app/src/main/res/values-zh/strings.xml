@@ -3973,6 +3973,7 @@
     <string name="steam_search_market_hint">搜索在售项目</string>
     <string name="steam_inventory_empty">没有库存物品</string>
     <string name="steam_inventory_not_marketable">不可上架</string>
+    <string name="steam_market_listings_load_failed">无法加载 Steam 市场在售物品，请刷新重试。</string>
     <string name="steam_market_session_required">该账号需要有效的 Steam 社区会话</string>
     <string name="steam_market_no_listings">没有正在出售的项目</string>
     <string name="steam_market_cancel_title">撤销挂单？</string>

@@ -3661,6 +3661,7 @@
     <string name="steam_search_market_hint">搜尋在售項目</string>
     <string name="steam_inventory_empty">沒有庫存物品</string>
     <string name="steam_inventory_not_marketable">不可上架</string>
+    <string name="steam_market_listings_load_failed">無法載入 Steam 市集的上架物品，請重新整理後再試。</string>
     <string name="steam_market_session_required">該帳戶需要有效的 Steam 社區會話</string>
     <string name="steam_market_no_listings">沒有正在出售的項目</string>
     <string name="steam_market_cancel_title">撤銷掛單？</string>

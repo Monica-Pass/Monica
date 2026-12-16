@@ -3810,6 +3810,7 @@
     <string name="steam_search_market_hint">Aktif listeleri arayın</string>
     <string name="steam_inventory_empty">Envanter öğesi yok</string>
     <string name="steam_inventory_not_marketable">Pazarlanamaz</string>
+    <string name="steam_market_listings_load_failed">Steam Pazarı ilanları yüklenemedi. Yenileyip tekrar deneyin.</string>
     <string name="steam_market_session_required">Bu hesabın geçerli bir Steam topluluk oturumuna ihtiyacı var</string>
     <string name="steam_market_no_listings">Aktif liste yok</string>
     <string name="steam_market_cancel_title">Listeleme iptal edilsin mi?</string>

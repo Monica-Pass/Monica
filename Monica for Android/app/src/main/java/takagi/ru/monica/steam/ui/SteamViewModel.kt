@@ -73,6 +73,7 @@ import takagi.ru.monica.steam.market.findNewSteamMarketConfirmations
 import takagi.ru.monica.steam.market.isMarketListingConfirmation
 import takagi.ru.monica.steam.market.mergeSteamInventoryStacks
 import takagi.ru.monica.steam.market.removeCancelledSteamMarketListings
+import takagi.ru.monica.steam.network.SteamApiException
 import takagi.ru.monica.steam.network.SteamAuthenticatorService
 import takagi.ru.monica.steam.network.SteamAuthorizedDevice
 import takagi.ru.monica.steam.network.SteamAuthorizedDeviceService
@@ -235,6 +236,7 @@ class SteamViewModel(
     private var pendingLoginCompletionAccountId: Long? = null
     private var pendingLoginRebindAccount = false
     private var inventoryLoadGeneration: Long = 0L
+    private var marketListingsJob: Job? = null
     private var marketQuoteGeneration: Long = 0L
     private var batchQuoteGeneration: Long = 0L
 
@@ -1219,63 +1221,60 @@ class SteamViewModel(
     }
 
     fun refreshMarketListings(language: String) {
-        val account = selectedAccount() ?: return
-        updateInventoryMarket {
-            it.copy(
-                language = language,
-                listingsLoading = true,
-                listingsLoadingMore = false,
-                listingsError = null
-            )
-        }
-        viewModelScope.launch {
-            runCatching {
-                val freshAccount = ensureSteamSession(account)
-                    ?: throw IllegalStateException("Steam community session unavailable")
-                withContext(Dispatchers.IO) {
-                    val overview = _uiState.value.inventoryMarket.overview
-                        ?: inventoryService.fetchOverview(freshAccount)
-                    overview to marketService.fetchMyListings(
-                        freshAccount,
-                        language = language
-                    )
-                }
-            }.onSuccess { (overview, page) ->
-                updateInventoryMarket { it.copy(overview = overview) }
-                applyListingsPage(page, append = false)
-            }.onFailure { error ->
-                updateInventoryMarket {
-                    it.copy(
-                        listingsLoading = false,
-                        listingsLoadingMore = false,
-                        listingsError = error.message
-                    )
-                }
-            }
-        }
+        loadMarketListings(language, append = false)
     }
 
     fun loadMoreMarketListings() {
         val state = _uiState.value.inventoryMarket
+        if (!state.listingsHasMore || state.listingsLoading || state.listingsLoadingMore || state.listingsError != null) return
+        loadMarketListings(state.language, append = true)
+    }
+
+    private fun loadMarketListings(language: String, append: Boolean) {
         val account = selectedAccount() ?: return
-        if (!state.listingsHasMore || state.listingsLoading || state.listingsLoadingMore) return
-        updateInventoryMarket { it.copy(listingsLoadingMore = true, listingsError = null) }
-        viewModelScope.launch {
-            runCatching {
+        val source = _uiState.value.storageSource
+        val generation = SessionManager.lockGeneration.value
+        val state = _uiState.value.inventoryMarket
+        val start = if (append) state.listingsNextStart else 0
+        marketListingsJob?.cancel()
+        updateInventoryMarket {
+            it.copy(
+                language = language,
+                listingsLoading = !append,
+                listingsLoadingMore = append,
+                listingsError = null
+            )
+        }
+        marketListingsJob = viewModelScope.launch {
+            val result = runCatching {
                 val freshAccount = ensureSteamSession(account)
-                    ?: throw IllegalStateException("Steam community session unavailable")
+                    ?: throw SteamApiException("Steam community session unavailable", eResult = 21)
                 withContext(Dispatchers.IO) {
-                    marketService.fetchMyListings(
-                        account = freshAccount,
-                        language = state.language,
-                        start = state.listingsNextStart
-                    )
+                    val overview = state.overview ?: inventoryService.fetchOverview(freshAccount)
+                    overview to marketService.fetchMyListings(freshAccount, language, start)
                 }
-            }.onSuccess { page ->
-                applyListingsPage(page, append = true)
+            }
+            val current = selectedAccount()
+            if (!isActive || !SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation ||
+                source != _uiState.value.storageSource || current?.id != account.id || current.steamId != account.steamId
+            ) return@launch
+            result.onSuccess { (overview, page) ->
+                updateInventoryMarket { it.copy(overview = overview) }
+                applyListingsPage(page, append)
             }.onFailure { error ->
+                val failure = error as? SteamApiException
+                val message = when {
+                    failure?.httpStatus == 401 || failure?.eResult == 21 -> R.string.steam_market_session_required
+                    failure?.httpStatus == 429 || failure?.eResult == 84 -> R.string.steam_message_rate_limited
+                    failure?.httpStatus == 403 || failure?.eResult == 15 -> R.string.steam_message_access_denied
+                    else -> R.string.steam_market_listings_load_failed
+                }
                 updateInventoryMarket {
-                    it.copy(listingsLoadingMore = false, listingsError = error.message)
+                    it.copy(
+                        listingsLoading = false,
+                        listingsLoadingMore = false,
+                        listingsError = appContext.getString(message)
+                    )
                 }
             }
         }

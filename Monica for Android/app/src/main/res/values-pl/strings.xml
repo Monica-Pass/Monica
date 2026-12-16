@@ -3809,6 +3809,7 @@
     <string name="steam_search_market_hint">Szukaj aktywnych ofert</string>
     <string name="steam_inventory_empty">Ekwipunek jest pusty</string>
     <string name="steam_inventory_not_marketable">Nie można sprzedać</string>
+    <string name="steam_market_listings_load_failed">Nie udało się wczytać ofert na Rynku Steam. Odśwież, aby spróbować ponownie.</string>
     <string name="steam_market_session_required">To konto wymaga aktywnej sesji Społeczności Steam</string>
     <string name="steam_market_no_listings">Brak aktywnych ofert</string>
     <string name="steam_market_cancel_title">Wycofać ofertę?</string>

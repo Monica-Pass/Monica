@@ -3807,6 +3807,7 @@
     <string name="steam_search_market_hint">Rechercher une annonce…</string>
     <string name="steam_inventory_empty">Aucun objet dans l’inventaire</string>
     <string name="steam_inventory_not_marketable">Non commercialisable</string>
+    <string name="steam_market_listings_load_failed">Impossible de charger les annonces du marché Steam. Actualisez pour réessayer.</string>
     <string name="steam_market_session_required">Ce compte nécessite une session de communauté Steam valide</string>
     <string name="steam_market_no_listings">Aucune annonce active</string>
     <string name="steam_market_cancel_title">Annuler l\'annonce ?</string>

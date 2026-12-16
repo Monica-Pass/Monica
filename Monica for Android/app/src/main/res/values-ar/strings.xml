@@ -3810,6 +3810,7 @@
     <string name="steam_search_market_hint">البحث في القوائم النشطة</string>
     <string name="steam_inventory_empty">لا يوجد عناصر مخزون</string>
     <string name="steam_inventory_not_marketable">غير قابل للتسويق</string>
+    <string name="steam_market_listings_load_failed">تعذّر تحميل المعروضات في سوق Steam. حدّث الصفحة للمحاولة مجددًا.</string>
     <string name="steam_market_session_required">يحتاج هذا الحساب إلى جلسة مجتمع Steam صالحة</string>
     <string name="steam_market_no_listings">لا توجد قوائم نشطة</string>
     <string name="steam_market_cancel_title">إلغاء الإدراج؟</string>

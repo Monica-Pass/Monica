@@ -7,6 +7,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import takagi.ru.monica.steam.data.SteamAccount
 import takagi.ru.monica.steam.network.SteamApiClient
+import takagi.ru.monica.steam.network.SteamApiException
 
 class SteamMarketService(
     private val api: SteamApiClient = SteamApiClient()
@@ -92,21 +93,16 @@ class SteamMarketService(
     fun fetchMyListings(
         account: SteamAccount,
         language: String,
-        start: Int = 0,
-        count: Int = 100
+        start: Int = 0
     ): SteamMarketListingsPage {
-        val sessionId = SteamInventoryService.newSessionId()
-        val payload = api.communityGetJson(
-            path = "/market/mylistings/",
-            query = mapOf(
-                "norender" to "1",
-                "start" to start.coerceAtLeast(0).toString(),
-                "count" to count.coerceIn(1, 100).toString(),
-                "l" to language
-            ),
-            cookies = SteamInventoryService.marketCookies(account, sessionId)
+        val offset = start.coerceAtLeast(0)
+        val payload = api.marketQuery(
+            query = "QueryMyListings",
+            parameters = """[$offset,$PAGE_SIZE,{"bGetAllData":true,"category":"active"}]""",
+            language = language,
+            cookies = SteamInventoryService.marketCookies(account, SteamInventoryService.newSessionId())
         )
-        return parseListingsPage(payload, start = start, count = count)
+        return parseListingsPage(payload, start = offset, count = PAGE_SIZE)
     }
 
     fun cancelListing(account: SteamAccount, listingId: String): Boolean {
@@ -123,6 +119,7 @@ class SteamMarketService(
     }
 
     companion object {
+        private const val PAGE_SIZE = 50
         private const val ITEM_IMAGE_BASE =
             "https://community.fastly.steamstatic.com/economy/image/"
 
@@ -143,44 +140,62 @@ class SteamMarketService(
             start: Int,
             count: Int
         ): SteamMarketListingsPage {
-            val total = payload.intValue("num_active_listings")
-            val rawListings = (payload["listings"] as? JsonArray).orEmpty()
-            val listings = rawListings.mapNotNull { raw ->
-                val listing = raw as? JsonObject ?: return@mapNotNull null
-                val asset = listing["asset"] as? JsonObject ?: JsonObject(emptyMap())
-                SteamMarketListing(
-                    listingId = listing.stringValue("listingid"),
-                    appId = asset.intValue("appid"),
-                    contextId = asset.stringValue("contextid"),
-                    assetId = asset.stringValue("id").ifBlank { asset.stringValue("assetid") },
-                    marketHashName = asset.stringValue("market_hash_name"),
-                    name = asset.stringValue("name").ifBlank { asset.stringValue("market_name") },
-                    iconUrl = asset.stringValue("icon_url").let { rawIcon ->
-                        when {
-                            rawIcon.isBlank() -> ""
-                            rawIcon.startsWith("https://") -> rawIcon
-                            else -> ITEM_IMAGE_BASE + rawIcon.removePrefix("/")
-                        }
-                    },
-                    sellerReceives = listing.intValue("price"),
-                    fee = listing.intValue("fee"),
-                    createdAt = listing.stringValue("time_created").toLongOrNull()
-                        ?: listing.intValue("time_created").toLong(),
-                    active = listing.boolValue("active")
-                )
-            }.filter { it.active }
-            val nextStart = start.coerceAtLeast(0) + rawListings.size
+            val data = payload["data"] as? JsonObject
+            if (data != null && data.intValue("eResult") != 1) {
+                throw SteamApiException("QueryMyListings failed", data.intValue("eResult"))
+            }
+            if (data == null && !payload.boolValue("success")) invalidListings()
+            val rows = (data?.get("rgItems") ?: data?.get("rgListings") ?: payload["listings"]) as? JsonArray
+                ?: invalidListings()
+            val rawTotal = data?.get("cTotal") ?: data?.get("cTotalListings") ?: payload["num_active_listings"]
+            val total = (rawTotal as? JsonPrimitive)?.contentOrNull?.toIntOrNull()?.takeIf { it >= 0 }
+                ?: invalidListings()
+            if (rows.isEmpty() && start < total) invalidListings()
+            val listings = rows.mapNotNull { raw ->
+                val row = raw as? JsonObject ?: invalidListings()
+                parseListing(row, activeQuery = data != null)
+            }.distinctBy { it.listingId }
+            // QueryMyListings uses fixed page offsets even when fewer rows are returned.
+            val nextStart = start.coerceAtLeast(0) + if (data != null) count else rows.size
             return SteamMarketListingsPage(
                 items = listings,
                 totalActive = total,
                 nextStart = nextStart,
-                hasMore = if (total > 0) {
-                    rawListings.isNotEmpty() && nextStart < total
-                } else {
-                    rawListings.size >= count.coerceAtLeast(1)
-                }
+                hasMore = rows.isNotEmpty() && nextStart < total
             )
         }
+
+        private fun parseListing(row: JsonObject, activeQuery: Boolean): SteamMarketListing? {
+            val listing = row["listing"] as? JsonObject ?: row
+            if (("active" in listing || !activeQuery) && !listing.boolValue("active")) return null
+            val id = listing.stringValue("listingid").takeIf { it.toULongOrNull() != null } ?: invalidListings()
+            val asset = listing["asset"] as? JsonObject ?: row["asset"] as? JsonObject ?: invalidListings()
+            val description = row["description"] as? JsonObject ?: asset
+            val icon = description.stringValue("icon_url")
+            val price = listing.stringValue("price").toIntOrNull() ?: invalidListings()
+            val fee = listing.stringValue("fee").toIntOrNull()
+                ?: (listing.intValue("steam_fee") + listing.intValue("publisher_fee"))
+            return SteamMarketListing(
+                listingId = id,
+                appId = asset.intValue("appid"),
+                contextId = asset.stringValue("contextid"),
+                assetId = asset.stringValue("id").ifBlank { asset.stringValue("assetid") },
+                marketHashName = description.stringValue("market_hash_name"),
+                name = description.stringValue("name").ifBlank { description.stringValue("market_name") }
+                    .ifBlank { description.stringValue("market_hash_name") },
+                iconUrl = when {
+                    icon.isBlank() -> ""
+                    icon.startsWith("https://") -> icon
+                    else -> ITEM_IMAGE_BASE + icon.removePrefix("/")
+                },
+                sellerReceives = price,
+                fee = fee,
+                createdAt = listing.stringValue("time_created").toLongOrNull() ?: 0L,
+                active = true
+            )
+        }
+
+        private fun invalidListings(): Nothing = throw SteamApiException("Invalid QueryMyListings response")
 
         fun isCancelSuccess(payload: JsonObject): Boolean {
             if (payload.boolValue("needauth") || payload.boolValue("needsauth")) return false

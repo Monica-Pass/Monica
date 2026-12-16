@@ -3365,6 +3365,7 @@
     <string name="steam_search_market_hint">出品中の商品を検索</string>
     <string name="steam_inventory_empty">アイテムがありません</string>
     <string name="steam_inventory_not_marketable">出品不可</string>
+    <string name="steam_market_listings_load_failed">Steam マーケットの出品を読み込めませんでした。更新して再試行してください。</string>
     <string name="steam_market_session_required">有効な Steam コミュニティセッションが必要です</string>
     <string name="steam_market_no_listings">出品中の商品はありません</string>
     <string name="steam_market_cancel_title">出品を取り消しますか？</string>

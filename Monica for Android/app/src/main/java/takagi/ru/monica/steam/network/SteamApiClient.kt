@@ -94,6 +94,25 @@ class SteamApiClient(
         return executeJson(request)
     }
 
+    internal fun marketQuery(
+        query: String,
+        parameters: String,
+        language: String,
+        cookies: Map<String, String>
+    ): JsonObject {
+        val url = "https://steamcommunity.com/market/actions".toHttpUrl().newBuilder()
+            .addQueryParameter("q", query)
+            .addQueryParameter("qp", parameters)
+            .addQueryParameter("l", language)
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .headers(defaultCommunityHeaders(cookies, "https://steamcommunity.com/market/activelistings/"))
+            .header("X-Valve-Request-Type", "queryAction")
+            .build()
+        return executeJson(request)
+    }
+
     fun communityGetText(
         path: String,
         query: Map<String, String> = emptyMap(),
@@ -243,12 +262,12 @@ class SteamApiClient(
             val target = response.request.url.resolve(location)
             val targetText = target?.toString() ?: location.ifBlank { "unknown" }
             return if (target?.encodedPath?.startsWith("/login/") == true) {
-                SteamApiException("Steam community session expired")
+                SteamApiException("Steam community session expired", eResult = 21, httpStatus = response.code)
             } else {
                 SteamApiException("Steam community redirect blocked: $targetText")
             }
         }
-        return SteamApiException("Steam community request failed: ${response.code}")
+        return SteamApiException("Steam community request failed: ${response.code}", httpStatus = response.code)
     }
 
     private fun isAllowedCommunityUrl(url: HttpUrl): Boolean {
@@ -264,5 +283,6 @@ class SteamApiClient(
 
 class SteamApiException(
     message: String,
-    val eResult: Int? = null
+    val eResult: Int? = null,
+    val httpStatus: Int? = null
 ) : Exception(message)

@@ -3810,6 +3810,7 @@
     <string name="steam_search_market_hint">寻在售之物</string>
     <string name="steam_inventory_empty">库存无物</string>
     <string name="steam_inventory_not_marketable">不可售</string>
+    <string name="steam_market_listings_load_failed">Steam 市場所售之物未能載入，請刷新再試。</string>
     <string name="steam_market_session_required">此名籍须有有效 Steam 社区会话</string>
     <string name="steam_market_no_listings">尚无在售之物</string>
     <string name="steam_market_cancel_title">撤售单乎？</string>

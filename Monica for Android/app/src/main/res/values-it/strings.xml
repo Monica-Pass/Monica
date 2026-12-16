@@ -3809,6 +3809,7 @@
     <string name="steam_search_market_hint">"Cerca annunci attivi"</string>
     <string name="steam_inventory_empty">"Nessun articolo di inventario"</string>
     <string name="steam_inventory_not_marketable">"Non commerciabile"</string>
+    <string name="steam_market_listings_load_failed">Impossibile caricare le inserzioni del Mercato di Steam. Aggiorna per riprovare.</string>
     <string name="steam_market_session_required">"Questo account ha bisogno di una sessione valida della community di Steam"</string>
     <string name="steam_market_no_listings">"Nessuna lista attiva"</string>
     <string name="steam_market_cancel_title">"Annulla annuncio?"</string>

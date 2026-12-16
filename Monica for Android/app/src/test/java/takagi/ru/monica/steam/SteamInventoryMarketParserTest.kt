@@ -5,6 +5,7 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import takagi.ru.monica.steam.market.SteamInventoryService
@@ -13,6 +14,7 @@ import takagi.ru.monica.steam.market.SteamMarketService
 import takagi.ru.monica.steam.market.findNewSteamMarketConfirmations
 import takagi.ru.monica.steam.market.mergeSteamInventoryStacks
 import takagi.ru.monica.steam.network.SteamConfirmation
+import takagi.ru.monica.steam.network.SteamApiException
 
 class SteamInventoryMarketParserTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -102,6 +104,52 @@ class SteamInventoryMarketParserTest {
         assertFalse(listings.hasMore)
         assertEquals(1234, price?.volume)
         assertEquals("¥ 1.17", price?.lowestPrice)
+    }
+
+    @Test
+    fun queryMyListingsReadsActiveRowsAndAdvancesBySteamPageSize() {
+        val payload = json.parseToJsonElement(
+            """{"data":{"eResult":1,"cTotal":"101","rgItems":[{
+                "listing":{"listingid":"18446744073709551612","time_created":"1700000000",
+                    "price":"150","steam_fee":"7","publisher_fee":"15",
+                    "asset":{"appid":753,"contextid":"6","id":"123"}},
+                "description":{"name":"Summer Card","market_hash_name":"Summer","icon_url":"image"}
+            }]}}"""
+        ).jsonObject
+        val page = SteamMarketService.parseListingsPage(payload, start = 50, count = 50)
+        val item = page.items.single()
+        assertEquals("18446744073709551612", item.listingId)
+        assertEquals("123", item.assetId)
+        assertEquals(753, item.appId)
+        assertEquals("Summer Card", item.name)
+        assertEquals("Summer", item.marketHashName)
+        assertTrue(item.iconUrl.endsWith("/image"))
+        assertEquals(172, item.buyerPrice)
+        assertEquals(1700000000L, item.createdAt)
+        assertEquals(100, page.nextStart)
+        assertEquals(101, page.totalActive)
+        assertTrue(page.hasMore)
+        assertFalse(SteamMarketService.parseListingsPage(payload, 100, 50).hasMore)
+    }
+
+    @Test
+    fun marketQueryDistinguishesEmptyFromFailedAndMalformedPages() {
+        fun parse(body: String) = SteamMarketService.parseListingsPage(json.parseToJsonElement(body).jsonObject, 0, 50)
+        val empty = parse("""{"data":{"eResult":1,"rgItems":[],"cTotal":0}}""")
+        assertTrue(empty.items.isEmpty())
+        assertFalse(empty.hasMore)
+        val expired = assertThrows(SteamApiException::class.java) {
+            parse("""{"data":{"eResult":21,"rgItems":[],"cTotal":0}}""")
+        }
+        assertEquals(21, expired.eResult)
+        for (body in listOf(
+            "{}",
+            """{"data":{"eResult":1,"cTotal":0}}""",
+            """{"data":{"eResult":1,"cTotal":1,"rgItems":[]}}""",
+            """{"data":{"eResult":1,"cTotal":1,"rgItems":[{"listing":{}}]}}"""
+        )) {
+            assertThrows(SteamApiException::class.java) { parse(body) }
+        }
     }
 
     @Test

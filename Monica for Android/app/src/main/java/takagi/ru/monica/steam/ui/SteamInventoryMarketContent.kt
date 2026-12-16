@@ -316,6 +316,7 @@ internal fun SteamMarketListingsContent(
 
     if (showAccountPicker) {
         SteamConfirmationAccountPickerSheet(
+            showConfirmationStatus = false,
             accounts = accounts,
             selectedAccountId = account?.id,
             onSelectAccount = {
@@ -326,7 +327,8 @@ internal fun SteamMarketListingsContent(
         )
     }
 
-    LaunchedEffect(listState, state.listingsHasMore, state.listingsLoadingMore) {
+    LaunchedEffect(listState, state.listingsHasMore, state.listingsLoadingMore, state.listingsError) {
+        if (state.listingsError != null) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .distinctUntilChanged()
             .collect { lastVisible ->
@@ -348,6 +350,7 @@ internal fun SteamMarketListingsContent(
                 .offset { IntOffset(0, pullToSearch.currentOffset.toInt()) }
         ) {
         SteamConfirmationAccountCard(
+            showConfirmationStatus = false,
             account = account,
             onClick = { showAccountPicker = true },
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
@@ -404,6 +407,11 @@ internal fun SteamMarketListingsContent(
                             onLongClick = { onToggleSelection(listing) },
                             onCancel = { onRequestCancelListings(listOf(listing)) }
                         )
+                    }
+                    state.listingsError?.let { message ->
+                        item(key = "market_listings_error") {
+                            Text(message, color = MaterialTheme.colorScheme.error)
+                        }
                     }
                     if (state.listingsLoadingMore) {
                         item(key = "market_listings_loading_more") {

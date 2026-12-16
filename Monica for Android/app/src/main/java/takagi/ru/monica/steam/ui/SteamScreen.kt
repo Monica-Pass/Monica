@@ -3297,7 +3297,8 @@ private fun SteamConfirmationsContent(
 internal fun SteamConfirmationAccountCard(
     account: SteamAccount?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showConfirmationStatus: Boolean = true
 ) {
     val shape = RoundedCornerShape(12.dp)
     Card(
@@ -3333,7 +3334,9 @@ internal fun SteamConfirmationAccountCard(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.steam_current_confirmation_account),
+                    text = stringResource(
+                        if (showConfirmationStatus) R.string.steam_current_confirmation_account else R.string.steam_account_label
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -3350,23 +3353,25 @@ internal fun SteamConfirmationAccountCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = stringResource(
-                    if (account?.canUseConfirmations == true) {
-                        R.string.steam_status_ready
-                    } else if (account != null && !account.hasRealSteamId) {
-                        R.string.steam_status_code_only
+            if (showConfirmationStatus) {
+                Text(
+                    text = stringResource(
+                        if (account?.canUseConfirmations == true) {
+                            R.string.steam_status_ready
+                        } else if (account != null && !account.hasRealSteamId) {
+                            R.string.steam_status_code_only
+                        } else {
+                            R.string.steam_status_missing_session
+                        }
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (account?.canUseConfirmations == true) {
+                        MaterialTheme.colorScheme.primary
                     } else {
-                        R.string.steam_status_missing_session
+                        MaterialTheme.colorScheme.error
                     }
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (account?.canUseConfirmations == true) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.error
-                }
-            )
+                )
+            }
         }
     }
 }
@@ -3672,7 +3677,8 @@ internal fun SteamConfirmationAccountPickerSheet(
     accounts: List<SteamAccount>,
     selectedAccountId: Long?,
     onSelectAccount: (SteamAccount) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    showConfirmationStatus: Boolean = true
 ) {
     MonicaModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -3701,6 +3707,7 @@ internal fun SteamConfirmationAccountPickerSheet(
                     SteamConfirmationAccountOptionRow(
                         account = steamAccount,
                         selected = steamAccount.id == selectedAccountId,
+                        showConfirmationStatus = showConfirmationStatus,
                         onClick = { onSelectAccount(steamAccount) }
                     )
                 }
@@ -3713,6 +3720,7 @@ internal fun SteamConfirmationAccountPickerSheet(
 private fun SteamConfirmationAccountOptionRow(
     account: SteamAccount,
     selected: Boolean,
+    showConfirmationStatus: Boolean,
     onClick: () -> Unit
 ) {
     Surface(
@@ -3746,24 +3754,26 @@ private fun SteamConfirmationAccountOptionRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = stringResource(
-                        if (account.canUseConfirmations) {
-                            R.string.steam_status_ready
-                        } else if (!account.hasRealSteamId) {
-                            R.string.steam_status_code_only
+                if (showConfirmationStatus) {
+                    Text(
+                        text = stringResource(
+                            if (account.canUseConfirmations) {
+                                R.string.steam_status_ready
+                            } else if (!account.hasRealSteamId) {
+                                R.string.steam_status_code_only
+                            } else {
+                                R.string.steam_status_missing_session
+                            }
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (account.canUseConfirmations) {
+                            MaterialTheme.colorScheme.primary
                         } else {
-                            R.string.steam_status_missing_session
-                        }
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (account.canUseConfirmations) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    maxLines = 1
-                )
+                            MaterialTheme.colorScheme.error
+                        },
+                        maxLines = 1
+                    )
+                }
             }
             if (selected) {
                 Icon(

@@ -4140,6 +4140,7 @@
     <string name="steam_search_market_hint">Search active listings</string>
     <string name="steam_inventory_empty">No inventory items</string>
     <string name="steam_inventory_not_marketable">Not marketable</string>
+    <string name="steam_market_listings_load_failed">Could not load Steam Market listings. Refresh to try again.</string>
     <string name="steam_market_session_required">This account needs a valid Steam community session</string>
     <string name="steam_market_no_listings">No active listings</string>
     <string name="steam_market_cancel_title">Cancel listing?</string>
