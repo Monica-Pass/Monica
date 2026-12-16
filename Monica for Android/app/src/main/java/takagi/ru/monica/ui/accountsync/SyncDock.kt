@@ -75,6 +75,10 @@ internal fun BoxScope.SyncDock(
     }
     val p = progress.coerceIn(0f, 1f)
     val active = expanded || dragging || p > 0f
+    val reviewingLogin = LoginRequestNotifications.review != null
+    LaunchedEffect(reviewingLogin) {
+        if (reviewingLogin && active) settle(false)
+    }
     BackHandler(active) { settle(false) }
     val count = notices.sumOf { it.count }
     var previous by remember { mutableStateOf(notices) }
@@ -133,8 +137,8 @@ internal fun BoxScope.SyncDock(
         val distance = with(density) { (contentHeight - 56.dp).coerceIn(100.dp, 210.dp).toPx() }
         val travel by rememberUpdatedState(distance)
         val settleNow by rememberUpdatedState(::settle)
-        val gesture = Modifier.pointerInput(searching, enabled, rtl) {
-            if (searching) return@pointerInput
+        val gesture = Modifier.pointerInput(searching, reviewingLogin, enabled, rtl) {
+            if (searching || reviewingLogin) return@pointerInput
             val tracker = VelocityTracker()
             var displacement = Offset.Zero
             var axis = 0

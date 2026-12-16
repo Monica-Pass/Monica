@@ -23,12 +23,54 @@ import takagi.ru.monica.ui.theme.MonicaTheme
 class LoginReviewEntryTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun largeTextDockScrollsToSteamAndOpensTheMatchingReview() {
-        val host = object : AccountSource {
-            override val providers = emptyMap<Int, String>()
-            override val navigate: (String) -> Unit = {}
-            @Composable override fun accounts() = emptyList<SyncAccount>()
+    private val host = object : AccountSource {
+        override val providers = emptyMap<Int, String>()
+        override val navigate: (String) -> Unit = {}
+        @Composable override fun accounts() = emptyList<SyncAccount>()
+    }
+
+    private fun expandOverview() {
+        compose.onNodeWithTag("sync_dock").performTouchInput {
+            swipe(center, center - Offset(0f, 210.dp.toPx()))
         }
+        compose.onNodeWithTag("sync_overview").assertIsDisplayed()
+    }
+
+    @Test fun bitwardenReviewCollapsesOverviewOnTapAndAutoOpen() {
+        var autoOpen by mutableStateOf(false)
+        val browser = LoginRequestNotifications.Pending(LoginService.Bitwarden, "Browser", "test@example.invalid")
+        val initiallyUnlocked = SessionManager.isUnlocked.value
+        try {
+            compose.runOnIdle { SessionManager.markUnlocked() }
+            compose.setContent {
+                CompositionLocalProvider(LocalAccounts provides host) {
+                    MonicaTheme {
+                        Box { SyncDock(false, 0f, PaddingValues(0.dp)) {} }
+                        LoginRequestNotifications.Observe(browser, autoOpen, requestId = if (autoOpen) "second" else "first") { dismiss ->
+                            LoginApprovalSheet(LoginService.Bitwarden, dismiss) { Text("Browser review") }
+                        }
+                    }
+                }
+            }
+            expandOverview()
+            compose.onNodeWithTag("overview_review_login").assertIsDisplayed().performClick()
+            compose.onNodeWithText("Browser review").assertIsDisplayed()
+            compose.onNodeWithTag("sync_overview").assertDoesNotExist()
+            compose.onNodeWithTag("approval_sheet_scrim").performClick()
+            compose.onNodeWithTag("approval_sheet").assertDoesNotExist()
+            compose.onNodeWithTag("sync_overview").assertDoesNotExist()
+            compose.onNodeWithTag("sync_manage").assertIsDisplayed()
+
+            expandOverview()
+            compose.runOnIdle { autoOpen = true }
+            compose.onNodeWithText("Browser review").assertIsDisplayed()
+            compose.onNodeWithTag("sync_overview").assertDoesNotExist()
+        } finally {
+            compose.runOnIdle { if (!initiallyUnlocked) SessionManager.markLocked() }
+        }
+    }
+
+    @Test fun largeTextDockScrollsToSteamAndOpensTheMatchingReview() {
         val browser = LoginRequestNotifications.Pending(LoginService.Bitwarden, "Browser", "test@example.invalid")
         val steam = LoginRequestNotifications.Pending(LoginService.Steam, "Steam Deck", "demo")
         val initiallyUnlocked = SessionManager.isUnlocked.value
@@ -48,12 +90,11 @@ class LoginReviewEntryTest {
                     }
                 }
             }
-            compose.onNodeWithTag("sync_dock").performTouchInput {
-                swipe(center, center - Offset(0f, 210.dp.toPx()))
-            }
+            expandOverview()
             compose.onNodeWithTag("overview_review_login").assertIsDisplayed()
             compose.onNodeWithTag("overview_review_steam").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("Steam review").assertIsDisplayed()
+            compose.onNodeWithTag("sync_overview").assertDoesNotExist()
             compose.onNodeWithText("Browser review").assertDoesNotExist()
         } finally {
             compose.runOnIdle { if (!initiallyUnlocked) SessionManager.markLocked() }
@@ -61,11 +102,6 @@ class LoginReviewEntryTest {
     }
 
     @Test fun pendingNoticeSurvivesDismissAndCanBeOpenedFromAccounts() {
-        val host = object : AccountSource {
-            override val providers = emptyMap<Int, String>()
-            override val navigate: (String) -> Unit = {}
-            @Composable override fun accounts() = emptyList<SyncAccount>()
-        }
         var foreground by mutableStateOf(false)
         var active by mutableStateOf(true)
         val notice = LoginRequestNotifications.Pending(LoginService.Bitwarden, "Synthetic browser", "test@example.invalid")

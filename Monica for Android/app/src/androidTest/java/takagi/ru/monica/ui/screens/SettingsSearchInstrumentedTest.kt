@@ -46,6 +46,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -209,7 +210,9 @@ class SettingsSearchInstrumentedTest {
         compose.onNodeWithTag("sync_dock").performTouchInput { swipe(center, center - Offset(0f, 240.dp.toPx())) }
         compose.onNodeWithTag("sync_overview").assertIsDisplayed()
         compose.onNodeWithTag("overview_review_login").assertIsDisplayed()
-        compose.onNodeWithTag("overview_review_steam").assertIsDisplayed()
+        val steamRequest = compose.onNodeWithTag("overview_review_steam")
+        if (!steamRequest.isDisplayed()) steamRequest.performScrollTo()
+        steamRequest.assertIsDisplayed()
         compose.onNodeWithTag("overview_manage").assertExists()
         compose.onNodeWithTag("overview_sync_all").assertExists()
         snapshot("overview")

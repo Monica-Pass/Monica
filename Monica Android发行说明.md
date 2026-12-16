@@ -18,7 +18,7 @@
 - [#212](https://github.com/Monica-Pass/Monica/issues/212)：验证身份后，可将所选库的 TOTP 密钥、账号、发行方、算法、位数和周期批量导出为明文 CSV。导入与导出类型均新增 Google 验证器二维码，每张最多 10 个账号，多张可分批扫描、收齐后勾选导入。修复部分旧密钥导致整批二维码导出失败的问题。格式无效或单张二维码容纳不下的记录会计入跳过数量，其余账号可继续导出。
 - 通行密钥按网站偏好与目标库协商，新增后量子 ML-DSA-44/65/87 和传统 P-384。Bitwarden 原生写入支持 P-256、P-384（ES384），不接收 ML-DSA。新凭证签名计数保持为零，已有正数计数不再归零。
 - 新版「安全中心」在本机检查已保存的网址，标出域名中混用不同文字的易混字符。打开「可疑网址」，可对照已保存的域名、外观相似的写法和编码域名。
-- 新增「账号与同步」页，可集中查看账号状态、手动同步。展开动态胶囊可查看账号概览，收到登录请求时可点按胶囊核对。
+- 新增「账号与同步」页，可集中查看账号状态、手动同步。展开动态胶囊可查看账号概览，收到登录请求时可点按胶囊核对。打开 Bitwarden 或 Steam 登录请求时，快捷概览会自动收起，关闭请求后直接回到设置页。
 - 在设置搜索中向右滑动，即可直接收起搜索框和结果列表。
 - 在 Monica 前台收到 Bitwarden 或 Steam 登录请求时，可在底部弹窗中核对登录信息。提醒优先使用实况通知，实况通知不可用时改用普通通知。
 - 更新删除确认弹窗，调整列表项侧滑后回弹的动效。
@@ -94,7 +94,7 @@
 - [#212](https://github.com/Monica-Pass/Monica/issues/212): After verification, export TOTP secrets, accounts, issuers, algorithms, digits and periods from the selected vault as plaintext CSV. Google Authenticator QR codes are now available for import and export, with up to 10 accounts per code. Scan all pages before choosing accounts to import. Fixed a QR export failure with some legacy secrets. Invalid entries and entries too large for a single code now count as skipped, and the remaining accounts still export.
 - Passkeys now negotiate post-quantum ML-DSA-44/65/87 and classical P-384 according to the site's preferences and vault support. Native Bitwarden writes support P-256 and P-384 (ES384), not ML-DSA. New credentials keep a zero signature counter; existing positive counters no longer reset.
 - The redesigned Security center checks saved URLs on your device and flags lookalike characters from different scripts in the same domain. Open Suspicious websites to compare the saved domain, its lookalike and its encoded form.
-- The new Accounts & sync page shows account status and lets you sync manually. Expand the dynamic pill for an overview or tap it to review an incoming login request.
+- The new Accounts & sync page shows account status and lets you sync manually. Expand the dynamic pill for an overview or tap it to review an incoming login request. The overview collapses when a Bitwarden or Steam login request opens. Dismissing the request takes you straight back to Settings.
 - Swipe right in Settings search to close the search field and results in one gesture.
 - Review Bitwarden and Steam login requests in a bottom sheet while Monica is in the foreground. Alerts use Live Updates when available and fall back to standard notifications.
 - Redesigned the delete confirmation dialog and adjusted how list items spring back after a swipe.
