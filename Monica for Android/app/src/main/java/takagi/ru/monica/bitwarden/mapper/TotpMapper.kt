@@ -166,13 +166,10 @@ class TotpMapper : BitwardenMapper<SecureItem> {
      */
     private fun parseIssuerFromUri(uri: String?): String? {
         if (uri == null) return null
-        return try {
-            // otpauth://totp/Issuer:account?secret=xxx&issuer=Issuer
-            val regex = Regex("otpauth://totp/([^:/?]+)")
-            regex.find(uri)?.groupValues?.getOrNull(1)
-        } catch (e: Exception) {
-            null
+        if (uri.startsWith("otpauth://totp/") && '?' !in uri) {
+            return uri.substringAfter("otpauth://totp/").takeIf { it.isNotBlank() }
         }
+        return Regex("otpauth://totp/([^:/?]+)").find(uri)?.groupValues?.getOrNull(1)
     }
     
     private fun parseTotpData(itemData: String): TotpData {

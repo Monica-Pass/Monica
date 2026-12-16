@@ -21,6 +21,8 @@ import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.data.model.PasswordUrlRules
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.util.TotpDataResolver
+import takagi.ru.monica.util.TotpGenerator
 
 /** Production service, actual HTTP and Room, using only synthetic accounts and records. */
 @RunWith(AndroidJUnit4::class)
@@ -1189,6 +1191,49 @@ class BitwardenCipherDocumentInstrumentedTest {
             retry.finish()
             assertEquals(2, saved.uploaded); assertEquals(0, saved.failed)
             assertTrue(issues.reports.value.getValue(vault.id).items.isEmpty())
+        }
+    }
+
+    @Test fun steamGuardSyncWritesNativePayloadForLoginAndStandaloneAuthenticator(): Unit = runBlocking {
+        scenario {
+            val secret = "HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ"
+            val legacy = "otpauth://totp/Club%3Asynthetic-user?secret=$secret&issuer=Club&digits=5&encoder=steam"
+            fun encrypted(value: String) = JsonPrimitive(BitwardenCrypto.encryptString(value, key))
+            for (id in listOf("bound", "standalone")) {
+                seed(id, 1)
+                val source = remote.getValue(id)
+                val login = source.getValue("login").jsonObject.toMutableMap()
+                login["totp"] = encrypted(legacy)
+                if (id == "standalone") {
+                    login.remove("password")
+                    login["uris"] = JsonArray(listOf(JsonObject(mapOf("uri" to encrypted("otpauth://totp/Club")))))
+                }
+                remote[id] = JsonObject(source + ("login" to JsonObject(login)))
+            }
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val passwords = db.passwordEntryDao()
+            val items = db.secureItemDao()
+            val bound = requireNotNull(passwords.getByBitwardenCipherIdInVault(vault.id, "bound"))
+            val standalone = requireNotNull(items.getByBitwardenCipherIdInVault(vault.id, "standalone"))
+            passwords.update(bound.copy(title = "Edited login", bitwardenLocalModified = true))
+            items.update(standalone.copy(title = "Edited token", bitwardenLocalModified = true))
+            val result = service.uploadModifiedEntries(vault, token, key) as UploadResult.Success
+            assertEquals(0, result.failed)
+            assertEquals(2, result.uploaded)
+            for (id in listOf("bound", "standalone")) {
+                val otp = remote.getValue(id).getValue("login").jsonObject.getValue("totp").jsonPrimitive.content
+                assertEquals("steam://$secret", BitwardenCrypto.decryptToString(otp, key))
+            }
+            passwords.deleteAllByBitwardenVaultId(vault.id)
+            items.deleteAllByBitwardenVaultId(vault.id)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val restored = requireNotNull(items.getByBitwardenCipherIdInVault(vault.id, "standalone"))
+            val data = requireNotNull(TotpDataResolver.parseStoredItemData(restored.itemData,
+                decryptIfNeeded = security::decryptDataIfMonicaCiphertext))
+            assertEquals("Club", data.issuer)
+            assertEquals("synthetic-user", data.accountName)
+            assertEquals("Synthetic notes", restored.notes)
+            assertEquals("7W6CJ", TotpGenerator.generateOtp(data, currentSeconds = 1_672_531_200L))
         }
     }
 

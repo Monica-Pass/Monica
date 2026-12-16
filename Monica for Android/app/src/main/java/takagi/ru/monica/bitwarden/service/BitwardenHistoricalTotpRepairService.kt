@@ -148,7 +148,7 @@ class BitwardenHistoricalTotpRepairService(
 
         val normalizedData = TotpDataResolver.fromAuthenticatorKey(
             rawKey = remote.totpRaw,
-            fallbackIssuer = remote.displayName,
+            fallbackIssuer = remote.website.substringAfter("otpauth://totp/", "").ifBlank { remote.displayName },
             fallbackAccountName = remote.username
         ) ?: return repairStandaloneTotpItemFromLocal(item, now, lease)
 

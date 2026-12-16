@@ -31,7 +31,7 @@ internal fun buildPasswordScreenAuthenticatorPayload(
     parameters: OtpParametersDraft = OtpParametersDraft(),
 ): String {
     if (secret.isBlank()) return ""
-    return TotpDataResolver.toBitwardenPayload(
+    return TotpDataResolver.toStoredPayload(
         title = issuer,
         data = parameters.toData(secret, otpType, issuer, accountName),
     )

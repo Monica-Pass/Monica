@@ -1582,7 +1582,7 @@ class TotpViewModel internal constructor(
                 categoryId = null,
                 mdbxFolderId = boundPassword.mdbxFolderId
             )
-            val authenticatorPayload = TotpDataResolver.toBitwardenPayload(title, updatedTotpData)
+            val authenticatorPayload = TotpDataResolver.toStoredPayload(title, updatedTotpData)
             if (authenticatorPayload.isNotBlank()) {
                 updatePasswordAuthenticatorKeyForStorage(boundPassword.id, authenticatorPayload)
             }
@@ -1706,7 +1706,7 @@ class TotpViewModel internal constructor(
         }
 
         val boundId = updatedTotpData.boundPasswordId
-        val authenticatorPayload = TotpDataResolver.toBitwardenPayload(title, updatedTotpData)
+        val authenticatorPayload = TotpDataResolver.toStoredPayload(title, updatedTotpData)
         if (boundId != null && authenticatorPayload.isNotBlank()) {
             updatePasswordAuthenticatorKeyForStorage(boundId, authenticatorPayload)
             passwordRepository.getPasswordEntryById(boundId)?.bitwardenVaultId?.let(::requestBitwardenMutationSync)

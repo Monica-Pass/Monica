@@ -5276,7 +5276,7 @@ class PasswordViewModel internal constructor(
                     updatedAt = now
                 )
 
-                val authenticatorPayload = TotpDataResolver.toBitwardenPayload(sourceTotp.title, normalizedData)
+                val authenticatorPayload = TotpDataResolver.toStoredPayload(sourceTotp.title, normalizedData)
                 pendingCopies += BoundTotpPendingCopy(
                     targetPassword = newPassword,
                     item = copiedItem,

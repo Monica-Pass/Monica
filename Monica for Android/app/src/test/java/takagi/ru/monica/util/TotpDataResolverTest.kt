@@ -1,10 +1,14 @@
 package takagi.ru.monica.util
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import takagi.ru.monica.bitwarden.api.CipherApiResponse
+import takagi.ru.monica.bitwarden.mapper.TotpMapper
 import takagi.ru.monica.data.ItemType
+import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.OtpType
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.repository.walletTransferContentMatches
@@ -88,7 +92,7 @@ class TotpDataResolverTest {
             )
         )
 
-        assertEquals("steam://$rawSteamSharedSecret", payload)
+        assertEquals("steam://IFBEGRCFIZDUQSKKJNGE2TSPKBIVEU2U", payload)
     }
 
     @Test
@@ -166,18 +170,33 @@ class TotpDataResolverTest {
     }
 
     @Test
-    fun steamGuardBase32WithoutOriginalSharedSecretDoesNotSyncAsSteamScheme() {
-        val payload = TotpDataResolver.toBitwardenPayload(
-            title = "Steam",
-            data = TotpData(
-                secret = "IFBEGRCFIZDUQSKKJNGE2TSPKBIVEU2U",
-                issuer = "Steam",
-                otpType = OtpType.STEAM,
-                digits = 5
-            )
-        )
+    fun manuallyEnteredSteamMatchesBitwardenSdkVectorAndLegacyUri() {
+        // Bitwarden SDK, bitwarden-vault/src/totp.rs, test_generate_totp (2023-01-01 UTC).
+        val secret = "HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ"
+        val legacy = "otpauth://totp/Example%3Aalice?secret=$secret&issuer=Example&digits=5&encoder=steam"
+        val manual = TotpData(secret = "hxdm vjec-jjwsrb3hwizr4ifugftmxboz", issuer = "Example",
+            accountName = "alice", otpType = OtpType.STEAM)
+        for (source in listOf(manual, requireNotNull(TotpDataResolver.fromAuthenticatorKey(legacy)))) {
+            val payload = TotpDataResolver.toBitwardenPayload("Example", source)
+            assertEquals("steam://$secret", payload)
+            val restored = requireNotNull(TotpDataResolver.fromAuthenticatorKey(payload))
+            assertEquals(OtpType.STEAM, restored.otpType)
+            assertEquals("7W6CJ", TotpGenerator.generateOtp(restored, currentSeconds = 1_672_531_200L))
+            assertEquals(payload, TotpDataResolver.toBitwardenPayload("Example", restored))
+        }
+    }
 
-        assertTrue(payload.startsWith("otpauth://totp/"))
-        assertTrue(payload.contains("encoder=steam"))
+    @Test
+    fun standaloneSteamRoundTripPreservesIssuerAccountAndNotes() {
+        val data = TotpData(secret = "JBSWY3DPEHPK3PXP", issuer = "Game Club", accountName = "alice",
+            otpType = OtpType.STEAM, digits = 5)
+        val item = SecureItem(itemType = ItemType.TOTP, title = "Personal", notes = "Note",
+            itemData = Json.encodeToString(TotpData.serializer(), data))
+        val mapper = TotpMapper()
+        val request = mapper.toCreateRequest(item, null)
+        assertEquals("steam://${data.secret}", request.login?.totp)
+        val cipher = CipherApiResponse(id = "test", type = 1, name = request.name,
+            notes = request.notes, login = request.login)
+        assertFalse(mapper.hasDifference(item, cipher))
     }
 }

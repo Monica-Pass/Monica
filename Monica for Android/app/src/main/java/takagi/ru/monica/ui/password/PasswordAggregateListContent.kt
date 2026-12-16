@@ -462,7 +462,7 @@ private fun appendAuthenticatorItems(
                 entry = item.toAggregatePasswordEntry(
                     subtitlePrimary = data.issuer,
                     subtitleSecondary = data.accountName,
-                    authenticatorKey = TotpDataResolver.toBitwardenPayload(item.title, data),
+                    authenticatorKey = TotpDataResolver.toStoredPayload(item.title, data),
                     websiteOverride = data.issuer
                 ),
                 type = PasswordPageContentType.AUTHENTICATOR,

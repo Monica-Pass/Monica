@@ -6351,7 +6351,7 @@ class KeePassKdbxService(
             monicaPresentation = takagi.ru.monica.keepass.KeePassMonicaPasswordStore.UI_FIELDS
                 .filter { entry.fields.containsKey(it) }.associateWith { getFieldValue(entry, it, resolutionContext) },
             authenticatorKey = parseStandardTotpFromEntry(entry, resolutionContext)
-                ?.let { TotpDataResolver.toBitwardenPayload(title, it) }.orEmpty()
+                ?.let { TotpDataResolver.toStoredPayload(title, it) }.orEmpty()
         )
         return result(
             data = data,

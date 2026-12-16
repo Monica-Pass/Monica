@@ -1111,7 +1111,7 @@ private fun PasswordEntryEditor(
                 authenticatorSecret = imported.secret
                 selectedAuthenticatorOtpTypeName = imported.otpType.name
                 authenticatorParametersJson = OtpParametersDraft.from(imported).encode()
-                authenticatorPayloadOverride = TotpDataResolver.toBitwardenPayload(
+                authenticatorPayloadOverride = TotpDataResolver.toStoredPayload(
                     title = scanResult.item.label,
                     data = imported
                 ).takeIf { it.isNotBlank() && it != imported.secret }
@@ -1135,7 +1135,7 @@ private fun PasswordEntryEditor(
                     authenticatorSecret = imported.secret
                     selectedAuthenticatorOtpTypeName = imported.otpType.name
                     authenticatorParametersJson = OtpParametersDraft.from(imported).encode()
-                    authenticatorPayloadOverride = TotpDataResolver.toBitwardenPayload(
+                    authenticatorPayloadOverride = TotpDataResolver.toStoredPayload(
                         title = first.label,
                         data = imported
                     ).takeIf { it.isNotBlank() && it != imported.secret }
@@ -1191,7 +1191,7 @@ private fun PasswordEntryEditor(
     fun applyExistingAuthenticator(candidate: PasswordTotpBindingCandidate) {
         authenticatorEditedByUser = true
         val normalized = TotpDataResolver.normalizeTotpData(candidate.data)
-        val payload = TotpDataResolver.toBitwardenPayload(
+        val payload = TotpDataResolver.toStoredPayload(
             title = candidate.item.title.ifBlank { normalized.issuer.ifBlank { title } },
             data = normalized
         )

@@ -41,7 +41,9 @@ object TotpDataResolver {
         val parsedFromUri = parseUriTotpData(normalizedKey)
         val initialData = if (parsedFromUri != null) {
             parsedFromUri.copy(
-                issuer = parsedFromUri.issuer.ifBlank { fallbackIssuer.trim() },
+                issuer = if (normalizedKey.startsWith("steam://", ignoreCase = true)) {
+                    fallbackIssuer.trim().ifBlank { parsedFromUri.issuer }
+                } else parsedFromUri.issuer.ifBlank { fallbackIssuer.trim() },
                 accountName = parsedFromUri.accountName.ifBlank { fallbackAccountName.trim() }
             )
         } else {
@@ -170,15 +172,31 @@ object TotpDataResolver {
         value.startsWith("MDK|") || value.startsWith("V2|") || value.startsWith("C2|")
 
     fun toBitwardenPayload(title: String, data: TotpData): String {
-        val rawSteamSharedSecret = data.steamSharedSecretBase64.trim()
         val normalized = normalizeTotpData(data)
-        if (normalized.otpType == OtpType.STEAM && rawSteamSharedSecret.isNotBlank()) {
-            return "steam://$rawSteamSharedSecret"
-        }
         if (normalized.otpType == OtpType.STEAM) {
-            return buildSteamOtpAuthPayload(title, normalized)
+            // Bitwarden decodes steam:// as unpadded Base32, including for maFile imports.
+            val secret = normalized.secret.trimEnd('=').ifBlank {
+                decodeSteamSharedSecret(normalized.steamSharedSecretBase64)?.let(::base32Encode).orEmpty()
+            }
+            require(secret.isNotEmpty() && secret.all { it in 'A'..'Z' || it in '2'..'7' }) {
+                "Invalid Steam Guard secret"
+            }
+            return "steam://$secret"
         }
+        return encodeOtpPayload(title, normalized)
+    }
 
+    /** Keep issuer/account labels and original Steam import data in local password bindings. */
+    fun toStoredPayload(title: String, data: TotpData): String {
+        val normalized = normalizeTotpData(data)
+        if (normalized.otpType == OtpType.STEAM) {
+            val shared = normalized.steamSharedSecretBase64.trim()
+            return if (shared.isNotBlank()) "steam://$shared" else buildSteamOtpAuthPayload(title, normalized)
+        }
+        return encodeOtpPayload(title, normalized)
+    }
+
+    private fun encodeOtpPayload(title: String, normalized: TotpData): String {
         val shouldUseOtpAuthPayload =
             normalized.otpType != OtpType.TOTP ||
                 !normalized.algorithm.equals(DEFAULT_ALGORITHM, ignoreCase = true) ||

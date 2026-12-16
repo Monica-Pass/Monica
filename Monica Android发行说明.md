@@ -4,6 +4,7 @@
 
 ## 中文
 
+- [#214](https://github.com/Monica-Pass/Monica/issues/214) 修复从 Monica 同步到 Bitwarden 后 Steam Guard 验证码显示错误的问题。独立验证器和登录条目都使用 Bitwarden 的 `steam://` 格式。已受影响的条目可在更新后重新编辑保存并同步。
 - 修复应用进程重启后，通过自动填充验证并更新同一 Bitwarden 库的已有密码时，保存仍提示解锁数据库的问题。
 - 新增对 [LibreCaBLE](https://github.com/GN998/LibreCaBLE) 的支持。没有 Google 移动服务（GMS）的手机也可以通过它扫描电脑上的二维码，用 Monica 保存的通行密钥登录。LibreCaBLE 是独立的第三方开源项目，与 MonicaPass 无隶属关系，也未获 MonicaPass 背书。该项目未经安全审计，请自行决定是否使用。
 - [#213](https://github.com/Monica-Pass/Monica/issues/213) 修复从 Bitwarden 同步的登录条目带有页面加载自动填充或 HTTP 身份验证设置时，整批明文或密码加密 JSON 导出失败的问题。导出文件按 Bitwarden 标准格式省略这两个开关，原库保留设置。
@@ -85,6 +86,7 @@
 
 ## English
 
+- [#214](https://github.com/Monica-Pass/Monica/issues/214) Fixed incorrect Steam Guard codes in Bitwarden after syncing from Monica. Standalone authenticators and logins now use Bitwarden’s `steam://` format. To update an affected entry, edit and save it in Monica, then sync again.
 - Fixed a save error that asked you to unlock the vault again when updating an existing Bitwarden password through authenticated autofill after an app process restart.
 - Added support for [LibreCaBLE](https://github.com/GN998/LibreCaBLE). On phones without Google Mobile Services (GMS), you can use it to scan a QR code on your computer and sign in with a passkey stored in Monica. LibreCaBLE is an independent third-party open-source project. It is neither affiliated with nor endorsed by MonicaPass. The project has not undergone a security audit. You decide whether to use it.
 - [#213](https://github.com/Monica-Pass/Monica/issues/213) Fixed plain and password-protected Bitwarden JSON exports failing when synced logins included autofill-on-page-load or HTTP authentication settings. The export omits these preferences to match the Bitwarden JSON format. The source vault retains them.
