@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +29,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
-import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
@@ -111,7 +111,9 @@ class SupportAuthorIntegrationTest {
             node("free_amount_switch").performClick()
             waitForImage()
             node("qr_image_button").performClick()
-            Espresso.pressBack()
+            node("qr_zoom_image").assertIsDisplayed()
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.onNode(isDialog()).assertDoesNotExist()
             node("free_amount_switch").assertIsOn()
             val channels = linkedMapOf(
                 "kofi" to "https://ko-fi.com/joyinjoester",

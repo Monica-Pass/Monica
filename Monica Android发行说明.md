@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 从 Monica Plus 进入「支持作者」时，二维码、自由打赏和线上支持平台与直接进入时一致。仅从 Plus 进入时，页面底部显示激活按钮。
 - 重新设计附件预览窗口。短文本按内容调整高度，长文本自动换行，PDF 可用底部页码控件翻页。打开和保存按钮移至下方，为文件名留出空间。
 - 移动或复制时，数据库列表和新建条目时一样平滑展开、收起，箭头同步旋转，搜索框和确认按钮保持原位。
 - Bitwarden 和 Steam 登录批准弹窗跟随全局防截屏设置。Bitwarden 在前台按自动同步和网络设置补查已解锁账号的登录请求；Steam 分账号检查登录请求，修复非默认账号详情可能看不到请求的问题。关闭弹窗后仍可在「账号与同步」查看待处理请求。
@@ -72,6 +73,7 @@
 
 ## English
 
+- Monica Plus now uses the same Support the Author page for QR codes, custom donations and online platforms. The activation button appears below the platforms only when you open the page from Plus.
 - Redesigned attachment previews. Short notes fit their contents, long text wraps, and PDFs have a page navigator. Open and Save now sit below the preview, leaving more room for the filename.
 - When moving or copying items, the database list now expands and collapses just as it does when creating an item. The arrow rotates with the list while the search field and confirmation button stay in place.
 - Bitwarden and Steam login reviews now follow the global screenshot setting. In the foreground, Bitwarden checks unlocked accounts for missed requests according to sync and network preferences. Steam checks accounts separately so requests for non-default accounts appear in their details. Pending requests remain available in Accounts & Sync after dismissal.

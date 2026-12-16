@@ -77,6 +77,7 @@ internal fun SupportContent(
     onSaveQr: (Bitmap) -> Unit,
     motionEnabled: Boolean,
     onBack: () -> Unit,
+    footer: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var freeAmountEnabled by rememberSaveable { mutableStateOf(false) }
@@ -161,6 +162,8 @@ internal fun SupportContent(
             SupportPlatformsSection(
                 onSelectPlatform = onOpenPlatform,
             )
+
+            footer()
         }
     }
 

@@ -33,12 +33,12 @@ class DonationQrPreviewTest {
         }.orEmpty()
     }
 
-    private fun verifyPreviewAndSave(imageDescription: Int, expectedDrawable: Int, capture: String? = null) {
+    private fun verifyPreviewAndSave(expectedDrawable: Int, capture: String? = null) {
         val before = savedImages()
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithContentDescription(label(imageDescription)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription(label(R.string.qr_code_description)).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription(label(imageDescription)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(label(R.string.qr_code_description)).performScrollTo().performClick()
         compose.onNode(isDialog()).assertExists()
         compose.onNodeWithContentDescription(label(R.string.view_image)).performTouchInput {
             pinch(start0 = center - Offset(30f, 0f), end0 = center - Offset(150f, 0f),
@@ -70,7 +70,7 @@ class DonationQrPreviewTest {
 
     @Test fun plusPaymentQrCanBeZoomedAndSaved() {
         compose.setContent { MaterialTheme { PaymentScreen(onNavigateBack = {}, onActivatePlus = {}) } }
-        verifyPreviewAndSave(R.string.payment_qr_code_title, R.drawable.support_author_qr)
+        verifyPreviewAndSave(R.drawable.support_author_qr)
         // Optional visual review of the real payment screen, with inert activation callbacks.
         if (InstrumentationRegistry.getArguments().getString("capturePlusUnlock") == "true") {
             compose.onNodeWithText(label(R.string.payment_paid_button)).performScrollTo().performClick()
@@ -87,8 +87,8 @@ class DonationQrPreviewTest {
 
     @Test fun plusFreeDonationSavesTheCurrentlySelectedQr() {
         compose.setContent { MaterialTheme { PaymentScreen(onNavigateBack = {}, onActivatePlus = {}) } }
-        compose.onNode(isToggleable()).performClick()
-        verifyPreviewAndSave(R.string.payment_qr_code_title, R.drawable.support_author_qr_free)
+        compose.onNodeWithTag("support_free_amount_switch").performScrollTo().performClick().assertIsOn()
+        verifyPreviewAndSave(R.drawable.support_author_qr_free)
     }
 
     @Test fun supportPageUsesTheSamePreviewAndSaveFlow() {
@@ -100,13 +100,14 @@ class DonationQrPreviewTest {
                 )
             }
         }
+        compose.onNodeWithText(label(R.string.payment_paid_button)).assertDoesNotExist()
         val switch = compose.onNodeWithTag("support_free_amount_switch")
         switch.assertIsOff()
-        verifyPreviewAndSave(R.string.qr_code_description, R.drawable.support_author_qr, "suggested")
+        verifyPreviewAndSave(R.drawable.support_author_qr, "suggested")
         switch.performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("support_free_amount_switch") and isOn()).fetchSemanticsNodes().isNotEmpty() }
         switch.assertIsOn()
-        verifyPreviewAndSave(R.string.qr_code_description, R.drawable.support_author_qr_free, "free")
+        verifyPreviewAndSave(R.drawable.support_author_qr_free, "free")
         switch.assertIsOn()
     }
 }

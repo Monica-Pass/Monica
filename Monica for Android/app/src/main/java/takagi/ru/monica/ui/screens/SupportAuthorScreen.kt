@@ -18,7 +18,8 @@ import takagi.ru.monica.utils.ScreenshotProtection
 @Composable
 fun SupportAuthorScreen(
     onNavigateBack: () -> Unit,
-    onRequestPermission: (String, (Boolean) -> Unit) -> Unit,
+    onRequestPermission: ((String, (Boolean) -> Unit) -> Unit)? = null,
+    footer: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val strings = rememberScreenStrings()
@@ -28,6 +29,7 @@ fun SupportAuthorScreen(
         SupportContent(
             onBack = onNavigateBack,
             onSaveQr = saveQr,
+            footer = footer,
             motionEnabled = LocalExpansionAnimationsEnabled.current && ValueAnimator.areAnimatorsEnabled(),
             onOpenPlatform = { platform ->
                 try {
