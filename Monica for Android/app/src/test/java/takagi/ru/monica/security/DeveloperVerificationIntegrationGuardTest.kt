@@ -88,7 +88,7 @@ class DeveloperVerificationIntegrationGuardTest {
             "app/src/main/java/takagi/ru/monica/ui/common/dialog/VerificationDialog.kt"
         ).readText()
         assertTrue(dialog.contains("LocalSaveableStateRegistry provides null") &&
-            dialog.contains("SecureFlagPolicy.SecureOn") && dialog.contains("readOnly = busy"))
+            dialog.contains("securePolicy = rememberDialogScreenshotPolicy(),") && dialog.contains("readOnly = busy"))
         assertFalse(source.contains("rememberSaveable"))
     }
 

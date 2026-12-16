@@ -119,10 +119,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.graphics.shapes.Morph
 import takagi.ru.monica.R
-import takagi.ru.monica.ui.components.rememberOverlaySecurePolicy
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -190,7 +189,7 @@ internal fun VerificationDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            securePolicy = if (action.destructive) SecureFlagPolicy.SecureOn else rememberOverlaySecurePolicy(),
+            securePolicy = rememberDialogScreenshotPolicy(),
             dismissOnBackPress = true,
             dismissOnClickOutside = true,
             usePlatformDefaultWidth = false,

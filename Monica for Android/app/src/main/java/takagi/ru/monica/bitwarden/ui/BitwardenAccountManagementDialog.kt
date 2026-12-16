@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,6 +55,7 @@ import takagi.ru.monica.bitwarden.service.BitwardenAccountMutationKdfLimits
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.components.LocalFilledEntryForm
 import takagi.ru.monica.ui.components.OutlinedTextField
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 
 /** The repository owns dispatch, preservation and recovery; this dialog owns transient input only. */
 @Composable
@@ -257,7 +257,7 @@ internal fun BitwardenAccountManagementDialogContent(
     val dialogConfiguration = LocalConfiguration.current
     val dialogResources = LocalResources.current
     Dialog(onDismissRequest = ::dismiss, properties = DialogProperties(usePlatformDefaultWidth = false,
-        decorFitsSystemWindows = false, securePolicy = SecureFlagPolicy.SecureOn)) {
+        decorFitsSystemWindows = false, securePolicy = rememberDialogScreenshotPolicy())) {
         CompositionLocalProvider(LocalDensity provides dialogDensity,
             LocalConfiguration provides dialogConfiguration, LocalResources provides dialogResources) {
         val view = LocalView.current

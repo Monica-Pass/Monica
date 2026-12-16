@@ -6,7 +6,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -44,6 +43,7 @@ import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.LocaleHelper
+import takagi.ru.monica.utils.ScreenshotProtectionUtil
 import takagi.ru.monica.utils.SettingsManager
 import takagi.ru.monica.utils.StartupLanguageCache
 import takagi.ru.monica.utils.BiometricAuthenticationPolicy
@@ -68,7 +68,7 @@ class CredentialExportActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        ScreenshotProtectionUtil.acquireForcedProtection(window)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)
         val incoming = runCatching { IntentHandler.retrieveProviderImportCredentialsRequest(intent) }.getOrNull()
@@ -247,6 +247,11 @@ class CredentialExportActivity : FragmentActivity() {
         IntentHandler.setImportCredentialsException(result, error)
         setResult(RESULT_OK, result)
         finish()
+    }
+
+    override fun onDestroy() {
+        ScreenshotProtectionUtil.releaseForcedProtection(window)
+        super.onDestroy()
     }
 
     override fun onPause() {

@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -66,6 +65,7 @@ import takagi.ru.monica.ui.components.LocalFilledEntryForm
 import takagi.ru.monica.ui.components.OutlinedTextField as MonicaTextField
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.utils.ClipboardUtils
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -313,7 +313,7 @@ internal fun BitwardenSendReceiverDialog(
     val dialogConfiguration = LocalConfiguration.current
     val dialogResources = LocalResources.current
     Dialog(onDismissRequest = ::dismiss, properties = DialogProperties(usePlatformDefaultWidth = false,
-        decorFitsSystemWindows = false, securePolicy = SecureFlagPolicy.SecureOn)) {
+        decorFitsSystemWindows = false, securePolicy = rememberDialogScreenshotPolicy())) {
         CompositionLocalProvider(LocalDensity provides dialogDensity,
             LocalConfiguration provides dialogConfiguration, LocalResources provides dialogResources) {
         val view = LocalView.current
