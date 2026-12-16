@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复安全分析把本地库和 Bitwarden 等不同库中的同一登录凭据算作多个账号的问题。检查重复密码和重复网址时，能识别的跨库副本只计一次，其他账号复用密码仍会提示。
 - 同一条 API Key 凭据可以添加多把密钥，共用网站、接口地址和备注。每把密钥默认隐藏，可单独查看、复制、编辑或移除。
 - Bitwarden 同步冲突现在可在同步队列或同步问题中逐项比较。确认后可保留本机版本或使用服务器版本，也可稍后处理。同步结果分别统计冲突、失败和已完成的更新。
 - 选择 KeePass 数据库作为导出来源或参与比较的第二个库时，如果该库在 Monica 主应用中已解锁，即使它已移出内存缓存，也无需重复解锁。锁定后需重新解锁才能访问。
@@ -81,6 +82,7 @@
 
 ## English
 
+- Security analysis now counts matching copies of a login across vaults once when checking for duplicate passwords and URLs. It still flags password reuse by other accounts.
 - Store multiple keys in one API Key entry with a shared website, endpoint and notes. Each key is hidden by default and can be revealed, copied, edited or removed individually.
 - Review Bitwarden conflicts in the sync queue or sync issues. Compare each item and choose to keep the local version, use the server version, or decide later. Sync results now count conflicts, failures and completed updates separately.
 - You can now select a KeePass database already unlocked in the main Monica app as the export source or the second database for comparison without unlocking it again. This works even after the database leaves the memory cache. Locking it ends that access.

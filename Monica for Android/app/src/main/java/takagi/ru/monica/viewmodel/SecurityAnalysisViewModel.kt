@@ -34,6 +34,7 @@ import takagi.ru.monica.data.SecurityAnalysisScopeType
 import takagi.ru.monica.data.bitwarden.BitwardenVaultDao
 import takagi.ru.monica.data.model.PasskeyBindingCodec
 import takagi.ru.monica.repository.PasswordRepository
+import takagi.ru.monica.security.crossVaultPasswordCopyIds
 import takagi.ru.monica.security.SecurityScoreCalculator
 import takagi.ru.monica.security.SecurityScoreInput
 import takagi.ru.monica.security.SecurityManager
@@ -52,7 +53,8 @@ class SecurityAnalysisViewModel(
     private val bitwardenVaultDao: BitwardenVaultDao,
     private val passkeyDao: PasskeyDao,
     private val passkeySupportCatalog: PasskeySupportCatalog,
-    private val labelContext: Context? = null
+    private val labelContext: Context? = null,
+    private val checkBreaches: suspend (List<String>) -> Map<String, Int> = { PwnedPasswordsChecker.checkPasswordsBatch(it) },
 ) : ViewModel() {
 
     private val tag = "SecurityAnalysisVM"
@@ -271,9 +273,13 @@ class SecurityAnalysisViewModel(
 
     private fun decryptPassword(value: String): String {
         if (value.isBlank()) return ""
-        return runCatching { securityManager.decryptData(value) }
-            .getOrElse { value }
-            .trim()
+        return try {
+            securityManager.decryptData(value)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     private fun applyIncrementalChanges(passwords: List<PasswordEntry>): ChangeSummary {
@@ -434,44 +440,29 @@ class SecurityAnalysisViewModel(
             { id -> id in scopedPasswordIdSet }
         }
 
-        val duplicatePasswords = passwordHashIndex
-            .asSequence()
+        // Exclude copies only from the two duplicate checks. Breach, binding and strength
+        // checks still need each individual entry, including its own vault-specific metadata.
+        val copyIds = mutableSetOf<Long>()
+        val duplicatePasswords = passwordHashIndex.asSequence()
+            .filter { it.value.size > 1 }
             .mapNotNull { (hash, ids) ->
-                val entries = ids
-                    .asSequence()
-                    .filter(inScope)
-                    .mapNotNull { id -> cachedEntriesById[id]?.entry }
-                    .toList()
-                if (entries.size > 1) {
-                    DuplicatePasswordGroup(
-                        passwordHash = hash,
-                        count = entries.size,
-                        entries = entries
-                    )
-                } else {
-                    null
-                }
+                val entries = ids.filter(inScope).mapNotNull { cachedEntriesById[it]?.entry }
+                if (entries.size < 2) return@mapNotNull null
+                copyIds += crossVaultPasswordCopyIds(entries)
+                val accounts = entries.filterNot { it.id in copyIds }
+                if (accounts.size > 1) DuplicatePasswordGroup(hash, accounts.size, accounts) else null
             }
             .sortedByDescending { it.count }
             .toList()
 
-        val duplicateUrls = normalizedUrlIndex
-            .asSequence()
+        val duplicateUrls = normalizedUrlIndex.asSequence()
+            .filter { it.value.size > 1 }
             .mapNotNull { (url, ids) ->
-                val entries = ids
-                    .asSequence()
-                    .filter(inScope)
-                    .mapNotNull { id -> cachedEntriesById[id]?.entry }
+                val entries = ids.asSequence()
+                    .filter { inScope(it) && it !in copyIds }
+                    .mapNotNull { cachedEntriesById[it]?.entry }
                     .toList()
-                if (entries.size > 1) {
-                    DuplicateUrlGroup(
-                        url = url,
-                        count = entries.size,
-                        entries = entries
-                    )
-                } else {
-                    null
-                }
+                if (entries.size > 1) DuplicateUrlGroup(url, entries.size, entries) else null
             }
             .sortedByDescending { it.count }
             .toList()
@@ -646,9 +637,7 @@ class SecurityAnalysisViewModel(
                     }.toMap()
 
                     if (plainPasswordByHash.isNotEmpty()) {
-                        val batchResult = PwnedPasswordsChecker.checkPasswordsBatch(
-                            passwords = plainPasswordByHash.values.toList()
-                        )
+                        val batchResult = checkBreaches(plainPasswordByHash.values.toList())
                         var resolvedCount = 0
                         var breachedCount = 0
                         analysisMutex.withLock {

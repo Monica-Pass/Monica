@@ -46,7 +46,7 @@ class SecurityCenterDeviceTest {
         }
 
         compose.onNodeWithText("86").assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.security_accounts_need_attention, 1), substring = true)
+        compose.onNodeWithText(context.getString(R.string.security_accounts_need_attention, 1), substring = true).performScrollTo()
             .assertIsDisplayed()
         val sites = compose.onNodeWithTag("issue_SITES")
         sites.assert(hasText(context.getString(R.string.center_sites)) and hasText("1"))
