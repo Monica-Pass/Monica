@@ -1,0 +1,14 @@
+<resources>
+    <string name="identity_service" translatable="false">Bitwarden</string>
+    <string name="identity_account" translatable="false">\u2066user@example.com\u2069</string>
+    <string name="identity_title">Verify identity</string>
+    <string name="identity_login">Approve new login</string>
+    <string name="identity_approve">Approve</string>
+    <string name="identity_biometric_approve">Approve with biometrics</string>
+    <string name="identity_unlock_vault">Unlock vault</string>
+    <string name="identity_unlock">Unlock</string>
+    <string name="identity_export">Export data</string>
+    <string name="identity_rebind">Relink biometrics</string>
+    <string name="identity_verify">Verify</string>
+    <string name="identity_monica_password">Monica master password</string>
+</resources>

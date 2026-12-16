@@ -1,0 +1,12 @@
+<resources>
+    <string name="identity_title">التحقق من الهوية</string>
+    <string name="identity_login">الموافقة على تسجيل دخول جديد</string>
+    <string name="identity_approve">موافقة</string>
+    <string name="identity_biometric_approve">الموافقة بالمقاييس الحيوية</string>
+    <string name="identity_unlock_vault">فتح الخزنة</string>
+    <string name="identity_unlock">فتح</string>
+    <string name="identity_export">تصدير البيانات</string>
+    <string name="identity_rebind">إعادة ربط المقاييس الحيوية</string>
+    <string name="identity_verify">تحقق</string>
+    <string name="identity_monica_password">كلمة مرور Monica الرئيسية</string>
+</resources>

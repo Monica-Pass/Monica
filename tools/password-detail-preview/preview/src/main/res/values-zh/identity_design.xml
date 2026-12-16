@@ -1,0 +1,12 @@
+<resources>
+    <string name="identity_title">验证身份</string>
+    <string name="identity_login">批准新设备登录</string>
+    <string name="identity_approve">批准登录</string>
+    <string name="identity_biometric_approve">使用生物识别批准登录</string>
+    <string name="identity_unlock_vault">解锁密码库</string>
+    <string name="identity_unlock">解锁</string>
+    <string name="identity_export">导出数据</string>
+    <string name="identity_rebind">重新绑定生物识别</string>
+    <string name="identity_verify">验证</string>
+    <string name="identity_monica_password">Monica 主密码</string>
+</resources>

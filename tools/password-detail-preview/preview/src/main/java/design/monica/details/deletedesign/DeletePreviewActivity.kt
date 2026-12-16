@@ -132,7 +132,11 @@ internal fun SampleDeleteDialog(sample: Sample, motion: Boolean, onClosed: () ->
                 pending = false
             } else closing = true
         }
-        DeleteConfirmationDialog(
+        VerificationDialog(
+            action = VerificationAction(
+                Icons.Rounded.WarningAmber, Icons.Rounded.DeleteOutline,
+                stringResource(R.string.delete_design_confirm), destructive = true,
+            ),
             title = stringResource(sample.title), target = stringResource(sample.target),
             message = if (sample == Sample.Batch) stringResource(R.string.delete_design_batch_details) else null,
             requirePassword = verify, password = "•".repeat(length),
