@@ -167,6 +167,7 @@ import takagi.ru.monica.data.model.OtpType
 import takagi.ru.monica.data.model.PasskeyBindingCodec
 import takagi.ru.monica.data.VaultV2LayoutMode
 import takagi.ru.monica.notes.domain.NoteContentCodec
+import takagi.ru.monica.passkey.managementKey
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.PasswordListCategoryChipMenu
@@ -312,6 +313,40 @@ internal fun buildVaultV2PasswordItems(entries: List<PasswordEntry>): List<Vault
 				entry.notes
 			).filter { it.isNotBlank() },
 			passwordEntry = entry,
+		)
+	}
+}
+
+internal fun buildVaultV2PasskeyItems(entries: List<PasskeyEntry>): List<VaultV2Item> {
+	return entries.map { passkey ->
+		val displayTitle = passkey.rpName.ifBlank { passkey.rpId }.ifBlank { "(Untitled)" }
+		val subtitle = listOf(
+			passkey.userDisplayName.ifBlank { passkey.userName },
+			passkey.userName.takeIf {
+				it.isNotBlank() && it != passkey.userDisplayName
+			},
+			passkey.rpId.takeIf { it.isNotBlank() && it != displayTitle }
+		)
+			.filterNotNull()
+			.filter { it.isNotBlank() }
+			.joinToString(" · ")
+			.ifBlank { "-" }
+		VaultV2Item(
+			key = passkey.managementKey(),
+			type = VaultV2ItemType.PASSKEY,
+			title = displayTitle,
+			subtitle = subtitle,
+			isFavorite = false,
+			sortKey = normalizedVaultV2SortKey(displayTitle),
+			searchableValues = listOf(
+				displayTitle,
+				passkey.rpId,
+				passkey.userName,
+				passkey.userDisplayName,
+				passkey.notes,
+			).filter { it.isNotBlank() },
+			passkeyEntry = passkey,
+			boundPasswordId = passkey.boundPasswordId,
 		)
 	}
 }
@@ -2605,37 +2640,7 @@ fun VaultV2Pane(
 			}
 
 			val passkeyDeferred = async(Dispatchers.Default) {
-				visiblePasskeyItems.map { passkey ->
-			val displayTitle = passkey.rpName.ifBlank { passkey.rpId }.ifBlank { "(Untitled)" }
-			val subtitle = listOf(
-				passkey.userDisplayName.ifBlank { passkey.userName },
-				passkey.userName.takeIf {
-					it.isNotBlank() && it != passkey.userDisplayName
-				},
-				passkey.rpId.takeIf { it.isNotBlank() && it != displayTitle }
-			)
-				.filterNotNull()
-				.filter { it.isNotBlank() }
-				.joinToString(" · ")
-				.ifBlank { "-" }
-			VaultV2Item(
-				key = "passkey:${passkey.credentialId}",
-				type = VaultV2ItemType.PASSKEY,
-				title = displayTitle,
-				subtitle = subtitle,
-				isFavorite = false,
-				sortKey = normalizedVaultV2SortKey(displayTitle),
-				searchableValues = listOf(
-					displayTitle,
-					passkey.rpId,
-					passkey.userName,
-					passkey.userDisplayName,
-					passkey.notes,
-				).filter { it.isNotBlank() },
-				passkeyEntry = passkey,
-				boundPasswordId = passkey.boundPasswordId,
-			)
-				}
+				buildVaultV2PasskeyItems(visiblePasskeyItems)
 			}
 
 			val bankCardDeferred = async(Dispatchers.Default) {
@@ -5588,18 +5593,8 @@ private fun buildVaultV2ExactDisplayKey(item: VaultV2Item): String {
 			).joinToString("|")
 		}
 
-		VaultV2ItemType.PASSKEY -> {
-			val passkey = item.passkeyEntry
-			listOf(
-				item.type.name,
-				normalizeVaultV2ComparableText(item.title),
-				normalizeVaultV2ComparableText(item.subtitle),
-				normalizeVaultV2ComparableText(passkey?.rpId.orEmpty()),
-				normalizeVaultV2ComparableText(passkey?.userName.orEmpty()),
-				normalizeVaultV2ComparableText(passkey?.userDisplayName.orEmpty()),
-				normalizeVaultV2ComparableText(passkey?.notes.orEmpty()),
-			).joinToString("|")
-		}
+		// One account can have multiple passkeys with identical display text and notes.
+		VaultV2ItemType.PASSKEY -> item.key
 	}
 }
 

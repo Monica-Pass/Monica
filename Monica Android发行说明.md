@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复同一账号的多把通行密钥放在保险库的同一文件夹时可能只显示一条的问题。即使备注相同或都为空，也能分别查看和选择每把通行密钥。
 - 统一身份验证弹窗的密码输入、生物识别入口和错误提示。身份验证、删除确认、Bitwarden 账号管理和 Send 接收弹窗现在跟随全局防截屏设置。批准 Bitwarden 新设备登录时，账号单独显示，输入框明确标注「Monica 主密码」。
 - 加快回收站多选永久删除、清空和过期清理。列表一次刷新，删除失败的条目保留在回收站，可重试。
 - 从 Monica Plus 进入「支持作者」时，二维码、自由打赏和线上支持平台与直接进入时一致。仅从 Plus 进入时，页面底部显示激活按钮。
@@ -77,6 +78,7 @@
 
 ## English
 
+- Fixed a vault issue where only one passkey appeared when several belonged to the same account in the same folder. You can now open and select each passkey separately, even when their notes are identical or blank.
 - Identity checks now share a consistent password field, biometric option and error feedback. Verification, deletion, Bitwarden account management and Send access dialogs now follow the global screenshot setting. Bitwarden login approvals show the account separately and label the field “Monica master password”.
 - Sped up permanent deletion, emptying Trash and automatic cleanup. The list refreshes once per batch, and failed items stay in Trash for retry.
 - Monica Plus now uses the same Support the Author page for QR codes, custom donations and online platforms. The activation button appears below the platforms only when you open the page from Plus.

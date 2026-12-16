@@ -73,6 +73,7 @@ class VaultOverviewPaneTest {
     private lateinit var state: VaultV2PaneState
     private var appSettings by mutableStateOf(AppSettings())
     private var openedPassword: Long? = null
+    private var openedPasskey: Long? = null
     private var darkTheme by mutableStateOf(false)
     private var keyboardVisible = false
     private var testKeePassDatabases by mutableStateOf<List<LocalKeePassDatabase>>(emptyList())
@@ -158,7 +159,7 @@ class VaultOverviewPaneTest {
                     keepassDatabases = testKeePassDatabases, mdbxDatabases = emptyList(), bitwardenVaults = testBitwardenVaults,
                     localKeePassViewModel = keepass, mdbxViewModel = mdbx, settingsViewModel = settingsModel, state = state,
                     onOpenPassword = { openedPassword = it }, onOpenTotp = {}, onOpenBankCard = {}, onOpenDocument = {},
-                    onOpenBillingAddress = {}, onOpenNote = {}, onOpenPasskey = {}, onOpenMdbxCommitHistory = {},
+                    onOpenBillingAddress = {}, onOpenNote = {}, onOpenPasskey = { openedPasskey = it }, onOpenMdbxCommitHistory = {},
                     onOpenTrashPage = {}, onOpenArchivePage = {}, onOpenCommonAccountTemplates = {},
                     appSettings = appSettings, securityManager = security, biometricEnabled = false,
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("vault_pane_fixture"))
@@ -171,6 +172,30 @@ class VaultOverviewPaneTest {
         }
         compose.waitUntil(15_000) { state.overviewSnapshot?.let { expectedOverviewCount == null || it.items.size == expectedOverviewCount } == true }
         compose.onNodeWithTag("vault_overview_screen").assertIsDisplayed()
+    }
+
+    @Test fun sameAccountPasskeysOpenTheirOwnRecordsInLocalFolder() {
+        val first = PasskeyEntry(
+            id = 101, credentialId = "fixture-a", rpId = "telegram.org", rpName = "Telegram",
+            userId = "user", userName = "demo", userDisplayName = "Demo",
+            publicKey = "", privateKeyAlias = "", categoryId = 144,
+        )
+        runBlocking {
+            database.categoryDao().insert(Category(id = 144, name = "Passkey fixture"))
+            database.passkeyDao().insertAll(listOf(first, first.copy(id = 102, credentialId = "fixture-b")))
+        }
+        showPane(expectedOverviewCount = 26)
+        compose.waitUntil(10_000) { state.overviewSnapshot?.folders?.any { it.key == "local/144" } == true }
+        compose.runOnIdle {
+            assertEquals(listOf(101L, 102L), state.overviewSnapshot!!.items.mapNotNull { it.passkeyEntry?.id }.sorted())
+        }
+        openOverviewNode("overview_folder_local/144")
+        for (id in listOf(101L, 102L)) {
+            val tag = "vault_item_passkey:$id"
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            compose.runOnIdle { assertEquals(id, openedPasskey) }
+        }
     }
 
     @Test fun concurrentNonAsciiBatchesKeepTheSameSortKeys() = runBlocking {
