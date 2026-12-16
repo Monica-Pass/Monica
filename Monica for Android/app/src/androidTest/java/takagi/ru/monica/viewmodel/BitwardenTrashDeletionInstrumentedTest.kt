@@ -2,15 +2,21 @@ package takagi.ru.monica.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Date
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -37,6 +43,131 @@ import takagi.ru.monica.security.SessionManager
 class BitwardenTrashDeletionInstrumentedTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val database get() = PasswordDatabase.getDatabase(context)
+
+    @Test
+    fun localSelectionPublishesOnlyTheCommittedBatch() = runBlocking {
+        scenario {
+            val items = database.withTransaction {
+                List(256) { password("local-$it", remote = false) }
+            }
+            val ids = items.map { it.id }.toSet()
+            val ready = CompletableDeferred<Unit>()
+            val counts = mutableListOf<Int>()
+            withTimeout(20_000) {
+                val observer = async {
+                    categories.map { groups ->
+                        groups.firstOrNull { it.type == ItemType.PASSWORD }?.items.orEmpty().count { it.id in ids }
+                    }.distinctUntilChanged().first { count ->
+                        if (count == items.size) ready.complete(Unit)
+                        if (ready.isCompleted) counts += count
+                        ready.isCompleted && count == 0
+                    }
+                }
+                ready.await()
+                val start = android.os.SystemClock.elapsedRealtime()
+                delete(items).getOrThrow()
+                observer.await()
+                val elapsed = android.os.SystemClock.elapsedRealtime() - start
+                android.util.Log.i("TrashBatchTest", "rows=${items.size} elapsedMs=$elapsed updates=${counts.size - 1}")
+            }
+            assertEquals(listOf(items.size, 0), counts)
+        }
+    }
+
+    @Test
+    fun restoredItemsAndUnselectedRowsSurviveAcrossChunks() = runBlocking {
+        scenario {
+            val rows = database.withTransaction { List(1002) { password("batch-$it", remote = false) } }
+            val restored = rows[500]
+            val staleRemote = note("restored")
+            database.passwordEntryDao().restore(restored.id)
+            database.secureItemDao().restore(staleRemote.id)
+            val result = delete(rows.dropLast(1) + rows.first() + staleRemote)
+            assertTrue(result.isFailure)
+            val survivors = rows.chunked(500).flatMap { chunk ->
+                database.passwordEntryDao().getPasswordsByIds(chunk.map { it.id })
+            }
+            assertEquals(setOf(restored.id, rows.last().id), survivors.map { it.id }.toSet())
+            assertFalse(survivors.single { it.id == restored.id }.isDeleted)
+            assertFalse(checkNotNull(database.secureItemDao().getItemById(staleRemote.id)).isDeleted)
+            assertEquals(0, server.requestCount)
+        }
+    }
+
+    @Test
+    fun concurrentRequestsStopAtTheBatchLimitAndLockPreventsLocalCommit() = runBlocking {
+        scenario {
+            val rows = List(9) { password("remote-$it") }
+            val started = CountDownLatch(4)
+            val release = CountDownLatch(1)
+            beforeResponse = {
+                started.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+            }
+            val result = async(Dispatchers.IO) { delete(rows) }
+            try {
+                assertTrue(started.await(5, TimeUnit.SECONDS))
+                assertEquals(4, server.requestCount)
+                SessionManager.markLocked()
+            } finally {
+                release.countDown()
+            }
+            assertTrue(result.await().isFailure)
+            assertEquals(4, server.requestCount)
+            assertEquals(9, database.passwordEntryDao().getPasswordsByIds(rows.map { it.id }).size)
+        }
+    }
+
+    @Test
+    fun restoringAQueuedItemPreventsItsRemoteDeletion() = runBlocking {
+        scenario {
+            val rows = List(5) { password("queued-$it") }
+            val started = CountDownLatch(4)
+            val release = CountDownLatch(1)
+            beforeResponse = {
+                started.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+            }
+            val result = async(Dispatchers.IO) { delete(rows) }
+            try {
+                assertTrue(started.await(5, TimeUnit.SECONDS))
+                database.passwordEntryDao().restore(rows.last().id)
+            } finally {
+                release.countDown()
+            }
+            assertTrue(result.await().isFailure)
+            assertEquals(4, server.requestCount)
+            assertEquals(setOf(cipherId("queued-4")), remoteIds.toSet())
+            assertFalse(checkNotNull(database.passwordEntryDao().getPasswordEntryById(rows.last().id)).isDeleted)
+        }
+    }
+
+    @Test
+    fun permanentDeletionSavesOneKeePassFileOnce() = runBlocking {
+        scenario {
+            takagi.ru.monica.keepass.KeePassDeleteInvestigationTest().scenario { _, service, fileId, _, uri ->
+                val targets = service.readPasswordEntries(fileId).getOrThrow().take(12).map { entry ->
+                    val local = password(entry.title, remote = false)
+                    val row = (local.originalData as PasswordEntry).copy(
+                        keepassDatabaseId = fileId, keepassEntryUuid = entry.entryUuid
+                    )
+                    database.passwordEntryDao().update(row)
+                    local.copy(originalData = row)
+                }
+                service.movePasswordEntriesToRecycleBin(fileId, targets.map { it.originalData as PasswordEntry }).getOrThrow()
+                fun commits() = context.contentResolver.query(uri, arrayOf("commits"), null, null, null)!!.use {
+                    it.moveToFirst()
+                    it.getInt(0)
+                }
+                val before = commits()
+                delete(targets).getOrThrow()
+                assertEquals(1, commits() - before)
+                assertTrue(database.passwordEntryDao().getPasswordsByIds(targets.map { it.id }).isEmpty())
+                takagi.ru.monica.utils.KeePassKdbxService.invalidateProcessCache(fileId)
+                assertEquals(288, service.readPasswordEntries(fileId).getOrThrow().size)
+            }
+        }
+    }
 
     @Test
     fun clearingTheSelectedScopeDeletesPasswordsAndNotesFromServerAndRoom() = runBlocking {
@@ -142,8 +273,10 @@ class BitwardenTrashDeletionInstrumentedTest {
         private var previousAutoDeleteDays: Int? = null
         private var vaultId = 0L
         private var model: TrashViewModel? = null
+        val categories get() = checkNotNull(model).trashCategories
         val remoteIds = ConcurrentHashMap.newKeySet<String>()
         val deleteResponses = ConcurrentHashMap<String, Int>()
+        @Volatile var beforeResponse: () -> Unit = {}
 
         suspend fun initialize(unlocked: Boolean, expired: Boolean) {
             previousAutoDeleteDays = settings.settingsFlow.first().trashAutoDeleteDays
@@ -171,6 +304,7 @@ class BitwardenTrashDeletionInstrumentedTest {
                     if (request.method != "DELETE" || request.path != "/api/ciphers/$id" || '/' in id) {
                         return MockResponse().setResponseCode(405)
                     }
+                    beforeResponse()
                     val response = deleteResponses[id] ?: if (remoteIds.remove(id)) 204 else 404
                     return MockResponse().setResponseCode(response)
                 }
@@ -228,8 +362,10 @@ class BitwardenTrashDeletionInstrumentedTest {
 
         suspend fun close() {
             model?.viewModelScope?.cancel()
-            passwordIds.forEach { database.passwordEntryDao().deletePasswordEntryById(it) }
-            noteIds.forEach { database.secureItemDao().deleteItemById(it) }
+            database.withTransaction {
+                passwordIds.forEach { database.passwordEntryDao().deletePasswordEntryById(it) }
+                noteIds.forEach { database.secureItemDao().deleteItemById(it) }
+            }
             if (vaultId != 0L) {
                 repository.forceLock(vaultId)
                 database.bitwardenPendingOperationDao().deleteByVault(vaultId)

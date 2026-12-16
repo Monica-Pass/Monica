@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 加快回收站多选永久删除、清空和过期清理。列表一次刷新，删除失败的条目保留在回收站，可重试。
 - 从 Monica Plus 进入「支持作者」时，二维码、自由打赏和线上支持平台与直接进入时一致。仅从 Plus 进入时，页面底部显示激活按钮。
 - 重新设计附件预览窗口。短文本按内容调整高度，长文本自动换行，PDF 可用底部页码控件翻页。打开和保存按钮移至下方，为文件名留出空间。
 - 移动或复制时，数据库列表和新建条目时一样平滑展开、收起，箭头同步旋转，搜索框和确认按钮保持原位。
@@ -73,6 +74,7 @@
 
 ## English
 
+- Sped up permanent deletion, emptying Trash and automatic cleanup. The list refreshes once per batch, and failed items stay in Trash for retry.
 - Monica Plus now uses the same Support the Author page for QR codes, custom donations and online platforms. The activation button appears below the platforms only when you open the page from Plus.
 - Redesigned attachment previews. Short notes fit their contents, long text wraps, and PDFs have a page navigator. Open and Save now sit below the preview, leaving more room for the filename.
 - When moving or copying items, the database list now expands and collapses just as it does when creating an item. The arrow rotates with the list while the search field and confirmation button stay in place.

@@ -175,7 +175,11 @@ class Schema85CompatibilityTest {
         val name="schema85-delete-${UUID.randomUUID()}"
         try {
             fixture(name)
-            current(name).use { db ->
+            Room.databaseBuilder(context, PasswordDatabase::class.java, name).addMigrations(
+                PasswordDatabase.MIGRATION_86_87,
+                PasswordDatabase.MIGRATION_87_88,
+                PasswordDatabase.MIGRATION_88_89
+            ).build().use { db ->
                 val sql=db.openHelper.writableDatabase
                 val password=db.passwordEntryDao().insertPasswordEntry(PasswordEntry(id=101,title="password",username="",password="opaque",website=""))
                 val note=db.secureItemDao().insertItem(SecureItem(id=101,itemType=ItemType.NOTE,title="note",itemData="opaque"))
@@ -190,13 +194,14 @@ class Schema85CompatibilityTest {
                 fun snapshots()=sql.query("SELECT item_type FROM timeline_version_snapshots WHERE item_id=101 ORDER BY item_type").use { cursor -> buildList { while(cursor.moveToNext()) add(cursor.getString(0)) } }
                 db.secureItemDao().softDelete(note,1)
                 assertEquals("encrypted-SECURE",material("SECURE"))
-                db.secureItemDao().permanentlyDeleteAll()
+                db.secureItemDao().deleteItemsByIds(listOf(note))
                 assertNull(db.secureItemDao().getItemById(note))
                 assertNotNull(db.passwordEntryDao().getPasswordEntryById(password))
                 assertNull(material("SECURE"))
                 assertEquals(listOf("PASSKEY","PASSWORD"),snapshots())
                 assertEquals("encrypted-PASSWORD",material("PASSWORD"))
-                db.passwordEntryDao().deletePasswordEntryById(password)
+                db.passwordEntryDao().softDelete(password, 1)
+                db.passwordEntryDao().deletePasswordEntries(db.passwordEntryDao().getPasswordsByIds(listOf(password)))
                 assertNull(material("PASSWORD"))
                 assertEquals(listOf("PASSKEY"),snapshots())
                 assertEquals(3,sql.query("SELECT COUNT(*) FROM timeline_events").use { it.moveToFirst();it.getInt(0) })

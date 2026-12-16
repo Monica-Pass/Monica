@@ -10,6 +10,9 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.BitwardenRestoreQueueOutcome
 import takagi.ru.monica.bitwarden.BitwardenTrashRestoreStateHelper
@@ -112,6 +115,8 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = TrashSettings()
     )
     
+    private val deletion = TrashDeletionBatch(database, bitwardenRepository, keepassBridge, strings)
+
     init {
         viewModelScope.launch {
             // 直接读取 DataStore，避免使用 stateIn 的默认值抢先执行永久删除。
@@ -125,20 +130,17 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     
-    // 已删除的密码条目
-    private val deletedPasswords: Flow<List<PasswordEntry>> = 
-        database.passwordEntryDao().getDeletedEntries()
-    
-    // 已删除的安全项目
-    private val deletedSecureItems: Flow<List<SecureItem>> = 
-        database.secureItemDao().getDeletedItems()
-    
-    // 合并所有已删除项目并按类型分组
-    val trashCategories: StateFlow<List<TrashCategory>> = combine(
-        deletedPasswords,
-        deletedSecureItems,
-        trashSettings
-    ) { passwords, secureItems, settings ->
+    // Read both tables at the same revision even when a selection spans several types.
+    private suspend fun readTrash() = database.withTransaction {
+        database.passwordEntryDao().getDeletedEntriesSync() to database.secureItemDao().getDeletedItemsSync()
+    }
+
+    private val deletedItems = database.invalidationTracker
+        .createFlow("password_entries", "secure_items", "local_mdbx_databases")
+        .conflate().map { readTrash() }
+
+    val trashCategories: StateFlow<List<TrashCategory>> = combine(deletedItems, trashSettings) { rows, settings ->
+        val (passwords, secureItems) = rows
         val now = Date()
         val categories = mutableListOf<TrashCategory>()
         
@@ -206,7 +208,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
             }
         
         categories
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
@@ -285,34 +287,36 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * 永久删除条目
      */
-    fun permanentlyDeleteItem(item: TrashItem, onResult: (Result<Unit>) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val result = permanentlyDeleteWithSources(item.originalData)
-                onResult(result)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.e("TrashViewModel", "Failed to permanently delete item", e)
-                onResult(Result.failure(e))
-            }
+    fun permanentlyDeleteItem(item: TrashItem, onResult: (Result<Unit>) -> Unit) =
+        permanentlyDeleteItems(listOf(item), onResult)
+
+    fun permanentlyDeleteItems(items: List<TrashItem>, onResult: (Result<Unit>) -> Unit) {
+        launchDeletion(onResult) {
+            items.mapNotNull { it.originalData as? PasswordEntry } to
+                items.mapNotNull { it.originalData as? SecureItem }
         }
     }
 
-    fun permanentlyDeleteItems(items: List<TrashItem>, onResult: (Result<Unit>) -> Unit) {
+    private fun launchDeletion(
+        onResult: (Result<Unit>) -> Unit,
+        selection: suspend () -> Pair<List<PasswordEntry>, List<SecureItem>>
+    ) {
+        val generation = SessionManager.lockGeneration.value
         viewModelScope.launch {
-            try {
-                val (deletedCount, failure) = permanentlyDeleteTrashItems(items)
-                onResult(if (failure == null) Result.success(Unit) else Result.failure(failure))
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    val (passwords, secureItems) = selection()
+                    deletion.delete(passwords, secureItems, generation)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("TrashViewModel", "Failed to permanently delete items", e)
-                onResult(Result.failure(e))
+                Result.failure(e)
             }
+            onResult(result)
         }
     }
-    
+
     /**
      * 恢复某个类别的所有条目
      */
@@ -417,83 +421,30 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * 清空回收站
      */
-    fun emptyTrash(onResult: (Result<Unit>) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val deletedPasswords = database.passwordEntryDao().getDeletedEntriesSync()
-                val deletedSecureItems = database.secureItemDao().getDeletedItemsSync()
-                val items = deletedPasswords.map { entry ->
-                    TrashItem(
-                        id = entry.id,
-                        title = entry.title,
-                        itemType = ItemType.PASSWORD,
-                        deletedAt = entry.deletedAt ?: Date(),
-                        daysRemaining = -1,
-                        originalData = entry
-                    )
-                } + deletedSecureItems.map { item ->
-                    TrashItem(
-                        id = item.id,
-                        title = item.title,
-                        itemType = item.itemType,
-                        deletedAt = item.deletedAt ?: Date(),
-                        daysRemaining = -1,
-                        originalData = item
-                    )
-                }
-                val (deletedCount, failure) = permanentlyDeleteTrashItems(items)
+    fun emptyTrash(onResult: (Result<Unit>) -> Unit) = launchDeletion(onResult, ::readTrash)
 
-                onResult(if (failure == null) Result.success(Unit) else Result.failure(failure))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.e("TrashViewModel", "Failed to empty trash", e)
-                onResult(Result.failure(e))
-            }
-        }
-    }
-    
-    /**
-     * 清理过期的回收站条目（根据设置的自动清空天数）
-     */
     fun cleanupExpiredItems() {
-        viewModelScope.launch {
-            cleanupExpiredItemsNow(trashSettings.value)
-        }
+        viewModelScope.launch { cleanupExpiredItemsNow(trashSettings.value) }
     }
 
     private suspend fun cleanupExpiredItemsNow(settings: TrashSettings) {
-            if (!settings.shouldAutoCleanup()) return
-
-            val cutoffDate = Date(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(settings.autoDeleteDays.toLong()))
-            
-            try {
-                var deletedCount = 0
-
-                val expiredPasswords = database.passwordEntryDao()
-                    .getDeletedEntriesSync()
-                    .filter { it.deletedAt != null && it.deletedAt < cutoffDate }
-
-                expiredPasswords.forEach { entry ->
-                    if (permanentlyDeleteWithSources(entry).isSuccess) {
-                        deletedCount += 1
-                    }
-                }
-
-                val expiredSecureItems = database.secureItemDao()
-                    .getDeletedItemsSync()
-                    .filter { it.deletedAt != null && it.deletedAt < cutoffDate }
-
-                expiredSecureItems.forEach { item ->
-                    if (permanentlyDeleteWithSources(item).isSuccess) {
-                        deletedCount += 1
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.e("TrashViewModel", "Failed to cleanup expired items", e)
+        if (!settings.shouldAutoCleanup()) return
+        val cutoff = Date(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(settings.autoDeleteDays.toLong()))
+        val generation = SessionManager.lockGeneration.value
+        try {
+            withContext(Dispatchers.IO) {
+                val (passwords, secureItems) = readTrash()
+                deletion.delete(
+                    passwords.filter { it.deletedAt != null && it.deletedAt < cutoff },
+                    secureItems.filter { it.deletedAt != null && it.deletedAt < cutoff },
+                    generation
+                ).getOrThrow()
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("TrashViewModel", "Failed to cleanup expired items", e)
+        }
     }
 
     private fun buildRestoredPasswordEntry(
@@ -737,108 +688,6 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
             secureItemTargets = restoredSecureTargets,
             failedIds = failedIds
         )
-    }
-
-    private suspend fun deleteKeepassEntryIfNeeded(data: Any): Result<Unit> {
-        return when (data) {
-            is PasswordEntry -> {
-                val keepassId = data.keepassDatabaseId ?: return Result.success(Unit)
-                val result = keepassBridge.deleteLegacyPasswordEntries(
-                    databaseId = keepassId,
-                    entries = listOf(data.copy(keepassDatabaseId = keepassId))
-                )
-                if (result.isFailure) {
-                    android.util.Log.e(
-                        "TrashViewModel",
-                        "KeePass permanent delete failed for password id=${data.id}, db=$keepassId",
-                        result.exceptionOrNull()
-                    )
-                    return Result.failure(checkNotNull(result.exceptionOrNull()))
-                }
-                val deletedCount = result.getOrNull() ?: 0
-                if (deletedCount <= 0) {
-                    android.util.Log.w("TrashViewModel", "KeePass password already absent during permanent delete: id=${data.id}, db=$keepassId")
-                }
-                Result.success(Unit)
-            }
-            is SecureItem -> {
-                val keepassId = data.keepassDatabaseId ?: return Result.success(Unit)
-                val result = keepassBridge.deleteLegacySecureItems(
-                    databaseId = keepassId,
-                    items = listOf(data.copy(keepassDatabaseId = keepassId))
-                )
-                if (result.isFailure) {
-                    android.util.Log.e(
-                        "TrashViewModel",
-                        "KeePass permanent delete failed for secure item id=${data.id}, db=$keepassId",
-                        result.exceptionOrNull()
-                    )
-                    return Result.failure(checkNotNull(result.exceptionOrNull()))
-                }
-                val deletedCount = result.getOrNull() ?: 0
-                if (deletedCount <= 0) {
-                    android.util.Log.w("TrashViewModel", "KeePass secure item already absent during permanent delete: id=${data.id}, db=$keepassId")
-                }
-                Result.success(Unit)
-            }
-            else -> Result.success(Unit)
-        }
-    }
-
-    private suspend fun permanentlyDeleteTrashItems(items: List<TrashItem>): Pair<Int, Throwable?> {
-        var firstFailure: Throwable? = null
-        var deletedCount = 0
-        items.forEach { item ->
-            val result = permanentlyDeleteWithSources(item.originalData)
-            if (result.isSuccess) {
-                deletedCount += 1
-            } else if (firstFailure == null) {
-                firstFailure = result.exceptionOrNull()
-            }
-        }
-        return deletedCount to firstFailure
-    }
-
-    private suspend fun permanentlyDeleteWithSources(data: Any): Result<Unit> {
-        return try {
-            deleteRemoteCipherIfNeeded(data).getOrThrow()
-            deleteKeepassEntryIfNeeded(data).getOrThrow()
-            // Keep a failed source deletion visible and retryable in the local recycle bin.
-            when (data) {
-                is PasswordEntry -> database.passwordEntryDao().delete(data)
-                is SecureItem -> database.secureItemDao().delete(data)
-            }
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            android.util.Log.e("TrashViewModel", "Failed to permanently delete item from its sources", e)
-            Result.failure(e)
-        }
-    }
-
-    private suspend fun deleteRemoteCipherIfNeeded(data: Any): Result<Unit> {
-        return when (data) {
-            is PasswordEntry -> {
-                val vaultId = data.bitwardenVaultId
-                val cipherId = data.bitwardenCipherId
-                if (vaultId != null && !cipherId.isNullOrBlank()) {
-                    bitwardenRepository.permanentDeleteCipher(vaultId, cipherId)
-                } else {
-                    Result.success(Unit)
-                }
-            }
-            is SecureItem -> {
-                val vaultId = data.bitwardenVaultId
-                val cipherId = data.bitwardenCipherId
-                if (vaultId != null && !cipherId.isNullOrBlank()) {
-                    bitwardenRepository.permanentDeleteCipher(vaultId, cipherId)
-                } else {
-                    Result.success(Unit)
-                }
-            }
-            else -> Result.success(Unit)
-        }
     }
 
     private suspend fun queueRemoteRestoreIfNeeded(data: Any): Result<BitwardenRestoreQueueOutcome> {

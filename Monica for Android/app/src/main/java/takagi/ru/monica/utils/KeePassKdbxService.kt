@@ -4611,7 +4611,7 @@ class KeePassKdbxService(
                     }
                 )
                 check(deleteResult.changedCount == entries.size) {
-                    "KeePass delete selection changed; reload the database before retrying"
+                    strings.get(R.string.keepass_delete_failed_reload)
                 }
                 MutationPlan(
                     updatedDatabase = deleteResult.database,
@@ -4650,7 +4650,7 @@ class KeePassKdbxService(
                     }
                 )
                 check(moveResult.changedCount == entries.size) {
-                    "KeePass delete selection changed; reload the database before retrying"
+                    strings.get(R.string.keepass_delete_failed_reload)
                 }
                 MutationPlan(
                     updatedDatabase = moveResult.database,
@@ -5135,6 +5135,9 @@ class KeePassKdbxService(
                         matchesSecureItemEntry(entry, target, resolutionContext)
                     }
                 )
+                check(deleteResult.changedCount == items.size) {
+                    strings.get(R.string.keepass_delete_failed_reload)
+                }
                 MutationPlan(
                     updatedDatabase = deleteResult.database,
                     result = deleteResult.changedCount,
