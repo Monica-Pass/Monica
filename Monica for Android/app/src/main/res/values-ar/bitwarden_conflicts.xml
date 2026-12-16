@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">تعارضات المزامنة · %1$d</string>
+    <string name="bw_conflict_local">هذا الجهاز</string>
+    <string name="bw_conflict_server">الخادم</string>
+    <string name="bw_conflict_keep_local">الاحتفاظ بالنسخة المحلية</string>
+    <string name="bw_conflict_keep_server">استخدام نسخة الخادم</string>
+    <string name="bw_conflict_upload_confirm">هل تريد استبدال هذا العنصر على الخادم بالنسخة المحلية؟</string>
+    <string name="bw_conflict_download_confirm">هل تريد استبدال التغييرات غير المتزامنة على هذا الجهاز بنسخة الخادم؟</string>
+    <string name="bw_conflict_trash_confirm">هذا العنصر في سلة مهملات الخادم. هل تريد نقله إلى سلة المهملات على هذا الجهاز أيضًا؟</string>
+    <string name="bw_conflict_refresh">تعذّر تطبيق اختيارك. تحقّق من الاتصال وقارن أحدث النسخ مجددًا.</string>
+    <string name="bw_conflict_no_changes">الحقول القابلة للمقارنة متطابقة، لكن قد تختلف الإصدارات أو البيانات الأخرى.</string>
+    <string name="bw_conflict_unavailable">تعذّرت قراءة النسختين بأمان. أعد المزامنة.</string>
+    <string name="bw_conflict_read_only">حُذفت نسخة الخادم أو أنها للقراءة فقط، لذا يتعذّر رفع النسخة المحلية.</string>
+    <string name="bw_conflict_later">الحل لاحقًا</string>
+</resources>

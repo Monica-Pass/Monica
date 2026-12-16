@@ -32,6 +32,8 @@ fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -
     val unlocked by SessionManager.isUnlocked.collectAsState()
     val lockGeneration by SessionManager.lockGeneration.collectAsState()
     var issueVaultId by remember(lockGeneration, unlocked) { mutableStateOf<Long?>(null) }
+    val conflicts by viewModel.conflicts.collectAsState()
+    var compareId by remember(lockGeneration, unlocked) { mutableStateOf<Long?>(null) }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(stringResource(R.string.legacy_ui_sync_queue)) },
@@ -50,7 +52,8 @@ fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -
                 val current = snapshot != null && viewModel.isSyncQueueCurrent(snapshot)
                 val status = statuses[vault.id]
                 val report = reports[vault.id].takeIf { current }
-                val rows = snapshot?.items.orEmpty().takeIf { current }.orEmpty()
+                val rows = snapshot?.items.orEmpty().takeIf { current }.orEmpty().filterNot { it.status == "CONFLICT" }
+                val reviews = conflicts.filter { it.vaultId == vault.id }
                 val hasIssues = report != null && (report.items.isNotEmpty() || report.accountFailure != null)
                 val summary = summarizeBitwardenQueue(listOfNotNull(snapshot).filter { current },
                     if (report == null) emptyMap() else mapOf(vault.id to report))
@@ -85,7 +88,17 @@ fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -
                                 modifier = Modifier.testTag("bitwarden_queue_issues_${vault.id}"))
                         }
                     }
-                    item(key = "pending:${vault.id}") {
+                    if (reviews.isNotEmpty()) {
+                        item(key = "conflicts:${vault.id}") { BitwardenSectionTitle(stringResource(R.string.bw_conflicts_count, reviews.size)) }
+                        itemsIndexed(reviews, key = { _, conflict -> "review:${conflict.id}" }) { index, conflict ->
+                            BitwardenSettingRow(conflict.entryTitle.ifBlank { stringResource(R.string.bitwarden_sync_issues_no_title) },
+                                Icons.Outlined.SyncProblem, first = index == 0, last = index == reviews.lastIndex,
+                                supporting = stringResource(R.string.mdbx_ui_compare_versions) + " · " + conflict.bitwardenCipherId,
+                                onClick = { if (viewModel.isSyncQueueCurrent(snapshot!!)) compareId = conflict.id },
+                                modifier = Modifier.testTag("bw_review_${conflict.id}"))
+                        }
+                    }
+                    if (reviews.isEmpty() || rows.isNotEmpty()) item(key = "pending:${vault.id}") {
                         BitwardenSectionTitle(stringResource(R.string.legacy_ui_pending))
                         when {
                             snapshot!!.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -102,11 +115,13 @@ fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -
             }
         }
     }
+    ConflictReview(viewModel, compareId) { compareId = null }
     val selected = issueVaultId?.let { id -> snapshots[id]?.takeIf(viewModel::isSyncQueueCurrent) }
     val selectedVault = selected?.let { s -> vaults.firstOrNull { it.id == s.vaultId } }
     val selectedReport = selected?.let { reports[it.vaultId] }
     if (selected != null && selectedVault != null && selectedReport != null && unlocked) {
         BitwardenSyncIssuesSheet(selectedVault.displayLabel(vaultRemarks), selectedReport,
+            conflicts = selected.conflicts, onCompare = { issueVaultId = null; compareId = it },
             onDismiss = { issueVaultId = null }, onRetry = {
                 if (viewModel.isSyncQueueCurrent(selected)) viewModel.requestManualSync(selected.vaultId)
             })

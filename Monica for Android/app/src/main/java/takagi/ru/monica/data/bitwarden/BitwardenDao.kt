@@ -362,11 +362,30 @@ interface BitwardenSendDao {
     suspend fun getDirtySendIds(vaultId: Long): List<String>
 }
 
-/**
- * Bitwarden 冲突备份 DAO
- */
+data class BitwardenConflictSummary(
+    val id: Long,
+    val vaultId: Long,
+    val bitwardenCipherId: String,
+    val entryTitle: String,
+)
+
 @Dao
 interface BitwardenConflictBackupDao {
+    // Lists need only the latest decision for each item. Keep earlier encrypted versions for recovery.
+    @Query("""
+        SELECT id, vault_id AS vaultId, bitwarden_cipher_id AS bitwardenCipherId, entry_title AS entryTitle
+        FROM bitwarden_conflict_backups WHERE id IN (
+            SELECT MAX(id) FROM bitwarden_conflict_backups
+            WHERE vault_id = :vaultId AND is_resolved = 0 AND bitwarden_cipher_id != ''
+            AND local_data_json != '' AND server_data_json != ''
+            GROUP BY bitwarden_cipher_id
+        ) ORDER BY id DESC
+    """)
+    fun observeConflictSummaries(vaultId: Long): Flow<List<BitwardenConflictSummary>>
+
+    @Query("""SELECT * FROM bitwarden_conflict_backups WHERE vault_id = :vaultId
+        AND bitwarden_cipher_id = :cipherId AND is_resolved = 0 ORDER BY id DESC LIMIT 1""")
+    suspend fun latestUnresolved(vaultId: Long, cipherId: String): BitwardenConflictBackup?
     
     @Query("SELECT * FROM bitwarden_conflict_backups WHERE is_resolved = 0 ORDER BY created_at DESC")
     fun getUnresolvedConflictsFlow(): Flow<List<BitwardenConflictBackup>>

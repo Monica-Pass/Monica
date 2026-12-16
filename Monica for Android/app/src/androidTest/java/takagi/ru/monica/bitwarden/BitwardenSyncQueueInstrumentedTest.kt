@@ -24,6 +24,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
+import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
+import takagi.ru.monica.bitwarden.api.CipherApiResponse
+import takagi.ru.monica.bitwarden.api.CipherLoginApiData
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.service.*
 import takagi.ru.monica.bitwarden.sync.SyncTriggerReason
@@ -93,6 +96,89 @@ class BitwardenSyncQueueInstrumentedTest {
         compose.onNode(retry).performClick()
         compose.waitUntil(10000) { f.model.syncStatusByVault.value[f.first]?.lastTriggerReason == SyncTriggerReason.MANUAL }
         assertNotEquals(SyncTriggerReason.MANUAL, f.model.syncStatusByVault.value[f.second]?.lastTriggerReason)
+    }
+
+    @Test fun savedConflictOpensWithoutInMemoryReportAndLockDismissesConfirmation() = withFixture { f ->
+        val conflict = runBlocking { f.saveConflict() }
+        assertNull(f.repository.syncIssueReports.value[f.first])
+        compose.setContent { MonicaTheme { Surface { BitwardenSyncQueueScreen(f.model) {} } } }
+        compose.waitUntil(10000) { f.model.conflicts.value.any { it.id == conflict.id } }
+        val review = hasTestTag("bw_review_${conflict.id}")
+        compose.onNodeWithTag("bitwarden_real_sync_queue").performScrollToNode(review)
+        compose.onNode(review).performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Synthetic remote title").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Synthetic remote secret").assertDoesNotExist()
+        compose.onNodeWithTag("bw_compare").performScrollToNode(hasTestTag("bw_keep_server"))
+        compose.onNodeWithTag("bw_keep_server").performClick()
+        compose.onNodeWithTag("bw_confirm").assertIsDisplayed()
+        runBlocking { f.repository.forceLock(f.first) }
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("bw_confirm").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("bw_compare").assertDoesNotExist()
+        compose.onNode(review).assertDoesNotExist()
+        assertEquals(conflict, runBlocking { f.database.bitwardenConflictBackupDao().latestUnresolved(f.first, "example") })
+    }
+
+    @Test fun issueReportOpensComparisonAndDisconnectedUploadRetainsConflict() = withFixture { f ->
+        val saved = runBlocking { f.saveConflict() }
+        f.reports.begin(f.first).apply {
+            recordConflict("example", SyncIssuePhase.UPDATE, saved.entryTitle)
+            finish()
+        }
+        compose.setContent { MonicaTheme { Surface { BitwardenSyncQueueScreen(f.model) {} } } }
+        compose.waitUntil(10000) { f.model.conflicts.value.any { it.id == saved.id } }
+        val issues = hasTestTag("bitwarden_queue_issues_${f.first}")
+        compose.onNodeWithTag("bitwarden_real_sync_queue").performScrollToNode(issues)
+        compose.onNode(issues).performClick()
+        val compare = hasTestTag("bw_issue_compare_${saved.id}")
+        compose.onNodeWithTag("bitwarden_sync_issues").performScrollToNode(compare)
+        compose.onNode(compare).performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Synthetic remote title").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bw_compare").performScrollToNode(hasTestTag("bw_keep_local"))
+        compose.onNodeWithTag("bw_keep_local").performClick()
+        compose.onNodeWithTag("bw_confirm").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("bw_compare").fetchSemanticsNodes().isEmpty() }
+        assertEquals(saved, runBlocking { f.database.bitwardenConflictBackupDao().latestUnresolved(f.first, "example") })
+    }
+
+    /** Run twice with the same unique fixture ID in two instrumentation processes. */
+    @Test fun encryptedConflictSurvivesProcessRestart() = withFixture { f ->
+        val args = InstrumentationRegistry.getArguments()
+        val run = args.getString("conflictRestart")
+        org.junit.Assume.assumeNotNull(run)
+        check(args.getString("isolatedPackage") == f.context.packageName)
+        val identity = "restart-${UUID.fromString(run)}"
+        val dao = f.database.bitwardenVaultDao()
+        if (args.getString("stage") == "prepare") {
+            runBlocking {
+                check(dao.getVaultByAccountKey(identity) == null)
+                val template = requireNotNull(dao.getVaultById(f.first))
+                val account = dao.insert(template.copy(id = 0, accountKey = identity, userId = identity,
+                    email = "$identity@example.invalid", displayName = android.os.Process.myPid().toString()))
+                val entry = f.pending.copy(id = 0, bitwardenVaultId = account)
+                f.saveConflict(entry.copy(id = f.database.passwordEntryDao().insert(entry)))
+            }
+        } else {
+            val account = runBlocking { requireNotNull(dao.getVaultByAccountKey(identity)) }
+            try {
+                assertNotEquals(android.os.Process.myPid().toString(), account.displayName)
+                assertNull(f.repository.syncIssueReports.value[account.id])
+                f.openSyntheticAccount(account.id)
+                compose.setContent { MonicaTheme { Surface { BitwardenSyncQueueScreen(f.model) {} } } }
+                compose.waitUntil(10000) { f.model.conflicts.value.any { it.vaultId == account.id } }
+                val id = f.model.conflicts.value.single { it.vaultId == account.id }.id
+                val row = hasTestTag("bw_review_$id")
+                compose.onNodeWithTag("bitwarden_real_sync_queue").performScrollToNode(row)
+                compose.onNode(row).performClick()
+                compose.waitUntil(10000) { compose.onAllNodesWithText("Synthetic remote title").fetchSemanticsNodes().isNotEmpty() }
+            } finally {
+                runBlocking {
+                    f.repository.forceLock(account.id)
+                    f.database.bitwardenConflictBackupDao().deleteByVault(account.id)
+                    f.database.passwordEntryDao().deleteAllByBitwardenVaultId(account.id)
+                    dao.deleteById(account.id)
+                }
+            }
+        }
     }
 
     @Test fun actualQueueLockRemovesPrivateRowsAndIssueSheetAndRejectsLateReports() = withFixture { f ->
@@ -229,10 +315,14 @@ class BitwardenSyncQueueInstrumentedTest {
             val id = database.bitwardenVaultDao().insert(BitwardenVault(email = "$uuid@example.invalid",
                 displayName = "Synthetic $label queue account", accountKey = uuid, userId = uuid, isLocked = false,
                 serverUrl = "http://127.0.0.1:1", apiUrl = "http://127.0.0.1:1", identityUrl = "http://127.0.0.1:1"))
+            openSyntheticAccount(id)
+            id
+        }
+
+        fun openSyntheticAccount(id: Long) {
             val key = SymmetricCryptoKey(ByteArray(32) { 62 }, ByteArray(32) { 63 }).also(keys::add)
             cache<SymmetricCryptoKey>("symmetricKeyCache")[id] = key
             cache<String>("accessTokenCache")[id] = "synthetic-queue-token"
-            id
         }
 
         private fun addEntry(vaultId: Long, title: String): PasswordEntry = runBlocking {
@@ -245,12 +335,24 @@ class BitwardenSyncQueueInstrumentedTest {
         private fun <T> cache(name: String) = repository.javaClass.getDeclaredField(name).apply { isAccessible = true }
             .get(repository) as ConcurrentHashMap<Long, T>
 
+        suspend fun saveConflict(source: PasswordEntry = pending): BitwardenConflictBackup {
+            val entry = source.copy(bitwardenCipherId = "example", bitwardenRevisionDate = "2026-01-01T00:00:00Z")
+            database.passwordEntryDao().update(entry)
+            val key = keys.first()
+            val cipher = CipherApiResponse(id = "example", name = BitwardenCrypto.encryptString("Synthetic remote title", key),
+                login = CipherLoginApiData(password = BitwardenCrypto.encryptString("Synthetic remote secret", key)),
+                revisionDate = "2026-01-02T00:00:00Z")
+            BitwardenConflictStore(context).record(entry, cipher)
+            return requireNotNull(database.bitwardenConflictBackupDao().latestUnresolved(requireNotNull(entry.bitwardenVaultId), "example"))
+        }
+
         fun close() = runBlocking {
             listOf(first, second).forEach { id ->
                 repository.forceLock(id)
                 reports.clear(id)
                 context.getSharedPreferences("credential_import_attachments_v1", 0).edit().remove("vault:$id").commit()
                 database.bitwardenPendingOperationDao().deleteByVault(id)
+                database.bitwardenConflictBackupDao().deleteByVault(id)
                 database.bitwardenSendDao().deleteByVault(id)
             }
             database.passwordEntryDao().delete(pending)

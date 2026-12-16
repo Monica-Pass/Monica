@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import okhttp3.mockwebserver.*
@@ -684,6 +685,75 @@ class BitwardenCipherDocumentInstrumentedTest {
         }
     }
 
+    @Test fun savedConflictsAreCountedOnceAndOrdinaryFailureKeepsAppliedChanges(): Unit = runBlocking {
+        scenario {
+            val ids = (1..10).map { "revision-$it" }
+            ids.forEach { seed(it, 1) }
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val dirtyIds = ids.take(2).toSet()
+            for (id in dirtyIds) {
+                val entry = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id))
+                db.passwordEntryDao().update(entry.copy(title = "Local $id", bitwardenLocalModified = true))
+            }
+            for (id in ids) {
+                remote[id] = JsonObject(remote.getValue(id) + ("revisionDate" to JsonPrimitive(revision2)) +
+                    ("name" to JsonPrimitive(BitwardenCrypto.encryptString("Remote $id", key))))
+            }
+            val issues = BitwardenSyncIssues()
+            val session = issues.begin(vault.id)
+            val upload = service.uploadModifiedEntries(vault, token, key, session) as UploadResult.Success
+            assertEquals(0, upload.failed)
+            assertEquals(dirtyIds, upload.conflictCipherIds)
+            val previousSync = db.bitwardenVaultDao().getVaultById(vault.id)?.lastSyncAt
+            val failure = service.fullSync(vault, token, key, session, precedingWriteFailures = 1,
+                precedingConflictIds = upload.conflictCipherIds) as SyncResult.Error
+            session.finish()
+            val progress = requireNotNull(failure.partial)
+            assertEquals(8, progress.ciphersUpdated)
+            assertEquals(2, progress.conflictsDetected)
+            assertEquals(previousSync, db.bitwardenVaultDao().getVaultById(vault.id)?.lastSyncAt)
+            assertEquals(2, issues.reports.value.getValue(vault.id).items.count { it.savedConflict })
+            assertEquals(2, db.bitwardenConflictBackupDao().getUnresolvedConflictsByVault(vault.id).size)
+
+            val completed = repository.sync(vault.id) as takagi.ru.monica.bitwarden.repository.BitwardenRepository.SyncResult.Success
+            assertEquals(2, completed.conflictCount)
+            assertEquals(0, completed.uploadFailedCount)
+            assertEquals(0, completed.uploadedCount)
+            assertTrue(bodies.isEmpty())
+            for (id in dirtyIds) {
+                val local = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, id))
+                assertTrue(local.bitwardenLocalModified)
+                assertEquals("Local $id", local.title)
+            }
+        }
+    }
+
+    @Test fun rejectedUpdateCountsAsConflictOnlyAfterPullSavesBothSnapshots(): Unit = runBlocking {
+        scenario {
+            seed("rejected", 1)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val entry = requireNotNull(db.passwordEntryDao().getByBitwardenCipherIdInVault(vault.id, "rejected"))
+            db.passwordEntryDao().update(entry.copy(title = "Local rejected edit", bitwardenLocalModified = true))
+            updateStatus = 409
+            val issues = BitwardenSyncIssues()
+            val session = issues.begin(vault.id)
+            val first = service.uploadModifiedEntries(vault, token, key, session) as UploadResult.Success
+            assertEquals(1, first.failed)
+            assertEquals(setOf("rejected"), first.revisionRejectedIds)
+            assertTrue(first.conflictCipherIds.isEmpty())
+            assertTrue(db.bitwardenConflictBackupDao().getUnresolvedConflictsByVault(vault.id).isEmpty())
+            remote["rejected"] = JsonObject(remote.getValue("rejected") + ("revisionDate" to JsonPrimitive(revision2)))
+            val result = service.fullSync(vault, token, key, session, precedingWriteFailures = first.failed,
+                revisionRejectedIds = first.revisionRejectedIds) as SyncResult.Success
+            session.finish()
+            assertEquals(1, result.conflictsDetected)
+            assertEquals(1, result.confirmedWriteConflicts)
+            assertTrue(issues.reports.value.getValue(vault.id).items.single().savedConflict)
+            assertEquals(1, bodies.size)
+            assertTrue(requireNotNull(db.passwordEntryDao().getPasswordEntryById(entry.id)).bitwardenLocalModified)
+        }
+    }
+
     @Test fun freshRemoteRevisionDoesNotReplaceOriginalEditAuthorizationAndConflictKeepsUnknownData(): Unit = runBlocking {
         scenario {
             seed("login", 1)
@@ -693,12 +763,209 @@ class BitwardenCipherDocumentInstrumentedTest {
             remote["login"] = JsonObject(remote.getValue("login") + ("revisionDate" to JsonPrimitive(revision2)))
             val result = service.uploadModifiedEntries(vault, token, key) as UploadResult.Success
             assertEquals(0, result.uploaded)
-            assertEquals(1, result.failed)
+            assertEquals(0, result.failed)
+            assertEquals(setOf("login"), result.conflictCipherIds)
+            revokeOnCipherGet = true
+            val retry = service.uploadModifiedEntries(vault, token, key) as UploadResult.Success
+            assertEquals(result.conflictCipherIds, retry.conflictCipherIds)
+            assertTrue("Same unresolved local version should skip its individual GET", active)
             assertTrue(bodies.isEmpty())
             val conflict = db.bitwardenConflictBackupDao().getUnresolvedConflictsByVault(vault.id).single()
             val stored = security.decryptData(org.json.JSONObject(requireNotNull(conflict.serverDataJson)).getString("sealed"))
             assertTrue(stored.contains("FutureEnvelope"))
             assertEquals(revision1, db.passwordEntryDao().getPasswordEntryById(entry.id)?.bitwardenRevisionDate)
+        }
+    }
+
+    @Test fun conflictLocalChoiceUploadsOnlyReviewedIdAndClearsOnlyItsQueueAfterConfirmation(): Unit = runBlocking {
+        scenario {
+            seed("left", 1)
+            seed("right", 1)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val entries = db.passwordEntryDao()
+            val conflicts = db.bitwardenConflictBackupDao()
+            val queue = db.bitwardenPendingOperationDao()
+            val operations = mutableMapOf<String, Long>()
+            for (id in listOf("left", "right")) {
+                val original = requireNotNull(entries.getByBitwardenCipherIdInVault(vault.id, id))
+                assertTrue(BitwardenPasswordHistoryStore(context).captureSnapshot(original.id, "synthetic-secret"))
+                val edited = original.copy(title = "Same local name", notes = "Local $id", bitwardenLocalModified = true,
+                    email = "edited-$id@example.invalid",
+                    website = "https://$id.example.invalid",
+                    password = security.encryptData("Edited $id password"))
+                entries.update(edited)
+                remote[id] = JsonObject(remote.getValue(id) + ("revisionDate" to JsonPrimitive(revision2)))
+                BitwardenConflictStore(context).record(edited, BitwardenCipherDocument.decode(remote.getValue(id)))
+                operations[id] = queue.insert(takagi.ru.monica.data.bitwarden.BitwardenPendingOperation(
+                    vaultId = vault.id, entryId = edited.id, bitwardenCipherId = id, operationType = "UPDATE",
+                    targetType = "CIPHER", payloadJson = "{}", status = "FAILED"))
+            }
+            val left = requireNotNull(conflicts.latestUnresolved(vault.id, "left"))
+            val untouched = remote.getValue("right")
+            val summaries = conflicts.observeConflictSummaries(vault.id).first()
+            assertEquals(2, summaries.size)
+            assertEquals(setOf("Same local name"), summaries.map { it.entryTitle }.toSet())
+            val reader = BitwardenConflictReader(context, repository)
+            for (summary in summaries) {
+                val comparison = requireNotNull(reader.read(summary))
+                assertTrue(comparison.canKeepLocal)
+                assertFalse(comparison.serverDeleted)
+                val id = summary.bitwardenCipherId
+                assertTrue(comparison.fields.any { it.local == "Same local name" && it.server == "Synthetic $id" && !it.sensitive })
+                assertTrue(comparison.fields.any { it.local == "edited-$id@example.invalid" && it.server.isEmpty() && it.sensitive })
+                assertTrue(comparison.fields.any { it.local == "Edited $id password" && it.server == "synthetic-secret" && it.sensitive })
+                assertTrue(comparison.fields.any { it.local.contains("old-synthetic-secret") && it.sensitive })
+            }
+            updateStatus = 503
+            assertFalse(repository.resolveConflictWithLocal(left.id))
+            assertEquals(left, conflicts.latestUnresolved(vault.id, "left"))
+            assertEquals(revision1, entries.getByBitwardenCipherIdInVault(vault.id, "left")?.bitwardenRevisionDate)
+            assertEquals("FAILED", queue.getById(operations.getValue("left"))?.status)
+            updateStatus = 200
+            val confirmed = "2026-11-05T01:00:00Z"
+            acknowledgmentTransform = { JsonObject(it + ("revisionDate" to JsonPrimitive(confirmed))) }
+            assertTrue(repository.resolveConflictWithLocal(left.id))
+            assertFalse(repository.resolveConflictWithLocal(left.id))
+            assertEquals(2, bodies.size)
+            assertTrue(bodies.all { it["lastKnownRevisionDate"] == JsonPrimitive(revision2) })
+            assertEquals("Local left", BitwardenCrypto.decryptToString(remote.getValue("left").getValue("notes").jsonPrimitive.content, key))
+            assertEquals(untouched, remote.getValue("right"))
+            val accepted = requireNotNull(entries.getByBitwardenCipherIdInVault(vault.id, "left"))
+            assertFalse(accepted.bitwardenLocalModified)
+            assertEquals(confirmed, accepted.bitwardenRevisionDate)
+            assertEquals("COMPLETED", queue.getById(operations.getValue("left"))?.status)
+            assertEquals("FAILED", queue.getById(operations.getValue("right"))?.status)
+            assertEquals("right", conflicts.getUnresolvedConflictsByVault(vault.id).single().bitwardenCipherId)
+            assertEquals("KEEP_LOCAL", conflicts.getById(left.id)?.resolution)
+            val right = summaries.single { it.bitwardenCipherId == "right" }
+            assertTrue(repository.resolveConflictWithServer(right.id))
+            assertEquals("CANCELLED", queue.getById(operations.getValue("right"))?.status)
+            assertNull(reader.read(right))
+            repeat(2) {
+                val sync = repository.sync(vault.id) as takagi.ru.monica.bitwarden.repository.BitwardenRepository.SyncResult.Success
+                assertEquals(0, sync.conflictCount)
+                assertEquals(0, sync.uploadedCount)
+                assertEquals(0, sync.uploadFailedCount)
+                assertTrue(conflicts.getUnresolvedConflictsByVault(vault.id).isEmpty())
+                assertEquals(2, bodies.size)
+                val storedLeft = requireNotNull(entries.getByBitwardenCipherIdInVault(vault.id, "left"))
+                val storedRight = requireNotNull(entries.getByBitwardenCipherIdInVault(vault.id, "right"))
+                assertEquals("Edited left password", security.decryptData(storedLeft.password))
+                assertEquals("synthetic-secret", security.decryptData(storedRight.password))
+                assertEquals("https://left.example.invalid", storedLeft.website)
+                assertEquals("", storedRight.website)
+                assertEquals("", storedRight.email)
+                assertEquals("edited-left@example.invalid", storedLeft.email)
+                val history = db.passwordHistoryDao()
+                assertEquals(setOf("synthetic-secret", "old-synthetic-secret"),
+                    history.getHistoryByEntryIdSync(storedLeft.id).map { row -> security.decryptData(row.password) }.toSet())
+                assertEquals("old-synthetic-secret", security.decryptData(history.getHistoryByEntryIdSync(storedRight.id).single().password))
+            }
+        }
+    }
+
+    @Test fun conflictStaleDecisionsRefreshBothSnapshotsAndServerChoiceAcceptsTrash(): Unit = runBlocking {
+        scenario {
+            seed("login", 1)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val entries = db.passwordEntryDao()
+            val conflicts = db.bitwardenConflictBackupDao()
+            val original = requireNotNull(entries.getByBitwardenCipherIdInVault(vault.id, "login"))
+            val local = original.copy(title = "Unsynced", bitwardenLocalModified = true)
+            entries.update(local)
+            remote["login"] = JsonObject(remote.getValue("login") + ("revisionDate" to JsonPrimitive(revision2)))
+            BitwardenConflictStore(context).record(local, BitwardenCipherDocument.decode(remote.getValue("login")))
+            val first = requireNotNull(conflicts.latestUnresolved(vault.id, "login"))
+            val newer = local.copy(notes = "Newer edit with same revision")
+            entries.update(newer)
+            assertFalse(repository.resolveConflictWithServer(first.id))
+            val second = requireNotNull(conflicts.latestUnresolved(vault.id, "login"))
+            assertNotEquals(first.id, second.id)
+            assertTrue(BitwardenConflictStore(context).matchesLocal(second, newer))
+            remote["login"] = JsonObject(remote.getValue("login") + ("deletedDate" to JsonPrimitive(revision2)))
+            assertFalse(repository.resolveConflictWithLocal(second.id))
+            val third = requireNotNull(conflicts.latestUnresolved(vault.id, "login"))
+            assertNotEquals(second.id, third.id)
+            val comparison = requireNotNull(BitwardenConflictReader(context, repository).read(conflicts.observeConflictSummaries(vault.id).first().single()))
+            assertTrue(comparison.serverDeleted)
+            assertFalse(comparison.canKeepLocal)
+            assertFalse(repository.resolveConflictWithLocal(third.id))
+            assertEquals(newer, entries.getPasswordEntryById(local.id))
+            assertTrue(repository.resolveConflictWithServer(third.id))
+            val accepted = requireNotNull(entries.getPasswordEntryById(local.id))
+            assertTrue(accepted.isDeleted)
+            assertFalse(accepted.bitwardenLocalModified)
+            assertEquals("Synthetic login", accepted.title)
+            assertTrue(conflicts.getUnresolvedConflictsByVault(vault.id).isEmpty())
+            assertTrue(bodies.isEmpty())
+            assertEquals(remote.getValue("login"), BitwardenCipherSourceStore(context).read(vault, "login", revision2) { true }?.sourceDocument)
+        }
+    }
+
+    @Test fun conflictSecureItemRejectsIncompleteEchoAndAppliesCurrentServerDocument(): Unit = runBlocking {
+        scenario {
+            seed("note", 2)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val items = db.secureItemDao()
+            val conflicts = db.bitwardenConflictBackupDao()
+            val original = requireNotNull(items.getByBitwardenCipherIdInVault(vault.id, "note"))
+            val local = original.copy(title = "Pending note", bitwardenLocalModified = true, syncStatus = "PENDING")
+            items.update(local)
+            remote["note"] = JsonObject(remote.getValue("note") + ("revisionDate" to JsonPrimitive(revision2)))
+            BitwardenConflictStore(context).record(local, BitwardenCipherDocument.decode(remote.getValue("note")))
+            val first = requireNotNull(conflicts.latestUnresolved(vault.id, "note"))
+            val comparison = requireNotNull(BitwardenConflictReader(context, repository).read(conflicts.observeConflictSummaries(vault.id).first().single()))
+            assertTrue(comparison.fields.any { it.local == "Pending note" && it.server == "Synthetic note" })
+            val latest = "2026-11-05T10:00:00Z"
+            acknowledgmentTransform = { JsonObject(it + ("revisionDate" to JsonPrimitive(latest)) +
+                ("name" to JsonPrimitive(BitwardenCrypto.encryptString("Different note", key)))) }
+            assertFalse(repository.resolveConflictWithLocal(first.id))
+            assertEquals(local, items.getItemById(original.id))
+            val second = requireNotNull(conflicts.latestUnresolved(vault.id, "note"))
+            assertNotEquals(first.id, second.id)
+            assertTrue(repository.resolveConflictWithServer(second.id))
+            val accepted = requireNotNull(items.getItemById(original.id))
+            assertEquals("Different note", accepted.title)
+            assertEquals("SYNCED", accepted.syncStatus)
+            assertEquals(latest, accepted.bitwardenRevisionDate)
+            assertEquals(1, bodies.size)
+            assertTrue(conflicts.getUnresolvedConflictsByVault(vault.id).isEmpty())
+        }
+    }
+
+    @Test fun conflictLateAcknowledgmentCannotRetireNewLocalEditOrLockedSession(): Unit = runBlocking {
+        scenario {
+            seed("note", 2)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val items = db.secureItemDao()
+            val conflicts = db.bitwardenConflictBackupDao()
+            val original = requireNotNull(items.getByBitwardenCipherIdInVault(vault.id, "note"))
+            val local = original.copy(title = "Local note", bitwardenLocalModified = true, syncStatus = "PENDING")
+            items.update(local)
+            remote["note"] = JsonObject(remote.getValue("note") + ("revisionDate" to JsonPrimitive(revision2)))
+            BitwardenConflictStore(context).record(local, BitwardenCipherDocument.decode(remote.getValue("note")))
+            val first = requireNotNull(conflicts.latestUnresolved(vault.id, "note"))
+            val newer = local.copy(title = "Newer edit")
+            acknowledgmentTransform = {
+                runBlocking { items.update(newer) }
+                JsonObject(it + ("revisionDate" to JsonPrimitive("2026-11-06T10:00:00Z")))
+            }
+            assertFalse(repository.resolveConflictWithLocal(first.id))
+            assertEquals(newer, items.getItemById(original.id))
+            val second = requireNotNull(conflicts.latestUnresolved(vault.id, "note"))
+            assertNotEquals(first.id, second.id)
+            acknowledgmentTransform = {
+                SessionManager.markLocked()
+                JsonObject(it + ("revisionDate" to JsonPrimitive("2026-11-07T10:00:00Z")))
+            }
+            try {
+                assertFalse(repository.resolveConflictWithLocal(second.id))
+                assertEquals(2, bodies.size)
+                assertEquals(newer, items.getItemById(original.id))
+                assertEquals(second, conflicts.latestUnresolved(vault.id, "note"))
+            } finally {
+                SessionManager.markUnlocked()
+            }
         }
     }
 
@@ -1216,7 +1483,7 @@ class BitwardenCipherDocumentInstrumentedTest {
         var updateStatus = 200
         var acknowledgmentTransform: (JsonObject) -> JsonObject = { it }
         lateinit var vault: BitwardenVault
-        private val repository by lazy { takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context) }
+        val repository by lazy { takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(context) }
         @Suppress("UNCHECKED_CAST")
         private fun <T> cache(name: String): MutableMap<Long, T> =
             repository.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(repository) as MutableMap<Long, T>
@@ -1226,7 +1493,8 @@ class BitwardenCipherDocumentInstrumentedTest {
             val id = db.bitwardenVaultDao().insert(BitwardenVault(email = "$account@example.invalid",
                 canonicalEmail = "$account@example.invalid", userId = account,
                 accountKey = takagi.ru.monica.bitwarden.BitwardenVaultIdentity.buildAccountKey(endpoint, account, "$account@example.invalid"),
-                serverUrl = endpoint, identityUrl = endpoint, apiUrl = endpoint, isLocked = false))
+                serverUrl = endpoint, identityUrl = endpoint, apiUrl = endpoint, isLocked = false,
+                isConnected = true, accessTokenExpiresAt = System.currentTimeMillis() + 3_600_000L))
             vault = requireNotNull(db.bitwardenVaultDao().getVaultById(id))
             cache<SymmetricCryptoKey>("symmetricKeyCache")[id] = key
             cache<String>("accessTokenCache")[id] = token
@@ -1279,6 +1547,7 @@ class BitwardenCipherDocumentInstrumentedTest {
                 db.secureItemDao().deleteAllByBitwardenVaultId(vault.id)
                 db.passkeyDao().deleteAllByBitwardenVaultId(vault.id)
                 db.bitwardenConflictBackupDao().deleteByVault(vault.id)
+                db.bitwardenPendingOperationDao().deleteByVault(vault.id)
                 db.bitwardenSyncRawEntryRecordDao().deleteByVault(vault.id)
                 db.bitwardenSendDao().deleteByVault(vault.id)
                 db.bitwardenFolderDao().deleteByVault(vault.id)

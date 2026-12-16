@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">Конфликты синхронизации · %1$d</string>
+    <string name="bw_conflict_local">Это устройство</string>
+    <string name="bw_conflict_server">Сервер</string>
+    <string name="bw_conflict_keep_local">Оставить локальную версию</string>
+    <string name="bw_conflict_keep_server">Использовать версию с сервера</string>
+    <string name="bw_conflict_upload_confirm">Заменить этот элемент на сервере локальной версией?</string>
+    <string name="bw_conflict_download_confirm">Заменить несинхронизированные изменения на этом устройстве версией с сервера?</string>
+    <string name="bw_conflict_trash_confirm">Этот элемент уже в корзине на сервере. Переместить его в корзину и на этом устройстве?</string>
+    <string name="bw_conflict_refresh">Не удалось применить выбранное действие. Проверьте подключение и снова сравните последние версии.</string>
+    <string name="bw_conflict_no_changes">Доступные для сравнения поля совпадают. Версии или другие данные могут различаться.</string>
+    <string name="bw_conflict_unavailable">Не удалось безопасно прочитать обе версии. Повторите синхронизацию.</string>
+    <string name="bw_conflict_read_only">Версия на сервере удалена или доступна только для чтения. Загрузить локальную версию на сервер невозможно.</string>
+    <string name="bw_conflict_later">Решить позже</string>
+</resources>

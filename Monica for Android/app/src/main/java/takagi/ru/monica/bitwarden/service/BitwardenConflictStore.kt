@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import takagi.ru.monica.bitwarden.api.CipherApiResponse
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.PasswordEntry
@@ -113,6 +114,9 @@ internal class BitwardenConflictStore(context: Context) {
         "mdbxFolderId" to snapshot(entry.mdbxFolderId),
         "isDeleted" to snapshot(entry.isDeleted),
         "deletedAt" to snapshot(entry.deletedAt),
+        "isArchived" to snapshot(entry.isArchived),
+        "archivedAt" to snapshot(entry.archivedAt),
+        "bitwardenArchiveIntent" to snapshot(entry.bitwardenArchiveIntent),
         "replicaGroupId" to snapshot(entry.replicaGroupId),
         "bitwardenVaultId" to snapshot(entry.bitwardenVaultId),
         "bitwardenCipherId" to snapshot(entry.bitwardenCipherId),
@@ -138,34 +142,50 @@ internal class BitwardenConflictStore(context: Context) {
         "lastUsedAt" to snapshot(entry.lastUsedAt)
     ))
 
-    suspend fun record(entry: PasswordEntry, remote: CipherApiResponse) {
-        val local = snapshot(mapOf(
+    private suspend fun localSnapshot(entry: PasswordEntry): String =
+        snapshot(mapOf(
             "kind" to "password", "entry" to passwordEntrySnapshot(entry),
             "customFields" to database.customFieldDao().getFieldsByEntryIdSync(entry.id).map(::customFieldSnapshot),
             "passwordHistory" to database.passwordHistoryDao().getHistoryByEntryIdSync(entry.id).map(::passwordHistoryEntrySnapshot)
         )).toString()
+    private fun localSnapshot(item: SecureItem): String =
+        snapshot(mapOf("kind" to "secure", "entry" to secureItemSnapshot(item))).toString()
+
+    suspend fun matchesLocal(conflict: BitwardenConflictBackup, entry: PasswordEntry): Boolean =
+        conflict.entryId == entry.id && localSnapshot(entry) == unseal(conflict.localDataJson)
+
+    fun matchesLocal(conflict: BitwardenConflictBackup, item: SecureItem): Boolean =
+        conflict.entryId == null && localSnapshot(item) == unseal(conflict.localDataJson)
+
+    suspend fun record(entry: PasswordEntry, remote: CipherApiResponse) {
         record(entry.bitwardenVaultId ?: error("Missing vault"), entry.id, entry.title,
-            entry.bitwardenRevisionDate, remote, local)
+            entry.bitwardenRevisionDate, remote, localSnapshot(entry))
     }
 
     suspend fun record(item: SecureItem, remote: CipherApiResponse) {
         record(item.bitwardenVaultId ?: error("Missing vault"), null, item.title,
-            item.bitwardenRevisionDate, remote, snapshot(mapOf("kind" to "secure", "entry" to secureItemSnapshot(item))).toString())
+            item.bitwardenRevisionDate, remote, localSnapshot(item))
     }
 
     private suspend fun record(vaultId: Long, entryId: Long?, title: String, revision: String?,
                                remote: CipherApiResponse, local: String) {
         val dao = database.bitwardenConflictBackupDao()
         // Repeated sync of the same versions must not fill the conflict list with duplicates.
-        val duplicate = dao.getUnresolvedConflictsByVault(vaultId).any {
-            it.bitwardenCipherId == remote.id && it.localRevisionDate == revision &&
-                it.serverRevisionDate == remote.revisionDate &&
-                runCatching { unseal(it.localDataJson) == local }.getOrDefault(false)
+        val previous = dao.latestUnresolved(vaultId, remote.id)
+        if (previous != null && previous.localRevisionDate == revision &&
+            previous.serverRevisionDate == remote.revisionDate && runCatching {
+                val saved = server(previous)
+                val document = remote.sourceDocument ?: json.parseToJsonElement(json.encodeToString(remote)).jsonObject
+                unseal(previous.localDataJson) == local && saved.deletedDate == remote.deletedDate &&
+                    saved.edit == remote.edit && saved.viewPassword == remote.viewPassword &&
+                    BitwardenCipherDocument.confirms(requireNotNull(saved.sourceDocument), document)
+            }.getOrDefault(false)) {
+            return
         }
-        if (duplicate) return
         dao.insert(BitwardenConflictBackup(
             vaultId = vaultId, entryId = entryId, bitwardenCipherId = remote.id,
-            conflictType = BitwardenConflictBackup.TYPE_CONCURRENT_EDIT,
+            conflictType = if (remote.deletedDate != null) BitwardenConflictBackup.TYPE_SERVER_DELETE
+                else BitwardenConflictBackup.TYPE_CONCURRENT_EDIT,
             localDataJson = seal(local), serverDataJson = seal(remote.sourceDocument?.toString() ?: json.encodeToString(remote)),
             localRevisionDate = revision, serverRevisionDate = remote.revisionDate,
             entryTitle = title
@@ -183,6 +203,13 @@ internal class BitwardenConflictStore(context: Context) {
         return security.decryptData(wrapper["sealed"]?.jsonPrimitive?.content ?: error("Missing snapshot"))
     }
 
-    fun server(conflict: BitwardenConflictBackup): CipherApiResponse =
-        json.decodeFromString(unseal(conflict.serverDataJson ?: error("Missing server snapshot")))
+    fun local(conflict: BitwardenConflictBackup): JsonObject =
+        json.parseToJsonElement(unseal(conflict.localDataJson)).jsonObject
+
+    fun server(conflict: BitwardenConflictBackup): CipherApiResponse {
+        val source = json.parseToJsonElement(unseal(requireNotNull(conflict.serverDataJson))).jsonObject
+        return BitwardenCipherDocument.decode(source).also {
+            require(it.id == conflict.bitwardenCipherId && it.revisionDate == conflict.serverRevisionDate)
+        }
+    }
 }

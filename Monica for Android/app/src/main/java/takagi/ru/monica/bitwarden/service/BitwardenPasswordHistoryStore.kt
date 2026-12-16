@@ -395,9 +395,11 @@ internal class BitwardenPasswordHistoryStore(
     }
 
     suspend fun prepare(entry: PasswordEntry, source: CipherApiResponse, request: CipherUpdateRequest,
-        key: SymmetricCryptoKey, now: Instant = Instant.now()): UploadPlan = authorizedTransaction(entry.bitwardenVaultId) {
+        key: SymmetricCryptoKey, now: Instant = Instant.now(),
+        resolution: BitwardenConflictResolution? = null): UploadPlan = authorizedTransaction(entry.bitwardenVaultId) {
         requireBinding(entry, source)
-        require(entries.getPasswordEntryById(entry.id) == entry && BitwardenCipherRevisionGuard.matches(entry.bitwardenRevisionDate, source.revisionDate)) { "History source revision changed" }
+        val expectedRevision = resolution?.serverRevision ?: entry.bitwardenRevisionDate
+        require(entries.getPasswordEntryById(entry.id) == entry && BitwardenCipherRevisionGuard.matches(expectedRevision, source.revisionDate)) { "History source revision changed" }
         require(canEdit(source)) { "Password history is read-only" }
         val state = states.get(entry.id)
         require(state == null || state.entryId == entry.id && state.vaultId == entry.bitwardenVaultId &&
@@ -417,6 +419,19 @@ internal class BitwardenPasswordHistoryStore(
             } == true,
             suppressHiddenChange = { digest(it) in payload?.capturedHiddenDigests.orEmpty() }, now = now))
     }
+
+    /** An explicit server choice supersedes outstanding local history changes in this transaction. */
+    suspend fun acceptServerHistory(entry: PasswordEntry, source: CipherApiResponse, key: SymmetricCryptoKey) =
+        authorizedTransaction(entry.bitwardenVaultId) {
+            requireBinding(entry, source)
+            require(!entry.bitwardenLocalModified && BitwardenCipherRevisionGuard.matches(entry.bitwardenRevisionDate, source.revisionDate))
+            val state = states.get(entry.id)
+            if (state != null && state.localVersion != state.ackVersion) {
+                require(state.vaultId == entry.bitwardenVaultId && state.cipherId == source.id)
+                replace(entry, state, BitwardenPasswordHistory.decode(source.passwordHistory, key), source.revisionDate,
+                    state.localVersion, state.localVersion, canEdit = canEdit(source), key = key)
+            }
+        }
 
     suspend fun isCurrent(plan: UploadPlan): Boolean = db.withTransaction {
         isSessionCurrent(plan.session) &&

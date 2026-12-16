@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">Synchronisierungskonflikte · %1$d</string>
+    <string name="bw_conflict_local">Dieses Gerät</string>
+    <string name="bw_conflict_server">Server</string>
+    <string name="bw_conflict_keep_local">Lokale Version behalten</string>
+    <string name="bw_conflict_keep_server">Serverversion verwenden</string>
+    <string name="bw_conflict_upload_confirm">Dieses Element auf dem Server durch die lokale Version ersetzen?</string>
+    <string name="bw_conflict_download_confirm">Die nicht synchronisierten Änderungen auf diesem Gerät durch die Serverversion ersetzen?</string>
+    <string name="bw_conflict_trash_confirm">Dieses Element liegt auf dem Server im Papierkorb. Auch auf diesem Gerät in den Papierkorb verschieben?</string>
+    <string name="bw_conflict_refresh">Die Auswahl konnte nicht übernommen werden. Prüfe die Verbindung und vergleiche die neuesten Versionen erneut.</string>
+    <string name="bw_conflict_no_changes">Die vergleichbaren Felder stimmen überein. Die Versionen oder andere Daten können abweichen.</string>
+    <string name="bw_conflict_unavailable">Die beiden Versionen konnten nicht sicher gelesen werden. Synchronisiere erneut.</string>
+    <string name="bw_conflict_read_only">Die Serverversion wurde gelöscht oder ist schreibgeschützt. Die lokale Version kann nicht hochgeladen werden.</string>
+    <string name="bw_conflict_later">Später lösen</string>
+</resources>

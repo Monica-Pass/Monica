@@ -151,6 +151,8 @@ fun BitwardenSettingsScreen(
     val syncStatusByVault by viewModel.syncStatusByVault.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
     val issueReports by viewModel.syncIssueReports.collectAsState()
+    val conflicts by viewModel.conflicts.collectAsState()
+    var compareId by remember { mutableStateOf<Long?>(null) }
     var issueVaultId by remember { mutableStateOf<Long?>(null) }
     val isNeverLockEnabled by viewModel.isNeverLockEnabledFlow.collectAsState()
     val isAutoSyncEnabled by viewModel.isAutoSyncEnabledFlow.collectAsState()
@@ -394,6 +396,7 @@ fun BitwardenSettingsScreen(
                             BitwardenSectionTitle(stringResource(R.string.legacy_ui_sync_settings))
                             SyncSettingsCard(
                                 pendingCount = queueSummary.pending,
+                                conflictCount = queueSummary.conflicts,
                                 failedCount = queueSummary.failed,
                                 onOpenSyncQueue = onNavigateToSyncQueue,
                                 isAutoSyncEnabled = isAutoSyncEnabled,
@@ -442,6 +445,7 @@ fun BitwardenSettingsScreen(
                         item {
                             SyncSettingsCard(
                                 pendingCount = queueSummary.pending,
+                                conflictCount = queueSummary.conflicts,
                                 failedCount = queueSummary.failed,
                                 onOpenSyncQueue = onNavigateToSyncQueue,
                                 isAutoSyncEnabled = isAutoSyncEnabled,
@@ -528,6 +532,7 @@ fun BitwardenSettingsScreen(
         )
     }
 
+    ConflictReview(viewModel, compareId) { compareId = null }
     val issueVault = vaults.firstOrNull { it.id == issueVaultId }
     val visibleReport = issueVaultId?.let { issueReports[it] }
     if (issueVault != null && visibleReport != null && viewModel.isVaultUnlocked(issueVault.id)) {
@@ -536,6 +541,8 @@ fun BitwardenSettingsScreen(
             report = visibleReport,
             onDismiss = { issueVaultId = null },
             onRetry = { viewModel.requestManualSync(issueVault.id) },
+            conflicts = conflicts.filter { it.vaultId == issueVault.id },
+            onCompare = { issueVaultId = null; compareId = it },
         )
     } else if (issueVaultId != null) {
         LaunchedEffect(issueVaultId, visibleReport) { issueVaultId = null }
@@ -1332,11 +1339,12 @@ fun SyncSettingsCard(
     onNeverLockChanged: (Boolean) -> Unit = {},
     canEnableNeverLock: Boolean = true,
     pendingCount: Int = 0,
+    conflictCount: Int = 0,
     failedCount: Int = 0,
     onOpenSyncQueue: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(BitwardenGroupGap)) {
-        SyncQueueEntryCard(pendingCount, failedCount, onOpenSyncQueue, last = false)
+        SyncQueueEntryCard(pendingCount, failedCount, onOpenSyncQueue, last = false, conflictCount = conflictCount)
         BitwardenSettingRow(
             containerColor = bitwardenCardSurfaceColor(),
             title = stringResource(R.string.legacy_ui_auto_sync),
@@ -1498,15 +1506,17 @@ internal fun SyncQueueEntryCard(
     pendingCount: Int,
     failedCount: Int,
     onClick: () -> Unit,
-    last: Boolean = true
+    last: Boolean = true,
+    conflictCount: Int = 0,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val counts = listOfNotNull(
+        if (conflictCount > 0) stringResource(R.string.bw_conflicts_count, conflictCount) else null,
         if (pendingCount > 0) stringResource(R.string.legacy_ui_pending_count, pendingCount) else null,
         if (failedCount > 0) stringResource(R.string.legacy_ui_failed_count, failedCount) else null,
     ).joinToString(" · ")
-    val totalActive = pendingCount + failedCount
-    val icon = if (failedCount > 0) Icons.Outlined.SyncProblem else Icons.Outlined.CloudSync
+    val totalActive = pendingCount + failedCount + conflictCount
+    val icon = if (failedCount + conflictCount > 0) Icons.Outlined.SyncProblem else Icons.Outlined.CloudSync
     val iconTint = if (failedCount > 0) colorScheme.error else colorScheme.primary
     val badgeBg = if (failedCount > 0) colorScheme.errorContainer else colorScheme.secondaryContainer
     val badgeFg = if (failedCount > 0) colorScheme.onErrorContainer else colorScheme.onSecondaryContainer

@@ -22,6 +22,8 @@ internal fun BitwardenSyncIssuesSheet(
     report: BitwardenSyncIssueReport,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
+    conflicts: List<takagi.ru.monica.data.bitwarden.BitwardenConflictSummary> = emptyList(),
+    onCompare: (Long) -> Unit = {},
 ) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -75,6 +77,13 @@ internal fun BitwardenSyncIssuesSheet(
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         Text(stringResource(issue.reason.label()), style = MaterialTheme.typography.bodyMedium)
+                        if (issue.kind == SyncIssueKind.CIPHER) {
+                            conflicts.firstOrNull { it.bitwardenCipherId == issue.itemId }?.let { conflict ->
+                                FilledTonalButton({ onCompare(conflict.id) }, Modifier.testTag("bw_issue_compare_${conflict.id}")) {
+                                    Text(stringResource(R.string.mdbx_ui_compare_versions))
+                                }
+                            }
+                        }
                     }
                 }
             }

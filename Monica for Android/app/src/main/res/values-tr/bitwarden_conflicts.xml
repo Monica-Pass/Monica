@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">Eşitleme çakışmaları · %1$d</string>
+    <string name="bw_conflict_local">Bu cihaz</string>
+    <string name="bw_conflict_server">Sunucu</string>
+    <string name="bw_conflict_keep_local">Yerel sürümü koru</string>
+    <string name="bw_conflict_keep_server">Sunucu sürümünü kullan</string>
+    <string name="bw_conflict_upload_confirm">Sunucudaki bu öğe yerel sürümle değiştirilsin mi?</string>
+    <string name="bw_conflict_download_confirm">Bu cihazdaki eşitlenmemiş değişiklikler sunucu sürümüyle değiştirilsin mi?</string>
+    <string name="bw_conflict_trash_confirm">Bu öğe sunucunun çöp kutusunda. Bu cihazdaki öğe de çöp kutusuna taşınsın mı?</string>
+    <string name="bw_conflict_refresh">Seçiminiz uygulanamadı. Bağlantınızı kontrol edip en son sürümleri yeniden karşılaştırın.</string>
+    <string name="bw_conflict_no_changes">Karşılaştırılabilen alanlar aynı. Sürümler veya diğer veriler farklı olabilir.</string>
+    <string name="bw_conflict_unavailable">İki sürüm birden güvenli bir şekilde okunamadı. Yeniden eşitleyin.</string>
+    <string name="bw_conflict_read_only">Sunucu sürümü silinmiş veya salt okunur olduğu için yerel sürüm yüklenemiyor.</string>
+    <string name="bw_conflict_later">Daha sonra çöz</string>
+</resources>

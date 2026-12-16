@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">同期の競合 · %1$d</string>
+    <string name="bw_conflict_local">この端末</string>
+    <string name="bw_conflict_server">サーバー</string>
+    <string name="bw_conflict_keep_local">端末の版を保持</string>
+    <string name="bw_conflict_keep_server">サーバーの版を使用</string>
+    <string name="bw_conflict_upload_confirm">サーバー上のこの項目を端末のバージョンで置き換えますか？</string>
+    <string name="bw_conflict_download_confirm">端末の未同期の変更をサーバーのバージョンで置き換えますか？</string>
+    <string name="bw_conflict_trash_confirm">この項目はサーバーのゴミ箱にあります。端末の項目もゴミ箱に移動しますか？</string>
+    <string name="bw_conflict_refresh">選択を適用できませんでした。接続を確認し、最新のバージョンをもう一度比較してください。</string>
+    <string name="bw_conflict_no_changes">比較できるフィールドは同じですが、バージョンやその他のデータが異なる可能性があります。</string>
+    <string name="bw_conflict_unavailable">両方のバージョンを安全に読み込めませんでした。もう一度同期してください。</string>
+    <string name="bw_conflict_read_only">サーバーのバージョンは削除済みか書き込み不可のため、端末のバージョンをアップロードできません。</string>
+    <string name="bw_conflict_later">後で解決</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">Xung đột đồng bộ · %1$d</string>
+    <string name="bw_conflict_local">Thiết bị này</string>
+    <string name="bw_conflict_server">Máy chủ</string>
+    <string name="bw_conflict_keep_local">Giữ bản trên thiết bị</string>
+    <string name="bw_conflict_keep_server">Dùng bản trên máy chủ</string>
+    <string name="bw_conflict_upload_confirm">Thay thế mục này trên máy chủ bằng bản trên thiết bị?</string>
+    <string name="bw_conflict_download_confirm">Thay thế các thay đổi chưa đồng bộ trên thiết bị này bằng bản trên máy chủ?</string>
+    <string name="bw_conflict_trash_confirm">Mục này đang ở trong thùng rác trên máy chủ. Bạn có muốn chuyển cả mục trên thiết bị này vào thùng rác không?</string>
+    <string name="bw_conflict_refresh">Không thể áp dụng lựa chọn của bạn. Hãy kiểm tra kết nối và so sánh lại các phiên bản mới nhất.</string>
+    <string name="bw_conflict_no_changes">Các trường có thể so sánh đều giống nhau, nhưng phiên bản hoặc dữ liệu khác có thể khác nhau.</string>
+    <string name="bw_conflict_unavailable">Không thể đọc cả hai phiên bản một cách an toàn. Hãy đồng bộ lại.</string>
+    <string name="bw_conflict_read_only">Bản trên máy chủ đã bị xóa hoặc chỉ cho phép đọc nên không thể tải bản trên thiết bị lên.</string>
+    <string name="bw_conflict_later">Xử lý sau</string>
+</resources>

@@ -292,16 +292,18 @@ class CipherUploadProcessor(
         cipherId: String,
         accessToken: String,
         symmetricKey: SymmetricCryptoKey
-    ): UploadItemResult {
-        return try {
+    ): UploadItemResult = BitwardenConflictResolution.mutex(vault.id, cipherId).withLock {
+        try {
             val api = apiManager.getVaultApi(vault)
             val baseline = fetchCipherForFieldMerge(api, accessToken, cipherId)
-                ?: return UploadItemResult.Error("Cannot read cipher before update; local changes retained")
-            BitwardenCipherOwnership.requireWritable(baseline, cipherId)
-            if (!BitwardenCipherRevisionGuard.matches(item.bitwardenRevisionDate, baseline.revisionDate)) {
+                ?: return@withLock UploadItemResult.Error("Cannot read cipher before update; local changes retained")
+            requireActive(vault, symmetricKey)
+            check(baseline.id == cipherId && item.bitwardenVaultId == vault.id && item.bitwardenCipherId == cipherId)
+            if (baseline.deletedDate != null || !BitwardenCipherRevisionGuard.matches(item.bitwardenRevisionDate, baseline.revisionDate)) {
                 BitwardenConflictStore(context).record(item, baseline)
-                return UploadItemResult.Error("Remote cipher changed; review the saved conflict before uploading")
+                return@withLock UploadItemResult.Error("Remote cipher changed; review the saved conflict before uploading", savedConflict = true)
             }
+            BitwardenCipherOwnership.requireWritable(baseline, cipherId)
             val key = BitwardenCipherKeyResolver.resolveRemoteCipherKey(api, accessToken, baseline, symmetricKey)
             try {
                 updateSecureItemWithKey(vault, item, cipherId, accessToken, key, symmetricKey, BitwardenCipherDocument.project(baseline, key))
@@ -312,9 +314,10 @@ class CipherUploadProcessor(
         }
     }
 
-    private suspend fun updateSecureItemWithKey(
+    internal suspend fun updateSecureItemWithKey(
         vault: BitwardenVault, item: SecureItem, cipherId: String, accessToken: String,
-        symmetricKey: SymmetricCryptoKey, userKey: SymmetricCryptoKey, baselineCipher: CipherApiResponse
+        symmetricKey: SymmetricCryptoKey, userKey: SymmetricCryptoKey, baselineCipher: CipherApiResponse,
+        resolution: BitwardenConflictResolution? = null,
     ): UploadItemResult {
         return try {
             BitwardenCipherFieldValidator.validate(baselineCipher, symmetricKey)
@@ -330,7 +333,7 @@ class CipherUploadProcessor(
             }.let { BitwardenPasswordHistory.prepare(it, baselineCipher, symmetricKey).request }
             val document = BitwardenCipherDocument.update(
                 requireNotNull(baselineCipher.sourceDocument) { "Complete cipher source unavailable" }, updateRequest, symmetricKey,
-                archiveIntent = item.bitwardenArchiveIntent?.let { archived ->
+                archiveIntent = (if (resolution != null) item.isArchived else item.bitwardenArchiveIntent)?.let { archived ->
                     if (archived) kotlinx.serialization.json.JsonPrimitive(requireNotNull(item.archivedAt).toInstant().toString())
                     else kotlinx.serialization.json.JsonNull
                 }, historyIntent = updateRequest.passwordHistory,
@@ -339,6 +342,7 @@ class CipherUploadProcessor(
             if (secureItemDao.getItemById(item.id) != item) {
                 return UploadItemResult.Error("Newer local changes are still pending")
             }
+            resolution?.checkBeforeWrite()
             requireActive(vault, userKey)
             val response = vaultApi.updateCipherSource(
                 authorization = "Bearer $accessToken",
@@ -358,7 +362,18 @@ class CipherUploadProcessor(
                     success = false,
                     error = "update cipher failed: ${response.code()}"
                 )
-                return UploadItemResult.Error("Update cipher failed: ${response.code()}")
+                val rejected = resolution == null && response.code() in listOf(400, 409, 412)
+                val saved = rejected && BitwardenConflictResolution.recordRejectedUpdate(vaultApi, accessToken, baselineCipher) { latest ->
+                    database.withTransaction {
+                        requireActive(vault, userKey)
+                        val current = requireNotNull(secureItemDao.getItemById(item.id))
+                        check(current.bitwardenVaultId == vault.id && current.bitwardenCipherId == cipherId && current.bitwardenLocalModified == true)
+                        BitwardenConflictStore(context).record(current, latest)
+                        requireActive(vault, userKey)
+                    }
+                }
+                return UploadItemResult.Error("Update cipher failed: ${response.code()}",
+                    savedConflict = saved, revisionRejected = rejected && !saved)
             }
 
             val updatedCipher = response.body()?.let { BitwardenCipherDocument.decode(BitwardenCipherDocument.read(it)) }
@@ -383,6 +398,11 @@ class CipherUploadProcessor(
             require(BitwardenCipherDocument.confirms(document, requireNotNull(updatedCipher.sourceDocument))) {
                 "Cipher acknowledgment did not retain uploaded content"
             }
+            if (resolution != null) {
+                check(updatedCipher.deletedDate == null &&
+                    !BitwardenCipherRevisionGuard.matches(resolution.serverRevision, updatedCipher.revisionDate))
+                resolution.checkBeforeWrite()
+            }
 
             captureRawExchange(
                 vaultId = vault.id,
@@ -405,7 +425,9 @@ class CipherUploadProcessor(
             )
             database.withTransaction {
                 requireActive(vault, userKey)
+                resolution?.checkBeforeWrite()
                 val latest = secureItemDao.getItemById(item.id)
+                if (resolution != null) check(latest == item && cardFaceAttachmentResult.isSuccess)
                 if (latest == item) {
                     secureItemDao.update(item.copy(
                         bitwardenRevisionDate = updatedCipher.revisionDate,
@@ -418,6 +440,7 @@ class CipherUploadProcessor(
                     secureItemDao.update(latest.copy(bitwardenRevisionDate = updatedCipher.revisionDate))
                 }
                 cipherSourceStore.accept(vault.copy(userId = accountId), updatedCipher, secureItemDao.getItemById(item.id)?.bitwardenRevisionDate)
+                resolution?.complete(keepLocal = true)
             }
 
             if (cardFaceAttachmentResult.isFailure) {
@@ -426,6 +449,8 @@ class CipherUploadProcessor(
 
 
             UploadItemResult.Success(updatedCipher.id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: IllegalArgumentException) {
             captureRawExchange(
                 vaultId = vault.id,
@@ -826,6 +851,9 @@ class CipherUploadProcessor(
 
         var uploaded = 0
         var failed = 0
+        val conflictIds = mutableSetOf<String>()
+        val revisionRejectedIds = mutableSetOf<String>()
+        val store = BitwardenConflictStore(context)
 
         for (item in modifiedItems) {
             val cipherId = item.bitwardenCipherId
@@ -834,10 +862,29 @@ class CipherUploadProcessor(
                 issues?.record("secure-item:${item.id}", SyncIssueKind.CIPHER, SyncIssuePhase.UPDATE, SyncIssueReason.PENDING_PARENT, item.title)
                 continue
             }
-            val result = updateSecureItem(vault, item, cipherId, accessToken, symmetricKey)
+            val result = try {
+                requireActive(vault, symmetricKey)
+                val conflict = database.bitwardenConflictBackupDao().latestUnresolved(vault.id, cipherId)
+                if (conflict != null && store.matchesLocal(conflict, item)) {
+                    check(store.server(conflict).id == cipherId)
+                    conflictIds += cipherId
+                    issues?.recordConflict(cipherId, SyncIssuePhase.UPDATE, item.title)
+                    continue
+                }
+                updateSecureItem(vault, item, cipherId, accessToken, symmetricKey)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                UploadItemResult.Error(error.javaClass.simpleName)
+            }
             when (result) {
                 is UploadItemResult.Success -> uploaded++
                 is UploadItemResult.Error -> {
+                    if (result.savedConflict) {
+                        conflictIds += cipherId
+                        issues?.recordConflict(cipherId, SyncIssuePhase.UPDATE, item.title)
+                        continue
+                    }
+                    if (result.revisionRejected) revisionRejectedIds += cipherId
                     failed++
                     issues?.record(item.bitwardenCipherId ?: "secure-item:${item.id}", SyncIssueKind.CIPHER,
                         SyncIssuePhase.UPDATE, SyncIssueReason.from(result.message), item.title)
@@ -845,7 +892,8 @@ class CipherUploadProcessor(
             }
         }
 
-        return BatchUploadResult(uploaded = uploaded, failed = failed, total = modifiedItems.size)
+        return BatchUploadResult(uploaded = uploaded, failed = failed, total = modifiedItems.size,
+            conflictCipherIds = conflictIds, revisionRejectedIds = revisionRejectedIds)
     }
     
     /**
@@ -1622,7 +1670,8 @@ class CipherUploadProcessor(
  */
 sealed class UploadItemResult {
     data class Success(val cipherId: String) : UploadItemResult()
-    data class Error(val message: String) : UploadItemResult()
+    data class Error(val message: String, val savedConflict: Boolean = false,
+        val revisionRejected: Boolean = false) : UploadItemResult()
 }
 
 /**
@@ -1631,7 +1680,9 @@ sealed class UploadItemResult {
 data class BatchUploadResult(
     val uploaded: Int,
     val failed: Int,
-    val total: Int
+    val total: Int,
+    val conflictCipherIds: Set<String> = emptySet(),
+    val revisionRejectedIds: Set<String> = emptySet(),
 ) {
     val success: Boolean get() = failed == 0
 }

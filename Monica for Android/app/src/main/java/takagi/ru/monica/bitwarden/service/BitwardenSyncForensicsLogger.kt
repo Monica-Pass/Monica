@@ -688,7 +688,7 @@ object BitwardenSyncForensicsLogger {
         }
     }
 
-    private data class SyncOutcome(
+    internal data class SyncOutcome(
         val result: String,
         val message: String? = null,
         val ciphersAdded: Int = 0,
@@ -696,10 +696,10 @@ object BitwardenSyncForensicsLogger {
         val conflictsDetected: Int = 0
     )
 
-    private fun mapSyncOutcome(syncResult: SyncResult): SyncOutcome {
+    internal fun mapSyncOutcome(syncResult: SyncResult): SyncOutcome {
         return when (syncResult) {
             is SyncResult.Success -> SyncOutcome(
-                result = "SUCCESS",
+                result = if (syncResult.conflictsDetected > 0) "CONFLICT" else "SUCCESS",
                 ciphersAdded = syncResult.ciphersAdded,
                 ciphersUpdated = syncResult.ciphersUpdated,
                 conflictsDetected = syncResult.conflictsDetected
@@ -707,7 +707,10 @@ object BitwardenSyncForensicsLogger {
 
             is SyncResult.Error -> SyncOutcome(
                 result = "ERROR",
-                message = syncResult.message
+                message = syncResult.message,
+                ciphersAdded = syncResult.partial?.ciphersAdded ?: 0,
+                ciphersUpdated = syncResult.partial?.ciphersUpdated ?: 0,
+                conflictsDetected = syncResult.partial?.conflictsDetected ?: 0
             )
 
             is SyncResult.EmptyVaultBlocked -> SyncOutcome(

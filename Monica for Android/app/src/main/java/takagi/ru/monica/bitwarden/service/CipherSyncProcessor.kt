@@ -198,7 +198,8 @@ class CipherSyncProcessor(
         if (existing.bitwardenLocalModified != true) return null
         check(existing.bitwardenVaultId == vault.id)
         // The local folder can itself be the pending edit.
-        if (!BitwardenCipherRevisionGuard.matches(existing.bitwardenRevisionDate, cipher.revisionDate)) {
+        if ((cipher.deletedDate != null) != existing.isDeleted ||
+            !BitwardenCipherRevisionGuard.matches(existing.bitwardenRevisionDate, cipher.revisionDate)) {
             BitwardenConflictStore(context).record(existing, cipher)
             return CipherSyncResult.Conflict
         }
@@ -348,6 +349,7 @@ class CipherSyncProcessor(
         emojiFor: suspend (PasswordEntry?) -> BitwardenEmojiIcon?,
     ): CipherSyncResult {
         val passwordResult = syncPasswordCipher(vault, cipher, symmetricKey, serverDeletedAt, serverArchivedAt, hasUnreadableCustomFields, emojiFor)
+        if (passwordResult is CipherSyncResult.Conflict) return passwordResult
         val passwordRemoteUnchanged =
             passwordResult is CipherSyncResult.Skipped && passwordResult.kind == CipherSkip.UNCHANGED
         val supplementalResult = when {
@@ -396,6 +398,15 @@ class CipherSyncProcessor(
             return CipherSyncResult.Skipped("Local delete wins")
         }
 
+        // A different remote revision (including a trash operation) must not mutate the local draft.
+        if (existing?.bitwardenLocalModified == true) {
+            if (isServerDeleted != existing.isDeleted ||
+                !BitwardenCipherRevisionGuard.matches(existing.bitwardenRevisionDate, cipher.revisionDate)) {
+                BitwardenConflictStore(context).record(existing, cipher)
+                return CipherSyncResult.Conflict
+            }
+            return CipherSyncResult.Skipped("Local changes pending upload", CipherSkip.LOCAL_DIRTY)
+        }
         val emoji = emojiFor(existing)
         val decryptedFields = decryptCustomFields(cipher.fields, symmetricKey)
         val remoteUserFields = BitwardenLoginUriRules.fromRemote(
@@ -596,24 +607,6 @@ class CipherSyncProcessor(
                 passwordCustomFieldSyncState.markInitialized(vault.id, cipher.id)
                 return CipherSyncResult.Updated
             }
-            // 更新现有条目
-            if (existing.bitwardenLocalModified) {
-                if (existing.bitwardenVaultId != vault.id || existing.bitwardenFolderId != cipher.folderId) {
-                    passwordEntryDao.update(
-                        existing.copy(
-                            bitwardenVaultId = vault.id,
-                            bitwardenFolderId = cipher.folderId,
-                            updatedAt = Date()
-                        )
-                    )
-                }
-                if (!BitwardenCipherRevisionGuard.matches(existing.bitwardenRevisionDate, cipher.revisionDate)) {
-                    BitwardenConflictStore(context).record(existing, cipher)
-                    return CipherSyncResult.Conflict
-                }
-                return CipherSyncResult.Skipped("Local changes pending upload", CipherSkip.LOCAL_DIRTY)
-            }
-            
             // 如果本地是 SSH 密钥但服务端返回空数据（Type 5 被降级），
             // 标记为本地已修改，触发下次同步时以 Type 1 + 自定义字段重新上传。
             val localIsSshKey = existing.loginType.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true) &&
@@ -889,7 +882,8 @@ class CipherSyncProcessor(
         }
 
         if (existing.bitwardenLocalModified) {
-            if (!BitwardenCipherRevisionGuard.matches(existing.bitwardenRevisionDate, cipher.revisionDate)) {
+            if ((cipher.deletedDate != null) != existing.isDeleted ||
+            !BitwardenCipherRevisionGuard.matches(existing.bitwardenRevisionDate, cipher.revisionDate)) {
                 BitwardenConflictStore(context).record(existing, cipher)
                 return CipherSyncResult.Conflict
             }
@@ -980,22 +974,25 @@ class CipherSyncProcessor(
         }
     }
     
-    private data class WalletContents(val name: String, val notes: String, val json: String)
+    internal data class WalletContents(val name: String, val notes: String, val json: String)
 
     /** The same decoders used by a new device, with no previous Room row, writes or network access. */
     internal fun walletMatchesFreshDownload(item: SecureItem, cipher: CipherApiResponse, key: SymmetricCryptoKey): Boolean {
-        val contents = when (item.itemType) {
-            ItemType.TOTP -> if (TotpMapper.isStandaloneTotpCipher(cipher)) readTotp(cipher, key, null) else null
-            ItemType.NOTE -> if (cipher.type == 2 && cipher.secureNote?.type == 0) readNote(cipher, key) else null
-            ItemType.BANK_CARD -> cipher.card?.takeIf { cipher.type == 3 }?.let { readCard(cipher, it, key, null, decryptCustomFields(cipher.fields, key)) }
-            ItemType.DOCUMENT -> cipher.identity?.takeIf { cipher.type == 4 }?.let { readIdentity(cipher, it, key, null) }
-            else -> null
-        } ?: return false
+        val contents = readWallet(item.itemType, cipher, key) ?: return false
         return contents.name == item.title && contents.notes == item.notes && (cipher.favorite == true) == item.isFavorite &&
             !cipher.archivedDate.isNullOrBlank() == item.isArchived &&
             takagi.ru.monica.repository.walletTransferContentMatches(item.itemType,
                 securityManager.decryptDataIfMonicaCiphertext(item.itemData), contents.json)
     }
+
+    internal fun readWallet(type: ItemType, cipher: CipherApiResponse, key: SymmetricCryptoKey): WalletContents? =
+        when (type) {
+            ItemType.TOTP -> if (TotpMapper.isStandaloneTotpCipher(cipher)) readTotp(cipher, key, null) else null
+            ItemType.NOTE -> if (cipher.type == 2 && cipher.secureNote?.type == 0) readNote(cipher, key) else null
+            ItemType.BANK_CARD -> cipher.card?.takeIf { cipher.type == 3 }?.let { readCard(cipher, it, key, null, decryptCustomFields(cipher.fields, key)) }
+            ItemType.DOCUMENT -> cipher.identity?.takeIf { cipher.type == 4 }?.let { readIdentity(cipher, it, key, null) }
+            else -> null
+        }
 
     private fun readTotp(cipher: CipherApiResponse, symmetricKey: SymmetricCryptoKey, existing: SecureItem?): WalletContents? {
         val login = cipher.login ?: return null
@@ -1193,7 +1190,7 @@ class CipherSyncProcessor(
         val isServerDeleted = serverDeletedAt != null
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
 
-        if (existing != null && !isServerDeleted) {
+        if (existing != null) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
             if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
@@ -1285,7 +1282,7 @@ class CipherSyncProcessor(
             return CipherSyncResult.Skipped("Pending local delete")
         }
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
-        if (existing != null && !isServerDeleted) {
+        if (existing != null) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
             if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
@@ -1378,7 +1375,7 @@ class CipherSyncProcessor(
             decryptedFields.any { isLegacyCardCleanupFieldName(it.name) }
         
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
-        if (existing != null && !isServerDeleted) {
+        if (existing != null) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
             if (!hasLegacyCardFields && shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
@@ -1468,7 +1465,7 @@ class CipherSyncProcessor(
         val isServerDeleted = serverDeletedAt != null
         
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
-        if (existing != null && !isServerDeleted) {
+        if (existing != null) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
             if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)

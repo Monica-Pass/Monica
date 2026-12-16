@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">同步相牴 · %1$d</string>
+    <string name="bw_conflict_local">本機</string>
+    <string name="bw_conflict_server">伺服器</string>
+    <string name="bw_conflict_keep_local">留本機本</string>
+    <string name="bw_conflict_keep_server">用伺服器本</string>
+    <string name="bw_conflict_upload_confirm">欲以本機之本易伺服器上此項乎？</string>
+    <string name="bw_conflict_download_confirm">欲以伺服器之本易本機未同步之改動乎？</string>
+    <string name="bw_conflict_trash_confirm">此項已入伺服器回收站。本機之項亦移入回收站乎？</string>
+    <string name="bw_conflict_refresh">所選未能施行。請察連線，復較兩端新本。</string>
+    <string name="bw_conflict_no_changes">可較諸欄皆同，版本或餘項或異。</string>
+    <string name="bw_conflict_unavailable">兩本未能安然讀取，請復行同步。</string>
+    <string name="bw_conflict_read_only">伺服器之本已刪或不可寫，故本機之本不可上傳。</string>
+    <string name="bw_conflict_later">稍後處置</string>
+</resources>

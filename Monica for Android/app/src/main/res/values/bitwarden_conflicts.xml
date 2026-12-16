@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">Sync conflicts · %1$d</string>
+    <string name="bw_conflict_local">This device</string>
+    <string name="bw_conflict_server">Server</string>
+    <string name="bw_conflict_keep_local">Keep local version</string>
+    <string name="bw_conflict_keep_server">Use server version</string>
+    <string name="bw_conflict_upload_confirm">Replace this item on the server with the version on this device?</string>
+    <string name="bw_conflict_download_confirm">Replace unsynced changes on this device with the server version?</string>
+    <string name="bw_conflict_trash_confirm">This item is in the trash on the server. Move it to the trash on this device too?</string>
+    <string name="bw_conflict_refresh">Could not apply your choice. Check your connection and compare the latest versions again.</string>
+    <string name="bw_conflict_no_changes">The fields shown here match. The versions or other data may differ.</string>
+    <string name="bw_conflict_unavailable">Could not safely read both versions. Sync again.</string>
+    <string name="bw_conflict_read_only">The server version was deleted or is read-only. The local version cannot be uploaded.</string>
+    <string name="bw_conflict_later">Resolve later</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">동기화 충돌 · %1$d</string>
+    <string name="bw_conflict_local">이 기기</string>
+    <string name="bw_conflict_server">서버</string>
+    <string name="bw_conflict_keep_local">기기 버전 유지</string>
+    <string name="bw_conflict_keep_server">서버 버전 사용</string>
+    <string name="bw_conflict_upload_confirm">서버의 이 항목을 기기 버전으로 바꾸시겠어요?</string>
+    <string name="bw_conflict_download_confirm">이 기기에서 동기화되지 않은 변경 사항을 서버 버전으로 바꾸시겠어요?</string>
+    <string name="bw_conflict_trash_confirm">이 항목은 서버의 휴지통에 있습니다. 기기의 항목도 휴지통으로 옮기시겠어요?</string>
+    <string name="bw_conflict_refresh">선택을 적용할 수 없습니다. 연결을 확인하고 최신 버전을 다시 비교하세요.</string>
+    <string name="bw_conflict_no_changes">비교할 수 있는 필드는 같지만 버전이나 다른 데이터는 다를 수 있습니다.</string>
+    <string name="bw_conflict_unavailable">두 버전을 안전하게 읽을 수 없습니다. 다시 동기화하세요.</string>
+    <string name="bw_conflict_read_only">서버 버전이 삭제되었거나 쓰기 권한이 없어 기기 버전을 업로드할 수 없습니다.</string>
+    <string name="bw_conflict_later">나중에 해결</string>
+</resources>

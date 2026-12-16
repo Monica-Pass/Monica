@@ -3,9 +3,36 @@ package takagi.ru.monica.bitwarden.sync
 import org.junit.Assert.*
 import org.junit.Test
 import takagi.ru.monica.bitwarden.service.*
+import takagi.ru.monica.data.bitwarden.BitwardenConflictSummary
 import takagi.ru.monica.data.bitwarden.BitwardenSyncQueueRecord
 
 class BitwardenSyncQueueTest {
+    @Test fun persistedConflictsReplaceDirtyRowsAndSurviveWithoutAnAttemptReport() {
+        val conflicts = listOf(BitwardenConflictSummary(1, 7, "a", "First"), BitwardenConflictSummary(2, 7, "b", "Second"))
+        val rows = queueRowsWithConflicts(listOf(
+            BitwardenSyncQueueRecord("password:1", "a", "First", "CIPHER", "UPDATE", "PENDING"),
+            BitwardenSyncQueueRecord("operation:2", "a", "First", "CIPHER", "UPDATE", "FAILED")), conflicts)
+        val snapshot = BitwardenSyncQueueSnapshot(7, locked = false, items = rows, conflicts = conflicts)
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it.status == "CONFLICT" })
+        assertEquals(BitwardenSyncQueueSummary(conflicts = 2), summarizeBitwardenQueue(listOf(snapshot), emptyMap()))
+        val report = BitwardenSyncIssueReport(1, false, listOf(
+            BitwardenSyncIssue("a", SyncIssueKind.CIPHER, SyncIssuePhase.UPDATE, SyncIssueReason.CONFLICT, savedConflict = true),
+            BitwardenSyncIssue("b", SyncIssueKind.CIPHER, SyncIssuePhase.DOWNLOAD, SyncIssueReason.CONFLICT, savedConflict = true),
+            BitwardenSyncIssue("a", SyncIssueKind.ATTACHMENT, SyncIssuePhase.UPDATE, SyncIssueReason.ATTACHMENT)))
+        assertEquals(BitwardenSyncQueueSummary(conflicts = 2, failed = 1),
+            summarizeBitwardenQueue(listOf(snapshot), mapOf(7L to report)))
+        assertEquals(BitwardenSyncQueueSummary(), summarizeBitwardenQueue(listOf(snapshot.copy(locked = true)), mapOf(7L to report)))
+    }
+
+    @Test fun rejectedUpdateWithoutBothSnapshotsRemainsAFailureAndDoesNotDoubleCountPending() {
+        val row = BitwardenSyncQueueRecord("password:1", "a", "First", "CIPHER", "UPDATE", "PENDING")
+        val report = BitwardenSyncIssueReport(1, false, listOf(
+            BitwardenSyncIssue("a", SyncIssueKind.CIPHER, SyncIssuePhase.UPDATE, SyncIssueReason.CONFLICT)))
+        val snapshot = BitwardenSyncQueueSnapshot(7, locked = false, items = listOf(row))
+        assertEquals(BitwardenSyncQueueSummary(failed = 1), summarizeBitwardenQueue(listOf(snapshot), mapOf(7L to report)))
+    }
+
     @Test fun readableDownloadsWithOpaqueFieldsRemainVisibleWithoutBeingCountedAsFailed() {
         val report = BitwardenSyncIssueReport(1, false, listOf(
             BitwardenSyncIssue("readable-1", SyncIssueKind.CIPHER, SyncIssuePhase.DOWNLOAD, SyncIssueReason.PARTIAL_CUSTOM_FIELDS),

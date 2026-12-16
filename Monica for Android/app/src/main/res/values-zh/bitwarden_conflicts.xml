@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">同步冲突 · %1$d</string>
+    <string name="bw_conflict_local">本机</string>
+    <string name="bw_conflict_server">服务器</string>
+    <string name="bw_conflict_keep_local">保留本机</string>
+    <string name="bw_conflict_keep_server">使用服务器</string>
+    <string name="bw_conflict_upload_confirm">用本机版本替换服务器上的此项目？</string>
+    <string name="bw_conflict_download_confirm">用服务器版本替换本机的未同步更改？</string>
+    <string name="bw_conflict_trash_confirm">此项目已在服务器回收站。也将本机项目移至回收站？</string>
+    <string name="bw_conflict_refresh">未能应用选择。请检查连接并重新比较最新版本。</string>
+    <string name="bw_conflict_no_changes">可比较的字段相同，版本或其他数据可能不同。</string>
+    <string name="bw_conflict_unavailable">无法安全读取这两个版本，请重新同步。</string>
+    <string name="bw_conflict_read_only">服务器版本已删除或不可写，无法上传本机版本。</string>
+    <string name="bw_conflict_later">稍后处理</string>
+</resources>

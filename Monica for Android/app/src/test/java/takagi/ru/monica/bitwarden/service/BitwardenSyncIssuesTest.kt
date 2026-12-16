@@ -7,6 +7,38 @@ import takagi.ru.monica.domain.entrymapping.EntryFieldRole
 import takagi.ru.monica.domain.entrymapping.MappingDegradation
 
 class BitwardenSyncIssuesTest {
+    @Test fun conflictReportsDeduplicateAcrossPhasesAndResolutionPreservesIndependentErrors() {
+        val store = BitwardenSyncIssues()
+        val session = store.begin(1)
+        session.recordConflict("a", SyncIssuePhase.UPDATE, "Local")
+        session.recordConflict("a", SyncIssuePhase.DOWNLOAD, "Remote")
+        session.record("a", SyncIssueKind.CIPHER, SyncIssuePhase.DOWNLOAD, SyncIssueReason.DECRYPTION)
+        session.record("b", SyncIssueKind.CIPHER, SyncIssuePhase.UPDATE, SyncIssueReason.CONFLICT)
+        session.recordConflict("b", SyncIssuePhase.DOWNLOAD, "Confirmed", supersedesUpdate = true)
+        session.finish()
+        val report = store.reports.value.getValue(1)
+        assertEquals(3, report.items.size)
+        assertEquals(setOf("a", "b"), report.items.filter { it.savedConflict }.map { it.itemId }.toSet())
+        store.clearConflict(1, "a")
+        assertEquals(listOf(SyncIssueReason.DECRYPTION, SyncIssueReason.CONFLICT),
+            store.reports.value.getValue(1).items.map { it.reason })
+        store.clear(1)
+        store.clearConflict(1, "b")
+        assertTrue(store.reports.value.isEmpty())
+    }
+
+    @Test fun forensicsRetainsAppliedCountsForMixedFailuresAndDistinguishesSavedConflicts() {
+        val progress = SyncResult.Success(0, 1, 8, 2, 0)
+        val completed = BitwardenSyncForensicsLogger.mapSyncOutcome(progress)
+        assertEquals("CONFLICT", completed.result)
+        val failed = BitwardenSyncForensicsLogger.mapSyncOutcome(SyncResult.Error("incomplete", progress))
+        assertEquals("ERROR", failed.result)
+        assertEquals(1, failed.ciphersAdded)
+        assertEquals(8, failed.ciphersUpdated)
+        assertEquals(2, failed.conflictsDetected)
+        assertEquals("SUCCESS", BitwardenSyncForensicsLogger.mapSyncOutcome(progress.copy(conflictsDetected = 0)).result)
+    }
+
     @Test fun lockRevokesInFlightReportAndUnlockCannotReviveOldTitles() {
         val store = BitwardenSyncIssues()
         val old = store.begin(1, 100)

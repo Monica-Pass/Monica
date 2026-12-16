@@ -4,6 +4,7 @@
 
 ## 中文
 
+- Bitwarden 同步冲突现在可在同步队列或同步问题中逐项比较。确认后可保留本机版本或使用服务器版本，也可稍后处理。同步结果分别统计冲突、失败和已完成的更新。
 - 选择 KeePass 数据库作为导出来源或参与比较的第二个库时，如果该库在 Monica 主应用中已解锁，即使它已移出内存缓存，也无需重复解锁。锁定后需重新解锁才能访问。
 - 修复同一账号的多把通行密钥放在保险库的同一文件夹时可能只显示一条的问题。即使备注相同或都为空，也能分别查看和选择每把通行密钥。
 - 统一身份验证弹窗的密码输入、生物识别入口和错误提示。身份验证、删除确认、Bitwarden 账号管理和 Send 接收弹窗现在跟随全局防截屏设置。批准 Bitwarden 新设备登录时，账号单独显示，输入框明确标注「Monica 主密码」。
@@ -79,6 +80,7 @@
 
 ## English
 
+- Review Bitwarden conflicts in the sync queue or sync issues. Compare each item and choose to keep the local version, use the server version, or decide later. Sync results now count conflicts, failures and completed updates separately.
 - You can now select a KeePass database already unlocked in the main Monica app as the export source or the second database for comparison without unlocking it again. This works even after the database leaves the memory cache. Locking it ends that access.
 - Fixed a vault issue where only one passkey appeared when several belonged to the same account in the same folder. You can now open and select each passkey separately, even when their notes are identical or blank.
 - Identity checks now share a consistent password field, biometric option and error feedback. Verification, deletion, Bitwarden account management and Send access dialogs now follow the global screenshot setting. Bitwarden login approvals show the account separately and label the field “Monica master password”.

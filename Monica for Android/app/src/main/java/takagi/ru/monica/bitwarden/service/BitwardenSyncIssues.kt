@@ -44,6 +44,8 @@ data class BitwardenSyncIssue(
     /** Mapping metadata only; never field values, ciphertext or key material. */
     val mappingRole: EntryFieldRole? = null,
     val mappingTarget: VaultWriteTarget? = null,
+    /** True only after both snapshots have been saved. HTTP status alone is insufficient. */
+    val savedConflict: Boolean = false,
 )
 
 data class BitwardenSyncIssueReport(
@@ -73,6 +75,12 @@ class BitwardenSyncIssues {
         state.value = state.value - vaultId
     }
 
+    @Synchronized fun clearConflict(vaultId: Long, cipherId: String) {
+        val previous = state.value[vaultId] ?: return
+        val remaining = previous.items.filterNot { it.savedConflict && it.itemId == cipherId }
+        state.value = state.value + (vaultId to previous.copy(items = remaining))
+    }
+
     @Synchronized fun clearAll() {
         sessions.clear()
         state.value = emptyMap()
@@ -97,13 +105,15 @@ class BitwardenSyncIssues {
         )
     }
 
-    @Synchronized private fun record(session: Session, issue: BitwardenSyncIssue) {
+    @Synchronized private fun record(session: Session, issue: BitwardenSyncIssue, supersedesUpdate: Boolean = false) {
         if (sessions[session.vaultId] !== session || !session.isCurrent()) return
         val previous = state.value[session.vaultId] ?: return
         if (!previous.running) return
         val items = previous.items.filterNot {
-            it.itemId == issue.itemId && it.kind == issue.kind && it.phase == issue.phase &&
-                it.mappingRole == issue.mappingRole && it.mappingTarget == issue.mappingTarget
+            it.itemId == issue.itemId && it.kind == issue.kind &&
+                it.mappingRole == issue.mappingRole && it.mappingTarget == issue.mappingTarget &&
+                ((it.savedConflict == issue.savedConflict && (issue.savedConflict || it.phase == issue.phase)) ||
+                    (supersedesUpdate && it.phase == SyncIssuePhase.UPDATE))
         } + issue
         state.value = state.value + (session.vaultId to previous.copy(items = items))
     }
@@ -117,6 +127,12 @@ class BitwardenSyncIssues {
 
     class Session internal constructor(private val owner: BitwardenSyncIssues, internal val vaultId: Long,
         internal val isCurrent: () -> Boolean) {
+        fun recordConflict(cipherId: String, phase: SyncIssuePhase, title: String?, supersedesUpdate: Boolean = false) {
+            owner.record(this, BitwardenSyncIssue(cipherId.take(256), SyncIssueKind.CIPHER, phase,
+                SyncIssueReason.CONFLICT, title?.filterNot(Char::isISOControl)?.take(200)?.takeIf { it.isNotBlank() },
+                savedConflict = true), supersedesUpdate)
+        }
+
         fun record(itemId: String, kind: SyncIssueKind, phase: SyncIssuePhase, reason: SyncIssueReason,
             title: String? = null, mappingRole: EntryFieldRole? = null, mappingTarget: VaultWriteTarget? = null) {
             // Plain identifiers/titles are only for the unlocked UI, never persisted or logged.

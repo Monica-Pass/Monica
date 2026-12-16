@@ -171,7 +171,8 @@ class BitwardenSshNativeSyncInstrumentedTest {
                 revisionDate = "2026-11-04T02:00:00Z", name = BitwardenCrypto.encryptString("Synthetic newer remote", key))
             val upload = service.uploadModifiedEntries(vault, token, key) as UploadResult.Success
             assertEquals(0, upload.uploaded)
-            assertEquals(1, upload.failed)
+            assertEquals(0, upload.failed)
+            assertEquals(setOf("synthetic-ssh"), upload.conflictCipherIds)
             assertTrue("No PUT is allowed using the newer GET as the edit baseline", bodies.isEmpty())
             repeat(2) { assertTrue(service.fullSync(vault, token, key) is SyncResult.Success) }
             val local = requireNotNull(db.passwordEntryDao().getPasswordEntryById(entry.id))

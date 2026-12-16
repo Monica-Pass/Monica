@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">同步衝突 · %1$d</string>
+    <string name="bw_conflict_local">本機</string>
+    <string name="bw_conflict_server">伺服器</string>
+    <string name="bw_conflict_keep_local">保留本機版本</string>
+    <string name="bw_conflict_keep_server">使用伺服器版本</string>
+    <string name="bw_conflict_upload_confirm">要以本機版本取代伺服器上的這個項目嗎？</string>
+    <string name="bw_conflict_download_confirm">要以伺服器版本取代本機尚未同步的變更嗎？</string>
+    <string name="bw_conflict_trash_confirm">這個項目已在伺服器的資源回收筒中。要將本機項目也移至資源回收筒嗎？</string>
+    <string name="bw_conflict_refresh">無法套用選擇。請檢查連線，並重新比較最新版本。</string>
+    <string name="bw_conflict_no_changes">可比較的欄位相同，版本或其他資料可能不同。</string>
+    <string name="bw_conflict_unavailable">無法安全讀取這兩個版本，請重新同步。</string>
+    <string name="bw_conflict_read_only">伺服器版本已刪除或無法寫入，因此無法上傳本機版本。</string>
+    <string name="bw_conflict_later">稍後處理</string>
+</resources>

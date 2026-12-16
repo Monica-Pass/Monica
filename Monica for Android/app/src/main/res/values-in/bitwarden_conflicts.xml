@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_conflicts_count">Konflik sinkronisasi · %1$d</string>
+    <string name="bw_conflict_local">Perangkat ini</string>
+    <string name="bw_conflict_server">Server</string>
+    <string name="bw_conflict_keep_local">Simpan versi lokal</string>
+    <string name="bw_conflict_keep_server">Gunakan versi server</string>
+    <string name="bw_conflict_upload_confirm">Ganti item ini di server dengan versi lokal?</string>
+    <string name="bw_conflict_download_confirm">Ganti perubahan yang belum disinkronkan di perangkat ini dengan versi server?</string>
+    <string name="bw_conflict_trash_confirm">Item ini ada di sampah server. Pindahkan juga item di perangkat ini ke sampah?</string>
+    <string name="bw_conflict_refresh">Pilihan Anda tidak dapat diterapkan. Periksa koneksi dan bandingkan kembali versi terbaru.</string>
+    <string name="bw_conflict_no_changes">Kolom yang dapat dibandingkan sama, tetapi versi atau data lainnya mungkin berbeda.</string>
+    <string name="bw_conflict_unavailable">Kedua versi tidak dapat dibaca dengan aman. Sinkronkan ulang.</string>
+    <string name="bw_conflict_read_only">Versi server telah dihapus atau hanya dapat dibaca sehingga versi lokal tidak dapat diunggah.</string>
+    <string name="bw_conflict_later">Atasi nanti</string>
+</resources>

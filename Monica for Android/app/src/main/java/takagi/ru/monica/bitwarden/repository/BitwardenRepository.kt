@@ -57,7 +57,12 @@ import takagi.ru.monica.bitwarden.api.BitwardenTransportPolicy
 import takagi.ru.monica.bitwarden.api.BitwardenTransportSecretStore
 import takagi.ru.monica.bitwarden.api.BitwardenVaultEnvironmentStore
 import takagi.ru.monica.bitwarden.api.toDraft
+import takagi.ru.monica.bitwarden.api.CipherApiResponse
 import takagi.ru.monica.bitwarden.api.CipherAttachmentApiData
+import takagi.ru.monica.bitwarden.crypto.BitwardenOrganizationKeys
+import takagi.ru.monica.bitwarden.service.BitwardenCipherDocument
+import takagi.ru.monica.bitwarden.service.BitwardenConflictResolution
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.bitwarden.api.FolderCreateRequest
 import takagi.ru.monica.bitwarden.api.FolderUpdateRequest
 import takagi.ru.monica.bitwarden.BitwardenRestoreQueueOutcome
@@ -2061,73 +2066,63 @@ class BitwardenRepository(
                 }
 
                 // 3. 上传本地已修改的条目到服务器（update）
-                val modifiedUploadResult = syncService.uploadModifiedEntries(identifiedVault, accessToken, symmetricKey, issueSession)
-                val modifiedUploadedCount = when (modifiedUploadResult) {
-                    is takagi.ru.monica.bitwarden.service.UploadResult.Success -> modifiedUploadResult.uploaded
-                    else -> 0
-                }
-                val modifiedUploadFailedCount = when (modifiedUploadResult) {
-                    is takagi.ru.monica.bitwarden.service.UploadResult.Success -> modifiedUploadResult.failed
-                    else -> 1
-                }
+                val modifiedUploadResult = syncService.uploadModifiedEntries(identifiedVault, accessToken, symmetricKey,
+                    issueSession, queuedWrites.attemptedUpdates) as? takagi.ru.monica.bitwarden.service.UploadResult.Success
+                val modifiedUploadedCount = modifiedUploadResult?.uploaded ?: 0
+                val modifiedUploadFailedCount = modifiedUploadResult?.failed ?: 1
 
                 // 4. 执行同步（pull）
+                val conflictIds = queuedWrites.conflictCipherIds + modifiedUploadResult?.conflictCipherIds.orEmpty()
+                val writeFailures = queuedWrites.failed + uploadFailedCount + modifiedUploadFailedCount
                 val result = syncService.fullSync(identifiedVault, accessToken, symmetricKey, issueSession,
-                    precedingWriteFailures = queuedWrites.failed + uploadFailedCount + modifiedUploadFailedCount)
+                    precedingWriteFailures = writeFailures, precedingConflictIds = conflictIds,
+                    revisionRejectedIds = queuedWrites.revisionRejectedIds + modifiedUploadResult?.revisionRejectedIds.orEmpty())
 
                 // Incomplete pulls must not advance the last successful sync timestamp.
                 if (result is ServiceSyncResult.Success) {
                     securePrefs?.edit()?.putLong(KEY_LAST_SYNC_TIME, System.currentTimeMillis())?.apply()
                 }
 
-                when (result) {
-                    is ServiceSyncResult.Success -> {
-                        val totalUploadedCount = uploadedCount + modifiedUploadedCount
-                        val totalUploadFailedCount = uploadFailedCount + modifiedUploadFailedCount
-                        val appliedChangeCount =
-                            result.ciphersAdded +
-                                result.ciphersUpdated +
-                                totalUploadedCount +
-                                queuedWrites.completed
-                        val availableOfflineCount = getAvailableOfflineSecretCount(vaultId)
-                        val overallResult = if (totalUploadFailedCount > 0) {
-                            "PARTIAL_SUCCESS"
-                        } else {
-                            "SUCCESS"
-                        }
-                        BitwardenDiagLogger.append(
-                            "BitwardenRepository overallSyncResult: vaultId=$vaultId, result=$overallResult, " +
-                                "uploaded=$uploadedCount, modifiedUploaded=$modifiedUploadedCount, " +
-                                "uploadFailed=$totalUploadFailedCount, deletes=${queuedWrites.completed}, " +
-                                "ciphersAdded=${result.ciphersAdded}, ciphersUpdated=${result.ciphersUpdated}, " +
-                                "conflicts=${result.conflictsDetected}, skippedLocalDirty=${result.skippedDueToLocalDirty}, " +
-                                "appliedChanges=$appliedChangeCount, availableOffline=$availableOfflineCount"
-                        )
-                        SyncResult.Success(
-                            appliedChangeCount = appliedChangeCount,
-                            remoteAddedCount = result.ciphersAdded,
-                            remoteUpdatedCount = result.ciphersUpdated,
-                            uploadedCount = totalUploadedCount,
-                            deletedCount = queuedWrites.completed,
-                            availableOfflineCount = availableOfflineCount,
-                            conflictCount = result.conflictsDetected,
-                            uploadFailedCount = totalUploadFailedCount,
-                            skippedDueToLocalDirtyCount = result.skippedDueToLocalDirty
-                        )
-                    }
+                val progress = when (result) {
+                    is ServiceSyncResult.Success -> result
                     is ServiceSyncResult.Error -> {
                         issueFailure = takagi.ru.monica.bitwarden.service.SyncIssueReason.from(result.message)
-                        SyncResult.Error(result.message)
+                        result.partial ?: ServiceSyncResult.Success(0, 0, 0, conflictIds.size, 0)
                     }
-                    is ServiceSyncResult.EmptyVaultBlocked -> {
-                        SyncResult.EmptyVaultBlocked(
-                            vaultId = vaultId,
-                            localCount = result.localCount,
-                            serverCount = result.serverCount,
-                            reason = result.reason
-                        )
-                    }
+                    is ServiceSyncResult.EmptyVaultBlocked -> return@withLock SyncResult.EmptyVaultBlocked(
+                        vaultId = vaultId, localCount = result.localCount,
+                        serverCount = result.serverCount, reason = result.reason
+                    )
                 }
+                val totalUploadedCount = uploadedCount + modifiedUploadedCount
+                val totalUploadFailedCount = writeFailures - progress.confirmedWriteConflicts
+                val appliedChangeCount = progress.ciphersAdded + progress.ciphersUpdated + totalUploadedCount + queuedWrites.completed
+                val availableOfflineCount = getAvailableOfflineSecretCount(vaultId)
+                val overallResult = when {
+                    result is ServiceSyncResult.Error -> "ERROR"
+                    progress.conflictsDetected > 0 -> "CONFLICT"
+                    else -> "SUCCESS"
+                }
+                BitwardenDiagLogger.append(
+                    "BitwardenRepository overallSyncResult: vaultId=$vaultId, result=$overallResult, " +
+                        "uploaded=$uploadedCount, modifiedUploaded=$modifiedUploadedCount, " +
+                        "uploadFailed=$totalUploadFailedCount, deletes=${queuedWrites.completed}, " +
+                        "ciphersAdded=${progress.ciphersAdded}, ciphersUpdated=${progress.ciphersUpdated}, " +
+                        "conflicts=${progress.conflictsDetected}, skippedLocalDirty=${progress.skippedDueToLocalDirty}, " +
+                        "appliedChanges=$appliedChangeCount, availableOffline=$availableOfflineCount"
+                )
+                val summary = SyncResult.Success(
+                    appliedChangeCount = appliedChangeCount,
+                    remoteAddedCount = progress.ciphersAdded,
+                    remoteUpdatedCount = progress.ciphersUpdated,
+                    uploadedCount = totalUploadedCount,
+                    deletedCount = queuedWrites.completed,
+                    availableOfflineCount = availableOfflineCount,
+                    conflictCount = progress.conflictsDetected,
+                    uploadFailedCount = totalUploadFailedCount,
+                    skippedDueToLocalDirtyCount = progress.skippedDueToLocalDirty
+                )
+                if (result is ServiceSyncResult.Error) SyncResult.Error(result.message, summary) else summary
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 issueFailure = takagi.ru.monica.bitwarden.service.SyncIssueReason.from(e.javaClass.simpleName + " " + e.message)
@@ -3396,88 +3391,98 @@ class BitwardenRepository(
         conflictDao.getUnresolvedConflictsByVault(vaultId)
     }
     
-    /**
-     * 解决冲突：使用本地版本
-     * 标记冲突为已解决，保留当前本地数据
-     */
+    /** The comparison owns the returned key and clears it after projecting the saved document. */
+    internal suspend fun getConflictCipherKey(vaultId: Long, cipher: CipherApiResponse): SymmetricCryptoKey? =
+        withContext(Dispatchers.IO) {
+            val generation = getVaultSessionGeneration(vaultId)
+            val appGeneration = SessionManager.lockGeneration.value
+            val key = symmetricKeyCache[vaultId] ?: return@withContext null
+            fun current() = isVaultUnlocked(vaultId) && SessionManager.isUnlocked.value &&
+                getVaultSessionGeneration(vaultId) == generation && symmetricKeyCache[vaultId] === key &&
+                SessionManager.lockGeneration.value == appGeneration
+            if (!current() || cipher.viewPassword == false) return@withContext null
+            val effective = if (cipher.organizationId.isNullOrBlank()) {
+                BitwardenCipherKeyResolver.resolveCipherKey(cipher, key, TAG)
+            } else {
+                val vault = vaultDao.getVaultById(vaultId) ?: return@withContext null
+                val token = accessTokenCache[vaultId] ?: return@withContext null
+                val profile = apiManager.getVaultApi(vault).profile("Bearer $token").body() ?: return@withContext null
+                if (!validateBitwardenSessionProfile(vaultId, token, profile, ::current)) return@withContext null
+                BitwardenOrganizationKeys.fromProfile(profile, key).use {
+                    BitwardenCipherKeyResolver.resolveCipherKey(cipher, key, TAG, it.keys)
+                }
+            }
+            if (current()) effective else {
+                effective.clear()
+                null
+            }
+        }
+
     suspend fun resolveConflictWithLocal(conflictId: Long): Boolean =
         resolveCipherConflict(conflictId, keepLocal = true)
 
     suspend fun resolveConflictWithServer(conflictId: Long): Boolean =
         resolveCipherConflict(conflictId, keepLocal = false)
 
-    /** A resolution authorizes only the server revision the user was shown. */
     private suspend fun resolveCipherConflict(conflictId: Long, keepLocal: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val appGeneration = SessionManager.lockGeneration.value
         val conflict = conflictDao.getById(conflictId) ?: return@withContext false
-        syncMutexForVault(conflict.vaultId).withLock {
-            try {
-                if (conflict.isResolved || !isVaultUnlocked(conflict.vaultId)) return@withLock false
-                val vault = vaultDao.getVaultById(conflict.vaultId) ?: return@withLock false
-                val token = accessTokenCache[vault.id] ?: return@withLock false
-                val key = symmetricKeyCache[vault.id] ?: return@withLock false
-                val profileGeneration = getVaultSessionGeneration(vault.id)
-                val profileAppGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
-                val cipherId = conflict.bitwardenCipherId ?: return@withLock false
-                val api = apiManager.getVaultApi(vault)
-                val profileResponse = api.profile("Bearer $token")
-                val profile = profileResponse.body() ?: return@withLock false
-                if (!profileResponse.isSuccessful || !validateBitwardenSessionProfile(vault.id, token, profile) {
-                    profileGeneration == getVaultSessionGeneration(vault.id) && symmetricKeyCache[vault.id] === key &&
-                        profileAppGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value
-                }) return@withLock false
-                val response = api.getCipher("Bearer $token", cipherId)
-                val remote = response.body() ?: return@withLock false
-                if (!response.isSuccessful || remote.id != cipherId ||
-                    !takagi.ru.monica.bitwarden.service.BitwardenCipherRevisionGuard.matches(conflict.serverRevisionDate, remote.revisionDate)) {
-                    return@withLock false
-                }
-                if (keepLocal) takagi.ru.monica.bitwarden.service.BitwardenCipherOwnership.requireWritable(remote, cipherId)
-                val ownerKey = if (remote.organizationId != null)
-                    takagi.ru.monica.bitwarden.service.BitwardenCipherKeyResolver.resolveRemoteCipherKey(api, token, remote.copy(key = null), key)
-                else null
-                try {
-                    database.withTransaction {
-                        val currentConflict = conflictDao.getById(conflictId) ?: error("Conflict removed")
-                        check(currentConflict == conflict && isAccessTokenCurrent(vault.id, token) && isVaultUnlocked(vault.id))
-                        val password = passwordEntryDao.getByBitwardenCipherIdInVault(vault.id, cipherId)
-                        val secure = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipherId)
-                        check(password != null || secure != null) { "Local item unavailable" }
-                        // Force a full remote projection when choosing the server. The transaction
-                        // rolls back the dirty flags if decoding or key validation fails.
-                        password?.let {
-                            passwordEntryDao.update(it.copy(
-                                bitwardenRevisionDate = if (keepLocal) remote.revisionDate else null,
-                                bitwardenLocalModified = keepLocal
-                            ))
-                        }
-                        secure?.let {
-                            secureItemDao.update(it.copy(
-                                bitwardenRevisionDate = if (keepLocal) remote.revisionDate else null,
-                                bitwardenLocalModified = keepLocal,
-                                syncStatus = if (keepLocal) "PENDING" else "SYNCED"
-                            ))
-                        }
-                        if (!keepLocal) {
-                            val result = takagi.ru.monica.bitwarden.service.CipherSyncProcessor(context).syncCipherFromServer(
-                                vault, remote, key,
-                                organizationKeys = remote.organizationId?.let { mapOf(it to requireNotNull(ownerKey)) }.orEmpty()
-                            )
-                            check(result is takagi.ru.monica.bitwarden.service.CipherSyncResult.Added ||
-                                result is takagi.ru.monica.bitwarden.service.CipherSyncResult.Updated) {
-                                "Server snapshot could not be restored"
-                            }
-                        }
-                        conflictDao.markResolved(conflictId, if (keepLocal)
-                            BitwardenConflictBackup.RESOLUTION_KEEP_LOCAL else BitwardenConflictBackup.RESOLUTION_KEEP_SERVER)
+        val vaultId = conflict.vaultId
+        val cipherId = conflict.bitwardenCipherId?.takeIf(String::isNotBlank) ?: return@withContext false
+        val generation = getVaultSessionGeneration(vaultId)
+        val key = symmetricKeyCache[vaultId] ?: return@withContext false
+        if (conflict.isResolved || !isVaultUnlocked(vaultId)) return@withContext false
+        try {
+            syncMutexForVault(vaultId).withLock {
+                BitwardenConflictResolution.mutex(vaultId, cipherId).withLock decision@{
+                    if (conflictDao.latestUnresolved(vaultId, cipherId) != conflict) return@decision false
+                    val vault = vaultDao.getVaultById(vaultId) ?: return@decision false
+                    val token = accessTokenCache[vaultId] ?: return@decision false
+                    fun current() = generation == getVaultSessionGeneration(vaultId) && symmetricKeyCache[vaultId] === key &&
+                        appGeneration == SessionManager.lockGeneration.value && isAccessTokenCurrent(vaultId, token) &&
+                        isTransportCurrent(vault)
+                    if (!current()) return@decision false
+                    val api = apiManager.getVaultApi(vault)
+                    val profile = api.profile("Bearer $token").body() ?: return@decision false
+                    if (!validateBitwardenSessionProfile(vaultId, token, profile, ::current)) return@decision false
+                    val identified = syncService.rememberValidatedIdentity(vault, profile, key) { check(current()) }
+                    val resolution = BitwardenConflictResolution(context, conflict) { check(current()) }
+                    suspend fun fetch(): CipherApiResponse {
+                        currentCoroutineContext().ensureActive()
+                        check(current())
+                        val response = api.getCipherSource("Bearer $token", cipherId)
+                        val remote = BitwardenCipherDocument.decode(BitwardenCipherDocument.read(requireNotNull(response.body())))
+                        check(current() && remote.id == cipherId && remote.viewPassword != false)
+                        return remote
                     }
-                    true
-                } finally { ownerKey?.clear() }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Conflict resolution retained both versions: ${error.javaClass.simpleName}")
-                false
+                    val remote = fetch()
+                    if (!resolution.compareOrRefresh(remote)) return@decision false
+                    if (keepLocal && remote.deletedDate != null) return@decision false
+                    val organizations = remote.organizationId?.takeIf(String::isNotBlank)?.let {
+                        BitwardenOrganizationKeys.fromProfile(profile, key)
+                    }
+                    val success = organizations.use {
+                        val organizationKeys = it?.keys.orEmpty()
+                        if (keepLocal) {
+                            BitwardenCipherKeyResolver.withCipherKey(remote, key, TAG, organizationKeys) { effective ->
+                                syncService.uploadConflictChoice(identified, token, key, remote, effective, resolution,
+                                    passwordConflict = conflict.entryId != null)
+                            }
+                        } else {
+                            resolution.acceptServer(identified, remote, key, organizationKeys)
+                            true
+                        }
+                    }
+                    if (success) syncIssues.clearConflict(vaultId, cipherId)
+                    else resolution.compareOrRefresh(fetch())
+                    success
+                }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Conflict resolution retained both versions: ${error.javaClass.simpleName}")
+            false
         }
     }
 
@@ -3640,7 +3645,7 @@ class BitwardenRepository(
             val uploadFailedCount: Int,
             val skippedDueToLocalDirtyCount: Int
         ) : SyncResult()
-        data class Error(val message: String) : SyncResult()
+        data class Error(val message: String, val partial: Success? = null) : SyncResult()
         
         /**
          * 空 Vault 保护阻止了同步

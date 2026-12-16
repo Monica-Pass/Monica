@@ -57,7 +57,10 @@ import takagi.ru.monica.bitwarden.sync.mergeBitwardenSyncStatuses
 import takagi.ru.monica.bitwarden.sync.syncViaCoordinator
 import takagi.ru.monica.bitwarden.sync.toBitwardenBlockReason
 import takagi.ru.monica.data.PasswordEntry
-import takagi.ru.monica.data.bitwarden.BitwardenConflictBackup
+import takagi.ru.monica.data.bitwarden.BitwardenConflictSummary
+import takagi.ru.monica.bitwarden.service.BitwardenConflictComparison
+import takagi.ru.monica.bitwarden.service.BitwardenConflictReader
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.data.bitwarden.BitwardenFolder
 import takagi.ru.monica.data.bitwarden.BitwardenSend
 import takagi.ru.monica.data.bitwarden.BitwardenVault
@@ -197,10 +200,6 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
     private val _sendCreateSuccessVersion = MutableStateFlow(0)
     val sendCreateSuccessVersion: StateFlow<Int> = _sendCreateSuccessVersion.asStateFlow()
     
-    // 冲突列表
-    private val _conflicts = MutableStateFlow<List<BitwardenConflictBackup>>(emptyList())
-    val conflicts: StateFlow<List<BitwardenConflictBackup>> = _conflicts.asStateFlow()
-    
     // 搜索结果
     private val _searchResults = MutableStateFlow<List<PasswordEntry>>(emptyList())
     val searchResults: StateFlow<List<PasswordEntry>> = _searchResults.asStateFlow()
@@ -260,6 +259,13 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
     }
     internal val syncQueueByVault = syncQueueReader.observeAll().stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(0, 0), emptyMap())
+    internal val conflicts: StateFlow<List<BitwardenConflictSummary>> = combine(
+        syncQueueByVault, vaults, SessionManager.lockGeneration, SessionManager.isUnlocked
+    ) { queues, accounts, _, _ ->
+        queues.values.filter { queue -> syncQueueReader.isCurrent(queue, accounts.firstOrNull { it.id == queue.vaultId }) }
+            .flatMap { it.conflicts }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), emptyList())
+
     internal val syncQueueSummary = combine(syncQueueByVault, syncIssueReports, vaults,
         takagi.ru.monica.security.SessionManager.lockGeneration,
         takagi.ru.monica.security.SessionManager.isUnlocked) { snapshots, reports, accounts, _, _ ->
@@ -1553,41 +1559,38 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
     
-    /**
-     * 解决冲突：使用本地版本
-     */
-    fun resolveConflictWithLocal(conflictId: Long) {
-        viewModelScope.launch {
-            val conflictSnapshot = _conflicts.value.firstOrNull { it.id == conflictId }
-            val success = repository.resolveConflictWithLocal(conflictId)
-            if (success) {
+    private fun currentConflict(id: Long): BitwardenConflictSummary? {
+        val summary = conflicts.value.firstOrNull { it.id == id } ?: return null
+        val queue = syncQueueByVault.value[summary.vaultId] ?: return null
+        return summary.takeIf { isSyncQueueCurrent(queue) && it in queue.conflicts }
+    }
 
-                loadConflicts()
-                _events.emit(BitwardenEvent.ShowSuccess(strings.get(R.string.legacy_ui_conflict_resolved_local)))
-            } else {
-                _events.emit(BitwardenEvent.ShowError(strings.get(R.string.legacy_ui_conflict_resolve_failed)))
+    internal suspend fun compareConflict(conflictId: Long): BitwardenConflictComparison? = withContext(Dispatchers.IO) {
+        val summary = currentConflict(conflictId) ?: return@withContext null
+        val generation = repository.getVaultSessionGeneration(summary.vaultId)
+        val lock = SessionManager.lockGeneration.value
+        try {
+            BitwardenConflictReader(getApplication(), repository).read(summary)?.takeIf {
+                currentConflict(conflictId) == summary && SessionManager.lockGeneration.value == lock &&
+                    repository.getVaultSessionGeneration(summary.vaultId) == generation
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         }
     }
-    
-    /**
-     * 解决冲突：使用服务器版本
-     */
-    fun resolveConflictWithServer(conflictId: Long) {
-        viewModelScope.launch {
-            val conflictSnapshot = _conflicts.value.firstOrNull { it.id == conflictId }
-            val success = repository.resolveConflictWithServer(conflictId)
-            if (success) {
 
-                loadConflicts()
-                sync() // 重新同步以获取服务器版本
-                _events.emit(BitwardenEvent.ShowSuccess(strings.get(R.string.legacy_ui_conflict_resolved_remote)))
-            } else {
-                _events.emit(BitwardenEvent.ShowError(strings.get(R.string.legacy_ui_conflict_resolve_failed)))
-            }
+    internal suspend fun resolveConflict(conflictId: Long, keepLocal: Boolean): Boolean {
+        val conflict = currentConflict(conflictId) ?: return false
+        val resolved = if (keepLocal) repository.resolveConflictWithLocal(conflictId)
+            else repository.resolveConflictWithServer(conflictId)
+        if (resolved && _activeVault.value?.id == conflict.vaultId && repository.isVaultUnlocked(conflict.vaultId)) {
+            loadVaultData(conflict.vaultId)
         }
+        return resolved
     }
-    
+
     /**
      * 重置登录状态
      */
@@ -1784,7 +1787,6 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
             _folders.value = repository.getFolders(vaultId)
             _sends.value = repository.getSends(vaultId)
             refreshSendsAcrossVaults()
-            loadConflicts()
         } catch (e: Exception) {
             Log.e(TAG, "加载 Vault 数据失败", e)
             _events.emit(BitwardenEvent.ShowError(strings.get(R.string.legacy_ui_data_load_failed, e.message ?: "")))
@@ -1811,11 +1813,6 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
     
-    private suspend fun loadConflicts() {
-        val vault = _activeVault.value ?: return
-        _conflicts.value = repository.getConflictBackups(vault.id)
-    }
-
     private fun maybeTriggerSilentAutoSync(vault: BitwardenVault, trigger: String) {
         val reason = when (trigger) {
             "unlock" -> SyncTriggerReason.APP_RESUME
@@ -1934,9 +1931,6 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
                     skippedDueToLocalDirtyCount = result.skippedDueToLocalDirtyCount
                 )
 
-                if (result.conflictCount > 0) {
-
-                }
                 if (!silent) {
                     _syncState.value = SyncState.Success(
                         appliedChangeCount = result.appliedChangeCount,
@@ -1999,10 +1993,19 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
 
             is BitwardenRepository.SyncResult.Error -> {
                 if (!silent) {
-                    _syncState.value = SyncState.Error(result.message)
-                }
-                if (!silent) {
-                    _events.emit(BitwardenEvent.ShowError(strings.get(R.string.legacy_ui_sync_failed_detail, result.message)))
+                    val detail = buildList {
+                        add(strings.get(R.string.legacy_ui_sync_failed_detail, result.message))
+                        result.partial?.let { progress ->
+                            if (progress.appliedChangeCount > 0) add(strings.get(
+                                R.string.bitwarden_sync_summary_warning_title, progress.appliedChangeCount))
+                            if (progress.conflictCount > 0) add(strings.get(
+                                R.string.bitwarden_sync_summary_conflict_detail, progress.conflictCount))
+                            if (progress.uploadFailedCount > 0) add(strings.get(
+                                R.string.bitwarden_sync_summary_upload_failed_detail, progress.uploadFailedCount))
+                        }
+                    }.joinToString(" · ")
+                    _syncState.value = SyncState.Error(detail)
+                    _events.emit(BitwardenEvent.ShowError(detail))
                 } else {
                     Log.w(TAG, "Silent auto sync failed: ${result.message}")
                 }
