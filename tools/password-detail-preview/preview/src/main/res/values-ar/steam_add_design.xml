@@ -1,0 +1,9 @@
+<resources>
+    <string name="steam_add_title">إضافة حساب Steam</string>
+    <string name="steam_add_mafile">استيراد ملف maFile</string>
+    <string name="steam_add_secret">استيراد الرموز بالمفتاح فقط</string>
+    <string name="steam_add_login">تسجيل الدخول إلى Steam</string>
+    <string name="steam_add_qr">تسجيل الدخول برمز QR</string>
+    <string name="steam_add_cancel">إلغاء</string>
+    <string name="steam_add_open">إضافة حساب</string>
+</resources>

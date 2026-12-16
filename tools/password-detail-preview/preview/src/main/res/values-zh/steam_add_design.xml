@@ -1,0 +1,9 @@
+<resources>
+    <string name="steam_add_title">添加 Steam 账号</string>
+    <string name="steam_add_mafile">导入 maFile</string>
+    <string name="steam_add_secret">仅用密钥导入验证码</string>
+    <string name="steam_add_login">登录 Steam</string>
+    <string name="steam_add_qr">二维码登录</string>
+    <string name="steam_add_cancel">取消</string>
+    <string name="steam_add_open">添加账号</string>
+</resources>

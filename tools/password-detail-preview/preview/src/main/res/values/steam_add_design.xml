@@ -1,0 +1,10 @@
+<resources>
+    <string name="steam_add_service" translatable="false">Steam</string>
+    <string name="steam_add_title">Add Steam account</string>
+    <string name="steam_add_mafile">Import maFile</string>
+    <string name="steam_add_secret">Import codes with a key only</string>
+    <string name="steam_add_login">Sign in with Steam</string>
+    <string name="steam_add_qr">Sign in with QR code</string>
+    <string name="steam_add_cancel">Cancel</string>
+    <string name="steam_add_open">Add account</string>
+</resources>
