@@ -102,7 +102,8 @@ internal fun AuthenticatorExportAction(source: ImportDestination, option: Export
     fun current() = enabled && alive.get() && SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == lock
     if (verifying && unlocked) SecondaryPasswordVerificationDialog(
         manager = security,
-        title = stringResource(R.string.verify_identity),
+        title = stringResource(R.string.export_data),
+        icon = Icons.Default.Upload,
         message = stringResource(R.string.otp_export_warning),
         confirmText = stringResource(R.string.start_export),
         requirePassword = security.isMasterPasswordSet(),

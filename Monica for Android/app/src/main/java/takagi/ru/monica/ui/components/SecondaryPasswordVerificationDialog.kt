@@ -4,6 +4,8 @@ import android.app.KeyguardManager
 import android.os.PowerManager
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +46,9 @@ internal fun SecondaryPasswordVerificationDialog(
     destructiveConfirm: Boolean = false,
     biometricHintText: String? = null,
     deleteTarget: String? = null,
+    target: String? = null,
+    passwordLabel: String = stringResource(R.string.master_password),
+    confirmIcon: ImageVector = if (destructiveConfirm) Icons.Rounded.DeleteOutline else Icons.Rounded.Check,
     isRequestCurrent: () -> Boolean = { true },
     onBiometricClick: (() -> Unit)? = null,
 ) {
@@ -166,49 +171,41 @@ internal fun SecondaryPasswordVerificationDialog(
             }
         }
     }
-    if (deleteTarget != null) {
-        takagi.ru.monica.ui.common.dialog.DeleteConfirmationDialog(
-            title = title, target = deleteTarget, message = message,
-            requirePassword = requirePassword, password = password,
-            error = failureText?.let { stringResource(it) }, busy = busy || !confirmEnabled,
-            biometricAvailable = onBiometricClick != null,
-            motionEnabled = localExpressiveMotionEnabled(),
-            closing = afterExit != null,
-            onClosed = { afterExit?.invoke() },
-            onPasswordChange = {
-                if (afterExit == null && active.get()) {
-                    password = it
-                    failureText = null
-                }
-            },
-            onBiometric = { if (afterExit == null && !busy && validConfirmation()) onBiometricClick?.invoke() },
-            onDismiss = {
-                if (afterExit == null && active.get()) {
-                    revoke()
-                    afterExit = ::close
-                }
-            },
-            onConfirm = confirm,
-        )
-        return
-    }
     M3IdentityVerifyDialog(
         title = title,
-        message = if (busy) stringResource(R.string.loading) else message,
+        target = deleteTarget ?: target,
+        message = message,
+        passwordLabel = passwordLabel,
         passwordValue = password,
-        onPasswordChange = { password = it; failureText = null },
-        onDismiss = ::close,
+        onPasswordChange = {
+            if (afterExit == null && !busy && active.get()) {
+                password = it
+                failureText = null
+            }
+        },
+        onDismiss = {
+            if (deleteTarget == null) close()
+            else if (afterExit == null && active.get()) {
+                revoke()
+                afterExit = ::close
+            }
+        },
         onConfirm = confirm,
         confirmText = confirmText,
         icon = icon,
+        confirmIcon = confirmIcon,
         confirmEnabled = confirmEnabled && !busy && (!requirePassword || password.isNotEmpty()),
-        requireIdentityVerification = requirePassword && !busy,
+        requireIdentityVerification = requirePassword,
+        busy = busy,
+        closing = afterExit != null,
+        onClosed = { afterExit?.invoke() },
         destructiveConfirm = destructiveConfirm,
         isPasswordError = failureText != null,
         passwordErrorText = failureText?.let { stringResource(it) },
         showBiometricSlot = onBiometricClick != null,
-        onBiometricClick = if (!busy) onBiometricClick else null,
+        onBiometricClick = onBiometricClick?.let { authenticate ->
+            { if (afterExit == null && !busy && validConfirmation()) authenticate() }
+        },
         biometricHintText = biometricHintText,
-        savePasswordTextState = false,
     )
 }

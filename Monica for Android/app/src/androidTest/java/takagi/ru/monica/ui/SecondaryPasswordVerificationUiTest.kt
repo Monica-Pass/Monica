@@ -29,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.R
+import takagi.ru.monica.bitwarden.ui.BitwardenLoginVerificationDialog
 import takagi.ru.monica.security.BoundedSecureDataRead
 import takagi.ru.monica.security.LocalVaultRecovery
 import takagi.ru.monica.security.SecurityManager
@@ -43,6 +44,7 @@ class SecondaryPasswordVerificationUiTest {
     private lateinit var fixture: Fixture
     private lateinit var lifecycle: TestLifecycle
     private var visible by mutableStateOf(true)
+    private var approvalEmail by mutableStateOf<String?>(null)
     private var successes = 0
     private var dismissals = 0
     private var deleteTarget by mutableStateOf<String?>(null)
@@ -68,7 +70,16 @@ class SecondaryPasswordVerificationUiTest {
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
                 MaterialTheme {
-                    if (visible) SecondaryPasswordVerificationDialog(
+                    val email = approvalEmail
+                    if (visible && email != null) {
+                        BitwardenLoginVerificationDialog(
+                            manager = fixture.manager,
+                            email = email,
+                            onDismiss = { dismissals++; visible = false },
+                            onApprove = { successes++; visible = false },
+                            isRequestCurrent = requestCurrent::get,
+                        )
+                    } else if (visible) SecondaryPasswordVerificationDialog(
                         manager = fixture.manager,
                         onDismiss = { dismissals++; visible = false },
                         onSuccess = { generation ->
@@ -91,6 +102,22 @@ class SecondaryPasswordVerificationUiTest {
         compose.runOnIdle { visible = false }
         drainWorker()
         fixture.close()
+    }
+
+    @Test fun loginApprovalIdentifiesAccountAndRequiresMonicaPassword() {
+        val email = "synthetic.login.request@example.invalid"
+        compose.runOnIdle { approvalEmail = email }
+        compose.onNodeWithText(label(R.string.bw_login_approve_title)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.filter_bitwarden)).assertIsDisplayed()
+        compose.onNodeWithText(email).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.bw_login_monica_password)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.use_biometric)).assertDoesNotExist()
+        val approve = compose.onNodeWithText(label(R.string.bw_approval_approve))
+        approve.assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput(PASSWORD)
+        approve.assertIsEnabled().performClick()
+        compose.waitUntil(20_000) { successes == 1 }
+        assertEquals(0, dismissals)
     }
 
     @Test fun wrongPasswordCannotPublishAndCorrectPasswordCommitsOnce() {

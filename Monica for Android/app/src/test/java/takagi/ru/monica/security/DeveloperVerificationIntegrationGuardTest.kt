@@ -44,7 +44,7 @@ class DeveloperVerificationIntegrationGuardTest {
         ).readText()
 
         assertTrue(source.contains("requireIdentityVerification: Boolean = true"))
-        assertTrue(source.contains("if (requireIdentityVerification)"))
+        assertTrue(source.contains("requirePassword = requireIdentityVerification,"))
     }
 
     @Test
@@ -82,8 +82,13 @@ class DeveloperVerificationIntegrationGuardTest {
         val revoke = source.substringAfter("fun revoke() {").substringBefore("fun close()")
         assertTrue(revoke.contains("active.set(false)") && revoke.contains("pending?.cancel()") &&
             revoke.contains("work?.cancel()") && revoke.contains("password = \"\""))
-        assertTrue(source.contains("requireIdentityVerification = requirePassword && !busy") &&
-            source.contains("savePasswordTextState = false"))
+        assertTrue(source.contains("requireIdentityVerification = requirePassword,") &&
+            source.contains("busy = busy,"))
+        val dialog = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/common/dialog/VerificationDialog.kt"
+        ).readText()
+        assertTrue(dialog.contains("LocalSaveableStateRegistry provides null") &&
+            dialog.contains("SecureFlagPolicy.SecureOn") && dialog.contains("readOnly = busy"))
         assertFalse(source.contains("rememberSaveable"))
     }
 

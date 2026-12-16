@@ -64,7 +64,11 @@ import takagi.ru.monica.bitwarden.ui.BitwardenApprovalUiState
 import takagi.ru.monica.bitwarden.ui.BitwardenStep
 import takagi.ru.monica.bitwarden.ui.LoginRequestItem
 import takagi.ru.monica.notifications.LoginService
-import takagi.ru.monica.ui.common.dialog.DeleteConfirmationDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.WarningAmber
+import takagi.ru.monica.ui.common.dialog.VerificationAction
+import takagi.ru.monica.ui.common.dialog.VerificationDialog
 import takagi.ru.monica.ui.components.LocalLoginApprovalDismiss
 import takagi.ru.monica.ui.components.LoginApprovalSheet
 import takagi.ru.monica.ui.theme.MonicaTheme
@@ -262,7 +266,8 @@ class ApprovalAndDeleteDeviceTest {
         compose.setContent {
             MaterialTheme {
                 var password by remember { mutableStateOf(initialPassword) }
-                DeleteConfirmationDialog(
+                VerificationDialog(
+                    action = VerificationAction(Icons.Rounded.WarningAmber, Icons.Rounded.DeleteOutline, "Delete", destructive = true),
                     title = "Delete fixture",
                     target = "Fixture entry",
                     message = null,

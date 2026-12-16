@@ -3,7 +3,8 @@
     <string name="bw_login_denied">已拒絕登入</string>
     <string name="bw_login_changed">請求已變更或過期，請重新整理。</string>
     <string name="bw_login_uncertain">無法確認結果，請先重新整理。</string>
-    <string name="bw_login_verify">驗證 Monica 主密碼以核准新裝置登入 %1$s。</string>
+    <string name="bw_login_approve_title">核准新裝置登入</string>
+    <string name="bw_login_monica_password">Monica 主密碼</string>
     <string name="bw_login_prompt">有裝置要求登入 %1$s。</string>
     <string name="bw_login_review">檢視請求</string>
 </resources>

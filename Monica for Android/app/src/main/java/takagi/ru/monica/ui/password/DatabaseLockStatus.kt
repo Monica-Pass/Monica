@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -82,6 +83,7 @@ internal fun rememberDatabaseLockStatus(
                 title = stringResource(R.string.unlock),
                 message = stringResource(R.string.verify_master_password_desc),
                 confirmText = stringResource(R.string.unlock),
+                confirmIcon = Icons.Rounded.LockOpen,
                 onDismiss = { showUnlock = false },
                 isRequestCurrent = {
                     currentFilter == filter && showUnlock && !SessionManager.isUnlocked.value &&
@@ -167,7 +169,7 @@ internal fun BitwardenDatabaseUnlockDialog(
     if (!active) return
     M3IdentityVerifyDialog(
         title = stringResource(R.string.legacy_ui_unlock_vault),
-        message = if (busy) stringResource(R.string.loading) else stringResource(R.string.legacy_ui_unlock_account_hint, vault.email),
+        message = stringResource(R.string.legacy_ui_unlock_account_hint, vault.email),
         passwordValue = password,
         onPasswordChange = { if (!busy) { password = it; failure = null } },
         onDismiss = ::close,
@@ -193,14 +195,14 @@ internal fun BitwardenDatabaseUnlockDialog(
             }
         },
         confirmText = stringResource(R.string.unlock),
+        confirmIcon = Icons.Rounded.LockOpen,
         confirmEnabled = !busy && password.isNotEmpty(),
-        requireIdentityVerification = !busy,
+        busy = busy,
         destructiveConfirm = false,
         isPasswordError = failure != null,
         passwordErrorText = failure,
         icon = Icons.Default.Lock,
         showBiometricSlot = false,
-        savePasswordTextState = false,
         modifier = Modifier.testTag("database-unlock-dialog"),
     )
 }

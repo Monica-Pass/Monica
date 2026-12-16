@@ -5,14 +5,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -47,11 +46,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,6 +60,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
@@ -77,6 +75,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +103,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -118,25 +119,30 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.graphics.shapes.Morph
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.components.rememberOverlaySecurePolicy
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/**
- * Universal Material 3 Expressive delete confirmation dialog for Monica Android.
- *
- * Covers single-entry, batch, password-verified, biometric-assisted, and verification-exempt
- * deletion flows without assuming permanent removal or trash semantics.
- */
+internal data class VerificationAction(
+    val emblem: ImageVector,
+    val icon: ImageVector,
+    val label: String,
+    val destructive: Boolean = false,
+)
+
+/** The caller owns the password, request lifetime and authentication result. */
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
 )
 @Composable
-internal fun DeleteConfirmationDialog(
+internal fun VerificationDialog(
+    action: VerificationAction,
     title: String,
-    target: String,
+    target: String?,
     message: String?,
     requirePassword: Boolean,
     password: String,
@@ -150,12 +156,16 @@ internal fun DeleteConfirmationDialog(
     onBiometric: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    passwordLabel: String = stringResource(R.string.master_password),
+    modifier: Modifier = Modifier,
+    confirmEnabled: Boolean = true,
+    biometricHint: String? = null,
 ) {
     val motion = remember { MotionScheme.expressive() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val hasError = !error.isNullOrBlank()
     val showBiometric = requirePassword && biometricAvailable
-    val canConfirm = !closing && !busy && (!requirePassword || password.isNotEmpty())
+    val canConfirm = confirmEnabled && !closing && !busy && (!requirePassword || password.isNotEmpty())
 
     LaunchedEffect(busy) {
         if (busy) keyboardController?.hide()
@@ -171,6 +181,7 @@ internal fun DeleteConfirmationDialog(
         if (closing) onClosed()
     }
 
+    val dismiss by rememberUpdatedState(onDismiss)
     val capturedDensity = LocalDensity.current
     val capturedLayoutDirection = LocalLayoutDirection.current
     val capturedConfiguration = LocalConfiguration.current
@@ -179,7 +190,7 @@ internal fun DeleteConfirmationDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn,
+            securePolicy = if (action.destructive) SecureFlagPolicy.SecureOn else rememberOverlaySecurePolicy(),
             dismissOnBackPress = true,
             dismissOnClickOutside = true,
             usePlatformDefaultWidth = false,
@@ -210,7 +221,7 @@ internal fun DeleteConfirmationDialog(
                     .fillMaxSize()
                     .semantics { testTagsAsResourceId = true }
                     .safeDrawingPadding()
-                    .pointerInput(Unit) { detectTapGestures { onDismiss() } },
+                    .pointerInput(Unit) { detectTapGestures { dismiss() } },
                 contentAlignment = Alignment.Center,
             ) {
                 val fontScale = capturedDensity.fontScale
@@ -231,7 +242,7 @@ internal fun DeleteConfirmationDialog(
                 val scrollState = rememberScrollState()
 
                 Surface(
-                    modifier = Modifier
+                    modifier = modifier
                         .width(dialogWidth)
                         .heightIn(max = dialogMaxHeight)
                         .pointerInput(Unit) { detectTapGestures { /* keep interior taps inside */ } }
@@ -259,7 +270,8 @@ internal fun DeleteConfirmationDialog(
                                     bottom = if (scrollFooterWithBody) innerBottomPadding else 14.dp,
                                 ),
                         ) {
-                            DeleteDialogHeader(
+                            DialogHeader(
+                                action = action,
                                 title = title,
                                 hasError = hasError,
                                 busy = busy,
@@ -268,22 +280,20 @@ internal fun DeleteConfirmationDialog(
                                 motion = motion,
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            DeleteTargetCard(
-                                target = target,
-                                message = message,
-                                panelColor = panelColor,
-                            )
+                            if (!target.isNullOrBlank() || !message.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                TargetCard(target, message, panelColor)
+                            }
 
                             if (requirePassword) {
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                DeleteVerificationSection(
+                                VerificationSection(
+                                    passwordLabel = passwordLabel,
                                     password = password,
                                     error = error,
                                     hasError = hasError,
-                                    busy = busy,
+                                    busy = busy || closing,
                                     showBiometric = showBiometric,
                                     isLight = isLight,
                                     compactField = fontScale >= 1.5f,
@@ -292,19 +302,27 @@ internal fun DeleteConfirmationDialog(
                                     onPasswordChange = onPasswordChange,
                                     onBiometric = { if (!closing) onBiometric() },
                                 )
+                                if (!biometricHint.isNullOrBlank()) {
+                                    Text(
+                                        text = biometricHint,
+                                        modifier = Modifier.padding(start = 4.dp, top = 6.dp, end = 4.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             } else {
-                                DeleteErrorReveal(
+                                ErrorReveal(
                                     error = error,
                                     hasError = hasError,
                                     motionEnabled = motionEnabled,
-                                    motion = motion,
                                     topSpacing = 10.dp,
                                 )
                             }
 
                             if (scrollFooterWithBody) {
                                 Spacer(modifier = Modifier.height(18.dp))
-                                DeleteActionFooter(
+                                ActionFooter(
+                                    action = action,
                                     canConfirm = canConfirm,
                                     busy = busy,
                                     isLight = isLight,
@@ -320,7 +338,7 @@ internal fun DeleteConfirmationDialog(
                             val dividerAlpha by animateFloatAsState(
                                 targetValue = if (scrollState.canScrollForward) 1f else 0f,
                                 animationSpec = if (motionEnabled) motion.fastEffectsSpec() else snap(),
-                                label = "deleteScrollDivider",
+                                label = "verificationScrollDivider",
                             )
                             if (dividerAlpha > 0.01f) {
                                 HorizontalDivider(
@@ -339,7 +357,8 @@ internal fun DeleteConfirmationDialog(
                                         bottom = innerBottomPadding,
                                     ),
                             ) {
-                                DeleteActionFooter(
+                                ActionFooter(
+                                    action = action,
                                     canConfirm = canConfirm,
                                     busy = busy,
                                     isLight = isLight,
@@ -359,7 +378,8 @@ internal fun DeleteConfirmationDialog(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DeleteDialogHeader(
+private fun DialogHeader(
+    action: VerificationAction,
     title: String,
     hasError: Boolean,
     busy: Boolean,
@@ -369,7 +389,8 @@ private fun DeleteDialogHeader(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val emblem: @Composable () -> Unit = {
-        DeleteHeroEmblem(
+        HeroEmblem(
+            action = action,
             hasError = hasError,
             busy = busy,
             motionEnabled = motionEnabled,
@@ -411,7 +432,8 @@ private fun DeleteDialogHeader(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DeleteHeroEmblem(
+private fun HeroEmblem(
+    action: VerificationAction,
     hasError: Boolean,
     busy: Boolean,
     motionEnabled: Boolean,
@@ -436,14 +458,22 @@ private fun DeleteHeroEmblem(
 
     val colorSpec = if (motionEnabled) motion.fastEffectsSpec<Color>() else snap()
     val containerColor by animateColorAsState(
-        targetValue = if (hasError && !busy) colorScheme.error else colorScheme.errorContainer,
+        targetValue = when {
+            hasError && !busy -> colorScheme.error
+            action.destructive -> colorScheme.errorContainer
+            else -> colorScheme.primaryContainer
+        },
         animationSpec = colorSpec,
-        label = "deleteHeroBg",
+        label = "verificationHeroBg",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (hasError && !busy) colorScheme.onError else colorScheme.onErrorContainer,
+        targetValue = when {
+            hasError && !busy -> colorScheme.onError
+            action.destructive -> colorScheme.onErrorContainer
+            else -> colorScheme.onPrimaryContainer
+        },
         animationSpec = colorSpec,
-        label = "deleteHeroFg",
+        label = "verificationHeroFg",
     )
 
     Box(
@@ -474,10 +504,10 @@ private fun DeleteHeroEmblem(
                         )
                 }
             },
-            label = "deleteHeroIcon",
+            label = "verificationHeroIcon",
         ) { state ->
             when (state) {
-                2 -> DeleteBusySpinner(
+                2 -> BusySpinner(
                     color = contentColor,
                     motionEnabled = motionEnabled,
                     modifier = Modifier
@@ -493,7 +523,7 @@ private fun DeleteHeroEmblem(
                         .graphicsLayer { rotationZ = -rotation.value },
                 )
                 else -> Icon(
-                    imageVector = Icons.Rounded.WarningAmber,
+                    imageVector = action.emblem,
                     contentDescription = null,
                     tint = contentColor,
                     modifier = Modifier
@@ -506,8 +536,8 @@ private fun DeleteHeroEmblem(
 }
 
 @Composable
-private fun DeleteTargetCard(
-    target: String,
+private fun TargetCard(
+    target: String?,
     message: String?,
     panelColor: Color,
 ) {
@@ -525,16 +555,18 @@ private fun DeleteTargetCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = target,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.onSurface,
-                softWrap = true,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (!target.isNullOrBlank()) {
+                Text(
+                    text = target,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                    softWrap = true,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (trimmedMessage.isNotEmpty()) {
                 Text(
                     text = trimmedMessage,
@@ -552,7 +584,8 @@ private fun DeleteTargetCard(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DeleteVerificationSection(
+private fun VerificationSection(
+    passwordLabel: String,
     password: String,
     error: String?,
     hasError: Boolean,
@@ -576,7 +609,7 @@ private fun DeleteVerificationSection(
     val topRadius by animateDpAsState(
         targetValue = if (focused || hasError) 16.dp else 22.dp,
         animationSpec = cornerSpec,
-        label = "deletePasswordTopRadius",
+        label = "verificationPasswordTopRadius",
     )
     val bottomRadius by animateDpAsState(
         targetValue = when {
@@ -585,7 +618,7 @@ private fun DeleteVerificationSection(
             else -> 22.dp
         },
         animationSpec = cornerSpec,
-        label = "deletePasswordBottomRadius",
+        label = "verificationPasswordBottomRadius",
     )
     val fieldShape = RoundedCornerShape(
         topStart = topRadius,
@@ -601,7 +634,7 @@ private fun DeleteVerificationSection(
             else -> if (isLight) colorScheme.surfaceContainerLow else colorScheme.surfaceContainer
         },
         animationSpec = colorSpec,
-        label = "deletePasswordContainer",
+        label = "verificationPasswordContainer",
     )
     val borderColor by animateColorAsState(
         targetValue = when {
@@ -610,7 +643,7 @@ private fun DeleteVerificationSection(
             else -> Color.Transparent
         },
         animationSpec = colorSpec,
-        label = "deletePasswordBorder",
+        label = "verificationPasswordBorder",
     )
 
     val shakeOffsetDp = remember { Animatable(0f) }
@@ -654,75 +687,80 @@ private fun DeleteVerificationSection(
             color = containerColor,
             border = if (borderColor.alpha > 0.01f) BorderStroke(1.5.dp, borderColor) else null,
         ) {
-            TextField(
-                value = password,
-                onValueChange = { if (!busy) onPasswordChange(it) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("delete_password"),
-                enabled = !busy,
-                singleLine = true,
-                isError = hasError,
-                interactionSource = interactions,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = keyboardOptions,
-                keyboardActions = KeyboardActions(
-                    onDone = { keyboard?.hide() },
-                ),
-                textStyle = MaterialTheme.typography.bodyLarge,
-                label = {
-                    Text(
-                        text = stringResource(R.string.master_password),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                leadingIcon = {
-                    PasswordLeadingBadge(
-                        focused = focused,
-                        hasError = hasError,
-                        compact = compactField,
-                        motionEnabled = motionEnabled,
-                        motion = motion,
-                    )
-                },
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    errorContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                    errorIndicatorColor = Color.Transparent,
-                    focusedTextColor = colorScheme.onSurface,
-                    unfocusedTextColor = colorScheme.onSurface,
-                    disabledTextColor = colorScheme.onSurface.copy(alpha = 0.52f),
-                    errorTextColor = colorScheme.onErrorContainer,
-                    focusedLabelColor = colorScheme.primary,
-                    unfocusedLabelColor = colorScheme.onSurfaceVariant,
-                    disabledLabelColor = colorScheme.onSurfaceVariant.copy(alpha = 0.52f),
-                    errorLabelColor = colorScheme.error,
-                    cursorColor = colorScheme.primary,
-                    errorCursorColor = colorScheme.error,
-                ),
-            )
+            // Keep editor state out of saved instance state, including selection and IME composition.
+            CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
+                TextField(
+                    value = password,
+                    onValueChange = { if (!busy) onPasswordChange(it) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("delete_password"),
+                    enabled = !busy,
+                    readOnly = busy,
+                    singleLine = true,
+                    isError = hasError,
+                    interactionSource = interactions,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = KeyboardActions(
+                        onDone = { keyboard?.hide() },
+                    ),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                    label = {
+                        Text(
+                            text = passwordLabel,
+                            style = if (compactField && !focused && password.isEmpty()) {
+                                MaterialTheme.typography.bodyMedium
+                            } else LocalTextStyle.current,
+                        )
+                    },
+                    leadingIcon = {
+                        PasswordLeadingBadge(
+                            focused = focused,
+                            hasError = hasError,
+                            compact = compactField,
+                            motionEnabled = motionEnabled,
+                            motion = motion,
+                        )
+                    },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        errorContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                        errorIndicatorColor = Color.Transparent,
+                        focusedTextColor = colorScheme.onSurface,
+                        unfocusedTextColor = colorScheme.onSurface,
+                        disabledTextColor = colorScheme.onSurface.copy(alpha = 0.52f),
+                        errorTextColor = colorScheme.onErrorContainer,
+                        focusedLabelColor = colorScheme.primary,
+                        unfocusedLabelColor = colorScheme.onSurfaceVariant,
+                        disabledLabelColor = colorScheme.onSurfaceVariant.copy(alpha = 0.52f),
+                        errorLabelColor = colorScheme.error,
+                        cursorColor = colorScheme.primary,
+                        errorCursorColor = colorScheme.error,
+                    ),
+                )
+            }
         }
 
-        DeleteErrorReveal(
+        // Keep the join in layout when validation changes. Removing it for one frame
+        // makes the centered dialog shrink just before it starts growing.
+        if (showBiometric) Spacer(Modifier.height(3.dp))
+        ErrorReveal(
             error = error,
             hasError = hasError,
             motionEnabled = motionEnabled,
-            motion = motion,
-            topSpacing = 8.dp,
+            topSpacing = if (showBiometric) 5.dp else 8.dp,
             bottomSpacing = if (showBiometric) 8.dp else 0.dp,
         )
 
         if (showBiometric) {
-            if (!hasError) {
-                Spacer(modifier = Modifier.height(3.dp))
-            }
-            DeleteBiometricTile(
+            BiometricTile(
+                label = stringResource(R.string.use_biometric),
                 busy = busy,
                 connectedTop = !hasError,
                 motionEnabled = motionEnabled,
@@ -753,7 +791,7 @@ private fun PasswordLeadingBadge(
                 else -> colorScheme.onSurfaceVariant
             },
             animationSpec = colorSpec,
-            label = "deleteLockCompactTint",
+            label = "verificationLockCompactTint",
         )
         Icon(
             imageVector = Icons.Rounded.Lock,
@@ -783,7 +821,7 @@ private fun PasswordLeadingBadge(
             else -> colorScheme.surfaceContainerHighest
         },
         animationSpec = colorSpec,
-        label = "deleteLockBadgeBg",
+        label = "verificationLockBadgeBg",
     )
     val badgeFg by animateColorAsState(
         targetValue = when {
@@ -792,7 +830,7 @@ private fun PasswordLeadingBadge(
             else -> colorScheme.onSurfaceVariant
         },
         animationSpec = colorSpec,
-        label = "deleteLockBadgeFg",
+        label = "verificationLockBadgeFg",
     )
 
     Box(
@@ -815,13 +853,11 @@ private fun PasswordLeadingBadge(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DeleteErrorReveal(
+private fun ErrorReveal(
     error: String?,
     hasError: Boolean,
     motionEnabled: Boolean,
-    motion: MotionScheme,
     topSpacing: Dp = 8.dp,
     bottomSpacing: Dp = 0.dp,
 ) {
@@ -831,37 +867,23 @@ private fun DeleteErrorReveal(
         retainedError = error.orEmpty()
     }
 
-    val visibility = remember(motionEnabled) { MutableTransitionState(hasError) }
-    visibility.targetState = hasError
-    val transition = updateTransition(visibility, label = "deleteErrorTransition")
-    val heightSpec = remember {
-        spring<Float>(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 460f,
-            visibilityThreshold = 0.001f,
-        )
+    val reveal = remember { Animatable(if (hasError) 1f else 0f) }
+    LaunchedEffect(hasError, motionEnabled) {
+        val target = if (hasError) 1f else 0f
+        if (motionEnabled) {
+            reveal.animateTo(target, tween(
+                durationMillis = if (hasError) 360 else 300,
+                easing = CubicBezierEasing(0.35f, 0f, 0.3f, 1f),
+            ))
+        } else {
+            reveal.snapTo(target)
+        }
+        if (!hasError) retainedError = ""
     }
 
-    val heightFraction by transition.animateFloat(
-        transitionSpec = { if (motionEnabled) heightSpec else snap() },
-        label = "deleteErrorHeight",
-    ) { visible -> if (visible) 1f else 0f }
-
-    val contentAlpha by transition.animateFloat(
-        transitionSpec = { if (motionEnabled) motion.fastEffectsSpec() else snap() },
-        label = "deleteErrorAlpha",
-    ) { visible -> if (visible) 1f else 0f }
-
-    val keepInTree = if (motionEnabled) {
-        visibility.currentState || visibility.targetState || !visibility.isIdle || heightFraction > 0.001f
-    } else {
-        hasError
-    }
-
-    if (keepInTree && retainedError.isNotBlank()) {
+    if (retainedError.isNotBlank()) {
         SmoothHeightReveal(
-            heightFraction = heightFraction,
-            contentAlpha = contentAlpha,
+            fraction = { if (motionEnabled) reveal.value else if (hasError) 1f else 0f },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -912,7 +934,8 @@ private fun DeleteErrorReveal(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DeleteBiometricTile(
+private fun BiometricTile(
+    label: String,
     busy: Boolean,
     connectedTop: Boolean,
     motionEnabled: Boolean,
@@ -932,12 +955,12 @@ private fun DeleteBiometricTile(
             else -> 18.dp
         },
         animationSpec = cornerSpec,
-        label = "deleteBiometricTopRadius",
+        label = "verificationBiometricTopRadius",
     )
     val bottomRadius by animateDpAsState(
         targetValue = if (pressed && motionEnabled) 14.dp else 22.dp,
         animationSpec = cornerSpec,
-        label = "deleteBiometricBottomRadius",
+        label = "verificationBiometricBottomRadius",
     )
     val containerColor by animateColorAsState(
         targetValue = if (busy) {
@@ -946,7 +969,7 @@ private fun DeleteBiometricTile(
             colorScheme.secondaryContainer
         },
         animationSpec = colorSpec,
-        label = "deleteBiometricBg",
+        label = "verificationBiometricBg",
     )
     val contentColor by animateColorAsState(
         targetValue = if (busy) {
@@ -955,7 +978,7 @@ private fun DeleteBiometricTile(
             colorScheme.onSecondaryContainer
         },
         animationSpec = colorSpec,
-        label = "deleteBiometricFg",
+        label = "verificationBiometricFg",
     )
 
     Surface(
@@ -1006,7 +1029,7 @@ private fun DeleteBiometricTile(
             }
 
             Text(
-                text = stringResource(R.string.use_biometric),
+                text = label,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 softWrap = true,
@@ -1026,7 +1049,8 @@ private fun DeleteBiometricTile(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DeleteActionFooter(
+private fun ActionFooter(
+    action: VerificationAction,
     canConfirm: Boolean,
     busy: Boolean,
     isLight: Boolean,
@@ -1045,19 +1069,16 @@ private fun DeleteActionFooter(
         },
         contentColor = colorScheme.onSurface,
     )
+    val busyContent = if (action.destructive) colorScheme.onErrorContainer else colorScheme.onPrimaryContainer
     val confirmColors = ButtonDefaults.buttonColors(
-        containerColor = colorScheme.error,
-        contentColor = colorScheme.onError,
-        disabledContainerColor = if (busy) {
-            colorScheme.errorContainer
-        } else {
-            colorScheme.onSurface.copy(alpha = 0.12f)
+        containerColor = if (action.destructive) colorScheme.error else colorScheme.primary,
+        contentColor = if (action.destructive) colorScheme.onError else colorScheme.onPrimary,
+        disabledContainerColor = when {
+            !busy -> colorScheme.onSurface.copy(alpha = 0.12f)
+            action.destructive -> colorScheme.errorContainer
+            else -> colorScheme.primaryContainer
         },
-        disabledContentColor = if (busy) {
-            colorScheme.onErrorContainer
-        } else {
-            colorScheme.onSurface.copy(alpha = 0.38f)
-        },
+        disabledContentColor = if (busy) busyContent else colorScheme.onSurface.copy(alpha = 0.38f),
     )
 
     EqualSizeActionButtons(
@@ -1097,21 +1118,21 @@ private fun DeleteActionFooter(
 
         val confirmContent: @Composable () -> Unit = {
             if (busy) {
-                DeleteBusySpinner(
-                    color = colorScheme.onErrorContainer,
+                BusySpinner(
+                    color = busyContent,
                     motionEnabled = motionEnabled,
                     modifier = Modifier.size(18.dp),
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
+                    imageVector = action.icon,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
             }
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = stringResource(R.string.delete),
+                text = action.label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
@@ -1144,7 +1165,7 @@ private fun DeleteActionFooter(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DeleteBusySpinner(
+private fun BusySpinner(
     color: Color,
     motionEnabled: Boolean,
     modifier: Modifier = Modifier,
@@ -1183,8 +1204,7 @@ private class MorphingPolygonShape(
 
 @Composable
 private fun SmoothHeightReveal(
-    heightFraction: Float,
-    contentAlpha: Float,
+    fraction: () -> Float,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -1192,7 +1212,7 @@ private fun SmoothHeightReveal(
         content = content,
         modifier = modifier
             .clipToBounds()
-            .graphicsLayer { alpha = contentAlpha.coerceIn(0f, 1f) },
+            .graphicsLayer { alpha = fraction() },
     ) { measurables, constraints ->
         val childConstraints = constraints.copy(
             minHeight = 0,
@@ -1200,7 +1220,9 @@ private fun SmoothHeightReveal(
         )
         val placeables = measurables.map { it.measure(childConstraints) }
         val naturalHeight = placeables.maxOfOrNull { it.height } ?: 0
-        val currentHeight = (naturalHeight * heightFraction.coerceIn(0f, 1f)).roundToInt()
+        // Read during measurement so the frame, footer and tile move together without
+        // recomposing the content or running a second animation on the outer surface.
+        val currentHeight = (naturalHeight * fraction()).roundToInt()
         layout(constraints.maxWidth, constraints.constrainHeight(currentHeight)) {
             placeables.forEach { it.placeRelative(0, 0) }
         }

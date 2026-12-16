@@ -1,6 +1,8 @@
 package takagi.ru.monica.bitwarden.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -155,10 +157,36 @@ internal fun LoginRequestsScreen(
             confirmation = null
             requests = requests - shown
         }
-        SecondaryPasswordVerificationDialog(manager, onDismiss = { confirmation = null },
-            onSuccess = { if (confirmation == shown) respond(shown, true) },
-            message = stringResource(R.string.bw_login_verify, email),
-            isRequestCurrent = { active() && confirmation == shown && shown in requests &&
-                System.currentTimeMillis() < shown.expiresAt })
+        BitwardenLoginVerificationDialog(
+            manager = manager,
+            email = email,
+            onDismiss = { confirmation = null },
+            onApprove = { if (confirmation == shown) respond(shown, true) },
+            isRequestCurrent = {
+                active() && confirmation == shown && shown in requests && System.currentTimeMillis() < shown.expiresAt
+            },
+        )
     }
+}
+
+@Composable
+internal fun BitwardenLoginVerificationDialog(
+    manager: SecurityManager,
+    email: String,
+    onDismiss: () -> Unit,
+    onApprove: () -> Unit,
+    isRequestCurrent: () -> Boolean,
+) {
+    SecondaryPasswordVerificationDialog(
+        manager = manager,
+        onDismiss = onDismiss,
+        onSuccess = { onApprove() },
+        title = stringResource(R.string.bw_login_approve_title),
+        target = stringResource(R.string.filter_bitwarden),
+        message = email,
+        passwordLabel = stringResource(R.string.bw_login_monica_password),
+        icon = Icons.Rounded.VerifiedUser,
+        confirmText = stringResource(R.string.bw_approval_approve),
+        isRequestCurrent = isRequestCurrent,
+    )
 }

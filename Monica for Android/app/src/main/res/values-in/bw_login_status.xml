@@ -3,7 +3,8 @@
     <string name="bw_login_denied">Login ditolak</string>
     <string name="bw_login_changed">Permintaan berubah atau kedaluwarsa. Muat ulang.</string>
     <string name="bw_login_uncertain">Hasil belum pasti. Muat ulang dahulu.</string>
-    <string name="bw_login_verify">Verifikasi sandi utama Monica untuk menyetujui login ke %1$s.</string>
+    <string name="bw_login_approve_title">Setujui login baru</string>
+    <string name="bw_login_monica_password">Sandi utama Monica</string>
     <string name="bw_login_prompt">Perangkat meminta login ke %1$s.</string>
     <string name="bw_login_review">Tinjau</string>
 </resources>

@@ -772,7 +772,9 @@ fun ExportDataScreen(
     val request = jsonRequest
     if (request != null) takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog(
         manager = security,
-        title = stringResource(R.string.verify_identity), message = stringResource(R.string.bw_json_boundary),
+        title = stringResource(R.string.export_data),
+        icon = Icons.Default.Upload,
+        message = stringResource(R.string.bw_json_boundary),
         confirmText = stringResource(R.string.start_export),
         requirePassword = security.isMasterPasswordSet(),
         isRequestCurrent = { showJsonIdentity && currentJson(request) },
@@ -798,7 +800,9 @@ fun ExportDataScreen(
     if (showSteamIdentity && steamRequest != null) key(steamRequest) {
         takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog(
             manager = security,
-            title = stringResource(R.string.verify_identity), message = stringResource(R.string.steam_mafile_export_verify_message),
+            title = stringResource(R.string.export_data),
+            icon = Icons.Default.Upload,
+            message = stringResource(R.string.steam_mafile_export_verify_message),
             confirmText = stringResource(R.string.start_export),
             requirePassword = security.isMasterPasswordSet(),
             isRequestCurrent = { currentSteam(steamRequest) },

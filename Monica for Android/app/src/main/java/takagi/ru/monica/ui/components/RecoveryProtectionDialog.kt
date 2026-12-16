@@ -91,11 +91,10 @@ internal fun RecoveryProtectionDialog(manager: SecurityManager, onDismiss: () ->
         confirmText = stringResource(R.string.recovery_protection_verify),
         icon = Icons.Default.Security,
         confirmEnabled = !busy && password.isNotEmpty(),
-        requireIdentityVerification = !busy,
+        busy = busy,
         destructiveConfirm = false,
         isPasswordError = error != null,
         passwordErrorText = error?.let { stringResource(it) },
         showBiometricSlot = false,
-        savePasswordTextState = false,
     )
 }

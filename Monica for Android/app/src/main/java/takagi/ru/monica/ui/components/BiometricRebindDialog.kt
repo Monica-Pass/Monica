@@ -91,11 +91,10 @@ internal fun BiometricRebindDialog(manager: SecurityManager, onDismiss: () -> Un
         confirmText = stringResource(R.string.biometric_repair_confirm),
         icon = Icons.Default.Fingerprint,
         confirmEnabled = !busy && password.isNotEmpty(),
-        requireIdentityVerification = !busy,
+        busy = busy,
         destructiveConfirm = false,
         isPasswordError = error != null,
         passwordErrorText = error?.let { stringResource(it) },
         showBiometricSlot = false,
-        savePasswordTextState = false,
     )
 }
