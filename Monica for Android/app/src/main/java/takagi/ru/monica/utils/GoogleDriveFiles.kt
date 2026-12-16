@@ -54,9 +54,10 @@ internal class GoogleDriveFiles internal constructor(
     private fun unconfirmed(): Nothing = throw IOException(strings.get(R.string.cloud_message_upload_unconfirmed, "Google Drive"))
 
     // Consume and close the body inside the callback. Cancelling the coroutine also cancels a blocked body read.
-    private suspend fun <T> send(request: Request, consume: (Response) -> T): T {
+    private suspend fun <T> send(request: Request, beforeSend: () -> Unit = {}, consume: (Response) -> T): T {
         for (attempt in 0..1) {
             val access = token()
+            beforeSend()
             try {
                 return suspendCancellableCoroutine { c ->
                     val call = http.newCall(request.newBuilder().header("Authorization", "Bearer $access").build())
@@ -134,9 +135,9 @@ internal class GoogleDriveFiles internal constructor(
     suspend fun child(parentId: String, name: String) = search(parentId,name).singleOrNull()
     private suspend fun newId(): String = safeId(json(Request.Builder().url(url("drive/v3/files/generateIds",
         "count" to "1", "space" to "drive"))).getValue("ids").jsonArray.single().jsonPrimitive.content)
-    private suspend fun newMetadata(parent: String,name: String,kind: String?,folder: Boolean): JsonObject {
+    private suspend fun newMetadata(parent: String,name: String,kind: String?,folder: Boolean, uniqueBackup: Boolean = false): JsonObject {
         require(name.isNotBlank() && name.none { it == '/' || it == '\\' || it == '\u0000' }) { strings.get(R.string.cloud_message_filename_separator) }
-        if (child(parent,name) != null) throw IOException(strings.get(R.string.cloud_message_item_exists))
+        if (!uniqueBackup && child(parent,name) != null) throw IOException(strings.get(R.string.cloud_message_item_exists))
         val id = newId()
         return buildJsonObject {
             put("id",id); put("name",name); putJsonArray("parents") { add(safeId(parent)) }
@@ -151,29 +152,53 @@ internal class GoogleDriveFiles internal constructor(
         return item
     }
     suspend fun upload(parentId: String,name: String,file: File,kind: String? = null): DriveItem = withContext(Dispatchers.IO) {
-        require(file.isFile); val digest = file.inputStream().use { it.hash() }
-        create(parentId,name,file.asRequestBody(BINARY.toMediaType()),digest,kind)
+        require(file.isFile)
+        create(parentId,name,file.asRequestBody(BINARY.toMediaType()),file.inputStream().use { it.hash() },kind)
+    }
+    // Each backup has its own random name and preallocated ID. No lookup by name is needed to create it.
+    suspend fun uploadBackup(parent: String, file: File, automatic: Boolean, kind: String, hash: String,
+        beforeWrite: () -> Unit): DriveItem = withContext(Dispatchers.IO) {
+        require(file.isFile)
+        val suffix = if (automatic) "_auto.enc.zip" else "_permanent.enc.zip"
+        val name = file.name.removeSuffix(".enc.zip") + suffix
+        create(parent, name, file.asRequestBody(BINARY.toMediaType()), hash, kind, uniqueBackup = true, beforeWrite = beforeWrite)
     }
     suspend fun create(parent: String,name: String,bytes: ByteArray): DriveItem = create(parent,name,
         bytes.toRequestBody(BINARY.toMediaType()), MessageDigest.getInstance("SHA-256").digest(bytes).hex(),null)
-    private suspend fun create(parent: String,name: String,body: RequestBody,hash: String,kind: String?): DriveItem {
-        val meta = newMetadata(parent,name,kind,false)
+    private suspend fun resumableRequest(meta: JsonObject, body: RequestBody, beforeWrite: () -> Unit): Request {
         val start = Request.Builder().url(url("upload/drive/v3/files", "uploadType" to "resumable", "fields" to FIELDS))
             .header("X-Upload-Content-Type",BINARY).header("X-Upload-Content-Length", body.contentLength().toString()).post(meta.body())
-        val location = send(start.build()) { it.header("Location")?.toHttpUrl() ?: unconfirmed() }
+        val location = send(start.build(), beforeWrite) { it.header("Location")?.toHttpUrl() ?: unconfirmed() }
         if (location.scheme != origin.scheme || location.host != origin.host || location.port != origin.port ||
             location.username.isNotEmpty() || location.password.isNotEmpty() || !location.encodedPath.startsWith("/upload/drive/")) unconfirmed()
+        return Request.Builder().url(location).put(body).build()
+    }
+    private suspend fun create(parent: String,name: String,body: RequestBody,hash: String,kind: String?,
+        uniqueBackup: Boolean = false, beforeWrite: () -> Unit = {}): DriveItem {
+        val meta = newMetadata(parent, name, kind, folder = false, uniqueBackup = uniqueBackup)
+        val request = if (uniqueBackup && body.contentLength() <= 5_000_000L) {
+            val multipart = MultipartBody.Builder().setType("multipart/related".toMediaType())
+                .addPart(meta.body()).addPart(body).build()
+            Request.Builder().url(url("upload/drive/v3/files", "uploadType" to "multipart", "fields" to FIELDS))
+                .post(multipart).build()
+        } else resumableRequest(meta, body, beforeWrite)
         val item = try {
-            json(Request.Builder().url(location).put(body)).item()
+            send(request, beforeWrite) {
+                Json.parseToJsonElement(requireNotNull(it.body).string()).jsonObject.item()
+            }
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive()
-            // The final PUT may already have committed. Only read back the ID allocated for this upload.
+            // The upload may already have committed. Only read back the ID allocated for this upload.
             if (e is GoogleDriveHttpException && (!e.transientFailure() || e.retryAfter != null)) throw e
             try { metadata(meta.getValue("id").jsonPrimitive.content) }
             catch (_: IOException) { unconfirmed() }
         }
-        if (item.id != meta.text("id") || item.size != body.contentLength() || item.sha256 != hash ||
-            item.kind != kind || child(parent,name)?.id != item.id) unconfirmed()
+        if (item.id != meta.text("id") || item.size != body.contentLength() || item.sha256 != hash || item.kind != kind) unconfirmed()
+        if (uniqueBackup && (item.folder || item.name != name)) unconfirmed()
+        // Drive returns a concrete ID for the root alias. Confirm membership by query in that case.
+        if (uniqueBackup && parent != "root") {
+            if (item.parents.singleOrNull() != parent) unconfirmed()
+        } else if (child(parent,name)?.id != item.id) unconfirmed()
         return item
     }
     private fun media(id: String) = Request.Builder().url(fileUrl(id,"alt" to "media")).build()

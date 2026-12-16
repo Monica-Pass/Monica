@@ -4,6 +4,7 @@ package takagi.ru.monica.data
  * 备份偏好设置数据类
  * 用于控制云备份及文件 ZIP 导出中包含哪些内容类型
  */
+@kotlinx.serialization.Serializable
 data class BackupPreferences(
     val includePasswords: Boolean = true,
     val includeAuthenticators: Boolean = true,

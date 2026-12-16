@@ -53,7 +53,7 @@ internal object FolderBackupScheduler {
     fun start(context: Context) {
         val app = context.applicationContext
         scope.launch {
-            runCatching { if (prefs(app).getBoolean("configured", false)) observe(app) }
+            runCatching { if (prefs(app).getBoolean("configured", false) || GoogleBackupScheduler.enabled(app)) observe(app) }
                 .onFailure { android.util.Log.w("FolderBackup", "Observation deferred: ${it.javaClass.simpleName}") }
         }
         scope.launch(Dispatchers.Main) {
@@ -64,8 +64,9 @@ internal object FolderBackupScheduler {
                         if (unlocked) while (true) {
                             withContext(Dispatchers.IO) {
                                 runCatching {
-                                    if (prefs(app).getBoolean("configured", false)) observe(app)
+                                    if (prefs(app).getBoolean("configured", false) || GoogleBackupScheduler.enabled(app)) observe(app)
                                     if (prefs(app).getBoolean("automatic", false)) enqueue(app)
+                                    GoogleBackupScheduler.enqueue(app)
                                 }.onFailure { android.util.Log.w("FolderBackup", "Scheduling deferred: ${it.javaClass.simpleName}") }
                             }
                             delay(60_000)
@@ -76,7 +77,7 @@ internal object FolderBackupScheduler {
         }
     }
 
-    private fun observe(context: Context) = synchronized(lock) {
+    internal fun observe(context: Context) = synchronized(lock) {
         if (observing) return@synchronized
         val app = context.applicationContext
         fun observer(vararg tables: String) = object : InvalidationTracker.Observer(tables) {
@@ -84,15 +85,20 @@ internal object FolderBackupScheduler {
                 // Track every configured vault mutation, including manual-only backup sessions.
                 // Invalidation already runs off the UI thread; do not defer the revision update.
                 try {
-                    if (prefs(app).getBoolean("configured", false)) changed(app)
+                    if (prefs(app).getBoolean("configured", false) && tables.any { it != "local_keepass_databases" }) changed(app)
                 } catch (error: Exception) {
                     revisionTrackingFailed = true
                     android.util.Log.w("FolderBackup", "Revision tracking failed: ${error.javaClass.simpleName}")
                 }
+                try {
+                    GoogleBackupScheduler.changed(app, tables)
+                } catch (error: Exception) {
+                    android.util.Log.w("GoogleBackup", "Scheduling deferred: ${error.javaClass.simpleName}")
+                }
             }
         }
         val local = observer("password_entries", "secure_items", "custom_fields", "attachments", "passkeys",
-            "password_history_entries", "categories")
+            "password_history_entries", "categories", "local_keepass_databases")
         val steam = observer("steam_accounts")
         PasswordDatabase.getDatabase(app).invalidationTracker.addObserver(local)
         SteamDatabase.getDatabase(app).invalidationTracker.addObserver(steam)

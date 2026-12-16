@@ -40,6 +40,8 @@
 
 - 普通 Android 版新增 Google 云端硬盘，可为 Monica 本地数据创建加密备份或恢复，在 KeePass 和 MDBX 管理页连接云端数据库。只申请应用文件访问权限，切换 Google 账号不会解除原账号的授权。
 - Google 云端硬盘可按账号在本机预设备份密码。打包期间数据变化或读取时短暂断线会自动重试一次，上传回执丢失时会核对云端文件。
+- Google 云端硬盘可按账号记住备份范围和加密格式。保存备份密码后，可开启自动备份和变更后备份，联网且 Monica 在前台解锁时执行。
+- 加快 Google 云端硬盘备份。仅备份验证器时会跳过其他条目的附件，全量备份中的附件只保存一份可跨设备恢复的副本，小文件上传也减少了网络请求。
 
 - 修复银行卡和证件详情展开字段菜单时，卡片位置和间距发生跳动的问题。
 - 从卡包打开回收站时，「新建」不再遮住返回按钮。点击返回按钮或使用系统返回都能回到卡包。
@@ -110,6 +112,8 @@
 
 - The regular Android app adds Google Drive for encrypted backup and restore of Monica local data, and for cloud databases in the KeePass and MDBX managers. Monica requests per-file access; switching Google accounts keeps the previous account’s grant intact.
 - Google Drive can remember a backup password on this device for each account. Monica retries once if data changes during capture or a read is interrupted, and checks the uploaded file if the final response is lost.
+- Google Drive remembers the selected content and encryption format per account. After saving a backup password, you can enable automatic backups and backups after changes. They run when Monica is unlocked in the foreground and the device is online.
+- Faster Google Drive backups skip unrelated attachments when you select only authenticators, keep one portable copy of each attachment in full backups, and use fewer network requests for small uploads.
 
 - Fixed card and ID detail tiles shifting when a field action menu opens.
 - In Trash opened from Wallet, Add no longer covers the Back button. Both the button and Android's Back action return to Wallet.

@@ -100,6 +100,9 @@ class SecureItemRepository(
 
     suspend fun getAllLocalItems(): List<SecureItem> = secureItemDao.getLocalItemsIncludingArchived()
 
+    suspend fun getLocalBackupItems(types: Set<ItemType>): List<SecureItem> =
+        secureItemDao.getLocalItemsIncludingArchived(types)
+
     suspend fun getDeletedItemsSync(): List<SecureItem> = secureItemDao.getDeletedItemsSync()
     
     fun getItemsByType(type: ItemType): Flow<List<SecureItem>> {

@@ -52,8 +52,10 @@ interface SecureItemDao {
 
     /** Keep selection and payload reads in one snapshot; archived local rows are backed up too. */
     @Transaction
-    suspend fun getLocalItemsIncludingArchived(): List<SecureItem> {
-        val ids = getBackupItemMetadata().filter { it.isLocalOnlyItem() }.map { it.id }
+    suspend fun getLocalItemsIncludingArchived(types: Set<ItemType>? = null): List<SecureItem> {
+        if (types?.isEmpty() == true) return emptyList()
+        val ids = getBackupItemMetadata(types?.singleOrNull())
+            .filter { (types == null || it.itemType in types) && it.isLocalOnlyItem() }.map { it.id }
         // Stay below SQLite's bind limit even on older Android versions.
         return ids.chunked(900).flatMap { getItemsByIds(it) }.sortedBy { it.id }
     }

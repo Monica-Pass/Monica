@@ -43,9 +43,24 @@ private fun GoogleBackupAccountScreen(passwords: PasswordRepository, items: Secu
     var initializing by remember { mutableStateOf(true) }
     var signing by remember { mutableStateOf(false) }
     var accountError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val picker = rememberGoogleDriveSignIn(onAccount = {
         // Do not keep a bearer token in screen state. All file requests are pinned to this account.
-        account = it.accountId; signing = false; accountError = null
+        val selected = it.accountId
+        scope.launch {
+            try {
+                val previous = location
+                if (previous != null && previous.account != selected) withContext(Dispatchers.IO) {
+                    val settings = GoogleBackupSettings(context)
+                    val old = settings.plan(previous.account)
+                    if (old.automatic) settings.configure(previous, old.copy(automatic = false))
+                }
+                account = selected
+                accountError = null
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { accountError = resources.getString(R.string.folder_backup_failed) }
+            finally { signing = false }
+        }
     }, onError = {
         signing = false
         if (it !is CancellationException) accountError = it.localizedMessage ?: resources.getString(R.string.keepass_gdrive_sign_in_failed)
@@ -66,9 +81,9 @@ private fun GoogleBackupAccountScreen(passwords: PasswordRepository, items: Secu
 }
 
 @Composable
-private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation?, save: (GoogleBackupLocation) -> Unit,
+internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocation?, save: (GoogleBackupLocation) -> Unit,
     connecting: Boolean, accountError: String?, signIn: () -> Unit, passwords: PasswordRepository,
-    items: SecureItemRepository, onBack: () -> Unit) {
+    items: SecureItemRepository, onBack: () -> Unit, loadHistory: suspend (GoogleDriveBackup) -> List<GoogleBackupRecord> = { it.history() }) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
@@ -79,13 +94,16 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var folders by remember { mutableStateOf(false) }
-    var options by remember { mutableStateOf(BackupPreferences()) }
+    var plan by remember(location) { mutableStateOf<GoogleBackupPlan?>(null) }
+    var savingPlan by remember(location) { mutableStateOf(false) }
+    val options = plan?.options ?: BackupPreferences()
+    val published by GoogleBackupScheduler.published.collectAsState()
     var create by remember { mutableStateOf(false) }
     var editPassword by remember { mutableStateOf(false) }
     var savedPassword by remember { mutableStateOf<Boolean?>(null) }
     var restore by remember { mutableStateOf<GoogleBackupRecord?>(null) }
     var deleting by remember { mutableStateOf<GoogleBackupRecord?>(null) }
-    val busy = connecting || reading || working || restore != null || deleting != null || create || editPassword
+    val busy = connecting || reading || working || savingPlan || restore != null || deleting != null || create || editPassword
     fun action(block: suspend () -> Unit) {
         if (working) return
         working = true; error = null
@@ -96,11 +114,43 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
             finally { working = false }
         }
     }
-    LaunchedEffect(account) {
+    LaunchedEffect(account, location) {
         if (account == null) return@LaunchedEffect
-        try { savedPassword = withContext(Dispatchers.IO) { GoogleBackupSettings(context).password(account) != null } }
+        try {
+            val loaded = withContext(Dispatchers.IO) {
+                val settings = GoogleBackupSettings(context)
+                settings.plan(account) to (settings.password(account) != null)
+            }
+            plan = loaded.first
+            savedPassword = loaded.second
+        }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { error = resources.getString(R.string.folder_backup_failed) }
+    }
+    fun updatePlan(next: GoogleBackupPlan) {
+        if (location == null || working || connecting) return
+        var persisted = plan ?: return
+        plan = next.copy(automatic = next.automatic && next.options.hasAnyEnabled())
+        if (savingPlan) return
+        savingPlan = true
+        error = null
+        val generation = SessionManager.lockGeneration.value
+        val epoch = FolderBackupRunner.foregroundEpoch.get()
+        scope.launch {
+            try {
+                while (true) {
+                    val requested = plan ?: break
+                    persisted = withContext(Dispatchers.IO) {
+                        if (!FolderBackupRunner.authorized(generation) || FolderBackupRunner.foregroundEpoch.get() != epoch)
+                            throw CancellationException("Backup session ended")
+                        GoogleBackupSettings(context).configure(location, requested)
+                    }
+                    if (plan == requested) break
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { error = resources.getString(R.string.folder_backup_failed) }
+            finally { plan = persisted; savingPlan = false }
+        }
     }
     fun backup(target: GoogleDriveBackup, secret: String? = null) {
         val selected = options
@@ -110,10 +160,10 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
             Toast.makeText(context, R.string.webdav_backup_success, Toast.LENGTH_SHORT).show()
         }
     }
-    LaunchedEffect(source, revision) {
+    LaunchedEffect(source, revision, published) {
         if (source == null) return@LaunchedEffect
         reading = true; error = null
-        try { history = source.history() }
+        try { history = loadHistory(source) }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { error = e.localizedMessage ?: resources.getString(R.string.keepass_gdrive_load_files_failed) }
         finally { reading = false }
@@ -127,7 +177,7 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
                 source == null -> CloudBackupPrimaryButton(stringResource(R.string.folder_select_folder), { folders = true }, !busy, working, Icons.Default.FolderOpen)
                 else -> CloudBackupPrimaryButton(stringResource(R.string.webdav_create_new_backup), {
                     if (savedPassword == true) backup(source) else create = true
-                }, !busy && options.hasAnyEnabled(), working)
+                }, !busy && plan != null && options.hasAnyEnabled(), working)
             }
         }, location = {
             CloudBackupLocationCard(account ?: "Google Drive", location?.label ?: stringResource(R.string.folder_select_folder),
@@ -150,8 +200,23 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
                     false -> stringResource(R.string.not_set)
                     null -> null
                 }, enabled = !busy && savedPassword != null)))
-            BackupEncryptionFormatField(options.encryptionFormat, { options = options.copy(encryptionFormat = it) })
-            GoogleBackupChoices(options, { options = it.copy(includeWebDavConfig = false) }, passwords, items)
+            plan?.let { current ->
+                CloudBackupOptionSwitch(Setting.GOOGLE_DRIVE_AUTOMATIC.title(),
+                    when {
+                        savedPassword != true -> stringResource(R.string.zip_backup_password_required)
+                        !options.hasAnyEnabled() -> stringResource(R.string.backup_select_content)
+                        else -> Setting.GOOGLE_DRIVE_AUTOMATIC.summary()
+                    }, current.automatic, { updatePlan(current.copy(automatic = it)) },
+                    enabled = !working && (current.automatic || (savedPassword == true && options.hasAnyEnabled())),
+                    icon = Icons.Default.Schedule)
+                CloudBackupOptionSwitch(Setting.GOOGLE_DRIVE_CHANGES.title(), Setting.GOOGLE_DRIVE_CHANGES.summary(),
+                    current.afterChanges, { updatePlan(current.copy(afterChanges = it)) },
+                    enabled = current.automatic && !working, icon = Icons.Default.Update)
+                BackupEncryptionFormatField(options.encryptionFormat, {
+                    updatePlan(current.copy(options = options.copy(encryptionFormat = it)))
+                })
+                GoogleBackupChoices(options, { updatePlan(current.copy(options = it)) }, passwords, items)
+            }
         }, backupRow = { index, backup ->
             val record = history[index]
             CloudBackupFileRow(backup, Formatter.formatShortFileSize(context, backup.size), index, history.size,
@@ -170,11 +235,12 @@ private fun GoogleBackupContent(account: String?, location: GoogleBackupLocation
             action {
                 val generation = SessionManager.lockGeneration.value
                 val epoch = FolderBackupRunner.foregroundEpoch.get()
-                withContext(Dispatchers.IO) {
+                plan = withContext(Dispatchers.IO) {
                     val settings = GoogleBackupSettings(context)
                     if (!FolderBackupRunner.authorized(generation) || FolderBackupRunner.foregroundEpoch.get() != epoch)
                         throw CancellationException("Backup session ended")
                     settings.setPassword(account, value)
+                    settings.plan(account)
                 }
                 savedPassword = value != null
             }

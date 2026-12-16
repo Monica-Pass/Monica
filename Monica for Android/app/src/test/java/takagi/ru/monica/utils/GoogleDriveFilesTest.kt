@@ -25,6 +25,55 @@ class GoogleDriveFilesTest {
     }
     @After fun stop() { server.shutdown() }
 
+    @Test fun smallBackupAvoidsNameLookupsAndSessionSetup() = runBlocking {
+        val data = ByteArray(1200) { it.toByte() }
+        val file = dir.newFile("fixture.enc.zip").apply { writeBytes(data) }
+        val hash = digest(data)
+        val name = "fixture_auto.enc.zip"
+        val receipt = """{"id":"backup","name":"$name","size":"${file.length()}","sha256Checksum":"$hash","parents":["folder"],"appProperties":{"monicaKind":"marker"}}"""
+        fun delayed(response: MockResponse) = server.enqueue(response.setHeadersDelay(100, TimeUnit.MILLISECONDS))
+        val ids = """{"ids":["backup"]}"""
+        delayed(reply("""{"files":[]}"""))
+        delayed(reply(ids))
+        delayed(code(200).setHeader("Location", server.url("/upload/drive/session")))
+        delayed(reply(receipt))
+        delayed(reply("""{"files":[$receipt]}"""))
+        val baseline = kotlin.system.measureTimeMillis { files.upload("folder", name, file, "marker") }
+        assertEquals(5, server.requestCount)
+        repeat(5) { server.takeRequest() }
+        delayed(reply(ids))
+        delayed(reply(receipt))
+        val optimized = kotlin.system.measureTimeMillis { files.uploadBackup("folder", file, true, "marker", hash) {} }
+        println("Drive upload, 100 ms per response: legacy=$baseline ms (5 requests), backup=$optimized ms (2 requests)")
+        assertEquals(7, server.requestCount)
+        assertEquals("/drive/v3/files/generateIds", server.takeRequest().requestUrl!!.encodedPath)
+        assertEquals("multipart", server.takeRequest().requestUrl!!.queryParameter("uploadType"))
+        for (parent in listOf("folder", "other")) {
+            server.enqueue(reply(ids))
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+            server.enqueue(reply(receipt.replace("folder", parent)))
+            assertEquals(parent == "folder", runCatching { files.uploadBackup("folder", file, true, "marker", hash) {} }.isSuccess)
+            assertEquals(listOf("GET", "POST", "GET"), List(3) { server.takeRequest().method })
+        }
+    }
+
+    @Test fun largeBackupUsesResumableSessionAndRechecksPlanBeforeSendingContent() = runBlocking {
+        val file = dir.newFile("fixture.enc.zip")
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(5_000_001L) }
+        server.enqueue(reply("""{"ids":["backup"]}"""))
+        server.enqueue(code(200).setHeader("Location", server.url("/upload/drive/session")))
+        var checks = 0
+        val result = runCatching {
+            files.uploadBackup("folder", file, true, "marker", "fixture") {
+                if (++checks == 2) throw CancellationException("plan changed")
+            }
+        }
+        assertTrue(result.exceptionOrNull() is CancellationException)
+        assertEquals(2, server.requestCount)
+        server.takeRequest()
+        assertEquals("resumable", server.takeRequest().requestUrl!!.queryParameter("uploadType"))
+    }
+
     @Test fun transientReadsRetryOnceAndRespectLongBackoff() = runBlocking {
         server.enqueue(code(503)); server.enqueue(reply("""{"files":[]}"""))
         assertTrue(files.list().isEmpty())

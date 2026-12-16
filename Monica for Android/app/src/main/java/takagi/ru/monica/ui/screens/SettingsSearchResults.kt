@@ -197,6 +197,8 @@ internal fun SettingsSearchEntry.searchResultIcon(): ImageVector = when (setting
     Setting.WEBDAV_BACKUP,
     Setting.ONEDRIVE_BACKUP_TITLE,
     Setting.GOOGLE_DRIVE_BACKUP,
+    Setting.GOOGLE_DRIVE_AUTOMATIC,
+    Setting.GOOGLE_DRIVE_CHANGES,
     Setting.FOLDER_BACKUP,
     Setting.FOLDER_BACKUP_FOLDER,
     Setting.FOLDER_BACKUP_PASSWORD,

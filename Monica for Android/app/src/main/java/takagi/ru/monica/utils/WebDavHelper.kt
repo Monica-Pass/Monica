@@ -1871,6 +1871,7 @@ class WebDavHelper(
         allowBackupEncryption: Boolean = true,
         backupEncryptionPassword: String? = null,
         skippedPasskeys: List<FailedItem> = emptyList(),
+        selectedPortableArchive: Boolean = false,
     ): Result<Pair<File, BackupReport>> = BackupTemporaryFiles.deliverOnIo(
         discard = { result -> result.getOrNull()?.first?.delete() },
     ) {
@@ -1927,6 +1928,7 @@ class WebDavHelper(
                 configuredEncryptionPassword = encryptionPassword,
             )
             val shouldEncryptBackup = backupEncryptPassword != null
+            require(!selectedPortableArchive || (shouldEncryptBackup && !preferences.includeWebDavConfig))
             require(skippedPasskeys.isEmpty() || shouldEncryptBackup) { context.getString(R.string.passkey_partial_requires_encryption) }
             val workspace = BackupTemporaryFiles.create(context.cacheDir).also { temporary = it }
             val cacheBackupDir = workspace.directory
@@ -2063,6 +2065,10 @@ class WebDavHelper(
                     // 收集所有自定义字段用于CSV导出
                     val allCustomFieldsMap = mutableMapOf<Long, List<CustomFieldBackupEntry>>()
                     val uploadedPasswordIconFiles = mutableSetOf<String>()
+                    val driveFields = if (selectedPortableArchive) {
+                        takagi.ru.monica.repository.CustomFieldRepository(customFieldDao)
+                            .getFieldsByEntryIds(filteredPasswords.map { it.id })
+                    } else null
                     
                     filteredPasswords.forEach { password ->
                         try {
@@ -2070,7 +2076,9 @@ class WebDavHelper(
                             
                             // 获取自定义字段
                             val fields = try {
-                                customFieldDao.getFieldsByEntryIdSync(password.id).map { field ->
+                                val rows = if (driveFields == null) customFieldDao.getFieldsByEntryIdSync(password.id)
+                                    else driveFields[password.id].orEmpty().sortedWith(compareBy({ it.sortOrder }, { it.id }))
+                                rows.map { field ->
                                     CustomFieldBackupEntry(
                                         title = field.title,
                                         value = field.value,
@@ -2486,7 +2494,13 @@ class WebDavHelper(
                     )
                 }
 
-                ZipOutputStream(FileOutputStream(zipFile)).use { zipOut ->
+                val passwordOwners = hashSetOf<Long>()
+                val itemOwners = hashSetOf<Long>()
+                if (selectedPortableArchive) {
+                    filteredPasswords.mapTo(passwordOwners) { it.id }
+                    filteredSecureItems.mapTo(itemOwners) { it.id }
+                }
+                ZipOutputStream(FileOutputStream(zipFile).buffered(64 * 1024)).use { zipOut ->
                     if (skippedPasskeys.isNotEmpty()) {
                         val omitted = org.json.JSONArray()
                         skippedPasskeys.forEach { item -> omitted.put(org.json.JSONObject()
@@ -2524,7 +2538,7 @@ class WebDavHelper(
                     if (preferences.includePasswords && passwordHistoryJsonFile.exists()) {
                         addFileToZip(zipOut, passwordHistoryJsonFile, passwordHistoryJsonFile.name)
                     }
-                    if (preferences.includeGeneratorHistory) {
+                    if (preferences.includeGeneratorHistory || (selectedPortableArchive && preferences.shouldIncludeGeneratorHistory())) {
                         try {
                             val historyManager = PasswordHistoryManager(context)
                             val historyJson = historyManager.exportHistoryJson()
@@ -2567,16 +2581,24 @@ class WebDavHelper(
                     }
                     
                     // 7.6 备份回收站数据
-                    if (preferences.includeTrash) {
+                    if (preferences.includeTrash || (selectedPortableArchive && preferences.shouldIncludeTrash())) {
                         try {
                             val database = takagi.ru.monica.data.PasswordDatabase.getDatabase(context)
                             val passwordEntryDao = database.passwordEntryDao()
                             val secureItemDao = database.secureItemDao()
                             
                             // 获取已删除的密码
-                            val deletedPasswords = passwordEntryDao.getDeletedEntriesSync()
+                            val deletedPasswords = passwordEntryDao.getDeletedEntriesSync().filter {
+                                !selectedPortableArchive || it.isLocalOnlyEntry()
+                            }
                             // 获取已删除的安全项目
-                            val deletedSecureItems = secureItemDao.getDeletedItemsSync()
+                            val deletedSecureItems = secureItemDao.getDeletedItemsSync().filter {
+                                !selectedPortableArchive || it.isLocalOnlyItem()
+                            }
+                            if (selectedPortableArchive) {
+                                deletedPasswords.mapTo(passwordOwners) { it.id }
+                                deletedSecureItems.mapTo(itemOwners) { it.id }
+                            }
                             
                             val json = Json { prettyPrint = false }
                             val trashDir = File(cacheBackupDir, "trash")
@@ -2686,18 +2708,20 @@ class WebDavHelper(
                         }
                     }
                     
-                    // Shared with optional configuration in file ZIP exports.
-                    val configWarningCount = warnings.size
-                    writeCommonAccountBackup(zipOut, cacheBackupDir, warnings)
-
-                    // 7.8 ✅ 便携应用设置始终随正常备份保存；连接凭据仍需用户明确选择。
-                    writePortableAppSettingsBackup(
-                        zipOut = zipOut,
-                        cacheBackupDir = cacheBackupDir,
-                        backupEncryptPassword = backupEncryptPassword,
-                        warnings = warnings,
-                    )
-                    if (warnings.size != configWarningCount) dataComplete = false
+                    // A selective Drive export must not silently include account templates or recovery settings.
+                    // Select all disables the Passkey switch when the vault has no local Passkeys.
+                    if (!selectedPortableArchive || preferences.allEnabled() ||
+                        (preferences.copy(includePasskeys = true).allEnabled() && passkeyDao.getLocalPasskeyCount() == 0)) {
+                        val configWarningCount = warnings.size
+                        writeCommonAccountBackup(zipOut, cacheBackupDir, warnings)
+                        writePortableAppSettingsBackup(
+                            zipOut = zipOut,
+                            cacheBackupDir = cacheBackupDir,
+                            backupEncryptPassword = backupEncryptPassword,
+                            warnings = warnings,
+                        )
+                        if (warnings.size != configWarningCount) dataComplete = false
+                    }
                     if (preferences.includeWebDavConfig && isConfigured()) {
                         connectionCredentialsSkipped = writeConnectionConfigBackup(
                             zipOut = zipOut,
@@ -2831,11 +2855,14 @@ class WebDavHelper(
                             takagi.ru.monica.attachments.AttachmentContainer.repository(context)
                         val attachmentStorage = File(context.filesDir, "secure_attachments")
                         val localAttachments = attachmentRepository.listAllActiveLocalAttachments()
-                            .filter {
-                                it.sourceEnum == takagi.ru.monica.attachments.model.AttachmentSource.LOCAL
+                            .filter { attachment ->
+                                attachment.sourceEnum == takagi.ru.monica.attachments.model.AttachmentSource.LOCAL &&
+                                    (!selectedPortableArchive || attachment.parentPasswordId in passwordOwners ||
+                                        attachment.parentSecureItemId in itemOwners)
                             }
 
-                        if (localAttachments.isNotEmpty()) {
+                        // Drive always encrypts the portable payload. Keep legacy blobs for other callers only.
+                        if (localAttachments.isNotEmpty() && !selectedPortableArchive) {
                             // 1. 写入密文 blob（按 Room 中存的 local_path 去取）
                             val writtenBlobs = mutableSetOf<String>()
                             localAttachments.forEach { att ->
@@ -2863,10 +2890,14 @@ class WebDavHelper(
                                 "Backup attachments: ${localAttachments.size} records, ${writtenBlobs.size} blobs"
                             )
 
+                        }
+
+                        if (localAttachments.isNotEmpty()) {
                             if (shouldEncryptBackup) {
                                 val portable = takagi.ru.monica.attachments.backup.PortableAttachmentBackup
                                     .export(context, localAttachments)
                                 val portableEntries = mutableListOf<takagi.ru.monica.attachments.backup.PortableAttachmentBackup.Entry>()
+                                if (selectedPortableArchive) zipOut.setLevel(java.util.zip.Deflater.BEST_SPEED)
                                 portable.payloads.forEach { payload ->
                                     val zipEntry = ZipEntry(payload.entryName)
                                     zipOut.putNextEntry(zipEntry)
@@ -2879,6 +2910,7 @@ class WebDavHelper(
                                         incompleteWarning(strings.get(R.string.backup_attachment_failed, payload.attachment.fileName))
                                     }
                                 }
+                                if (selectedPortableArchive) zipOut.setLevel(java.util.zip.Deflater.DEFAULT_COMPRESSION)
                                 val portableMetaFile = File(cacheBackupDir, "attachments_portable.json")
                                 portableMetaFile.writeText(
                                     takagi.ru.monica.attachments.backup.PortableAttachmentBackup
