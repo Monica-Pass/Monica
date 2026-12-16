@@ -933,7 +933,10 @@ fun PasswordDetailScreen(
                     }
                 }
                 if (isGpgTemplate) item("gpg_core") { GpgDetailContent(customFields, displayPasswords[entry.id].orEmpty(), embedded = true) }
-                if (isApiTemplate) item("api_core") { ApiKeyDetailContent(entry, displayPasswords[entry.id], customFields, embedded = true) }
+                if (isApiTemplate) item("api_core") {
+                    val keys = detailPasswords.sortedBy { credentialMetadata[it.id]?.passwordOrder ?: 0 }
+                    ApiKeyDetailContent(entry, keys.map { displayPasswords[it.id] }, customFields, embedded = true)
+                }
                 if (entry.loginType == "SSH_KEY") item("ssh_core") {
                     val data = takagi.ru.monica.data.model.SshKeyDataCodec.decode(entry.sshKeyData)
                     var revealed by remember { mutableStateOf(false) }
@@ -959,8 +962,8 @@ fun PasswordDetailScreen(
                 // Other sections must not occupy the account cards' positions while an explicit
                 // group is unresolved. The real item header is already visible on a cold open.
                 if (!entry.isMdbxEntry() && (frame == null || !credentialPlacementKnown)) return@LazyColumn
-                val credentialGroups = if (credentialPlacementKnown && (credentialMetadata.isNotEmpty() ||
-                    (!entry.isSsoLogin() && !isGpgTemplate && !isApiTemplate &&
+                val credentialGroups = if (credentialPlacementKnown && !isApiTemplate && (credentialMetadata.isNotEmpty() ||
+                    (!entry.isSsoLogin() && !isGpgTemplate &&
                     (shouldShowBasicInfo || shouldShowPasswordCard || detailTotp != null))))
                     ProjectCredentialGroup.rowGroups(detailPasswords, credentialMetadata)
                 else emptyList()

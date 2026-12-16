@@ -844,7 +844,9 @@ private fun PasswordEntryEditor(
     val usesCredentialCards = isPasswordCredentialMode &&
         (!isEditing || (originalIds.size == 1 && credentialUsernames.size > 1))
     val isMultiCredentialMode = usesCredentialCards && credentialUsernames.size > 1
-    val usesProjectCredentialSave = hasProjectCredentialMetadata || extraCredentialGroups.isNotEmpty() ||
+    val isApiKey = templateDraft?.type == "API_KEY"
+    val usesProjectCredentialSave = (isApiKey && primaryProjectGroup.passwords.size > 1) ||
+        hasProjectCredentialMetadata || extraCredentialGroups.isNotEmpty() ||
         (!isMultiCredentialMode && primaryProjectGroup.note.isNotBlank())
     val multiCredentialEditorSection = remember(multiCredentialEditorSectionName) {
         runCatching { MultiCredentialEditorSection.valueOf(multiCredentialEditorSectionName) }
@@ -2251,7 +2253,8 @@ private fun PasswordEntryEditor(
         }, onDismiss = { editingBlock = null }, qrValues = {
             takagi.ru.monica.data.model.PasswordQrTemplate.Values(mapOf(
                 "ACCOUNT" to authenticatorAccountName,
-                "PASSWORD" to passwords.getOrNull(if (isMultiCredentialMode) selectedCredentialEditorIndex else 0).orEmpty(),
+                "PASSWORD" to if (isApiKey) primaryProjectGroup.passwords.firstOrNull()?.value.orEmpty()
+                    else passwords.getOrNull(if (isMultiCredentialMode) selectedCredentialEditorIndex else 0).orEmpty(),
                 "TITLE" to title, "URL" to website,
                 "EMAIL" to credentialScopedEmails.firstOrNull().orEmpty(), "PHONE" to credentialScopedPhones.firstOrNull().orEmpty(),
                 "NOTES" to credentialScopedNotes),
@@ -2407,6 +2410,10 @@ private fun PasswordEntryEditor(
                 val selectedIndex = originalIds.indexOf(actualId)
                 if (selectedIndex in passwords.indices && actualId !in unreadablePasswordIds) {
                     passwords[selectedIndex] = autofillPasswordUpdate
+                    if (isApiKey) primaryProjectGroup = primaryProjectGroup.copy(
+                        passwords = primaryProjectGroup.passwords.mapIndexed { index, key ->
+                            if (index == selectedIndex) key.copy(value = autofillPasswordUpdate) else key
+                        })
                 } else {
                     extraCredentialGroups.replaceAll { group ->
                         group.copy(passwords = group.passwords.map { value ->
@@ -2441,7 +2448,13 @@ private fun PasswordEntryEditor(
                      passwords.clear()
                      passwords.add(initialDraft.password)
                  }
-                 initialDraft.template?.takeIf { it.type == defaultLoginType }?.let { templateDraft = it }
+                 initialDraft.template?.takeIf { it.type == defaultLoginType }?.let { template ->
+                     templateDraft = template
+                     if (template.type == "API_KEY") {
+                         primaryProjectGroup = primaryProjectGroup.copy(
+                             passwords = listOf(ProjectCredentialGroup.Password(value = template.value("key"))))
+                     }
+                 }
                  initialDraftApplied = true
              }
              username = credentialUsernames.firstOrNull().orEmpty()
@@ -2451,8 +2464,11 @@ private fun PasswordEntryEditor(
     val hasLoadedEditIdentity = !isEditing ||
         (originalIds.isNotEmpty() && passwordId in
             (if (source?.grouped == true) allProjectOriginalIds else originalIds))
+    val templateValid = if (isApiKey) {
+        primaryProjectGroup.passwords.isNotEmpty() && primaryProjectGroup.passwords.all { it.value.isNotBlank() }
+    } else templateDraft?.valid() != false
     val canSave = sourceVerified && hasLoadedEditIdentity && !projectCredentialLoadFailed &&
-        !urlRulesLoadFailed && !templateLoadFailed && (templateDraft?.valid() != false) && title.isNotEmpty() &&
+        !urlRulesLoadFailed && !templateLoadFailed && templateValid && title.isNotEmpty() &&
         (!isBarcodeMode || barcodePayload.isNotBlank()) &&
         !isSaving &&
         !hasOwnershipConflict
@@ -2527,7 +2543,9 @@ private fun PasswordEntryEditor(
             retryWalletSave?.let { it(); return@handleSave }
             val deferredEmbeddedSave = takagi.ru.monica.data.model.DeferredEmbeddedContentSave(walletDrafts.pendingIds())
             isSaving = true // 防止重复点击
-            val normalizedPasswords = if (templateDraft != null) {
+            val normalizedPasswords = if (isApiKey) {
+                primaryProjectGroup.passwords.map { it.value }
+            } else if (templateDraft != null) {
                 listOf(templateDraft!!.secret(passwords.firstOrNull().orEmpty()))
             } else if (isBarcodeMode) {
                 listOf(barcodePayload)
@@ -3079,7 +3097,7 @@ private fun PasswordEntryEditor(
                     originalIds = (if (usesProjectCredentialSave) allProjectOriginalIds else originalIds).takeIf { isEditing }.orEmpty(),
                     projectCredentials = if (usesProjectCredentialSave) {
                         listOf(primaryProjectGroup.copy(username = currentUsername, otp = currentAuthKey,
-                            passwords = passwords.mapIndexed { index, value ->
+                            passwords = if (isApiKey) primaryProjectGroup.passwords else passwords.mapIndexed { index, value ->
                                 (primaryProjectGroup.passwords.getOrNull(index) ?: ProjectCredentialGroup.Password()).copy(value = value)
                             })) + extraCredentialGroups.sortedBy { visibleContentTokens().indexOf(ProjectCredentialGroup.token(it.id)) }
                     } else null,
@@ -3610,7 +3628,9 @@ private fun PasswordEntryEditor(
                                 onChange = { updated ->
                                     if (draft.type == "WIFI" && (title.isBlank() || title == draft.value("ssid"))) title = updated.value("ssid")
                                     templateDraft = updated
-                                }, onScanWifi = onScanAuthenticatorQrCode, enabled = !isSaving, ssidInIdentity = true)
+                                }, onScanWifi = onScanAuthenticatorQrCode, enabled = !isSaving, ssidInIdentity = true,
+                                apiKeys = if (isApiKey) primaryProjectGroup.passwords else null,
+                                onApiKeysChange = { keys -> primaryProjectGroup = primaryProjectGroup.copy(passwords = keys) })
                         }
                         if (templateLoadFailed) Text(stringResource(R.string.content_block_preserved), color = MaterialTheme.colorScheme.error)
                         if (isBarcodeMode) {

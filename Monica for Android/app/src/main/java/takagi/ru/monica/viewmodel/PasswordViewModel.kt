@@ -6017,6 +6017,14 @@ class PasswordViewModel internal constructor(
                 check(fields.none { it.title == takagi.ru.monica.data.model.ProjectCredentialGroup.FIELD } ||
                     takagi.ru.monica.data.model.ProjectCredentialGroup.read(fields) != null)
             }
+            // Every synced member must retain its API type even when downloaded before the owner.
+            fun memberFields(index: Int, id: Long?): List<CustomFieldDraft> {
+                if (index == 0) return commonFields
+                val fields = fieldsById[id].orEmpty()
+                if (!commonEntry.isApiKeyEntry()) return fields
+                return fields.filterNot { takagi.ru.monica.data.model.ApiKeyEntryFields.owns(it.title) } +
+                    commonFields.filter { takagi.ru.monica.data.model.ApiKeyEntryFields.owns(it.title) }
+            }
             val saved = mutableSetOf<Long>()
             val owners = mutableListOf<Long>()
             val assignedProjects = mutableMapOf<String, MutableSet<String>>()
@@ -6056,7 +6064,7 @@ class PasswordViewModel internal constructor(
                     }
                     val finalFields = rows.mapIndexed { index, row ->
                         takagi.ru.monica.data.model.ProjectCredentialGroup.put(
-                            if (index == 0) commonFields else fieldsById[originals[index]?.id ?: row.password.originalEntryId].orEmpty(),
+                            memberFields(index, originals[index]?.id ?: row.password.originalEntryId),
                             row.metadata.forProject(targetProjectId))
                     }
                     val batch = rows.mapIndexed { index, row ->
@@ -6102,7 +6110,7 @@ class PasswordViewModel internal constructor(
                             check(secret is SecretValueState.Available || secret == SecretValueState.Empty)
                         }
                         takagi.ru.monica.data.model.ProjectCredentialGroup.put(
-                            if (index == 0) commonFields else fieldsById[existing?.id ?: row.password.originalEntryId].orEmpty(),
+                            memberFields(index, existing?.id ?: row.password.originalEntryId),
                             row.metadata.forProject(targetProjectId))
                     }
                     val batch = rows.mapIndexed { index, row ->
@@ -6145,7 +6153,7 @@ class PasswordViewModel internal constructor(
                             takagi.ru.monica.data.model.ProjectCredentialGroup.read(fieldsById[it.id].orEmpty())?.passwordId == row.password.id
                         }
                     val rowFields = takagi.ru.monica.data.model.ProjectCredentialGroup.put(
-                        if (index == 0) commonFields else fieldsById[existing?.id ?: row.password.originalEntryId].orEmpty(), row.metadata.forProject(targetProjectId))
+                        memberFields(index, existing?.id ?: row.password.originalEntryId), row.metadata.forProject(targetProjectId))
                     val entry = target.applyToPasswordEntry(commonEntry.copy(
                         passwordGroupId = targetProjectId, username = row.username, password = row.password.value,
                         authenticatorKey = row.otp,

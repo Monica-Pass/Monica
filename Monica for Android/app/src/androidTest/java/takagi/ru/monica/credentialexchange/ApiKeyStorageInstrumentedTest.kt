@@ -39,7 +39,20 @@ class ApiKeyStorageInstrumentedTest {
         val editor = PasswordViewModel(fixture.passwords, fixture.security,
             customFieldRepository = CustomFieldRepository(fixture.db.customFieldDao()), context = fixture.context,
             localKeePassDatabaseDao = fixture.db.localKeePassDatabaseDao(), strings = AppLocaleStringResolver(fixture.context))
-        try { fixture.block(editor) } finally { editor.viewModelScope.cancel(); fixture.close() }
+        try {
+            editor.beginNativePasswordEditor().use { fixture.block(editor) }
+        } finally {
+            editor.viewModelScope.cancel()
+            fixture.close()
+        }
+    }
+
+    private fun TransferFixture.prepareBitwardenHistory() {
+        val isolated = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("isolatedPackage")
+        check(isolated == context.packageName)
+        val password = "Synthetic API key history fixture 335!"
+        if (!security.isMasterPasswordSet()) check(security.setMasterPassword(password))
+        check(security.unlockVaultWithPassword(password))
     }
 
     private suspend fun save(
@@ -51,6 +64,64 @@ class ApiKeyStorageInstrumentedTest {
         viewModel.savePasswordsAcrossTargets(listOfNotNull(original?.id), draft.toEntry(original),
             listOf(draft.key), listOf(target), draft.customFields(extra), onComplete = { done.complete(it) })
         return requireNotNull(withTimeout(30_000) { done.await() }) { "API key save failed" }
+    }
+
+    private suspend fun saveKeyPair(model: PasswordViewModel, target: StorageTarget, title: String) {
+        val draft = ApiKeyDraft(title, key = key, apiUrl = "localhost:8080")
+        val group = ProjectCredentialGroup.Group(passwords = listOf(
+            ProjectCredentialGroup.Password(value = key), ProjectCredentialGroup.Password(value = "  second-fixture  ")))
+        val done = CompletableDeferred<Long?>()
+        model.savePasswordsAcrossTargets(emptyList(), draft.toEntry(), group.passwords.map { it.value },
+            listOf(target), draft.customFields(emptyList()), projectCredentials = listOf(group),
+            onComplete = { done.complete(it) })
+        requireNotNull(withTimeout(30_000) { done.await() })
+    }
+
+    @Test fun multipleKeysKeepTheirTypeAndOrderInKeePassAndMdbx() = runBlocking {
+        scenario { model ->
+            val kdbx = keepass()
+            saveKeyPair(model, StorageTarget.KeePass(kdbx.databaseId, null), "$prefix-KDBX")
+            KeePassKdbxService.invalidateProcessCache(kdbx.databaseId)
+            val reopened = KeePassKdbxService(context, db.localKeePassDatabaseDao(), security)
+                .loadWorkspace(kdbx.databaseId).getOrThrow().passwords
+            assertTrue(reopened.all { it.loginType == ApiKeyEntryFields.TYPE })
+            val keys = reopened.sortedBy { item ->
+                ProjectCredentialGroup.parse(item.customFields.single { it.title == ProjectCredentialGroup.FIELD }.value)!!.passwordOrder
+            }
+            assertEquals(listOf(key, "  second-fixture  "), keys.map { it.password })
+            assertTrue(keepassEntries(kdbx.databaseId).all { it.fields.getValue("Password") is EntryValue.Encrypted })
+
+            val native = mdbx()
+            saveKeyPair(model, StorageTarget.Mdbx(native.databaseId, null), "$prefix-MDBX")
+            Mdbx2NativeReadSessions.clear()
+            val rows = Mdbx2Repository(context, db.localMdbxDatabaseDao(), security).readStoredEntries(native.databaseId)
+                .filter { !it.deleted && it.entryType == "login" }.map { JSONObject(it.payloadJson) }
+            assertEquals(2, rows.size)
+            assertEquals(1, rows.map { it.getString("password_group_id") }.distinct().size)
+            assertTrue(rows.all { it.getString("login_type") == ApiKeyEntryFields.TYPE })
+            assertEquals(setOf(key, "  second-fixture  "), rows.map { it.getString("password_plain") }.toSet())
+        }
+    }
+
+    @Test fun bitwardenDownloadsBothKeysIntoTheSameApiCredential() = runBlocking {
+        scenario { model ->
+            prepareBitwardenHistory()
+            val target = bitwarden()
+            saveKeyPair(model, StorageTarget.Bitwarden(target.databaseId, null), "$prefix-BW")
+            val vault = requireNotNull(db.bitwardenVaultDao().getVaultById(target.databaseId))
+            BitwardenSyncService(context).uploadLocalEntries(vault, accessToken, vaultKey)
+            assertEquals(2, remote.created.size)
+            val json = Json { ignoreUnknownKeys = true }
+            val ciphers = remote.created.map { json.decodeFromString<CipherApiResponse>(it.toString()) }
+            importedPasswords(target).forEach { db.passwordEntryDao().deletePasswordEntryById(it.id) }
+            val processor = CipherSyncProcessor(context)
+            ciphers.reversed().forEach { processor.syncCipherFromServer(vault, it, vaultKey) }
+            val downloaded = importedPasswords(target)
+            assertEquals(2, downloaded.size)
+            assertTrue(downloaded.all { it.isApiKeyEntry() && !it.passwordGroupId.isNullOrBlank() })
+            assertEquals(1, downloaded.map { it.passwordGroupId }.distinct().size)
+            assertEquals(setOf(key, "  second-fixture  "), downloaded.map { security.decryptData(it.password) }.toSet())
+        }
     }
 
     @Test fun keepassWriteEditClearAndReopenPreserveApiKeyAndUnknownFields() = runBlocking {
@@ -113,8 +184,10 @@ class ApiKeyStorageInstrumentedTest {
             assertTrue(ApiKeyEntryFields.isApiKey(fields(first)))
             val recovered = PasswordContentBlocks.read(fields(first).map { (title, value) -> CustomFieldDraft(title = title, value = value) }).single().block!!
             assertEquals(embedded.raw, recovered.raw)
-            val original = requireNotNull(viewModel.getPasswordEntryById(entryId))
-            save(viewModel, draft.copy(apiUrl = "", notes = "edited"), storage, original, extra)
+            viewModel.beginNativePasswordEditor().use {
+                val original = requireNotNull(viewModel.getRawPasswordEntryById(entryId, forEdit = true))
+                save(viewModel, draft.copy(apiUrl = "", notes = "edited"), storage, original, extra)
+            }
             val changed = reopen()
             assertTrue(ApiKeyEntryFields.isApiKey(fields(changed)))
             assertFalse(fields(changed).containsKey(ApiKeyEntryFields.API_URL))
@@ -127,6 +200,7 @@ class ApiKeyStorageInstrumentedTest {
 
     @Test fun bitwardenEncryptedUploadAndFreshDownloadPreserveApiTypeAndClearableUrls() = runBlocking {
         scenario { viewModel ->
+            prepareBitwardenHistory()
             val target = bitwarden()
             val storage = StorageTarget.Bitwarden(target.databaseId, null)
             val draft = ApiKeyDraft("$prefix-API", "https://console.example.org", key,

@@ -76,7 +76,7 @@ fun ApiKeyScreen(
 @Composable
 internal fun ApiKeyDetailContent(
     entry: PasswordEntry,
-    secret: String?,
+    secrets: List<String?>,
     fields: List<CustomField>,
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
@@ -88,9 +88,12 @@ internal fun ApiKeyDetailContent(
             color = MaterialTheme.colorScheme.primary)
         if (entry.website.isNotBlank()) ApiKeyDetailField(stringResource(R.string.api_key_website_label),
             entry.website, Icons.Default.Language, "api_key_detail_website", openUrl = true)
-        if (secret == null) Text(stringResource(R.string.api_key_load_error), color = MaterialTheme.colorScheme.error)
-        else ApiKeyDetailField(stringResource(R.string.api_key_title), secret, Icons.Default.VpnKey,
-            "api_key_detail_secret", sensitive = true)
+        secrets.forEachIndexed { index, secret ->
+            val label = stringResource(R.string.api_key_title)
+            if (secret == null) Text(stringResource(R.string.api_key_load_error), color = MaterialTheme.colorScheme.error)
+            else ApiKeyDetailField(if (secrets.size == 1) label else "$label ${index + 1}", secret, Icons.Default.VpnKey,
+                if (index == 0) "api_key_detail_secret" else "api_key_detail_secret_${index + 1}", sensitive = true)
+        }
         if (apiUrl.isNotBlank()) ApiKeyDetailField(stringResource(R.string.api_key_url_label),
             apiUrl, Icons.Default.Link, "api_key_detail_url")
         if (!embedded && entry.notes.isNotBlank()) ApiKeyDetailField(stringResource(R.string.notes), entry.notes,

@@ -74,6 +74,10 @@ class UnifiedTemplateEditorUiTest {
     private var savedId: Long? = null
 
     @Before fun setup() {
+        runBlocking {
+            check(takagi.ru.monica.security.SecureStorageStartup.prepareForEntry(context) is
+                takagi.ru.monica.security.SecureStartupResult.Ready)
+        }
         db = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
         security = SecurityManager(context)
         model = PasswordViewModel(PasswordRepository(db.passwordEntryDao(), categoryDao = db.categoryDao()), security,
@@ -130,6 +134,9 @@ class UnifiedTemplateEditorUiTest {
         compose.onNodeWithTag("template_website").performScrollTo().performTextReplacement("hxhxjdjff")
         compose.onNodeWithTag("template_field_key").performScrollTo().performTextReplacement("  合成密钥-test  ")
         compose.onNodeWithTag("template_field_url").performScrollTo().performTextReplacement("hdhxnd")
+        closeFocusedKeyboard()
+        compose.onNode(hasTestTag("password_content_editor") or hasTestTag("password_classic_editor"))
+            .performScrollToNode(hasTestTag("password_otp_secret"))
         compose.onNodeWithTag("password_otp_secret").performScrollTo().performTextReplacement("JBSWY3DPEHPK3PXP")
         closeFocusedKeyboard()
         compose.onNodeWithTag("password_editor_save").assertIsEnabled()

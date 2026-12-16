@@ -10,9 +10,13 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -22,18 +26,94 @@ import kotlinx.coroutines.cancel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.data.model.ProjectCredentialGroup
 import takagi.ru.monica.data.model.TemplateCredentialDraft
 import takagi.ru.monica.data.model.PasswordContentBlocks
 import takagi.ru.monica.data.model.WifiSecurity
 import takagi.ru.monica.utils.GpgKeyGenerator
 import takagi.ru.monica.utils.SshKeyGenerator
 
+@Composable
+private fun ApiKeyFields(
+    keys: List<ProjectCredentialGroup.Password>,
+    enabled: Boolean,
+    onChange: (List<ProjectCredentialGroup.Password>) -> Unit,
+) {
+    var focusId by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        keys.forEachIndexed { index, item ->
+            key(item.id) {
+                val focus = remember { FocusRequester() }
+                var visible by remember { mutableStateOf(false) }
+                var confirm by remember { mutableStateOf(false) }
+                SecretLifecycleLockGuard(visible, item.id) { visible = false }
+                val name = stringResource(R.string.content_block_key)
+                val label = if (keys.size == 1) name else "$name ${index + 1}"
+                val tag = if (index == 0) "template_field_key" else "template_field_key_${index + 1}"
+                OutlinedTextField(
+                    value = item.value,
+                    onValueChange = { text ->
+                        onChange(keys.map { if (it.id == item.id) it.copy(value = text) else it })
+                    },
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(tag),
+                    saveTextState = false, enabled = enabled, maxLines = 2,
+                    label = { Text(label) },
+                    shape = entryGroupShape(index, keys.size),
+                    textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        Row {
+                            IconButton(onClick = { visible = !visible }, modifier = Modifier.testTag("${tag}_reveal")) {
+                                Icon(if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    stringResource(if (visible) R.string.api_key_hide else R.string.api_key_show))
+                            }
+                            if (keys.size > 1) IconButton(enabled = enabled, onClick = { confirm = true },
+                                modifier = Modifier.testTag("${tag}_remove")) {
+                                Icon(Icons.Default.RemoveCircleOutline, stringResource(R.string.remove))
+                            }
+                        }
+                    },
+                )
+                if (focusId == item.id) LaunchedEffect(item.id) {
+                    focus.requestFocus()
+                    focusId = null
+                }
+                if (confirm) AlertDialog(
+                    onDismissRequest = { confirm = false },
+                    title = { Text(stringResource(R.string.entry_content_remove_title, label)) },
+                    text = { Text(stringResource(R.string.entry_content_remove_message)) },
+                    confirmButton = {
+                        TextButton(enabled = enabled, modifier = Modifier.testTag("api_key_confirm_remove"), onClick = {
+                            confirm = false
+                            onChange(keys.filterNot { it.id == item.id })
+                        }) { Text(stringResource(R.string.remove)) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+                )
+            }
+        }
+        TextButton(enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("api_key_add"), onClick = {
+            val next = ProjectCredentialGroup.Password()
+            focusId = next.id
+            onChange(keys + next)
+        }) {
+            Icon(Icons.Default.Add, null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.api_key_add))
+        }
+    }
+}
+
 /** The same complete type-specific form is used by standalone entries and embedded content. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TemplateCredentialFields(draft: TemplateCredentialDraft, onChange: (TemplateCredentialDraft) -> Unit,
     onScanWifi: (() -> Unit)? = null, enabled: Boolean = true, tagPrefix: String = "template_field_", ssidInIdentity: Boolean = false,
-    showValidationErrors: Boolean = false) {
+    showValidationErrors: Boolean = false,
+    apiKeys: List<ProjectCredentialGroup.Password>? = null,
+    onApiKeysChange: (List<ProjectCredentialGroup.Password>) -> Unit = {},
+) {
     val latest by rememberUpdatedState(draft)
     val change by rememberUpdatedState(onChange)
     val context = LocalContext.current
@@ -64,8 +144,9 @@ internal fun TemplateCredentialFields(draft: TemplateCredentialDraft, onChange: 
             } catch (_: Exception) { failed = true } finally { busy = false }
         }
     }
-    val keys = when (draft.type) {
-        "WIFI" -> if (ssidInIdentity) listOf("password") else listOf("ssid", "password")
+    val keys = when {
+        apiKeys != null -> listOf("url")
+        draft.type == "WIFI" -> if (ssidInIdentity) listOf("password") else listOf("ssid", "password")
         else -> PasswordContentBlocks.editableKeys(PasswordContentBlocks.Kind.valueOf(draft.type)).filter { it != "notes" }
     }
     val credentialFields = keys.mapIndexed { index, key ->
@@ -149,6 +230,7 @@ internal fun TemplateCredentialFields(draft: TemplateCredentialDraft, onChange: 
         },
     ) else emptyList()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (apiKeys != null) ApiKeyFields(apiKeys, enabled, onApiKeysChange)
         val separateSsid = draft.type == "WIFI" && !ssidInIdentity && onScanWifi != null
         if (separateSsid) ConnectedFieldGroup(credentialFields.first())
         if (draft.type == "WIFI" && onScanWifi != null) FilledTonalButton(

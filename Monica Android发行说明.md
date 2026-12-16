@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 同一条 API Key 凭据可以添加多把密钥，共用网站、接口地址和备注。每把密钥默认隐藏，可单独查看、复制、编辑或移除。
 - Bitwarden 同步冲突现在可在同步队列或同步问题中逐项比较。确认后可保留本机版本或使用服务器版本，也可稍后处理。同步结果分别统计冲突、失败和已完成的更新。
 - 选择 KeePass 数据库作为导出来源或参与比较的第二个库时，如果该库在 Monica 主应用中已解锁，即使它已移出内存缓存，也无需重复解锁。锁定后需重新解锁才能访问。
 - 修复同一账号的多把通行密钥放在保险库的同一文件夹时可能只显示一条的问题。即使备注相同或都为空，也能分别查看和选择每把通行密钥。
@@ -80,6 +81,7 @@
 
 ## English
 
+- Store multiple keys in one API Key entry with a shared website, endpoint and notes. Each key is hidden by default and can be revealed, copied, edited or removed individually.
 - Review Bitwarden conflicts in the sync queue or sync issues. Compare each item and choose to keep the local version, use the server version, or decide later. Sync results now count conflicts, failures and completed updates separately.
 - You can now select a KeePass database already unlocked in the main Monica app as the export source or the second database for comparison without unlocking it again. This works even after the database leaves the memory cache. Locking it ends that access.
 - Fixed a vault issue where only one passkey appeared when several belonged to the same account in the same folder. You can now open and select each passkey separately, even when their notes are identical or blank.
