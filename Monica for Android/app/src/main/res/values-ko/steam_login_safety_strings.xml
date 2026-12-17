@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="steam_online_risk_title">타사 앱 로그인 위험</string>
-    <string name="steam_online_risk_body">Monica는 타사 앱입니다. 로그인하면 Steam 보안 알림이 발생하거나 계정이 일시적으로 제한될 수 있습니다. 직접 요청한 로그인만 승인하세요. 코드만 필요하면 로그인 없이 기존 키를 기기로 가져오세요.</string>
+    <string name="steam_step_risk_intro">Monica는 타사 앱입니다. 로그인하면 Steam 보안 알림이 발생하거나 계정이 일시적으로 제한될 수 있습니다.</string>
+    <string name="steam_step_risk_caution">직접 요청한 로그인만 승인하세요.</string>
+    <string name="steam_step_risk_alternative">코드만 필요하면 로그인 없이 기존 키를 기기로 가져오세요.</string>
+    <string name="steam_step_secret_intro">기존 키로 기기에서 Steam Guard 코드를 생성합니다.</string>
+    <string name="steam_step_secret_limit">거래 확인, QR 승인 및 인증된 기기 관리는 지원하지 않습니다.</string>
     <string name="steam_guard_consent_title">Steam Guard를 설정할까요?</string>
-    <string name="steam_guard_consent_body">SteamID %1$s\n\n인증기를 추가하거나 기존 인증기를 Monica로 이전합니다. 이전 후에는 기존 인증기의 코드가 무효화되며 Steam에서 거래 및 장터 이용을 일시적으로 제한할 수 있습니다.</string>
+    <string name="steam_step_transfer_id">SteamID %1$s</string>
+    <string name="steam_step_transfer_intro">인증기를 추가하거나 기존 인증기를 Monica로 이전합니다.</string>
+    <string name="steam_step_transfer_caution">이전 후에는 기존 인증기의 코드가 무효화되며 Steam에서 거래 및 장터 이용을 일시적으로 제한할 수 있습니다.</string>
     <string name="steam_guard_consent_action">추가 또는 이전</string>
     <string name="steam_online_generate_qr">QR 코드 생성</string>
 </resources>

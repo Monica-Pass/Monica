@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="steam_online_risk_title">Rischi di accesso tramite terzi</string>
-    <string name="steam_online_risk_body">Monica è un’app di terze parti. L’accesso può causare avvisi di sicurezza di Steam o limitazioni temporanee dell’account. Approva solo le tue richieste. Se ti servono solo i codici, importa la chiave in locale senza accedere.</string>
+    <string name="steam_step_risk_intro">Monica è un’app di terze parti. L’accesso può causare avvisi di sicurezza di Steam o limitazioni temporanee dell’account.</string>
+    <string name="steam_step_risk_caution">Approva solo le tue richieste.</string>
+    <string name="steam_step_risk_alternative">Se ti servono solo i codici, importa la chiave in locale senza accedere.</string>
+    <string name="steam_step_secret_intro">Genera codici Steam Guard in locale con una chiave esistente.</string>
+    <string name="steam_step_secret_limit">Non puoi confermare scambi, approvare accessi via QR o gestire i dispositivi autorizzati.</string>
     <string name="steam_guard_consent_title">Configurare Steam Guard?</string>
-    <string name="steam_guard_consent_body">SteamID %1$s\n\nVerrà aggiunto un autenticatore o trasferito quello esistente a Monica. Dopo il trasferimento i vecchi codici non funzioneranno più. Steam potrebbe limitare temporaneamente scambi e mercato.</string>
+    <string name="steam_step_transfer_id">SteamID %1$s</string>
+    <string name="steam_step_transfer_intro">Verrà aggiunto un autenticatore o trasferito quello esistente a Monica.</string>
+    <string name="steam_step_transfer_caution">Dopo il trasferimento i vecchi codici non funzioneranno più. Steam potrebbe limitare temporaneamente scambi e mercato.</string>
     <string name="steam_guard_consent_action">Aggiungi o trasferisci</string>
     <string name="steam_online_generate_qr">Genera codice QR</string>
 </resources>

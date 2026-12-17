@@ -819,7 +819,7 @@ private fun ColorScheme.resolveSteamAccent(role: SteamToneRole): SteamAccentPale
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private data class SteamMorphingPolygonShape(
+internal data class SteamMorphingPolygonShape(
     private val morph: Morph,
     private val progress: Float,
 ) : Shape {

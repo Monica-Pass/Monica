@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="steam_online_risk_title">Risiko masuk lewat pihak ketiga</string>
-    <string name="steam_online_risk_body">Monica adalah aplikasi pihak ketiga. Masuk bisa memicu peringatan keamanan Steam atau pembatasan akun sementara. Setujui hanya permintaan Anda sendiri. Jika hanya perlu kode, impor kunci yang ada secara lokal tanpa masuk.</string>
+    <string name="steam_step_risk_intro">Monica adalah aplikasi pihak ketiga. Masuk bisa memicu peringatan keamanan Steam atau pembatasan akun sementara.</string>
+    <string name="steam_step_risk_caution">Setujui hanya permintaan Anda sendiri.</string>
+    <string name="steam_step_risk_alternative">Jika hanya perlu kode, impor kunci yang ada secara lokal tanpa masuk.</string>
+    <string name="steam_step_secret_intro">Buat kode Steam Guard secara lokal dengan kunci yang ada.</string>
+    <string name="steam_step_secret_limit">Konfirmasi perdagangan, persetujuan QR, dan pengelolaan perangkat resmi tidak tersedia.</string>
     <string name="steam_guard_consent_title">Siapkan Steam Guard?</string>
-    <string name="steam_guard_consent_body">SteamID %1$s\n\nAutentikator akan ditambahkan atau dipindahkan ke Monica. Setelah pemindahan, kode dari autentikator lama tidak berlaku. Steam mungkin membatasi perdagangan dan pasar untuk sementara.</string>
+    <string name="steam_step_transfer_id">SteamID %1$s</string>
+    <string name="steam_step_transfer_intro">Autentikator akan ditambahkan atau dipindahkan ke Monica.</string>
+    <string name="steam_step_transfer_caution">Setelah pemindahan, kode dari autentikator lama tidak berlaku. Steam mungkin membatasi perdagangan dan pasar untuk sementara.</string>
     <string name="steam_guard_consent_action">Tambah atau pindahkan</string>
     <string name="steam_online_generate_qr">Buat kode QR</string>
 </resources>

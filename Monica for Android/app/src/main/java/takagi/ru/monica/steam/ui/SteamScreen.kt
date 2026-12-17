@@ -17,6 +17,9 @@ import takagi.ru.monica.ui.components.ApprovalShapedBadge
 import takagi.ru.monica.ui.components.SteamReviewDialog
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
@@ -736,13 +739,13 @@ fun SteamScreen(
         steamAccountRebindAccountId = null
         addAccountMethod = null
     }
-    val useLocalToken = {
+    val importLocalToken = { displayName: String, accountName: String, sharedSecret: String ->
+        viewModel.importCodeOnlyKey(displayName, accountName, sharedSecret)
         dismissLogin()
-        addAccountMethod = SteamAddAccountMethod.KEY_ONLY
     }
     val online = addAccountMethod == SteamAddAccountMethod.LOGIN || addAccountMethod == SteamAddAccountMethod.QR_LOGIN ||
         steamIdCompletionAccount != null || steamAccountRebindAccount != null
-    if (online) {
+    if (online || addAccountMethod == SteamAddAccountMethod.KEY_ONLY) {
         DisposableEffect(viewModel) {
             onDispose { viewModel.cancelSteamLoginChallenge() }
         }
@@ -750,17 +753,7 @@ fun SteamScreen(
             SessionManager.isUnlocked.collect { if (!it) dismissLogin() }
         }
     }
-    val consent = uiState.pendingLoginChallenge?.takeIf {
-        it.confirmationType == SteamLoginImportService.AUTHENTICATOR_CONSENT
-    }
-    if (online && consent != null) {
-        SteamAuthenticatorConsentDialog(
-            steamId = consent.steamId,
-            busy = uiState.loginBusy,
-            onConfirm = { viewModel.confirmSteamAuthenticatorImport(consent.pendingSessionId) },
-            onDismiss = ::dismissLogin
-        )
-    } else when (addAccountMethod) {
+    when (addAccountMethod) {
         SteamAddAccountMethod.MAFILE -> {
             if (uiState.pendingMaFileSteamIdRequest == null) {
                 SteamMaFileImportDialog(
@@ -771,35 +764,22 @@ fun SteamScreen(
         }
         SteamAddAccountMethod.KEY_ONLY -> SteamKeyOnlyImportDialog(
             onDismissRequest = { addAccountMethod = null },
-            onImport = { displayName, accountName, sharedSecret ->
-                viewModel.importCodeOnlyKey(displayName, accountName, sharedSecret)
-                addAccountMethod = null
-            }
+            onImport = importLocalToken,
         )
-        SteamAddAccountMethod.LOGIN -> SteamLoginImportDialog(
+        SteamAddAccountMethod.LOGIN, SteamAddAccountMethod.QR_LOGIN -> SteamLoginImportDialog(
             pendingChallenge = uiState.pendingLoginChallenge,
-            onLocal = useLocalToken,
-            busy = uiState.loginBusy,
-            availableCodeAccounts = uiState.accounts,
-            onDismissRequest = {
-                viewModel.cancelSteamLoginChallenge()
-                addAccountMethod = null
-            },
-            onBeginLogin = viewModel::beginSteamLogin,
-            onSubmitLoginCode = viewModel::submitSteamLoginCode
-        )
-        SteamAddAccountMethod.QR_LOGIN -> SteamQrLoginImportDialog(
             pendingQrChallenge = uiState.pendingQrLoginChallenge,
-            pendingChallenge = uiState.pendingLoginChallenge,
-            onLocal = useLocalToken,
             busy = uiState.loginBusy,
             availableCodeAccounts = uiState.accounts,
-            onDismissRequest = {
-                viewModel.cancelSteamLoginChallenge()
-                addAccountMethod = null
-            },
-            onRestart = { viewModel.beginSteamQrLogin() },
-            onSubmitLoginCode = viewModel::submitSteamLoginCode
+            onDismissRequest = ::dismissLogin,
+            onCancelLogin = viewModel::cancelSteamLoginChallenge,
+            onImportLocal = importLocalToken,
+            onBeginLogin = viewModel::beginSteamLogin,
+            onRestart = if (addAccountMethod == SteamAddAccountMethod.QR_LOGIN) {
+                { viewModel.beginSteamQrLogin() }
+            } else null,
+            onConfirm = viewModel::confirmSteamAuthenticatorImport,
+            onSubmitLoginCode = viewModel::submitSteamLoginCode,
         )
         null -> Unit
     }
@@ -807,7 +787,9 @@ fun SteamScreen(
     steamIdCompletionAccount?.let { account ->
         SteamLoginImportDialog(
             pendingChallenge = uiState.pendingLoginChallenge,
-            onLocal = useLocalToken,
+            onCancelLogin = viewModel::cancelSteamLoginChallenge,
+            onImportLocal = importLocalToken,
+            onConfirm = viewModel::confirmSteamAuthenticatorImport,
             busy = uiState.loginBusy,
             availableCodeAccounts = uiState.accounts,
             onDismissRequest = {
@@ -827,7 +809,9 @@ fun SteamScreen(
     steamAccountRebindAccount?.let { account ->
         SteamLoginImportDialog(
             pendingChallenge = uiState.pendingLoginChallenge,
-            onLocal = useLocalToken,
+            onCancelLogin = viewModel::cancelSteamLoginChallenge,
+            onImportLocal = importLocalToken,
+            onConfirm = viewModel::confirmSteamAuthenticatorImport,
             busy = uiState.loginBusy,
             availableCodeAccounts = uiState.accounts,
             onDismissRequest = {
@@ -4378,65 +4362,44 @@ internal fun SteamKeyOnlyImportDialog(
     onDismissRequest: () -> Unit,
     onImport: (String, String, String) -> Unit
 ) {
+    SteamStepsDialog(steamSecretStep(onDismissRequest, onImport), onDismissRequest)
+}
+
+@Composable
+private fun steamSecretStep(
+    onDismiss: () -> Unit,
+    onImport: (String, String, String) -> Unit,
+): SteamStep {
     var displayName by remember { mutableStateOf("") }
     var accountName by remember { mutableStateOf("") }
     var sharedSecret by remember { mutableStateOf("") }
     val canImport = accountName.isNotBlank() && sharedSecret.isNotBlank()
-
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(R.string.steam_key_only_title)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.steam_key_only_desc),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    return SteamStep(
+        page = SteamPage.SECRET,
+        title = R.string.steam_key_only_title,
+        primary = R.string.steam_key_only_import_button,
+        ready = canImport,
+        onPrimary = { onImport(displayName.trim(), accountName.trim(), sharedSecret.trim()) },
+        onSecondary = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SteamSecretNotice()
+            Column(Modifier.animateMonicaContentSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                SteamField(
+                    stringResource(R.string.steam_remark_optional_label), displayName, { displayName = it },
+                    Icons.Rounded.Description, SteamFieldSlot.TOP,
                 )
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text(stringResource(R.string.steam_remark_optional_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                SteamField(
+                    stringResource(R.string.steam_login_account_label), accountName, { accountName = it },
+                    Icons.Rounded.Person, SteamFieldSlot.MIDDLE,
                 )
-                OutlinedTextField(
-                    value = accountName,
-                    onValueChange = { accountName = it },
-                    label = { Text(stringResource(R.string.steam_login_account_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                SteamField(
+                    stringResource(R.string.steam_key_only_secret_label), sharedSecret, { sharedSecret = it },
+                    Icons.Rounded.Key, SteamFieldSlot.BOTTOM, masked = true,
                 )
-                OutlinedTextField(
-                    value = sharedSecret,
-                    onValueChange = { sharedSecret = it },
-                    label = { Text(stringResource(R.string.steam_key_only_secret_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onImport(displayName.trim(), accountName.trim(), sharedSecret.trim())
-                },
-                enabled = canImport
-            ) {
-                Text(stringResource(R.string.steam_key_only_import_button))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.cancel))
             }
         }
-    )
+    }
 }
 
 @Composable
@@ -4643,165 +4606,6 @@ private fun steamConfirmationUnavailableText(account: SteamAccount?): String {
         account.accessToken.isNullOrBlank() && account.refreshToken.isNullOrBlank() ->
             stringResource(R.string.steam_no_confirmation_missing_session_detail)
         else -> stringResource(R.string.steam_no_confirmation_session)
-    }
-}
-
-@Composable
-internal fun SteamQrLoginImportDialog(
-    pendingQrChallenge: SteamQrLoginChallengeUi?,
-    pendingChallenge: SteamLoginChallengeUi?,
-    busy: Boolean,
-    onLocal: () -> Unit,
-    availableCodeAccounts: List<SteamAccount>,
-    onDismissRequest: () -> Unit,
-    onRestart: () -> Unit,
-    onSubmitLoginCode: (String) -> Unit
-) {
-    val context = LocalContext.current
-    val pickerSecurityManager = remember(context) { SecurityManager(context) }
-    val passwordDatabase = remember(context) { PasswordDatabase.getDatabase(context) }
-    val legacyTotpItems by passwordDatabase.secureItemDao()
-        .getActiveItemsByType(ItemType.TOTP)
-        .collectAsState(initial = emptyList())
-    var challengeCode by remember { mutableStateOf("") }
-    var showMonicaCodePicker by remember { mutableStateOf(false) }
-    val waitingForCode = pendingChallenge != null
-    val requiresCode = pendingChallenge?.requiresCode == true
-    val hasLegacySteamCode = remember(legacyTotpItems, pickerSecurityManager, pendingChallenge?.pendingSessionId) {
-        val currentSeconds = System.currentTimeMillis() / 1000L
-        legacyTotpItems.any {
-            it.toLegacySteamAuthenticatorCodeSource(pickerSecurityManager, currentSeconds) != null
-        }
-    }
-    val canUseMonicaCode = pendingChallenge?.canUseMonicaCode == true &&
-        (availableCodeAccounts.any { it.sharedSecret.isNotBlank() } || hasLegacySteamCode)
-
-    LaunchedEffect(pendingChallenge?.pendingSessionId, pendingChallenge?.confirmationType) {
-        challengeCode = ""
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = {
-            SteamLoginHeading(
-                title = stringResource(if (waitingForCode) R.string.steam_verification_required else R.string.steam_qr_login_import_title),
-                onLocal = onLocal
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (pendingChallenge != null) {
-                    if (pendingChallenge.canPoll) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Text(
-                                text = stringResource(R.string.steam_login_waiting_approval),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Text(
-                        text = pendingChallenge.message,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (requiresCode) {
-                        OutlinedTextField(
-                            value = challengeCode,
-                            onValueChange = { challengeCode = it },
-                            label = { Text(stringResource(R.string.steam_code_label)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                        if (canUseMonicaCode) {
-                            OutlinedButton(
-                                onClick = { showMonicaCodePicker = true },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.Key, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.steam_use_monica_code))
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        text = stringResource(R.string.steam_qr_login_import_message),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (pendingQrChallenge != null) {
-                        SteamQrLoginCodeImage(
-                            challengeUrl = pendingQrChallenge.challengeUrl,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Text(
-                            text = stringResource(R.string.steam_qr_login_import_waiting),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else if (busy) {
-                        CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                        Text(
-                            text = stringResource(R.string.steam_qr_login_import_starting),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (waitingForCode && requiresCode) {
-                TextButton(
-                    onClick = { onSubmitLoginCode(challengeCode) },
-                    enabled = !busy && challengeCode.isNotBlank()
-                ) {
-                    Text(stringResource(R.string.steam_submit_code_button))
-                }
-            } else {
-                TextButton(
-                    onClick = onRestart,
-                    enabled = !busy
-                ) {
-                    Text(stringResource(
-                        if (pendingQrChallenge == null) R.string.steam_online_generate_qr
-                        else R.string.steam_qr_login_import_refresh
-                    ))
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
-
-    if (showMonicaCodePicker) {
-        SteamAuthenticatorCodePickerBottomSheet(
-            accounts = availableCodeAccounts,
-            legacyTotpItems = legacyTotpItems,
-            securityManager = pickerSecurityManager,
-            preferredSteamId = pendingChallenge?.steamId,
-            onSelectCode = { code ->
-                challengeCode = code
-                showMonicaCodePicker = false
-            },
-            onDismissRequest = { showMonicaCodePicker = false }
-        )
     }
 }
 
@@ -5147,13 +4951,11 @@ private fun SteamAccount.matchesSteamId(steamIdCandidate: String?): Boolean {
 }
 
 @Composable
-private fun SteamQrLoginCodeImage(
+internal fun SteamQrLoginCodeImage(
     challengeUrl: String,
     modifier: Modifier = Modifier
 ) {
-    val qrBitmap = remember(challengeUrl) {
-        createSteamQrLoginBitmap(challengeUrl)
-    }
+    val qrBitmap = remember(challengeUrl) { createSteamQrLoginBitmap(challengeUrl) }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
@@ -5190,16 +4992,10 @@ private fun createSteamQrLoginBitmap(content: String, size: Int = 768): ImageBit
     if (content.isBlank()) return null
     return runCatching {
         val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        for (y in 0 until size) {
-            for (x in 0 until size) {
-                bitmap.setPixel(
-                    x,
-                    y,
-                    if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-                )
-            }
+        val pixels = IntArray(size * size) { index ->
+            if (matrix[index % size, index / size]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
         }
+        val bitmap = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
         bitmap.asImageBitmap()
     }.getOrNull()
 }
@@ -5208,7 +5004,11 @@ private fun createSteamQrLoginBitmap(content: String, size: Int = 768): ImageBit
 internal fun SteamLoginImportDialog(
     pendingChallenge: SteamLoginChallengeUi?,
     busy: Boolean,
-    onLocal: () -> Unit,
+    onCancelLogin: () -> Unit,
+    onImportLocal: (String, String, String) -> Unit,
+    onConfirm: (String) -> Unit,
+    pendingQrChallenge: SteamQrLoginChallengeUi? = null,
+    onRestart: (() -> Unit)? = null,
     availableCodeAccounts: List<SteamAccount>,
     onDismissRequest: () -> Unit,
     onBeginLogin: (String, String, String, Long?) -> Unit,
@@ -5221,9 +5021,6 @@ internal fun SteamLoginImportDialog(
     val screenStrings = rememberScreenStrings()
     val pickerSecurityManager = remember(context) { SecurityManager(context) }
     val passwordDatabase = remember(context) { PasswordDatabase.getDatabase(context) }
-    val passwordEntriesForPicker by passwordDatabase.passwordEntryDao()
-        .getAllPasswordEntries()
-        .collectAsState(initial = emptyList())
     val legacyTotpItems by passwordDatabase.secureItemDao()
         .getActiveItemsByType(ItemType.TOTP)
         .collectAsState(initial = emptyList())
@@ -5234,9 +5031,10 @@ internal fun SteamLoginImportDialog(
     var challengeCode by remember { mutableStateOf("") }
     var showSteamPasswordPicker by remember { mutableStateOf(false) }
     var showMonicaCodePicker by remember { mutableStateOf(false) }
-    val waitingForCode = pendingChallenge != null
-    val requiresCode = pendingChallenge?.requiresCode == true
-    val hasLegacySteamCode = remember(legacyTotpItems, pickerSecurityManager, pendingChallenge?.pendingSessionId) {
+    var showRisk by remember(pendingChallenge?.pendingSessionId, pendingChallenge?.confirmationType) { mutableStateOf(false) }
+    var localOnly by remember { mutableStateOf(false) }
+    val hasLegacySteamCode = remember(legacyTotpItems, pickerSecurityManager, pendingChallenge) {
+        if (pendingChallenge?.canUseMonicaCode != true) return@remember false
         val currentSeconds = System.currentTimeMillis() / 1000L
         legacyTotpItems.any {
             it.toLegacySteamAuthenticatorCodeSource(pickerSecurityManager, currentSeconds) != null
@@ -5247,148 +5045,129 @@ internal fun SteamLoginImportDialog(
 
     LaunchedEffect(pendingChallenge?.pendingSessionId, pendingChallenge?.confirmationType) {
         challengeCode = ""
+        showMonicaCodePicker = false
+        showSteamPasswordPicker = false
     }
 
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = {
-            SteamLoginHeading(
-                title = stringResource(if (waitingForCode) R.string.steam_verification_required else titleRes),
-                onLocal = onLocal
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (pendingChallenge == null) {
-                    descriptionRes?.let { resId ->
-                        Text(
-                            text = stringResource(resId),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { showSteamPasswordPicker = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Key, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.autofill_select_password))
-                    }
-                    OutlinedTextField(
-                        value = loginName,
-                        onValueChange = { loginName = it },
-                        label = { Text(stringResource(R.string.steam_login_account_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = loginPassword,
-                        onValueChange = { loginPassword = it },
-                        label = { Text(stringResource(R.string.steam_login_password_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    if (showRemarkField) {
-                        OutlinedTextField(
-                            value = loginDisplayName,
-                            onValueChange = { loginDisplayName = it },
-                            label = { Text(stringResource(R.string.steam_remark_optional_label)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                    }
-                } else {
-                    if (pendingChallenge.canPoll) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .width(20.dp)
-                                    .height(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Text(
-                                text = stringResource(R.string.steam_login_waiting_approval),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Text(
-                        text = pendingChallenge.message,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (requiresCode) {
-                        OutlinedTextField(
-                            value = challengeCode,
-                            onValueChange = { challengeCode = it },
-                            label = { Text(stringResource(R.string.steam_code_label)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                        if (canUseMonicaCode) {
-                            OutlinedButton(
-                                onClick = { showMonicaCodePicker = true },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.Key, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.steam_use_monica_code))
-                            }
-                        }
+    val dismiss = if (showRisk) ({ showRisk = false }) else onDismissRequest
+    val step = when {
+        localOnly -> steamSecretStep(onDismissRequest, onImportLocal)
+        showRisk -> steamRiskStep(dismiss) {
+            onCancelLogin()
+            loginName = ""
+            loginPassword = ""
+            loginDisplayName = ""
+            selectedPasswordEntryId = null
+            challengeCode = ""
+            showRisk = false
+            localOnly = true
+        }
+        pendingChallenge?.confirmationType == SteamLoginImportService.AUTHENTICATOR_CONSENT -> steamConsentStep(
+            steamId = pendingChallenge.steamId,
+            busy = busy,
+            onConfirm = { onConfirm(pendingChallenge.pendingSessionId) },
+            onDismiss = onDismissRequest,
+        )
+        pendingChallenge != null -> SteamStep(
+            page = SteamPage.VERIFY,
+            title = R.string.steam_verification_required,
+            primary = if (pendingChallenge.requiresCode) R.string.steam_submit_code_button else null,
+            ready = !busy && challengeCode.isNotBlank(),
+            onPrimary = { onSubmitLoginCode(challengeCode) },
+            onSecondary = onDismissRequest,
+        ) {
+            Column(Modifier.animateMonicaContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (pendingChallenge.canPoll) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.steam_login_waiting_approval))
                     }
                 }
-            }
-        },
-        confirmButton = {
-            if (!waitingForCode || requiresCode) {
-                TextButton(
-                    onClick = {
-                        if (waitingForCode) {
-                            onSubmitLoginCode(challengeCode)
-                        } else {
-                            onBeginLogin(loginName, loginPassword, loginDisplayName, selectedPasswordEntryId)
-                        }
-                    },
-                    enabled = !busy && if (waitingForCode) {
-                        challengeCode.isNotBlank()
-                    } else {
-                        loginName.isNotBlank() && loginPassword.isNotBlank()
-                    }
-                ) {
-                    Text(
-                        stringResource(
-                            if (waitingForCode) {
-                                R.string.steam_submit_code_button
-                            } else {
-                                R.string.steam_login_button
-                            }
-                        )
+                Text(pendingChallenge.message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (pendingChallenge.requiresCode) {
+                    SteamField(
+                        stringResource(R.string.steam_code_label), challengeCode, { challengeCode = it },
+                        Icons.Rounded.Key, SteamFieldSlot.SINGLE, enabled = !busy,
                     )
+                    if (canUseMonicaCode) {
+                        FilledTonalButton(
+                            onClick = { showMonicaCodePicker = true },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.steam_use_monica_code)) }
+                    }
                 }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.cancel))
             }
         }
+        onRestart != null -> SteamStep(
+            page = SteamPage.QR,
+            title = R.string.steam_qr_login_import_title,
+            primary = if (pendingQrChallenge == null) R.string.steam_online_generate_qr else R.string.steam_qr_login_import_refresh,
+            ready = !busy,
+            active = pendingQrChallenge != null,
+            onPrimary = onRestart,
+            onSecondary = onDismissRequest,
+        ) {
+            SteamQrStep(pendingQrChallenge?.challengeUrl, busy, if (pendingQrChallenge == null) onRestart else onCancelLogin)
+        }
+        else -> SteamStep(
+            page = SteamPage.LOGIN,
+            title = titleRes,
+            primary = R.string.steam_login_button,
+            ready = !busy && loginName.isNotBlank() && loginPassword.isNotBlank(),
+            onPrimary = { onBeginLogin(loginName, loginPassword, loginDisplayName, selectedPasswordEntryId) },
+            onSecondary = onDismissRequest,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                descriptionRes?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                PickPasswordTile(
+                    picked = selectedPasswordEntryId != null,
+                    enabled = !busy,
+                    label = stringResource(R.string.autofill_select_password),
+                    onClick = { showSteamPasswordPicker = true },
+                )
+                Column(Modifier.animateMonicaContentSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    SteamField(
+                        stringResource(R.string.steam_login_account_label), loginName,
+                        {
+                            loginName = it
+                            selectedPasswordEntryId = null
+                        },
+                        Icons.Rounded.Person, SteamFieldSlot.TOP, enabled = !busy,
+                    )
+                    SteamField(
+                        stringResource(R.string.steam_login_password_label), loginPassword,
+                        {
+                            loginPassword = it
+                            selectedPasswordEntryId = null
+                        },
+                        Icons.Rounded.Lock, if (showRemarkField) SteamFieldSlot.MIDDLE else SteamFieldSlot.BOTTOM,
+                        enabled = !busy, masked = true,
+                    )
+                    if (showRemarkField) {
+                        SteamField(
+                            stringResource(R.string.steam_remark_optional_label), loginDisplayName, { loginDisplayName = it },
+                            Icons.Rounded.Description, SteamFieldSlot.BOTTOM, enabled = !busy,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    SteamStepsDialog(
+        step = step,
+        onDismiss = dismiss,
+        onHelp = if (step.page == SteamPage.LOGIN || step.page == SteamPage.QR || step.page == SteamPage.VERIFY) {
+            { showRisk = true }
+        } else null,
     )
 
-    if (showMonicaCodePicker) {
+    if (showMonicaCodePicker && step.page == SteamPage.VERIFY && canUseMonicaCode) {
         SteamAuthenticatorCodePickerBottomSheet(
             accounts = availableCodeAccounts,
             legacyTotpItems = legacyTotpItems,
             securityManager = pickerSecurityManager,
-            preferredSteamId = pendingChallenge?.steamId,
+            preferredSteamId = pendingChallenge.steamId,
             onSelectCode = { code ->
                 challengeCode = code
                 showMonicaCodePicker = false
@@ -5397,7 +5176,10 @@ internal fun SteamLoginImportDialog(
         )
     }
 
-    if (showSteamPasswordPicker && pendingChallenge == null) {
+    if (showSteamPasswordPicker && step.page == SteamPage.LOGIN) {
+        val passwordEntriesForPicker by passwordDatabase.passwordEntryDao()
+            .getAllPasswordEntries()
+            .collectAsState(initial = emptyList())
         PasswordEntryPickerBottomSheet(
             visible = true,
             title = stringResource(R.string.select_password_to_bind),

@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="steam_online_risk_title">Rủi ro khi đăng nhập qua bên thứ ba</string>
-    <string name="steam_online_risk_body">Monica là ứng dụng bên thứ ba. Đăng nhập có thể khiến Steam cảnh báo bảo mật hoặc tạm hạn chế tài khoản. Chỉ phê duyệt yêu cầu do bạn tạo. Nếu chỉ cần mã, hãy nhập khóa hiện có trên thiết bị mà không cần đăng nhập.</string>
+    <string name="steam_step_risk_intro">Monica là ứng dụng bên thứ ba. Đăng nhập có thể khiến Steam cảnh báo bảo mật hoặc tạm hạn chế tài khoản.</string>
+    <string name="steam_step_risk_caution">Chỉ phê duyệt yêu cầu do bạn tạo.</string>
+    <string name="steam_step_risk_alternative">Nếu chỉ cần mã, hãy nhập khóa hiện có trên thiết bị mà không cần đăng nhập.</string>
+    <string name="steam_step_secret_intro">Dùng khóa hiện có để tạo mã Steam Guard trên thiết bị.</string>
+    <string name="steam_step_secret_limit">Không hỗ trợ xác nhận giao dịch, phê duyệt qua QR hoặc quản lý thiết bị đã cấp quyền.</string>
     <string name="steam_guard_consent_title">Thiết lập Steam Guard?</string>
-    <string name="steam_guard_consent_body">SteamID %1$s\n\nTrình xác thực sẽ được thêm hoặc chuyển sang Monica. Sau khi chuyển, mã từ trình cũ sẽ hết hiệu lực. Steam có thể tạm hạn chế giao dịch và chợ.</string>
+    <string name="steam_step_transfer_id">SteamID %1$s</string>
+    <string name="steam_step_transfer_intro">Trình xác thực sẽ được thêm hoặc chuyển sang Monica.</string>
+    <string name="steam_step_transfer_caution">Sau khi chuyển, mã từ trình cũ sẽ hết hiệu lực. Steam có thể tạm hạn chế giao dịch và chợ.</string>
     <string name="steam_guard_consent_action">Thêm hoặc chuyển</string>
     <string name="steam_online_generate_qr">Tạo mã QR</string>
 </resources>

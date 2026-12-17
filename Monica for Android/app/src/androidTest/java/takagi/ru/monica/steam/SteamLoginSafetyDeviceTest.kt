@@ -34,7 +34,16 @@ import takagi.ru.monica.steam.ui.SteamAuthenticatorConsentDialog
 import takagi.ru.monica.steam.ui.SteamLoginImportDialog
 import takagi.ru.monica.steam.ui.SteamMaFileImportDialog
 import takagi.ru.monica.steam.ui.SteamKeyOnlyImportDialog
-import takagi.ru.monica.steam.ui.SteamQrLoginImportDialog
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
+import takagi.ru.monica.steam.ui.SteamLoginChallengeUi
+import takagi.ru.monica.steam.ui.SteamQrLoginChallengeUi
+import takagi.ru.monica.steam.service.SteamLoginImportService
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.theme.MonicaTheme
 
 class SteamLoginSafetyDeviceTest {
@@ -75,15 +84,14 @@ class SteamLoginSafetyDeviceTest {
                         SteamAddAccountMethod.KEY_ONLY -> SteamKeyOnlyImportDialog(back) { _, _, _ ->
                             error("Unexpected key import")
                         }
-                        SteamAddAccountMethod.LOGIN -> SteamLoginImportDialog(
-                            pendingChallenge = null, busy = false, onLocal = back, availableCodeAccounts = emptyList(),
+                        SteamAddAccountMethod.LOGIN, SteamAddAccountMethod.QR_LOGIN -> SteamLoginImportDialog(
+                            pendingChallenge = null, busy = false, onCancelLogin = {}, availableCodeAccounts = emptyList(),
+                            onImportLocal = { _, _, _ -> error("Unexpected save") }, onConfirm = { error("Unexpected consent") },
                             onDismissRequest = back, onBeginLogin = { _, _, _, _ -> error("Unexpected login") },
+                            onRestart = if (selected.value == SteamAddAccountMethod.QR_LOGIN) {
+                                { error("Unexpected QR request") }
+                            } else null,
                             onSubmitLoginCode = { error("Unexpected submission") }
-                        )
-                        SteamAddAccountMethod.QR_LOGIN -> SteamQrLoginImportDialog(
-                            pendingQrChallenge = null, pendingChallenge = null, busy = false,
-                            onLocal = back, availableCodeAccounts = emptyList(), onDismissRequest = back,
-                            onRestart = { error("Unexpected QR request") }, onSubmitLoginCode = { error("Unexpected submission") }
                         )
                     }
                 }
@@ -126,6 +134,8 @@ class SteamLoginSafetyDeviceTest {
         val busy = mutableStateOf(false)
         var requests = 0
         var confirmations = 0
+        var cancellations = 0
+        val qr = mutableStateOf<SteamQrLoginChallengeUi?>(null)
         compose.setContent {
             CompositionLocalProvider(
                 LocalConfiguration provides config,
@@ -135,12 +145,15 @@ class SteamLoginSafetyDeviceTest {
             ) {
                 MonicaTheme(darkTheme = screen.value == "transfer") {
                     when (screen.value) {
-                        "qr" -> SteamQrLoginImportDialog(
-                            pendingQrChallenge = null, pendingChallenge = null, busy = busy.value,
-                            onLocal = { screen.value = "local" }, availableCodeAccounts = emptyList(),
-                            onDismissRequest = {}, onRestart = { requests++ }, onSubmitLoginCode = { requests++ }
+                        "qr" -> SteamLoginImportDialog(
+                            pendingQrChallenge = qr.value, pendingChallenge = null, busy = busy.value,
+                            onCancelLogin = { cancellations++; qr.value = null }, availableCodeAccounts = emptyList(),
+                            onImportLocal = { _, _, _ -> error("Unexpected save") }, onConfirm = { error("Unexpected consent") },
+                            onBeginLogin = { _, _, _, _ -> error("Unexpected login") },
+                            onDismissRequest = { screen.value = "closed" },
+                            onRestart = { requests++; qr.value = SteamQrLoginChallengeUi("synthetic", "https://example.invalid/") },
+                            onSubmitLoginCode = { error("Unexpected submission") }
                         )
-                        "local" -> SteamKeyOnlyImportDialog({ screen.value = "qr" }) { _, _, _ -> error("Unexpected save") }
                         "transfer" -> SteamAuthenticatorConsentDialog(
                             steamId = "76561198000000001", busy = busy.value,
                             onConfirm = { confirmations++; busy.value = true }, onDismiss = { screen.value = "qr" }
@@ -158,9 +171,28 @@ class SteamLoginSafetyDeviceTest {
         compose.onNodeWithText("仅导入 Steam 验证码").assertIsDisplayed()
         capture("local", "仅导入 Steam 验证码")
         compose.onNodeWithText("取消").performClick()
-        compose.runOnIdle { assertEquals(0, requests); busy.value = true }
+        compose.runOnIdle {
+            assertEquals("closed", screen.value)
+            assertEquals(0, requests)
+            assertEquals(1, cancellations)
+            screen.value = "qr"
+            busy.value = true
+        }
         compose.onNodeWithText("生成二维码").assertIsNotEnabled()
-        compose.runOnIdle { busy.value = false; screen.value = "transfer" }
+        compose.runOnIdle { busy.value = false }
+        compose.onNodeWithText("生成二维码").performClick()
+        compose.onNodeWithContentDescription("Steam 登录二维码").assertIsDisplayed()
+        capture("generated", "重新生成二维码")
+        compose.onNodeWithContentDescription("第三方登录风险").performClick()
+        compose.onNodeWithText("确定").performClick()
+        compose.onNodeWithContentDescription("Steam 登录二维码").assertIsDisplayed()
+        compose.onNodeWithTag("field_qr").performClick()
+        compose.onNodeWithContentDescription("Steam 登录二维码").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, requests)
+            assertEquals(2, cancellations)
+            screen.value = "transfer"
+        }
         compose.onNodeWithText("76561198000000001", substring = true).assertIsDisplayed()
         capture("transfer", "添加或迁移")
         compose.onNodeWithText("取消").performClick()
@@ -168,6 +200,110 @@ class SteamLoginSafetyDeviceTest {
         compose.onNodeWithText("添加或迁移").performClick()
         compose.onNodeWithText("添加或迁移").assertIsNotEnabled()
         compose.runOnIdle { assertEquals(1, confirmations) }
+    }
+
+    @Test fun passwordHelpPreservesInputAndChallengesRequireFreshConfirmation() {
+        val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.SIMPLIFIED_CHINESE) }
+        val localized = compose.activity.createConfigurationContext(config)
+        val challenge = mutableStateOf<SteamLoginChallengeUi?>(null)
+        val busy = mutableStateOf(false)
+        val reduced = mutableStateOf(false)
+        var confirmed: String? = null
+        var submissions = 0
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalConfiguration provides config,
+                LocalContext provides localized,
+                LocalResources provides localized.resources,
+                LocalExpansionAnimationsEnabled provides !reduced.value,
+            ) {
+                MonicaTheme(darkTheme = false) {
+                    SteamLoginImportDialog(
+                        pendingChallenge = challenge.value, busy = busy.value, availableCodeAccounts = emptyList(),
+                        onCancelLogin = { error("Unexpected cancellation") }, onDismissRequest = { error("Unexpected dismissal") },
+                        onImportLocal = { _, _, _ -> error("Unexpected import") },
+                        onBeginLogin = { name, password, remark, entry ->
+                            assertEquals("player", name)
+                            assertEquals("synthetic", password)
+                            assertEquals("note", remark)
+                            assertEquals(null, entry)
+                            submissions++
+                            challenge.value = SteamLoginChallengeUi("first", "12345", 3, "Guard", true, true, false)
+                        },
+                        onSubmitLoginCode = { submissions++ },
+                        onConfirm = { confirmed = it; busy.value = true },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("登录").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("账号").performTextInput("player")
+        compose.onNodeWithContentDescription("密码").performTextInput("synthetic")
+        compose.onNodeWithContentDescription("备注（可选）").performTextInput("note")
+        compose.onNodeWithContentDescription("第三方登录风险").performClick()
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        compose.onNodeWithText("确定").performScrollTo().performClick()
+        compose.onNodeWithText("player").assertIsDisplayed()
+        val password = compose.onNodeWithContentDescription("密码").fetchSemanticsNode().config
+        assertTrue(SemanticsProperties.Password in password)
+        assertEquals("•".repeat("synthetic".length), password[SemanticsProperties.EditableText].text)
+        capture("restored", "Steam 登录")
+        compose.onNodeWithText("登录").performScrollTo().performClick()
+        compose.onNodeWithText("提交").assertIsNotEnabled()
+        capture("verify", "需要 Steam 验证")
+        compose.onNodeWithContentDescription("验证码").performTextInput("ABCDE")
+        compose.onNodeWithText("提交").assertIsEnabled()
+        compose.runOnIdle {
+            assertEquals(1, submissions)
+            reduced.value = true
+            challenge.value = challenge.value!!.copy(pendingSessionId = "second")
+        }
+        compose.onNodeWithText("提交").assertIsNotEnabled()
+        compose.runOnIdle {
+            challenge.value = challenge.value!!.copy(confirmationType = SteamLoginImportService.AUTHENTICATOR_CONSENT)
+        }
+        compose.onNodeWithText("12345", substring = true).assertIsDisplayed()
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        compose.runOnIdle { assertEquals(null, confirmed) }
+        compose.onNodeWithText("添加或迁移").performScrollTo().performClick()
+        compose.onNodeWithText("添加或迁移").assertIsNotEnabled()
+        compose.runOnIdle { assertEquals("second", confirmed) }
+    }
+
+    @Test fun localKeyStaysMaskedAndRequiresAnAccountInRtl() {
+        val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag("ar")) }
+        val localized = compose.activity.createConfigurationContext(config)
+        var saved = false
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalConfiguration provides config,
+                LocalContext provides localized,
+                LocalResources provides localized.resources,
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+                LocalDensity provides Density(LocalDensity.current.density, 1.4f),
+            ) {
+                MonicaTheme(darkTheme = true) {
+                    SteamKeyOnlyImportDialog({ error("Unexpected dismissal") }) { note, account, key ->
+                        assertEquals("", note)
+                        assertEquals("player", account)
+                        assertEquals("sample", key)
+                        saved = true
+                    }
+                }
+            }
+        }
+        val secret = compose.onNodeWithContentDescription(localized.getString(takagi.ru.monica.R.string.steam_key_only_secret_label))
+        val account = compose.onNodeWithContentDescription(localized.getString(takagi.ru.monica.R.string.steam_login_account_label))
+        val submit = compose.onNodeWithTag("step_primary")
+        capture("rtl", localized.getString(takagi.ru.monica.R.string.steam_key_only_title))
+        secret.performScrollTo().performTextInput("sample")
+        val field = secret.fetchSemanticsNode().config
+        assertTrue(SemanticsProperties.Password in field)
+        assertEquals("•".repeat(6), field[SemanticsProperties.EditableText].text)
+        submit.assertIsNotEnabled()
+        account.performScrollTo().performTextInput("player")
+        submit.performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertTrue(saved) }
     }
 
     private fun capture(name: String, label: String) {

@@ -5,7 +5,7 @@
 ## 中文
 
 - 接入 MDBX3，使用 [MDBX PR #6](https://github.com/Monica-Pass/Mdbx/pull/6) 合并后的分模块引擎。新库使用 MDBX-3 格式，已登记的原生旧库在升级前保留本机恢复副本。恢复 MDBX2 完整备份时先验证原始清单，再升级独立副本。Power 模式会在保存新密码前检查写入权限。
-- 「添加 Steam 账号」将 maFile 和密钥导入、密码和二维码登录分成两组，支持大字号和减少动画。登录页右上角新增红色问号，点开可查看第三方登录风险并直接选择本地验证码。二维码改为手动生成。登录与验证码提交期间拦截重复操作，失败后停止自动重复提交。添加或迁移验证器前会显示 SteamID、旧令牌失效及交易限制提示，确认后才继续。
+- 「添加 Steam 账号」将 maFile 和密钥导入、密码和二维码登录分成两组，支持大字号和减少动画。登录页右上角新增红色问号，点开可查看第三方登录风险并直接选择本地验证码。登录、风险说明、本地验证码和迁移确认在同一张卡片内切换，返回登录页会保留已填内容。二维码需手动生成，点按已展开的二维码可取消本次登录。登录与验证码提交期间拦截重复操作，失败后停止自动重复提交。添加或迁移验证器前会显示 SteamID、旧令牌失效及交易限制提示，确认后才继续。
 - [#215](https://github.com/Monica-Pass/Monica/issues/215) 修复 Steam 市场旧接口返回 404 导致在售物品无法加载的问题，适配新版挂单与分页。会话失效或加载失败时显示错误提示，避免误显示为空列表。市场页也修正了因缺少交易确认权限而误报会话缺失的问题。
 - [#214](https://github.com/Monica-Pass/Monica/issues/214) 修复从 Monica 同步到 Bitwarden 后 Steam Guard 验证码显示错误的问题。独立验证器和登录条目都使用 Bitwarden 的 `steam://` 格式。已受影响的条目可在更新后重新编辑保存并同步。
 - 修复应用进程重启后，通过自动填充验证并更新同一 Bitwarden 库的已有密码时，保存仍提示解锁数据库的问题。
@@ -90,7 +90,7 @@
 ## English
 
 - Integrated MDBX3 using the modular engine from [MDBX PR #6](https://github.com/Monica-Pass/Mdbx/pull/6). New vaults use MDBX-3. Monica saves a local recovery copy before upgrading a registered legacy native vault and verifies the original manifest before upgrading an independent copy of a complete MDBX2 backup. Power mode checks write access before saving a new password.
-- The redesigned Steam account picker groups maFile and key imports separately from password and QR sign-in. It supports larger text and reduced motion. Tap the red question mark on Steam sign-in screens to review third-party login risks or switch to local codes. QR sign-in now starts on request. Monica blocks duplicate submissions and stops replaying failed sign-in and verification requests. Before adding or transferring an authenticator, Monica shows the SteamID and explains how a transfer affects old codes and trading, then asks for confirmation.
+- The redesigned Steam account picker groups maFile and key imports separately from password and QR sign-in. It supports larger text and reduced motion. Tap the red question mark on Steam sign-in screens to review third-party login risks or switch to local codes. Sign-in, risk information, local codes and transfer confirmation share one dialog. Returning from the risk information keeps your entries. Generate a QR code on request and tap it to cancel that sign-in attempt. Monica blocks duplicate submissions and stops replaying failed sign-in and verification requests. Before adding or transferring an authenticator, Monica shows the SteamID and explains how a transfer affects old codes and trading, then asks for confirmation.
 - [#215](https://github.com/Monica-Pass/Monica/issues/215) Updated Steam Market to load active listings and additional pages after Steam retired the old endpoint (HTTP 404). Expired sessions and failed requests now show an error instead of an empty list. The Market tab also stops showing a missing session when only trade confirmation is unavailable.
 - [#214](https://github.com/Monica-Pass/Monica/issues/214) Fixed incorrect Steam Guard codes in Bitwarden after syncing from Monica. Standalone authenticators and logins now use Bitwarden’s `steam://` format. To update an affected entry, edit and save it in Monica, then sync again.
 - Fixed a save error that asked you to unlock the vault again when updating an existing Bitwarden password through authenticated autofill after an app process restart.

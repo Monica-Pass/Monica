@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="steam_online_risk_title">Üçüncü tarafla giriş riskleri</string>
-    <string name="steam_online_risk_body">Monica üçüncü taraf bir uygulamadır. Giriş yapmak Steam güvenlik uyarısına veya geçici hesap kısıtlamalarına neden olabilir. Yalnızca kendi isteklerinizi onaylayın. Sadece kod gerekiyorsa giriş yapmadan mevcut anahtarınızı yerel olarak içe aktarın.</string>
+    <string name="steam_step_risk_intro">Monica üçüncü taraf bir uygulamadır. Giriş yapmak Steam güvenlik uyarısına veya geçici hesap kısıtlamalarına neden olabilir.</string>
+    <string name="steam_step_risk_caution">Yalnızca kendi isteklerinizi onaylayın.</string>
+    <string name="steam_step_risk_alternative">Sadece kod gerekiyorsa giriş yapmadan mevcut anahtarınızı yerel olarak içe aktarın.</string>
+    <string name="steam_step_secret_intro">Mevcut bir anahtarla cihazda Steam Guard kodları oluşturun.</string>
+    <string name="steam_step_secret_limit">Takas onayı, QR onayı ve yetkili cihaz yönetimi kullanılamaz.</string>
     <string name="steam_guard_consent_title">Steam Guard kurulsun mu?</string>
-    <string name="steam_guard_consent_body">SteamID %1$s\n\nBir doğrulayıcı eklenecek veya mevcut doğrulayıcı Monica’ya taşınacak. Taşındıktan sonra eski kodlar çalışmaz. Steam takas ve pazar işlemlerini geçici olarak kısıtlayabilir.</string>
+    <string name="steam_step_transfer_id">SteamID %1$s</string>
+    <string name="steam_step_transfer_intro">Bir doğrulayıcı eklenecek veya mevcut doğrulayıcı Monica’ya taşınacak.</string>
+    <string name="steam_step_transfer_caution">Taşındıktan sonra eski kodlar çalışmaz. Steam takas ve pazar işlemlerini geçici olarak kısıtlayabilir.</string>
     <string name="steam_guard_consent_action">Ekle veya taşı</string>
     <string name="steam_online_generate_qr">QR kodu oluştur</string>
 </resources>

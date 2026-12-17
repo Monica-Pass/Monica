@@ -891,23 +891,19 @@ class SteamBoundaryGuardTest {
         assertFalse(steamGuardTypeBlock.contains("ADD_AUTHENTICATOR_SMS_ACTIVATION_CODE"))
         assertFalse(steamGuardTypeBlock.contains("ADD_AUTHENTICATOR_EMAIL_ACTIVATION_CODE"))
 
-        val qrLoginDialog = screenSource
-            .substringAfter("private fun SteamQrLoginImportDialog(")
-            .substringBefore("@Composable\nprivate fun SteamAuthenticatorCodePickerBottomSheet(")
-        assertTrue(qrLoginDialog.contains("availableCodeAccounts: List<SteamAccount>"))
-        assertTrue(qrLoginDialog.contains("legacyTotpItems by passwordDatabase.secureItemDao()"))
-        assertTrue(qrLoginDialog.contains("getActiveItemsByType(ItemType.TOTP)"))
-        assertTrue(qrLoginDialog.contains("var showMonicaCodePicker by remember"))
-        assertTrue(qrLoginDialog.contains("pendingChallenge?.canUseMonicaCode == true"))
-        assertTrue(qrLoginDialog.contains("hasLegacySteamCode"))
-        assertTrue(qrLoginDialog.contains("R.string.steam_use_monica_code"))
-        assertTrue(qrLoginDialog.contains("SteamAuthenticatorCodePickerBottomSheet("))
-        assertTrue(qrLoginDialog.contains("legacyTotpItems = legacyTotpItems"))
-        assertTrue(qrLoginDialog.contains("challengeCode = code"))
+        // Both login methods must reach the same verification step and code picker.
+        val routes = screenSource.substringAfter("SteamAddAccountMethod.LOGIN, SteamAddAccountMethod.QR_LOGIN ->")
+            .substringBefore("null -> Unit")
+        assertTrue(routes.contains("SteamLoginImportDialog("))
+        assertTrue(routes.contains("pendingQrChallenge = uiState.pendingQrLoginChallenge"))
+        assertTrue(routes.contains("pendingChallenge = uiState.pendingLoginChallenge"))
+        assertTrue(routes.contains("availableCodeAccounts = uiState.accounts"))
+        assertTrue(routes.contains("onCancelLogin = viewModel::cancelSteamLoginChallenge"))
+        assertTrue(routes.contains("onConfirm = viewModel::confirmSteamAuthenticatorImport"))
 
         val loginDialog = screenSource
             .substringAfter("internal fun SteamLoginImportDialog(")
-            .substringBefore("if (showSteamPasswordPicker && pendingChallenge == null)")
+            .substringBefore("if (showSteamPasswordPicker && step.page == SteamPage.LOGIN)")
         assertTrue(loginDialog.contains("availableCodeAccounts: List<SteamAccount>"))
         assertTrue(loginDialog.contains("legacyTotpItems by passwordDatabase.secureItemDao()"))
         assertTrue(loginDialog.contains("getActiveItemsByType(ItemType.TOTP)"))
@@ -921,7 +917,7 @@ class SteamBoundaryGuardTest {
 
         val codePicker = screenSource
             .substringAfter("private fun SteamAuthenticatorCodePickerBottomSheet(")
-            .substringBefore("@Composable\nprivate fun SteamQrLoginCodeImage(")
+            .substringBefore("@Composable\ninternal fun SteamQrLoginCodeImage(")
         assertTrue(codePicker.contains("MonicaModalBottomSheet("))
         assertTrue(codePicker.contains("rememberTotpTickerMillis(smooth = true)"))
         assertTrue(codePicker.contains("SteamTotp.generateAuthCode(account.sharedSecret, currentSeconds)"))
@@ -1053,14 +1049,17 @@ class SteamBoundaryGuardTest {
 
         assertTrue(screenSource.contains("KEY_ONLY"))
         assertTrue(screenSource.contains("addAccountMethod = method"))
-        assertTrue(screenSource.contains("addAccountMethod = SteamAddAccountMethod.KEY_ONLY"))
+        assertTrue(screenSource.contains("SteamAddAccountMethod.KEY_ONLY -> SteamKeyOnlyImportDialog("))
+        assertTrue(screenSource.contains("localOnly -> steamSecretStep(onDismissRequest, onImportLocal)"))
         assertTrue(screenSource.contains("SteamKeyOnlyImportDialog("))
         assertTrue(screenSource.contains("viewModel.importCodeOnlyKey(displayName, accountName, sharedSecret)"))
         val pickerSource = projectFile("app/src/main/java/takagi/ru/monica/steam/ui/SteamAddAccountDialog.kt").readText()
         assertTrue(pickerSource.contains("SteamAddAccountMethod.KEY_ONLY"))
         assertTrue(pickerSource.contains("R.string.steam_add_method_key_only"))
         assertTrue(screenSource.contains("R.string.steam_key_only_title"))
-        assertTrue(screenSource.contains("R.string.steam_key_only_desc"))
+        val steps = projectFile("app/src/main/java/takagi/ru/monica/steam/ui/SteamStepContent.kt").readText()
+        assertTrue(steps.contains("R.string.steam_step_secret_intro"))
+        assertTrue(steps.contains("R.string.steam_step_secret_limit"))
         assertTrue(screenSource.contains("R.string.steam_key_only_secret_label"))
         assertTrue(screenSource.contains("val canImport = accountName.isNotBlank() && sharedSecret.isNotBlank()"))
 
