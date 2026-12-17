@@ -1,6 +1,6 @@
 # Monica Android 1.0.335 · Ononoki Yotsugi
 
-状态 / Status: 未发布 / Unreleased
+发布日期 / Released: 2026-12-17
 
 ## 中文
 
@@ -96,7 +96,7 @@
 - 重新设计附件预览窗口。短文本按内容调整高度，长文本自动换行，PDF 可用底部页码控件翻页。打开和保存按钮移至下方，为文件名留出空间。
 - Monica Plus 与「**支持作者**」共用二维码、自由打赏和线上支持平台。仅从 Plus 进入时，页面底部显示激活按钮。
 - 设置搜索可右滑收起输入框和结果。「密码列表自定义」精简了开关说明，路径和返回设置只显示标题。更新了删除确认弹窗和列表侧滑回弹动效。
-- 适配 Android 17（targetSdk 37），最低支持 Android 8.0（minSdk 26）。Android 14 起可在「**设置 → 功能拓展**」开启预测性返回，默认关闭。支持的页面可滑动预览上一页，取消手势可留在当前页。首页仍需连续返回两次退出。
+- 适配 Android 17（targetSdk 37），最低支持 Android 8.0（minSdk 26）。
 
 ## English
 
@@ -192,4 +192,4 @@
 - Redesigned attachment previews. Short notes fit their contents, long text wraps, and PDFs have a page navigator. Open and Save now sit below the preview, leaving more room for the filename.
 - Monica Plus now uses the same **Support the Author** page for QR codes, custom donations and online platforms. The activation button appears below the platforms only when you open the page from Plus.
 - Swipe right to close Settings search and its results. Password List Customization uses shorter labels and descriptions, with titles only for path and back settings. The delete dialog and swipe return animation have been updated.
-- Monica targets Android 17 (targetSdk 37) and supports Android 8.0 and later (minSdk 26). On Android 14 and later, enable predictive back under **Settings → Extensions**. It is off by default. On supported pages, swipe to preview the previous screen or cancel to stay. Press Back twice to exit from Home.
+- Monica targets Android 17 (targetSdk 37) and supports Android 8.0 and later (minSdk 26).
