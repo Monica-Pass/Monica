@@ -1,15 +1,15 @@
 > [!IMPORTANT]
-> **1.0.335（追加版本） · 请核对完整版本号 `1.0.335-26121712-02`**
+> **1.0.335（追加版本） · 装过首版或不确定下载了哪个版本，请从本页重新下载并覆盖安装。**
 >
-> 首版使用的客户端版本过低，部分新注册的 Bitwarden 账号登录时会提示「未能完成账号操作」。本次已修复。今后若服务器要求更高版本，Monica 会提示更新后重试。
+> 首版向 Bitwarden 报告的客户端版本过低，导致部分新注册账号登录时提示「未能完成账号操作」。追加版已修复这个问题。今后若服务器要求更高版本，Monica 会提示更新后重试。
 >
-> 已安装普通版 1.0.335 的用户，请打开 Monica「设置 → 关于 → 版本」查看完整版本号。**只要与 `1.0.335-26121712-02` 不一致（包括末尾为 `-01`），请下载本页对应架构的 APK 直接覆盖安装。** 两次发布的基础版本号相同，应用内检查更新可能仍显示已是最新版。无需卸载。
+> **请认准本页文件名以 `-02.APK` 结尾的安装包。** 首版和追加版在应用内及系统中都显示 `1.0.335-26121712-01`，检查更新也可能显示已是最新版。请选择对应架构直接覆盖安装，无需卸载。已经安装本页 `-02.APK` 的用户无需重复更新。
 >
-> **Additional build · Check for `1.0.335-26121712-02`**
+> **Additional build · If you installed the first 1.0.335 build or are unsure which one you have, download the APK again from this page and install it over your existing app.**
 >
-> The first build reported an outdated client version, blocking sign-in for some newly created Bitwarden accounts. This build fixes sign-in and prompts you to update if the server requires a newer client in the future.
+> The first build reported an outdated client version to Bitwarden, blocking sign-in for some newly registered accounts. This build fixes sign-in and prompts you to update if the server requires a newer client in the future.
 >
-> If you installed the standard edition of 1.0.335, open **Settings → About → Version**. If the full version differs from `1.0.335-26121712-02` (including builds ending in `-01`), install the APK for your device from this page over your existing app. Both builds share the same base version, so the update checker may say you’re up to date.
+> **Look for a filename ending in `-02.APK`.** Both builds display `1.0.335-26121712-01` in Monica and Android, and the update checker may say you’re up to date. Choose the APK for your device. If you already installed the `-02.APK` file from this page, you’re up to date.
 
 # Monica Android 1.0.335 · Ononoki Yotsugi
 
