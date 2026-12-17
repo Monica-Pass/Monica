@@ -1,0 +1,30 @@
+<resources>
+    <string name="steam_step_login">Steam 登录</string>
+    <string name="steam_step_qr">二维码登录</string>
+    <string name="steam_step_risk">第三方登录风险</string>
+    <string name="steam_step_secret">仅导入 Steam 验证码</string>
+    <string name="steam_step_transfer">添加或迁移令牌？</string>
+    <string name="steam_step_pick">选择密码</string>
+    <string name="steam_step_account">账号</string>
+    <string name="steam_step_password">密码</string>
+    <string name="steam_step_note">备注（可选）</string>
+    <string name="steam_step_key">密钥（shared_secret）</string>
+    <string name="steam_step_demo_account">demo_player</string>
+    <string name="steam_step_demo_note">游戏</string>
+    <string name="steam_step_qr_intro">用 Steam 手机应用或其他 Steam 验证器扫描此处的二维码。批准后，Monica 会继续登录并导入账号。</string>
+    <string name="steam_step_qr_demo">演示图标，无法扫描</string>
+    <string name="steam_step_risk_intro">Monica 是第三方应用。在线登录可能触发 Steam 安全提醒，或导致账号暂时受限。</string>
+    <string name="steam_step_risk_caution">只批准你本人发起的登录请求。</string>
+    <string name="steam_step_risk_alternative">只需要动态验证码？导入已有密钥即可在本地生成，无需登录。</string>
+    <string name="steam_step_secret_intro">用已有密钥在本地生成 Steam Guard 验证码。</string>
+    <string name="steam_step_secret_limit">不支持交易确认、扫码批准或管理已授权设备。</string>
+    <string name="steam_step_transfer_id">SteamID  76561198000000000</string>
+    <string name="steam_step_transfer_intro">将为此账号添加验证器。若已有验证器，将开始迁移到 Monica。</string>
+    <string name="steam_step_transfer_caution">迁移后，旧验证器的动态码将失效。Steam 可能暂时限制交易和市场操作。</string>
+    <string name="steam_step_signin">登录</string>
+    <string name="steam_step_generate">生成二维码</string>
+    <string name="steam_step_next">继续演示</string>
+    <string name="steam_step_local">仅导入验证码</string>
+    <string name="steam_step_ok">知道了</string>
+    <string name="steam_step_confirm">添加或迁移</string>
+</resources>

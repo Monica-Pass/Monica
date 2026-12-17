@@ -1,0 +1,30 @@
+<resources>
+    <string name="steam_step_login">تسجيل الدخول إلى Steam</string>
+    <string name="steam_step_qr">الدخول برمز QR</string>
+    <string name="steam_step_risk">مخاطر الدخول عبر طرف ثالث</string>
+    <string name="steam_step_secret">استيراد رموز Steam فقط</string>
+    <string name="steam_step_transfer">إضافة مصادِق Steam أم نقله؟</string>
+    <string name="steam_step_pick">اختيار كلمة مرور</string>
+    <string name="steam_step_account">الحساب</string>
+    <string name="steam_step_password">كلمة المرور</string>
+    <string name="steam_step_note">ملاحظة (اختيارية)</string>
+    <string name="steam_step_key">المفتاح (shared_secret)</string>
+    <string name="steam_step_demo_account">demo_player</string>
+    <string name="steam_step_demo_note">ألعاب</string>
+    <string name="steam_step_qr_intro">امسح الرمز هنا بتطبيق Steam للهاتف أو بمصادِق Steam آخر. بعد الموافقة، سيسجّل Monica الدخول ويستورد الحساب.</string>
+    <string name="steam_step_qr_demo">للمعاينة فقط، لا يمكن مسحه</string>
+    <string name="steam_step_risk_intro">Monica تطبيق تابع لطرف ثالث. قد يؤدي تسجيل الدخول إلى تنبيه أمني من Steam أو تقييد مؤقت لحسابك.</string>
+    <string name="steam_step_risk_caution">لا توافق إلا على طلبات الدخول التي بدأتها بنفسك.</string>
+    <string name="steam_step_risk_alternative">إذا كنت تحتاج إلى الرموز فقط، فاستورد مفتاحك الحالي لتوليدها محليًا دون تسجيل الدخول.</string>
+    <string name="steam_step_secret_intro">استخدم مفتاحك الحالي لتوليد رموز Steam Guard محليًا.</string>
+    <string name="steam_step_secret_limit">لن تتوفر تأكيدات التداول أو الموافقة برمز QR أو إدارة الأجهزة المصرّح لها.</string>
+    <string name="steam_step_transfer_id">SteamID  76561198000000000</string>
+    <string name="steam_step_transfer_intro">سيضيف Monica مصادِقًا لهذا الحساب أو يبدأ نقل المصادِق الحالي إليه.</string>
+    <string name="steam_step_transfer_caution">بعد النقل، ستتوقف رموز المصادِق القديم عن العمل. وقد يقيّد Steam التداول واستخدام السوق مؤقتًا.</string>
+    <string name="steam_step_signin">دخول</string>
+    <string name="steam_step_generate">إنشاء رمز QR</string>
+    <string name="steam_step_next">متابعة المعاينة</string>
+    <string name="steam_step_local">استيراد الرموز فقط</string>
+    <string name="steam_step_ok">فهمت</string>
+    <string name="steam_step_confirm">إضافة أو نقل</string>
+</resources>

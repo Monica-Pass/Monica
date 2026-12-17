@@ -1,0 +1,30 @@
+<resources>
+    <string name="steam_step_login">Steam sign-in</string>
+    <string name="steam_step_qr">QR code sign-in</string>
+    <string name="steam_step_risk">Third-party sign-in risks</string>
+    <string name="steam_step_secret">Import Steam codes only</string>
+    <string name="steam_step_transfer">Add or transfer Steam Guard?</string>
+    <string name="steam_step_pick">Choose a password</string>
+    <string name="steam_step_account">Account</string>
+    <string name="steam_step_password">Password</string>
+    <string name="steam_step_note">Note (optional)</string>
+    <string name="steam_step_key">Key (shared_secret)</string>
+    <string name="steam_step_demo_account">demo_player</string>
+    <string name="steam_step_demo_note">Games</string>
+    <string name="steam_step_qr_intro">Scan the code on this screen with the Steam mobile app or another Steam authenticator. Monica will sign in and import the account after approval.</string>
+    <string name="steam_step_qr_demo">Preview only · Cannot be scanned</string>
+    <string name="steam_step_risk_intro">Monica is a third-party app. Signing in may trigger a Steam security alert or temporarily restrict your account.</string>
+    <string name="steam_step_risk_caution">Only approve requests you started.</string>
+    <string name="steam_step_risk_alternative">Just need codes? Import an existing key to generate them locally without signing in.</string>
+    <string name="steam_step_secret_intro">Generate Steam Guard codes locally with your existing key.</string>
+    <string name="steam_step_secret_limit">Trade confirmations, QR approvals and authorized device management stay disabled.</string>
+    <string name="steam_step_transfer_id">SteamID  76561198000000000</string>
+    <string name="steam_step_transfer_intro">Monica will add an authenticator to this account or start transferring the existing one.</string>
+    <string name="steam_step_transfer_caution">After transfer, codes from the old authenticator will stop working. Steam may temporarily restrict trading and Market access.</string>
+    <string name="steam_step_signin">Sign in</string>
+    <string name="steam_step_generate">Generate QR code</string>
+    <string name="steam_step_next">Continue preview</string>
+    <string name="steam_step_local">Import codes only</string>
+    <string name="steam_step_ok">Got it</string>
+    <string name="steam_step_confirm">Add or transfer</string>
+</resources>

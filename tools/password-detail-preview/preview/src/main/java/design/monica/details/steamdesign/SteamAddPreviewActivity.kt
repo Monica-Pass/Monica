@@ -51,6 +51,9 @@ class SteamAddPreviewActivity : ComponentActivity() {
         )
         val reduced = intent.getBooleanExtra("reduceMotion", false)
         val showDialog = intent.getBooleanExtra("open", true)
+        val initialStep = intent.getStringExtra("step")?.takeIf {
+            it in setOf("login", "qr", "risk", "secret", "transfer")
+        }
         val motion = !reduced && Settings.Global.getFloat(
             contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,
@@ -71,7 +74,7 @@ class SteamAddPreviewActivity : ComponentActivity() {
             ) {
                 ApprovalDesignTheme(darkTheme = dark, motionEnabled = motion) {
                     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                        SteamAddPreview(showDialog, motion)
+                        SteamAddPreview(showDialog, motion, initialStep)
                     }
                 }
             }
@@ -81,8 +84,9 @@ class SteamAddPreviewActivity : ComponentActivity() {
 
 /** An isolated picker preview. Choosing a method only displays its label. */
 @Composable
-private fun SteamAddPreview(initiallyOpen: Boolean, motion: Boolean) {
-    var open by remember { mutableStateOf(initiallyOpen) }
+private fun SteamAddPreview(initiallyOpen: Boolean, motion: Boolean, initialStep: String?) {
+    var open by remember { mutableStateOf(initiallyOpen && initialStep == null) }
+    var step by remember { mutableStateOf(initialStep) }
     var selected by remember { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
     Column(
@@ -120,8 +124,10 @@ private fun SteamAddPreview(initiallyOpen: Boolean, motion: Boolean) {
             onChoose = {
                 selected = it
                 open = false
+                if (it != "mafile") step = it
             },
             onDismiss = { open = false },
         )
     }
+    step?.let { start -> SteamStepsDialog(start, motion) { step = null } }
 }
