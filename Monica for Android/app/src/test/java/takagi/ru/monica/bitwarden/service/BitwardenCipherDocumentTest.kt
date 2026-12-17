@@ -16,6 +16,26 @@ import takagi.ru.monica.bitwarden.api.*
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(sdk = [34], manifest = org.robolectric.annotation.Config.NONE)
 class BitwardenCipherDocumentTest {
+    @Test fun conflictComparisonOnlyNormalizesEmptyPersonalMembershipBetweenReads() {
+        val source = Json.parseToJsonElement("""{"type":1,"name":"enc","id":"a","revisionDate":"2026-11-02T00:00:00Z","edit":true,"viewPassword":true}""").jsonObject
+        fun matches(left: JsonObject, right: JsonObject) = BitwardenCipherDocument.sameConflictSource(
+            BitwardenCipherDocument.decode(left), BitwardenCipherDocument.decode(right))
+        val empty = JsonObject(source + ("CollectionIds" to JsonArray(emptyList())))
+        assertTrue(matches(empty, source))
+        assertTrue(matches(source, empty))
+        assertTrue(matches(source, JsonObject(source + ("sharedFolderIds" to JsonArray(emptyList())))))
+        assertFalse(BitwardenCipherDocument.confirms(empty, source))
+        val org = "organizationId" to JsonPrimitive("team")
+        assertFalse(matches(JsonObject(empty + org), JsonObject(source + org)))
+        for ((field, value) in mapOf("collectionIds" to JsonArray(listOf(JsonPrimitive("group"))),
+            "sharedFolderIds" to JsonArray(listOf(JsonPrimitive("group"))), "id" to JsonPrimitive("b"),
+            "permissions" to buildJsonObject { put("delete", false) }, "edit" to JsonPrimitive(false),
+            "viewPassword" to JsonPrimitive(false), "revisionDate" to JsonPrimitive("2026-11-03T00:00:00Z"),
+            "name" to JsonPrimitive("other"), "extension" to JsonPrimitive("unknown"))) {
+            assertFalse(field, matches(empty, JsonObject(source + (field to value))))
+        }
+    }
+
     @Test fun vaultwardenCreateEchoAcceptsOnlyTheSameRootUriAndEmptyTypeSections() {
         val sent = Json.parseToJsonElement("""{"type":1,"name":"enc","folderId":"","favorite":false,"reprompt":0,"login":{"uris":[{"uri":"first","uriChecksum":"checksum"},{"uri":"second"}]}}""").jsonObject
         val login = sent.getValue("login").jsonObject

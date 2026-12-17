@@ -1,6 +1,9 @@
 package takagi.ru.monica.bitwarden.sync
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import takagi.ru.monica.data.ItemType
+import takagi.ru.monica.navigation.Screen
 import kotlinx.coroutines.flow.*
 import takagi.ru.monica.bitwarden.BitwardenVaultIdentity
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
@@ -94,6 +97,37 @@ internal class BitwardenSyncQueueReader(
             if (ids.isEmpty()) flowOf(emptyList())
             else combine(ids.sorted().chunked(400).map { batch -> database.attachmentDao().observeBitwardenPendingMetadata(vaultId, batch) }) { batches -> batches.flatMap { it } }
         }
+
+    // Titles and project IDs are shared by sibling credentials. Resolve the actual cipher
+    // at click time, including when the comparison snapshot itself cannot be opened.
+    suspend fun itemRoute(vaultId: Long, cipherId: String, conflictId: Long?, edit: Boolean): String? = database.withTransaction {
+        val conflict = conflictId?.let { id ->
+            database.bitwardenConflictBackupDao().latestUnresolved(vaultId, cipherId)
+                ?.takeIf { it.id == id } ?: return@withTransaction null
+        }
+        val passwords = database.passwordEntryDao().getAllByBitwardenCipherIdInVault(vaultId, cipherId)
+        val item = database.secureItemDao().getByBitwardenCipherIdInVault(vaultId, cipherId)
+        val entry = passwords.singleOrNull()
+        if (entry != null && (conflict?.entryId != null || conflict == null && item == null)) {
+            if (entry.isDeleted || conflict != null && conflict.entryId != entry.id) return@withTransaction null
+            return@withTransaction when {
+                !edit -> Screen.PasswordDetail.createRoute(entry.id)
+                entry.isWifiEntry() -> Screen.AddEditWifi.createRoute(entry.id)
+                entry.loginType.equals("ssh_key", true) -> Screen.AddEditSshKey.createRoute(entry.id)
+                else -> Screen.AddEditPassword.createRoute(entry.id)
+            }
+        }
+        if (item == null || item.isDeleted || conflict?.entryId != null || conflict == null && passwords.isNotEmpty()) {
+            return@withTransaction null
+        }
+        when (item.itemType) {
+            ItemType.NOTE -> if (edit) Screen.AddEditNote.createRoute(item.id) else Screen.NoteDetail.createRoute(item.id)
+            ItemType.BANK_CARD -> if (edit) Screen.AddEditBankCard.createRoute(item.id) else "bank_card_detail/${item.id}"
+            ItemType.DOCUMENT -> if (edit) Screen.AddEditDocument.createRoute(item.id) else Screen.DocumentDetail.createRoute(item.id)
+            ItemType.TOTP -> Screen.AddEditTotp.createRoute(item.id)
+            else -> null
+        }
+    }
 
     fun observeAll(): Flow<Map<Long, BitwardenSyncQueueSnapshot>> = repository.getAllVaultsFlow()
         .map { vaults -> vaults.map { it.id }.sorted() }.distinctUntilChanged()

@@ -1,6 +1,7 @@
 package takagi.ru.monica.bitwarden.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +31,7 @@ import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 
 /** Keep the write coroutine outside the sheet: Room may remove the row before the call returns. */
 @Composable
-internal fun ConflictReview(viewModel: BitwardenViewModel, selectedId: Long?, close: () -> Unit) {
+internal fun ConflictReview(viewModel: BitwardenViewModel, selectedId: Long?, navigate: (String) -> Unit, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val currentId by rememberUpdatedState(selectedId)
@@ -53,14 +54,20 @@ internal fun ConflictReview(viewModel: BitwardenViewModel, selectedId: Long?, cl
             comparison = viewModel.compareConflict(selectedId)
             loading = false
         }
-        ConflictSheet(selected, comparison, loading, busy, close) { local ->
+        val open = rememberSyncItemOpener(viewModel, selected.vaultId, navigate, close)
+        ConflictSheet(selected, comparison, loading, busy, close,
+            onOpen = { open(selected.bitwardenCipherId, selected.id, it) },
+            retry = {
+                if (viewModel.isSyncQueueCurrent(snapshot)) viewModel.requestManualSync(selected.vaultId)
+                close()
+            }) { local ->
             if (!busy && viewModel.isSyncQueueCurrent(snapshot)) {
                 busy = true
                 scope.launch(Dispatchers.Main.immediate) {
-                    val applied = viewModel.resolveConflict(selectedId, local)
+                    val failure = viewModel.resolveConflict(selectedId, local)
                     if (viewModel.isSyncQueueCurrent(snapshot)) {
                         val message = when {
-                            !applied -> R.string.bw_conflict_refresh
+                            failure != null -> failure.label()
                             local -> R.string.legacy_ui_conflict_resolved_local
                             else -> R.string.legacy_ui_conflict_resolved_remote
                         }
@@ -81,6 +88,8 @@ private fun ConflictSheet(
     loading: Boolean,
     busy: Boolean,
     close: () -> Unit,
+    onOpen: (Boolean) -> Unit,
+    retry: () -> Unit,
     applyChoice: (Boolean) -> Unit,
 ) {
     val policy = rememberDialogScreenshotPolicy()
@@ -92,12 +101,19 @@ private fun ConflictSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(item.entryTitle.ifBlank { stringResource(R.string.bitwarden_sync_issues_no_title) },
+                    modifier = Modifier.clickable(enabled = !busy) { onOpen(false) },
                     style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.bitwarden_sync_issues_id, item.bitwardenCipherId),
                     style = MaterialTheme.typography.bodySmall)
+                if (!busy) Row { SyncItemActions(item.bitwardenCipherId, onOpen) }
             }
             if (loading || busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            else if (comparison == null) item { Text(stringResource(R.string.bw_conflict_unavailable)) }
+            else if (comparison == null) item {
+                Text(stringResource(R.string.bw_conflict_unavailable))
+                FilledTonalButton(retry, Modifier.fillMaxWidth().testTag("bw_compare_retry")) {
+                    Text(stringResource(R.string.legacy_ui_sync))
+                }
+            }
             else {
                 item {
                     val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)

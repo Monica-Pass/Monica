@@ -398,6 +398,15 @@ class CipherSyncProcessor(
             return CipherSyncResult.Skipped("Local delete wins")
         }
 
+        // A queued delete sets the dirty flag. Its authenticated trash receipt advances the
+        // revision too. Keep the local recycle-bin contents, including any unsent edits.
+        if (existing?.isDeleted == true && isServerDeleted && !hasUnreadableCustomFields &&
+            cipher.revisionDate.isNotBlank() && pendingOpDao.findActiveRestoreByCipher(vault.id, cipher.id) == null) {
+            if (existing.bitwardenLocalModified || existing.bitwardenRevisionDate != cipher.revisionDate) {
+                passwordEntryDao.update(existing.copy(bitwardenLocalModified = false, bitwardenRevisionDate = cipher.revisionDate))
+            }
+            return CipherSyncResult.Skipped("Already in trash", CipherSkip.TRASH_CONFIRMED)
+        }
         // A different remote revision (including a trash operation) must not mutate the local draft.
         if (existing?.bitwardenLocalModified == true) {
             if (isServerDeleted != existing.isDeleted ||

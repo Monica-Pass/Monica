@@ -60,6 +60,8 @@ import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.bitwarden.BitwardenConflictSummary
 import takagi.ru.monica.bitwarden.service.BitwardenConflictComparison
 import takagi.ru.monica.bitwarden.service.BitwardenConflictReader
+import takagi.ru.monica.bitwarden.service.BitwardenDiagLogger
+import takagi.ru.monica.bitwarden.service.SyncIssueReason
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.data.bitwarden.BitwardenFolder
 import takagi.ru.monica.data.bitwarden.BitwardenSend
@@ -1559,6 +1561,13 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
     
+    internal suspend fun syncItemRoute(vaultId: Long, cipherId: String, conflictId: Long?, edit: Boolean): String? {
+        val snapshot = syncQueueByVault.value[vaultId] ?: return null
+        if (!isSyncQueueCurrent(snapshot) || cipherId.isBlank()) return null
+        val route = syncQueueReader.itemRoute(vaultId, cipherId, conflictId, edit)
+        return route?.takeIf { isSyncQueueCurrent(snapshot) }
+    }
+
     private fun currentConflict(id: Long): BitwardenConflictSummary? {
         val summary = conflicts.value.firstOrNull { it.id == id } ?: return null
         val queue = syncQueueByVault.value[summary.vaultId] ?: return null
@@ -1576,19 +1585,21 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            BitwardenDiagLogger.append("conflict comparison unavailable reason=${SyncIssueReason.from(error.message)}")
             null
         }
     }
 
-    internal suspend fun resolveConflict(conflictId: Long, keepLocal: Boolean): Boolean {
-        val conflict = currentConflict(conflictId) ?: return false
-        val resolved = if (keepLocal) repository.resolveConflictWithLocal(conflictId)
-            else repository.resolveConflictWithServer(conflictId)
-        if (resolved && _activeVault.value?.id == conflict.vaultId && repository.isVaultUnlocked(conflict.vaultId)) {
+    internal suspend fun resolveConflict(conflictId: Long, keepLocal: Boolean): SyncIssueReason? {
+        val conflict = currentConflict(conflictId) ?: return SyncIssueReason.CONFLICT
+        val failure = repository.resolveCipherConflict(conflictId, keepLocal)
+        if (failure != null) {
+            BitwardenDiagLogger.append("conflict choice retained reason=$failure")
+        } else if (_activeVault.value?.id == conflict.vaultId && repository.isVaultUnlocked(conflict.vaultId)) {
             loadVaultData(conflict.vaultId)
         }
-        return resolved
+        return failure
     }
 
     /**

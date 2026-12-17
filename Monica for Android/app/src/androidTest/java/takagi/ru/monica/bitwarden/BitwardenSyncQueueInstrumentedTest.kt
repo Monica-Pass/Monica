@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
+import takagi.ru.monica.navigation.Screen
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -116,6 +118,60 @@ class BitwardenSyncQueueInstrumentedTest {
         compose.onNodeWithTag("bw_compare").assertDoesNotExist()
         compose.onNode(review).assertDoesNotExist()
         assertEquals(conflict, runBlocking { f.database.bitwardenConflictBackupDao().latestUnresolved(f.first, "example") })
+    }
+
+    @Test fun issueAndComparisonOpenTheExactLocalCredentialEvenWithAnUnreadableBackup() = withFixture { f ->
+        val saved = runBlocking {
+            f.database.passwordEntryDao().update(f.other.copy(title = f.pending.title, bitwardenCipherId = "example"))
+            f.saveConflict()
+        }
+        f.reports.begin(f.first).apply {
+            recordConflict("example", SyncIssuePhase.DOWNLOAD, saved.entryTitle)
+            finish()
+        }
+        val routes = java.util.concurrent.CopyOnWriteArrayList<String>()
+        compose.setContent { MonicaTheme { Surface {
+            BitwardenSyncQueueScreen(f.model, onNavigateToItem = { routes.add(it) }) {}
+        } } }
+        compose.waitUntil(10000) { f.model.conflicts.value.any { it.id == saved.id } }
+        fun openFromQueue(tag: String) {
+            compose.onNodeWithTag("bitwarden_real_sync_queue").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performClick()
+        }
+        fun capture(tag: String, name: String) {
+            if (InstrumentationRegistry.getArguments().getString("conflictScreenshots") != "true") return
+            compose.waitForIdle()
+            java.io.File(f.context.filesDir, "$name.png").outputStream().use {
+                check(compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        openFromQueue("bitwarden_queue_issues_${f.first}")
+        compose.onNodeWithTag("bitwarden_sync_issues").performScrollToNode(hasTestTag("bw_details_example"))
+        capture("bitwarden_sync_issues", "issues")
+        compose.onNodeWithTag("bw_details_example").performClick()
+        compose.waitUntil(10000) { routes.size == 1 }
+        assertEquals(Screen.PasswordDetail.createRoute(f.pending.id), routes.single())
+        compose.onNodeWithTag("bitwarden_sync_issues").assertDoesNotExist()
+        openFromQueue("bw_review_${saved.id}")
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Synthetic remote title").fetchSemanticsNodes().isNotEmpty() }
+        capture("bw_compare", "comparison")
+        compose.onNodeWithTag("bw_edit_example").performClick()
+        compose.waitUntil(10000) { routes.size == 2 }
+        assertEquals(Screen.AddEditPassword.createRoute(f.pending.id), routes.last())
+        compose.onNodeWithTag("bw_compare").assertDoesNotExist()
+        runBlocking { f.database.bitwardenConflictBackupDao().update(saved.copy(serverDataJson = "invalid")) }
+        openFromQueue("bw_review_${saved.id}")
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("bw_compare_retry").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bw_keep_server").assertDoesNotExist()
+        capture("bw_compare", "unavailable")
+        compose.onNodeWithTag("bw_details_example").performClick()
+        compose.waitUntil(10000) { routes.size == 3 }
+        assertEquals(routes.first(), routes.last())
+        runBlocking {
+            f.repository.forceLock(f.first)
+            assertNull(f.model.syncItemRoute(f.first, "example", saved.id, true))
+        }
     }
 
     @Test fun issueReportOpensComparisonAndDisconnectedUploadRetainsConflict() = withFixture { f ->

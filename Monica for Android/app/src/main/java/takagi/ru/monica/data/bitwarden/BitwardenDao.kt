@@ -374,12 +374,18 @@ interface BitwardenConflictBackupDao {
     // Lists need only the latest decision for each item. Keep earlier encrypted versions for recovery.
     @Query("""
         SELECT id, vault_id AS vaultId, bitwarden_cipher_id AS bitwardenCipherId, entry_title AS entryTitle
-        FROM bitwarden_conflict_backups WHERE id IN (
+        FROM bitwarden_conflict_backups AS c WHERE c.id IN (
             SELECT MAX(id) FROM bitwarden_conflict_backups
             WHERE vault_id = :vaultId AND is_resolved = 0 AND bitwarden_cipher_id != ''
-            AND local_data_json != '' AND server_data_json != ''
             GROUP BY bitwarden_cipher_id
-        ) ORDER BY id DESC
+        ) AND c.local_data_json != '' AND c.server_data_json != '' AND (
+            EXISTS (SELECT 1 FROM password_entries p WHERE p.id = c.entry_id
+                AND p.bitwarden_vault_id = c.vault_id AND p.bitwarden_cipher_id = c.bitwarden_cipher_id
+                AND p.bitwarden_local_modified = 1 AND p.isDeleted = 0)
+            OR (c.entry_id IS NULL AND EXISTS (SELECT 1 FROM secure_items s
+                WHERE s.bitwarden_vault_id = c.vault_id AND s.bitwarden_cipher_id = c.bitwarden_cipher_id
+                AND s.bitwarden_local_modified = 1 AND s.isDeleted = 0))
+        ) ORDER BY c.id DESC
     """)
     fun observeConflictSummaries(vaultId: Long): Flow<List<BitwardenConflictSummary>>
 

@@ -13,7 +13,8 @@
 
 ### Bitwarden 同步与冲突处理
 
-- 遇到同步冲突时，可在「**同步队列**」或「**同步问题**」中逐项比较。确认后可保留本机版本或使用服务器版本，也可稍后处理。同步结果分别统计冲突、失败和已完成的更新。
+- 在「**同步队列**」或「**同步问题**」中逐项比较冲突，可保留本机版本、使用服务器版本或稍后处理。点按问题卡片或比较页标题可打开对应项目，也可直接编辑。比较记录无法读取时，可在原处重新同步。
+- 修复个人库中选择版本后仍反复冲突、同一项目删除一条凭据后仍报冲突的问题。比较时会识别自定义图标，队列只列出仍需处理的冲突。同步结果分别统计冲突、失败和已完成的更新。
 - 支持登录和同步新版 Bitwarden 账号。Monica 用 ML-DSA-44 验证账号安全状态和公钥，为个人库每个新条目分配独立的 XAES-256-GCM 密钥。美区和欧区官方服务新注册账号使用 Argon2id，已有账号保留原设置。
 - 新版个人账号可修改主密码和密钥派生设置（KDF），部分旧账号无法修改这两项设置的问题也已修复，输入校验规则现已统一。提交后可重新登录核对结果，断线时不会自动重复提交。
 - 首次上传期间的编辑会保留。创建回执丢失时，登录条目会核对不同格式的验证码，SSH 密钥、笔记、卡证和通行密钥等会核对密文。无法唯一匹配时保留本机修改，暂缓重发。
@@ -108,7 +109,8 @@
 
 ### Bitwarden sync and conflict resolution
 
-- Review Bitwarden conflicts in the **sync queue** or **sync issues**. Compare each item and choose to keep the local version, use the server version, or decide later. Sync results now count conflicts, failures and completed updates separately.
+- Compare conflicts in the **sync queue** or **sync issues**. Keep the local version, use the server version, or decide later. Tap the issue card or comparison title to open the matching item, or choose **Edit**. If the comparison cannot be read, you can sync again from the same screen.
+- Fixed recurring conflicts after choosing a version in a personal vault or deleting one credential from a multi-credential item. Comparisons now recognize custom icons. The queue shows only conflicts that still need a decision. Sync results count conflicts, failures and completed updates separately.
 - Sign in and sync with Bitwarden v2 accounts. Monica verifies account security status and public keys with ML-DSA-44 and assigns each new personal item its own XAES-256-GCM key. New US and EU cloud accounts use Argon2id. Existing accounts keep their settings.
 - Change the master password or key derivation settings (KDF) on personal v2 accounts. This also works again on affected legacy accounts, with consistent input checks. Sign in again to verify the result. Monica never resubmits the change automatically after a disconnect.
 - Edits made during the first upload are kept. If the creation response is lost, Monica checks equivalent code formats for logins and encrypted records for SSH keys, notes, cards, IDs and passkeys. If the match is ambiguous, it keeps local edits and defers resending.

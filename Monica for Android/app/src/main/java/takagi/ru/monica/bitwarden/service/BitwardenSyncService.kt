@@ -548,7 +548,8 @@ class BitwardenSyncService(
                             ?: secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipherApi.id)?.bitwardenRevisionDate
                         requireCurrent()
                         // An unreadable document must not replace the source backing the current projection.
-                        if (outcome.isAcceptedProjection() || !BitwardenCipherRevisionGuard.matches(bound, cipherApi.revisionDate)) {
+                        if (outcome.isAcceptedProjection() || outcome is CipherSyncResult.Skipped && outcome.kind == CipherSkip.TRASH_CONFIRMED ||
+                            !BitwardenCipherRevisionGuard.matches(bound, cipherApi.revisionDate)) {
                             cipherSourceStore.accept(vault.copy(userId = response.profile.id), cipherApi, bound)
                         }
                         currentCoroutineContext().ensureActive()
@@ -1188,14 +1189,13 @@ class BitwardenSyncService(
     ): UploadAttemptResult {
         requireActive(vault, symmetricKey)
         val conflict = conflictDao.latestUnresolved(vault.id, cipherId)
-        if (conflict != null) {
-            val store = BitwardenConflictStore(context)
-            if (store.matchesLocal(conflict, entry)) {
-                check(store.server(conflict).id == cipherId)
-                return UploadAttemptResult(false, reason = SyncIssueReason.CONFLICT, savedConflict = true)
-            }
+        val store = BitwardenConflictStore(context)
+        val check = store.beforeUpload(conflict) { store.matchesLocal(it, entry) }
+        if (check == BitwardenConflictStore.UploadCheck.WAIT_FOR_CHOICE) {
+            return UploadAttemptResult(false, reason = SyncIssueReason.CONFLICT, savedConflict = true)
         }
-        return updateRemoteCipher(vault, entry, cipherId, accessToken, symmetricKey)
+        return updateRemoteCipher(vault, entry, cipherId, accessToken, symmetricKey,
+            refreshConflict = check == BitwardenConflictStore.UploadCheck.REFRESH_SNAPSHOTS)
     }
     
     private suspend fun processDeleteOperation(
@@ -1594,7 +1594,8 @@ class BitwardenSyncService(
         entry: PasswordEntry,
         cipherId: String,
         accessToken: String,
-        symmetricKey: SymmetricCryptoKey
+        symmetricKey: SymmetricCryptoKey,
+        refreshConflict: Boolean,
     ): UploadAttemptResult = BitwardenConflictResolution.mutex(vault.id, cipherId).withLock {
         try {
             val api = apiManager.getVaultApi(vault)
@@ -1605,7 +1606,7 @@ class BitwardenSyncService(
                 ?: return@withLock UploadAttemptResult(success = false)
             requireActive(vault, symmetricKey)
             check(baseline.id == cipherId && entry.bitwardenVaultId == vault.id && entry.bitwardenCipherId == cipherId)
-            if (baseline.deletedDate != null || !BitwardenCipherRevisionGuard.matches(entry.bitwardenRevisionDate, baseline.revisionDate)) {
+            if (refreshConflict || baseline.deletedDate != null || !BitwardenCipherRevisionGuard.matches(entry.bitwardenRevisionDate, baseline.revisionDate)) {
                 BitwardenConflictStore(context).record(entry, baseline)
                 return@withLock UploadAttemptResult(success = false, reason = SyncIssueReason.CONFLICT, savedConflict = true)
             }
@@ -1627,16 +1628,24 @@ class BitwardenSyncService(
         vault: BitwardenVault, accessToken: String, sessionKey: SymmetricCryptoKey,
         remote: CipherApiResponse, effectiveKey: SymmetricCryptoKey, resolution: BitwardenConflictResolution,
         passwordConflict: Boolean,
-    ): Boolean {
+    ): SyncIssueReason? {
         BitwardenCipherOwnership.requireWritable(remote, remote.id)
         val baseline = BitwardenCipherDocument.project(remote, effectiveKey)
         resolution.checkBeforeWrite()
         return if (passwordConflict) {
-            updateRemoteCipherWithKey(vault, requireNotNull(resolution.password()), remote.id, accessToken,
-                effectiveKey, baseline, sessionKey, resolution).success
+            val result = updateRemoteCipherWithKey(vault, requireNotNull(resolution.password()), remote.id, accessToken,
+                effectiveKey, baseline, sessionKey, resolution)
+            when {
+                result.success -> null
+                result.authRequired -> SyncIssueReason.AUTHENTICATION
+                else -> result.reason
+            }
         } else {
-            cipherUploadProcessor.updateSecureItemWithKey(vault, requireNotNull(resolution.secure()), remote.id,
-                accessToken, effectiveKey, sessionKey, baseline, resolution) is UploadItemResult.Success
+            when (val result = cipherUploadProcessor.updateSecureItemWithKey(vault, requireNotNull(resolution.secure()), remote.id,
+                accessToken, effectiveKey, sessionKey, baseline, resolution)) {
+                is UploadItemResult.Success -> null
+                is UploadItemResult.Error -> SyncIssueReason.from(result.message)
+            }
         }
     }
 
@@ -2775,7 +2784,7 @@ sealed class SyncResult {
     ) : SyncResult()
 }
 
-enum class CipherSkip { OTHER, UNCHANGED, LOCAL_DIRTY, UNSUPPORTED, DECRYPTION }
+enum class CipherSkip { OTHER, UNCHANGED, LOCAL_DIRTY, UNSUPPORTED, DECRYPTION, TRASH_CONFIRMED }
 
 sealed class CipherSyncResult {
     object Added : CipherSyncResult()

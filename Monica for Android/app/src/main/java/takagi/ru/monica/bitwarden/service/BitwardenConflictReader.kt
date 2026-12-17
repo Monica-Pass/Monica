@@ -15,6 +15,8 @@ import takagi.ru.monica.data.bitwarden.BitwardenConflictSummary
 import takagi.ru.monica.data.model.PasswordUrlRules
 import takagi.ru.monica.data.model.SshKeyDataCodec
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_EMOJI
+import takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE
 import takagi.ru.monica.utils.AppLocaleStringResolver
 
 internal class BitwardenConflictField(val label: String, val local: String, val server: String, val sensitive: Boolean)
@@ -112,10 +114,18 @@ internal class BitwardenConflictReader(private val context: Context, private val
         val localFields = snapshot.getValue("customFields").jsonArray.map { it.jsonObject }
             .filterNot { it.text("title") == PasswordUrlRules.FIELD }
             .map { it.text("title") to it.text("value") }
-        val serverFields = remote.fields.orEmpty().map {
-            requireNotNull(BitwardenCustomFieldRecovery.readableValue(it.name, key)) to
-                requireNotNull(BitwardenCustomFieldRecovery.readableValue(it.value, key))
-        }.filterNot { it.first == PasswordUrlRules.FIELD }
+        val decoded = remote.fields.orEmpty().map {
+            BitwardenPlainCustomField(BitwardenCustomFieldRecovery.readableValue(it.name, key),
+                BitwardenCustomFieldRecovery.readableValue(it.value, key), it.type, it.linkedId)
+        }
+        val icon = BitwardenEmojiIcon.read(decoded)
+        val iconType = entry.text("customIconType")
+        if (iconType == PASSWORD_ICON_TYPE_EMOJI || iconType == PASSWORD_ICON_TYPE_NONE) {
+            val local = entry.text("customIconValue").takeIf { iconType == PASSWORD_ICON_TYPE_EMOJI }.orEmpty()
+            field(R.string.custom_icon_button, local, icon?.takeIf { it.enabled }?.glyph.orEmpty())
+        }
+        val serverFields = decoded.filterNot { it.name == PasswordUrlRules.FIELD || BitwardenEmojiIcon.fromField(it) != null }
+            .map { requireNotNull(it.name) to requireNotNull(it.value) }
         val systemNames = mutableSetOf<String>()
         if (remote.login != null) {
             val values = serverFields.toMap()

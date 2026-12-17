@@ -157,6 +157,23 @@ internal class BitwardenConflictStore(context: Context) {
     fun matchesLocal(conflict: BitwardenConflictBackup, item: SecureItem): Boolean =
         conflict.entryId == null && localSnapshot(item) == unseal(conflict.localDataJson)
 
+    enum class UploadCheck { CHECK_REVISION, WAIT_FOR_CHOICE, REFRESH_SNAPSHOTS }
+
+    // An unreadable backup cannot authorize a PUT. Fetch the current pair for review,
+    // even if the server still reports the original revision. Keep the old row intact.
+    suspend fun beforeUpload(conflict: BitwardenConflictBackup?, matches: suspend (BitwardenConflictBackup) -> Boolean): UploadCheck {
+        if (conflict == null) return UploadCheck.CHECK_REVISION
+        return try {
+            if (!matches(conflict)) return UploadCheck.CHECK_REVISION
+            server(conflict)
+            UploadCheck.WAIT_FOR_CHOICE
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            UploadCheck.REFRESH_SNAPSHOTS
+        }
+    }
+
     suspend fun record(entry: PasswordEntry, remote: CipherApiResponse) {
         record(entry.bitwardenVaultId ?: error("Missing vault"), entry.id, entry.title,
             entry.bitwardenRevisionDate, remote, localSnapshot(entry))
@@ -175,10 +192,9 @@ internal class BitwardenConflictStore(context: Context) {
         if (previous != null && previous.localRevisionDate == revision &&
             previous.serverRevisionDate == remote.revisionDate && runCatching {
                 val saved = server(previous)
-                val document = remote.sourceDocument ?: json.parseToJsonElement(json.encodeToString(remote)).jsonObject
-                unseal(previous.localDataJson) == local && saved.deletedDate == remote.deletedDate &&
-                    saved.edit == remote.edit && saved.viewPassword == remote.viewPassword &&
-                    BitwardenCipherDocument.confirms(requireNotNull(saved.sourceDocument), document)
+                val current = if (remote.sourceDocument != null) remote else
+                    BitwardenCipherDocument.decode(json.encodeToJsonElement(CipherApiResponse.serializer(), remote).jsonObject)
+                unseal(previous.localDataJson) == local && BitwardenCipherDocument.sameConflictSource(saved, current)
             }.getOrDefault(false)) {
             return
         }

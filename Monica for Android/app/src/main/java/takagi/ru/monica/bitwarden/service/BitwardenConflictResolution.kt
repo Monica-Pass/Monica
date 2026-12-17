@@ -17,6 +17,8 @@ import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.bitwarden.BitwardenConflictBackup
 import takagi.ru.monica.data.bitwarden.BitwardenPendingOperation
 import takagi.ru.monica.data.bitwarden.BitwardenVault
+import takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_EMOJI
+import takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE
 
 /** One user decision, bound to both encrypted snapshots and the original unlocked session. */
 internal class BitwardenConflictResolution(
@@ -88,10 +90,7 @@ internal class BitwardenConflictResolution(
         requireCurrent()
         check(remote.id == cipherId && remote.revisionDate.isNotBlank())
         val shown = store.server(conflict)
-        val matches = matchesLocal() && BitwardenCipherRevisionGuard.matches(serverRevision, remote.revisionDate) &&
-            shown.deletedDate == remote.deletedDate && shown.edit == remote.edit && shown.viewPassword == remote.viewPassword &&
-            BitwardenCipherDocument.confirms(
-                requireNotNull(shown.sourceDocument), requireNotNull(remote.sourceDocument))
+        val matches = matchesLocal() && BitwardenCipherDocument.sameConflictSource(shown, remote)
         if (!matches) {
             if (conflict.entryId != null) store.record(requireNotNull(password()), remote)
             else store.record(requireNotNull(secure()), remote)
@@ -120,7 +119,11 @@ internal class BitwardenConflictResolution(
                 website = "", appPackageName = "", appName = "", email = "", phone = "",
                 addressLine = "", city = "", state = "", zipCode = "", country = "",
             ) else entry
-            db.passwordEntryDao().update(baseline.copy(bitwardenRevisionDate = null, bitwardenLocalModified = false))
+            // Reapply the reviewed server marker during projection, including an explicit removal.
+            val reset = if (baseline.customIconType == PASSWORD_ICON_TYPE_EMOJI) baseline.copy(
+                customIconType = PASSWORD_ICON_TYPE_NONE, customIconValue = null, customIconUpdatedAt = 0L,
+            ) else baseline
+            db.passwordEntryDao().update(reset.copy(bitwardenRevisionDate = null, bitwardenLocalModified = false))
         } else {
             check(item != null && item.cipherType() == remote.type)
             db.secureItemDao().update(item.copy(bitwardenRevisionDate = null, bitwardenLocalModified = false))

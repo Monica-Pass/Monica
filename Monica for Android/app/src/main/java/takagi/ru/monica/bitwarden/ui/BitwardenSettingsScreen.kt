@@ -142,7 +142,8 @@ fun BitwardenSettingsScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToVault: (Long) -> Unit,
     onNavigateToAccount: (Long) -> Unit,
-    onNavigateToSyncQueue: () -> Unit = {}
+    onNavigateToSyncQueue: () -> Unit = {},
+    onNavigateToItem: (String) -> Unit = {},
 ) {
     val vaultRemarks = rememberBitwardenVaultRemarks()
     val vaults by viewModel.vaults.collectAsState()
@@ -532,13 +533,14 @@ fun BitwardenSettingsScreen(
         )
     }
 
-    ConflictReview(viewModel, compareId) { compareId = null }
+    ConflictReview(viewModel, compareId, onNavigateToItem) { compareId = null }
     val issueVault = vaults.firstOrNull { it.id == issueVaultId }
     val visibleReport = issueVaultId?.let { issueReports[it] }
     if (issueVault != null && visibleReport != null && viewModel.isVaultUnlocked(issueVault.id)) {
         BitwardenSyncIssuesSheet(
             account = issueVault.displayLabel(vaultRemarks),
             report = visibleReport,
+            onOpenItem = rememberSyncItemOpener(viewModel, issueVault.id, onNavigateToItem) { issueVaultId = null },
             onDismiss = { issueVaultId = null },
             onRetry = { viewModel.requestManualSync(issueVault.id) },
             conflicts = conflicts.filter { it.vaultId == issueVault.id },

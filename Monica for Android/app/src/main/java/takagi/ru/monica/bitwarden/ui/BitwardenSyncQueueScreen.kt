@@ -23,7 +23,11 @@ import takagi.ru.monica.security.SessionManager
 /** Real local work and latest attempt evidence; an empty list is not a remote freshness check. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -> Unit) {
+fun BitwardenSyncQueueScreen(
+    viewModel: BitwardenViewModel,
+    onNavigateToItem: (String) -> Unit = {},
+    onNavigateBack: () -> Unit,
+) {
     val vaultRemarks = rememberBitwardenVaultRemarks()
     val vaults by viewModel.vaults.collectAsState()
     val snapshots by viewModel.syncQueueByVault.collectAsState()
@@ -67,7 +71,7 @@ fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -
                         modifier = Modifier.testTag("bitwarden_queue_locked_${vault.id}"))
                 } else {
                     item(key = "status:${vault.id}") {
-                        BitwardenSettingRow(queueStatusLabel(status), Icons.Outlined.Sync,
+                        BitwardenSettingRow(queueStatusLabel(status, reviews.size), Icons.Outlined.Sync,
                             first = true, last = false,
                             supporting = listOf(stringResource(R.string.legacy_ui_pending_count, summary.pending),
                                 stringResource(R.string.legacy_ui_failed_count, summary.failed)).joinToString(" · "),
@@ -115,12 +119,13 @@ fun BitwardenSyncQueueScreen(viewModel: BitwardenViewModel, onNavigateBack: () -
             }
         }
     }
-    ConflictReview(viewModel, compareId) { compareId = null }
+    ConflictReview(viewModel, compareId, onNavigateToItem) { compareId = null }
     val selected = issueVaultId?.let { id -> snapshots[id]?.takeIf(viewModel::isSyncQueueCurrent) }
     val selectedVault = selected?.let { s -> vaults.firstOrNull { it.id == s.vaultId } }
     val selectedReport = selected?.let { reports[it.vaultId] }
     if (selected != null && selectedVault != null && selectedReport != null && unlocked) {
         BitwardenSyncIssuesSheet(selectedVault.displayLabel(vaultRemarks), selectedReport,
+            onOpenItem = rememberSyncItemOpener(viewModel, selected.vaultId, onNavigateToItem) { issueVaultId = null },
             conflicts = selected.conflicts, onCompare = { issueVaultId = null; compareId = it },
             onDismiss = { issueVaultId = null }, onRetry = {
                 if (viewModel.isSyncQueueCurrent(selected)) viewModel.requestManualSync(selected.vaultId)
@@ -157,17 +162,22 @@ private fun QueueRecordRow(row: BitwardenSyncQueueRecord, first: Boolean, last: 
 }
 
 @Composable
-private fun queueStatusLabel(status: VaultSyncStatus?): String = stringResource(when {
-    status?.isRunning == true -> R.string.sync_status_syncing_short
-    status?.blockedReason != null -> when (status.blockedReason) {
-        SyncBlockReason.AUTO_SYNC_DISABLED -> R.string.legacy_ui_auto_sync_disabled
-        SyncBlockReason.NETWORK_UNAVAILABLE -> R.string.legacy_ui_network_unavailable
-        SyncBlockReason.WIFI_REQUIRED -> R.string.legacy_ui_waiting_wifi
-        SyncBlockReason.VAULT_LOCKED -> R.string.legacy_ui_vault_locked
-        SyncBlockReason.AUTH_REQUIRED -> R.string.legacy_ui_reauthenticate
-        null -> R.string.legacy_ui_sync_blocked
+private fun queueStatusLabel(status: VaultSyncStatus?, conflicts: Int): String {
+    if (conflicts > 0 && status?.isRunning != true && status?.blockedReason == null && status?.lastError == null) {
+        return stringResource(R.string.bw_conflicts_count, conflicts)
     }
-    status?.queuedReason != null -> R.string.sync_status_pending_short
-    status?.lastError != null -> R.string.sync_status_failed_short
-    else -> R.string.bitwarden_queue_idle
-})
+    return stringResource(when {
+        status?.isRunning == true -> R.string.sync_status_syncing_short
+        status?.blockedReason != null -> when (status.blockedReason) {
+            SyncBlockReason.AUTO_SYNC_DISABLED -> R.string.legacy_ui_auto_sync_disabled
+            SyncBlockReason.NETWORK_UNAVAILABLE -> R.string.legacy_ui_network_unavailable
+            SyncBlockReason.WIFI_REQUIRED -> R.string.legacy_ui_waiting_wifi
+            SyncBlockReason.VAULT_LOCKED -> R.string.legacy_ui_vault_locked
+            SyncBlockReason.AUTH_REQUIRED -> R.string.legacy_ui_reauthenticate
+            null -> R.string.legacy_ui_sync_blocked
+        }
+        status?.queuedReason != null -> R.string.sync_status_pending_short
+        status?.lastError != null -> R.string.sync_status_failed_short
+        else -> R.string.bitwarden_queue_idle
+    })
+}

@@ -32,6 +32,25 @@ internal object BitwardenCipherDocument {
         equalSection(request, response, "cipher")
     }.getOrDefault(false)
 
+    // /sync includes collection metadata omitted by GET /ciphers/{id}. Only an empty
+    // personal membership is interchangeable with absence, and only between two reads.
+    fun sameConflictSource(shown: CipherApiResponse, current: CipherApiResponse): Boolean {
+        if (shown.id != current.id || !BitwardenCipherRevisionGuard.matches(shown.revisionDate, current.revisionDate) ||
+            shown.deletedDate != current.deletedDate || shown.edit != current.edit || shown.viewPassword != current.viewPassword ||
+            shown.organizationId != current.organizationId) return false
+        fun comparable(cipher: CipherApiResponse): JsonObject {
+            val source = normalize(requireNotNull(cipher.sourceDocument), topNames)
+            if (cipher.organizationId != null) return source
+            return JsonObject(source.filterNot { (name, value) ->
+                (name == "collectionIds" || name.equals("sharedFolderIds", ignoreCase = true)) && emptyFields(value)
+            })
+        }
+        val left = comparable(shown)
+        val right = comparable(current)
+        return left["permissions"] == right["permissions"] && left["organizationUseTotp"] == right["organizationUseTotp"] &&
+            confirms(left, right)
+    }
+
     internal fun confirmsPasswordHistory(expected: JsonElement?, actual: JsonElement?): Boolean =
         runCatching { equalSection(expected, actual, "passwordHistory") }.getOrDefault(false)
 

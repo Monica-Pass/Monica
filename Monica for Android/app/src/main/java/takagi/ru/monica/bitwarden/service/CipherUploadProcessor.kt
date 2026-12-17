@@ -291,7 +291,8 @@ class CipherUploadProcessor(
         item: SecureItem,
         cipherId: String,
         accessToken: String,
-        symmetricKey: SymmetricCryptoKey
+        symmetricKey: SymmetricCryptoKey,
+        refreshConflict: Boolean = false,
     ): UploadItemResult = BitwardenConflictResolution.mutex(vault.id, cipherId).withLock {
         try {
             val api = apiManager.getVaultApi(vault)
@@ -299,7 +300,7 @@ class CipherUploadProcessor(
                 ?: return@withLock UploadItemResult.Error("Cannot read cipher before update; local changes retained")
             requireActive(vault, symmetricKey)
             check(baseline.id == cipherId && item.bitwardenVaultId == vault.id && item.bitwardenCipherId == cipherId)
-            if (baseline.deletedDate != null || !BitwardenCipherRevisionGuard.matches(item.bitwardenRevisionDate, baseline.revisionDate)) {
+            if (refreshConflict || baseline.deletedDate != null || !BitwardenCipherRevisionGuard.matches(item.bitwardenRevisionDate, baseline.revisionDate)) {
                 BitwardenConflictStore(context).record(item, baseline)
                 return@withLock UploadItemResult.Error("Remote cipher changed; review the saved conflict before uploading", savedConflict = true)
             }
@@ -865,13 +866,14 @@ class CipherUploadProcessor(
             val result = try {
                 requireActive(vault, symmetricKey)
                 val conflict = database.bitwardenConflictBackupDao().latestUnresolved(vault.id, cipherId)
-                if (conflict != null && store.matchesLocal(conflict, item)) {
-                    check(store.server(conflict).id == cipherId)
+                val check = store.beforeUpload(conflict) { store.matchesLocal(it, item) }
+                if (check == BitwardenConflictStore.UploadCheck.WAIT_FOR_CHOICE) {
                     conflictIds += cipherId
                     issues?.recordConflict(cipherId, SyncIssuePhase.UPDATE, item.title)
                     continue
                 }
-                updateSecureItem(vault, item, cipherId, accessToken, symmetricKey)
+                updateSecureItem(vault, item, cipherId, accessToken, symmetricKey,
+                    refreshConflict = check == BitwardenConflictStore.UploadCheck.REFRESH_SNAPSHOTS)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 UploadItemResult.Error(error.javaClass.simpleName)

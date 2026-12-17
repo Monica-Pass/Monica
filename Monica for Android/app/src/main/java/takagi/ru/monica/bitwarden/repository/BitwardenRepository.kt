@@ -97,6 +97,7 @@ import takagi.ru.monica.bitwarden.service.BitwardenStampDecision
 import takagi.ru.monica.bitwarden.api.ProfileResponse
 import takagi.ru.monica.bitwarden.api.BitwardenAccountDevice
 import takagi.ru.monica.bitwarden.service.BitwardenDiagLogger
+import takagi.ru.monica.bitwarden.service.SyncIssueReason
 import takagi.ru.monica.bitwarden.service.BitwardenHistoricalTotpRepairResult
 import takagi.ru.monica.bitwarden.service.BitwardenHistoricalTotpRepairService
 import takagi.ru.monica.bitwarden.service.BitwardenMappingDegradationSink
@@ -3419,49 +3420,52 @@ class BitwardenRepository(
         }
 
     suspend fun resolveConflictWithLocal(conflictId: Long): Boolean =
-        resolveCipherConflict(conflictId, keepLocal = true)
+        resolveCipherConflict(conflictId, keepLocal = true) == null
 
     suspend fun resolveConflictWithServer(conflictId: Long): Boolean =
-        resolveCipherConflict(conflictId, keepLocal = false)
+        resolveCipherConflict(conflictId, keepLocal = false) == null
 
-    private suspend fun resolveCipherConflict(conflictId: Long, keepLocal: Boolean): Boolean = withContext(Dispatchers.IO) {
+    /** Null means the selected version was committed. Failures retain both encrypted snapshots. */
+    internal suspend fun resolveCipherConflict(conflictId: Long, keepLocal: Boolean): SyncIssueReason? = withContext(Dispatchers.IO) {
         val appGeneration = SessionManager.lockGeneration.value
-        val conflict = conflictDao.getById(conflictId) ?: return@withContext false
+        val conflict = conflictDao.getById(conflictId) ?: return@withContext SyncIssueReason.CONFLICT
         val vaultId = conflict.vaultId
-        val cipherId = conflict.bitwardenCipherId?.takeIf(String::isNotBlank) ?: return@withContext false
+        val cipherId = conflict.bitwardenCipherId?.takeIf(String::isNotBlank) ?: return@withContext SyncIssueReason.CONFLICT
         val generation = getVaultSessionGeneration(vaultId)
-        val key = symmetricKeyCache[vaultId] ?: return@withContext false
-        if (conflict.isResolved || !isVaultUnlocked(vaultId)) return@withContext false
+        val key = symmetricKeyCache[vaultId] ?: return@withContext SyncIssueReason.AUTHENTICATION
+        if (conflict.isResolved || !isVaultUnlocked(vaultId)) return@withContext SyncIssueReason.AUTHENTICATION
         try {
             syncMutexForVault(vaultId).withLock {
                 BitwardenConflictResolution.mutex(vaultId, cipherId).withLock decision@{
-                    if (conflictDao.latestUnresolved(vaultId, cipherId) != conflict) return@decision false
-                    val vault = vaultDao.getVaultById(vaultId) ?: return@decision false
-                    val token = accessTokenCache[vaultId] ?: return@decision false
+                    if (conflictDao.latestUnresolved(vaultId, cipherId) != conflict) return@decision SyncIssueReason.CONFLICT
+                    val vault = vaultDao.getVaultById(vaultId) ?: return@decision SyncIssueReason.AUTHENTICATION
+                    val token = accessTokenCache[vaultId] ?: return@decision SyncIssueReason.AUTHENTICATION
                     fun current() = generation == getVaultSessionGeneration(vaultId) && symmetricKeyCache[vaultId] === key &&
                         appGeneration == SessionManager.lockGeneration.value && isAccessTokenCurrent(vaultId, token) &&
                         isTransportCurrent(vault)
-                    if (!current()) return@decision false
+                    if (!current()) return@decision SyncIssueReason.AUTHENTICATION
                     val api = apiManager.getVaultApi(vault)
-                    val profile = api.profile("Bearer $token").body() ?: return@decision false
-                    if (!validateBitwardenSessionProfile(vaultId, token, profile, ::current)) return@decision false
+                    val profileResponse = api.profile("Bearer $token")
+                    val profile = profileResponse.body() ?: return@decision SyncIssueReason.from(profileResponse.code().toString())
+                    if (!validateBitwardenSessionProfile(vaultId, token, profile, ::current)) return@decision SyncIssueReason.AUTHENTICATION
                     val identified = syncService.rememberValidatedIdentity(vault, profile, key) { check(current()) }
                     val resolution = BitwardenConflictResolution(context, conflict) { check(current()) }
                     suspend fun fetch(): CipherApiResponse {
                         currentCoroutineContext().ensureActive()
                         check(current())
                         val response = api.getCipherSource("Bearer $token", cipherId)
+                        if (!response.isSuccessful) throw retrofit2.HttpException(response)
                         val remote = BitwardenCipherDocument.decode(BitwardenCipherDocument.read(requireNotNull(response.body())))
                         check(current() && remote.id == cipherId && remote.viewPassword != false)
                         return remote
                     }
                     val remote = fetch()
-                    if (!resolution.compareOrRefresh(remote)) return@decision false
-                    if (keepLocal && remote.deletedDate != null) return@decision false
+                    if (!resolution.compareOrRefresh(remote)) return@decision SyncIssueReason.CONFLICT
+                    if (keepLocal && remote.deletedDate != null) return@decision SyncIssueReason.CONFLICT
                     val organizations = remote.organizationId?.takeIf(String::isNotBlank)?.let {
                         BitwardenOrganizationKeys.fromProfile(profile, key)
                     }
-                    val success = organizations.use {
+                    val failure = organizations.use {
                         val organizationKeys = it?.keys.orEmpty()
                         if (keepLocal) {
                             BitwardenCipherKeyResolver.withCipherKey(remote, key, TAG, organizationKeys) { effective ->
@@ -3470,19 +3474,22 @@ class BitwardenRepository(
                             }
                         } else {
                             resolution.acceptServer(identified, remote, key, organizationKeys)
-                            true
+                            null
                         }
                     }
-                    if (success) syncIssues.clearConflict(vaultId, cipherId)
-                    else resolution.compareOrRefresh(fetch())
-                    success
+                    if (failure == null) syncIssues.clearConflict(vaultId, cipherId)
+                    else if (!resolution.compareOrRefresh(fetch())) return@decision SyncIssueReason.CONFLICT
+                    failure
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Log.w(TAG, "Conflict resolution retained both versions: ${error.javaClass.simpleName}")
-            false
+            when (error) {
+                is java.io.IOException -> SyncIssueReason.NETWORK
+                is retrofit2.HttpException -> SyncIssueReason.from(error.code().toString())
+                else -> SyncIssueReason.from(error.message)
+            }
         }
     }
 

@@ -1,6 +1,10 @@
 package takagi.ru.monica.bitwarden.ui
 
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import kotlinx.coroutines.launch
+import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -15,7 +19,40 @@ import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.service.*
 import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberSyncItemOpener(
+    viewModel: BitwardenViewModel,
+    vaultId: Long,
+    navigate: (String) -> Unit,
+    dismiss: () -> Unit,
+): (String, Long?, Boolean) -> Unit {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var opening by remember(vaultId) { mutableStateOf(false) }
+    return { cipherId, conflictId, edit ->
+        if (!opening) {
+            opening = true
+            scope.launch {
+                val route = viewModel.syncItemRoute(vaultId, cipherId, conflictId, edit)
+                if (route != null) {
+                    dismiss()
+                    navigate(route)
+                } else {
+                    opening = false
+                    Toast.makeText(context, R.string.legacy_ui_view_load_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SyncItemActions(cipherId: String, open: (Boolean) -> Unit) {
+    TextButton({ open(false) }, Modifier.testTag("bw_details_$cipherId")) { Text(stringResource(R.string.details)) }
+    TextButton({ open(true) }, Modifier.testTag("bw_edit_$cipherId")) { Text(stringResource(R.string.edit)) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun BitwardenSyncIssuesSheet(
     account: String,
@@ -24,6 +61,7 @@ internal fun BitwardenSyncIssuesSheet(
     onRetry: () -> Unit,
     conflicts: List<takagi.ru.monica.data.bitwarden.BitwardenConflictSummary> = emptyList(),
     onCompare: (Long) -> Unit = {},
+    onOpenItem: ((String, Long?, Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -65,7 +103,11 @@ internal fun BitwardenSyncIssuesSheet(
                     else R.string.bitwarden_sync_issues_no_matches))
             }
             items(items) { issue ->
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
+                val conflict = conflicts.firstOrNull { it.bitwardenCipherId == issue.itemId }
+                val canOpen = onOpenItem != null && issue.kind == SyncIssueKind.CIPHER &&
+                    issue.phase in listOf(SyncIssuePhase.DOWNLOAD, SyncIssuePhase.UPDATE)
+                val modifier = if (canOpen) Modifier.clickable { onOpenItem(issue.itemId, conflict?.id, false) } else Modifier
+                Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(issue.title ?: stringResource(R.string.bitwarden_sync_issues_no_title),
@@ -78,10 +120,13 @@ internal fun BitwardenSyncIssuesSheet(
                         }
                         Text(stringResource(issue.reason.label()), style = MaterialTheme.typography.bodyMedium)
                         if (issue.kind == SyncIssueKind.CIPHER) {
-                            conflicts.firstOrNull { it.bitwardenCipherId == issue.itemId }?.let { conflict ->
-                                FilledTonalButton({ onCompare(conflict.id) }, Modifier.testTag("bw_issue_compare_${conflict.id}")) {
-                                    Text(stringResource(R.string.mdbx_ui_compare_versions))
+                            FlowRow(verticalArrangement = Arrangement.Center) {
+                                if (conflict != null) {
+                                    FilledTonalButton({ onCompare(conflict.id) }, Modifier.testTag("bw_issue_compare_${conflict.id}")) {
+                                        Text(stringResource(R.string.mdbx_ui_compare_versions))
+                                    }
                                 }
+                                if (canOpen) SyncItemActions(issue.itemId) { onOpenItem(issue.itemId, conflict?.id, it) }
                             }
                         }
                     }
@@ -105,7 +150,7 @@ private fun SyncIssuePhase.label() = when (this) {
     SyncIssuePhase.DELETE -> R.string.bitwarden_sync_issue_phase_delete
     SyncIssuePhase.RESTORE -> R.string.bitwarden_sync_issue_phase_restore
 }
-private fun SyncIssueReason.label() = when (this) {
+internal fun SyncIssueReason.label() = when (this) {
     SyncIssueReason.AUTHENTICATION -> R.string.bitwarden_sync_issue_reason_authentication
     SyncIssueReason.NETWORK -> R.string.bitwarden_sync_issue_reason_network
     SyncIssueReason.CONFLICT -> R.string.bitwarden_sync_issue_reason_conflict
