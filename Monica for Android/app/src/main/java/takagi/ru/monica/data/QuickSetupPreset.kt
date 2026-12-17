@@ -39,32 +39,23 @@ enum class QuickSetupPreset(
                 (settings.vaultOverviewEnabled == vaultOverviewEnabled && settings.vaultV2LayoutMode == VaultV2LayoutMode.CLASSIC))
 }
 
-/** Passkeys share the authenticator destination in the actual main-screen Dock. */
 fun AppSettings.quickSetupTabOrder(): List<BottomNavContentTab> =
     BottomNavContentTab.sanitizeOrder(bottomNavOrder)
-        .map { if (it == BottomNavContentTab.PASSKEY) BottomNavContentTab.AUTHENTICATOR else it }
-        .distinct()
 
 fun AppSettings.quickSetupVisibleTabs(): List<BottomNavContentTab> =
-    quickSetupTabOrder()
-        .filter { tab ->
-            if (tab == BottomNavContentTab.AUTHENTICATOR) {
-                bottomNavVisibility.authenticator || bottomNavVisibility.passkey
-            } else bottomNavVisibility.isVisible(tab)
-        }
+    quickSetupTabOrder().filter(bottomNavVisibility::isVisible)
 
 fun quickSetupNavigationVisibility(tabs: List<BottomNavContentTab>): BottomNavVisibility {
     require(tabs.isNotEmpty()) { "At least one content page must remain visible" }
-    val authenticator = BottomNavContentTab.AUTHENTICATOR in tabs || BottomNavContentTab.PASSKEY in tabs
     return BottomNavVisibility(
         vaultV2 = BottomNavContentTab.VAULT_V2 in tabs,
         passwords = BottomNavContentTab.PASSWORDS in tabs,
-        authenticator = authenticator,
+        authenticator = BottomNavContentTab.AUTHENTICATOR in tabs,
         cardWallet = BottomNavContentTab.CARD_WALLET in tabs,
         generator = BottomNavContentTab.GENERATOR in tabs,
         notes = BottomNavContentTab.NOTES in tabs,
         send = BottomNavContentTab.SEND in tabs,
-        passkey = authenticator,
+        passkey = BottomNavContentTab.PASSKEY in tabs,
         steam = BottomNavContentTab.STEAM in tabs,
     )
 }

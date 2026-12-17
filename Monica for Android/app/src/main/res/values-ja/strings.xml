@@ -212,12 +212,23 @@
     <string name="country_placeholder">例：日本</string>
     <string name="billing_address_saved">請求先住所を保存しました</string>
     <string name="notes_placeholder">メモ情報を追加...</string>
-    <string name="bottom_nav_settings">ボトムナビゲーションバー</string>
+    <string name="dock_add">Dock に追加</string>
+    <string name="dock_unused">未使用</string>
+    <string name="dock_fab">ショートカット</string>
+    <string name="dock_swap">位置を入れ替え</string>
+    <string name="dock_left">横</string>
+    <string name="dock_above">上</string>
+    <string name="dock_slot">ショートカット %1$d</string>
+    <string name="dock_choose">ショートカットを選択</string>
+    <string name="dock_move">%2$s から「%1$s」を移動しますか？</string>
+    <string name="dock_pause">このページを Dock に戻すまで、ページのショートカットは無効になります。</string>
+    <string name="dock_reset_question">初期配置に戻しますか？</string>
+    <string name="bottom_nav_settings">Dock と FAB</string>
     <string name="bottom_nav_toggle_subtitle">ボトムバーにこのタブを表示または非表示</string>
     <string name="bottom_nav_reorder_hint">矢印で順序を調整、設定ページは常に最後に配置されます。</string>
     <string name="bottom_nav_move_up">タブを上に移動</string>
     <string name="bottom_nav_move_down">タブを下に移動</string>
-    <string name="bottom_nav_settings_entry_subtitle">表示するタブを選択し、順序を調整</string>
+    <string name="bottom_nav_settings_entry_subtitle">下部ナビゲーションの順序とフローティングショートカットを設定</string>
     
     <!-- Document -->
     <string name="add_document_title">証明書を追加</string>

@@ -159,16 +159,8 @@ class SettingsViewModel(
         }
     }
 
-    fun updateBottomNavVisibility(tab: BottomNavContentTab, visible: Boolean) {
-        viewModelScope.launch {
-            settingsManager.updateBottomNavVisibility(tab, visible)
-        }
-    }
-
-    fun updateBottomNavOrder(order: List<BottomNavContentTab>) {
-        viewModelScope.launch {
-            settingsManager.updateBottomNavOrder(order)
-        }
+    fun updateDockLayout(layout: takagi.ru.monica.data.DockLayout) {
+        viewModelScope.launch { settingsManager.updateDockLayout(layout) }
     }
 
     fun updateCustomColors(
@@ -337,11 +329,6 @@ class SettingsViewModel(
         }
     }
     
-    fun updateAutoHideBottomNavWhenSingleTab(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.updateAutoHideBottomNavWhenSingleTab(enabled)
-        }
-    }
     
     // 回收站设置
     fun updateTrashEnabled(enabled: Boolean) {

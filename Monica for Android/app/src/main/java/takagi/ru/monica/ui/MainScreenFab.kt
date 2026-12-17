@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import takagi.ru.monica.R
+import takagi.ru.monica.data.DockEntry
+import takagi.ru.monica.ui.dockfab.DockAction
 import takagi.ru.monica.data.AddButtonBehaviorMode
 import takagi.ru.monica.data.AddButtonMenuAction
 import takagi.ru.monica.ui.components.PasswordQuickAccessItem
@@ -105,7 +107,8 @@ internal fun BoxScope.MainScreenFabOverlay(
     recentOpenedPasswords: List<PasswordQuickAccessItem>,
     frequentOpenedPasswords: List<PasswordQuickAccessItem>,
     onOpenPasswordFromQuickAccess: (Long) -> Unit,
-    onNavigateToPasskey: () -> Unit,
+    shortcuts: List<DockEntry?>,
+    onNavigateToShortcut: (DockEntry) -> Unit,
     cardWalletSubTab: CardWalletTab,
     onPasswordAddOpen: () -> Unit,
     onTotpAddOpen: () -> Unit,
@@ -192,37 +195,15 @@ internal fun BoxScope.MainScreenFabOverlay(
     val fabContainerColor = MaterialTheme.colorScheme.primaryContainer
     val fabIconTint = MaterialTheme.colorScheme.onPrimaryContainer
     val navBarInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val searchOpen = takagi.ru.monica.ui.dockfab.LocalDockSearch.current?.expanded == true
     val fabBottomOffset = when {
         takagi.ru.monica.ui.common.layout.adaptivePanePolicy(
             takagi.ru.monica.ui.common.layout.adaptiveWindowWidth().value.toInt()).navigationRail -> 24.dp
         shouldHideBottomNavigation -> 24.dp + navBarInsetBottom
         else -> 116.dp
     }
-    val shouldShowBackToTopFab =
-        showFab &&
-            isFabVisible &&
-            !isFabExpanded &&
-            isVaultLikeTab &&
-            !isAnySelectionMode &&
-            passwordListShowBackToTop &&
-            !fastScrollStripVisible &&
-            !hideForVaultFastScroll
-    val shouldShowQuickAccessFab =
-        showFab &&
-            isFabVisible &&
-            !isFabExpanded &&
-            (currentTab == BottomNavItem.Passwords || currentTab == BottomNavItem.VaultV2) &&
-            quickAccessEnabled &&
-            !isAnySelectionMode &&
-            !fastScrollStripVisible &&
-            !hideForVaultFastScroll
-    val shouldShowPasskeyFab =
-        showFab &&
-            isFabVisible &&
-            !isFabExpanded &&
-            currentTab == BottomNavItem.Authenticator &&
-            !isAnySelectionMode &&
-            !fastScrollStripVisible
+    val showShortcuts = showFab && (isFabVisible || searchOpen) && !isFabExpanded &&
+        !fastScrollStripVisible && !hideForVaultFastScroll
 
     LaunchedEffect(showFab) {
         if (!showFab) {
@@ -262,136 +243,68 @@ internal fun BoxScope.MainScreenFabOverlay(
             }
         )
     } else AnimatedVisibility(
-        visible = showFab && (isFabVisible || fastScrollStripVisible),
+        visible = showFab && (isFabVisible || searchOpen || fastScrollStripVisible),
         enter = slideInHorizontally(initialOffsetX = { it * 2 }) + fadeIn(),
         exit = slideOutHorizontally(targetOffsetX = { it * 2 }) + fadeOut(),
-        modifier = fabOverlayModifier
+        modifier = if (searchOpen) fabOverlayModifier.imePadding() else fabOverlayModifier
     ) {
         val backToTopInteractionSource = remember { MutableInteractionSource() }
         Box(modifier = Modifier.fillMaxSize()) {
-            AnimatedVisibility(
-                visible = shouldShowQuickAccessFab,
-                enter = scaleIn(
-                    initialScale = 0.25f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessLow
-                    )
-                ) + fadeIn(animationSpec = tween(durationMillis = 120)),
-                exit = scaleOut(
-                    targetScale = 0.25f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    )
-                ) + fadeOut(animationSpec = tween(durationMillis = 90)),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(
-                        end = 16.dp,
-                        bottom = fabBottomOffset + 88.dp
-                    )
-            ) {
-                SmallFloatingActionButton(
-                    onClick = { onShowPasswordQuickAccessSheetChange(true) },
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.History,
-                        contentDescription = stringResource(R.string.password_quick_access_title)
-                    )
+            shortcuts.forEachIndexed { index, entry ->
+                if (entry == null) return@forEachIndexed
+                val available = when (entry) {
+                    DockEntry.TOP -> isVaultLikeTab && passwordListShowBackToTop
+                    DockEntry.RECENT -> isVaultLikeTab && quickAccessEnabled
+                    else -> true
                 }
-            }
-
-            AnimatedVisibility(
-                visible = shouldShowPasskeyFab,
-                enter = scaleIn(
-                    initialScale = 0.25f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessLow
-                    )
-                ) + fadeIn(animationSpec = tween(durationMillis = 120)),
-                exit = scaleOut(
-                    targetScale = 0.25f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    )
-                ) + fadeOut(animationSpec = tween(durationMillis = 90)),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(
-                        end = 16.dp,
-                        bottom = fabBottomOffset + 88.dp
-                    )
-            ) {
-                SmallFloatingActionButton(
-                    onClick = onNavigateToPasskey,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                AnimatedVisibility(
+                    visible = showShortcuts && available,
+                    enter = scaleIn(initialScale = 0.25f) + fadeIn(tween(120)),
+                    exit = scaleOut(targetScale = 0.25f) + fadeOut(tween(90)),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(
+                        end = if (index == 0) 88.dp else 16.dp,
+                        bottom = fabBottomOffset + if (index == 0) 16.dp else 88.dp,
+                    ),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Key,
-                        contentDescription = stringResource(R.string.passkey_title)
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = shouldShowBackToTopFab,
-                enter = scaleIn(
-                    initialScale = 0.22f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ) + fadeIn(animationSpec = tween(durationMillis = 120)),
-                exit = scaleOut(
-                    targetScale = 0.22f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    )
-                ) + fadeOut(animationSpec = tween(durationMillis = 90)),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(
-                        end = 88.dp,
-                        bottom = fabBottomOffset + 16.dp
-                    )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .combinedClickable(
-                            interactionSource = backToTopInteractionSource,
-                            indication = null,
-                            onClick = onBackToTop,
-                            onLongClick = {
-                                if (currentTab != BottomNavItem.VaultV2) {
-                                    onFastScrollStripVisibleChange(true)
-                                    if (showPasswordQuickAccessSheet) {
-                                        onShowPasswordQuickAccessSheetChange(false)
+                    if (entry == DockEntry.TOP) {
+                        Box(
+                            modifier = Modifier
+                                .testTag("shortcut_TOP")
+                                .combinedClickable(
+                                    interactionSource = backToTopInteractionSource,
+                                    indication = null,
+                                    onClick = onBackToTop,
+                                    onLongClick = {
+                                        if (currentTab != BottomNavItem.VaultV2) {
+                                            onFastScrollStripVisibleChange(true)
+                                            if (showPasswordQuickAccessSheet) {
+                                                onShowPasswordQuickAccessSheetChange(false)
+                                            }
+                                            onFabExpandedChange(false)
+                                        }
                                     }
-                                    onFabExpandedChange(false)
+                                )
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(40.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                tonalElevation = 6.dp,
+                                shadowElevation = 4.dp
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowUp,
+                                        contentDescription = stringResource(R.string.back_to_top)
+                                    )
                                 }
                             }
-                        )
-                ) {
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        tonalElevation = 6.dp,
-                        shadowElevation = 4.dp
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowUp,
-                                contentDescription = stringResource(R.string.cd_back)
-                            )
+                        }
+                    } else {
+                        DockAction(entry) {
+                            if (entry == DockEntry.RECENT) onShowPasswordQuickAccessSheetChange(true)
+                            else onNavigateToShortcut(entry)
                         }
                     }
                 }

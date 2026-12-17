@@ -229,12 +229,23 @@
     <string name="country_placeholder">Việt Nam</string>
     <string name="billing_address_saved">Đã lưu địa chỉ thanh toán</string>
     <string name="notes_placeholder">Thêm ghi chú...</string>
-    <string name="bottom_nav_settings">Thanh điều hướng dưới</string>
+    <string name="dock_add">Thêm vào Dock</string>
+    <string name="dock_unused">Chưa dùng</string>
+    <string name="dock_fab">Lối tắt</string>
+    <string name="dock_swap">Đổi vị trí</string>
+    <string name="dock_left">Bên cạnh</string>
+    <string name="dock_above">Phía trên</string>
+    <string name="dock_slot">Lối tắt %1$d</string>
+    <string name="dock_choose">Chọn lối tắt</string>
+    <string name="dock_move">Chuyển %1$s khỏi %2$s?</string>
+    <string name="dock_pause">Các lối tắt sẽ tạm ngừng cho đến khi trang này trở lại Dock.</string>
+    <string name="dock_reset_question">Đặt lại bố cục?</string>
+    <string name="bottom_nav_settings">Dock và FAB</string>
     <string name="bottom_nav_toggle_subtitle">Hiển thị hoặc ẩn tab này trên thanh điều hướng dưới</string>
     <string name="bottom_nav_reorder_hint">Sử dụng các mũi tên để sắp xếp lại các tab. Cài đặt luôn ở cuối.</string>
     <string name="bottom_nav_move_up">Di chuyển tab lên</string>
     <string name="bottom_nav_move_down">Di chuyển tab xuống</string>
-    <string name="bottom_nav_settings_entry_subtitle">Chọn các tab hiển thị và sắp xếp lại</string>
+    <string name="bottom_nav_settings_entry_subtitle">Sắp xếp trang và tùy chỉnh lối tắt nổi</string>
     
     <!-- Document -->
     <string name="add_document_title">Thêm tài liệu</string>

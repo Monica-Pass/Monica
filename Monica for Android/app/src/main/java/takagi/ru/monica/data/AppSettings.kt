@@ -123,7 +123,7 @@ data class BottomNavVisibility(
     val generator: Boolean = false,   // 生成器功能默认关闭
     val notes: Boolean = true,        // 笔记功能默认开启
     val send: Boolean = false,        // 发送功能默认关闭
-    val passkey: Boolean = true,      // 通行密钥功能默认开启
+    val passkey: Boolean = false,
     val steam: Boolean = false        // Steam 功能默认隐藏
 ) {
     fun isVisible(tab: BottomNavContentTab): Boolean = when (tab) {
@@ -142,7 +142,8 @@ data class BottomNavVisibility(
     fun visibleCount(): Int = listOf(
         vaultV2,
         passwords,
-        authenticator || passkey,
+        authenticator,
+        passkey,
         cardWallet,
         generator,
         notes,
@@ -541,6 +542,7 @@ data class AppSettings(
     val clipboardAutoClearSeconds: Int = 0, // 复制账号/密码后自动清除剪切板，0=关闭
     val dynamicColorEnabled: Boolean = true, // 动态颜色默认开启
     val quickSetupCompleted: Boolean = false, // 首次快速初始化是否已完成/跳过
+    val dockShortcuts: String = "",
     val bottomNavVisibility: BottomNavVisibility = BottomNavVisibility(),
     val bottomNavOrder: List<BottomNavContentTab> = BottomNavContentTab.DEFAULT_ORDER,
     val autoHideBottomNavWhenSingleTab: Boolean = false, // 仅启用一个底栏项时自动隐藏导航栏

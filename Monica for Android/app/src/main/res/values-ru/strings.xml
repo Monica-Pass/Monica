@@ -369,12 +369,23 @@
     <string name="country_placeholder">Россия</string>
     <string name="billing_address_saved">Адрес сохранён</string>
     <string name="notes_placeholder">Добавить заметки...</string>
-    <string name="bottom_nav_settings">Нижняя навигация</string>
+    <string name="dock_add">Добавить в Dock</string>
+    <string name="dock_unused">Не используются</string>
+    <string name="dock_fab">Быстрый доступ</string>
+    <string name="dock_swap">Поменять местами</string>
+    <string name="dock_left">Сбоку</string>
+    <string name="dock_above">Сверху</string>
+    <string name="dock_slot">Ярлык %1$d</string>
+    <string name="dock_choose">Выбрать ярлык</string>
+    <string name="dock_move">Переместить «%1$s» из «%2$s»?</string>
+    <string name="dock_pause">Ярлыки страницы будут отключены до её возвращения в Dock.</string>
+    <string name="dock_reset_question">Сбросить расположение?</string>
+    <string name="bottom_nav_settings">Dock и FAB</string>
     <string name="bottom_nav_toggle_subtitle">Показывать или скрывать эту вкладку в нижней панели</string>
     <string name="bottom_nav_reorder_hint">Зажмите и перетащите для изменения порядка. «Настройки» всегда остаются последними.</string>
     <string name="bottom_nav_move_up">Переместить вверх</string>
     <string name="bottom_nav_move_down">Переместить вниз</string>
-    <string name="bottom_nav_settings_entry_subtitle">Выберите видимые вкладки и измените их порядок</string>
+    <string name="bottom_nav_settings_entry_subtitle">Порядок страниц и плавающие кнопки быстрого доступа</string>
     <string name="bottom_nav_auto_hide_single_tab_title">Скрывать навигацию при одной вкладке</string>
     <string name="bottom_nav_auto_hide_single_tab_subtitle">Если осталась одна вкладка, нижняя навигация скрывается, а «Настройки» доступны через меню вверху.</string>
 

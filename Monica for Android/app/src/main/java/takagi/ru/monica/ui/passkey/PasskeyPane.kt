@@ -30,7 +30,8 @@ internal fun PasskeyPane(
     showStandaloneSettingsEntry: Boolean = false,
     onOpenStandaloneSettings: () -> Unit = {},
     onScanFidoQr: () -> Unit,
-    onNavigateToAuthenticator: () -> Unit
+    onNavigateToAuthenticator: (() -> Unit)?,
+    dockActions: @Composable (@Composable () -> Unit) -> Unit,
 ) {
     val hasAdaptiveDetail = selectedPasskey != null
     AdaptiveListDetailLayout(
@@ -45,6 +46,7 @@ internal fun PasskeyPane(
                     showStandaloneSettingsEntry = showStandaloneSettingsEntry,
                     onOpenStandaloneSettings = onOpenStandaloneSettings,
                     onScanFidoQr = onScanFidoQr,
+                    dockActions = dockActions,
                     onNavigateToAuthenticator = onNavigateToAuthenticator
                 ) },
         detail = { PasskeyDetailPaneContent(

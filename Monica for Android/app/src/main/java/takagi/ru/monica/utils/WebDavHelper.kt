@@ -444,6 +444,7 @@ private data class PageAdjustmentSettingsBackupEntry(
     val customTertiaryColor: Long = 0xFF7D5260L,
     val customNeutralColor: Long = 0xFF605D66L,
     val customNeutralVariantColor: Long = 0xFF625B71L,
+    val dockShortcuts: String? = null,
     val bottomNavSettingsVersion: Int = 0,
     val bottomNavOrder: List<String> = emptyList(),
     val bottomNavVisibilityVaultV2: Boolean = false,
@@ -779,6 +780,7 @@ class WebDavHelper(
             customNeutralColor = customNeutralColor,
             customNeutralVariantColor = customNeutralVariantColor,
             paletteAdjustments = paletteAdjustments,
+            dockShortcuts = dockShortcuts,
             bottomNavSettingsVersion = bottomNavSettingsVersion,
             bottomNavOrder = bottomNavOrder,
             bottomNavVisibilityVaultV2 = bottomNavVisibilityVaultV2,
@@ -4730,6 +4732,7 @@ class WebDavHelper(
                     customNeutralVariantColor =
                         pageAdjustmentBackup.customNeutralVariantColor,
                     paletteAdjustments = pageAdjustmentBackup.paletteAdjustments,
+                    dockShortcuts = pageAdjustmentBackup.dockShortcuts,
                     bottomNavSettingsVersion =
                         pageAdjustmentBackup.bottomNavSettingsVersion,
                     bottomNavOrder =

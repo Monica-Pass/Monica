@@ -29,6 +29,8 @@ import takagi.ru.monica.data.AppLauncherIcon
 import takagi.ru.monica.data.AppLauncherLabel
 import takagi.ru.monica.data.BottomNavContentTab
 import takagi.ru.monica.data.BottomNavVisibility
+import takagi.ru.monica.data.DockLayout
+import takagi.ru.monica.data.dockLayout
 import takagi.ru.monica.data.CategorySelectionUiMode
 import takagi.ru.monica.data.ColorScheme
 import takagi.ru.monica.data.PaletteTuning
@@ -110,6 +112,7 @@ data class PageAdjustmentSettingsSnapshot(
     val customTertiaryColor: Long = 0xFF7D5260L,
     val customNeutralColor: Long = 0xFF605D66L,
     val customNeutralVariantColor: Long = 0xFF625B71L,
+    val dockShortcuts: String? = null,
     val bottomNavSettingsVersion: Int = 0,
     val bottomNavOrder: List<String> = emptyList(),
     val bottomNavVisibilityVaultV2: Boolean = false,
@@ -209,6 +212,7 @@ class SettingsManager(private val context: Context) {
         private val SHOW_PASSKEY_TAB_KEY = booleanPreferencesKey("show_passkey_tab")  // 添加 Passkey 标签键
         private val SHOW_STEAM_TAB_KEY = booleanPreferencesKey("show_steam_tab")
         private val DYNAMIC_COLOR_ENABLED_KEY = booleanPreferencesKey("dynamic_color_enabled")
+        private val DOCK_SHORTCUTS_KEY = stringPreferencesKey("dock_shortcuts")
         private val BOTTOM_NAV_ORDER_KEY = stringPreferencesKey("bottom_nav_order")
         private val AUTO_HIDE_BOTTOM_NAV_WHEN_SINGLE_TAB_KEY =
             booleanPreferencesKey("auto_hide_bottom_nav_when_single_tab")
@@ -556,6 +560,27 @@ class SettingsManager(private val context: Context) {
             }
             ?: BottomNavContentTab.DEFAULT_ORDER
         val sanitizedOrder = BottomNavContentTab.sanitizeOrder(parsedOrder)
+        val shortcuts = preferences[DOCK_SHORTCUTS_KEY]
+        val legacy = shortcuts == null && (storedOrder != null || preferences[QUICK_SETUP_COMPLETED_KEY] == true ||
+            preferences.asMap().keys.any { it.name.startsWith("show_") && it.name.endsWith("_tab") })
+        val visibility = BottomNavVisibility(
+            vaultV2 = preferences[SHOW_VAULT_V2_TAB_KEY] ?: false,
+            passwords = preferences[SHOW_PASSWORDS_TAB_KEY] ?: true,
+            authenticator = preferences[SHOW_AUTHENTICATOR_TAB_KEY] ?: true,
+            cardWallet = preferences[SHOW_CARD_WALLET_TAB_KEY] ?: true,
+            generator = preferences[SHOW_GENERATOR_TAB_KEY] ?: false,
+            notes = preferences[SHOW_NOTES_TAB_KEY] ?: !legacy,
+            send = preferences[SHOW_SEND_TAB_KEY] ?: false,
+            passkey = preferences[SHOW_PASSKEY_TAB_KEY] ?: legacy,
+            steam = preferences[SHOW_STEAM_TAB_KEY] ?: false
+        )
+        val navOrder = if (legacy) BottomNavContentTab.sanitizeOrder(sanitizedOrder.map {
+            if (it == BottomNavContentTab.PASSKEY) BottomNavContentTab.AUTHENTICATOR else it
+        }) else sanitizedOrder
+        val visible = if (legacy) visibility.copy(
+            authenticator = visibility.authenticator || visibility.passkey, passkey = false,
+        ) else visibility
+        val layout = DockLayout.restore(navOrder.filter(visible::isVisible), shortcuts ?: if (legacy) null else "", false)
         val parsedTopModulesOrder = parsePasswordListTopModulesOrder(
             preferences[PASSWORD_LIST_TOP_MODULES_ORDER_KEY]
         ) ?: PasswordListTopModule.DEFAULT_ORDER
@@ -606,18 +631,9 @@ class SettingsManager(private val context: Context) {
             screenshotProtectionEnabled = preferences[SCREENSHOT_PROTECTION_KEY] ?: true,
             clipboardAutoClearSeconds = preferences[CLIPBOARD_AUTO_CLEAR_SECONDS_KEY] ?: 0,
             dynamicColorEnabled = preferences[DYNAMIC_COLOR_ENABLED_KEY] ?: true,
-            bottomNavVisibility = BottomNavVisibility(
-                vaultV2 = preferences[SHOW_VAULT_V2_TAB_KEY] ?: false,
-                passwords = preferences[SHOW_PASSWORDS_TAB_KEY] ?: true,
-                authenticator = preferences[SHOW_AUTHENTICATOR_TAB_KEY] ?: true,
-                cardWallet = preferences[SHOW_CARD_WALLET_TAB_KEY] ?: true,
-                generator = preferences[SHOW_GENERATOR_TAB_KEY] ?: false,
-                notes = preferences[SHOW_NOTES_TAB_KEY] ?: false,
-                send = preferences[SHOW_SEND_TAB_KEY] ?: false,
-                passkey = preferences[SHOW_PASSKEY_TAB_KEY] ?: true,
-                steam = preferences[SHOW_STEAM_TAB_KEY] ?: false
-            ),
-            bottomNavOrder = sanitizedOrder,
+            bottomNavVisibility = quickSetupNavigationVisibility(layout.dock.map { it.tab }),
+            bottomNavOrder = navOrder,
+            dockShortcuts = layout.encodeSlots(),
             autoHideBottomNavWhenSingleTab =
                 preferences[AUTO_HIDE_BOTTOM_NAV_WHEN_SINGLE_TAB_KEY] ?: false,
             disablePasswordVerification = preferences[DISABLE_PASSWORD_VERIFICATION_KEY] ?: false,
@@ -872,6 +888,7 @@ class SettingsManager(private val context: Context) {
 
     suspend fun updateQuickSetupCompleted(completed: Boolean) {
         dataStore.edit { preferences ->
+            if (completed && preferences[DOCK_SHORTCUTS_KEY] == null) preferences.initializeDock()
             preferences[QUICK_SETUP_COMPLETED_KEY] = completed
         }
     }
@@ -902,14 +919,12 @@ class SettingsManager(private val context: Context) {
 
     suspend fun updateBottomNavVisibility(tab: BottomNavContentTab, visible: Boolean) {
         dataStore.edit { preferences ->
+            preferences.initializeDock()
             when (tab) {
                 BottomNavContentTab.VAULT_V2 -> preferences[SHOW_VAULT_V2_TAB_KEY] = visible
                 // BottomNavContentTab.VAULT -> preferences[SHOW_VAULT_TAB_KEY] = visible
                 BottomNavContentTab.PASSWORDS -> preferences[SHOW_PASSWORDS_TAB_KEY] = visible
-                BottomNavContentTab.AUTHENTICATOR -> {
-                    preferences[SHOW_AUTHENTICATOR_TAB_KEY] = visible
-                    preferences[SHOW_PASSKEY_TAB_KEY] = visible
-                }
+                BottomNavContentTab.AUTHENTICATOR -> preferences[SHOW_AUTHENTICATOR_TAB_KEY] = visible
                 BottomNavContentTab.CARD_WALLET -> preferences[SHOW_CARD_WALLET_TAB_KEY] = visible
                 BottomNavContentTab.GENERATOR -> preferences[SHOW_GENERATOR_TAB_KEY] = visible
                 BottomNavContentTab.NOTES -> preferences[SHOW_NOTES_TAB_KEY] = visible
@@ -923,6 +938,7 @@ class SettingsManager(private val context: Context) {
     suspend fun updateBottomNavOrder(order: List<BottomNavContentTab>) {
         val sanitizedOrder = BottomNavContentTab.sanitizeOrder(order)
         dataStore.edit { preferences ->
+            preferences.initializeDock()
             preferences[BOTTOM_NAV_ORDER_KEY] = sanitizedOrder.joinToString(",") { it.name }
         }
     }
@@ -943,10 +959,28 @@ class SettingsManager(private val context: Context) {
         dataStore.edit { preferences -> preferences.writeQuickSetupNavigation(tabs, order) }
     }
 
+    private fun MutablePreferences.initializeDock() {
+        if (this[DOCK_SHORTCUTS_KEY] != null) return
+        val settings = mapPreferencesToAppSettings(this)
+        writeDock(settings.dockLayout(), settings.bottomNavOrder)
+    }
+
+    suspend fun updateDockLayout(layout: DockLayout) {
+        dataStore.edit { preferences -> preferences.writeDock(layout) }
+    }
+
     private fun MutablePreferences.writeQuickSetupNavigation(
         tabs: List<BottomNavContentTab>, order: List<BottomNavContentTab> = tabs,
     ) {
-        val visibility = quickSetupNavigationVisibility(tabs)
+        val layout = DockLayout.restore(tabs, mapPreferencesToAppSettings(this).dockShortcuts, false)
+        writeDock(layout, order)
+    }
+
+    private fun MutablePreferences.writeDock(
+        layout: DockLayout, order: List<BottomNavContentTab> = layout.dock.map { it.tab },
+    ) {
+        val visibility = quickSetupNavigationVisibility(layout.dock.map { it.tab })
+        this[DOCK_SHORTCUTS_KEY] = layout.encodeSlots()
         this[BOTTOM_NAV_ORDER_KEY] = BottomNavContentTab.sanitizeOrder(order).joinToString(",") { it.name }
         this[SHOW_VAULT_V2_TAB_KEY] = visibility.vaultV2
         this[SHOW_PASSWORDS_TAB_KEY] = visibility.passwords
@@ -957,7 +991,7 @@ class SettingsManager(private val context: Context) {
         this[SHOW_SEND_TAB_KEY] = visibility.send
         this[SHOW_PASSKEY_TAB_KEY] = visibility.passkey
         this[SHOW_STEAM_TAB_KEY] = visibility.steam
-        this[AUTO_HIDE_BOTTOM_NAV_WHEN_SINGLE_TAB_KEY] = false
+        this[AUTO_HIDE_BOTTOM_NAV_WHEN_SINGLE_TAB_KEY] = layout.autoHide
     }
 
     suspend fun updateAutoHideBottomNavWhenSingleTab(enabled: Boolean) {
@@ -1450,7 +1484,8 @@ class SettingsManager(private val context: Context) {
             customTertiaryColor = settings.customTertiaryColor,
             customNeutralColor = settings.customNeutralColor,
             customNeutralVariantColor = settings.customNeutralVariantColor,
-            bottomNavSettingsVersion = 1,
+            bottomNavSettingsVersion = 2,
+            dockShortcuts = settings.dockShortcuts,
             bottomNavOrder = settings.bottomNavOrder.map { it.name },
             bottomNavVisibilityVaultV2 = settings.bottomNavVisibility.vaultV2,
             bottomNavVisibilityPasswords = settings.bottomNavVisibility.passwords,
@@ -1636,6 +1671,11 @@ class SettingsManager(private val context: Context) {
                 preferences[CUSTOM_NEUTRAL_VARIANT_COLOR_KEY] = snapshot.customNeutralVariantColor
             }
             if (shouldRestoreBottomNavSettings) {
+                if (snapshot.bottomNavSettingsVersion >= 2) {
+                    preferences[DOCK_SHORTCUTS_KEY] = snapshot.dockShortcuts.orEmpty()
+                } else {
+                    preferences.remove(DOCK_SHORTCUTS_KEY)
+                }
                 preferences[BOTTOM_NAV_ORDER_KEY] =
                     parsedBottomNavOrder.joinToString(",") { it.name }
                 preferences[SHOW_VAULT_V2_TAB_KEY] = snapshot.bottomNavVisibilityVaultV2

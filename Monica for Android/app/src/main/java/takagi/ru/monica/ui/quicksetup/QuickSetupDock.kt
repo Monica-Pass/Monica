@@ -167,10 +167,6 @@ internal fun QuickSetupDockStep(
 
                 val subtitle = when {
                     isLastVisible -> stringResource(R.string.qs_dock_min_guard)
-                    tab == BottomNavContentTab.AUTHENTICATOR && shown ->
-                        listOf(stringResource(R.string.qs_dock_visible_pos, visiblePosition), stringResource(R.string.qs_includes_passkeys)).joinToString(" · ")
-                    tab == BottomNavContentTab.AUTHENTICATOR ->
-                        listOf(stringResource(R.string.hidden), stringResource(R.string.qs_includes_passkeys)).joinToString(" · ")
                     shown -> stringResource(R.string.qs_dock_visible_pos, visiblePosition)
                     else -> stringResource(R.string.hidden)
                 }
@@ -386,15 +382,6 @@ internal fun QuickSetupDockStep(
                     )
                 }
             }
-        }
-
-        item(key = "dock_footnote") {
-            Text(
-                text = stringResource(R.string.qs_includes_passkeys),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-            )
         }
     }
 }

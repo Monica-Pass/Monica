@@ -156,7 +156,8 @@ fun PasskeyListScreen(
     showStandaloneSettingsEntry: Boolean = false,
     onOpenStandaloneSettings: () -> Unit = {},
     onNavigateToAuthenticator: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dockActions: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val context = LocalContext.current
     val screenStrings = rememberScreenStrings()
@@ -1151,12 +1152,15 @@ fun PasskeyListScreen(
             }
 
             if (!selectionMode) {
-                ExtendedFloatingActionButton(
-                    onClick = { context.startActivity(android.content.Intent(context, takagi.ru.monica.passkey.hardware.HardwareSecurityKeyActivity::class.java)) },
-                    icon = { Icon(Icons.Default.Usb, contentDescription = null) },
-                    text = { Text(stringResource(R.string.hardware_key_fab)) },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 20.dp)
-                )
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 20.dp)) {
+                    dockActions {
+                        ExtendedFloatingActionButton(
+                            onClick = { context.startActivity(android.content.Intent(context, takagi.ru.monica.passkey.hardware.HardwareSecurityKeyActivity::class.java)) },
+                            icon = { Icon(Icons.Default.Usb, contentDescription = null) },
+                            text = { Text(stringResource(R.string.hardware_key_fab)) },
+                        )
+                    }
+                }
             }
 
             if (selectionMode) {

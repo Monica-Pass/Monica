@@ -110,6 +110,10 @@ fun ExpressiveTopBar(
         onSearchExpandedChange(false)
     }
 
+    takagi.ru.monica.ui.dockfab.BindDockSearch(isSearchExpanded) {
+        if (isSearchExpanded) closeSearch() else onSearchExpandedChange(true)
+    }
+
     // Hiding the IME leaves the query and results available. A subsequent Back exits search.
     // A page can give selection priority while keeping the query and results visible.
     BackHandler(enabled = isSearchExpanded && windowFocused && searchBackEnabled) {

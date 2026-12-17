@@ -55,7 +55,10 @@ import takagi.ru.monica.ui.screens.key
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.screens.toTrashScopeFilter
 import takagi.ru.monica.ui.cardwallet.WalletStackOverlayHost
-import takagi.ru.monica.data.BottomNavContentTab
+import takagi.ru.monica.data.DockEntry
+import takagi.ru.monica.ui.dockfab.DockActionGroup
+import takagi.ru.monica.ui.dockfab.DockSearchProvider
+import takagi.ru.monica.ui.dockfab.LocalDockSearch
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.data.PasswordQuickAccessManager
 import takagi.ru.monica.data.model.PasskeyBindingCodec
@@ -82,10 +85,9 @@ import takagi.ru.monica.ui.components.rankFrequentPasswordQuickAccessItems
 import takagi.ru.monica.ui.components.rankRecentPasswordQuickAccessItems
 import takagi.ru.monica.ui.components.CardWalletAddTypeChip
 import takagi.ru.monica.ui.main.navigation.BottomNavItem
-import takagi.ru.monica.ui.main.navigation.indexToDefaultTabKey
+import takagi.ru.monica.ui.main.navigation.rememberDockNavigation
 import takagi.ru.monica.ui.main.navigation.DockLabel
 import takagi.ru.monica.ui.main.navigation.shortLabelRes
-import takagi.ru.monica.ui.main.navigation.toBottomNavItem
 import takagi.ru.monica.ui.password.StackCardMode
 import takagi.ru.monica.ui.password.PASSWORD_TAB_CONTENT_TYPES
 import takagi.ru.monica.ui.password.sanitizeSelectedPasswordPageTypes
@@ -731,83 +733,9 @@ fun SimpleMainScreen(
     val walletAddSaveableStateHolder = rememberSaveableStateHolder()
     val cardWalletSaveableStateHolder = rememberSaveableStateHolder()
 
-    val bottomNavVisibility = appSettings.bottomNavVisibility
-
-    val combinedAuthenticatorVisible =
-        bottomNavVisibility.authenticator || bottomNavVisibility.passkey
-    val dataTabItems = appSettings.bottomNavOrder
-        .map { tab ->
-            if (tab == BottomNavContentTab.PASSKEY) BottomNavContentTab.AUTHENTICATOR else tab
-        }
-        .distinct()
-        .filter { tab ->
-            if (tab == BottomNavContentTab.AUTHENTICATOR) {
-                combinedAuthenticatorVisible
-            } else {
-                bottomNavVisibility.isVisible(tab)
-            }
-        }
-        .map { it.toBottomNavItem() }
-    val shouldHideBottomNavigation = appSettings.autoHideBottomNavWhenSingleTab && dataTabItems.size == 1
-
-    val tabs = buildList {
-        addAll(dataTabItems)
-        if (!shouldHideBottomNavigation) {
-            add(BottomNavItem.Settings)
-        }
-    }
-
-    val defaultTabKey = remember(initialTab, tabs) { 
-        if (initialTab == 0 && tabs.isNotEmpty()) {
-            tabs.first().key
-        } else {
-            indexToDefaultTabKey(initialTab) 
-        }
-    }
-    var selectedTabKey by rememberSaveable { mutableStateOf(defaultTabKey) }
-    var startupAutoTabApplied by rememberSaveable { mutableStateOf(false) }
-    val hasCustomBottomNavConfig = remember(appSettings.bottomNavOrder, bottomNavVisibility) {
-        appSettings.bottomNavOrder != BottomNavContentTab.DEFAULT_ORDER ||
-            bottomNavVisibility != takagi.ru.monica.data.BottomNavVisibility()
-    }
-
-    LaunchedEffect(tabs) {
-        val passkeyHostedByAuthenticator =
-            selectedTabKey == BottomNavItem.Passkey.key &&
-                tabs.any { it == BottomNavItem.Authenticator }
-        if (!passkeyHostedByAuthenticator && tabs.none { it.key == selectedTabKey }) {
-            selectedTabKey = tabs.first().key
-        }
-    }
-    LaunchedEffect(initialTab, tabs, hasCustomBottomNavConfig, startupAutoTabApplied) {
-        if (
-            initialTab == 0 &&
-            !startupAutoTabApplied &&
-            hasCustomBottomNavConfig &&
-            tabs.isNotEmpty()
-        ) {
-            selectedTabKey = tabs.first().key
-            startupAutoTabApplied = true
-        }
-    }
-
-    val currentTab = if (
-        selectedTabKey == BottomNavItem.Passkey.key &&
-        tabs.any { it == BottomNavItem.Authenticator }
-    ) {
-        BottomNavItem.Passkey
-    } else {
-        tabs.firstOrNull { it.key == selectedTabKey } ?: tabs.first()
-    }
-    val selectedDockTab = if (currentTab == BottomNavItem.Passkey) {
-        BottomNavItem.Authenticator
-    } else {
-        currentTab
-    }
-
-    BackHandler(enabled = currentTab == BottomNavItem.Passkey) {
-        selectedTabKey = BottomNavItem.Authenticator.key
-    }
+    val navigation = rememberDockNavigation(appSettings, initialTab)
+    val currentTab = navigation.current
+    val shouldHideBottomNavigation = navigation.hidden
 
     LaunchedEffect(currentTab.key) {
         if (currentTab != BottomNavItem.CardWallet) {
@@ -1430,7 +1358,7 @@ fun SimpleMainScreen(
         val handlePasskeyOpen: (PasskeyEntry) -> Unit = { passkey ->
             recordOverviewOpen { passkey.vaultOverviewKey() }
             if (isCompactWidth) {
-                selectedTabKey = BottomNavItem.Passkey.key
+                navigation.select(BottomNavItem.Passkey)
             } else {
                 selectedPasskey = passkey
             }
@@ -2076,7 +2004,7 @@ fun SimpleMainScreen(
                         tonalElevation = 0.dp,
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
-                        tabs.forEach { item ->
+                        navigation.tabs.forEach { item ->
                             val label = stringResource(item.shortLabelRes())
                             NavigationBarItem(
                                 icon = {
@@ -2085,8 +2013,8 @@ fun SimpleMainScreen(
                                 label = {
                                     DockLabel(label)
                                 },
-                                selected = item.key == selectedDockTab.key,
-                                onClick = { selectedTabKey = item.key }
+                                selected = item == navigation.selected,
+                                onClick = { navigation.select(item) }
                             )
                         }
                     }
@@ -2122,11 +2050,11 @@ fun SimpleMainScreen(
                             ),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        tabs.forEach { item ->
+                        navigation.tabs.forEach { item ->
                             val label = stringResource(item.shortLabelRes())
                             NavigationRailItem(
-                                selected = item.key == selectedDockTab.key,
-                                onClick = { selectedTabKey = item.key },
+                                selected = item == navigation.selected,
+                                onClick = { navigation.select(item) },
                                 icon = { Icon(item.icon, contentDescription = label) },
                                 label = {
                                     Text(
@@ -2152,6 +2080,7 @@ fun SimpleMainScreen(
                     .windowInsetsPadding(if (useNavigationRail) WindowInsets.statusBars else WindowInsets(0, 0, 0, 0))
             ) {
             AuthenticatorPasskeyAnimatedContent(currentTab = currentTab) { displayedTab ->
+            CompositionLocalProvider(LocalDockSearch provides LocalDockSearch.current.takeIf { displayedTab == currentTab }) {
             when (displayedTab) {
                 BottomNavItem.VaultV2 -> {
                     RenderVaultV2Tab()
@@ -2369,9 +2298,10 @@ fun SimpleMainScreen(
                         onDeletePasskey = { passkey -> pendingPasskeyDelete = passkey },
                         showStandaloneSettingsEntry = shouldHideBottomNavigation,
                         onOpenStandaloneSettings = onNavigateToStandaloneSettings,
-                        onNavigateToAuthenticator = {
-                            selectedTabKey = BottomNavItem.Authenticator.key
-                        }
+                        onNavigateToAuthenticator = if (navigation.selected == BottomNavItem.Authenticator) {
+                            { navigation.select(BottomNavItem.Authenticator) }
+                        } else null,
+                        dockActions = { primary -> DockActionGroup(navigation.layout.slots(DockEntry.PASSKEY), navigation::openShortcut, primary) }
                     )
                 }
                 BottomNavItem.Send -> {
@@ -2417,6 +2347,7 @@ fun SimpleMainScreen(
                 }
                 BottomNavItem.Steam -> {
                     SteamScreen(
+                        dockActions = { primary -> DockActionGroup(navigation.layout.slots(DockEntry.STEAM), navigation::openShortcut, primary) },
                         showStandaloneSettingsEntry = shouldHideBottomNavigation,
                         onOpenStandaloneSettings = onNavigateToStandaloneSettings,
                         pendingSteamQrResult = pendingSteamQrResult,
@@ -2452,6 +2383,7 @@ fun SimpleMainScreen(
                         onClearAllData = onClearAllData
                     )
                 }
+            }
             }
             }
 
@@ -2626,9 +2558,8 @@ fun SimpleMainScreen(
         recentOpenedPasswords = recentOpenedPasswords,
         frequentOpenedPasswords = frequentOpenedPasswords,
         onOpenPasswordFromQuickAccess = handlePasswordDetailOpen,
-        onNavigateToPasskey = {
-            selectedTabKey = BottomNavItem.Passkey.key
-        },
+        shortcuts = navigation.shortcuts,
+        onNavigateToShortcut = navigation::openShortcut,
         cardWalletSubTab = cardWalletSubTab,
         onPasswordAddOpen = handlePasswordAddOpen,
         onTotpAddOpen = handleTotpAddOpen,
@@ -2722,8 +2653,10 @@ fun SimpleMainScreen(
         settingsLoaded = settingsLoaded,
         tabKey = currentTab.key,
     ) {
-        WalletStackOverlayHost {
-            RenderMainSurface()
+        DockSearchProvider(currentTab.key, DockEntry.SEARCH in navigation.shortcuts) {
+            WalletStackOverlayHost {
+                RenderMainSurface()
+            }
         }
     }
 

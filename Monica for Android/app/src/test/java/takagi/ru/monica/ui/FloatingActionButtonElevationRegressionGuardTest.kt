@@ -27,7 +27,7 @@ class FloatingActionButtonElevationRegressionGuardTest {
             "app/src/main/java/takagi/ru/monica/ui/MainScreenFab.kt"
         ).readText()
         val backToTopSection = source
-            .substringAfter("visible = shouldShowBackToTopFab")
+            .substringAfter("if (entry == DockEntry.TOP)")
             .substringBefore("MainScreenAddFab(")
 
         assertTrue(backToTopSection.contains("shadowElevation = 4.dp"))

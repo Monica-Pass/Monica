@@ -1088,7 +1088,7 @@ class SteamBoundaryGuardTest {
             .readSourceText()
         val quickSetupSource = projectFile("app/src/main/java/takagi/ru/monica/ui/screens/QuickSetupScreen.kt")
             .readSourceText()
-        val settingsSource = projectFile("app/src/main/java/takagi/ru/monica/ui/screens/SettingsScreen.kt")
+        val settingsSource = projectFile("app/src/main/java/takagi/ru/monica/ui/dockfab/DockActions.kt")
             .readSourceText()
         val iconSource = projectFile("app/src/main/java/takagi/ru/monica/ui/main/navigation/SteamDockIcon.kt")
             .readSourceText()
@@ -1097,7 +1097,7 @@ class SteamBoundaryGuardTest {
 
         assertTrue(bottomNavSource.contains("object Steam : BottomNavItem(BottomNavContentTab.STEAM, SteamDockIcon)"))
         assertTrue(quickSetupSource.contains("BottomNavContentTab.STEAM -> SteamDockIcon"))
-        assertTrue(settingsSource.contains("BottomNavContentTab.STEAM -> SteamDockIcon"))
+        assertTrue(settingsSource.contains("tab.toBottomNavItem().icon"))
         assertTrue(iconSource.contains("name = \"SteamDockIcon\""))
         assertTrue(iconSource.contains("quadTo(129f, 800f, 86.5f, 757f)"))
         assertFalse(bottomNavSource.contains("BottomNavContentTab.STEAM, Icons.Default.VerifiedUser"))

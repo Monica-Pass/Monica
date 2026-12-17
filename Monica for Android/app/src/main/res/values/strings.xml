@@ -529,12 +529,24 @@
     <string name="country_placeholder">United States</string>
     <string name="billing_address_saved">Billing address saved</string>
     <string name="notes_placeholder">Add notes...</string>
-    <string name="bottom_nav_settings">Bottom navigation</string>
+    <string name="dock_add">Add to Dock</string>
+    <string name="dock_unused">Unused</string>
+    <string name="dock_fab">Shortcuts</string>
+    <string name="dock_swap">Swap positions</string>
+    <string name="dock_left">Beside</string>
+    <string name="dock_above">Above</string>
+    <string name="dock_slot">Shortcut %1$d</string>
+    <string name="dock_choose">Choose shortcut</string>
+    <string name="dock_move">Move %1$s from %2$s?</string>
+    <string name="dock_pause">Its shortcuts will pause until it returns to the Dock.</string>
+    <string name="dock_reset_question">Reset layout?</string>
+    <string name="dock_title" translatable="false">Dock</string>
+    <string name="bottom_nav_settings">Dock &amp; FAB</string>
     <string name="bottom_nav_toggle_subtitle">Show or hide this tab in the bottom bar</string>
     <string name="bottom_nav_reorder_hint">Long press and drag to reorder tabs. Settings always stays at the end.</string>
     <string name="bottom_nav_move_up">Move tab up</string>
     <string name="bottom_nav_move_down">Move tab down</string>
-    <string name="bottom_nav_settings_entry_subtitle">Choose which tabs appear and reorder them</string>
+    <string name="bottom_nav_settings_entry_subtitle">Arrange pages and customize floating shortcuts</string>
     <string name="interface_scale_title">Interface scale</string>
     <string name="interface_scale_current">%1$d%% · %2$d DPI</string>
     <string name="interface_scale_description">Adjust Monica’s interface size without changing the system, keyboard, or autofill windows.</string>

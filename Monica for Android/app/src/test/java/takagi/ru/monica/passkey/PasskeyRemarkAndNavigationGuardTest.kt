@@ -73,7 +73,7 @@ class PasskeyRemarkAndNavigationGuardTest {
     }
 
     @Test
-    fun authenticatorAndPasskeyShareOneDockDestinationWithBidirectionalControls() {
+    fun passkeyShortcutReturnsToItsConfiguredDockPage() {
         val mainScreen = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/SimpleMainScreen.kt"
         ).readText().replace("\r\n", "\n")
@@ -83,22 +83,19 @@ class PasskeyRemarkAndNavigationGuardTest {
         val passkeyList = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/screens/PasskeyListScreen.kt"
         ).readText()
-        val settings = projectFile(
-            "app/src/main/java/takagi/ru/monica/ui/screens/SettingsScreen.kt"
+        val navigation = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/main/navigation/DockNavigation.kt"
         ).readText()
-
-        assertTrue(mainScreen.contains("if (tab == BottomNavContentTab.PASSKEY) BottomNavContentTab.AUTHENTICATOR else tab"))
-        assertTrue(mainScreen.contains("val selectedDockTab = if (currentTab == BottomNavItem.Passkey)"))
-        assertTrue(mainScreen.contains("BackHandler(enabled = currentTab == BottomNavItem.Passkey)"))
-        assertTrue(mainScreen.contains("onNavigateToPasskey = {\n            selectedTabKey = BottomNavItem.Passkey.key"))
-        assertTrue(fab.contains("val shouldShowPasskeyFab ="))
-        assertTrue(fab.contains("onClick = onNavigateToPasskey"))
+        assertTrue(navigation.contains("selectedPage?.let(dockLayout::owner)"))
+        assertTrue(navigation.contains("BackHandler(enabled = owner != null)"))
+        assertTrue(navigation.contains("selectedTabKey = selectedDockTab.key"))
+        assertTrue(mainScreen.contains("onNavigateToAuthenticator = if (navigation.selected == BottomNavItem.Authenticator)"))
+        assertTrue(fab.contains("onNavigateToShortcut(entry)"))
         assertTrue(passkeyList.contains("onNavigateToAuthenticator: (() -> Unit)? = null"))
         val authenticatorAction = passkeyList.substringAfter("onNavigateToAuthenticator?.let")
             .substringBefore("if (showStandaloneSettingsEntry)")
         assertTrue(authenticatorAction.contains("Icons.Default.Security"))
         assertTrue(authenticatorAction.contains("navigateToAuthenticator()"))
-        assertTrue(settings.contains("filterNot { it == BottomNavContentTab.PASSKEY }"))
     }
 
     @Test

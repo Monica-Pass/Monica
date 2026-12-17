@@ -54,13 +54,13 @@ class QuickSetupPresetTest {
         }
     }
 
-    @Test fun legacyPasskeyTabIsRepresentedByTheAuthenticatorAndEmptyDocksAreRejected() {
+    @Test fun passkeysCanStandAloneAndEmptyDocksAreRejected() {
         val settings = AppSettings(
             bottomNavOrder = listOf(BottomNavContentTab.PASSKEY, BottomNavContentTab.AUTHENTICATOR),
             bottomNavVisibility = BottomNavVisibility(passwords = false, authenticator = false,
                 cardWallet = false, notes = false, passkey = true),
         )
-        assertEquals(listOf(BottomNavContentTab.AUTHENTICATOR), settings.quickSetupVisibleTabs())
+        assertEquals(listOf(BottomNavContentTab.PASSKEY), settings.quickSetupVisibleTabs())
         assertThrows(IllegalArgumentException::class.java) { quickSetupNavigationVisibility(emptyList()) }
         val chosen = QuickSetupPreset.BITWARDEN_LIST.applyTo(AppSettings())
         assertFalse(QuickSetupPreset.BITWARDEN_LIST.matches(chosen.copy(bottomNavOrder = chosen.bottomNavOrder.reversed())))

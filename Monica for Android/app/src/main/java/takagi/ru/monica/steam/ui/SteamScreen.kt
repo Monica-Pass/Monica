@@ -321,7 +321,8 @@ fun SteamScreen(
     pendingSteamQrResult: String? = null,
     pendingSteamQrAccountId: Long? = null,
     onConsumePendingSteamQrResult: () -> Unit = {},
-    onScanSteamQrCode: ((Long?) -> Unit)? = null
+    onScanSteamQrCode: ((Long?) -> Unit)? = null,
+    dockActions: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val context = LocalContext.current
     val screenStrings = rememberScreenStrings()
@@ -1448,32 +1449,35 @@ fun SteamScreen(
             val scanQr = onScanSteamQrCode
             val detailQrAccount = detailAccount?.takeIf { it.canApproveLogins }
             val account = detailQrAccount ?: tokenQrAccount
-            AnimatedVisibility(
-                visible = scanQr != null && account != null,
-                enter = fadeIn(animationSpec = tween(160)) +
-                    scaleIn(initialScale = 0.9f, animationSpec = tween(180)),
-                exit = fadeOut(animationSpec = tween(120)) +
-                    scaleOut(targetScale = 0.9f, animationSpec = tween(140))
-            ) {
-                if (scanQr != null && account != null && account.hasRealSteamId) {
-                    FloatingActionButton(
-                        onClick = {
-                            val freshAccount = detailQrAccount
-                                ?: uiState.accounts.firstOrNull {
-                                    it.canApproveLogins && it.id == readLastSteamQrAccountId(context)
-                                }
-                                ?: account
-                            rememberLastSteamQrAccount(freshAccount.id)
-                            scanQr(freshAccount.id)
+            val scanAction: @Composable () -> Unit = {
+                AnimatedVisibility(
+                    visible = scanQr != null && account != null,
+                    enter = fadeIn(animationSpec = tween(160)) +
+                        scaleIn(initialScale = 0.9f, animationSpec = tween(180)),
+                    exit = fadeOut(animationSpec = tween(120)) +
+                        scaleOut(targetScale = 0.9f, animationSpec = tween(140))
+                ) {
+                    if (scanQr != null && account != null && account.hasRealSteamId) {
+                        FloatingActionButton(
+                            onClick = {
+                                val freshAccount = detailQrAccount
+                                    ?: uiState.accounts.firstOrNull {
+                                        it.canApproveLogins && it.id == readLastSteamQrAccountId(context)
+                                    }
+                                    ?: account
+                                rememberLastSteamQrAccount(freshAccount.id)
+                                scanQr(freshAccount.id)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCodeScanner,
+                                contentDescription = stringResource(R.string.scan_qr_code)
+                            )
                         }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.QrCodeScanner,
-                            contentDescription = stringResource(R.string.scan_qr_code)
-                        )
                     }
                 }
             }
+            if (detailAccount == null) dockActions(scanAction) else scanAction()
         }
     ) { contentPadding ->
         Box(modifier = Modifier.fillMaxSize()) {

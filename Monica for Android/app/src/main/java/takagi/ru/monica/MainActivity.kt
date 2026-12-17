@@ -1,5 +1,8 @@
 package takagi.ru.monica
 
+import takagi.ru.monica.data.dockLayout
+import takagi.ru.monica.data.DockEntry
+
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
@@ -1347,7 +1350,7 @@ fun MonicaContent(
         takagi.ru.monica.ui.screens.NearbyDeletionReviewHost()
         if (settingsLoaded && isAuthenticated && !shouldRequireAuthentication && !isOnAuthRoute) {
             takagi.ru.monica.bitwarden.ui.LoginRequestPrompt(autoOpen = currentRoute != "bitwarden/account/{vaultId}")
-            if (settings.bottomNavVisibility.steam) {
+            if (settings.bottomNavVisibility.steam || settings.dockLayout().owner(DockEntry.STEAM) != null) {
                 val mainEntry = remember(currentRoute, navController) {
                     runCatching { navController.getBackStackEntry(Screen.Main.routePattern) }.getOrNull()
                 }

@@ -69,10 +69,8 @@ import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import takagi.ru.monica.ui.components.MonicaExpandableContent
-import takagi.ru.monica.ui.components.BottomNavConfigRow
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
 import takagi.ru.monica.data.AppSettings
-import takagi.ru.monica.data.BottomNavContentTab
 import kotlin.math.roundToInt
 import takagi.ru.monica.data.InterfaceScale
 import takagi.ru.monica.data.Language
@@ -80,7 +78,6 @@ import takagi.ru.monica.ui.components.TrashSettingsSheet
 import takagi.ru.monica.data.ThemeMode
 import takagi.ru.monica.ui.components.UnifiedMoveAction
 import takagi.ru.monica.ui.common.pull.rememberPullToActionState
-import takagi.ru.monica.ui.main.navigation.SteamDockIcon
 import takagi.ru.monica.ui.password.PasswordBatchDeleteGlobalProgressState
 import takagi.ru.monica.ui.password.PasswordBatchDeleteProgressTracker
 import takagi.ru.monica.ui.password.PasswordBatchDeletePhase
@@ -94,8 +91,6 @@ import takagi.ru.monica.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import takagi.ru.monica.data.SecureItem
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 import takagi.ru.monica.ui.components.OutlinedTextField
 
 private class DeveloperSettingsVerificationRequest(val generation: Long)
@@ -1406,30 +1401,6 @@ fun CheckboxRow(
     }
 }
 
-private fun BottomNavContentTab.toIcon(): ImageVector = when (this) {
-    BottomNavContentTab.VAULT_V2 -> Icons.Default.Home
-    BottomNavContentTab.PASSWORDS -> Icons.Default.Lock
-    BottomNavContentTab.AUTHENTICATOR -> Icons.Default.Security
-    BottomNavContentTab.CARD_WALLET -> Icons.Default.Wallet
-    BottomNavContentTab.GENERATOR -> Icons.Default.AutoAwesome
-    BottomNavContentTab.NOTES -> Icons.Default.Note
-    BottomNavContentTab.PASSKEY -> Icons.Default.Key
-    BottomNavContentTab.SEND -> Icons.AutoMirrored.Default.Send
-    BottomNavContentTab.STEAM -> SteamDockIcon
-}
-
-private fun BottomNavContentTab.toLabelRes(): Int = when (this) {
-    BottomNavContentTab.VAULT_V2 -> R.string.nav_v2_vault
-    BottomNavContentTab.PASSWORDS -> R.string.nav_passwords
-    BottomNavContentTab.AUTHENTICATOR -> R.string.nav_authenticator
-    BottomNavContentTab.CARD_WALLET -> R.string.nav_card_wallet
-    BottomNavContentTab.GENERATOR -> R.string.nav_generator
-    BottomNavContentTab.NOTES -> R.string.nav_notes
-    BottomNavContentTab.PASSKEY -> R.string.nav_passkey
-    BottomNavContentTab.SEND -> R.string.nav_v2_send
-    BottomNavContentTab.STEAM -> R.string.nav_steam
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppearanceSelectionSheet(
@@ -1678,129 +1649,6 @@ private fun getProgressBarStyleDisplayName(style: takagi.ru.monica.data.Progress
     return when (style) {
         takagi.ru.monica.data.ProgressBarStyle.LINEAR -> context.getString(R.string.progress_bar_style_linear)
         takagi.ru.monica.data.ProgressBarStyle.WAVE -> context.getString(R.string.progress_bar_style_wave)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
-@Composable
-fun BottomNavSettingsScreen(
-    viewModel: SettingsViewModel,
-    onNavigateBack: () -> Unit
-) {
-    val settings by viewModel.settings.collectAsState()
-    val bottomNavVisibility = settings.bottomNavVisibility
-    val listState = rememberLazyListState()
-    var localBottomNavOrder by remember(settings.bottomNavOrder) {
-        mutableStateOf(settings.bottomNavOrder.filterNot { it == BottomNavContentTab.PASSKEY })
-    }
-    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-        localBottomNavOrder = localBottomNavOrder.toMutableList().apply {
-            add(to.index, removeAt(from.index))
-        }
-        viewModel.updateBottomNavOrder(localBottomNavOrder)
-    }
-
-    // 准备共享元素 Modifier
-    val sharedTransitionScope = takagi.ru.monica.ui.LocalSharedTransitionScope.current
-    val animatedVisibilityScope = takagi.ru.monica.ui.LocalAnimatedVisibilityScope.current
-    
-    var sharedModifier: Modifier = Modifier
-    if (false && sharedTransitionScope != null && animatedVisibilityScope != null) {
-        with(sharedTransitionScope!!) {
-            sharedModifier = Modifier.sharedBounds(
-                sharedContentState = rememberSharedContentState(key = "bottom_nav_settings_card"),
-                animatedVisibilityScope = animatedVisibilityScope!!,
-                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds
-            )
-        }
-    }
-
-    Scaffold(
-        modifier = sharedModifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(text = stringResource(R.string.bottom_nav_settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
-                        )
-                    }
-                }
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            Text(
-                text = stringResource(R.string.bottom_nav_reorder_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-            )
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                userScrollEnabled = !reorderableState.isAnyItemDragging,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(
-                    items = localBottomNavOrder,
-                    key = { it.name }
-                ) { tab ->
-                    ReorderableItem(
-                        reorderableState,
-                        key = tab.name,
-                        enabled = true
-                    ) { isDragging ->
-                        val elevation by androidx.compose.animation.core.animateDpAsState(
-                            if (isDragging) 8.dp else 0.dp,
-                            label = "bottom_nav_drag_elevation"
-                        )
-                        val isVisible = if (tab == BottomNavContentTab.AUTHENTICATOR) {
-                            bottomNavVisibility.authenticator || bottomNavVisibility.passkey
-                        } else {
-                            bottomNavVisibility.isVisible(tab)
-                        }
-                        val switchEnabled = !isVisible || bottomNavVisibility.visibleCount() > 1
-                        BottomNavConfigRow(
-                            icon = tab.toIcon(),
-                            setting = bottomNavSetting(tab),
-                            subtitle = stringResource(R.string.bottom_nav_toggle_subtitle),
-                            checked = isVisible,
-                            switchEnabled = switchEnabled,
-                            onCheckedChange = { checked ->
-                                viewModel.updateBottomNavVisibility(tab, checked)
-                            },
-                            dragHandleModifier = Modifier.longPressDraggableHandle(),
-                            modifier = Modifier.shadow(elevation)
-                        )
-                    }
-                }
-
-                item(key = "bottom_nav_auto_hide_single_tab") {
-                    BottomNavConfigRow(
-                        icon = Icons.Default.VisibilityOff,
-                        setting = Setting.BOTTOM_NAV_AUTO_HIDE_SINGLE_TAB_TITLE,
-                        subtitle = Setting.BOTTOM_NAV_AUTO_HIDE_SINGLE_TAB_TITLE.summary(),
-                        checked = settings.autoHideBottomNavWhenSingleTab,
-                        switchEnabled = true,
-                        onCheckedChange = viewModel::updateAutoHideBottomNavWhenSingleTab,
-                        showDragHandle = false,
-                    )
-                }
-            }
-        }
     }
 }
 
