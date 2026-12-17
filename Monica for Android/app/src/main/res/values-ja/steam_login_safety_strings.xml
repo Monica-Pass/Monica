@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">外部アプリでのログインのリスク</string>
+    <string name="steam_online_risk_body">Monica はサードパーティ製アプリです。ログインすると Steam のセキュリティ警告や一時的なアカウント制限が発生する場合があります。自分で開始したリクエストのみ承認してください。コードだけが必要な場合はログインせず、既存のキーを端末にインポートできます。</string>
+    <string name="steam_guard_consent_title">Steam ガードを設定しますか？</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\n認証器を追加するか、既存の認証器を Monica に移行します。移行後は元の認証器のコードが無効になり、Steam がトレードやマーケットの利用を一時的に制限する場合があります。</string>
+    <string name="steam_guard_consent_action">追加または移行</string>
+    <string name="steam_online_generate_qr">QR コードを生成</string>
+</resources>

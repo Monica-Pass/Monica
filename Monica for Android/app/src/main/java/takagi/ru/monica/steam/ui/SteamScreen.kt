@@ -124,6 +124,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.DisposableEffect
+import takagi.ru.monica.steam.service.SteamLoginImportService
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -273,13 +275,6 @@ private enum class SteamSection(
     )
 }
 
-private enum class SteamAddAccountMethod {
-    MAFILE,
-    KEY_ONLY,
-    LOGIN,
-    QR_LOGIN
-}
-
 private data class ConfirmationActionRequest(
     val confirmations: List<SteamConfirmation>,
     val accept: Boolean
@@ -381,9 +376,9 @@ fun SteamScreen(
     }
 
     var addAccountMethod by remember { mutableStateOf<SteamAddAccountMethod?>(null) }
-    var steamIdCompletionAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var steamIdCompletionAccountId by remember { mutableStateOf<Long?>(null) }
     val steamIdCompletionAccount = uiState.accounts.firstOrNull { it.id == steamIdCompletionAccountId }
-    var steamAccountRebindAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var steamAccountRebindAccountId by remember { mutableStateOf<Long?>(null) }
     val steamAccountRebindAccount = uiState.accounts.firstOrNull { it.id == steamAccountRebindAccountId }
     var selectedTokenAccountIds by rememberSaveable { mutableStateOf<List<Long>>(emptyList()) }
     var lastSteamQrAccountId by remember { mutableStateOf(readLastSteamQrAccountId(context)) }
@@ -726,29 +721,46 @@ fun SteamScreen(
     }
 
     if (showAddAccountDialog) {
-        SteamAddMethodDialog(
-            onDismissRequest = { showAddAccountDialog = false },
-            onSelectMaFile = {
+        SteamAddAccountDialog(
+            onChoose = { method ->
                 showAddAccountDialog = false
-                addAccountMethod = SteamAddAccountMethod.MAFILE
+                addAccountMethod = method
             },
-            onSelectKeyOnly = {
-                showAddAccountDialog = false
-                addAccountMethod = SteamAddAccountMethod.KEY_ONLY
-            },
-            onSelectLogin = {
-                showAddAccountDialog = false
-                addAccountMethod = SteamAddAccountMethod.LOGIN
-            },
-            onSelectQrLogin = {
-                showAddAccountDialog = false
-                addAccountMethod = SteamAddAccountMethod.QR_LOGIN
-                viewModel.beginSteamQrLogin()
-            }
+            onDismiss = { showAddAccountDialog = false }
         )
     }
 
-    when (addAccountMethod) {
+    fun dismissLogin() {
+        viewModel.cancelSteamLoginChallenge()
+        steamIdCompletionAccountId = null
+        steamAccountRebindAccountId = null
+        addAccountMethod = null
+    }
+    val useLocalToken = {
+        dismissLogin()
+        addAccountMethod = SteamAddAccountMethod.KEY_ONLY
+    }
+    val online = addAccountMethod == SteamAddAccountMethod.LOGIN || addAccountMethod == SteamAddAccountMethod.QR_LOGIN ||
+        steamIdCompletionAccount != null || steamAccountRebindAccount != null
+    if (online) {
+        DisposableEffect(viewModel) {
+            onDispose { viewModel.cancelSteamLoginChallenge() }
+        }
+        LaunchedEffect(viewModel) {
+            SessionManager.isUnlocked.collect { if (!it) dismissLogin() }
+        }
+    }
+    val consent = uiState.pendingLoginChallenge?.takeIf {
+        it.confirmationType == SteamLoginImportService.AUTHENTICATOR_CONSENT
+    }
+    if (online && consent != null) {
+        SteamAuthenticatorConsentDialog(
+            steamId = consent.steamId,
+            busy = uiState.loginBusy,
+            onConfirm = { viewModel.confirmSteamAuthenticatorImport(consent.pendingSessionId) },
+            onDismiss = ::dismissLogin
+        )
+    } else when (addAccountMethod) {
         SteamAddAccountMethod.MAFILE -> {
             if (uiState.pendingMaFileSteamIdRequest == null) {
                 SteamMaFileImportDialog(
@@ -766,6 +778,8 @@ fun SteamScreen(
         )
         SteamAddAccountMethod.LOGIN -> SteamLoginImportDialog(
             pendingChallenge = uiState.pendingLoginChallenge,
+            onLocal = useLocalToken,
+            busy = uiState.loginBusy,
             availableCodeAccounts = uiState.accounts,
             onDismissRequest = {
                 viewModel.cancelSteamLoginChallenge()
@@ -777,13 +791,14 @@ fun SteamScreen(
         SteamAddAccountMethod.QR_LOGIN -> SteamQrLoginImportDialog(
             pendingQrChallenge = uiState.pendingQrLoginChallenge,
             pendingChallenge = uiState.pendingLoginChallenge,
+            onLocal = useLocalToken,
+            busy = uiState.loginBusy,
             availableCodeAccounts = uiState.accounts,
-            loading = uiState.loading,
             onDismissRequest = {
                 viewModel.cancelSteamLoginChallenge()
                 addAccountMethod = null
             },
-            onRestart = viewModel::beginSteamQrLogin,
+            onRestart = { viewModel.beginSteamQrLogin() },
             onSubmitLoginCode = viewModel::submitSteamLoginCode
         )
         null -> Unit
@@ -792,6 +807,8 @@ fun SteamScreen(
     steamIdCompletionAccount?.let { account ->
         SteamLoginImportDialog(
             pendingChallenge = uiState.pendingLoginChallenge,
+            onLocal = useLocalToken,
+            busy = uiState.loginBusy,
             availableCodeAccounts = uiState.accounts,
             onDismissRequest = {
                 viewModel.cancelSteamLoginChallenge()
@@ -810,6 +827,8 @@ fun SteamScreen(
     steamAccountRebindAccount?.let { account ->
         SteamLoginImportDialog(
             pendingChallenge = uiState.pendingLoginChallenge,
+            onLocal = useLocalToken,
+            busy = uiState.loginBusy,
             availableCodeAccounts = uiState.accounts,
             onDismissRequest = {
                 viewModel.cancelSteamLoginChallenge()
@@ -4355,62 +4374,7 @@ private fun SteamEmptyAccountContent(
 }
 
 @Composable
-private fun SteamAddMethodDialog(
-    onDismissRequest: () -> Unit,
-    onSelectMaFile: () -> Unit,
-    onSelectKeyOnly: () -> Unit,
-    onSelectLogin: () -> Unit,
-    onSelectQrLogin: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(R.string.steam_add_account_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onSelectMaFile,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.UploadFile, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.steam_add_method_mafile))
-                }
-                OutlinedButton(
-                    onClick = onSelectKeyOnly,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Key, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.steam_add_method_key_only))
-                }
-                OutlinedButton(
-                    onClick = onSelectLogin,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Login, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.steam_add_method_login))
-                }
-                OutlinedButton(
-                    onClick = onSelectQrLogin,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.steam_add_method_qr_login))
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
-}
-
-@Composable
-private fun SteamKeyOnlyImportDialog(
+internal fun SteamKeyOnlyImportDialog(
     onDismissRequest: () -> Unit,
     onImport: (String, String, String) -> Unit
 ) {
@@ -4476,7 +4440,7 @@ private fun SteamKeyOnlyImportDialog(
 }
 
 @Composable
-private fun SteamMaFileImportDialog(
+internal fun SteamMaFileImportDialog(
     onDismissRequest: () -> Unit,
     onImportMaFile: (Uri, Uri?, String, String, String) -> Unit,
 ) {
@@ -4683,11 +4647,12 @@ private fun steamConfirmationUnavailableText(account: SteamAccount?): String {
 }
 
 @Composable
-private fun SteamQrLoginImportDialog(
+internal fun SteamQrLoginImportDialog(
     pendingQrChallenge: SteamQrLoginChallengeUi?,
     pendingChallenge: SteamLoginChallengeUi?,
+    busy: Boolean,
+    onLocal: () -> Unit,
     availableCodeAccounts: List<SteamAccount>,
-    loading: Boolean,
     onDismissRequest: () -> Unit,
     onRestart: () -> Unit,
     onSubmitLoginCode: (String) -> Unit
@@ -4718,14 +4683,9 @@ private fun SteamQrLoginImportDialog(
     AlertDialog(
         onDismissRequest = onDismissRequest,
         title = {
-            Text(
-                stringResource(
-                    if (waitingForCode) {
-                        R.string.steam_verification_required
-                    } else {
-                        R.string.steam_qr_login_import_title
-                    }
-                )
+            SteamLoginHeading(
+                title = stringResource(if (waitingForCode) R.string.steam_verification_required else R.string.steam_qr_login_import_title),
+                onLocal = onLocal
             )
         },
         text = {
@@ -4792,7 +4752,7 @@ private fun SteamQrLoginImportDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    } else {
+                    } else if (busy) {
                         CircularProgressIndicator(modifier = Modifier.size(32.dp))
                         Text(
                             text = stringResource(R.string.steam_qr_login_import_starting),
@@ -4807,16 +4767,19 @@ private fun SteamQrLoginImportDialog(
             if (waitingForCode && requiresCode) {
                 TextButton(
                     onClick = { onSubmitLoginCode(challengeCode) },
-                    enabled = challengeCode.isNotBlank()
+                    enabled = !busy && challengeCode.isNotBlank()
                 ) {
                     Text(stringResource(R.string.steam_submit_code_button))
                 }
             } else {
                 TextButton(
                     onClick = onRestart,
-                    enabled = !loading
+                    enabled = !busy
                 ) {
-                    Text(stringResource(R.string.steam_qr_login_import_refresh))
+                    Text(stringResource(
+                        if (pendingQrChallenge == null) R.string.steam_online_generate_qr
+                        else R.string.steam_qr_login_import_refresh
+                    ))
                 }
             }
         },
@@ -5242,8 +5205,10 @@ private fun createSteamQrLoginBitmap(content: String, size: Int = 768): ImageBit
 }
 
 @Composable
-private fun SteamLoginImportDialog(
+internal fun SteamLoginImportDialog(
     pendingChallenge: SteamLoginChallengeUi?,
+    busy: Boolean,
+    onLocal: () -> Unit,
     availableCodeAccounts: List<SteamAccount>,
     onDismissRequest: () -> Unit,
     onBeginLogin: (String, String, String, Long?) -> Unit,
@@ -5287,14 +5252,9 @@ private fun SteamLoginImportDialog(
     AlertDialog(
         onDismissRequest = onDismissRequest,
         title = {
-            Text(
-                stringResource(
-                    if (waitingForCode) {
-                        R.string.steam_verification_required
-                    } else {
-                        titleRes
-                    }
-                )
+            SteamLoginHeading(
+                title = stringResource(if (waitingForCode) R.string.steam_verification_required else titleRes),
+                onLocal = onLocal
             )
         },
         text = {
@@ -5398,7 +5358,7 @@ private fun SteamLoginImportDialog(
                             onBeginLogin(loginName, loginPassword, loginDisplayName, selectedPasswordEntryId)
                         }
                     },
-                    enabled = if (waitingForCode) {
+                    enabled = !busy && if (waitingForCode) {
                         challengeCode.isNotBlank()
                     } else {
                         loginName.isNotBlank() && loginPassword.isNotBlank()

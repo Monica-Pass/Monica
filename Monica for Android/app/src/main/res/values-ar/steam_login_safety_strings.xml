@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">مخاطر تسجيل الدخول عبر طرف ثالث</string>
+    <string name="steam_online_risk_body">Monica تطبيق تابع لطرف ثالث. قد يؤدي تسجيل الدخول إلى تنبيه أمني من Steam أو تقييد مؤقت للحساب. وافق فقط على طلباتك. إذا كنت تحتاج إلى الرموز فقط، فاستورد مفتاحك الحالي محليًا دون تسجيل الدخول.</string>
+    <string name="steam_guard_consent_title">إعداد Steam Guard؟</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\nستتم إضافة أداة مصادقة أو نقل الأداة الحالية إلى Monica. بعد النقل، لن تعمل رموز الأداة القديمة، وقد يقيّد Steam التداول والسوق مؤقتًا.</string>
+    <string name="steam_guard_consent_action">إضافة أو نقل</string>
+    <string name="steam_online_generate_qr">إنشاء رمز QR</string>
+</resources>

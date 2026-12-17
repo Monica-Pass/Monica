@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">Risiken der Drittanbieter-Anmeldung</string>
+    <string name="steam_online_risk_body">Monica ist eine Drittanbieter-App. Die Anmeldung kann eine Steam-Sicherheitswarnung oder vorübergehende Kontoeinschränkungen auslösen. Bestätige nur eigene Anfragen. Für Codes allein kannst du deinen Schlüssel lokal ohne Anmeldung importieren.</string>
+    <string name="steam_guard_consent_title">Steam Guard einrichten?</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\nEin Authentifikator wird hinzugefügt oder der bestehende zu Monica übertragen. Danach funktionieren die alten Codes nicht mehr. Steam kann Handel und Markt vorübergehend einschränken.</string>
+    <string name="steam_guard_consent_action">Hinzufügen oder übertragen</string>
+    <string name="steam_online_generate_qr">QR-Code erstellen</string>
+</resources>

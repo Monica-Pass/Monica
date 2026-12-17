@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">Riscos de iniciar sessão através de terceiros</string>
+    <string name="steam_online_risk_body">A Monica é uma aplicação de terceiros. Iniciar sessão pode gerar um alerta de segurança do Steam ou restrições temporárias à conta. Aprove apenas os seus pedidos. Se só precisa de códigos, importe a chave localmente sem iniciar sessão.</string>
+    <string name="steam_guard_consent_title">Configurar o Steam Guard?</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\nSerá adicionado um autenticador ou transferido o atual para a Monica. Após a transferência, os códigos antigos deixam de funcionar. O Steam pode limitar temporariamente as trocas e o mercado.</string>
+    <string name="steam_guard_consent_action">Adicionar ou transferir</string>
+    <string name="steam_online_generate_qr">Gerar código QR</string>
+</resources>

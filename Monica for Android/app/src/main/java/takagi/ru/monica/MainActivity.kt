@@ -3061,6 +3061,7 @@ fun MonicaContent(
                         customName = customName
                     )
                 },
+                onConfirmSteamLoginImport = dataExportImportViewModel::confirmSteamLoginImport,
                 onClearSteamLoginImportSession = { sessionId ->
                     dataExportImportViewModel.clearSteamLoginImportSession(sessionId)
                 },

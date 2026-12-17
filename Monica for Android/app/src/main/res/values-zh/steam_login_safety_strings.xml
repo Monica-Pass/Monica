@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">第三方登录风险</string>
+    <string name="steam_online_risk_body">Monica 是第三方应用。在线登录可能触发 Steam 安全提醒或临时限制账号。请只批准本人发起的请求。只需要动态验证码时，可直接导入已有密钥，在本地生成验证码，无需登录。</string>
+    <string name="steam_guard_consent_title">添加或迁移 Steam 令牌？</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\n继续将为此账号添加验证器。如果已有验证器，将发起迁移到 Monica 的流程。迁移完成后，旧验证器的动态码会失效，Steam 可能暂时限制交易和市场操作。</string>
+    <string name="steam_guard_consent_action">添加或迁移</string>
+    <string name="steam_online_generate_qr">生成二维码</string>
+</resources>

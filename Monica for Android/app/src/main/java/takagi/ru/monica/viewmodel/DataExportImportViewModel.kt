@@ -193,6 +193,9 @@ class DataExportImportViewModel(
 
     init {
         SteamDiagLogger.initialize(context.applicationContext)
+        viewModelScope.launch {
+            SessionManager.lockGeneration.collect { steamLoginImportService.clearPendingSessions() }
+        }
     }
 
     private fun parseStoredTotpData(itemData: String, fallbackIssuer: String = ""): TotpData? {
@@ -363,7 +366,8 @@ class DataExportImportViewModel(
         ) : SteamLoginImportState()
 
         data class Failure(
-            val message: String
+            val message: String,
+            val retryable: Boolean = false
         ) : SteamLoginImportState()
     }
 
@@ -1093,18 +1097,21 @@ class DataExportImportViewModel(
     suspend fun importSteamAppCoexist(
         deviceIdInput: String,
         steamGuardJson: String,
-        customName: String?
+        customName: String?,
+        loginGeneration: Long? = null
     ): Result<Int> {
         return try {
             exportManager.importSteamAppCoexist(deviceIdInput, steamGuardJson, customName).fold(
                 onSuccess = { steamEntry ->
-                    insertSteamGuardEntry(steamEntry)
+                    insertSteamGuardEntry(steamEntry, loginGeneration)
                 },
                 onFailure = { error ->
                     android.util.Log.e("SteamImport", "共存导入失败: ${error.message}", error)
                     Result.failure(error)
                 }
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.e("SteamImport", "共存导入异常: ${e.message}", e)
             Result.failure(e)
@@ -1119,8 +1126,7 @@ class DataExportImportViewModel(
         password: String,
         customName: String? = null
     ): SteamLoginImportState {
-        val result = steamLoginImportService.beginLogin(userName, password)
-        return consumeSteamLoginResult(result, customName)
+        return runSteamLoginStep(customName) { steamLoginImportService.beginLogin(userName, password) }
     }
 
     /**
@@ -1132,22 +1138,34 @@ class DataExportImportViewModel(
         confirmationType: Int,
         customName: String? = null
     ): SteamLoginImportState {
-        val result = steamLoginImportService.submitSteamGuardCode(
-            pendingSessionId = pendingSessionId,
-            code = code,
-            confirmationType = confirmationType
-        )
-        return consumeSteamLoginResult(result, customName)
+        return runSteamLoginStep(customName) {
+            steamLoginImportService.submitSteamGuardCode(pendingSessionId, code, confirmationType)
+        }
+    }
+
+    suspend fun confirmSteamLoginImport(sessionId: String, customName: String?): SteamLoginImportState {
+        return runSteamLoginStep(customName) { steamLoginImportService.confirmAuthenticatorImport(sessionId) }
     }
 
     fun clearSteamLoginImportSession(sessionId: String) {
         steamLoginImportService.clearPendingSession(sessionId)
     }
 
-    private suspend fun consumeSteamLoginResult(
-        result: SteamLoginImportService.LoginResult,
-        customName: String?
+    private suspend fun runSteamLoginStep(
+        customName: String?,
+        request: suspend () -> SteamLoginImportService.LoginResult
     ): SteamLoginImportState {
+        val generation = SessionManager.lockGeneration.value
+        if (!SessionManager.isUnlocked.value) {
+            return SteamLoginImportState.Failure(strings.get(R.string.steam_message_session_expired))
+        }
+        val result = request()
+        if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation) {
+            if (result is SteamLoginImportService.LoginResult.ChallengeRequired) {
+                steamLoginImportService.clearPendingSession(result.pendingSessionId)
+            }
+            return SteamLoginImportState.Failure(strings.get(R.string.steam_message_session_expired))
+        }
         return when (result) {
             is SteamLoginImportService.LoginResult.ChallengeRequired -> {
                 SteamLoginImportState.ChallengeRequired(
@@ -1162,7 +1180,8 @@ class DataExportImportViewModel(
                 val importResult = importSteamAppCoexist(
                     deviceIdInput = result.payload.deviceId,
                     steamGuardJson = result.payload.steamGuardJson,
-                    customName = customName
+                    customName = customName,
+                    loginGeneration = generation
                 )
                 importResult.fold(
                     onSuccess = { count ->
@@ -1175,13 +1194,14 @@ class DataExportImportViewModel(
             }
 
             is SteamLoginImportService.LoginResult.Failure -> {
-                SteamLoginImportState.Failure(result.message)
+                SteamLoginImportState.Failure(result.message, result.retryable)
             }
         }
     }
 
     private suspend fun insertSteamGuardEntry(
-        steamEntry: DataExportImportManager.SteamGuardImportEntry
+        steamEntry: DataExportImportManager.SteamGuardImportEntry,
+        loginGeneration: Long? = null
     ): Result<Int> {
         val existingItems = secureItemRepository.getItemsByType(ItemType.TOTP).first()
         val normalizedName = steamEntry.name.trim()
@@ -1248,6 +1268,12 @@ class DataExportImportViewModel(
             updatedAt = Date()
         )
 
+        currentCoroutineContext().ensureActive()
+        if (loginGeneration != null &&
+            (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != loginGeneration)
+        ) {
+            return Result.failure(IllegalStateException(strings.get(R.string.steam_message_session_expired)))
+        }
         secureItemRepository.insertItem(secureItem)
         android.util.Log.d("SteamImport", "成功插入Steam Guard")
 

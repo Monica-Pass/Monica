@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">Ryzyko logowania przez inną aplikację</string>
+    <string name="steam_online_risk_body">Monica to aplikacja zewnętrzna. Logowanie może wywołać alert bezpieczeństwa Steam lub tymczasowe ograniczenia konta. Zatwierdzaj tylko własne prośby. Jeśli potrzebujesz tylko kodów, zaimportuj swój klucz lokalnie bez logowania.</string>
+    <string name="steam_guard_consent_title">Skonfigurować Steam Guard?</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\nUwierzytelniacz zostanie dodany lub przeniesiony do aplikacji Monica. Po przeniesieniu stare kody przestaną działać. Steam może czasowo ograniczyć wymianę i korzystanie z rynku.</string>
+    <string name="steam_guard_consent_action">Dodaj lub przenieś</string>
+    <string name="steam_online_generate_qr">Wygeneruj kod QR</string>
+</resources>

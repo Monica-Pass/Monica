@@ -228,7 +228,7 @@ class SteamBoundaryGuardTest {
             .readSourceText()
 
         val importDialogBlock = screenSource
-            .substringAfter("private fun SteamMaFileImportDialog(")
+            .substringAfter("internal fun SteamMaFileImportDialog(")
             .substringBefore("private fun SteamMaFileSteamIdCompletionDialog(")
         val completionDialogBlock = screenSource
             .substringAfter("private fun SteamMaFileSteamIdCompletionDialog(")
@@ -284,7 +284,7 @@ class SteamBoundaryGuardTest {
         assertTrue(loginServiceSource.contains("writeFixed64(3, tokenToRevoke)"))
         assertTrue(loginServiceSource.contains("method = \"PollAuthSessionStatus\""))
         assertTrue(loginServiceSource.contains("method = \"RevokeToken\""))
-        assertTrue(loginServiceSource.contains("throwApiErrors = true"))
+        assertTrue(loginServiceSource.contains("mapEresultToMessage((error as? SteamApiException)?.eResult)"))
         assertFalse(loginServiceSource.contains("method = \"RevokeRefreshToken\""))
 
         val revokeBlock = viewModelSource
@@ -422,7 +422,7 @@ class SteamBoundaryGuardTest {
         assertTrue(source.contains("supportsRefresh = true"))
         assertTrue(source.contains("SteamSection.entries.forEach"))
         assertTrue(source.contains("section == SteamSection.CONFIRMATIONS && pendingConfirmationCount > 0"))
-        assertTrue(source.contains("SteamAddMethodDialog"))
+        assertTrue(source.contains("SteamAddAccountDialog"))
         assertTrue(source.contains("SteamEmptyAccountContent"))
         assertTrue(source.contains("private fun SteamCodeContent(\n    accounts: List<SteamAccount>,"))
         assertTrue(source.contains("selectedTokenAccountIds"))
@@ -886,7 +886,7 @@ class SteamBoundaryGuardTest {
             .substringAfter("fun isSteamGuardCodeChallengeType(confirmationType: Int): Boolean")
             .substringBefore("fun isPollingChallengeType")
         assertTrue(steamGuardTypeBlock.contains("AUTH_CODE_TYPE_DEVICE"))
-        assertTrue(steamGuardTypeBlock.contains("LEGACY_CODE_TYPE_TWO_FACTOR"))
+        assertFalse(steamGuardTypeBlock.contains("REPLACE_CODE_TYPE_GENERIC"))
         assertFalse(steamGuardTypeBlock.contains("AUTH_CODE_TYPE_EMAIL"))
         assertFalse(steamGuardTypeBlock.contains("ADD_AUTHENTICATOR_SMS_ACTIVATION_CODE"))
         assertFalse(steamGuardTypeBlock.contains("ADD_AUTHENTICATOR_EMAIL_ACTIVATION_CODE"))
@@ -906,7 +906,7 @@ class SteamBoundaryGuardTest {
         assertTrue(qrLoginDialog.contains("challengeCode = code"))
 
         val loginDialog = screenSource
-            .substringAfter("private fun SteamLoginImportDialog(")
+            .substringAfter("internal fun SteamLoginImportDialog(")
             .substringBefore("if (showSteamPasswordPicker && pendingChallenge == null)")
         assertTrue(loginDialog.contains("availableCodeAccounts: List<SteamAccount>"))
         assertTrue(loginDialog.contains("legacyTotpItems by passwordDatabase.secureItemDao()"))
@@ -981,7 +981,9 @@ class SteamBoundaryGuardTest {
         assertTrue(viewModelSource.contains("fun beginSteamAccountRebindLogin("))
         assertTrue(viewModelSource.contains("pendingLoginCredentialEntryId = credentialEntryId"))
         assertTrue(viewModelSource.contains("putLong(\"steam_${'$'}{result.steamId}_password_entry_id\", entryId)"))
-        assertTrue(viewModelSource.contains("pendingLoginRebindAccount = true"))
+        assertTrue(viewModelSource.contains("beginAccountLogin(accountId, userName, password, credentialEntryId, rebind = true)"))
+        assertTrue(viewModelSource.contains("beginAccountLogin(accountId, userName, password, credentialEntryId, rebind = false)"))
+        assertTrue(viewModelSource.contains("pendingLoginRebindAccount = rebind"))
         assertTrue(viewModelSource.contains("loginImportService.beginSessionLogin(userName, password)"))
         assertTrue(viewModelSource.contains("val isRebind = pendingLoginRebindAccount"))
         assertTrue(viewModelSource.contains("if (account.hasRealSteamId && !isRebind)"))
@@ -1050,11 +1052,13 @@ class SteamBoundaryGuardTest {
         val zhStrings = projectFile("app/src/main/res/values-zh/strings.xml").readSourceText()
 
         assertTrue(screenSource.contains("KEY_ONLY"))
-        assertTrue(screenSource.contains("onSelectKeyOnly = {"))
+        assertTrue(screenSource.contains("addAccountMethod = method"))
         assertTrue(screenSource.contains("addAccountMethod = SteamAddAccountMethod.KEY_ONLY"))
         assertTrue(screenSource.contains("SteamKeyOnlyImportDialog("))
         assertTrue(screenSource.contains("viewModel.importCodeOnlyKey(displayName, accountName, sharedSecret)"))
-        assertTrue(screenSource.contains("R.string.steam_add_method_key_only"))
+        val pickerSource = projectFile("app/src/main/java/takagi/ru/monica/steam/ui/SteamAddAccountDialog.kt").readText()
+        assertTrue(pickerSource.contains("SteamAddAccountMethod.KEY_ONLY"))
+        assertTrue(pickerSource.contains("R.string.steam_add_method_key_only"))
         assertTrue(screenSource.contains("R.string.steam_key_only_title"))
         assertTrue(screenSource.contains("R.string.steam_key_only_desc"))
         assertTrue(screenSource.contains("R.string.steam_key_only_secret_label"))

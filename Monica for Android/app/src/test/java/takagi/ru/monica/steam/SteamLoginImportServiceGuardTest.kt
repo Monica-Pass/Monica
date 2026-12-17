@@ -38,10 +38,10 @@ class SteamLoginImportServiceGuardTest {
             "app/src/main/java/takagi/ru/monica/steam/ui/SteamViewModel.kt"
         ).readText()
 
-        assertTrue(source.contains("\"platform_type\" to \"3\""))
+        assertTrue(source.contains("writeVarint(6, 3L)"))
         assertTrue(source.contains("STEAM_WEBSITE_ID = \"Mobile\""))
         assertTrue(source.contains("pollPendingSession"))
-        assertTrue(source.contains("codeAlreadyAccepted = updateEResult == 29"))
+        assertTrue(source.contains("submit guard protobuf duplicate accepted"))
         assertTrue(source.contains("method = \"AddAuthenticator\""))
         assertTrue(source.contains("method = \"FinalizeAddAuthenticator\""))
         assertTrue(source.contains("writeFixed64(1, steamIdLong)"))
@@ -59,7 +59,7 @@ class SteamLoginImportServiceGuardTest {
         val screenSource = projectFile(
             "app/src/main/java/takagi/ru/monica/steam/ui/SteamScreen.kt"
         ).readText()
-        val loginDialogSource = screenSource.substringAfter("private fun SteamLoginImportDialog")
+        val loginDialogSource = screenSource.substringAfter("internal fun SteamLoginImportDialog")
             .substringBefore("private fun badgeCountText")
 
         assertTrue(viewModelSource.contains("SteamLoginImportService.manualCodeTypeForPollingChallenge"))
@@ -188,7 +188,8 @@ class SteamLoginImportServiceGuardTest {
         assertTrue(source.contains("writeString(8, STEAM_WEBSITE_ID)"))
         assertTrue(source.contains("writeMessage(9, buildAuthApiDeviceDetails())"))
         assertTrue(source.contains("beginAuthSessionViaCredentialsWithProtobuf("))
-        assertTrue(source.contains("val beginAuthResponse = postForm("))
+        assertFalse(source.contains("URL_BEGIN_AUTH"))
+        assertFalse(source.contains("beginLegacyLogin("))
 
         assertTrue(source.contains("submitSteamGuardCodeWithProtobuf"))
         assertTrue(source.contains("method = \"UpdateAuthSessionWithSteamGuardCode\""))
@@ -196,7 +197,7 @@ class SteamLoginImportServiceGuardTest {
         assertTrue(source.contains("writeFixed64(2, steamIdLong)"))
         assertTrue(source.contains("writeString(3, code.trim())"))
         assertTrue(source.contains("writeVarint(4, confirmationType.toLong())"))
-        assertTrue(source.contains("9 -> {"))
+        assertFalse(source.contains("submitSteamGuardCodeWithForm("))
         assertTrue(source.contains("SteamGuardSubmitResult.UnsupportedSession"))
         assertTrue(source.contains("88 -> strings.get(R.string.steam_message_token_code_invalid)"))
 
@@ -248,7 +249,9 @@ class SteamLoginImportServiceGuardTest {
         assertTrue(screenSource.contains("viewModel.beginSteamQrLogin()"))
         assertTrue(screenSource.contains("SteamQrLoginImportDialog("))
         assertTrue(screenSource.contains("QRCodeWriter().encode(content, BarcodeFormat.QR_CODE"))
-        assertTrue(screenSource.contains("R.string.steam_add_method_qr_login"))
+        val pickerSource = projectFile("app/src/main/java/takagi/ru/monica/steam/ui/SteamAddAccountDialog.kt").readText()
+        assertTrue(pickerSource.contains("SteamAddAccountMethod.QR_LOGIN"))
+        assertTrue(pickerSource.contains("R.string.steam_add_method_qr_login"))
         assertTrue(screenSource.contains("R.string.steam_qr_login_import_message"))
         assertTrue(defaultStrings.contains("<string name=\"steam_add_method_qr_login\">"))
         assertTrue(zhStrings.contains("<string name=\"steam_add_method_qr_login\">二维码登录 Steam</string>"))

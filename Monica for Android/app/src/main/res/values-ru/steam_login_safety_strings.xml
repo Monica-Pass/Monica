@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">Риски входа через стороннее приложение</string>
+    <string name="steam_online_risk_body">Monica — стороннее приложение. При входе Steam может выдать предупреждение или временно ограничить аккаунт. Подтверждайте только свои запросы. Если нужны только коды, импортируйте имеющийся ключ на устройство без входа.</string>
+    <string name="steam_guard_consent_title">Настроить Steam Guard?</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\nБудет добавлен аутентификатор или выполнен перенос текущего в Monica. После переноса старые коды перестанут действовать. Steam может временно ограничить обмен и доступ к торговой площадке.</string>
+    <string name="steam_guard_consent_action">Добавить или перенести</string>
+    <string name="steam_online_generate_qr">Создать QR-код</string>
+</resources>

@@ -173,6 +173,7 @@ data class SteamUiState(
     val authorizedDevices: List<SteamAuthorizedDevice> = emptyList(),
     val selectedConfirmationIds: Set<String> = emptySet(),
     val inventoryMarket: SteamInventoryMarketUiState = SteamInventoryMarketUiState(),
+    val loginBusy: Boolean = false,
     val pendingLoginChallenge: SteamLoginChallengeUi? = null,
     val pendingQrLoginChallenge: SteamQrLoginChallengeUi? = null,
     val pendingMaFileSteamIdRequest: SteamMaFileSteamIdRequestUi? = null,
@@ -226,6 +227,8 @@ class SteamViewModel(
     private var sourceLoadJob: Job? = null
     private var transferInProgress = false
     private var pendingLoginPollJob: Job? = null
+    private var loginJob: Job? = null
+    private var approvalPollInFlight = false
     private val mdbxAccountStore = mdbxRepository?.let { SteamMdbxAccountStore(it, parser) }
     private var localAccounts: List<SteamAccount> = emptyList()
     private var mdbxAccountRecords: List<SteamMdbxAccountRecord> = emptyList()
@@ -256,6 +259,7 @@ class SteamViewModel(
     private var loginEpoch = 0L
 
     private fun invalidateLoginReads() {
+        cancelSteamLoginChallenge()
         loginEpoch++
         refreshAfterRead.clear()
         loginReads.values.toList().forEach { it.cancel() }
@@ -637,46 +641,33 @@ class SteamViewModel(
         }
     }
 
+    // All login controls share this main-thread gate. A second tap is discarded, never queued.
+    private fun launchLogin(block: suspend () -> Unit) {
+        if (!SessionManager.isUnlocked.value || _uiState.value.loginBusy) return
+        _uiState.value = _uiState.value.copy(loginBusy = true)
+        val previous = loginJob
+        loginJob = viewModelScope.launch {
+            try {
+                previous?.join()
+                block()
+            } finally {
+                if (isActive) _uiState.value = _uiState.value.copy(loginBusy = false)
+            }
+        }
+    }
+
     fun beginSteamLogin(
         userName: String,
         password: String,
         displayName: String = "",
         credentialEntryId: Long? = null
     ) {
-        viewModelScope.launch {
-            pendingLoginPollJob?.cancel()
+        if (_uiState.value.pendingLoginChallenge != null) return
+        launchLogin {
             clearPendingLoginTarget()
             pendingLoginDisplayName = displayName.trim().takeIf { it.isNotBlank() }
             pendingLoginCredentialEntryId = credentialEntryId
-            setLoading(true)
-            _uiState.value = _uiState.value.copy(pendingQrLoginChallenge = null)
-            when (val result = withContext(Dispatchers.IO) {
-                loginImportService.beginLogin(userName, password)
-            }) {
-                is SteamLoginImportService.LoginResult.ChallengeRequired -> {
-                    val challenge = result.toChallengeUi()
-                    _uiState.value = _uiState.value.copy(
-                        pendingLoginChallenge = challenge,
-                        message = challenge.message
-                    )
-                    if (challenge.canPoll) {
-                        startPendingLoginPolling(challenge.pendingSessionId)
-                    }
-                }
-                is SteamLoginImportService.LoginResult.ReadyForImport -> {
-                    pendingLoginPollJob?.cancel()
-                    val successMessage = saveLoginResultSafely(result, pendingLoginDisplayName)
-                    pendingLoginDisplayName = null
-                    _uiState.value = _uiState.value.copy(pendingLoginChallenge = null)
-                    successMessage?.let(::setMessage)
-                }
-                is SteamLoginImportService.LoginResult.Failure -> {
-                    clearPendingLoginTarget()
-                    pendingLoginDisplayName = null
-                    setMessage(result.message)
-                }
-            }
-            setLoading(false)
+            handleLoginResult(loginImportService.beginLogin(userName, password))
         }
     }
 
@@ -688,40 +679,7 @@ class SteamViewModel(
     ) {
         val account = accountById(accountId) ?: return
         if (account.hasRealSteamId) return
-        viewModelScope.launch {
-            pendingLoginPollJob?.cancel()
-            pendingLoginCompletionAccountId = accountId
-            pendingLoginRebindAccount = false
-            pendingLoginDisplayName = null
-            pendingLoginCredentialEntryId = credentialEntryId
-            setLoading(true)
-            _uiState.value = _uiState.value.copy(pendingQrLoginChallenge = null)
-            when (val result = withContext(Dispatchers.IO) {
-                loginImportService.beginSessionLogin(userName, password)
-            }) {
-                is SteamLoginImportService.LoginResult.ChallengeRequired -> {
-                    val challenge = result.toChallengeUi()
-                    _uiState.value = _uiState.value.copy(
-                        pendingLoginChallenge = challenge,
-                        message = challenge.message
-                    )
-                    if (challenge.canPoll) {
-                        startPendingLoginPolling(challenge.pendingSessionId)
-                    }
-                }
-                is SteamLoginImportService.LoginResult.ReadyForImport -> {
-                    pendingLoginPollJob?.cancel()
-                    val successMessage = saveLoginResultSafely(result, null)
-                    _uiState.value = _uiState.value.copy(pendingLoginChallenge = null)
-                    successMessage?.let(::setMessage)
-                }
-                is SteamLoginImportService.LoginResult.Failure -> {
-                    clearPendingLoginTarget()
-                    setMessage(result.message)
-                }
-            }
-            setLoading(false)
-        }
+        beginAccountLogin(accountId, userName, password, credentialEntryId, rebind = false)
     }
 
     fun beginSteamAccountRebindLogin(
@@ -731,131 +689,108 @@ class SteamViewModel(
         credentialEntryId: Long? = null
     ) {
         accountById(accountId) ?: return
-        viewModelScope.launch {
-            pendingLoginPollJob?.cancel()
+        beginAccountLogin(accountId, userName, password, credentialEntryId, rebind = true)
+    }
+
+    private fun beginAccountLogin(
+        accountId: Long,
+        userName: String,
+        password: String,
+        credentialEntryId: Long?,
+        rebind: Boolean
+    ) {
+        if (_uiState.value.pendingLoginChallenge != null) return
+        launchLogin {
             pendingLoginCompletionAccountId = accountId
-            pendingLoginRebindAccount = true
+            pendingLoginRebindAccount = rebind
             pendingLoginDisplayName = null
             pendingLoginCredentialEntryId = credentialEntryId
-            setLoading(true)
-            _uiState.value = _uiState.value.copy(pendingQrLoginChallenge = null)
-            when (val result = withContext(Dispatchers.IO) {
-                loginImportService.beginSessionLogin(userName, password)
-            }) {
-                is SteamLoginImportService.LoginResult.ChallengeRequired -> {
-                    val challenge = result.toChallengeUi()
-                    _uiState.value = _uiState.value.copy(
-                        pendingLoginChallenge = challenge,
-                        message = challenge.message
-                    )
-                    if (challenge.canPoll) {
-                        startPendingLoginPolling(challenge.pendingSessionId)
-                    }
-                }
-                is SteamLoginImportService.LoginResult.ReadyForImport -> {
-                    pendingLoginPollJob?.cancel()
-                    val successMessage = saveLoginResultSafely(result, null)
-                    _uiState.value = _uiState.value.copy(pendingLoginChallenge = null)
-                    successMessage?.let(::setMessage)
-                }
-                is SteamLoginImportService.LoginResult.Failure -> {
-                    clearPendingLoginTarget()
-                    setMessage(result.message)
-                }
-            }
-            setLoading(false)
+            handleLoginResult(loginImportService.beginSessionLogin(userName, password))
         }
     }
 
     fun beginSteamQrLogin(displayName: String = "") {
-        viewModelScope.launch {
+        if (_uiState.value.pendingLoginChallenge != null) return
+        launchLogin {
             pendingLoginPollJob?.cancel()
+            pendingLoginPollJob?.join()
+            loginImportService.clearPendingSessions()
             clearPendingLoginTarget()
             pendingLoginDisplayName = displayName.trim().takeIf { it.isNotBlank() }
-            setLoading(true)
-            _uiState.value = _uiState.value.copy(
-                pendingLoginChallenge = null,
-                pendingQrLoginChallenge = null
-            )
-            when (val result = withContext(Dispatchers.IO) {
-                loginImportService.beginQrLogin()
-            }) {
+            _uiState.value = _uiState.value.copy(pendingQrLoginChallenge = null)
+            when (val result = loginImportService.beginQrLogin()) {
                 is SteamLoginImportService.QrLoginResult.ChallengeRequired -> {
                     _uiState.value = _uiState.value.copy(
-                        pendingQrLoginChallenge = SteamQrLoginChallengeUi(
-                            pendingSessionId = result.pendingSessionId,
-                            challengeUrl = result.challengeUrl
-                        )
+                        pendingQrLoginChallenge = SteamQrLoginChallengeUi(result.pendingSessionId, result.challengeUrl)
                     )
                     startPendingQrLoginPolling(result.pendingSessionId)
                 }
-                is SteamLoginImportService.QrLoginResult.LoginChallengeRequired -> {
-                    handleLoginChallenge(result.challenge)
-                }
-                is SteamLoginImportService.QrLoginResult.ReadyForImport -> {
-                    val successMessage = saveLoginResultSafely(result.result, pendingLoginDisplayName)
-                    pendingLoginDisplayName = null
-                    _uiState.value = _uiState.value.copy(
-                        pendingLoginChallenge = null,
-                        pendingQrLoginChallenge = null
-                    )
-                    successMessage?.let(::setMessage)
-                }
+                is SteamLoginImportService.QrLoginResult.LoginChallengeRequired -> handleLoginChallenge(result.challenge)
+                is SteamLoginImportService.QrLoginResult.ReadyForImport -> handleLoginResult(result.result)
                 is SteamLoginImportService.QrLoginResult.Failure -> {
-                    clearPendingLoginTarget()
                     pendingLoginDisplayName = null
                     setMessage(result.message)
                 }
             }
-            setLoading(false)
         }
     }
 
     fun submitSteamLoginCode(code: String) {
         val challenge = _uiState.value.pendingLoginChallenge ?: return
-        if (!challenge.requiresCode) return
-        viewModelScope.launch {
-            pendingLoginPollJob?.cancel()
-            setLoading(true)
-            when (val result = withContext(Dispatchers.IO) {
-                loginImportService.submitSteamGuardCode(
-                    pendingSessionId = challenge.pendingSessionId,
-                    code = code,
-                    confirmationType = challenge.confirmationType
-                )
-            }) {
-                is SteamLoginImportService.LoginResult.ReadyForImport -> {
-                    pendingLoginPollJob?.cancel()
-                    val successMessage = saveLoginResultSafely(result, pendingLoginDisplayName)
-                    pendingLoginDisplayName = null
-                    _uiState.value = _uiState.value.copy(
-                        pendingLoginChallenge = null,
-                        pendingQrLoginChallenge = null
-                    )
-                    successMessage?.let(::setMessage)
-                }
-                is SteamLoginImportService.LoginResult.ChallengeRequired -> {
-                    handleLoginChallenge(result, fallbackType = challenge.confirmationType)
-                }
-                is SteamLoginImportService.LoginResult.Failure -> {
-                    clearPendingLoginTarget()
-                    setMessage(result.message)
-                }
+        if (!challenge.requiresCode || code.isBlank()) return
+        launchLogin {
+            // Let an in-flight approval poll finish before deciding whether a code is still needed.
+            if (!approvalPollInFlight) pendingLoginPollJob?.cancel()
+            pendingLoginPollJob?.join()
+            if (_uiState.value.pendingLoginChallenge?.pendingSessionId != challenge.pendingSessionId) return@launchLogin
+            handleLoginResult(loginImportService.submitSteamGuardCode(
+                pendingSessionId = challenge.pendingSessionId,
+                code = code,
+                confirmationType = challenge.confirmationType
+            ))
+        }
+    }
+
+    fun confirmSteamAuthenticatorImport(id: String) {
+        val challenge = _uiState.value.pendingLoginChallenge ?: return
+        if (challenge.pendingSessionId != id || challenge.confirmationType != SteamLoginImportService.AUTHENTICATOR_CONSENT) return
+        launchLogin { handleLoginResult(loginImportService.confirmAuthenticatorImport(id)) }
+    }
+
+    private suspend fun handleLoginResult(result: SteamLoginImportService.LoginResult) {
+        when (result) {
+            is SteamLoginImportService.LoginResult.ReadyForImport -> {
+                val successMessage = saveLoginResultSafely(result, pendingLoginDisplayName)
+                pendingLoginDisplayName = null
+                _uiState.value = _uiState.value.copy(pendingLoginChallenge = null, pendingQrLoginChallenge = null)
+                successMessage?.let(::setMessage)
             }
-            setLoading(false)
+            is SteamLoginImportService.LoginResult.ChallengeRequired -> handleLoginChallenge(result)
+            is SteamLoginImportService.LoginResult.Failure -> {
+                val challenge = _uiState.value.pendingLoginChallenge
+                if (result.retryable && challenge?.requiresCode == true) {
+                    if (challenge.canPoll) {
+                        _uiState.value = _uiState.value.copy(pendingLoginChallenge = challenge.copy(canPoll = false, message = result.message))
+                    }
+                } else {
+                    loginImportService.clearPendingSessions()
+                    _uiState.value = _uiState.value.copy(pendingLoginChallenge = null, pendingQrLoginChallenge = null)
+                    pendingLoginDisplayName = null
+                    clearPendingLoginTarget()
+                }
+                setMessage(result.message)
+            }
         }
     }
 
     fun cancelSteamLoginChallenge() {
+        loginJob?.cancel()
         pendingLoginPollJob?.cancel()
         pendingLoginPollJob = null
-        _uiState.value.pendingLoginChallenge?.pendingSessionId?.let { sessionId ->
-            loginImportService.clearPendingSession(sessionId)
-        }
-        _uiState.value.pendingQrLoginChallenge?.pendingSessionId?.let { sessionId ->
-            loginImportService.clearPendingSession(sessionId)
-        }
+        approvalPollInFlight = false
+        loginImportService.clearPendingSessions()
         _uiState.value = _uiState.value.copy(
+            loginBusy = false,
             pendingLoginChallenge = null,
             pendingQrLoginChallenge = null
         )
@@ -1864,6 +1799,7 @@ class SteamViewModel(
             pendingLoginCredentialEntryId = null
             message
         }.getOrElse { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
             clearPendingLoginTarget()
             pendingLoginDisplayName = null
             pendingLoginCredentialEntryId = null
@@ -2096,16 +2032,17 @@ class SteamViewModel(
 
     private fun handleLoginChallenge(
         challenge: SteamLoginImportService.LoginResult.ChallengeRequired,
-        fallbackType: Int = 0,
-        startPolling: Boolean = true
+        fallbackType: Int = 0
     ) {
         val challengeUi = challenge.toChallengeUi(fallbackType = fallbackType)
         _uiState.value = _uiState.value.copy(
             pendingLoginChallenge = challengeUi,
             pendingQrLoginChallenge = null
         )
-        setMessage(challengeUi.message)
-        if (startPolling && challengeUi.canPoll) {
+        if (challengeUi.confirmationType != SteamLoginImportService.AUTHENTICATOR_CONSENT) {
+            setMessage(challengeUi.message)
+        }
+        if (challengeUi.canPoll) {
             startPendingLoginPolling(challengeUi.pendingSessionId)
         }
     }
@@ -2115,39 +2052,27 @@ class SteamViewModel(
         pendingLoginPollJob = viewModelScope.launch {
             repeat(40) {
                 delay(3_000L)
-                val result = withContext(Dispatchers.IO) {
-                    loginImportService.pollPendingSession(pendingSessionId)
+                if (_uiState.value.loginBusy) return@launch
+                approvalPollInFlight = true
+                val result = loginImportService.pollPendingSession(pendingSessionId)
+                if (result is SteamLoginImportService.LoginResult.ChallengeRequired &&
+                    result.pendingSessionId == pendingSessionId
+                ) {
+                    approvalPollInFlight = false
+                    if (_uiState.value.loginBusy) return@launch
+                    return@repeat
                 }
-                when (result) {
-                    is SteamLoginImportService.LoginResult.ReadyForImport -> {
-                        setLoading(true)
-                        val successMessage = saveLoginResultSafely(result, pendingLoginDisplayName)
-                        pendingLoginDisplayName = null
-                        _uiState.value = _uiState.value.copy(
-                            pendingLoginChallenge = null,
-                            pendingQrLoginChallenge = null
-                        )
-                        successMessage?.let(::setMessage)
-                        setLoading(false)
-                        pendingLoginPollJob = null
-                        return@launch
-                    }
-                    is SteamLoginImportService.LoginResult.ChallengeRequired -> {
-                        handleLoginChallenge(result, startPolling = false)
-                    }
-                    is SteamLoginImportService.LoginResult.Failure -> {
-                        pendingLoginDisplayName = null
-                        clearPendingLoginTarget()
-                        setMessage(result.message)
-                        pendingLoginPollJob = null
-                        return@launch
-                    }
+                if (result is SteamLoginImportService.LoginResult.Failure) {
+                    handleLoginResult(result.copy(retryable = false))
+                } else {
+                    handleLoginResult(result)
                 }
+                approvalPollInFlight = false
+                return@launch
             }
-            pendingLoginDisplayName = null
-            clearPendingLoginTarget()
-            setMessage(R.string.steam_login_approval_timeout)
-            pendingLoginPollJob = null
+            handleLoginResult(SteamLoginImportService.LoginResult.Failure(
+                appContext.getString(R.string.steam_login_approval_timeout), false
+            ))
         }
     }
 
@@ -2188,6 +2113,7 @@ class SteamViewModel(
                     is SteamLoginImportService.QrLoginResult.Failure -> {
                         pendingLoginDisplayName = null
                         clearPendingLoginTarget()
+                        loginImportService.clearPendingSession(pendingSessionId)
                         _uiState.value = _uiState.value.copy(pendingQrLoginChallenge = null)
                         setMessage(result.message)
                         pendingLoginPollJob = null
@@ -2198,6 +2124,7 @@ class SteamViewModel(
             pendingLoginDisplayName = null
             clearPendingLoginTarget()
             _uiState.value = _uiState.value.copy(pendingQrLoginChallenge = null)
+            loginImportService.clearPendingSession(pendingSessionId)
             setMessage(R.string.steam_login_approval_timeout)
             pendingLoginPollJob = null
         }

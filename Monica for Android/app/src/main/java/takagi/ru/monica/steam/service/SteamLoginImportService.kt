@@ -1,22 +1,25 @@
 package takagi.ru.monica.steam.service
 
-import android.util.Base64
+import java.util.Base64
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import okhttp3.RequestBody
+import okio.BufferedSink
 import takagi.ru.monica.R
 import takagi.ru.monica.utils.StringResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -35,20 +38,9 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 
-/**
- * Steam 登录导入服务层（第一阶段）
- *
- * 当前目标：
- * - 打通账号密码登录流程
- * - 返回挑战状态（邮箱码 / 令牌码）
- * - 成功时返回 access_token / refresh_token（若可用）
- *
- * 后续目标：
- * - 基于 token 拉取/生成 Steam Guard 数据并落地导入
- */
 class SteamLoginImportService internal constructor(
     private val strings: StringResolver,
-    private val client: OkHttpClient = OkHttpClient.Builder().build(),
+    client: OkHttpClient = OkHttpClient.Builder().build(),
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) {
     companion object {
@@ -56,21 +48,8 @@ class SteamLoginImportService internal constructor(
 
         private const val URL_RSA_KEY =
             "https://api.steampowered.com/IAuthenticationService/GetPasswordRSAPublicKey/v1"
-        private const val URL_BEGIN_AUTH =
-            "https://api.steampowered.com/IAuthenticationService/BeginAuthSessionViaCredentials/v1"
-        private const val URL_UPDATE_AUTH =
-            "https://api.steampowered.com/IAuthenticationService/UpdateAuthSessionWithSteamGuardCode/v1"
         private const val URL_POLL_AUTH =
             "https://api.steampowered.com/IAuthenticationService/PollAuthSessionStatus/v1"
-        private const val URL_REMOVE_AUTHENTICATOR_CHALLENGE_START =
-            "https://api.steampowered.com/ITwoFactorService/RemoveAuthenticatorViaChallengeStart/v1"
-        private const val URL_REMOVE_AUTHENTICATOR_CHALLENGE_CONTINUE =
-            "https://api.steampowered.com/ITwoFactorService/RemoveAuthenticatorViaChallengeContinue/v1"
-        private const val URL_LEGACY_RSA_KEY =
-            "https://steamcommunity.com/login/getrsakey/"
-        private const val URL_LEGACY_DO_LOGIN =
-            "https://steamcommunity.com/login/dologin/"
-
         private const val STEAM_WEBSITE_ID = "Mobile"
         private const val DEVICE_FRIENDLY_NAME = "Monica Android"
         private const val MAX_POLL_ATTEMPTS = 10
@@ -79,14 +58,11 @@ class SteamLoginImportService internal constructor(
         private const val AUTH_CODE_TYPE_DEVICE = 3
         private const val AUTH_CODE_TYPE_DEVICE_CONFIRMATION = 4
         private const val AUTH_CODE_TYPE_EMAIL_CONFIRMATION = 5
-        private const val LEGACY_OAUTH_CLIENT_ID = "DE45CD61"
-        private const val LEGACY_OAUTH_SCOPE = "read_profile write_profile read_client write_client"
         private val UNSIGNED_LONG_MAX = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE)
         private val SIGNED_LONG_MAX = BigInteger.valueOf(Long.MAX_VALUE)
         private val UNSIGNED_LONG_BASE = BigInteger.ONE.shiftLeft(64)
 
-        private const val LEGACY_CODE_TYPE_TWO_FACTOR = 1001
-        private const val LEGACY_CODE_TYPE_EMAIL = 1002
+        internal const val AUTHENTICATOR_CONSENT = 2000
         private const val REPLACE_CODE_TYPE_GENERIC = 2001
         private const val ADD_AUTHENTICATOR_SMS_ACTIVATION_CODE = 3001
         private const val ADD_AUTHENTICATOR_EMAIL_ACTIVATION_CODE = 3002
@@ -95,16 +71,12 @@ class SteamLoginImportService internal constructor(
         fun isCodeChallengeType(confirmationType: Int): Boolean {
             return confirmationType == AUTH_CODE_TYPE_EMAIL ||
                 confirmationType == AUTH_CODE_TYPE_DEVICE ||
-                confirmationType == LEGACY_CODE_TYPE_TWO_FACTOR ||
-                confirmationType == LEGACY_CODE_TYPE_EMAIL ||
                 confirmationType == REPLACE_CODE_TYPE_GENERIC ||
                 isAddAuthenticatorActivationType(confirmationType)
         }
 
         fun isSteamGuardCodeChallengeType(confirmationType: Int): Boolean {
-            return confirmationType == AUTH_CODE_TYPE_DEVICE ||
-                confirmationType == LEGACY_CODE_TYPE_TWO_FACTOR ||
-                confirmationType == REPLACE_CODE_TYPE_GENERIC
+            return confirmationType == AUTH_CODE_TYPE_DEVICE
         }
 
         fun isPollingChallengeType(confirmationType: Int): Boolean {
@@ -138,7 +110,7 @@ class SteamLoginImportService internal constructor(
                 while (paddedPayload.length % 4 != 0) {
                     paddedPayload += "="
                 }
-                val payloadJson = java.util.Base64.getDecoder()
+                val payloadJson = Base64.getDecoder()
                     .decode(paddedPayload)
                     .toString(Charsets.UTF_8)
                 val payload = JWT_JSON
@@ -153,7 +125,7 @@ class SteamLoginImportService internal constructor(
     private enum class AuthFlow {
         AUTH_API,
         AUTH_API_QR,
-        LEGACY_WEB,
+        AWAITING_CONSENT,
         ADD_AUTHENTICATOR_FINALIZE,
         REPLACE_EXISTING_AUTHENTICATOR
     }
@@ -171,10 +143,6 @@ class SteamLoginImportService internal constructor(
         val requestId: String,
         val steamId: String,
         val allowedConfirmations: List<SteamGuardChallenge>,
-        val legacyEncryptedPassword: String? = null,
-        val legacyRsaTimestamp: String? = null,
-        val legacyEmailSteamId: String? = null,
-        val legacyChallengeType: Int? = null,
         val qrChallengeUrl: String? = null,
         val addAccessToken: String? = null,
         val addImportAccessToken: String? = null,
@@ -185,8 +153,39 @@ class SteamLoginImportService internal constructor(
         val replaceRefreshToken: String? = null
     )
 
+    private val submitting = Mutex()
+
+    private suspend fun submitOnce(block: suspend () -> LoginResult): LoginResult {
+        if (!submitting.tryLock()) return LoginResult.Failure(strings.get(R.string.steam_message_duplicate_request))
+        return try {
+            block()
+        } finally {
+            submitting.unlock()
+        }
+    }
+
     private val pendingSessions = ConcurrentHashMap<String, PendingAuthSession>()
-    private val steamApi = SteamApiClient(client, json)
+    // Connection recovery, redirects and HTTP follow-ups must never replay a login POST.
+    private val client = client.newBuilder()
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val body = request.body
+            if (body == null) {
+                chain.proceed(request)
+            } else {
+                val singleUse = object : RequestBody() {
+                    override fun contentType() = body.contentType()
+                    override fun contentLength() = body.contentLength()
+                    override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+                    override fun isOneShot() = true
+                }
+                chain.proceed(request.newBuilder().method(request.method, singleUse).build())
+            }
+        }
+        .build()
+    private val steamApi = SteamApiClient(this.client, json)
 
     private fun logDiag(line: String) {
         SteamDiagLogger.append("[SteamLoginImport] $line")
@@ -307,8 +306,7 @@ class SteamLoginImportService internal constructor(
             val begin = beginAuthSessionViaCredentialsWithProtobuf(
                 userName = userName.trim(),
                 encryptedPassword = encryptedPassword,
-                encryptionTimestamp = timeStamp,
-                throwApiErrors = true
+                encryptionTimestamp = timeStamp
             ) ?: return@runCatching AuthorizedDeviceRevokeResult.Failure(
                 "Steam rejected the device-removal authentication request"
             )
@@ -373,47 +371,54 @@ class SteamLoginImportService internal constructor(
         userName: String,
         password: String,
         purpose: LoginPurpose
-    ): LoginResult = withContext(Dispatchers.IO) {
-        if (userName.isBlank() || password.isBlank()) {
-            return@withContext LoginResult.Failure(strings.get(R.string.steam_message_credentials_required), retryable = false)
-        }
-
-        runCatching {
-            logDiag("begin login start")
-            val rsaResponse = getWithQuery(
-                URL_RSA_KEY,
-                mapOf(
-                    "account_name" to userName.trim()
-                )
-            ) ?: return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_rsa_failed))
-
-            val rsaPayload = rsaResponse.responseObject()
-            val rsaSuccess = rsaResponse.successBoolean() ?: (rsaPayload != null)
-            if (!rsaSuccess) {
-                val message = rsaPayload?.messageString()
-                    ?: rsaResponse.messageString()
-                    ?: strings.get(R.string.steam_message_rsa_failed)
-                return@runCatching LoginResult.Failure(message)
+    ): LoginResult = submitOnce {
+        withContext(Dispatchers.IO) {
+            if (userName.isBlank() || password.isBlank()) {
+                return@withContext LoginResult.Failure(strings.get(R.string.steam_message_credentials_required), retryable = false)
             }
 
-            val publicKeyMod = rsaPayload?.string("publickey_mod").orEmpty()
-            val publicKeyExp = rsaPayload?.string("publickey_exp").orEmpty()
-            val timeStamp = rsaPayload?.string("timestamp").orEmpty()
-            if (publicKeyMod.isBlank() || publicKeyExp.isBlank() || timeStamp.isBlank()) {
-                logDiag("begin login rsa incomplete")
-                return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_rsa_incomplete))
-            }
-            logDiag("begin login rsa ok")
+            runCatching {
+                logDiag("begin login start")
+                val rsaResponse = getWithQuery(
+                    URL_RSA_KEY,
+                    mapOf(
+                        "account_name" to userName.trim()
+                    )
+                ) ?: return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_rsa_failed))
 
-            val encryptedPassword = encryptPasswordWithRsa(password, publicKeyMod, publicKeyExp)
-                ?: return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_password_encrypt))
+                rsaResponse.eResultInt()?.takeIf { it != 1 }?.let { result ->
+                    return@runCatching LoginResult.Failure(
+                        mapEresultToMessage(result) ?: strings.get(R.string.steam_message_rsa_failed), false
+                    )
+                }
+                val rsaPayload = rsaResponse.responseObject()
+                val rsaSuccess = rsaResponse.successBoolean() ?: (rsaPayload != null)
+                if (!rsaSuccess) {
+                    val message = rsaPayload?.messageString()
+                        ?: rsaResponse.messageString()
+                        ?: strings.get(R.string.steam_message_rsa_failed)
+                    return@runCatching LoginResult.Failure(message)
+                }
 
-            val protobufBeginSession = beginAuthSessionViaCredentialsWithProtobuf(
-                userName = userName.trim(),
-                encryptedPassword = encryptedPassword,
-                encryptionTimestamp = timeStamp
-            )
-            if (protobufBeginSession != null) {
+                val publicKeyMod = rsaPayload?.string("publickey_mod").orEmpty()
+                val publicKeyExp = rsaPayload?.string("publickey_exp").orEmpty()
+                val timeStamp = rsaPayload?.string("timestamp").orEmpty()
+                if (publicKeyMod.isBlank() || publicKeyExp.isBlank() || timeStamp.isBlank()) {
+                    logDiag("begin login rsa incomplete")
+                    return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_rsa_incomplete))
+                }
+                logDiag("begin login rsa ok")
+
+                val encryptedPassword = encryptPasswordWithRsa(password, publicKeyMod, publicKeyExp)
+                    ?: return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_password_encrypt))
+
+                currentCoroutineContext().ensureActive()
+                val protobufBeginSession = beginAuthSessionViaCredentialsWithProtobuf(
+                    userName = userName.trim(),
+                    encryptedPassword = encryptedPassword,
+                    encryptionTimestamp = timeStamp
+                ) ?: return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_login_incomplete))
+                currentCoroutineContext().ensureActive()
                 logDiag("begin auth protobuf ok challenges=${protobufBeginSession.challenges.map { it.confirmationType }.joinToString(",")}")
                 if (protobufBeginSession.challenges.isNotEmpty()) {
                     val pendingSessionId = UUID.randomUUID().toString()
@@ -440,86 +445,15 @@ class SteamLoginImportService internal constructor(
                     protobufBeginSession.steamId,
                     purpose = purpose
                 )
-            }
-            logDiag("begin auth protobuf unavailable; falling back form")
-
-            val beginAuthResponse = postForm(
-                URL_BEGIN_AUTH,
-                mapOf(
-                    "account_name" to userName.trim(),
-                    "encrypted_password" to encryptedPassword,
-                    "encryption_timestamp" to timeStamp,
-                    "persistence" to "1",
-                    "remember_login" to "true",
-                    "website_id" to STEAM_WEBSITE_ID,
-                    "device_friendly_name" to DEVICE_FRIENDLY_NAME,
-                    "platform_type" to "3",
-                    "guard_data" to "",
-                    "language" to "0",
-                    "qos_level" to "2"
-                )
-            ) ?: return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_login_request))
-
-            val beginPayload = beginAuthResponse.responseObject()
-            val beginSuccess = beginAuthResponse.successBoolean() ?: (beginPayload != null)
-            if (!beginSuccess || beginPayload == null) {
-                val message = beginPayload?.messageString()
-                    ?: beginAuthResponse.messageString()
-                    ?: strings.get(R.string.steam_message_login_failed)
-                return@runCatching LoginResult.Failure(message)
-            }
-
-            val clientId = beginPayload.stringAny("client_id", "clientId", "clientID")
-            val requestId = beginPayload.stringAny("request_id", "requestId", "requestID")
-            val steamId = beginPayload.stringAny("steamid", "steam_id", "steamId")
-            if (clientId.isNullOrBlank() || requestId.isNullOrBlank() || steamId.isNullOrBlank()) {
-                val eResult = beginAuthResponse.eResultInt()
-                val payloadKeys = beginPayload.keys.joinToString(",")
-                android.util.Log.w(
-                    TAG,
-                    "BeginAuth missing required fields. eResult=$eResult, payloadKeys=[$payloadKeys]"
-                )
-                val fallbackResult = beginLegacyLogin(userName.trim(), password, purpose)
-                if (fallbackResult !is LoginResult.Failure) {
-                    android.util.Log.i(TAG, "Fallback to legacy Steam login route succeeded")
-                    return@runCatching fallbackResult
-                }
-                val intervalHint = beginPayload.intAny("interval", "poll_interval")
-                val message = beginPayload.messageString()
-                    ?: mapEresultToMessage(eResult)
-                    ?: if (intervalHint != null) {
-                        strings.get(R.string.steam_message_login_rejected, eResult?.toString() ?: "?", intervalHint)
-                    } else {
-                        strings.get(R.string.steam_message_login_incomplete)
-                    }
-                return@runCatching LoginResult.Failure(message)
-            }
-
-            val challenges = beginPayload.allowedConfirmations()
-            logDiag("begin auth form ok challenges=${challenges.map { it.confirmationType }.joinToString(",")}")
-            if (challenges.isNotEmpty()) {
-                val pendingSessionId = UUID.randomUUID().toString()
-                pendingSessions[pendingSessionId] = PendingAuthSession(
-                    flow = AuthFlow.AUTH_API,
-                    purpose = purpose,
-                    userName = userName.trim(),
-                    clientId = clientId,
-                    requestId = requestId,
-                    steamId = steamId,
-                    allowedConfirmations = challenges
-                )
-                return@runCatching LoginResult.ChallengeRequired(
-                    pendingSessionId = pendingSessionId,
-                    steamId = steamId,
-                    challenges = challenges,
-                    message = beginPayload.messageString()
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                val result = (error as? SteamApiException)?.eResult
+                logDiag("begin login failed result=$result type=${error.javaClass.simpleName}")
+                LoginResult.Failure(
+                    mapEresultToMessage(result) ?: strings.get(R.string.steam_message_login_failed),
+                    retryable = result !in listOf(5, 73, 84)
                 )
             }
-
-            pollForToken(clientId, requestId, steamId, purpose = purpose)
-        }.getOrElse { error ->
-            android.util.Log.e(TAG, "beginLogin failed: ${error.message}", error)
-            LoginResult.Failure(error.message ?: strings.get(R.string.steam_message_login_failed))
         }
     }
 
@@ -527,74 +461,81 @@ class SteamLoginImportService internal constructor(
         pendingSessionId: String,
         code: String,
         confirmationType: Int
-    ): LoginResult = withContext(Dispatchers.IO) {
-        if (pendingSessionId.isBlank()) {
-            return@withContext LoginResult.Failure(strings.get(R.string.steam_message_session_invalid), retryable = false)
-        }
-        if (code.isBlank()) {
-            return@withContext LoginResult.Failure(strings.get(R.string.steam_message_code_required), retryable = false)
-        }
-
-        val session = pendingSessions[pendingSessionId]
-            ?: return@withContext LoginResult.Failure(strings.get(R.string.steam_message_session_expired), retryable = false)
-
-        runCatching {
-            if (session.flow == AuthFlow.LEGACY_WEB) {
-                logDiag("submit guard code flow=legacy")
-                val legacyResult = continueLegacyLogin(session, code)
-                if (legacyResult is LoginResult.ReadyForImport || legacyResult is LoginResult.Failure) {
-                    pendingSessions.remove(pendingSessionId)
-                }
-                return@runCatching legacyResult
+    ): LoginResult = submitOnce {
+        withContext(Dispatchers.IO) {
+            if (pendingSessionId.isBlank()) {
+                return@withContext LoginResult.Failure(strings.get(R.string.steam_message_session_invalid), retryable = false)
             }
-            if (session.flow == AuthFlow.ADD_AUTHENTICATOR_FINALIZE) {
-                logDiag("submit guard code flow=add_finalize")
-                val finalizeResult = finalizeAddAuthenticator(session, code.trim())
-                if (finalizeResult is LoginResult.ReadyForImport) {
-                    pendingSessions.remove(pendingSessionId)
-                }
-                return@runCatching finalizeResult
-            }
-            if (session.flow == AuthFlow.REPLACE_EXISTING_AUTHENTICATOR) {
-                logDiag("submit guard code flow=replace_existing")
-                val replaceResult = continueReplaceAuthenticatorFlow(session, code.trim())
-                if (replaceResult is LoginResult.ReadyForImport) {
-                    pendingSessions.remove(pendingSessionId)
-                }
-                return@runCatching replaceResult
+            if (code.isBlank()) {
+                return@withContext LoginResult.Failure(strings.get(R.string.steam_message_code_required), retryable = false)
             }
 
-            logDiag("submit guard code flow=auth_api type=$confirmationType")
-            when (val updateResult = submitSteamGuardCodeWithProtobuf(session, code.trim(), confirmationType)) {
-                SteamGuardSubmitResult.Accepted -> Unit
-                is SteamGuardSubmitResult.Failure -> return@runCatching LoginResult.Failure(updateResult.message)
-                SteamGuardSubmitResult.UnsupportedSession -> {
-                    val fallbackResult = submitSteamGuardCodeWithForm(session, code.trim(), confirmationType)
-                    if (fallbackResult != null) return@runCatching fallbackResult
-                }
-            }
+            val session = pendingSessions[pendingSessionId]
+                ?: return@withContext LoginResult.Failure(strings.get(R.string.steam_message_session_expired), retryable = false)
 
-            val pollResult = pollForToken(
-                clientId = session.clientId,
-                requestId = session.requestId,
-                steamId = session.steamId,
-                purpose = session.purpose
-            )
-            if (pollResult is LoginResult.ReadyForImport) {
+            runCatching {
+                if (session.flow == AuthFlow.AWAITING_CONSENT || session.flow == AuthFlow.AUTH_API_QR) {
+                    return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_session_invalid), false)
+                }
+                if (session.flow == AuthFlow.ADD_AUTHENTICATOR_FINALIZE) {
+                    logDiag("submit guard code flow=add_finalize")
+                    val finalizeResult = finalizeAddAuthenticator(session, code.trim())
+                    if (finalizeResult is LoginResult.ReadyForImport) {
+                        pendingSessions.remove(pendingSessionId)
+                    }
+                    return@runCatching finalizeResult
+                }
+                if (session.flow == AuthFlow.REPLACE_EXISTING_AUTHENTICATOR) {
+                    logDiag("submit guard code flow=replace_existing")
+                    val replaceResult = continueReplaceAuthenticatorFlow(session, code.trim())
+                    if (replaceResult is LoginResult.ReadyForImport) {
+                        pendingSessions.remove(pendingSessionId)
+                    }
+                    return@runCatching replaceResult
+                }
+
+                logDiag("submit guard code flow=auth_api type=$confirmationType")
+                when (val updateResult = submitSteamGuardCodeWithProtobuf(session, code.trim(), confirmationType)) {
+                    SteamGuardSubmitResult.Accepted -> Unit
+                    is SteamGuardSubmitResult.Failure -> return@runCatching LoginResult.Failure(
+                        updateResult.message, retryable = updateResult.retryable
+                    )
+                    SteamGuardSubmitResult.UnsupportedSession -> return@runCatching LoginResult.Failure(
+                        strings.get(R.string.steam_message_session_invalid), false
+                    )
+                }
+
                 pendingSessions.remove(pendingSessionId)
+                val pollResult = pollForToken(
+                    clientId = session.clientId,
+                    requestId = session.requestId,
+                    steamId = session.steamId,
+                    purpose = session.purpose
+                )
+                if (pollResult is LoginResult.Failure) pollResult.copy(retryable = false) else pollResult
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                android.util.Log.e(TAG, "submitSteamGuardCode failed: ${error.message}", error)
+                LoginResult.Failure(error.message ?: strings.get(R.string.steam_message_verification_failed))
             }
-            pollResult
-        }.getOrElse { error ->
-            android.util.Log.e(TAG, "submitSteamGuardCode failed: ${error.message}", error)
-            LoginResult.Failure(error.message ?: strings.get(R.string.steam_message_verification_failed))
         }
     }
 
-    suspend fun beginQrLogin(): QrLoginResult = withContext(Dispatchers.IO) {
+    suspend fun beginQrLogin(): QrLoginResult {
+        if (!submitting.tryLock()) return QrLoginResult.Failure(strings.get(R.string.steam_message_duplicate_request))
+        return try {
+            createQrChallenge()
+        } finally {
+            submitting.unlock()
+        }
+    }
+
+    private suspend fun createQrChallenge(): QrLoginResult = withContext(Dispatchers.IO) {
         runCatching {
             logDiag("begin qr login start")
             val qrSession = beginAuthSessionViaQrWithProtobuf()
                 ?: return@runCatching QrLoginResult.Failure(strings.get(R.string.steam_message_qr_create))
+            currentCoroutineContext().ensureActive()
             val pendingSessionId = UUID.randomUUID().toString()
             pendingSessions[pendingSessionId] = PendingAuthSession(
                 flow = AuthFlow.AUTH_API_QR,
@@ -611,15 +552,18 @@ class SteamLoginImportService internal constructor(
                 challengeUrl = qrSession.challengeUrl
             )
         }.getOrElse { error ->
-            android.util.Log.e(TAG, "beginQrLogin failed: ${error.message}", error)
-            QrLoginResult.Failure(error.message ?: strings.get(R.string.steam_message_qr_failed))
+            if (error is CancellationException) throw error
+            QrLoginResult.Failure(
+                mapEresultToMessage((error as? SteamApiException)?.eResult)
+                    ?: strings.get(R.string.steam_message_qr_failed)
+            )
         }
     }
 
     private sealed class SteamGuardSubmitResult {
         object Accepted : SteamGuardSubmitResult()
         object UnsupportedSession : SteamGuardSubmitResult()
-        data class Failure(val message: String) : SteamGuardSubmitResult()
+        data class Failure(val message: String, val retryable: Boolean = true) : SteamGuardSubmitResult()
     }
 
     private data class AuthApiSessionIds(
@@ -656,8 +600,7 @@ class SteamLoginImportService internal constructor(
     private fun beginAuthSessionViaCredentialsWithProtobuf(
         userName: String,
         encryptedPassword: String,
-        encryptionTimestamp: String,
-        throwApiErrors: Boolean = false
+        encryptionTimestamp: String
     ): BeginAuthSessionData? {
         val timestamp = encryptionTimestamp.toLongOrNull() ?: return null
         val request = SteamProtoWriter().apply {
@@ -675,29 +618,13 @@ class SteamLoginImportService internal constructor(
             writeVarint(12, 2L)
         }
 
-        val fields = try {
-            SteamProtoReader(
-                steamApi.callProtobuf(
-                    iface = "IAuthenticationService",
-                    method = "BeginAuthSessionViaCredentials",
-                    request = request
-                )
-            ).parseAll()
-        } catch (error: SteamApiException) {
-            android.util.Log.w(
-                TAG,
-                "BeginAuthSessionViaCredentials protobuf failed: eResult=${error.eResult}, message=${error.message}"
+        val fields = SteamProtoReader(
+            steamApi.callProtobuf(
+                iface = "IAuthenticationService",
+                method = "BeginAuthSessionViaCredentials",
+                request = request
             )
-            if (throwApiErrors) throw error
-            return null
-        } catch (error: Exception) {
-            android.util.Log.w(
-                TAG,
-                "BeginAuthSessionViaCredentials protobuf exception: ${error.message}",
-                error
-            )
-            return null
-        }
+        ).parseAll()
 
         val clientId = fields.firstOrNull { it.number == 1 }
             ?.asLong
@@ -706,7 +633,7 @@ class SteamLoginImportService internal constructor(
         val requestId = fields.firstOrNull { it.number == 2 }
             ?.bytes
             ?.takeIf { it.isNotEmpty() }
-            ?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+            ?.let { Base64.getEncoder().encodeToString(it) }
         val steamId = fields.firstOrNull { it.number == 5 }
             ?.asLong
             ?.takeIf { it != 0L }
@@ -738,28 +665,13 @@ class SteamLoginImportService internal constructor(
             writeString(4, STEAM_WEBSITE_ID)
         }
 
-        val fields = try {
-            SteamProtoReader(
-                steamApi.callProtobuf(
-                    iface = "IAuthenticationService",
-                    method = "BeginAuthSessionViaQR",
-                    request = request
-                )
-            ).parseAll()
-        } catch (error: SteamApiException) {
-            android.util.Log.w(
-                TAG,
-                "BeginAuthSessionViaQR protobuf failed: eResult=${error.eResult}, message=${error.message}"
+        val fields = SteamProtoReader(
+            steamApi.callProtobuf(
+                iface = "IAuthenticationService",
+                method = "BeginAuthSessionViaQR",
+                request = request
             )
-            return null
-        } catch (error: Exception) {
-            android.util.Log.w(
-                TAG,
-                "BeginAuthSessionViaQR protobuf exception: ${error.message}",
-                error
-            )
-            return null
-        }
+        ).parseAll()
 
         val clientId = fields.firstOrNull { it.number == 1 }
             ?.asLong
@@ -771,7 +683,7 @@ class SteamLoginImportService internal constructor(
         val requestId = fields.firstOrNull { it.number == 3 }
             ?.bytes
             ?.takeIf { it.isNotEmpty() }
-            ?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+            ?.let { Base64.getEncoder().encodeToString(it) }
 
         if (clientId.isNullOrBlank() || challengeUrl.isNullOrBlank() || requestId.isNullOrBlank()) {
             android.util.Log.w(
@@ -851,16 +763,13 @@ class SteamLoginImportService internal constructor(
                     logDiag("submit guard protobuf duplicate accepted")
                     SteamGuardSubmitResult.Accepted
                 }
-                9 -> {
-                    logDiag("submit guard protobuf unsupported eResult=9; falling back form")
-                    SteamGuardSubmitResult.UnsupportedSession
-                }
                 else -> {
                     logDiag("submit guard protobuf failed eResult=${error.eResult ?: "unknown"}")
                     SteamGuardSubmitResult.Failure(
                         mapEresultToMessage(error.eResult)
                             ?: error.message
-                            ?: strings.get(R.string.steam_message_verification_failed)
+                            ?: strings.get(R.string.steam_message_verification_failed),
+                        retryable = error.eResult !in listOf(73, 84)
                     )
                 }
             }
@@ -871,36 +780,7 @@ class SteamLoginImportService internal constructor(
         }
     }
 
-    private fun submitSteamGuardCodeWithForm(
-        session: PendingAuthSession,
-        code: String,
-        confirmationType: Int
-    ): LoginResult? {
-        val updateResponse = postForm(
-            URL_UPDATE_AUTH,
-            mapOf(
-                "client_id" to session.clientId,
-                "steamid" to session.steamId,
-                "code" to code.trim(),
-                "code_type" to confirmationType.toString()
-            )
-        ) ?: return LoginResult.Failure(strings.get(R.string.steam_message_code_submit))
-
-        val updatePayload = updateResponse.responseObject()
-        val updateSuccess = updateResponse.successBoolean() ?: (updatePayload != null)
-        val updateEResult = updateResponse.eResultInt()
-        val codeAlreadyAccepted = updateEResult == 29
-        if (!codeAlreadyAccepted && (!updateSuccess || (updateEResult != null && updateEResult != 1))) {
-            logDiag("submit guard form failed eResult=${updateEResult ?: "unknown"}")
-            val message = updatePayload?.messageString()
-                ?: updateResponse.messageString()
-                ?: mapEresultToMessage(updateEResult)
-                ?: strings.get(R.string.steam_message_verification_failed)
-            return LoginResult.Failure(message)
-        }
-        logDiag("submit guard form accepted duplicate=$codeAlreadyAccepted")
-        return null
-    }
+    fun clearPendingSessions() = pendingSessions.clear()
 
     fun clearPendingSession(sessionId: String) {
         if (sessionId.isNotBlank()) {
@@ -930,7 +810,7 @@ class SteamLoginImportService internal constructor(
             pendingResult = pendingResult,
             purpose = session.purpose
         )
-        if (result is LoginResult.ReadyForImport || result is LoginResult.Failure) {
+        if (result !is LoginResult.ChallengeRequired || result.pendingSessionId != pendingSessionId) {
             pendingSessions.remove(pendingSessionId)
         }
         result
@@ -973,6 +853,7 @@ class SteamLoginImportService internal constructor(
         ) ?: return null
         var clientId = authIds.clientId
         repeat(MAX_POLL_ATTEMPTS) { attempt ->
+            currentCoroutineContext().ensureActive()
             val request = SteamProtoWriter().apply {
                 writeUint64(1, clientId)
                 writeBytes(2, authIds.requestId)
@@ -1008,6 +889,7 @@ class SteamLoginImportService internal constructor(
     ): LoginResult {
         var clientId = authIds.clientId
         repeat(maxAttempts) { attempt ->
+            currentCoroutineContext().ensureActive()
             val request = SteamProtoWriter().apply {
                 writeUint64(1, clientId)
                 writeBytes(2, authIds.requestId)
@@ -1076,7 +958,7 @@ class SteamLoginImportService internal constructor(
         return pendingResult ?: LoginResult.Failure(strings.get(R.string.steam_message_login_timeout))
     }
 
-    private fun pollQrForToken(
+    private suspend fun pollQrForToken(
         pendingSessionId: String,
         session: PendingAuthSession
     ): QrLoginResult {
@@ -1136,21 +1018,12 @@ class SteamLoginImportService internal constructor(
             }
             val accountName = fields[6]?.asString?.takeIf { it.isNotBlank() } ?: resolvedSteamId
             pendingSessions.remove(pendingSessionId)
-            return when (
-                val loginResult = resolveGuardPayloadAfterLogin(
-                    steamId = resolvedSteamId,
-                    userName = accountName,
-                    accessToken = finalAccessToken,
-                    refreshToken = finalRefreshToken
-                )
-            ) {
-                is LoginResult.ReadyForImport -> QrLoginResult.ReadyForImport(loginResult)
-                is LoginResult.ChallengeRequired -> QrLoginResult.LoginChallengeRequired(loginResult)
-                is LoginResult.Failure -> QrLoginResult.Failure(loginResult.message, loginResult.retryable)
-            }
+            return QrLoginResult.LoginChallengeRequired(
+                requestAuthenticatorConsent(resolvedSteamId, accountName, finalAccessToken, finalRefreshToken)
+            )
         }
 
-        pendingSessions[pendingSessionId] = currentSession
+        pendingSessions.replace(pendingSessionId, session, currentSession)
         return QrLoginResult.ChallengeRequired(
             pendingSessionId = pendingSessionId,
             challengeUrl = currentSession.qrChallengeUrl.orEmpty()
@@ -1275,7 +1148,7 @@ class SteamLoginImportService internal constructor(
             ?: steamIdFromJwt(accessToken)
     }
 
-    private fun resolveLoginPayloadAfterToken(
+    private suspend fun resolveLoginPayloadAfterToken(
         steamId: String,
         userName: String,
         accessToken: String,
@@ -1293,7 +1166,7 @@ class SteamLoginImportService internal constructor(
                 refreshToken = refreshToken
             )
         }
-        return resolveGuardPayloadAfterLogin(
+        return requestAuthenticatorConsent(
             steamId = steamId,
             userName = userName,
             accessToken = accessToken,
@@ -1362,13 +1235,8 @@ class SteamLoginImportService internal constructor(
     private fun decodeAuthApiRequestIdBytes(value: String): ByteArray? {
         val trimmed = value.trim()
         if (trimmed.isBlank()) return null
-        val decoded = listOf(
-            Base64.NO_WRAP,
-            Base64.DEFAULT,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
-            Base64.URL_SAFE or Base64.DEFAULT
-        ).firstNotNullOfOrNull { flags ->
-            runCatching { Base64.decode(trimmed, flags) }
+        val decoded = listOf(Base64.getDecoder(), Base64.getUrlDecoder()).firstNotNullOfOrNull { decoder ->
+            runCatching { decoder.decode(trimmed) }
                 .getOrNull()
                 ?.takeIf { it.isNotEmpty() }
         }
@@ -1412,75 +1280,61 @@ class SteamLoginImportService internal constructor(
         ) : ReplaceAuthenticatorStartResult()
     }
 
-    private fun resolveGuardPayloadAfterLogin(
+    private suspend fun requestAuthenticatorConsent(
         steamId: String,
         userName: String,
         accessToken: String,
         refreshToken: String?
-    ): LoginResult {
-        data class AddAttempt(
-            val token: String,
-            val result: AddAuthenticatorStartResult
+    ): LoginResult.ChallengeRequired {
+        currentCoroutineContext().ensureActive()
+        val id = UUID.randomUUID().toString()
+        val challenges = listOf(SteamGuardChallenge(AUTHENTICATOR_CONSENT))
+        pendingSessions[id] = PendingAuthSession(
+            flow = AuthFlow.AWAITING_CONSENT,
+            userName = userName,
+            clientId = "",
+            requestId = "",
+            steamId = steamId,
+            allowedConfirmations = challenges,
+            addAccessToken = accessToken,
+            addRefreshToken = refreshToken
         )
+        return LoginResult.ChallengeRequired(id, steamId, challenges)
+    }
 
-        val primaryAttempt = AddAttempt(
-            token = accessToken,
-            result = beginAddAuthenticator(
-                steamId = steamId,
-                accountName = userName,
-                accessToken = accessToken
-            )
-        )
-        val addAttempt = if (
-            primaryAttempt.result is AddAuthenticatorStartResult.Failure &&
-            !refreshToken.isNullOrBlank()
-        ) {
-            val refreshedAccess = generateAccessTokenForApp(
-                steamId = steamId,
-                refreshToken = refreshToken
-            )?.accessToken
-            if (!refreshedAccess.isNullOrBlank() && refreshedAccess != accessToken) {
-                logDiag("add authenticator retry with refreshed access token")
-                AddAttempt(
-                    token = refreshedAccess,
-                    result = beginAddAuthenticator(
-                        steamId = steamId,
-                        accountName = userName,
-                        accessToken = refreshedAccess
-                    )
-                )
-            } else {
-                primaryAttempt
-            }
-        } else {
-            primaryAttempt
+    suspend fun confirmAuthenticatorImport(id: String): LoginResult = withContext(Dispatchers.IO) {
+        val session = pendingSessions[id]
+        if (session?.flow != AuthFlow.AWAITING_CONSENT || !pendingSessions.remove(id, session)) {
+            return@withContext LoginResult.Failure(strings.get(R.string.steam_message_session_expired), false)
         }
-
-        return when (val addResult = addAttempt.result) {
+        val accessToken = requireNotNull(session.addAccessToken)
+        val refreshToken = session.addRefreshToken
+        val steamId = session.steamId
+        val userName = session.userName
+        currentCoroutineContext().ensureActive()
+        when (val addResult = beginAddAuthenticator(steamId, userName, accessToken)) {
             is AddAuthenticatorStartResult.AwaitingFinalization -> {
+                currentCoroutineContext().ensureActive()
                 logDiag("resolve guard payload route=add_finalize")
                 createAddAuthenticatorFinalizeChallenge(
                     steamId = steamId,
                     userName = userName,
                     payload = addResult.payload,
-                    finalizeAccessToken = addAttempt.token,
-                    importAccessToken = addAttempt.token,
+                    finalizeAccessToken = accessToken,
+                    importAccessToken = accessToken,
                     refreshToken = refreshToken,
                     confirmType = addResult.confirmType
                 )
             }
 
             AddAuthenticatorStartResult.AuthenticatorPresent -> {
+                currentCoroutineContext().ensureActive()
                 logDiag("resolve guard payload route=replace_existing")
                 when (
-                    val startResult = startReplaceAuthenticatorChallenge(
-                        steamId = steamId,
-                        userName = userName,
-                        accessToken = addAttempt.token,
-                        refreshToken = refreshToken
-                    )
+                    val startResult = startReplaceAuthenticatorChallenge(accessToken)
                 ) {
                     is ReplaceAuthenticatorStartResult.Success -> {
+                        currentCoroutineContext().ensureActive()
                         val pendingSessionId = UUID.randomUUID().toString()
                         pendingSessions[pendingSessionId] = PendingAuthSession(
                             flow = AuthFlow.REPLACE_EXISTING_AUTHENTICATOR,
@@ -1494,7 +1348,7 @@ class SteamLoginImportService internal constructor(
                                     associatedMessage = startResult.challengeHint
                                 )
                             ),
-                            replaceAccessToken = addAttempt.token,
+                            replaceAccessToken = accessToken,
                             replaceRefreshToken = refreshToken
                         )
                         LoginResult.ChallengeRequired(
@@ -1506,14 +1360,14 @@ class SteamLoginImportService internal constructor(
                     }
 
                     is ReplaceAuthenticatorStartResult.Failure -> {
-                        LoginResult.Failure(startResult.message)
+                        LoginResult.Failure(startResult.message, false)
                     }
                 }
             }
 
             is AddAuthenticatorStartResult.Failure -> {
                 logDiag("resolve guard payload route=failed")
-                LoginResult.Failure(addResult.message)
+                LoginResult.Failure(addResult.message, false)
             }
         }
     }
@@ -1618,7 +1472,7 @@ class SteamLoginImportService internal constructor(
             return AddAuthenticatorStartResult.Failure(message)
         }
 
-        val sharedSecret = Base64.encodeToString(sharedSecretBytes, Base64.NO_WRAP)
+        val sharedSecret = Base64.getEncoder().encodeToString(sharedSecretBytes)
         val serialNumber = fields[2]?.asFixed64UnsignedString?.takeIf { it != "0" }
         if (serialNumber.isNullOrBlank()) {
             android.util.Log.w(TAG, "AddAuthenticator missing serial_number, fields=${fields.keys}")
@@ -1644,9 +1498,9 @@ class SteamLoginImportService internal constructor(
             fields[7]?.asString?.takeIf { it.isNotBlank() }
                 ?.let { put("token_gid", JsonPrimitive(it)) }
             fields[8]?.bytes?.takeIf { it.isNotEmpty() }
-                ?.let { put("identity_secret", JsonPrimitive(Base64.encodeToString(it, Base64.NO_WRAP))) }
+                ?.let { put("identity_secret", JsonPrimitive(Base64.getEncoder().encodeToString(it))) }
             fields[9]?.bytes?.takeIf { it.isNotEmpty() }
-                ?.let { put("secret_1", JsonPrimitive(Base64.encodeToString(it, Base64.NO_WRAP))) }
+                ?.let { put("secret_1", JsonPrimitive(Base64.getEncoder().encodeToString(it))) }
             put("status", JsonPrimitive(status.toString()))
             put("device_id", JsonPrimitive(deviceId))
             put("fully_enrolled", JsonPrimitive(false))
@@ -1666,7 +1520,7 @@ class SteamLoginImportService internal constructor(
         )
     }
 
-    private fun finalizeAddAuthenticator(
+    private suspend fun finalizeAddAuthenticator(
         session: PendingAuthSession,
         activationCode: String
     ): LoginResult {
@@ -1683,7 +1537,8 @@ class SteamLoginImportService internal constructor(
             ?: return LoginResult.Failure(strings.get(R.string.steam_message_activation_data), retryable = false)
 
         logDiag("finalize add authenticator start validateSms=${session.addValidateSmsCode}")
-        repeat(31) { attempt ->
+        repeat(2) { attempt ->
+            currentCoroutineContext().ensureActive()
             val authTime = System.currentTimeMillis() / 1000L
             val authenticatorCode = SteamTotp.generateAuthCode(sharedSecret, authTime)
             val request = SteamProtoWriter().apply {
@@ -1723,7 +1578,7 @@ class SteamLoginImportService internal constructor(
             if (status == 89) {
                 return LoginResult.Failure(strings.get(R.string.steam_message_activation_code_invalid))
             }
-            if (success) {
+            if (success && !wantMore && status in listOf(0, 1)) {
                 return LoginResult.ReadyForImport(
                     steamId = session.steamId,
                     payload = payload.markFullyEnrolled(),
@@ -1731,10 +1586,15 @@ class SteamLoginImportService internal constructor(
                     refreshToken = session.addRefreshToken
                 )
             }
-            if (!wantMore && status != 88) {
+            if (!wantMore || status !in listOf(0, 1, 88)) {
                 return LoginResult.Failure(
                     mapTwoFactorStatusToMessage(status) ?: strings.get(R.string.steam_message_activation_status, status)
                 )
+            }
+            // Steam may explicitly require the next time step. Never resend the same code in a loop.
+            if (attempt == 0) {
+                val nextStep = authTime + SteamTotp.secondsRemaining(authTime)
+                delay((nextStep * 1000L - System.currentTimeMillis()).coerceAtLeast(0L))
             }
         }
 
@@ -1765,10 +1625,7 @@ class SteamLoginImportService internal constructor(
     }
 
     private fun startReplaceAuthenticatorChallenge(
-        steamId: String,
-        userName: String,
-        accessToken: String,
-        refreshToken: String?
+        accessToken: String
     ): ReplaceAuthenticatorStartResult {
         try {
             SteamProtoReader(
@@ -1817,43 +1674,19 @@ class SteamLoginImportService internal constructor(
         val accessToken = session.replaceAccessToken
             ?: return LoginResult.Failure(strings.get(R.string.steam_message_replace_session), retryable = false)
 
-        val primaryResult = continueReplaceAuthenticatorChallenge(
+        val result = continueReplaceAuthenticatorChallenge(
             steamId = session.steamId,
             accessToken = accessToken,
             code = code
         )
-        var finalAccessToken = accessToken
-        val finalResult = if (
-            primaryResult.isFailure &&
-            !session.replaceRefreshToken.isNullOrBlank() &&
-            !isInvalidCodeError(primaryResult.exceptionOrNull()?.message.orEmpty())
-        ) {
-            val refreshedAccess = generateAccessTokenForApp(
-                steamId = session.steamId,
-                refreshToken = session.replaceRefreshToken
-            )?.accessToken
-            if (!refreshedAccess.isNullOrBlank() && refreshedAccess != accessToken) {
-                logDiag("replace continue retry with refreshed access token")
-                finalAccessToken = refreshedAccess
-                continueReplaceAuthenticatorChallenge(
-                    steamId = session.steamId,
-                    accessToken = refreshedAccess,
-                    code = code
-                )
-            } else {
-                primaryResult
-            }
-        } else {
-            primaryResult
-        }
-
-        val payload = finalResult.getOrElse { error ->
-            return LoginResult.Failure(error.message ?: strings.get(R.string.steam_message_replace_failed))
+        val payload = result.getOrElse { error ->
+            val message = error.message ?: strings.get(R.string.steam_message_replace_failed)
+            return LoginResult.Failure(message, retryable = isInvalidCodeError(message))
         }
         return LoginResult.ReadyForImport(
             steamId = session.steamId,
             payload = payload,
-            accessToken = finalAccessToken,
+            accessToken = accessToken,
             refreshToken = session.replaceRefreshToken
         )
     }
@@ -1898,7 +1731,7 @@ class SteamLoginImportService internal constructor(
         val sharedSecretBytes = replacementFields?.get(1)?.bytes
         val sharedSecret = sharedSecretBytes
             ?.takeIf { it.isNotEmpty() }
-            ?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+            ?.let { Base64.getEncoder().encodeToString(it) }
         val serialNumber = replacementFields?.get(2)?.asFixed64UnsignedString?.takeIf { it != "0" }
         if (sharedSecret.isNullOrBlank() || serialNumber.isNullOrBlank()) {
             val replacementKeys = replacementFields?.keys?.joinToString(",").orEmpty()
@@ -1927,9 +1760,9 @@ class SteamLoginImportService internal constructor(
             replacementFields?.get(7)?.asString?.takeIf { it.isNotBlank() }
                 ?.let { put("token_gid", JsonPrimitive(it)) }
             replacementFields?.get(8)?.bytes?.takeIf { it.isNotEmpty() }
-                ?.let { put("identity_secret", JsonPrimitive(Base64.encodeToString(it, Base64.NO_WRAP))) }
+                ?.let { put("identity_secret", JsonPrimitive(Base64.getEncoder().encodeToString(it))) }
             replacementFields?.get(9)?.bytes?.takeIf { it.isNotEmpty() }
-                ?.let { put("secret_1", JsonPrimitive(Base64.encodeToString(it, Base64.NO_WRAP))) }
+                ?.let { put("secret_1", JsonPrimitive(Base64.getEncoder().encodeToString(it))) }
             replacementFields?.get(10)?.asInt?.takeIf { it != 0 }
                 ?.let { put("status", JsonPrimitive(it.toString())) }
             replacementFields?.get(11)?.asInt?.takeIf { it != 0 }
@@ -1945,14 +1778,6 @@ class SteamLoginImportService internal constructor(
                 deviceId = resolvedDeviceId,
                 steamGuardJson = canonicalPayload.toString()
             )
-        )
-    }
-
-    private fun buildSteamTokenParams(token: String): Map<String, String> {
-        return mapOf(
-            "access_token" to token,
-            "oauth_token" to token,
-            "key" to token
         )
     }
 
@@ -1972,220 +1797,6 @@ class SteamLoginImportService internal constructor(
             message.contains("eResult=65", ignoreCase = true)
     }
 
-    private data class LegacyRsaKey(
-        val modulusHex: String,
-        val exponentHex: String,
-        val timestamp: String
-    )
-
-    private fun beginLegacyLogin(
-        userName: String,
-        password: String,
-        purpose: LoginPurpose
-    ): LoginResult {
-        val rsaKey = getLegacyRsaKey(userName)
-            ?: return LoginResult.Failure(strings.get(R.string.steam_message_rsa_failed))
-
-        val encryptedPassword = encryptPasswordWithRsa(
-            password = password,
-            modulusHex = rsaKey.modulusHex,
-            exponentHex = rsaKey.exponentHex
-        ) ?: return LoginResult.Failure(strings.get(R.string.steam_message_password_encrypt))
-
-        return executeLegacyLogin(
-            userName = userName,
-            encryptedPassword = encryptedPassword,
-            rsaTimestamp = rsaKey.timestamp,
-            code = null,
-            challengeType = null,
-            emailSteamId = null,
-            purpose = purpose
-        )
-    }
-
-    private fun continueLegacyLogin(
-        session: PendingAuthSession,
-        code: String
-    ): LoginResult {
-        val encryptedPassword = session.legacyEncryptedPassword
-            ?: return LoginResult.Failure(strings.get(R.string.steam_message_session_expired), retryable = false)
-        val rsaTimestamp = session.legacyRsaTimestamp
-            ?: return LoginResult.Failure(strings.get(R.string.steam_message_session_expired), retryable = false)
-        val challengeType = session.legacyChallengeType
-            ?: return LoginResult.Failure(strings.get(R.string.steam_message_session_state), retryable = false)
-
-        return executeLegacyLogin(
-            userName = session.userName,
-            encryptedPassword = encryptedPassword,
-            rsaTimestamp = rsaTimestamp,
-            code = code,
-            challengeType = challengeType,
-            emailSteamId = session.legacyEmailSteamId,
-            purpose = session.purpose
-        )
-    }
-
-    private fun executeLegacyLogin(
-        userName: String,
-        encryptedPassword: String,
-        rsaTimestamp: String,
-        code: String?,
-        challengeType: Int?,
-        emailSteamId: String?,
-        purpose: LoginPurpose
-    ): LoginResult {
-        val doLoginResponse = postForm(
-            URL_LEGACY_DO_LOGIN,
-            mapOf(
-                "username" to userName,
-                "password" to encryptedPassword,
-                "twofactorcode" to if (challengeType == LEGACY_CODE_TYPE_TWO_FACTOR) code.orEmpty() else "",
-                "emailauth" to if (challengeType == LEGACY_CODE_TYPE_EMAIL) code.orEmpty() else "",
-                "loginfriendlyname" to DEVICE_FRIENDLY_NAME,
-                "captchagid" to "-1",
-                "captcha_text" to "",
-                "emailsteamid" to emailSteamId.orEmpty(),
-                "rsatimestamp" to rsaTimestamp,
-                "remember_login" to "true",
-                "donotcache" to System.currentTimeMillis().toString(),
-                "oauth_client_id" to LEGACY_OAUTH_CLIENT_ID,
-                "oauth_scope" to LEGACY_OAUTH_SCOPE
-            )
-        ) ?: return LoginResult.Failure(strings.get(R.string.steam_message_login_request))
-
-        val success = doLoginResponse.boolAny("success") == true
-        val requiresTwoFactor = doLoginResponse.boolAny("requires_twofactor") == true
-        val requiresEmail = doLoginResponse.boolAny("emailauth_needed", "requires_emailauth") == true
-        val requiresCaptcha = doLoginResponse.boolAny("captcha_needed") == true
-        val responseMessage = doLoginResponse.messageString()
-
-        if (success) {
-            val oauth = parseLegacyOauthToken(doLoginResponse)
-            val accessToken = oauth.second
-                ?: return LoginResult.Failure(strings.get(R.string.steam_message_oauth_missing))
-            val steamId = oauth.first ?: userName
-
-            return resolveLoginPayloadAfterToken(
-                steamId = steamId,
-                userName = userName,
-                accessToken = accessToken,
-                refreshToken = null,
-                purpose = purpose
-            )
-        }
-
-        if (requiresCaptcha) {
-            return LoginResult.Failure(
-                responseMessage ?: strings.get(R.string.steam_message_captcha_unsupported),
-                retryable = false
-            )
-        }
-
-        if (requiresTwoFactor) {
-            val pendingSessionId = UUID.randomUUID().toString()
-            val steamId = doLoginResponse.stringAny("steamid", "steam_id") ?: userName
-            pendingSessions[pendingSessionId] = PendingAuthSession(
-                flow = AuthFlow.LEGACY_WEB,
-                purpose = purpose,
-                userName = userName,
-                clientId = "",
-                requestId = "",
-                steamId = steamId,
-                allowedConfirmations = listOf(
-                    SteamGuardChallenge(
-                        confirmationType = LEGACY_CODE_TYPE_TWO_FACTOR,
-                        associatedMessage = responseMessage?.ifBlank { strings.get(R.string.steam_message_enter_token_code) }
-                            ?: strings.get(R.string.steam_message_enter_token_code)
-                    )
-                ),
-                legacyEncryptedPassword = encryptedPassword,
-                legacyRsaTimestamp = rsaTimestamp,
-                legacyEmailSteamId = null,
-                legacyChallengeType = LEGACY_CODE_TYPE_TWO_FACTOR
-            )
-            return LoginResult.ChallengeRequired(
-                pendingSessionId = pendingSessionId,
-                steamId = steamId,
-                challenges = pendingSessions[pendingSessionId]?.allowedConfirmations.orEmpty(),
-                message = responseMessage
-            )
-        }
-
-        if (requiresEmail) {
-            val pendingSessionId = UUID.randomUUID().toString()
-            val steamId = doLoginResponse.stringAny("steamid", "steam_id") ?: userName
-            val emailId = doLoginResponse.stringAny("emailsteamid", "email_steamid")
-            pendingSessions[pendingSessionId] = PendingAuthSession(
-                flow = AuthFlow.LEGACY_WEB,
-                purpose = purpose,
-                userName = userName,
-                clientId = "",
-                requestId = "",
-                steamId = steamId,
-                allowedConfirmations = listOf(
-                    SteamGuardChallenge(
-                        confirmationType = LEGACY_CODE_TYPE_EMAIL,
-                        associatedMessage = responseMessage?.ifBlank { strings.get(R.string.steam_message_enter_email_code) }
-                            ?: strings.get(R.string.steam_message_enter_email_code)
-                    )
-                ),
-                legacyEncryptedPassword = encryptedPassword,
-                legacyRsaTimestamp = rsaTimestamp,
-                legacyEmailSteamId = emailId,
-                legacyChallengeType = LEGACY_CODE_TYPE_EMAIL
-            )
-            return LoginResult.ChallengeRequired(
-                pendingSessionId = pendingSessionId,
-                steamId = steamId,
-                challenges = pendingSessions[pendingSessionId]?.allowedConfirmations.orEmpty(),
-                message = responseMessage
-            )
-        }
-
-        return LoginResult.Failure(
-            responseMessage
-                ?: doLoginResponse.stringAny("message", "extended_error_message")
-                ?: strings.get(R.string.steam_message_login_failed)
-        )
-    }
-
-    private fun parseLegacyOauthToken(payload: JsonObject): Pair<String?, String?> {
-        val directToken = payload.stringAny("oauth_token", "access_token")
-        val directSteamId = payload.stringAny("steamid", "steam_id")
-        if (!directToken.isNullOrBlank()) {
-            return directSteamId to directToken
-        }
-
-        val oauthObj = payload.oauthObject()
-        val oauthToken = oauthObj?.stringAny("oauth_token", "access_token")
-        val oauthSteamId = oauthObj?.stringAny("steamid", "steam_id")
-        return oauthSteamId to oauthToken
-    }
-
-    private fun getLegacyRsaKey(userName: String): LegacyRsaKey? {
-        val response = postForm(
-            URL_LEGACY_RSA_KEY,
-            mapOf(
-                "username" to userName,
-                "donotcache" to System.currentTimeMillis().toString()
-            )
-        ) ?: return null
-
-        val modulus = response.stringAny("publickey_mod", "publickey_modulus")
-        val exponent = response.stringAny("publickey_exp", "publickey_exponent")
-        val timestamp = response.stringAny("timestamp", "rsatimestamp")
-        if (modulus.isNullOrBlank() || exponent.isNullOrBlank() || timestamp.isNullOrBlank()) {
-            android.util.Log.w(TAG, "Legacy RSA response invalid: keys=[${response.keys.joinToString(",")}]")
-            return null
-        }
-
-        return LegacyRsaKey(
-            modulusHex = modulus,
-            exponentHex = exponent,
-            timestamp = timestamp
-        )
-    }
-
     private fun encryptPasswordWithRsa(
         password: String,
         modulusHex: String,
@@ -2200,7 +1811,7 @@ class SteamLoginImportService internal constructor(
             val cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding")
             cipher.init(Cipher.ENCRYPT_MODE, publicKey)
             val encrypted = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
-            Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            Base64.getEncoder().encodeToString(encrypted)
         }.onFailure { error ->
             android.util.Log.e(TAG, "encryptPasswordWithRsa failed: ${error.message}", error)
         }.getOrNull()
@@ -2328,34 +1939,6 @@ class SteamLoginImportService internal constructor(
         return null
     }
 
-    private fun JsonObject.boolAny(vararg keys: String): Boolean? {
-        keys.forEach { key ->
-            val primitive = this[key] as? JsonPrimitive ?: return@forEach
-            val boolValue = primitive.booleanOrNull
-            if (boolValue != null) return boolValue
-            when (primitive.contentOrNull?.trim()?.lowercase()) {
-                "1", "true", "yes" -> return true
-                "0", "false", "no" -> return false
-            }
-        }
-        return null
-    }
-
-    private fun JsonObject.oauthObject(): JsonObject? {
-        val oauthElement = this["oauth"] ?: return null
-        return when (oauthElement) {
-            is JsonObject -> oauthElement
-            is JsonPrimitive -> {
-                val content = oauthElement.contentOrNull ?: return null
-                if (!content.trim().startsWith("{")) return null
-                runCatching {
-                    json.parseToJsonElement(content).jsonObject
-                }.getOrNull()
-            }
-            else -> null
-        }
-    }
-
     private fun JsonObject.eResultInt(): Int? = intAny("_x_eresult", "eresult", "result")
 
     internal fun mapTwoFactorStatusToMessage(status: Int?): String? {
@@ -2379,23 +1962,10 @@ class SteamLoginImportService internal constructor(
             20 -> strings.get(R.string.steam_message_session_conflict)
             63 -> strings.get(R.string.steam_message_extra_verification)
             65 -> strings.get(R.string.steam_message_code_invalid)
-            84 -> strings.get(R.string.steam_message_login_result, 84)
+            84 -> strings.get(R.string.steam_message_rate_limited)
             88 -> strings.get(R.string.steam_message_token_code_invalid)
             89 -> strings.get(R.string.steam_message_sms_email_code_invalid)
             else -> eResult?.let { strings.get(R.string.steam_message_login_result, it) }
-        }
-    }
-
-    private fun JsonObject.allowedConfirmations(): List<SteamGuardChallenge> {
-        val array = (this["allowed_confirmations"] as? JsonArray) ?: return emptyList()
-        return array.mapNotNull { item ->
-            val obj = item as? JsonObject ?: return@mapNotNull null
-            val type = (obj["confirmation_type"] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
-            val message = (obj["associated_message"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-            SteamGuardChallenge(
-                confirmationType = type,
-                associatedMessage = message
-            )
         }
     }
 }

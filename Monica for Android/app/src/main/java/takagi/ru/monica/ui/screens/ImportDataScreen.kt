@@ -32,6 +32,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.steam.service.SteamLoginImportService
+import takagi.ru.monica.steam.ui.SteamAuthenticatorConsentDialog
+import takagi.ru.monica.steam.ui.SteamKeyOnlyImportDialog
+import takagi.ru.monica.steam.ui.SteamLoginHeading
+import takagi.ru.monica.steam.ui.SteamViewModel
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,6 +144,9 @@ fun ImportDataScreen(
     onSubmitSteamLoginImportCode: suspend (String, String, Int, String?) -> DataExportImportViewModel.SteamLoginImportState = { _, _, _, _ ->
         DataExportImportViewModel.SteamLoginImportState.Failure("Not implemented")
     }, // Steam 登录导入（提交验证码）
+    onConfirmSteamLoginImport: suspend (String, String?) -> DataExportImportViewModel.SteamLoginImportState = { _, _ ->
+        DataExportImportViewModel.SteamLoginImportState.Failure("Not implemented")
+    },
     onClearSteamLoginImportSession: (String) -> Unit = {}, // 清理 Steam 登录会话
     importProgress: takagi.ru.monica.transfer.TransferProgress? = null,
     onImportZip: suspend (Uri, String?, Boolean) -> Result<Int>,  // Monica ZIP导入
@@ -277,6 +286,143 @@ fun ImportDataScreen(
 
     val effectiveImportType = if (importType == "csv_group") csvImportType else importType
     val isSteamLoginMode = effectiveImportType == "steam" && steamImportMode == "login"
+    var steamConsentId by remember { mutableStateOf<String?>(null) }
+    var steamLocal by remember { mutableStateOf(false) }
+    var steamJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun clearSteamChallenge() {
+        steamLoginPendingSessionId?.let(onClearSteamLoginImportSession)
+        steamLoginPendingSessionId = null
+        steamConsentId = null
+        steamLoginChallengeType = 0
+        steamLoginChallengeCodeInput = ""
+        steamLoginChallengeHint = ""
+    }
+    fun exitSteamLogin() {
+        steamJob?.cancel()
+        steamJob = null
+        clearSteamChallenge()
+        steamLoginPasswordInput = ""
+        steamLoginPasswordVisible = false
+        steamLoginUserNameInput = ""
+        showSteamPasswordPicker = false
+        steamImportMode = "mafile"
+        steamLocal = false
+        localImporting = false
+    }
+    fun submitSteamLogin(confirmId: String? = null) {
+        if (localImporting || !SessionManager.isUnlocked.value) return
+        if (confirmId != null && (steamConsentId == null || confirmId != steamLoginPendingSessionId)) return
+        if (steamConsentId != null && confirmId == null) return
+        val generation = SessionManager.lockGeneration.value
+        localImporting = true
+        steamJob = scope.launch {
+            try {
+                val customName = steamCustomNameInput.trim().takeIf { it.isNotBlank() }
+                val loginState = if (confirmId != null) {
+                    onConfirmSteamLoginImport(confirmId, customName)
+                } else if (steamLoginPendingSessionId.isNullOrBlank()) {
+                    onBeginSteamLoginImport(
+                        steamLoginUserNameInput.trim(),
+                        steamLoginPasswordInput,
+                        customName
+                    )
+                } else {
+                    onSubmitSteamLoginImportCode(
+                        steamLoginPendingSessionId.orEmpty(),
+                        steamLoginChallengeCodeInput.trim(),
+                        steamLoginChallengeType,
+                        customName
+                    )
+                }
+
+                if (!SessionManager.isUnlocked.value || generation != SessionManager.lockGeneration.value) {
+                    if (loginState is DataExportImportViewModel.SteamLoginImportState.ChallengeRequired) {
+                        onClearSteamLoginImportSession(loginState.pendingSessionId)
+                    }
+                    exitSteamLogin()
+                    return@launch
+                }
+                localImporting = false
+                when (loginState) {
+                    is DataExportImportViewModel.SteamLoginImportState.ChallengeRequired -> {
+                        steamLoginPendingSessionId = loginState.pendingSessionId
+                        val challenge = loginState.challenges.firstOrNull()
+                        val type = challenge?.confirmationType ?: 0
+                        steamLoginChallengeType = SteamLoginImportService.manualCodeTypeForPollingChallenge(type) ?: type
+                        steamConsentId = loginState.steamId.takeIf { type == SteamLoginImportService.AUTHENTICATOR_CONSENT }
+                        steamLoginChallengeHint = loginState.challenges.firstOrNull()?.associatedMessage.orEmpty()
+                        // 每次进入挑战阶段都清空输入框，避免二次提交用到旧验证码
+                        steamLoginChallengeCodeInput = ""
+                        if (steamConsentId == null) snackbarHostState.showSnackbar(
+                            loginState.message
+                                ?: screenStrings.get(R.string.import_type_steam_login_challenge_required)
+                        )
+                    }
+
+                    is DataExportImportViewModel.SteamLoginImportState.Imported -> {
+                        clearSteamChallenge()
+                        steamLoginPasswordInput = ""
+                        handleImportResult(
+                            Result.success(loginState.count),
+                            context,
+                            snackbarHostState,
+                            effectiveImportType,
+                            onNavigateBack
+                        )
+                    }
+
+                    is DataExportImportViewModel.SteamLoginImportState.Failure -> {
+                        if (!loginState.retryable || confirmId != null) clearSteamChallenge()
+                        snackbarHostState.showSnackbar(loginState.message)
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                clearSteamChallenge()
+                localImporting = false
+                snackbarHostState.showSnackbar(screenStrings.get(R.string.steam_import_failed))
+            } finally {
+                if (steamJob == coroutineContext[kotlinx.coroutines.Job]) localImporting = false
+            }
+        }
+    }
+    if (isSteamLoginMode || steamLocal) {
+        DisposableEffect(Unit) {
+            onDispose { exitSteamLogin() }
+        }
+        LaunchedEffect(Unit) {
+            SessionManager.isUnlocked.collect { if (!it) exitSteamLogin() }
+        }
+    }
+    steamConsentId?.let { steamId ->
+        val session = steamLoginPendingSessionId ?: return@let
+        SteamAuthenticatorConsentDialog(
+            steamId = steamId,
+            busy = localImporting,
+            onConfirm = { submitSteamLogin(session) },
+            onDismiss = { exitSteamLogin() }
+        )
+    }
+    if (steamLocal) {
+        val model: SteamViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+            factory = remember(context) { SteamViewModel.factory(context) }
+        )
+        val state by model.uiState.collectAsState()
+        LaunchedEffect(state.message) {
+            state.message?.let { message ->
+                model.clearMessage()
+                if (message == screenStrings.get(R.string.steam_account_imported_code_only)) steamLocal = false
+                scope.launch { snackbarHostState.showSnackbar(message) }
+            }
+        }
+        SteamKeyOnlyImportDialog(
+            onDismissRequest = { steamLocal = false },
+            onImport = { display, account, secret ->
+                if (!model.uiState.value.loading) model.importCodeOnlyKey(display, account, secret)
+            }
+        )
+    }
     val googleQr = effectiveImportType == "google_qr"
     var scanning by remember(destination, effectiveImportType) { mutableStateOf(false) }
     if (scanning && authenticatorModel != null) {
@@ -435,75 +581,7 @@ fun ImportDataScreen(
                                 return@Button
                             }
                             if (isSteamLoginMode) {
-                                scope.launch {
-                                    localImporting = true
-                                    try {
-                                        val customName = steamCustomNameInput.trim().takeIf { it.isNotBlank() }
-                                        val loginState = if (steamLoginPendingSessionId.isNullOrBlank()) {
-                                            onBeginSteamLoginImport(
-                                                steamLoginUserNameInput.trim(),
-                                                steamLoginPasswordInput,
-                                                customName
-                                            )
-                                        } else {
-                                            onSubmitSteamLoginImportCode(
-                                                steamLoginPendingSessionId.orEmpty(),
-                                                steamLoginChallengeCodeInput.trim(),
-                                                steamLoginChallengeType,
-                                                customName
-                                            )
-                                        }
-
-                                        when (loginState) {
-                                            is DataExportImportViewModel.SteamLoginImportState.ChallengeRequired -> {
-                                                steamLoginPendingSessionId = loginState.pendingSessionId
-                                                steamLoginChallengeType = loginState.challenges.firstOrNull()?.confirmationType ?: 0
-                                                steamLoginChallengeHint = loginState.challenges.firstOrNull()?.associatedMessage.orEmpty()
-                                                // 每次进入挑战阶段都清空输入框，避免二次提交用到旧验证码
-                                                steamLoginChallengeCodeInput = ""
-                                                localImporting = false
-                                                snackbarHostState.showSnackbar(
-                                                    loginState.message
-                                                        ?: screenStrings.get(R.string.import_type_steam_login_challenge_required)
-                                                )
-                                            }
-
-                                            is DataExportImportViewModel.SteamLoginImportState.Imported -> {
-                                                steamLoginPendingSessionId = null
-                                                steamLoginChallengeType = 0
-                                                steamLoginChallengeCodeInput = ""
-                                                steamLoginChallengeHint = ""
-                                                localImporting = false
-                                                handleImportResult(
-                                                    Result.success(loginState.count),
-                                                    context,
-                                                    snackbarHostState,
-                                                    effectiveImportType,
-                                                    onNavigateBack
-                                                )
-                                            }
-
-                                            is DataExportImportViewModel.SteamLoginImportState.Failure -> {
-                                                localImporting = false
-                                                snackbarHostState.showSnackbar(loginState.message)
-                                            }
-                                        }
-                                    } catch (e: Exception) {
-                                        if (e is CancellationException) {
-                                            throw e
-                                        }
-                                        android.util.Log.e("ImportDataScreen", "导入异常", e)
-                                        localImporting = false
-                                        snackbarHostState.showSnackbar(
-                                            screenStrings.get(
-                                                R.string.import_data_error_exception,
-                                                e.message ?: screenStrings.get(R.string.import_data_unknown_error)
-                                            )
-                                        )
-                                    } finally {
-                                        localImporting = false
-                                    }
-                                }
+                                submitSteamLogin()
                             } else {
                                 selectedFileUri?.let { uri ->
                                     scope.launch {
@@ -915,11 +993,18 @@ fun ImportDataScreen(
                                 .animateMonicaContentSize(),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.import_type_steam_mode_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            if (isSteamLoginMode) {
+                                SteamLoginHeading(stringResource(R.string.import_type_steam_mode_title)) {
+                                    exitSteamLogin()
+                                    steamLocal = true
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.import_type_steam_mode_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -927,19 +1012,13 @@ fun ImportDataScreen(
                                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                             ) {
                                 FilledTonalToggleButton(
+                                    enabled = !localImporting,
                                     checked = steamImportMode == "mafile",
                                     onCheckedChange = {
-                                        if (steamLoginPendingSessionId != null) {
-                                            onClearSteamLoginImportSession(steamLoginPendingSessionId.orEmpty())
-                                        }
-                                        steamImportMode = "mafile"
+                                        exitSteamLogin()
                                         steamDeviceIdInput = ""
                                         steamGuardJsonInput = ""
                                         steamCustomNameInput = ""
-                                        steamLoginPendingSessionId = null
-                                        steamLoginChallengeType = 0
-                                        steamLoginChallengeCodeInput = ""
-                                        steamLoginChallengeHint = ""
                                     },
                                     modifier = Modifier
                                         .weight(1f)
@@ -953,8 +1032,10 @@ fun ImportDataScreen(
                                     )
                                 }
                                 FilledTonalToggleButton(
+                                    enabled = !localImporting,
                                     checked = steamImportMode == "login",
                                     onCheckedChange = {
+                                        if (isSteamLoginMode) return@FilledTonalToggleButton
                                         steamImportMode = "login"
                                         selectedFileUri = null
                                         selectedFileName = null
@@ -986,7 +1067,7 @@ fun ImportDataScreen(
                                     onClick = { showSteamPasswordPicker = true },
                                     shapes = ButtonDefaults.shapes(),
                                     modifier = Modifier.fillMaxWidth(),
-                                    enabled = steamLoginPendingSessionId.isNullOrBlank(),
+                                    enabled = !localImporting && steamLoginPendingSessionId.isNullOrBlank(),
                                 ) {
                                     Icon(Icons.Default.Key, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -998,7 +1079,7 @@ fun ImportDataScreen(
                                     label = { Text(stringResource(R.string.import_type_steam_login_username_label)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
-                                    enabled = steamLoginPendingSessionId.isNullOrBlank(),
+                                    enabled = !localImporting && steamLoginPendingSessionId.isNullOrBlank(),
                                 )
                                 OutlinedTextField(
                                     value = steamLoginPasswordInput,
@@ -1027,7 +1108,7 @@ fun ImportDataScreen(
                                     },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
-                                    enabled = steamLoginPendingSessionId.isNullOrBlank(),
+                                    enabled = !localImporting && steamLoginPendingSessionId.isNullOrBlank(),
                                 )
                                 if (!steamLoginPendingSessionId.isNullOrBlank()) {
                                     if (steamLoginChallengeHint.isNotBlank()) {

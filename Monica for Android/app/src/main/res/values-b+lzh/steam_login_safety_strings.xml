@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">他方應用登入之險</string>
+    <string name="steam_online_risk_body">Monica 非 Steam 官方所製。登入或致安全警示，帳戶亦或暫受限。惟己所請方可准之。若僅需動態驗證碼，可匯入舊鑰，於本機生成，毋須登入。</string>
+    <string name="steam_guard_consent_title">添置或遷移 Steam 驗證器乎？</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\n續則添置驗證器，已有者遷至 Monica。遷畢，舊器之碼即失效，Steam 或暫限交易及市集之用。</string>
+    <string name="steam_guard_consent_action">添置或遷移</string>
+    <string name="steam_online_generate_qr">生成二維碼</string>
+</resources>

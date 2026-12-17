@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_online_risk_title">第三方登入風險</string>
+    <string name="steam_online_risk_body">Monica 是第三方應用程式。線上登入可能觸發 Steam 安全警示或帳號暫時受限。請只核准您本人發起的請求。若只需要動態驗證碼，可在本機匯入現有金鑰，無需登入。</string>
+    <string name="steam_guard_consent_title">新增或移轉 Steam 驗證器？</string>
+    <string name="steam_guard_consent_body">SteamID %1$s\n\n繼續將為此帳號新增驗證器，或將現有驗證器移轉至 Monica。移轉後，舊驗證器的動態碼會失效，Steam 可能暫時限制交易和市集操作。</string>
+    <string name="steam_guard_consent_action">新增或移轉</string>
+    <string name="steam_online_generate_qr">產生 QR 碼</string>
+</resources>
