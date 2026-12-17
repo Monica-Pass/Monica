@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">Đang phân tích vấn đề có thể sửa</string>
     <string name="mdbx_ui_repair_analyzing_description">Đang chuẩn bị kế hoạch sửa chữa theo giao dịch cho %1$s. Cơ sở dữ liệu không bị thay đổi khi phân tích.</string>
     <string name="mdbx_ui_repair_processing">Đang áp dụng sửa chữa an toàn</string>
-    <string name="mdbx_ui_repair_processing_description">Vấn đề cần sửa: %1$s. MDBX2 tạo ảnh chụp khôi phục trước, rồi ghi và kiểm tra lại mọi thứ trong một giao dịch.</string>
+    <string name="mdbx_ui_repair_processing_description">Vấn đề cần sửa: %1$s. MDBX3 tạo ảnh chụp khôi phục trước, rồi ghi và kiểm tra lại mọi thứ trong một giao dịch.</string>
     <string name="mdbx_ui_repair_choose_resolution">Chọn cách giải quyết xung đột</string>
     <string name="mdbx_ui_repair_conflict_position">Xung đột %1$s/%2$s ·\u0020Vấn đề khác được sửa tự động: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">Giữ nội dung hiện tại và xóa dấu xóa không hợp lệ</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">Đang tải cấu trúc</string>
     <string name="mdbx_ui_open_existing_database">Mở cơ sở dữ liệu hiện có</string>
     <string name="mdbx_ui_repair_verify_title">Xác minh xóa mục xung đột</string>
-    <string name="mdbx_ui_repair_verify_subtitle">Xác nhận cho phép MDBX2 xóa nội dung hiện tại và giữ bản ghi xóa hợp lệ</string>
+    <string name="mdbx_ui_repair_verify_subtitle">Xác nhận cho phép MDBX3 xóa nội dung hiện tại và giữ bản ghi xóa hợp lệ</string>
     <string name="mdbx_ui_repair_verify_delete_title">Xóa mục xung đột sau khi xác minh</string>
     <string name="mdbx_ui_repair_verify_delete_description">Thao tác này xóa nội dung cơ sở dữ liệu hiện tại và giữ bản ghi xóa hợp lệ để đồng bộ. Ảnh chụp khôi phục vẫn được tạo tự động trước khi bắt đầu sửa.</string>
     <string name="mdbx_ui_verify_and_delete">Xác minh và xóa</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">Xác thực sinh trắc học không khả dụng trên thiết bị này</string>
     <string name="mdbx_ui_migration_preflight_title">Kiểm tra nội dung chuyển đổi</string>
     <string name="mdbx_ui_migration_preflight_description">Đang đọc cơ sở dữ liệu nguồn và kiểm tra mục, tệp đính kèm</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">Chuyển sang MDBX2</string>
-    <string name="mdbx_ui_migration_source_preserved">Cơ sở dữ liệu nguồn giữ nguyên. Một cơ sở dữ liệu MDBX2 cục bộ riêng sẽ được tạo.</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">Chuyển sang MDBX3</string>
+    <string name="mdbx_ui_migration_source_preserved">Cơ sở dữ liệu nguồn giữ nguyên. Một cơ sở dữ liệu MDBX3 cục bộ riêng sẽ được tạo.</string>
     <string name="mdbx_ui_active_entries">Mục đang dùng</string>
     <string name="mdbx_ui_deletion_records">Bản ghi xóa</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">Kiểm tra lại cơ sở dữ liệu nguồn</string>
     <string name="mdbx_ui_migration_stage_entries">Sao chép mục</string>
     <string name="mdbx_ui_migration_stage_attachments">Sao chép tệp đính kèm</string>
-    <string name="mdbx_ui_migration_stage_verifying">Mở lại và xác minh dữ liệu MDBX2</string>
+    <string name="mdbx_ui_migration_stage_verifying">Mở lại và xác minh dữ liệu MDBX3</string>
     <string name="mdbx_ui_migration_stage_index">Cập nhật chỉ mục dữ liệu Monica</string>
     <string name="mdbx_ui_manager_local_title">Cơ sở dữ liệu MDBX cục bộ</string>
     <string name="mdbx_ui_manager_webdav_title">Cơ sở dữ liệu MDBX WebDAV</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">Mục</string>
     <string name="mdbx_ui_done">Xong</string>
     <string name="mdbx_ui_manual">Thủ công</string>
-    <string name="mdbx_ui_repair_mdbx2_only">Chỉ cơ sở dữ liệu MDBX2 hỗ trợ sửa tự động</string>
+    <string name="mdbx_ui_repair_mdbx2_only">Chỉ cơ sở dữ liệu MDBX3 hỗ trợ sửa tự động</string>
     <string name="mdbx_ui_repair_no_issues">Không có vấn đề tình trạng nào có thể sửa tự động</string>
     <string name="mdbx_ui_repair_plan_unavailable">Không thể tạo kế hoạch sửa an toàn cho các vấn đề này. Hãy kiểm tra lại cơ sở dữ liệu.</string>
     <string name="mdbx_ui_repair_missing_choice">Chưa chọn cách sửa cho %1$s %2$s</string>

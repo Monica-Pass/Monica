@@ -1592,7 +1592,7 @@
     <string name="mdbx_create_new_vault_button">Create New Vault</string>
     <string name="mdbx_your_vaults">Your Vaults</string>
     <string name="mdbx_delete_vault_title">Delete Vault</string>
-    <string name="mdbx_delete_vault_message">Delete “%s” from Monica?\n\nThis removes the vault data stored locally in Monica. Any Monica-managed MDBX2 file for this vault is also deleted. Original files in external storage or the cloud are kept.</string>
+    <string name="mdbx_delete_vault_message">Delete “%s” from Monica?\n\nThis removes the vault data stored locally in Monica. Any Monica-managed MDBX3 file for this vault is also deleted. Original files in external storage or the cloud are kept.</string>
     <string name="mdbx_delete">Delete</string>
     <string name="mdbx_cancel">Cancel</string>
     <string name="mdbx_set_default">Set as default</string>

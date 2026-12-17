@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">Анализ устранимых проблем</string>
     <string name="mdbx_ui_repair_analyzing_description">Подготовка плана исправления в транзакции для %1$s. Во время анализа база данных не изменяется.</string>
     <string name="mdbx_ui_repair_processing">Безопасное исправление</string>
-    <string name="mdbx_ui_repair_processing_description">Проблем для исправления: %1$s. MDBX2 сначала создаст снимок для восстановления, затем выполнит запись и повторную проверку в одной транзакции.</string>
+    <string name="mdbx_ui_repair_processing_description">Проблем для исправления: %1$s. MDBX3 сначала создаст снимок для восстановления, затем выполнит запись и повторную проверку в одной транзакции.</string>
     <string name="mdbx_ui_repair_choose_resolution">Выберите способ разрешения конфликта</string>
     <string name="mdbx_ui_repair_conflict_position">Конфликт %1$s/%2$s ·\u0020Дополнительных проблем для автоматического исправления: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">Сохранить текущее содержимое и удалить неверные маркеры удаления</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">Загрузка структуры</string>
     <string name="mdbx_ui_open_existing_database">Открыть существующую базу данных</string>
     <string name="mdbx_ui_repair_verify_title">Подтвердите удаление конфликтующих объектов</string>
-    <string name="mdbx_ui_repair_verify_subtitle">Подтвердите удаление текущего содержимого средствами MDBX2 с сохранением корректной записи об удалении</string>
+    <string name="mdbx_ui_repair_verify_subtitle">Подтвердите удаление текущего содержимого средствами MDBX3 с сохранением корректной записи об удалении</string>
     <string name="mdbx_ui_repair_verify_delete_title">Удалить конфликтующие объекты после проверки</string>
     <string name="mdbx_ui_repair_verify_delete_description">Текущее содержимое будет удалено, а корректная запись об удалении сохранится для синхронизации. Перед исправлением автоматически создаётся снимок для восстановления.</string>
     <string name="mdbx_ui_verify_and_delete">Подтвердить и удалить</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">Биометрическая аутентификация недоступна на этом устройстве</string>
     <string name="mdbx_ui_migration_preflight_title">Проверить содержимое для переноса</string>
     <string name="mdbx_ui_migration_preflight_description">Чтение исходной базы и проверка записей и вложений</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">Перенести в MDBX2</string>
-    <string name="mdbx_ui_migration_source_preserved">Исходная база останется без изменений. Будет создана отдельная локальная база MDBX2.</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">Перенести в MDBX3</string>
+    <string name="mdbx_ui_migration_source_preserved">Исходная база останется без изменений. Будет создана отдельная локальная база MDBX3.</string>
     <string name="mdbx_ui_active_entries">Активные записи</string>
     <string name="mdbx_ui_deletion_records">Записи об удалении</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">Повторная проверка исходной базы</string>
     <string name="mdbx_ui_migration_stage_entries">Копирование записей</string>
     <string name="mdbx_ui_migration_stage_attachments">Копирование вложений</string>
-    <string name="mdbx_ui_migration_stage_verifying">Повторное открытие и проверка данных MDBX2</string>
+    <string name="mdbx_ui_migration_stage_verifying">Повторное открытие и проверка данных MDBX3</string>
     <string name="mdbx_ui_migration_stage_index">Обновление индекса данных Monica</string>
     <string name="mdbx_ui_manager_local_title">Локальные базы MDBX</string>
     <string name="mdbx_ui_manager_webdav_title">Базы MDBX в WebDAV</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">Запись</string>
     <string name="mdbx_ui_done">Готово</string>
     <string name="mdbx_ui_manual">Вручную</string>
-    <string name="mdbx_ui_repair_mdbx2_only">Автоматическое исправление доступно только для баз MDBX2</string>
+    <string name="mdbx_ui_repair_mdbx2_only">Автоматическое исправление доступно только для баз MDBX3</string>
     <string name="mdbx_ui_repair_no_issues">Нет проблем, которые можно исправить автоматически</string>
     <string name="mdbx_ui_repair_plan_unavailable">Не удалось создать безопасный план исправления. Проверьте базу данных снова.</string>
     <string name="mdbx_ui_repair_missing_choice">Не выбран способ исправления для %1$s %2$s</string>

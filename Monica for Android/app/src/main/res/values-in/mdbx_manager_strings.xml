@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">Menganalisis masalah yang dapat diperbaiki</string>
     <string name="mdbx_ui_repair_analyzing_description">Mempersiapkan rencana perbaikan transaksional untuk %1$s. Basis data tidak diubah selama analisis.</string>
     <string name="mdbx_ui_repair_processing">Menerapkan perbaikan yang aman</string>
-    <string name="mdbx_ui_repair_processing_description">Masalah yang perlu diperbaiki: %1$s. MDBX2 membuat snapshot pemulihan terlebih dahulu, lalu menulis dan memeriksa ulang semuanya dalam satu transaksi.</string>
+    <string name="mdbx_ui_repair_processing_description">Masalah yang perlu diperbaiki: %1$s. MDBX3 membuat snapshot pemulihan terlebih dahulu, lalu menulis dan memeriksa ulang semuanya dalam satu transaksi.</string>
     <string name="mdbx_ui_repair_choose_resolution">Pilih cara menyelesaikan konflik</string>
     <string name="mdbx_ui_repair_conflict_position">Konflik %1$s/%2$s ·\u0020Masalah tambahan yang perlu diperbaiki secara otomatis: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">Pertahankan konten terkini dan hapus penanda penghapusan yang tidak valid</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">Memuat struktur</string>
     <string name="mdbx_ui_open_existing_database">Buka database yang ada</string>
     <string name="mdbx_ui_repair_verify_title">Verifikasi penghapusan item yang bertentangan</string>
-    <string name="mdbx_ui_repair_verify_subtitle">Konfirmasikan bahwa MDBX2 dapat menghapus konten saat ini dan menyimpan catatan penghapusan yang valid</string>
+    <string name="mdbx_ui_repair_verify_subtitle">Konfirmasikan bahwa MDBX3 dapat menghapus konten saat ini dan menyimpan catatan penghapusan yang valid</string>
     <string name="mdbx_ui_repair_verify_delete_title">Hapus item yang bertentangan setelah verifikasi</string>
     <string name="mdbx_ui_repair_verify_delete_description">Ini menghapus konten database saat ini dan menyimpan catatan penghapusan yang valid untuk sinkronisasi. Snapshot pemulihan akan tetap dibuat secara otomatis sebelum perbaikan dimulai.</string>
     <string name="mdbx_ui_verify_and_delete">Verifikasi dan hapus</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">Otentikasi biometrik tidak tersedia di perangkat ini</string>
     <string name="mdbx_ui_migration_preflight_title">Periksa konten migrasi</string>
     <string name="mdbx_ui_migration_preflight_description">Membaca database sumber dan memeriksa entri dan lampiran</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">Bermigrasi ke MDBX2</string>
-    <string name="mdbx_ui_migration_source_preserved">Basis data sumber tetap tidak berubah. Basis data MDBX2 lokal terpisah akan dibuat.</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">Bermigrasi ke MDBX3</string>
+    <string name="mdbx_ui_migration_source_preserved">Basis data sumber tetap tidak berubah. Basis data MDBX3 lokal terpisah akan dibuat.</string>
     <string name="mdbx_ui_active_entries">Entri aktif</string>
     <string name="mdbx_ui_deletion_records">Penghapusan catatan</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">Periksa kembali database sumber</string>
     <string name="mdbx_ui_migration_stage_entries">Salin entri</string>
     <string name="mdbx_ui_migration_stage_attachments">Salin lampiran</string>
-    <string name="mdbx_ui_migration_stage_verifying">Buka kembali dan verifikasi data MDBX2</string>
+    <string name="mdbx_ui_migration_stage_verifying">Buka kembali dan verifikasi data MDBX3</string>
     <string name="mdbx_ui_migration_stage_index">Perbarui indeks data Monica</string>
     <string name="mdbx_ui_manager_local_title">Basis data MDBX lokal</string>
     <string name="mdbx_ui_manager_webdav_title">basis data WebDAV MDBX</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">Masuk</string>
     <string name="mdbx_ui_done">Selesai</string>
     <string name="mdbx_ui_manual">Petunjuk</string>
-    <string name="mdbx_ui_repair_mdbx2_only">Perbaikan otomatis hanya tersedia untuk database MDBX2</string>
+    <string name="mdbx_ui_repair_mdbx2_only">Perbaikan otomatis hanya tersedia untuk database MDBX3</string>
     <string name="mdbx_ui_repair_no_issues">Tidak ada masalah kesehatan yang dapat diperbaiki secara otomatis</string>
     <string name="mdbx_ui_repair_plan_unavailable">Rencana perbaikan yang aman tidak dapat dibuat untuk masalah ini. Periksa database lagi.</string>
     <string name="mdbx_ui_repair_missing_choice">Tidak ada pilihan perbaikan yang diberikan untuk %1$s %2$s</string>

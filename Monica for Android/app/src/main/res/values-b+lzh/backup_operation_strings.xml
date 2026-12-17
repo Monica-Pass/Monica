@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">已略非 Monica 本地密藏之项 %1$d 条</string>
     <string name="backup_detached_items_repaired">旧 KeePass 所联密藏之项 %1$d 条，已复为 Monica 本地之项</string>
     <string name="backup_external_passkeys_skipped">已略非 Monica 本地通行之钥 %1$d 条</string>
-    <string name="backup_mdbx_local_restore">已备份 MDBX2 之项 %1$d 条。复之则成 Monica 本地之项，不重建 MDBX2 密库文件。</string>
+    <string name="backup_mdbx_local_restore">已备份 MDBX3 之项 %1$d 条。复之则成 Monica 本地之项，不重建 MDBX3 密库文件。</string>
     <string name="backup_keepass_enable_encryption">KeePass 密库“%1$s”含内部钥文件副本，请先启备份加密。</string>
     <string name="backup_keepass_key_read_failed">“%1$s”之内部钥文件不可读：%2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">“%1$s”之钥文件指印不合</string>

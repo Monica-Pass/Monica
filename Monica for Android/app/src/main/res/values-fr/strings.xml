@@ -1440,7 +1440,7 @@
     <string name="mdbx_create_new_vault_button">Créer un nouveau coffre</string>
     <string name="mdbx_your_vaults">Vos coffres</string>
     <string name="mdbx_delete_vault_title">Supprimer le coffre</string>
-    <string name="mdbx_delete_vault_message">Supprimer « %s » de Monica ?\n\nLes données du coffre stockées localement dans Monica seront supprimées, ainsi que tout fichier MDBX2 de ce coffre géré par Monica. Les fichiers originaux du stockage externe ou du cloud seront conservés.</string>
+    <string name="mdbx_delete_vault_message">Supprimer « %s » de Monica ?\n\nLes données du coffre stockées localement dans Monica seront supprimées, ainsi que tout fichier MDBX3 de ce coffre géré par Monica. Les fichiers originaux du stockage externe ou du cloud seront conservés.</string>
     <string name="mdbx_delete">Supprimer</string>
     <string name="mdbx_cancel">Annuler</string>
     <string name="mdbx_set_default">Définir par défaut</string>

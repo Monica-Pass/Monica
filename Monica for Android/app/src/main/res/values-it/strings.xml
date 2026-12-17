@@ -1440,7 +1440,7 @@
     <string name="mdbx_create_new_vault_button">"Crea nuovo vault"</string>
     <string name="mdbx_your_vaults">"I tuoi vault"</string>
     <string name="mdbx_delete_vault_title">"Elimina Vault"</string>
-    <string name="mdbx_delete_vault_message">Eliminare «%s» da Monica?\n\nVerranno rimossi i dati della cassaforte salvati localmente in Monica e gli eventuali file MDBX2 della cassaforte gestiti da Monica. I file originali nella memoria esterna o nel cloud verranno conservati.</string>
+    <string name="mdbx_delete_vault_message">Eliminare «%s» da Monica?\n\nVerranno rimossi i dati della cassaforte salvati localmente in Monica e gli eventuali file MDBX3 della cassaforte gestiti da Monica. I file originali nella memoria esterna o nel cloud verranno conservati.</string>
     <string name="mdbx_delete">"Elimina"</string>
     <string name="mdbx_cancel">"Annulla"</string>
     <string name="mdbx_set_default">"Imposta come predefinito"</string>

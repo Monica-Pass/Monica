@@ -3838,7 +3838,7 @@
     <string name="mdbx_create_new_vault_button">新しい保管庫を作成</string>
     <string name="mdbx_your_vaults">自分の保管庫</string>
     <string name="mdbx_delete_vault_title">保管庫を削除</string>
-    <string name="mdbx_delete_vault_message">「%s」を Monica から削除しますか？\n\nMonica 内に保存されたこの保管庫のローカルデータと、Monica が管理するこの保管庫の MDBX2 ファイルが削除されます。外部ストレージやクラウドの元ファイルは残ります。</string>
+    <string name="mdbx_delete_vault_message">「%s」を Monica から削除しますか？\n\nMonica 内に保存されたこの保管庫のローカルデータと、Monica が管理するこの保管庫の MDBX3 ファイルが削除されます。外部ストレージやクラウドの元ファイルは残ります。</string>
     <string name="mdbx_delete">削除</string>
     <string name="mdbx_cancel">キャンセル</string>
     <string name="mdbx_set_default">既定に設定</string>

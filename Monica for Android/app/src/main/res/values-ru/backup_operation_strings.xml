@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Пропущено защищённых записей вне локального хранилища Monica: %1$d</string>
     <string name="backup_detached_items_repaired">Защищённых записей с устаревшими ссылками KeePass восстановлено как локальные записи Monica: %1$d</string>
     <string name="backup_external_passkeys_skipped">Пропущено ключей доступа вне локального хранилища Monica: %1$d</string>
-    <string name="backup_mdbx_local_restore">Сохранено записей MDBX2: %1$d. При восстановлении этой копии будут созданы локальные записи Monica; файл базы данных MDBX2 не воссоздаётся.</string>
+    <string name="backup_mdbx_local_restore">Сохранено записей MDBX3: %1$d. При восстановлении этой копии будут созданы локальные записи Monica; файл базы данных MDBX3 не воссоздаётся.</string>
     <string name="backup_keepass_enable_encryption">База KeePass «%1$s» содержит копию закрытого файла ключа. Сначала включите шифрование резервной копии.</string>
     <string name="backup_keepass_key_read_failed">Не удалось прочитать закрытый файл ключа для «%1$s»: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">Не удалось проверить отпечаток файла ключа для «%1$s»</string>

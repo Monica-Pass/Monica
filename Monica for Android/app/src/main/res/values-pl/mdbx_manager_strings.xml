@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">Analizowanie możliwych napraw</string>
     <string name="mdbx_ui_repair_analyzing_description">Przygotowywanie planu naprawy w transakcji dla %1$s. Analiza nie zmienia bazy.</string>
     <string name="mdbx_ui_repair_processing">Wykonywanie bezpiecznych napraw</string>
-    <string name="mdbx_ui_repair_processing_description">Problemy do naprawy: %1$s. MDBX2 najpierw tworzy migawkę odzyskiwania, a potem zapisuje i sprawdza wszystko w jednej transakcji.</string>
+    <string name="mdbx_ui_repair_processing_description">Problemy do naprawy: %1$s. MDBX3 najpierw tworzy migawkę odzyskiwania, a potem zapisuje i sprawdza wszystko w jednej transakcji.</string>
     <string name="mdbx_ui_repair_choose_resolution">Wybierz sposób rozwiązania konfliktu</string>
     <string name="mdbx_ui_repair_conflict_position">Konflikt %1$s/%2$s ·\u0020Dodatkowe automatyczne naprawy: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">Zachowaj treść i usuń błędne znaczniki usunięcia</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">Wczytywanie struktury</string>
     <string name="mdbx_ui_open_existing_database">Otwórz istniejącą bazę</string>
     <string name="mdbx_ui_repair_verify_title">Potwierdź usunięcie spornych elementów</string>
-    <string name="mdbx_ui_repair_verify_subtitle">Zezwól MDBX2 na usunięcie bieżącej treści i zachowanie poprawnego zapisu usunięcia</string>
+    <string name="mdbx_ui_repair_verify_subtitle">Zezwól MDBX3 na usunięcie bieżącej treści i zachowanie poprawnego zapisu usunięcia</string>
     <string name="mdbx_ui_repair_verify_delete_title">Usuń sporne elementy po weryfikacji</string>
     <string name="mdbx_ui_repair_verify_delete_description">Usuwa bieżącą treść bazy i zachowuje poprawny zapis usunięcia dla synchronizacji. Przed naprawą automatycznie powstanie migawka odzyskiwania.</string>
     <string name="mdbx_ui_verify_and_delete">Potwierdź i usuń</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">Uwierzytelnianie biometryczne jest niedostępne na tym urządzeniu</string>
     <string name="mdbx_ui_migration_preflight_title">Sprawdź dane do migracji</string>
     <string name="mdbx_ui_migration_preflight_description">Odczytywanie bazy źródłowej i sprawdzanie wpisów oraz załączników</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">Przenieś do MDBX2</string>
-    <string name="mdbx_ui_migration_source_preserved">Baza źródłowa pozostanie bez zmian. Powstanie osobna lokalna baza MDBX2.</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">Przenieś do MDBX3</string>
+    <string name="mdbx_ui_migration_source_preserved">Baza źródłowa pozostanie bez zmian. Powstanie osobna lokalna baza MDBX3.</string>
     <string name="mdbx_ui_active_entries">Aktywne wpisy</string>
     <string name="mdbx_ui_deletion_records">Zapisy usunięcia</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">Ponowne sprawdzenie bazy źródłowej</string>
     <string name="mdbx_ui_migration_stage_entries">Kopiowanie wpisów</string>
     <string name="mdbx_ui_migration_stage_attachments">Kopiowanie załączników</string>
-    <string name="mdbx_ui_migration_stage_verifying">Ponowne otwarcie i weryfikacja danych MDBX2</string>
+    <string name="mdbx_ui_migration_stage_verifying">Ponowne otwarcie i weryfikacja danych MDBX3</string>
     <string name="mdbx_ui_migration_stage_index">Aktualizacja indeksu danych Moniki</string>
     <string name="mdbx_ui_manager_local_title">Lokalne bazy MDBX</string>
     <string name="mdbx_ui_manager_webdav_title">Bazy MDBX w WebDAV</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">Wpis</string>
     <string name="mdbx_ui_done">Gotowe</string>
     <string name="mdbx_ui_manual">Ręcznie</string>
-    <string name="mdbx_ui_repair_mdbx2_only">Automatyczna naprawa jest dostępna tylko dla baz MDBX2</string>
+    <string name="mdbx_ui_repair_mdbx2_only">Automatyczna naprawa jest dostępna tylko dla baz MDBX3</string>
     <string name="mdbx_ui_repair_no_issues">Nie ma problemów, które można naprawić automatycznie</string>
     <string name="mdbx_ui_repair_plan_unavailable">Nie można przygotować bezpiecznego planu naprawy tych problemów. Sprawdź bazę ponownie.</string>
     <string name="mdbx_ui_repair_missing_choice">Nie wybrano sposobu naprawy dla %1$s %2$s</string>

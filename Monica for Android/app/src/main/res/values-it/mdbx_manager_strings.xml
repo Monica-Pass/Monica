@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">"Analisi dei problemi riparabili"</string>
     <string name="mdbx_ui_repair_analyzing_description">"Preparazione di un piano di riparazione transazionale per %1$s. Il database non viene modificato durante l\'analisi."</string>
     <string name="mdbx_ui_repair_processing">"Applicare riparazioni sicure"</string>
-    <string name="mdbx_ui_repair_processing_description">"Problemi da riparare: %1$s. MDBX2 crea prima un\'istantanea di ripristino, quindi scrive e ricontrolla tutto in una transazione."</string>
+    <string name="mdbx_ui_repair_processing_description">"Problemi da riparare: %1$s. MDBX3 crea prima un\'istantanea di ripristino, quindi scrive e ricontrolla tutto in una transazione."</string>
     <string name="mdbx_ui_repair_choose_resolution">"Scegli come risolvere il conflitto"</string>
     <string name="mdbx_ui_repair_conflict_position">"Conflitto %1$s/%2$s ·\u0020Problemi aggiuntivi da riparare automaticamente: %3$s"</string>
     <string name="mdbx_ui_repair_keep_content">"Mantieni il contenuto corrente e rimuovi i marcatori di eliminazione non validi"</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">"Struttura di carico"</string>
     <string name="mdbx_ui_open_existing_database">"Aprire un database esistente"</string>
     <string name="mdbx_ui_repair_verify_title">"Verificare la cancellazione di elementi in conflitto"</string>
-    <string name="mdbx_ui_repair_verify_subtitle">"Confermare che MDBX2 può eliminare il contenuto corrente e conservare un record di cancellazione valido"</string>
+    <string name="mdbx_ui_repair_verify_subtitle">"Confermare che MDBX3 può eliminare il contenuto corrente e conservare un record di cancellazione valido"</string>
     <string name="mdbx_ui_repair_verify_delete_title">"Eliminare elementi in conflitto dopo la verifica"</string>
     <string name="mdbx_ui_repair_verify_delete_description">"Questo elimina il contenuto del database corrente e mantiene un record di eliminazione valido per la sincronizzazione. Un\'istantanea di ripristino verrà comunque creata automaticamente prima dell\'inizio delle riparazioni."</string>
     <string name="mdbx_ui_verify_and_delete">"Verificare ed eliminare"</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">"L\'autenticazione biometrica non è disponibile su questo dispositivo"</string>
     <string name="mdbx_ui_migration_preflight_title">"Controllare il contenuto della migrazione"</string>
     <string name="mdbx_ui_migration_preflight_description">"Leggere il database di origine e controllare le voci e gli allegati"</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">"Migrazione a MDBX2"</string>
-    <string name="mdbx_ui_migration_source_preserved">"Il database di origine rimane invariato. Verrà creato un database MDBX2 locale separato."</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">"Migrazione a MDBX3"</string>
+    <string name="mdbx_ui_migration_source_preserved">"Il database di origine rimane invariato. Verrà creato un database MDBX3 locale separato."</string>
     <string name="mdbx_ui_active_entries">"Entrate attive"</string>
     <string name="mdbx_ui_deletion_records">"Registrazioni di cancellazione"</string>
     <string name="mdbx_ui_attachment_count_and_size">"%1$s · %2$s"</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">"Ricontrollare il database di origine"</string>
     <string name="mdbx_ui_migration_stage_entries">"Copia voci"</string>
     <string name="mdbx_ui_migration_stage_attachments">"Copia allegati"</string>
-    <string name="mdbx_ui_migration_stage_verifying">"Riaprire e verificare i dati MDBX2"</string>
+    <string name="mdbx_ui_migration_stage_verifying">"Riaprire e verificare i dati MDBX3"</string>
     <string name="mdbx_ui_migration_stage_index">"Aggiornare l\'indice dei dati di Monica"</string>
     <string name="mdbx_ui_manager_local_title">"Database MDBX locali"</string>
     <string name="mdbx_ui_manager_webdav_title">"Database MDBX WebDAV"</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">"Entrata"</string>
     <string name="mdbx_ui_done">"Fine"</string>
     <string name="mdbx_ui_manual">"Manuale"</string>
-    <string name="mdbx_ui_repair_mdbx2_only">"La riparazione automatica è disponibile solo per i database MDBX2"</string>
+    <string name="mdbx_ui_repair_mdbx2_only">"La riparazione automatica è disponibile solo per i database MDBX3"</string>
     <string name="mdbx_ui_repair_no_issues">"Non ci sono problemi di salute che possono essere riparati automaticamente"</string>
     <string name="mdbx_ui_repair_plan_unavailable">"Non è possibile creare un piano di riparazione sicuro per questi problemi. Controllare nuovamente il database."</string>
     <string name="mdbx_ui_repair_missing_choice">"Nessuna scelta di riparazione è stata fornita per %1$s %2$s"</string>

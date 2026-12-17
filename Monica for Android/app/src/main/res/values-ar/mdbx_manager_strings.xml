@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">تحليل المشكلات القابلة للإصلاح</string>
     <string name="mdbx_ui_repair_analyzing_description">إعداد خطة إصلاح المعاملات لـ %1$s. لا يتم تعديل قاعدة البيانات أثناء التحليل.</string>
     <string name="mdbx_ui_repair_processing">تطبيق الإصلاحات الآمنة</string>
-    <string name="mdbx_ui_repair_processing_description">المشكلات المطلوب إصلاحها: %1$s. يقوم MDBX2 بإنشاء لقطة استرداد أولاً، ثم يكتب كل شيء ويعيد فحصه في معاملة واحدة.</string>
+    <string name="mdbx_ui_repair_processing_description">المشكلات المطلوب إصلاحها: %1$s. يقوم MDBX3 بإنشاء لقطة استرداد أولاً، ثم يكتب كل شيء ويعيد فحصه في معاملة واحدة.</string>
     <string name="mdbx_ui_repair_choose_resolution">اختر كيفية حل التعارض</string>
     <string name="mdbx_ui_repair_conflict_position">التعارض %1$s/%2$s ·\u0020مشكلات إضافية لإصلاحها تلقائيًا: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">احتفظ بالمحتوى الحالي وقم بإزالة علامات الحذف غير الصالحة</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">هيكل التحميل</string>
     <string name="mdbx_ui_open_existing_database">فتح قاعدة بيانات موجودة</string>
     <string name="mdbx_ui_repair_verify_title">التحقق من حذف العناصر المتعارضة</string>
-    <string name="mdbx_ui_repair_verify_subtitle">تأكد من أنه يجوز لـ MDBX2 حذف المحتوى الحالي والاحتفاظ بسجل حذف صالح</string>
+    <string name="mdbx_ui_repair_verify_subtitle">تأكد من أنه يجوز لـ MDBX3 حذف المحتوى الحالي والاحتفاظ بسجل حذف صالح</string>
     <string name="mdbx_ui_repair_verify_delete_title">حذف العناصر المتعارضة بعد التحقق</string>
     <string name="mdbx_ui_repair_verify_delete_description">يؤدي هذا إلى حذف محتوى قاعدة البيانات الحالية والاحتفاظ بسجل حذف صالح للمزامنة. سيتم إنشاء لقطة الاسترداد تلقائيًا قبل بدء الإصلاحات.</string>
     <string name="mdbx_ui_verify_and_delete">التحقق والحذف</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">المصادقة البيومترية غير متوفرة على هذا الجهاز</string>
     <string name="mdbx_ui_migration_preflight_title">التحقق من محتوى الترحيل</string>
     <string name="mdbx_ui_migration_preflight_description">قراءة قاعدة البيانات المصدر والتحقق من الإدخالات والمرفقات</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">قم بالترحيل إلى MDBX2</string>
-    <string name="mdbx_ui_migration_source_preserved">تظل قاعدة البيانات المصدر دون تغيير. سيتم إنشاء قاعدة بيانات MDBX2 محلية منفصلة.</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">قم بالترحيل إلى MDBX3</string>
+    <string name="mdbx_ui_migration_source_preserved">تظل قاعدة البيانات المصدر دون تغيير. سيتم إنشاء قاعدة بيانات MDBX3 محلية منفصلة.</string>
     <string name="mdbx_ui_active_entries">الإدخالات النشطة</string>
     <string name="mdbx_ui_deletion_records">سجلات الحذف</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">أعد فحص قاعدة البيانات المصدر</string>
     <string name="mdbx_ui_migration_stage_entries">نسخ الإدخالات</string>
     <string name="mdbx_ui_migration_stage_attachments">نسخ المرفقات</string>
-    <string name="mdbx_ui_migration_stage_verifying">أعد فتح بيانات MDBX2 وتحقق منها</string>
+    <string name="mdbx_ui_migration_stage_verifying">أعد فتح بيانات MDBX3 وتحقق منها</string>
     <string name="mdbx_ui_migration_stage_index">قم بتحديث فهرس البيانات Monica</string>
     <string name="mdbx_ui_manager_local_title">قواعد بيانات MDBX المحلية</string>
     <string name="mdbx_ui_manager_webdav_title">قواعد بيانات WebDAV MDBX</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">الدخول</string>
     <string name="mdbx_ui_done">تم</string>
     <string name="mdbx_ui_manual">دليل</string>
-    <string name="mdbx_ui_repair_mdbx2_only">الإصلاح التلقائي متاح فقط لقواعد بيانات MDBX2</string>
+    <string name="mdbx_ui_repair_mdbx2_only">الإصلاح التلقائي متاح فقط لقواعد بيانات MDBX3</string>
     <string name="mdbx_ui_repair_no_issues">لا توجد مشكلات صحية يمكن إصلاحها تلقائيًا</string>
     <string name="mdbx_ui_repair_plan_unavailable">لا يمكن إنشاء خطة إصلاح آمنة لهذه المشكلات. التحقق من قاعدة البيانات مرة أخرى.</string>
     <string name="mdbx_ui_repair_missing_choice">لم يتم توفير خيار الإصلاح لـ %1$s %2$s</string>

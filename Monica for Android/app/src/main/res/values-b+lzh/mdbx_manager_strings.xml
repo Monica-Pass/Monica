@@ -120,7 +120,7 @@
     <string name="mdbx_ui_repair_analyzing">正察可修之项</string>
     <string name="mdbx_ui_repair_analyzing_description">正为 %1$s 拟事务化修复计划；察验之时不改数据库。</string>
     <string name="mdbx_ui_repair_processing">正安全修复</string>
-    <string name="mdbx_ui_repair_processing_description">将修 %1$s 处。MDBX2 先建复原快照，再于同一事务中写入并复查。</string>
+    <string name="mdbx_ui_repair_processing_description">将修 %1$s 处。MDBX3 先建复原快照，再于同一事务中写入并复查。</string>
     <string name="mdbx_ui_repair_choose_resolution">择解冲突之法</string>
     <string name="mdbx_ui_repair_conflict_position">冲突 %1$s/%2$s ·\u0020另 %3$s 项将自行修复</string>
     <string name="mdbx_ui_repair_keep_content">留当前内容，清无效删除标记</string>
@@ -281,7 +281,7 @@
     <string name="mdbx_ui_structure_loading">正取结构</string>
     <string name="mdbx_ui_open_existing_database">开已有数据库</string>
     <string name="mdbx_ui_repair_verify_title">验身以删冲突项</string>
-    <string name="mdbx_ui_repair_verify_subtitle">确认准 MDBX2 删当前内容，并留有效删除记录。</string>
+    <string name="mdbx_ui_repair_verify_subtitle">确认准 MDBX3 删当前内容，并留有效删除记录。</string>
     <string name="mdbx_ui_repair_verify_delete_title">验明后删相冲之项</string>
     <string name="mdbx_ui_repair_verify_delete_description">此举将删库中当前内容，留有效删除记录以供同步。修复前仍将自建复原快照。</string>
     <string name="mdbx_ui_verify_and_delete">验而删</string>
@@ -289,8 +289,8 @@
     <string name="mdbx_ui_biometrics_unavailable">此机不可行生体之辨</string>
     <string name="mdbx_ui_migration_preflight_title">察待迁之物</string>
     <string name="mdbx_ui_migration_preflight_description">正读原数据库，察条目与附件。</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">迁至 MDBX2</string>
-    <string name="mdbx_ui_migration_source_preserved">原库如故，另建独立之本机 MDBX2 数据库。</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">迁至 MDBX3</string>
+    <string name="mdbx_ui_migration_source_preserved">原库如故，另建独立之本机 MDBX3 数据库。</string>
     <string name="mdbx_ui_active_entries">有效条目</string>
     <string name="mdbx_ui_deletion_records">删除记录</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -321,7 +321,7 @@
     <string name="mdbx_ui_migration_stage_preflight">再察原库</string>
     <string name="mdbx_ui_migration_stage_entries">摹条目</string>
     <string name="mdbx_ui_migration_stage_attachments">摹附件</string>
-    <string name="mdbx_ui_migration_stage_verifying">重开 MDBX2，验其数据</string>
+    <string name="mdbx_ui_migration_stage_verifying">重开 MDBX3，验其数据</string>
     <string name="mdbx_ui_migration_stage_index">更 Monica 数据索引</string>
     <string name="mdbx_ui_manager_local_title">本机 MDBX 诸库</string>
     <string name="mdbx_ui_manager_webdav_title">WebDAV MDBX 诸库</string>
@@ -498,7 +498,7 @@
     <string name="mdbx_ui_object_entry">条目</string>
     <string name="mdbx_ui_done">毕</string>
     <string name="mdbx_ui_manual">手动</string>
-    <string name="mdbx_ui_repair_mdbx2_only">仅 MDBX2 数据库可自行修复</string>
+    <string name="mdbx_ui_repair_mdbx2_only">仅 MDBX3 数据库可自行修复</string>
     <string name="mdbx_ui_repair_no_issues">今无可自行修复之患</string>
     <string name="mdbx_ui_repair_plan_unavailable">未能拟安全修复之策，请再察数据库。</string>
     <string name="mdbx_ui_repair_missing_choice">尚未择 %1$s %2$s 之处置法</string>

@@ -1582,7 +1582,7 @@
     <string name="mdbx_create_new_vault_button">创建新 Vault</string>
     <string name="mdbx_your_vaults">你的 Vault</string>
     <string name="mdbx_delete_vault_title">删除 Vault</string>
-    <string name="mdbx_delete_vault_message">确定要从 Monica 删除“%s”吗？\n\n此保险库在 Monica 中的本地数据将被移除；由 Monica 管理的 MDBX2 文件也会被删除。外部存储及云端的原始文件会保留。</string>
+    <string name="mdbx_delete_vault_message">确定要从 Monica 删除“%s”吗？\n\n此保险库在 Monica 中的本地数据将被移除；由 Monica 管理的 MDBX3 文件也会被删除。外部存储及云端的原始文件会保留。</string>
     <string name="mdbx_delete">删除</string>
     <string name="mdbx_cancel">取消</string>
     <string name="mdbx_set_default">设为默认</string>

@@ -1440,7 +1440,7 @@
     <string name="mdbx_create_new_vault_button">Yeni Kasa Oluştur</string>
     <string name="mdbx_your_vaults">Kasalarınız</string>
     <string name="mdbx_delete_vault_title">Kasayı Sil</string>
-    <string name="mdbx_delete_vault_message">Monica\'dan “%s”yu silin?\n\nBu, Monica\'da yerel olarak depolanan kasa verilerini kaldırır. Bu kasaya ait Monica tarafından yönetilen herhangi bir MDBX2 dosyası da silinir. Orijinal dosyalar harici depolama biriminde veya bulutta tutulur.</string>
+    <string name="mdbx_delete_vault_message">Monica\'dan “%s”yu silin?\n\nBu, Monica\'da yerel olarak depolanan kasa verilerini kaldırır. Bu kasaya ait Monica tarafından yönetilen herhangi bir MDBX3 dosyası da silinir. Orijinal dosyalar harici depolama biriminde veya bulutta tutulur.</string>
     <string name="mdbx_delete">Sil</string>
     <string name="mdbx_cancel">İptal</string>
     <string name="mdbx_set_default">Varsayılan olarak ayarla</string>

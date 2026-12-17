@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">"Foram ignorados %1$d itens seguros geridos fora do armazenamento local do Monica"</string>
     <string name="backup_detached_items_repaired">"Foram recuperados %1$d itens seguros com ligações KeePass obsoletas como itens locais do Monica"</string>
     <string name="backup_external_passkeys_skipped">"Foram ignoradas %1$d Passkeys geridas fora do armazenamento local do Monica"</string>
-    <string name="backup_mdbx_local_restore">"Foi feita uma cópia de segurança de %1$d itens MDBX2. Restaurar esta cópia cria itens locais do Monica; não recria o ficheiro de base de dados MDBX2."</string>
+    <string name="backup_mdbx_local_restore">"Foi feita uma cópia de segurança de %1$d itens MDBX3. Restaurar esta cópia cria itens locais do Monica; não recria o ficheiro de base de dados MDBX3."</string>
     <string name="backup_keepass_enable_encryption">"A base de dados KeePass “%1$s” inclui uma cópia privada do ficheiro de chave. Ative primeiro a encriptação da cópia de segurança."</string>
     <string name="backup_keepass_key_read_failed">"Não é possível ler o ficheiro de chave privado de “%1$s”: %2$s"</string>
     <string name="backup_keepass_key_fingerprint_failed">"Falha na verificação da impressão digital do ficheiro de chave de “%1$s”"</string>

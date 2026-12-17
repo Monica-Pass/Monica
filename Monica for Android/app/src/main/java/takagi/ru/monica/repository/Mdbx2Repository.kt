@@ -118,9 +118,9 @@ class Mdbx2Repository(
         try {
             val file = MdbxCompleteBackupArchive.read(input, staging, ::authorize)
             Mdbx2NativeRuntime.ensureLoaded()
-            val vault = sessions.openVaultWithCredential(file, working)
-            try { authorize(); vault.restoreCompleteBackup(destination.absolutePath); authorize() }
-            finally { vault.close() }
+            authorize()
+            sessions.restoreArchive(file, destination, working)
+            authorize()
             destination
         } catch (error: Throwable) {
             sessions.deleteOwnedVaultFile(destination)
@@ -256,6 +256,15 @@ class Mdbx2Repository(
         sourceUri: Uri,
         sourceTreeUri: Uri? = null
     ): File = sessions.copyExternalDocumentToOwnedFile(sourceUri, sourceTreeUri)
+
+    internal fun hasNativeProjectSchema(file: File): Boolean {
+        val flags = android.database.sqlite.SQLiteDatabase.OPEN_READONLY or
+            android.database.sqlite.SQLiteDatabase.NO_LOCALIZED_COLLATORS
+        return android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, flags, { _ -> }).use { db ->
+            db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('projects','folders')", null)
+                .use { rows -> rows.count == 1 && rows.moveToFirst() && rows.getString(0) == "projects" }
+        }
+    }
 
     internal suspend fun inspectVaultFormat(file: File): String? = sessions.inspectVaultFormat(file)
 
@@ -1944,8 +1953,8 @@ class Mdbx2Repository(
                 fileSizeBytes = file.takeIf(File::isFile)?.length() ?: 0L,
                 isReadable = true,
                 currentDeviceId = vault.info().deviceId,
-                formatVersion = "MDBX2",
-                releaseLabel = "Rust MDBX2",
+                formatVersion = sessions.inspectVaultFormat(file),
+                releaseLabel = uniffi.mdbx_ffi.mdbxRuntimeManifest().runtimeName,
                 capabilityFlags = database.engineTypeEnum.capabilities.filter(database::supports).toSet()
                     .joinToString(separator = ",") { capability ->
                         capability.name.lowercase().replace('_', '-')

@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">تم تخطي عناصر %1$d الآمنة المُدارة خارج وحدة التخزين المحلية Monica</string>
     <string name="backup_detached_items_repaired">تم استرداد عناصر %1$d الآمنة ذات روابط KeePass القديمة كعناصر Monica المحلية</string>
     <string name="backup_external_passkeys_skipped">تم تخطي مفاتيح المرور %1$d المُدارة خارج وحدة التخزين المحلية Monica</string>
-    <string name="backup_mdbx_local_restore">تم عمل نسخة احتياطية لعناصر %1$d MDBX2. تؤدي استعادة هذه النسخة الاحتياطية إلى إنشاء عناصر Monica محلية؛ ولا يقوم بإعادة إنشاء ملف قاعدة البيانات MDBX2.</string>
+    <string name="backup_mdbx_local_restore">تم عمل نسخة احتياطية لعناصر %1$d MDBX3. تؤدي استعادة هذه النسخة الاحتياطية إلى إنشاء عناصر Monica محلية؛ ولا يقوم بإعادة إنشاء ملف قاعدة البيانات MDBX3.</string>
     <string name="backup_keepass_enable_encryption">تتضمن قاعدة بيانات KeePass \"%1$s\" نسخة من ملف المفتاح الخاص. قم بتمكين تشفير النسخ الاحتياطي أولاً.</string>
     <string name="backup_keepass_key_read_failed">لا يمكن قراءة ملف المفتاح الخاص لـ \"%1$s\": %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">فشل التحقق من بصمة ملف المفتاح لـ \"%1$s\"</string>

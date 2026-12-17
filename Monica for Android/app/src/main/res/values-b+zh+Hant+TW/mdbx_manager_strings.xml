@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">正在分析可修復項</string>
     <string name="mdbx_ui_repair_analyzing_description">正在為 %1$s 產生事務化處理計劃，不會在分析階段寫入資料庫。</string>
     <string name="mdbx_ui_repair_processing">正在安全處理</string>
-    <string name="mdbx_ui_repair_processing_description">將處理 %1$s 項異常。MDBX2 會先建立還原快照，再在單個事務中完成寫入和複查。</string>
+    <string name="mdbx_ui_repair_processing_description">將處理 %1$s 項異常。MDBX3 會先建立還原快照，再在單個事務中完成寫入和複查。</string>
     <string name="mdbx_ui_repair_choose_resolution">選擇衝突處理方式</string>
     <string name="mdbx_ui_repair_conflict_position">衝突 %1$s/%2$s ·\u0020另有 %3$s 項會自動安全處理</string>
     <string name="mdbx_ui_repair_keep_content">保留目前內容並清除異常刪除標記</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">正在載入結構</string>
     <string name="mdbx_ui_open_existing_database">開啟已有資料庫</string>
     <string name="mdbx_ui_repair_verify_title">驗證刪除衝突項</string>
-    <string name="mdbx_ui_repair_verify_subtitle">確認由 MDBX2 刪除目前內容並保留規範刪除記錄</string>
+    <string name="mdbx_ui_repair_verify_subtitle">確認由 MDBX3 刪除目前內容並保留規範刪除記錄</string>
     <string name="mdbx_ui_repair_verify_delete_title">驗證後刪除衝突項</string>
     <string name="mdbx_ui_repair_verify_delete_description">這會刪除目前資料庫內容，並保留一個用於同步的規範刪除記錄。處理開始前仍會自動建立還原快照。</string>
     <string name="mdbx_ui_verify_and_delete">驗證並刪除</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">目前裝置無法使用生物辨識</string>
     <string name="mdbx_ui_migration_preflight_title">檢查遷移內容</string>
     <string name="mdbx_ui_migration_preflight_description">正在讀取源資料庫並檢查條目與附件</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">遷移到 MDBX2</string>
-    <string name="mdbx_ui_migration_source_preserved">源資料庫將保持原狀，並建立一個獨立的 MDBX2 本機資料庫。</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">遷移到 MDBX3</string>
+    <string name="mdbx_ui_migration_source_preserved">源資料庫將保持原狀，並建立一個獨立的 MDBX3 本機資料庫。</string>
     <string name="mdbx_ui_active_entries">有效條目</string>
     <string name="mdbx_ui_deletion_records">刪除記錄</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s 個 · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">重新檢查源資料庫</string>
     <string name="mdbx_ui_migration_stage_entries">複製條目</string>
     <string name="mdbx_ui_migration_stage_attachments">複製附件</string>
-    <string name="mdbx_ui_migration_stage_verifying">重開並校驗 MDBX2 資料</string>
+    <string name="mdbx_ui_migration_stage_verifying">重開並校驗 MDBX3 資料</string>
     <string name="mdbx_ui_migration_stage_index">更新 Monica 資料索引</string>
     <string name="mdbx_ui_manager_local_title">本機 MDBX 管理</string>
     <string name="mdbx_ui_manager_webdav_title">WebDAV MDBX 管理</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">條目</string>
     <string name="mdbx_ui_done">完成</string>
     <string name="mdbx_ui_manual">手動</string>
-    <string name="mdbx_ui_repair_mdbx2_only">一鍵處理僅適用於 MDBX2 資料庫</string>
+    <string name="mdbx_ui_repair_mdbx2_only">一鍵處理僅適用於 MDBX3 資料庫</string>
     <string name="mdbx_ui_repair_no_issues">目前沒有可自動處理的健康異常</string>
     <string name="mdbx_ui_repair_plan_unavailable">目前異常無法產生安全處理計劃，請重新檢查資料庫狀態</string>
     <string name="mdbx_ui_repair_missing_choice">缺少 %1$s %2$s 的處理選擇</string>

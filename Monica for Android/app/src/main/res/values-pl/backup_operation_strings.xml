@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Pominięto chronione wpisy spoza lokalnej pamięci Monica: %1$d</string>
     <string name="backup_detached_items_repaired">Odzyskano jako lokalne wpisy Monica chronione dane z nieaktualnymi powiązaniami KeePass: %1$d</string>
     <string name="backup_external_passkeys_skipped">Pominięto klucze dostępu spoza lokalnej pamięci Monica: %1$d</string>
-    <string name="backup_mdbx_local_restore">Zapisano wpisy MDBX2: %1$d. Przywrócenie tej kopii utworzy lokalne wpisy Monica, bez odtwarzania pliku bazy MDBX2.</string>
+    <string name="backup_mdbx_local_restore">Zapisano wpisy MDBX3: %1$d. Przywrócenie tej kopii utworzy lokalne wpisy Monica, bez odtwarzania pliku bazy MDBX3.</string>
     <string name="backup_keepass_enable_encryption">Baza KeePass „%1$s” zawiera prywatną kopię pliku klucza. Najpierw włącz szyfrowanie kopii zapasowej.</string>
     <string name="backup_keepass_key_read_failed">Nie można odczytać prywatnego pliku klucza bazy „%1$s”: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">Nie zgadza się odcisk pliku klucza bazy „%1$s”</string>

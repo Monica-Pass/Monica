@@ -662,7 +662,12 @@ fun MdbxManagerScreen(
                                     viewModel.exportCompleteMdbxBackup(db.id, uri, request.source, authorize)
                                     R.string.webdav_backup_success
                                 } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-                                catch (_: Exception) { R.string.webdav_create_backup_failed }
+                                catch (error: Exception) {
+                                    takagi.ru.monica.mdbx.MdbxDiagLogger.append(
+                                        "[MDBX3][backup] export failed: ${error.javaClass.simpleName}"
+                                    )
+                                    R.string.webdav_create_backup_failed
+                                }
                                 finally { backupBusy = false }
                                 Toast.makeText(backupContext, message, Toast.LENGTH_LONG).show()
                             }
@@ -3706,7 +3711,7 @@ private fun MaintenanceActionPanel(
 
 private fun MdbxEngineType.displayName(): String = when (this) {
     MdbxEngineType.KOTLIN_MDBX1 -> "MDBX1"
-    MdbxEngineType.RUST_MDBX2 -> "MDBX2"
+    MdbxEngineType.RUST_MDBX2 -> "MDBX3"
 }
 
 @Composable

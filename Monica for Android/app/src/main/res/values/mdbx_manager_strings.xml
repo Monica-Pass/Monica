@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">Analyzing repairable issues</string>
     <string name="mdbx_ui_repair_analyzing_description">Preparing a transactional repair plan for %1$s. The database is not modified during analysis.</string>
     <string name="mdbx_ui_repair_processing">Applying safe repairs</string>
-    <string name="mdbx_ui_repair_processing_description">Issues to repair: %1$s. MDBX2 creates a recovery snapshot first, then writes and rechecks everything in one transaction.</string>
+    <string name="mdbx_ui_repair_processing_description">Issues to repair: %1$s. MDBX3 creates a recovery snapshot first, then writes and rechecks everything in one transaction.</string>
     <string name="mdbx_ui_repair_choose_resolution">Choose how to resolve the conflict</string>
     <string name="mdbx_ui_repair_conflict_position">Conflict %1$s/%2$s ·\u0020Additional issues to repair automatically: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">Keep current content and remove invalid deletion markers</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">Loading structure</string>
     <string name="mdbx_ui_open_existing_database">Open an existing database</string>
     <string name="mdbx_ui_repair_verify_title">Verify deletion of conflicting items</string>
-    <string name="mdbx_ui_repair_verify_subtitle">Confirm that MDBX2 may delete the current content and retain a valid deletion record</string>
+    <string name="mdbx_ui_repair_verify_subtitle">Confirm that MDBX3 may delete the current content and retain a valid deletion record</string>
     <string name="mdbx_ui_repair_verify_delete_title">Delete conflicting items after verification</string>
     <string name="mdbx_ui_repair_verify_delete_description">This deletes current database content and retains a valid deletion record for sync. A recovery snapshot will still be created automatically before repairs begin.</string>
     <string name="mdbx_ui_verify_and_delete">Verify and delete</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">Biometric authentication is unavailable on this device</string>
     <string name="mdbx_ui_migration_preflight_title">Check migration content</string>
     <string name="mdbx_ui_migration_preflight_description">Reading the source database and checking entries and attachments</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">Migrate to MDBX2</string>
-    <string name="mdbx_ui_migration_source_preserved">The source database stays unchanged. A separate local MDBX2 database will be created.</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">Migrate to MDBX3</string>
+    <string name="mdbx_ui_migration_source_preserved">The source database stays unchanged. A separate local MDBX3 database will be created.</string>
     <string name="mdbx_ui_active_entries">Active entries</string>
     <string name="mdbx_ui_deletion_records">Deletion records</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">Recheck the source database</string>
     <string name="mdbx_ui_migration_stage_entries">Copy entries</string>
     <string name="mdbx_ui_migration_stage_attachments">Copy attachments</string>
-    <string name="mdbx_ui_migration_stage_verifying">Reopen and verify MDBX2 data</string>
+    <string name="mdbx_ui_migration_stage_verifying">Reopen and verify MDBX3 data</string>
     <string name="mdbx_ui_migration_stage_index">Update the Monica data index</string>
     <string name="mdbx_ui_manager_local_title">Local MDBX databases</string>
     <string name="mdbx_ui_manager_webdav_title">WebDAV MDBX databases</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">Entry</string>
     <string name="mdbx_ui_done">Done</string>
     <string name="mdbx_ui_manual">Manual</string>
-    <string name="mdbx_ui_repair_mdbx2_only">Automatic repair is only available for MDBX2 databases</string>
+    <string name="mdbx_ui_repair_mdbx2_only">Automatic repair is only available for MDBX3 databases</string>
     <string name="mdbx_ui_repair_no_issues">There are no health issues that can be repaired automatically</string>
     <string name="mdbx_ui_repair_plan_unavailable">A safe repair plan cannot be created for these issues. Check the database again.</string>
     <string name="mdbx_ui_repair_missing_choice">No repair choice was provided for %1$s %2$s</string>

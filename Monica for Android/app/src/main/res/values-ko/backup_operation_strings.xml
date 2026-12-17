@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Monica 로컬 저장소 외부에서 관리되는 보안 항목 %1$d개를 건너뛰었습니다</string>
     <string name="backup_detached_items_repaired">더 이상 유효하지 않은 KeePass 연결이 있는 보안 항목 %1$d개를 Monica 로컬 항목으로 복구했습니다</string>
     <string name="backup_external_passkeys_skipped">Monica 로컬 저장소 외부에서 관리되는 패스키 %1$d개를 건너뛰었습니다</string>
-    <string name="backup_mdbx_local_restore">MDBX2 항목 %1$d개를 백업했습니다. 이 백업을 복원하면 Monica 로컬 항목이 생성되며 MDBX2 데이터베이스 파일은 다시 생성되지 않습니다.</string>
+    <string name="backup_mdbx_local_restore">MDBX3 항목 %1$d개를 백업했습니다. 이 백업을 복원하면 Monica 로컬 항목이 생성되며 MDBX3 데이터베이스 파일은 다시 생성되지 않습니다.</string>
     <string name="backup_keepass_enable_encryption">KeePass 데이터베이스 \"%1$s\"에 비공개 키 파일 사본이 포함되어 있습니다. 먼저 백업 암호화를 켜세요.</string>
     <string name="backup_keepass_key_read_failed">\"%1$s\"의 비공개 키 파일을 읽을 수 없습니다: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">\"%1$s\"의 키 파일 지문 검증에 실패했습니다</string>

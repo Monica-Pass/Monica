@@ -30,6 +30,8 @@ import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
+import android.os.Build
+import androidx.annotation.RequiresApi
 import java.util.concurrent.atomic.AtomicBoolean
 
 // This is a helper for safely working with byte buffers returned from the Rust code.
@@ -650,6 +652,8 @@ external fun uniffi_mdbx_ffi_checksum_func_default_conflict_summary_limits(
 ): Short
 external fun uniffi_mdbx_ffi_checksum_func_default_commit_action_limits(
 ): Short
+external fun uniffi_mdbx_ffi_checksum_func_grouped_operation_id(
+): Short
 external fun uniffi_mdbx_ffi_checksum_func_inspect_vault_integrity_root(
 ): Short
 external fun uniffi_mdbx_ffi_checksum_func_default_object_disclosure_limits(
@@ -691,6 +695,8 @@ external fun uniffi_mdbx_ffi_checksum_func_open_vault_with_password_security_key
 external fun uniffi_mdbx_ffi_checksum_func_open_vault_with_password_security_key_and_device_context(
 ): Short
 external fun uniffi_mdbx_ffi_checksum_func_open_vault_with_security_key(
+): Short
+external fun uniffi_mdbx_ffi_checksum_func_restore_vault_archive(
 ): Short
 external fun uniffi_mdbx_ffi_checksum_func_upgrade_vault(
 ): Short
@@ -788,7 +794,21 @@ external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_guarded_write_ope
 ): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_get_vault_revision(
 ): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_compare_entry_revisions(
+): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_describe_commit(
+): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_history_usage(
+): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_list_commit_diff(
+): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_list_history_activity(
+): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_list_history_groups(
+): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_list_object_history(
+): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_restore_entry_content(
 ): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_revert_commit(
 ): Short
@@ -1046,6 +1066,8 @@ external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_composite_write_o
 ): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_composite_write_operation_with_limits(
 ): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_grouped_write_operation(
+): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_write_operation(
 ): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_write_operation_on_branch(
@@ -1248,7 +1270,21 @@ external fun uniffi_mdbx_ffi_fn_method_mdbxvault_execute_guarded_write_operation
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_get_vault_revision(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_compare_entry_revisions(`ptr`: Long,`entryId`: RustBuffer.ByValue,`fromCommit`: RustBuffer.ByValue,`toCommit`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_describe_commit(`ptr`: Long,`commitId`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_history_usage(`ptr`: Long,`entryId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_list_commit_diff(`ptr`: Long,`commitId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_list_history_activity(`ptr`: Long,`pageSize`: Int,`cursor`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_list_history_groups(`ptr`: Long,`pageSize`: Int,`cursor`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_list_object_history(`ptr`: Long,`objectType`: RustBuffer.ByValue,`objectId`: RustBuffer.ByValue,`pageSize`: Int,`cursor`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_restore_entry_content(`ptr`: Long,`entryId`: RustBuffer.ByValue,`sourceCommit`: RustBuffer.ByValue,`expectedHead`: RustBuffer.ByValue,`operationId`: RustBuffer.ByValue,`field`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_revert_commit(`ptr`: Long,`commitId`: RustBuffer.ByValue,`operationId`: RustBuffer.ByValue,`device`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1506,6 +1542,8 @@ external fun uniffi_mdbx_ffi_fn_method_mdbxvault_execute_composite_write_operati
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_execute_composite_write_operation_with_limits(`ptr`: Long,`operationId`: RustBuffer.ByValue,`operationKind`: RustBuffer.ByValue,`commands`: RustBuffer.ByValue,`attachmentCommands`: RustBuffer.ByValue,`limits`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_execute_grouped_write_operation(`ptr`: Long,`groupId`: RustBuffer.ByValue,`part`: Int,`operationKind`: RustBuffer.ByValue,`commands`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_execute_write_operation(`ptr`: Long,`operationId`: RustBuffer.ByValue,`operationKind`: RustBuffer.ByValue,`commands`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_execute_write_operation_on_branch(`ptr`: Long,`branchId`: RustBuffer.ByValue,`operationId`: RustBuffer.ByValue,`operationKind`: RustBuffer.ByValue,`commands`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1622,6 +1660,8 @@ external fun uniffi_mdbx_ffi_fn_func_default_conflict_summary_limits(uniffi_out_
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_func_default_commit_action_limits(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_func_grouped_operation_id(`groupId`: RustBuffer.ByValue,`part`: Int,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_func_inspect_vault_integrity_root(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_func_default_object_disclosure_limits(uniffi_out_err: UniffiRustCallStatus, 
@@ -1664,6 +1704,8 @@ external fun uniffi_mdbx_ffi_fn_func_open_vault_with_password_security_key_and_d
 ): Long
 external fun uniffi_mdbx_ffi_fn_func_open_vault_with_security_key(`path`: RustBuffer.ByValue,`keyMaterial`: RustBuffer.ByValue,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
+external fun uniffi_mdbx_ffi_fn_func_restore_vault_archive(`source`: RustBuffer.ByValue,`destination`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`keyMaterial`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_func_upgrade_vault(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_func_default_composite_write_operation_limits(uniffi_out_err: UniffiRustCallStatus, 
@@ -1810,6 +1852,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_mdbx_ffi_checksum_func_default_commit_action_limits() != 41361.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_mdbx_ffi_checksum_func_grouped_operation_id() != 54934.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_mdbx_ffi_checksum_func_inspect_vault_integrity_root() != 7332.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1871,6 +1916,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_mdbx_ffi_checksum_func_open_vault_with_security_key() != 59481.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_mdbx_ffi_checksum_func_restore_vault_archive() != 53311.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_mdbx_ffi_checksum_func_upgrade_vault() != 47257.toShort()) {
@@ -2017,7 +2065,28 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_get_vault_revision() != 18156.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_compare_entry_revisions() != 49854.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_describe_commit() != 3861.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_history_usage() != 29497.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_list_commit_diff() != 16054.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_list_history_activity() != 754.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_list_history_groups() != 12887.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_list_object_history() != 43360.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_restore_entry_content() != 29177.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_revert_commit() != 59663.toShort()) {
@@ -2404,6 +2473,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_composite_write_operation_with_limits() != 63169.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_grouped_write_operation() != 19560.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_execute_write_operation() != 52107.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2670,28 +2742,28 @@ private class UniffiJnaCleanable(
 // using Android or not.
 // There are further runtime checks to chose the correct implementation
 // of the cleaner.
+
+
 private fun UniffiCleaner.Companion.create(): UniffiCleaner =
-    try {
-        // For safety's sake: if the library hasn't been run in android_cleaner = true
-        // mode, but is being run on Android, then we still need to think about
-        // Android API versions.
-        // So we check if java.lang.ref.Cleaner is there, and use that…
-        java.lang.Class.forName("java.lang.ref.Cleaner")
-        JavaLangRefCleaner()
-    } catch (e: ClassNotFoundException) {
-        // … otherwise, fallback to the JNA cleaner.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        AndroidSystemCleaner()
+    } else {
         UniffiJnaCleaner()
     }
 
-private class JavaLangRefCleaner : UniffiCleaner {
-    val cleaner = java.lang.ref.Cleaner.create()
+// The SystemCleaner, available from API Level 33.
+// Some API Level 33 OSes do not support using it, so we require API Level 34.
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+private class AndroidSystemCleaner : UniffiCleaner {
+    val cleaner = android.system.SystemCleaner.cleaner()
 
     override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
-        JavaLangRefCleanable(cleaner.register(value, cleanUpTask))
+        AndroidSystemCleanable(cleaner.register(value, cleanUpTask))
 }
 
-private class JavaLangRefCleanable(
-    val cleanable: java.lang.ref.Cleaner.Cleanable
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+private class AndroidSystemCleanable(
+    private val cleanable: java.lang.ref.Cleaner.Cleanable,
 ) : UniffiCleaner.Cleanable {
     override fun clean() = cleanable.clean()
 }
@@ -4488,7 +4560,21 @@ public interface MdbxVaultInterface {
      */
     fun `getVaultRevision`(): MdbxVaultRevision
     
+    fun `compareEntryRevisions`(`entryId`: kotlin.String, `fromCommit`: kotlin.String, `toCommit`: kotlin.String, `device`: MdbxDeviceContext): List<kotlin.String>
+
+    fun `describeCommit`(`commitId`: kotlin.String, `device`: MdbxDeviceContext): List<MdbxHistoryDetail>
+
+    fun `historyUsage`(`entryId`: kotlin.String?): MdbxHistoryUsage
+
     fun `listCommitDiff`(`commitId`: kotlin.String): List<MdbxCommitDiffItem>
+
+    fun `listHistoryActivity`(`pageSize`: kotlin.UInt, `cursor`: kotlin.String?): MdbxHistoryGroupPage
+
+    fun `listHistoryGroups`(`pageSize`: kotlin.UInt, `cursor`: kotlin.String?): MdbxHistoryGroupPage
+
+    fun `listObjectHistory`(`objectType`: kotlin.String, `objectId`: kotlin.String, `pageSize`: kotlin.UInt, `cursor`: kotlin.String?): MdbxObjectHistoryPage
+
+    fun `restoreEntryContent`(`entryId`: kotlin.String, `sourceCommit`: kotlin.String, `expectedHead`: kotlin.String, `operationId`: kotlin.String, `field`: kotlin.String?, `device`: MdbxDeviceContext): kotlin.String
     
     fun `revertCommit`(`commitId`: kotlin.String, `operationId`: kotlin.String, `device`: MdbxDeviceContext): MdbxCommitRevertResult
     
@@ -4867,6 +4953,11 @@ public interface MdbxVaultInterface {
     fun `executeCompositeWriteOperationOnBranchWithLimits`(`branchId`: kotlin.String, `operationId`: kotlin.String, `operationKind`: kotlin.String, `commands`: List<MdbxWriteCommand>, `attachmentCommands`: List<MdbxAttachmentBatchCommand>, `limits`: MdbxCompositeWriteOperationLimits): MdbxCompositeWriteOperationResult
     
     fun `executeCompositeWriteOperationWithLimits`(`operationId`: kotlin.String, `operationKind`: kotlin.String, `commands`: List<MdbxWriteCommand>, `attachmentCommands`: List<MdbxAttachmentBatchCommand>, `limits`: MdbxCompositeWriteOperationLimits): MdbxCompositeWriteOperationResult
+
+    /**
+     * Reuse the group UUID for all parts of one operation and the part number on retry.
+     */
+    fun `executeGroupedWriteOperation`(`groupId`: kotlin.String, `part`: kotlin.UInt, `operationKind`: kotlin.String, `commands`: List<MdbxWriteCommand>): MdbxWriteOperationResult
     
     fun `executeWriteOperation`(`operationId`: kotlin.String, `operationKind`: kotlin.String, `commands`: List<MdbxWriteCommand>): MdbxWriteOperationResult
     
@@ -5670,6 +5761,48 @@ open class MdbxVault: Disposable, AutoCloseable, MdbxVaultInterface
     
 
     
+    @Throws(MdbxFfiException::class)override fun `compareEntryRevisions`(`entryId`: kotlin.String, `fromCommit`: kotlin.String, `toCommit`: kotlin.String, `device`: MdbxDeviceContext): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_compare_entry_revisions(
+        it,
+        FfiConverterString.lower(`entryId`),FfiConverterString.lower(`fromCommit`),FfiConverterString.lower(`toCommit`),FfiConverterTypeMdbxDeviceContext.lower(`device`),_status)
+}
+    }
+    )
+    }
+
+
+
+    @Throws(MdbxFfiException::class)override fun `describeCommit`(`commitId`: kotlin.String, `device`: MdbxDeviceContext): List<MdbxHistoryDetail> {
+            return FfiConverterSequenceTypeMdbxHistoryDetail.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_describe_commit(
+        it,
+        FfiConverterString.lower(`commitId`),FfiConverterTypeMdbxDeviceContext.lower(`device`),_status)
+}
+    }
+    )
+    }
+
+
+
+    @Throws(MdbxFfiException::class)override fun `historyUsage`(`entryId`: kotlin.String?): MdbxHistoryUsage {
+            return FfiConverterTypeMdbxHistoryUsage.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_history_usage(
+        it,
+        FfiConverterOptionalString.lower(`entryId`),_status)
+}
+    }
+    )
+    }
+
+
+
     @Throws(MdbxFfiException::class)override fun `listCommitDiff`(`commitId`: kotlin.String): List<MdbxCommitDiffItem> {
             return FfiConverterSequenceTypeMdbxCommitDiffItem.lift(
     callWithHandle {
@@ -5677,6 +5810,62 @@ open class MdbxVault: Disposable, AutoCloseable, MdbxVaultInterface
     UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_list_commit_diff(
         it,
         FfiConverterString.lower(`commitId`),_status)
+}
+    }
+    )
+    }
+
+
+
+    @Throws(MdbxFfiException::class)override fun `listHistoryActivity`(`pageSize`: kotlin.UInt, `cursor`: kotlin.String?): MdbxHistoryGroupPage {
+            return FfiConverterTypeMdbxHistoryGroupPage.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_list_history_activity(
+        it,
+        FfiConverterUInt.lower(`pageSize`),FfiConverterOptionalString.lower(`cursor`),_status)
+}
+    }
+    )
+    }
+
+
+
+    @Throws(MdbxFfiException::class)override fun `listHistoryGroups`(`pageSize`: kotlin.UInt, `cursor`: kotlin.String?): MdbxHistoryGroupPage {
+            return FfiConverterTypeMdbxHistoryGroupPage.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_list_history_groups(
+        it,
+        FfiConverterUInt.lower(`pageSize`),FfiConverterOptionalString.lower(`cursor`),_status)
+}
+    }
+    )
+    }
+
+
+
+    @Throws(MdbxFfiException::class)override fun `listObjectHistory`(`objectType`: kotlin.String, `objectId`: kotlin.String, `pageSize`: kotlin.UInt, `cursor`: kotlin.String?): MdbxObjectHistoryPage {
+            return FfiConverterTypeMdbxObjectHistoryPage.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_list_object_history(
+        it,
+        FfiConverterString.lower(`objectType`),FfiConverterString.lower(`objectId`),FfiConverterUInt.lower(`pageSize`),FfiConverterOptionalString.lower(`cursor`),_status)
+}
+    }
+    )
+    }
+
+
+
+    @Throws(MdbxFfiException::class)override fun `restoreEntryContent`(`entryId`: kotlin.String, `sourceCommit`: kotlin.String, `expectedHead`: kotlin.String, `operationId`: kotlin.String, `field`: kotlin.String?, `device`: MdbxDeviceContext): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_restore_entry_content(
+        it,
+        FfiConverterString.lower(`entryId`),FfiConverterString.lower(`sourceCommit`),FfiConverterString.lower(`expectedHead`),FfiConverterString.lower(`operationId`),FfiConverterOptionalString.lower(`field`),FfiConverterTypeMdbxDeviceContext.lower(`device`),_status)
 }
     }
     )
@@ -7576,6 +7765,23 @@ open class MdbxVault: Disposable, AutoCloseable, MdbxVaultInterface
     UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_execute_composite_write_operation_with_limits(
         it,
         FfiConverterString.lower(`operationId`),FfiConverterString.lower(`operationKind`),FfiConverterSequenceTypeMdbxWriteCommand.lower(`commands`),FfiConverterSequenceTypeMdbxAttachmentBatchCommand.lower(`attachmentCommands`),FfiConverterTypeMdbxCompositeWriteOperationLimits.lower(`limits`),_status)
+}
+    }
+    )
+    }
+
+
+
+    /**
+     * Reuse the group UUID for all parts of one operation and the part number on retry.
+     */
+    @Throws(MdbxFfiException::class)override fun `executeGroupedWriteOperation`(`groupId`: kotlin.String, `part`: kotlin.UInt, `operationKind`: kotlin.String, `commands`: List<MdbxWriteCommand>): MdbxWriteOperationResult {
+            return FfiConverterTypeMdbxWriteOperationResult.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_execute_grouped_write_operation(
+        it,
+        FfiConverterString.lower(`groupId`),FfiConverterUInt.lower(`part`),FfiConverterString.lower(`operationKind`),FfiConverterSequenceTypeMdbxWriteCommand.lower(`commands`),_status)
 }
     }
     )
@@ -10519,6 +10725,213 @@ public object FfiConverterTypeMdbxHealthRepairPlan: FfiConverterRustBuffer<MdbxH
 
 
 
+data class MdbxHistoryDetail (
+    var `objectType`: kotlin.String
+    ,
+    var `objectId`: kotlin.String
+    ,
+    var `action`: kotlin.String
+    ,
+    var `snapshotAvailable`: kotlin.Boolean
+    ,
+    var `previousCommit`: kotlin.String?
+    ,
+    var `changedFields`: List<kotlin.String>
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMdbxHistoryDetail: FfiConverterRustBuffer<MdbxHistoryDetail> {
+    override fun read(buf: ByteBuffer): MdbxHistoryDetail {
+        return MdbxHistoryDetail(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MdbxHistoryDetail) = (
+            FfiConverterString.allocationSize(value.`objectType`) +
+            FfiConverterString.allocationSize(value.`objectId`) +
+            FfiConverterString.allocationSize(value.`action`) +
+            FfiConverterBoolean.allocationSize(value.`snapshotAvailable`) +
+            FfiConverterOptionalString.allocationSize(value.`previousCommit`) +
+            FfiConverterSequenceString.allocationSize(value.`changedFields`)
+    )
+
+    override fun write(value: MdbxHistoryDetail, buf: ByteBuffer) {
+            FfiConverterString.write(value.`objectType`, buf)
+            FfiConverterString.write(value.`objectId`, buf)
+            FfiConverterString.write(value.`action`, buf)
+            FfiConverterBoolean.write(value.`snapshotAvailable`, buf)
+            FfiConverterOptionalString.write(value.`previousCommit`, buf)
+            FfiConverterSequenceString.write(value.`changedFields`, buf)
+    }
+}
+
+
+
+data class MdbxHistoryGroup (
+    var `groupId`: kotlin.String?
+    ,
+    var `activityDate`: kotlin.String?
+    ,
+    var `deviceId`: kotlin.String
+    ,
+    var `branchId`: kotlin.String?
+    ,
+    var `operationKind`: kotlin.String?
+    ,
+    var `createdAt`: kotlin.String
+    ,
+    var `commitIds`: List<kotlin.String>
+    ,
+    var `objectCount`: kotlin.ULong
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMdbxHistoryGroup: FfiConverterRustBuffer<MdbxHistoryGroup> {
+    override fun read(buf: ByteBuffer): MdbxHistoryGroup {
+        return MdbxHistoryGroup(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MdbxHistoryGroup) = (
+            FfiConverterOptionalString.allocationSize(value.`groupId`) +
+            FfiConverterOptionalString.allocationSize(value.`activityDate`) +
+            FfiConverterString.allocationSize(value.`deviceId`) +
+            FfiConverterOptionalString.allocationSize(value.`branchId`) +
+            FfiConverterOptionalString.allocationSize(value.`operationKind`) +
+            FfiConverterString.allocationSize(value.`createdAt`) +
+            FfiConverterSequenceString.allocationSize(value.`commitIds`) +
+            FfiConverterULong.allocationSize(value.`objectCount`)
+    )
+
+    override fun write(value: MdbxHistoryGroup, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`groupId`, buf)
+            FfiConverterOptionalString.write(value.`activityDate`, buf)
+            FfiConverterString.write(value.`deviceId`, buf)
+            FfiConverterOptionalString.write(value.`branchId`, buf)
+            FfiConverterOptionalString.write(value.`operationKind`, buf)
+            FfiConverterString.write(value.`createdAt`, buf)
+            FfiConverterSequenceString.write(value.`commitIds`, buf)
+            FfiConverterULong.write(value.`objectCount`, buf)
+    }
+}
+
+
+
+data class MdbxHistoryGroupPage (
+    var `items`: List<MdbxHistoryGroup>
+    ,
+    var `nextCursor`: kotlin.String?
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMdbxHistoryGroupPage: FfiConverterRustBuffer<MdbxHistoryGroupPage> {
+    override fun read(buf: ByteBuffer): MdbxHistoryGroupPage {
+        return MdbxHistoryGroupPage(
+            FfiConverterSequenceTypeMdbxHistoryGroup.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MdbxHistoryGroupPage) = (
+            FfiConverterSequenceTypeMdbxHistoryGroup.allocationSize(value.`items`) +
+            FfiConverterOptionalString.allocationSize(value.`nextCursor`)
+    )
+
+    override fun write(value: MdbxHistoryGroupPage, buf: ByteBuffer) {
+            FfiConverterSequenceTypeMdbxHistoryGroup.write(value.`items`, buf)
+            FfiConverterOptionalString.write(value.`nextCursor`, buf)
+    }
+}
+
+
+
+data class MdbxHistoryUsage (
+    var `versions`: kotlin.ULong
+    ,
+    var `snapshotBytes`: kotlin.ULong
+    ,
+    var `objects`: kotlin.ULong
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMdbxHistoryUsage: FfiConverterRustBuffer<MdbxHistoryUsage> {
+    override fun read(buf: ByteBuffer): MdbxHistoryUsage {
+        return MdbxHistoryUsage(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MdbxHistoryUsage) = (
+            FfiConverterULong.allocationSize(value.`versions`) +
+            FfiConverterULong.allocationSize(value.`snapshotBytes`) +
+            FfiConverterULong.allocationSize(value.`objects`)
+    )
+
+    override fun write(value: MdbxHistoryUsage, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`versions`, buf)
+            FfiConverterULong.write(value.`snapshotBytes`, buf)
+            FfiConverterULong.write(value.`objects`, buf)
+    }
+}
+
+
+
 data class MdbxIncrementalSyncApplyResult (
     var `result`: MdbxIncrementalSyncCheckpoint
     , 
@@ -11544,6 +11957,44 @@ public object FfiConverterTypeMdbxObjectDisclosureResult: FfiConverterRustBuffer
 
 
 
+data class MdbxObjectHistoryPage (
+    var `items`: List<MdbxObjectRevision>
+    ,
+    var `nextCursor`: kotlin.String?
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMdbxObjectHistoryPage: FfiConverterRustBuffer<MdbxObjectHistoryPage> {
+    override fun read(buf: ByteBuffer): MdbxObjectHistoryPage {
+        return MdbxObjectHistoryPage(
+            FfiConverterSequenceTypeMdbxObjectRevision.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MdbxObjectHistoryPage) = (
+            FfiConverterSequenceTypeMdbxObjectRevision.allocationSize(value.`items`) +
+            FfiConverterOptionalString.allocationSize(value.`nextCursor`)
+    )
+
+    override fun write(value: MdbxObjectHistoryPage, buf: ByteBuffer) {
+            FfiConverterSequenceTypeMdbxObjectRevision.write(value.`items`, buf)
+            FfiConverterOptionalString.write(value.`nextCursor`, buf)
+    }
+}
+
+
+
 data class MdbxObjectLabelAssignmentRecord (
     var `assignmentId`: kotlin.String
     , 
@@ -12197,6 +12648,64 @@ public object FfiConverterTypeMdbxObjectRelationSummaryPage: FfiConverterRustBuf
     override fun write(value: MdbxObjectRelationSummaryPage, buf: ByteBuffer) {
             FfiConverterSequenceTypeMdbxObjectRelationSummary.write(value.`items`, buf)
             FfiConverterOptionalString.write(value.`nextCursor`, buf)
+    }
+}
+
+
+
+data class MdbxObjectRevision (
+    var `commitId`: kotlin.String
+    ,
+    var `createdAt`: kotlin.String
+    ,
+    var `deviceId`: kotlin.String
+    ,
+    var `localSeq`: kotlin.ULong
+    ,
+    var `legacy`: kotlin.Boolean
+    ,
+    var `snapshotBytes`: kotlin.ULong
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMdbxObjectRevision: FfiConverterRustBuffer<MdbxObjectRevision> {
+    override fun read(buf: ByteBuffer): MdbxObjectRevision {
+        return MdbxObjectRevision(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MdbxObjectRevision) = (
+            FfiConverterString.allocationSize(value.`commitId`) +
+            FfiConverterString.allocationSize(value.`createdAt`) +
+            FfiConverterString.allocationSize(value.`deviceId`) +
+            FfiConverterULong.allocationSize(value.`localSeq`) +
+            FfiConverterBoolean.allocationSize(value.`legacy`) +
+            FfiConverterULong.allocationSize(value.`snapshotBytes`)
+    )
+
+    override fun write(value: MdbxObjectRevision, buf: ByteBuffer) {
+            FfiConverterString.write(value.`commitId`, buf)
+            FfiConverterString.write(value.`createdAt`, buf)
+            FfiConverterString.write(value.`deviceId`, buf)
+            FfiConverterULong.write(value.`localSeq`, buf)
+            FfiConverterBoolean.write(value.`legacy`, buf)
+            FfiConverterULong.write(value.`snapshotBytes`, buf)
     }
 }
 
@@ -15281,7 +15790,9 @@ enum class MdbxAuditLevel {
  */
 public object FfiConverterTypeMdbxAuditLevel: FfiConverterRustBuffer<MdbxAuditLevel> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxAuditLevel.values()[buf.getInt() - 1]
+
+        MdbxAuditLevel.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15318,7 +15829,9 @@ enum class MdbxAuthorizationConstraintKind {
  */
 public object FfiConverterTypeMdbxAuthorizationConstraintKind: FfiConverterRustBuffer<MdbxAuthorizationConstraintKind> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxAuthorizationConstraintKind.values()[buf.getInt() - 1]
+
+        MdbxAuthorizationConstraintKind.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15355,7 +15868,9 @@ enum class MdbxAuthorizationOutcome {
  */
 public object FfiConverterTypeMdbxAuthorizationOutcome: FfiConverterRustBuffer<MdbxAuthorizationOutcome> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxAuthorizationOutcome.values()[buf.getInt() - 1]
+
+        MdbxAuthorizationOutcome.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15398,7 +15913,9 @@ enum class MdbxAuthorizationReason {
  */
 public object FfiConverterTypeMdbxAuthorizationReason: FfiConverterRustBuffer<MdbxAuthorizationReason> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxAuthorizationReason.values()[buf.getInt() - 1]
+
+        MdbxAuthorizationReason.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15433,7 +15950,9 @@ enum class MdbxBlobManifestEntryState {
  */
 public object FfiConverterTypeMdbxBlobManifestEntryState: FfiConverterRustBuffer<MdbxBlobManifestEntryState> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxBlobManifestEntryState.values()[buf.getInt() - 1]
+
+        MdbxBlobManifestEntryState.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15472,7 +15991,9 @@ enum class MdbxBlobSyncPhase {
  */
 public object FfiConverterTypeMdbxBlobSyncPhase: FfiConverterRustBuffer<MdbxBlobSyncPhase> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxBlobSyncPhase.values()[buf.getInt() - 1]
+
+        MdbxBlobSyncPhase.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15506,7 +16027,9 @@ enum class MdbxConflictChoice {
  */
 public object FfiConverterTypeMdbxConflictChoice: FfiConverterRustBuffer<MdbxConflictChoice> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxConflictChoice.values()[buf.getInt() - 1]
+
+        MdbxConflictChoice.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15541,7 +16064,9 @@ enum class MdbxDeviceAssurance {
  */
 public object FfiConverterTypeMdbxDeviceAssurance: FfiConverterRustBuffer<MdbxDeviceAssurance> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxDeviceAssurance.values()[buf.getInt() - 1]
+
+        MdbxDeviceAssurance.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15575,7 +16100,9 @@ enum class MdbxExtensionRegistration {
  */
 public object FfiConverterTypeMdbxExtensionRegistration: FfiConverterRustBuffer<MdbxExtensionRegistration> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxExtensionRegistration.values()[buf.getInt() - 1]
+
+        MdbxExtensionRegistration.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15610,7 +16137,9 @@ enum class MdbxExternalBlobState {
  */
 public object FfiConverterTypeMdbxExternalBlobState: FfiConverterRustBuffer<MdbxExternalBlobState> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxExternalBlobState.values()[buf.getInt() - 1]
+
+        MdbxExternalBlobState.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15635,7 +16164,7 @@ sealed class MdbxFfiException: kotlin.Exception() {
         val `detail`: kotlin.String
         ) : MdbxFfiException() {
         override val message
-            get() = "message=${ `detail` }"
+            get() = "detail=${ `detail` }"
     }
     
     class Serialization(
@@ -15643,7 +16172,7 @@ sealed class MdbxFfiException: kotlin.Exception() {
         val `detail`: kotlin.String
         ) : MdbxFfiException() {
         override val message
-            get() = "message=${ `detail` }"
+            get() = "detail=${ `detail` }"
     }
     
     class SyncProtocol(
@@ -15651,7 +16180,7 @@ sealed class MdbxFfiException: kotlin.Exception() {
         val `detail`: kotlin.String
         ) : MdbxFfiException() {
         override val message
-            get() = "message=${ `detail` }"
+            get() = "detail=${ `detail` }"
     }
     
     class InvalidEntryType(
@@ -15948,7 +16477,9 @@ enum class MdbxHealthIssueSeverity {
  */
 public object FfiConverterTypeMdbxHealthIssueSeverity: FfiConverterRustBuffer<MdbxHealthIssueSeverity> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxHealthIssueSeverity.values()[buf.getInt() - 1]
+
+        MdbxHealthIssueSeverity.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -15983,7 +16514,9 @@ enum class MdbxHealthRepairChoice {
  */
 public object FfiConverterTypeMdbxHealthRepairChoice: FfiConverterRustBuffer<MdbxHealthRepairChoice> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxHealthRepairChoice.values()[buf.getInt() - 1]
+
+        MdbxHealthRepairChoice.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16018,7 +16551,9 @@ enum class MdbxHealthRepairItemKind {
  */
 public object FfiConverterTypeMdbxHealthRepairItemKind: FfiConverterRustBuffer<MdbxHealthRepairItemKind> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxHealthRepairItemKind.values()[buf.getInt() - 1]
+
+        MdbxHealthRepairItemKind.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16053,7 +16588,9 @@ enum class MdbxHealthRepairStatus {
  */
 public object FfiConverterTypeMdbxHealthRepairStatus: FfiConverterRustBuffer<MdbxHealthRepairStatus> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxHealthRepairStatus.values()[buf.getInt() - 1]
+
+        MdbxHealthRepairStatus.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16087,7 +16624,9 @@ enum class MdbxIntegrityRootCheckpointRelation {
  */
 public object FfiConverterTypeMdbxIntegrityRootCheckpointRelation: FfiConverterRustBuffer<MdbxIntegrityRootCheckpointRelation> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxIntegrityRootCheckpointRelation.values()[buf.getInt() - 1]
+
+        MdbxIntegrityRootCheckpointRelation.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16124,7 +16663,9 @@ enum class MdbxIntegrityRootState {
  */
 public object FfiConverterTypeMdbxIntegrityRootState: FfiConverterRustBuffer<MdbxIntegrityRootState> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxIntegrityRootState.values()[buf.getInt() - 1]
+
+        MdbxIntegrityRootState.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16163,7 +16704,9 @@ enum class MdbxNativeWriteFailureCode {
  */
 public object FfiConverterTypeMdbxNativeWriteFailureCode: FfiConverterRustBuffer<MdbxNativeWriteFailureCode> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxNativeWriteFailureCode.values()[buf.getInt() - 1]
+
+        MdbxNativeWriteFailureCode.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16309,7 +16852,9 @@ enum class MdbxPolicyCompliance {
  */
 public object FfiConverterTypeMdbxPolicyCompliance: FfiConverterRustBuffer<MdbxPolicyCompliance> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxPolicyCompliance.values()[buf.getInt() - 1]
+
+        MdbxPolicyCompliance.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16343,7 +16888,9 @@ enum class MdbxSnapshotKind {
  */
 public object FfiConverterTypeMdbxSnapshotKind: FfiConverterRustBuffer<MdbxSnapshotKind> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxSnapshotKind.values()[buf.getInt() - 1]
+
+        MdbxSnapshotKind.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16379,7 +16926,9 @@ enum class MdbxTigaMode {
  */
 public object FfiConverterTypeMdbxTigaMode: FfiConverterRustBuffer<MdbxTigaMode> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxTigaMode.values()[buf.getInt() - 1]
+
+        MdbxTigaMode.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16430,7 +16979,9 @@ enum class MdbxTigaOperation {
  */
 public object FfiConverterTypeMdbxTigaOperation: FfiConverterRustBuffer<MdbxTigaOperation> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxTigaOperation.values()[buf.getInt() - 1]
+
+        MdbxTigaOperation.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16466,7 +17017,9 @@ enum class MdbxTigaScopeType {
  */
 public object FfiConverterTypeMdbxTigaScopeType: FfiConverterRustBuffer<MdbxTigaScopeType> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxTigaScopeType.values()[buf.getInt() - 1]
+
+        MdbxTigaScopeType.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -16502,7 +17055,9 @@ enum class MdbxUnlockMethodType {
  */
 public object FfiConverterTypeMdbxUnlockMethodType: FfiConverterRustBuffer<MdbxUnlockMethodType> {
     override fun read(buf: ByteBuffer) = try {
-        MdbxUnlockMethodType.values()[buf.getInt() - 1]
+
+        MdbxUnlockMethodType.entries[buf.getInt() - 1]
+
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
@@ -18624,6 +19179,62 @@ public object FfiConverterSequenceTypeMdbxHealthRepairItem: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeMdbxHistoryDetail: FfiConverterRustBuffer<List<MdbxHistoryDetail>> {
+    override fun read(buf: ByteBuffer): List<MdbxHistoryDetail> {
+        val len = buf.getInt()
+        return List<MdbxHistoryDetail>(len) {
+            FfiConverterTypeMdbxHistoryDetail.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MdbxHistoryDetail>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMdbxHistoryDetail.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MdbxHistoryDetail>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMdbxHistoryDetail.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMdbxHistoryGroup: FfiConverterRustBuffer<List<MdbxHistoryGroup>> {
+    override fun read(buf: ByteBuffer): List<MdbxHistoryGroup> {
+        val len = buf.getInt()
+        return List<MdbxHistoryGroup>(len) {
+            FfiConverterTypeMdbxHistoryGroup.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MdbxHistoryGroup>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMdbxHistoryGroup.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MdbxHistoryGroup>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMdbxHistoryGroup.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeMdbxManagedSnapshotSummary: FfiConverterRustBuffer<List<MdbxManagedSnapshotSummary>> {
     override fun read(buf: ByteBuffer): List<MdbxManagedSnapshotSummary> {
         val len = buf.getInt()
@@ -18838,6 +19449,34 @@ public object FfiConverterSequenceTypeMdbxObjectRelationSummary: FfiConverterRus
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeMdbxObjectRelationSummary.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMdbxObjectRevision: FfiConverterRustBuffer<List<MdbxObjectRevision>> {
+    override fun read(buf: ByteBuffer): List<MdbxObjectRevision> {
+        val len = buf.getInt()
+        return List<MdbxObjectRevision>(len) {
+            FfiConverterTypeMdbxObjectRevision.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MdbxObjectRevision>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMdbxObjectRevision.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MdbxObjectRevision>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMdbxObjectRevision.write(it, buf)
         }
     }
 }
@@ -19335,6 +19974,17 @@ public object FfiConverterSequenceTypeMdbxWriteCommand: FfiConverterRustBuffer<L
     }
     
 
+    @Throws(MdbxFfiException::class) fun `groupedOperationId`(`groupId`: kotlin.String, `part`: kotlin.UInt): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_func_grouped_operation_id(
+
+        FfiConverterString.lower(`groupId`),FfiConverterUInt.lower(`part`),_status)
+}
+    )
+    }
+
+
         /**
          * Reads integrity-root metadata without unlocking, migrating, or opening the
          * vault for writing. `authenticated` is always false on this path.
@@ -19579,6 +20229,21 @@ public object FfiConverterSequenceTypeMdbxWriteCommand: FfiConverterRustBuffer<L
     )
     }
     
+
+        /**
+         * Authenticate a complete archive in its original generation. No vault handle is
+         * exposed, and the caller opens only the independently verified destination.
+         */
+    @Throws(MdbxFfiException::class) fun `restoreVaultArchive`(`source`: kotlin.String, `destination`: kotlin.String, `password`: kotlin.String?, `keyMaterial`: kotlin.ByteArray?): MdbxBackupInfo {
+            return FfiConverterTypeMdbxBackupInfo.lift(
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_func_restore_vault_archive(
+
+        FfiConverterString.lower(`source`),FfiConverterString.lower(`destination`),FfiConverterOptionalString.lower(`password`),FfiConverterOptionalByteArray.lower(`keyMaterial`),_status)
+}
+    )
+    }
+
 
         /**
          * Explicitly run the storage-core migration after the client has inspected,

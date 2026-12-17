@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Skipped %1$d secure items managed outside Monica local storage</string>
     <string name="backup_detached_items_repaired">Recovered %1$d secure items with obsolete KeePass links as local Monica items</string>
     <string name="backup_external_passkeys_skipped">Skipped %1$d passkeys managed outside Monica local storage</string>
-    <string name="backup_mdbx_local_restore">Backed up %1$d MDBX2 items. Restoring this backup creates local Monica items; it does not recreate the MDBX2 database file.</string>
+    <string name="backup_mdbx_local_restore">Backed up %1$d MDBX3 items. Restoring this backup creates local Monica items; it does not recreate the MDBX3 database file.</string>
     <string name="backup_keepass_enable_encryption">KeePass database “%1$s” includes a private key file copy. Enable backup encryption first.</string>
     <string name="backup_keepass_key_read_failed">Cannot read the private key file for “%1$s”: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">Key file fingerprint verification failed for “%1$s”</string>

@@ -1581,7 +1581,7 @@
     <string name="mdbx_create_new_vault_button">Neuen Tresor erstellen</string>
     <string name="mdbx_your_vaults">Ihre Tresore</string>
     <string name="mdbx_delete_vault_title">Tresor löschen</string>
-    <string name="mdbx_delete_vault_message">„%s“ aus Monica löschen?\n\nDie lokal in Monica gespeicherten Tresordaten werden entfernt. Eine von Monica verwaltete MDBX2-Datei dieses Tresors wird ebenfalls gelöscht. Originaldateien im externen Speicher oder in der Cloud bleiben erhalten.</string>
+    <string name="mdbx_delete_vault_message">„%s“ aus Monica löschen?\n\nDie lokal in Monica gespeicherten Tresordaten werden entfernt. Eine von Monica verwaltete MDBX3-Datei dieses Tresors wird ebenfalls gelöscht. Originaldateien im externen Speicher oder in der Cloud bleiben erhalten.</string>
     <string name="mdbx_delete">Löschen</string>
     <string name="mdbx_cancel">Abbrechen</string>
     <string name="mdbx_set_default">Als Standard festlegen</string>

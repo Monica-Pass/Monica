@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Monica のローカルストレージ外で管理されている保護されたアイテム %1$d 件をスキップしました</string>
     <string name="backup_detached_items_repaired">無効な KeePass リンクを持つ保護されたアイテム %1$d 件を Monica のローカルアイテムとして復旧しました</string>
     <string name="backup_external_passkeys_skipped">Monica のローカルストレージ外で管理されているパスキー %1$d 件をスキップしました</string>
-    <string name="backup_mdbx_local_restore">MDBX2 アイテム %1$d 件をバックアップしました。このバックアップを復元すると Monica のローカルアイテムが作成されます。MDBX2 データベースファイルは再作成されません。</string>
+    <string name="backup_mdbx_local_restore">MDBX3 アイテム %1$d 件をバックアップしました。このバックアップを復元すると Monica のローカルアイテムが作成されます。MDBX3 データベースファイルは再作成されません。</string>
     <string name="backup_keepass_enable_encryption">KeePass データベース「%1$s」には非公開のキーファイルのコピーが含まれています。先にバックアップの暗号化を有効にしてください。</string>
     <string name="backup_keepass_key_read_failed">「%1$s」の非公開キーファイルを読み取れません: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">「%1$s」のキーファイルのフィンガープリント検証に失敗しました</string>

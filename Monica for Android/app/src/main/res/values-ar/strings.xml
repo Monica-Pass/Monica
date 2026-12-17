@@ -1440,7 +1440,7 @@
     <string name="mdbx_create_new_vault_button">إنشاء قبو جديد</string>
     <string name="mdbx_your_vaults">خزائنك</string>
     <string name="mdbx_delete_vault_title">حذف المخزن</string>
-    <string name="mdbx_delete_vault_message">حذف \"%s\" من Monica؟ \n\n يؤدي هذا إلى إزالة بيانات المخزن المخزنة محليًا في Monica. يتم أيضًا حذف أي ملف MDBX2 تتم إدارته بواسطة Monica لهذا المخزن. يتم الاحتفاظ بالملفات الأصلية في وحدة التخزين الخارجية أو السحابة.</string>
+    <string name="mdbx_delete_vault_message">حذف \"%s\" من Monica؟ \n\n يؤدي هذا إلى إزالة بيانات المخزن المخزنة محليًا في Monica. يتم أيضًا حذف أي ملف MDBX3 تتم إدارته بواسطة Monica لهذا المخزن. يتم الاحتفاظ بالملفات الأصلية في وحدة التخزين الخارجية أو السحابة.</string>
     <string name="mdbx_delete">حذف</string>
     <string name="mdbx_cancel">إلغاء</string>
     <string name="mdbx_set_default">تعيين كافتراضي</string>

@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">%1$d außerhalb des lokalen Monica-Speichers verwaltete sichere Einträge übersprungen</string>
     <string name="backup_detached_items_repaired">%1$d sichere Einträge mit veralteten KeePass-Verknüpfungen als lokale Monica-Einträge wiederhergestellt</string>
     <string name="backup_external_passkeys_skipped">%1$d außerhalb des lokalen Monica-Speichers verwaltete Passkeys übersprungen</string>
-    <string name="backup_mdbx_local_restore">%1$d MDBX2-Einträge gesichert. Die Wiederherstellung erstellt lokale Monica-Einträge, keine MDBX2-Datenbankdatei.</string>
+    <string name="backup_mdbx_local_restore">%1$d MDBX3-Einträge gesichert. Die Wiederherstellung erstellt lokale Monica-Einträge, keine MDBX3-Datenbankdatei.</string>
     <string name="backup_keepass_enable_encryption">Die KeePass-Datenbank „%1$s“ enthält eine private Schlüsseldateikopie. Aktivieren Sie zuerst die Sicherungsverschlüsselung.</string>
     <string name="backup_keepass_key_read_failed">Die private Schlüsseldatei für „%1$s“ kann nicht gelesen werden: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">Die Prüfung des Schlüsseldatei-Fingerabdrucks für „%1$s“ ist fehlgeschlagen</string>

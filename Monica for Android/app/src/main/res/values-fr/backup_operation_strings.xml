@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Éléments sécurisés hors du stockage local Monica ignorés : %1$d</string>
     <string name="backup_detached_items_repaired">Éléments sécurisés avec d’anciens liens KeePass récupérés en éléments locaux Monica : %1$d</string>
     <string name="backup_external_passkeys_skipped">Clés d’accès hors du stockage local Monica ignorées : %1$d</string>
-    <string name="backup_mdbx_local_restore">Éléments MDBX2 sauvegardés : %1$d. La restauration crée des éléments locaux Monica, sans recréer le fichier de base MDBX2.</string>
+    <string name="backup_mdbx_local_restore">Éléments MDBX3 sauvegardés : %1$d. La restauration crée des éléments locaux Monica, sans recréer le fichier de base MDBX3.</string>
     <string name="backup_keepass_enable_encryption">La base KeePass « %1$s » contient une copie privée du fichier clé. Activez d’abord le chiffrement des sauvegardes.</string>
     <string name="backup_keepass_key_read_failed">Impossible de lire le fichier clé privé de « %1$s » : %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">Échec de la vérification de l’empreinte du fichier clé de « %1$s »</string>

@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">Behebbare Probleme werden analysiert</string>
     <string name="mdbx_ui_repair_analyzing_description">Ein transaktionaler Reparaturplan für %1$s wird erstellt. Während der Analyse wird die Datenbank nicht verändert.</string>
     <string name="mdbx_ui_repair_processing">Sichere Reparaturen werden angewendet</string>
-    <string name="mdbx_ui_repair_processing_description">Zu behebende Probleme: %1$s. MDBX2 erstellt zuerst einen Wiederherstellungs-Snapshot, schreibt dann alles in einer Transaktion und prüft es erneut.</string>
+    <string name="mdbx_ui_repair_processing_description">Zu behebende Probleme: %1$s. MDBX3 erstellt zuerst einen Wiederherstellungs-Snapshot, schreibt dann alles in einer Transaktion und prüft es erneut.</string>
     <string name="mdbx_ui_repair_choose_resolution">Konfliktlösung wählen</string>
     <string name="mdbx_ui_repair_conflict_position">Konflikt %1$s/%2$s ·\u0020Weitere automatisch behebbare Probleme: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">Aktuellen Inhalt behalten und ungültige Löschmarkierungen entfernen</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">Struktur wird geladen</string>
     <string name="mdbx_ui_open_existing_database">Vorhandene Datenbank öffnen</string>
     <string name="mdbx_ui_repair_verify_title">Löschen der Konflikteinträge bestätigen</string>
-    <string name="mdbx_ui_repair_verify_subtitle">Bestätigen Sie, dass MDBX2 den aktuellen Inhalt löschen und einen gültigen Löschvermerk behalten darf</string>
+    <string name="mdbx_ui_repair_verify_subtitle">Bestätigen Sie, dass MDBX3 den aktuellen Inhalt löschen und einen gültigen Löschvermerk behalten darf</string>
     <string name="mdbx_ui_repair_verify_delete_title">Konflikteinträge nach Prüfung löschen</string>
     <string name="mdbx_ui_repair_verify_delete_description">Der aktuelle Datenbankinhalt wird gelöscht und ein gültiger Löschvermerk für die Synchronisierung beibehalten. Vor der Reparatur wird automatisch ein Wiederherstellungs-Snapshot erstellt.</string>
     <string name="mdbx_ui_verify_and_delete">Prüfen und löschen</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">Biometrische Authentifizierung ist auf diesem Gerät nicht verfügbar</string>
     <string name="mdbx_ui_migration_preflight_title">Zu übertragende Inhalte prüfen</string>
     <string name="mdbx_ui_migration_preflight_description">Quelldatenbank wird gelesen; Einträge und Anhänge werden geprüft</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">Zu MDBX2 migrieren</string>
-    <string name="mdbx_ui_migration_source_preserved">Die Quelldatenbank bleibt unverändert. Eine separate lokale MDBX2-Datenbank wird erstellt.</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">Zu MDBX3 migrieren</string>
+    <string name="mdbx_ui_migration_source_preserved">Die Quelldatenbank bleibt unverändert. Eine separate lokale MDBX3-Datenbank wird erstellt.</string>
     <string name="mdbx_ui_active_entries">Aktive Einträge</string>
     <string name="mdbx_ui_deletion_records">Löschvermerke</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">Quelldatenbank erneut prüfen</string>
     <string name="mdbx_ui_migration_stage_entries">Einträge kopieren</string>
     <string name="mdbx_ui_migration_stage_attachments">Anhänge kopieren</string>
-    <string name="mdbx_ui_migration_stage_verifying">MDBX2-Daten erneut öffnen und prüfen</string>
+    <string name="mdbx_ui_migration_stage_verifying">MDBX3-Daten erneut öffnen und prüfen</string>
     <string name="mdbx_ui_migration_stage_index">Monica-Datenindex aktualisieren</string>
     <string name="mdbx_ui_manager_local_title">Lokale MDBX-Datenbanken</string>
     <string name="mdbx_ui_manager_webdav_title">WebDAV-MDBX-Datenbanken</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">Eintrag</string>
     <string name="mdbx_ui_done">Fertig</string>
     <string name="mdbx_ui_manual">Manuell</string>
-    <string name="mdbx_ui_repair_mdbx2_only">Automatische Reparatur ist nur für MDBX2-Datenbanken verfügbar</string>
+    <string name="mdbx_ui_repair_mdbx2_only">Automatische Reparatur ist nur für MDBX3-Datenbanken verfügbar</string>
     <string name="mdbx_ui_repair_no_issues">Es gibt keine automatisch behebbaren Zustandsprobleme</string>
     <string name="mdbx_ui_repair_plan_unavailable">Für diese Probleme kann kein sicherer Reparaturplan erstellt werden. Prüfen Sie die Datenbank erneut.</string>
     <string name="mdbx_ui_repair_missing_choice">Keine Reparaturoption für %1$s %2$s angegeben</string>

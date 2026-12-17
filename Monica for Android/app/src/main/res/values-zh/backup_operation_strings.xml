@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">已跳过 %1$d 条非 Monica 本地安全项目</string>
     <string name="backup_detached_items_repaired">已将 %1$d 条遗留 KeePass 关联安全项目修复为 Monica 本地项目</string>
     <string name="backup_external_passkeys_skipped">已跳过 %1$d 条非 Monica 本地通行密钥</string>
-    <string name="backup_mdbx_local_restore">已备份 %1$d 条 MDBX2 内容。恢复此备份时将创建 Monica 本地项目，不会重建 MDBX2 数据库文件。</string>
+    <string name="backup_mdbx_local_restore">已备份 %1$d 条 MDBX3 内容。恢复此备份时将创建 Monica 本地项目，不会重建 MDBX3 数据库文件。</string>
     <string name="backup_keepass_enable_encryption">KeePass 数据库“%1$s”含有内部密钥文件副本，请先启用备份加密。</string>
     <string name="backup_keepass_key_read_failed">无法读取“%1$s”的内部密钥文件：%2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">“%1$s”的密钥文件指纹校验失败</string>

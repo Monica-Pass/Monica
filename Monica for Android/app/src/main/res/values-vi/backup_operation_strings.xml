@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Đã bỏ qua %1$d mục bảo mật được quản lý ngoài bộ nhớ cục bộ Monica</string>
     <string name="backup_detached_items_repaired">Đã khôi phục %1$d mục bảo mật có liên kết KeePass lỗi thời thành mục cục bộ Monica</string>
     <string name="backup_external_passkeys_skipped">Đã bỏ qua %1$d khóa truy cập được quản lý ngoài bộ nhớ cục bộ Monica</string>
-    <string name="backup_mdbx_local_restore">Đã sao lưu %1$d mục MDBX2. Khôi phục bản sao lưu này sẽ tạo mục cục bộ Monica, không tạo lại tệp cơ sở dữ liệu MDBX2.</string>
+    <string name="backup_mdbx_local_restore">Đã sao lưu %1$d mục MDBX3. Khôi phục bản sao lưu này sẽ tạo mục cục bộ Monica, không tạo lại tệp cơ sở dữ liệu MDBX3.</string>
     <string name="backup_keepass_enable_encryption">Cơ sở dữ liệu KeePass “%1$s” chứa bản sao tệp khóa riêng. Hãy bật mã hóa sao lưu trước.</string>
     <string name="backup_keepass_key_read_failed">Không thể đọc tệp khóa riêng của “%1$s”: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">Xác minh dấu vân tay tệp khóa của “%1$s” thất bại</string>

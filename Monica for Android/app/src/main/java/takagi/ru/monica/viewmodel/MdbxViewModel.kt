@@ -485,7 +485,6 @@ class MdbxViewModel(
         const val NO_ACTIVE_VAULT_ID = -1L
         const val ACTIVE_PRELOAD_MIN_INTERVAL_MS = 2_000L
         const val VISIBLE_MDBX_AUTO_SYNC_THROTTLE_MS = 15_000L
-        const val MDBX2_FORMAT_VERSION = "MDBX-2"
     }
 
     private data class CachedDeltaHistory(
@@ -1145,10 +1144,16 @@ class MdbxViewModel(
                     }
 
                     val mdbx2Candidate = mdbx2Repository.copyExternalDocumentToOwnedFile(sourceUri)
-                    val isMdbx2 = runCatching {
+                    val format = runCatching {
                         mdbx2Repository.inspectVaultFormat(mdbx2Candidate)
-                    }.getOrNull().equals(MDBX2_FORMAT_VERSION, ignoreCase = true)
-                    if (isMdbx2) {
+                    }.getOrNull()
+                    // Kotlin and Rust v1 files share a marker but use different folder schemas.
+                    val nativeFormat = when (format) {
+                        "MDBX-2", "MDBX-3" -> true
+                        "MDBX-1", "MDBX-1-DRAFT" -> mdbx2Repository.hasNativeProjectSchema(mdbx2Candidate)
+                        else -> false
+                    }
+                    if (nativeFormat) {
                         importMdbx2LocalVault(
                             sourceUri = sourceUri,
                             displayName = displayName,

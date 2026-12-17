@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">"Gli elementi di sicurezza salvati %1$d gestiti al di fuori dell\'archiviazione locale di Monica"</string>
     <string name="backup_detached_items_repaired">"Articoli sicuri %1$d recuperati con collegamenti KeePass obsoleti come articoli locali di Monica"</string>
     <string name="backup_external_passkeys_skipped">"Passaggi saltati %1$d gestiti al di fuori dell\'archiviazione locale di Monica"</string>
-    <string name="backup_mdbx_local_restore">"Backup di %1$d elementi MDBX2 completato. Il ripristino crea elementi locali in Monica, ma non ricrea il file del database MDBX2."</string>
+    <string name="backup_mdbx_local_restore">"Backup di %1$d elementi MDBX3 completato. Il ripristino crea elementi locali in Monica, ma non ricrea il file del database MDBX3."</string>
     <string name="backup_keepass_enable_encryption">"Il database KeePass «%1$s» include una copia di file a chiave privata. Abilita prima la crittografia di backup."</string>
     <string name="backup_keepass_key_read_failed">"Impossibile leggere il file della chiave privata per «%1$s»: %2$s"</string>
     <string name="backup_keepass_key_fingerprint_failed">"Verifica dell\'impronta digitale del file chiave non riuscita per \"%1$s\""</string>

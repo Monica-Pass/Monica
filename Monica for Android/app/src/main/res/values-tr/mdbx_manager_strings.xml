@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">Onarılabilir sorunlar analiz ediliyor</string>
     <string name="mdbx_ui_repair_analyzing_description">%1$s için işlemsel bir onarım planının hazırlanması. Veritabanı analiz sırasında değiştirilmez.</string>
     <string name="mdbx_ui_repair_processing">Güvenli onarımların uygulanması</string>
-    <string name="mdbx_ui_repair_processing_description">Onarılacak sorunlar: %1$s. MDBX2 önce bir kurtarma anlık görüntüsü oluşturur, ardından her şeyi tek bir işlemde yazar ve yeniden kontrol eder.</string>
+    <string name="mdbx_ui_repair_processing_description">Onarılacak sorunlar: %1$s. MDBX3 önce bir kurtarma anlık görüntüsü oluşturur, ardından her şeyi tek bir işlemde yazar ve yeniden kontrol eder.</string>
     <string name="mdbx_ui_repair_choose_resolution">Çatışmanın nasıl çözüleceğini seçin</string>
     <string name="mdbx_ui_repair_conflict_position">Çakışma %1$s/%2$s ·\u0020Otomatik olarak onarılacak ek sorunlar: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">Mevcut içeriği koruyun ve geçersiz silme işaretlerini kaldırın</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">Yükleme yapısı</string>
     <string name="mdbx_ui_open_existing_database">Mevcut bir veritabanını aç</string>
     <string name="mdbx_ui_repair_verify_title">Çakışan öğelerin silinmesini doğrulayın</string>
-    <string name="mdbx_ui_repair_verify_subtitle">MDBX2\'nin mevcut içeriği silebileceğini ve geçerli bir silme kaydını tutabileceğini doğrulayın</string>
+    <string name="mdbx_ui_repair_verify_subtitle">MDBX3\'nin mevcut içeriği silebileceğini ve geçerli bir silme kaydını tutabileceğini doğrulayın</string>
     <string name="mdbx_ui_repair_verify_delete_title">Doğrulamadan sonra çakışan öğeleri silin</string>
     <string name="mdbx_ui_repair_verify_delete_description">Bu, mevcut veritabanı içeriğini siler ve senkronizasyon için geçerli bir silme kaydını tutar. Onarımlar başlamadan önce otomatik olarak bir kurtarma anlık görüntüsü oluşturulacaktır.</string>
     <string name="mdbx_ui_verify_and_delete">Doğrula ve sil</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">Biyometrik kimlik doğrulama bu cihazda kullanılamıyor</string>
     <string name="mdbx_ui_migration_preflight_title">Taşıma içeriğini kontrol edin</string>
     <string name="mdbx_ui_migration_preflight_description">Kaynak veritabanını okuma ve girişleri ve ekleri kontrol etme</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">MDBX2\'ye Geçiş</string>
-    <string name="mdbx_ui_migration_source_preserved">Kaynak veritabanı değişmeden kalır. Ayrı bir yerel MDBX2 veritabanı oluşturulacaktır.</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">MDBX3\'ye Geçiş</string>
+    <string name="mdbx_ui_migration_source_preserved">Kaynak veritabanı değişmeden kalır. Ayrı bir yerel MDBX3 veritabanı oluşturulacaktır.</string>
     <string name="mdbx_ui_active_entries">Aktif girişler</string>
     <string name="mdbx_ui_deletion_records">Kayıtların silinmesi</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">Kaynak veritabanını yeniden kontrol edin</string>
     <string name="mdbx_ui_migration_stage_entries">Girişleri kopyala</string>
     <string name="mdbx_ui_migration_stage_attachments">Ekleri kopyala</string>
-    <string name="mdbx_ui_migration_stage_verifying">MDBX2 verilerini yeniden açın ve doğrulayın</string>
+    <string name="mdbx_ui_migration_stage_verifying">MDBX3 verilerini yeniden açın ve doğrulayın</string>
     <string name="mdbx_ui_migration_stage_index">Monica veri dizinini güncelleyin</string>
     <string name="mdbx_ui_manager_local_title">Yerel MDBX veritabanları</string>
     <string name="mdbx_ui_manager_webdav_title">WebDAV MDBX veritabanları</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">Giriş</string>
     <string name="mdbx_ui_done">Bitti</string>
     <string name="mdbx_ui_manual">Kılavuz</string>
-    <string name="mdbx_ui_repair_mdbx2_only">Otomatik onarım yalnızca MDBX2 veritabanları için kullanılabilir</string>
+    <string name="mdbx_ui_repair_mdbx2_only">Otomatik onarım yalnızca MDBX3 veritabanları için kullanılabilir</string>
     <string name="mdbx_ui_repair_no_issues">Otomatik olarak onarılabilecek hiçbir sağlık sorunu yoktur</string>
     <string name="mdbx_ui_repair_plan_unavailable">Bu sorunlar için güvenli bir onarım planı oluşturulamaz. Veritabanını tekrar kontrol edin.</string>
     <string name="mdbx_ui_repair_missing_choice">%1$s %2$s için onarım seçeneği sunulmadı</string>

@@ -1440,7 +1440,7 @@
     <string name="mdbx_create_new_vault_button">Utwórz nowy sejf</string>
     <string name="mdbx_your_vaults">Twoje sejfy</string>
     <string name="mdbx_delete_vault_title">Usuń sejf</string>
-    <string name="mdbx_delete_vault_message">Usunąć „%s” z Monica?\n\nLokalne dane tego sejfu w Monica oraz jego pliki MDBX2 zarządzane przez Monica zostaną usunięte. Oryginalne pliki w pamięci zewnętrznej lub chmurze pozostaną.</string>
+    <string name="mdbx_delete_vault_message">Usunąć „%s” z Monica?\n\nLokalne dane tego sejfu w Monica oraz jego pliki MDBX3 zarządzane przez Monica zostaną usunięte. Oryginalne pliki w pamięci zewnętrznej lub chmurze pozostaną.</string>
     <string name="mdbx_delete">Usuń</string>
     <string name="mdbx_cancel">Anuluj</string>
     <string name="mdbx_set_default">Ustaw jako domyślny</string>

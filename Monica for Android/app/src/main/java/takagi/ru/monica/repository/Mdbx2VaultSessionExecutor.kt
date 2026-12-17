@@ -281,7 +281,12 @@ internal class Mdbx2VaultSessionExecutor(
             val namespace = identity(database)
             checkRequest()
             val credential = credentialForDatabase(database)
-            val vault = try { openVaultWithCredential(file, credential) } finally {
+            val vault = try {
+                writers.withLock(file) {
+                    checkRequest()
+                    openVaultWithCredential(file, credential, preserveOriginal = true)
+                }
+            } finally {
                 credential.keyFileBytes?.fill(0); credential.deviceKeyBytes?.fill(0)
             }
             try {
@@ -569,7 +574,7 @@ internal class Mdbx2VaultSessionExecutor(
         val credential = credentialForDatabase(database)
         return try {
             if (file.canonicalPath == resolveLocalFile(database).canonicalPath)
-                writers.open(file) { actor -> openVaultWithCredential(file, credential, actor) }
+                writers.open(file) { actor -> openVaultWithCredential(file, credential, actor, preserveOriginal = true) }
             else openVaultWithCredential(file, credential, "$deviceId-${MdbxOperationJournal.digest(file.canonicalPath).take(24)}")
         } finally {
             credential.keyFileBytes?.fill(0)
@@ -577,13 +582,39 @@ internal class Mdbx2VaultSessionExecutor(
         }
     }
 
+    internal fun restoreArchive(file: File, destination: File, credential: MdbxVaultCredential) {
+        MdbxClientModePolicy.requireSupportedFile(appContext, file)
+        validateCredential(credential)
+        val method = credential.unlockMethod
+        val original = uniffi.mdbx_ffi.restoreVaultArchive(
+            source = file.absolutePath,
+            destination = destination.absolutePath,
+            password = if (method.requiresPassword()) normalizePassword(requireNotNull(credential.password)) else null,
+            keyMaterial = when (method) {
+                MdbxUnlockMethod.MASTER_PASSWORD -> null
+                MdbxUnlockMethod.DEVICE_KEY -> credential.deviceKeyBytes
+                else -> credential.keyFileBytes
+            }
+        )
+        // The archive's checkpoint covers its original format. Upgrade only the verified copy.
+        openVaultWithCredential(destination, credential).use { restored ->
+            check(restored.info().vaultId == original.vaultId)
+        }
+    }
+
     internal fun openVaultWithCredential(
         file: File,
         credential: MdbxVaultCredential,
-        writerId: String = deviceId
+        writerId: String = deviceId,
+        preserveOriginal: Boolean = false
     ): MdbxVault {
-        MdbxClientModePolicy.requireSupportedFile(appContext, file)
+        val format = MdbxClientModePolicy.requireSupportedFile(appContext, file)
         validateCredential(credential)
+        // Imports and restores already operate on disposable copies. An installed working
+        // copy can contain unpublished edits, so snapshot it under the writer lock first.
+        if (preserveOriginal && format != "MDBX-3") {
+            externalStorage.preserveBeforeUpgrade(file)
+        }
         val password = credential.password?.let(::normalizePassword).orEmpty()
         val keyMaterial = credential.keyFileBytes ?: credential.deviceKeyBytes
         return when (credential.unlockMethod) {

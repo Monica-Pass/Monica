@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Melewatkan item aman %1$d yang dikelola di luar penyimpanan lokal Monica</string>
     <string name="backup_detached_items_repaired">Item aman %1$d yang dipulihkan dengan tautan KeePass yang usang sebagai item Monica lokal</string>
     <string name="backup_external_passkeys_skipped">Kunci sandi %1$d yang dikelola di luar penyimpanan lokal Monica dilewati</string>
-    <string name="backup_mdbx_local_restore">Mencadangkan item %1$d MDBX2. Memulihkan cadangan ini akan membuat item Monica lokal; itu tidak membuat ulang file database MDBX2.</string>
+    <string name="backup_mdbx_local_restore">Mencadangkan item %1$d MDBX3. Memulihkan cadangan ini akan membuat item Monica lokal; itu tidak membuat ulang file database MDBX3.</string>
     <string name="backup_keepass_enable_encryption">Basis data KeePass “%1$s” menyertakan salinan file kunci pribadi. Aktifkan enkripsi cadangan terlebih dahulu.</string>
     <string name="backup_keepass_key_read_failed">Tidak dapat membaca file kunci pribadi untuk “%1$s”: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">Verifikasi sidik jari file kunci gagal untuk “%1$s”</string>

@@ -334,6 +334,29 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
                 check(frontier(revision.branches) == frontier(expected)) { "MDBX changed; reload before saving" }
             } else check(rows.size == 1 && existing.size == 1 && removedIds.isEmpty())
             val root = Mdbx2VaultSessionExecutor.rootProjectId(vaultId)
+            // A new password must be readable through the same device profile used by
+            // revealObjectWithLimits. Check before creating the recovery journal or committing.
+            val destinations = rows.mapNotNull { (draft, _) ->
+                if (draft.id == 0L) draft.mdbxFolderId?.takeIf(String::isNotBlank) ?: root else null
+            }.distinct()
+            for (folder in destinations) {
+                val scope = if (folder == root && vault.getCollectionSummary(root) == null) {
+                    MdbxTigaScope(MdbxTigaScopeType.VAULT, null)
+                } else {
+                    MdbxTigaScope(MdbxTigaScopeType.PROJECT, folder)
+                }
+                val decision = vault.authorizeTigaOperation(scope, MdbxTigaOperation.REVEAL_SECRET,
+                    MdbxDeviceContext(
+                        assurance = MdbxDeviceAssurance.STANDARD,
+                        secureClipboardAvailable = false,
+                        screenCaptureProtectionAvailable = false,
+                        secureTempFilesAvailable = true
+                    ))
+                check(decision.outcome == MdbxAuthorizationOutcome.ALLOW ||
+                    decision.outcome == MdbxAuthorizationOutcome.ALLOW_WITH_CONSTRAINTS) {
+                    "MDBX object disclosure was not authorized"
+                }
+            }
             val commands = mutableListOf<MdbxWriteCommand>()
             val targets = rows.mapIndexed { index, (draft, fields) ->
                 require(draft.keepassDatabaseId == null && draft.bitwardenVaultId == null && draft.mdbxDatabaseId == databaseId)

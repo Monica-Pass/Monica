@@ -3887,7 +3887,7 @@
     <string name="mdbx_create_new_vault_button">Tạo kho mới</string>
     <string name="mdbx_your_vaults">Kho của bạn</string>
     <string name="mdbx_delete_vault_title">Xóa kho</string>
-    <string name="mdbx_delete_vault_message">Xóa “%s” khỏi Monica?\n\nDữ liệu của kho này được lưu cục bộ trong Monica và các tệp MDBX2 của kho do Monica quản lý sẽ bị xóa. Các tệp gốc trên bộ nhớ ngoài hoặc đám mây được giữ lại.</string>
+    <string name="mdbx_delete_vault_message">Xóa “%s” khỏi Monica?\n\nDữ liệu của kho này được lưu cục bộ trong Monica và các tệp MDBX3 của kho do Monica quản lý sẽ bị xóa. Các tệp gốc trên bộ nhớ ngoài hoặc đám mây được giữ lại.</string>
     <string name="mdbx_delete">Xóa</string>
     <string name="mdbx_cancel">Hủy</string>
     <string name="mdbx_set_default">Đặt làm mặc định</string>

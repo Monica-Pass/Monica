@@ -1440,7 +1440,7 @@
     <string name="mdbx_create_new_vault_button">Buat Gudang Baru</string>
     <string name="mdbx_your_vaults">Gudang Anda</string>
     <string name="mdbx_delete_vault_title">Hapus Vault</string>
-    <string name="mdbx_delete_vault_message">Hapus “%s” dari Monica?\n\nIni menghapus data brankas yang disimpan secara lokal di Monica. File MDBX2 yang dikelola Monica untuk brankas ini juga dihapus. File asli di penyimpanan eksternal atau cloud disimpan.</string>
+    <string name="mdbx_delete_vault_message">Hapus “%s” dari Monica?\n\nIni menghapus data brankas yang disimpan secara lokal di Monica. File MDBX3 yang dikelola Monica untuk brankas ini juga dihapus. File asli di penyimpanan eksternal atau cloud disimpan.</string>
     <string name="mdbx_delete">Hapus</string>
     <string name="mdbx_cancel">Batal</string>
     <string name="mdbx_set_default">Ditetapkan sebagai default</string>

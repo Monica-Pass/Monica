@@ -1441,7 +1441,7 @@
     <string name="mdbx_create_new_vault_button">建新密府</string>
     <string name="mdbx_your_vaults">君之密府</string>
     <string name="mdbx_delete_vault_title">删密府</string>
-    <string name="mdbx_delete_vault_message">果欲自 Monica 删“%s”乎？\n\n此库存于 Monica 之本机数据将去，Monica 所管之 MDBX2 文件亦删。外部存储与云端之原文件仍存。</string>
+    <string name="mdbx_delete_vault_message">果欲自 Monica 删“%s”乎？\n\n此库存于 Monica 之本机数据将去，Monica 所管之 MDBX3 文件亦删。外部存储与云端之原文件仍存。</string>
     <string name="mdbx_delete">删</string>
     <string name="mdbx_cancel">罢</string>
     <string name="mdbx_set_default">设为惯用</string>

@@ -1440,7 +1440,7 @@
     <string name="mdbx_create_new_vault_button">"Criar novo cofre"</string>
     <string name="mdbx_your_vaults">"Seus cofres"</string>
     <string name="mdbx_delete_vault_title">"Excluir cofre"</string>
-    <string name="mdbx_delete_vault_message">Excluir “%s” da Monica?\n\nSerão removidos os dados deste cofre salvos localmente na Monica e seus arquivos MDBX2 gerenciados pela Monica. Os arquivos originais no armazenamento externo ou na nuvem serão mantidos.</string>
+    <string name="mdbx_delete_vault_message">Excluir “%s” da Monica?\n\nSerão removidos os dados deste cofre salvos localmente na Monica e seus arquivos MDBX3 gerenciados pela Monica. Os arquivos originais no armazenamento externo ou na nuvem serão mantidos.</string>
     <string name="mdbx_delete">"Excluir"</string>
     <string name="mdbx_cancel">"Cancelar"</string>
     <string name="mdbx_set_default">"Definir como padrão"</string>

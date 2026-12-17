@@ -145,6 +145,31 @@ internal class Mdbx2ExternalStorage(context: Context) {
         }
     }
 
+    internal fun preserveBeforeUpgrade(file: File) {
+        val plan = uniffi.mdbx_ffi.inspectVaultMigration(file.absolutePath)
+        check(plan.initialized && plan.requiresUpgrade && !plan.unknownCriticalExtensions)
+        val directory = File(appContext.noBackupFilesDir, "mdbx-pre-upgrade")
+        check(directory.isDirectory || directory.mkdirs())
+        val temporary = File(directory, "${UUID.randomUUID()}.part")
+        try {
+            // The native online backup includes committed WAL pages and verifies integrity
+            // and vault identity before returning. Keep a separate copy of encrypted blobs.
+            val copy = createPortableBackup(file.absolutePath, temporary.absolutePath)
+            check(copy.formatVersion == plan.formatVersion && copy.fileSizeBytes == temporary.length().toULong())
+            val digest = temporary.inputStream().buffered().use(::sha256)
+            val hash = digest.joinToString("") { "%02x".format(it) }
+            val recovery = File(directory, "$hash.mdbx")
+            if (recovery.exists()) {
+                check(recovery.inputStream().buffered().use(::sha256).contentEquals(digest))
+            } else {
+                java.nio.file.Files.move(temporary.toPath(), recovery.toPath())
+            }
+            mergeSidecarIntoWorkingCopy(file, recovery)
+        } finally {
+            temporary.delete()
+        }
+    }
+
     internal fun mergeSidecarIntoWorkingCopy(sourceFile: File, targetFile: File) {
         val source = sidecarFor(sourceFile)
         if (!source.isDirectory) return
@@ -349,7 +374,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
     }
 
     private fun mergeLocalDirectory(source: File, target: File) {
-        source.listFiles().orEmpty().forEach { child ->
+        checkNotNull(source.listFiles()).forEach { child ->
             val name = child.name.takeIf { it.isNotBlank() }
                 ?: throw IllegalArgumentException("MDBX2 sidecar contains an unnamed item")
             val targetChild = File(target, name)

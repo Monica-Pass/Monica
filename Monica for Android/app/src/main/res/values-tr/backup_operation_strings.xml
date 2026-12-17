@@ -30,7 +30,7 @@
     <string name="backup_external_items_skipped">Monica yerel depolama alanı dışında yönetilen %1$d güvenli öğeleri atlandı</string>
     <string name="backup_detached_items_repaired">Yerel Monica öğeleri olarak eski KeePass bağlantılarına sahip %1$d güvenli öğeleri kurtarıldı</string>
     <string name="backup_external_passkeys_skipped">Monica yerel depolama alanı dışında yönetilen %1$d geçiş anahtarları atlandı</string>
-    <string name="backup_mdbx_local_restore">%1$d MDBX2 öğeleri yedeklendi. Bu yedeğin geri yüklenmesi yerel Monica öğeleri oluşturur; MDBX2 veritabanı dosyasını yeniden oluşturmaz.</string>
+    <string name="backup_mdbx_local_restore">%1$d MDBX3 öğeleri yedeklendi. Bu yedeğin geri yüklenmesi yerel Monica öğeleri oluşturur; MDBX3 veritabanı dosyasını yeniden oluşturmaz.</string>
     <string name="backup_keepass_enable_encryption">KeePass veritabanı \"%1$s\" özel bir anahtar dosyası kopyası içerir. Önce yedekleme şifrelemesini etkinleştirin.</string>
     <string name="backup_keepass_key_read_failed">“%1$s” için özel anahtar dosyası okunamıyor: %2$s</string>
     <string name="backup_keepass_key_fingerprint_failed">“%1$s” için anahtar dosyası parmak izi doğrulaması başarısız oldu</string>

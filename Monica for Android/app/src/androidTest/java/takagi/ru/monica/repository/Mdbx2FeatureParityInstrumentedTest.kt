@@ -27,8 +27,12 @@ import uniffi.mdbx_ffi.createPortableBackup
 
 @RunWith(AndroidJUnit4::class)
 class Mdbx2FeatureParityInstrumentedTest {
+    private fun inForeground(block: suspend () -> Unit) = runBlocking {
+        withMdbxForegroundTestSession(block)
+    }
+
     @Test
-    fun everyUnlockMethodReopensAfterTheCreatingSessionCloses() = runBlocking {
+    fun everyUnlockMethodReopensAfterTheCreatingSessionCloses() = inForeground {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val databaseDao = room.localMdbxDatabaseDao()
@@ -74,7 +78,7 @@ class Mdbx2FeatureParityInstrumentedTest {
                 "Unlock $label",
                 reopened.listFolders(databaseId).single { it.folderId == marker.folderId }.name
             )
-            assertEquals("MDBX2", reopened.getVaultDiagnostics(databaseId).formatVersion)
+            assertEquals("MDBX-3", reopened.getVaultDiagnostics(databaseId).formatVersion)
         }
 
         try {
@@ -152,7 +156,7 @@ class Mdbx2FeatureParityInstrumentedTest {
     }
 
     @Test
-    fun projectTagsReplaceAggregateSearchAndSurviveReopen() = runBlocking {
+    fun projectTagsReplaceAggregateSearchAndSurviveReopen() = inForeground {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         check(takagi.ru.monica.security.SecureStorageStartup.prepareForEntry(context)
             is takagi.ru.monica.security.SecureStartupResult.Ready)
@@ -208,7 +212,7 @@ class Mdbx2FeatureParityInstrumentedTest {
     }
 
     @Test
-    fun externalWorkingCopiesPublishRefreshAndReopenFromTheSourceDocument() = runBlocking {
+    fun externalWorkingCopiesPublishRefreshAndReopenFromTheSourceDocument() = inForeground {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val databaseDao = room.localMdbxDatabaseDao()
@@ -268,7 +272,7 @@ class Mdbx2FeatureParityInstrumentedTest {
     }
 
     @Test
-    fun manualSyncBundleAppliesToAReplicaRejectsTamperingAndIsIdempotent() = runBlocking {
+    fun manualSyncBundleAppliesToAReplicaRejectsTamperingAndIsIdempotent() = inForeground {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val databaseDao = room.localMdbxDatabaseDao()
@@ -347,7 +351,7 @@ class Mdbx2FeatureParityInstrumentedTest {
     }
 
     @Test
-    fun metadataBenchmarkIsBoundedCreatesNoVisibleItemsAndSurvivesReopen() = runBlocking {
+    fun metadataBenchmarkIsBoundedCreatesNoVisibleItemsAndSurvivesReopen() = inForeground {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val databaseDao = room.localMdbxDatabaseDao()

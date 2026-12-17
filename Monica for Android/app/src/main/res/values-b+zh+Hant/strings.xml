@@ -1435,7 +1435,7 @@
     <string name="mdbx_create_new_vault_button">建立新 Vault</string>
     <string name="mdbx_your_vaults">你的 Vault</string>
     <string name="mdbx_delete_vault_title">刪除 Vault</string>
-    <string name="mdbx_delete_vault_message">確定要從 Monica 刪除「%s」嗎？\n\n此保險庫在 Monica 中的本機資料將被移除；由 Monica 管理的 MDBX2 檔案也會被刪除。外部儲存空間及雲端的原始檔案會保留。</string>
+    <string name="mdbx_delete_vault_message">確定要從 Monica 刪除「%s」嗎？\n\n此保險庫在 Monica 中的本機資料將被移除；由 Monica 管理的 MDBX3 檔案也會被刪除。外部儲存空間及雲端的原始檔案會保留。</string>
     <string name="mdbx_delete">刪除</string>
     <string name="mdbx_cancel">取消</string>
     <string name="mdbx_set_default">設為預設</string>

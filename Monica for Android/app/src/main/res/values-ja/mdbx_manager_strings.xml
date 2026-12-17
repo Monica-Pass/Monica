@@ -119,7 +119,7 @@
     <string name="mdbx_ui_repair_analyzing">修復可能な問題を分析中</string>
     <string name="mdbx_ui_repair_analyzing_description">%1$s のトランザクション修復計画を準備しています。分析中にデータベースは変更されません。</string>
     <string name="mdbx_ui_repair_processing">安全な修復を適用中</string>
-    <string name="mdbx_ui_repair_processing_description">修復する問題: %1$s。MDBX2 は先に復旧スナップショットを作成し、その後、1 つのトランザクションですべてを書き込んで再チェックします。</string>
+    <string name="mdbx_ui_repair_processing_description">修復する問題: %1$s。MDBX3 は先に復旧スナップショットを作成し、その後、1 つのトランザクションですべてを書き込んで再チェックします。</string>
     <string name="mdbx_ui_repair_choose_resolution">競合の解決方法を選択</string>
     <string name="mdbx_ui_repair_conflict_position">競合 %1$s/%2$s ·\u0020その他の自動修復対象: %3$s</string>
     <string name="mdbx_ui_repair_keep_content">現在の内容を保持し、無効な削除マーカーを除去</string>
@@ -280,7 +280,7 @@
     <string name="mdbx_ui_structure_loading">構造を読み込み中</string>
     <string name="mdbx_ui_open_existing_database">既存のデータベースを開く</string>
     <string name="mdbx_ui_repair_verify_title">競合するアイテムの削除を認証</string>
-    <string name="mdbx_ui_repair_verify_subtitle">MDBX2 が現在の内容を削除し、有効な削除記録を保持することを確認してください</string>
+    <string name="mdbx_ui_repair_verify_subtitle">MDBX3 が現在の内容を削除し、有効な削除記録を保持することを確認してください</string>
     <string name="mdbx_ui_repair_verify_delete_title">認証後に競合するアイテムを削除</string>
     <string name="mdbx_ui_repair_verify_delete_description">現在のデータベースの内容を削除し、同期用の有効な削除記録を保持します。修復開始前に復旧スナップショットが自動で作成されます。</string>
     <string name="mdbx_ui_verify_and_delete">認証して削除</string>
@@ -288,8 +288,8 @@
     <string name="mdbx_ui_biometrics_unavailable">この端末では生体認証を利用できません</string>
     <string name="mdbx_ui_migration_preflight_title">移行する内容を確認</string>
     <string name="mdbx_ui_migration_preflight_description">移行元データベースを読み取り、エントリーと添付ファイルをチェック中</string>
-    <string name="mdbx_ui_migrate_to_mdbx2">MDBX2 に移行</string>
-    <string name="mdbx_ui_migration_source_preserved">元のデータベースは変更されません。別のローカル MDBX2 データベースを作成します。</string>
+    <string name="mdbx_ui_migrate_to_mdbx2">MDBX3 に移行</string>
+    <string name="mdbx_ui_migration_source_preserved">元のデータベースは変更されません。別のローカル MDBX3 データベースを作成します。</string>
     <string name="mdbx_ui_active_entries">有効なエントリー</string>
     <string name="mdbx_ui_deletion_records">削除記録</string>
     <string name="mdbx_ui_attachment_count_and_size">%1$s · %2$s</string>
@@ -320,7 +320,7 @@
     <string name="mdbx_ui_migration_stage_preflight">移行元データベースを再チェック</string>
     <string name="mdbx_ui_migration_stage_entries">エントリーをコピー</string>
     <string name="mdbx_ui_migration_stage_attachments">添付ファイルをコピー</string>
-    <string name="mdbx_ui_migration_stage_verifying">MDBX2 データを開き直して検証</string>
+    <string name="mdbx_ui_migration_stage_verifying">MDBX3 データを開き直して検証</string>
     <string name="mdbx_ui_migration_stage_index">Monica のデータ索引を更新</string>
     <string name="mdbx_ui_manager_local_title">ローカル MDBX データベース</string>
     <string name="mdbx_ui_manager_webdav_title">WebDAV MDBX データベース</string>
@@ -497,7 +497,7 @@
     <string name="mdbx_ui_object_entry">エントリー</string>
     <string name="mdbx_ui_done">完了</string>
     <string name="mdbx_ui_manual">手動</string>
-    <string name="mdbx_ui_repair_mdbx2_only">自動修復は MDBX2 データベースでのみ利用できます</string>
+    <string name="mdbx_ui_repair_mdbx2_only">自動修復は MDBX3 データベースでのみ利用できます</string>
     <string name="mdbx_ui_repair_no_issues">自動修復できる問題はありません</string>
     <string name="mdbx_ui_repair_plan_unavailable">これらの問題に対して安全な修復計画を作成できません。データベースを再チェックしてください。</string>
     <string name="mdbx_ui_repair_missing_choice">%1$s %2$s の修復方法が選択されていません</string>

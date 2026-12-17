@@ -9,13 +9,15 @@
 | 名称 | 当前代码中的含义 | 客户端应如何处理 |
 | --- | --- | --- |
 | MDBX3 | 原生 Rust 运行时，版本由加载后的 `mdbxRuntimeManifest()` 报告 | 与实际打包的来源及 ABI 核对，不能从产品名推断文件格式 |
-| `MDBX-2` | 当前可写文件格式 | 由引擎打开、校验、迁移，不能自行修改标记 |
+| `MDBX-3` | Android 1.0.335 当前可写文件格式 | 由引擎打开、校验、迁移，不能自行修改标记 |
 | `schema_version` | 引擎的物理 SQLite schema；参考核心兼容规范 | 由引擎报告，不在客户端硬编码升级 SQL |
 | `payload_schema_version` | 某一种对象的业务数据版本 | 由对应 Adapter 解释，独立于文件和引擎版本 |
 
 这里的 Monica MDBX 使用 SQLite 兼容存储结构和 Rust 加密/历史/同步核心，**不是 libmdbx 的键值库文件格式**。Android 中 `Mdbx2Repository`、`RUST_MDBX2` 和 `mdbx_ffi` 的旧名字也不代表正在使用旧运行时。
 
-从 Android [运行库清单](../../Monica%20for%20Android/mdbx-engine/MDBX3_RUNTIME_PROVENANCE.json) 的 `source_manifest` 找到[源码与补丁](../../Monica%20for%20Android/mdbx-engine/NATIVE_INTEGRATION_332_SOURCE_MANIFEST.json)，核对生成绑定、目标 ABI 和打包文件哈希。工作区另一个 MDBX checkout 的 HEAD、早期测试记录或上游 ABI 基线均不能代替实际加载验证。
+从 Android [运行库清单](../../Monica%20for%20Android/mdbx-engine/MDBX3_RUNTIME_PROVENANCE.json) 的 `source_manifest` 找到[源码与补丁](../../Monica%20for%20Android/mdbx-engine/MDBX3_SOURCE_MANIFEST.json)，核对生成绑定、目标 ABI 和打包文件哈希。工作区另一个 MDBX checkout 的 HEAD、早期测试记录或上游 ABI 基线均不能代替实际加载验证。
+
+Android 导入原生 `MDBX-1`、`MDBX-2` 时在工作副本上升级。已登记的旧库在首次打开升级前，先通过原生在线备份保存包含已提交 WAL 的恢复副本，并复制加密附件目录。完整 ZIP 恢复时，先在只读连接上认证原格式并校验内容清单和附件引用，再独立复制并升级。旧版客户端可能无法打开升级后的文件。
 
 ## 2. 唯一持久化模型
 
