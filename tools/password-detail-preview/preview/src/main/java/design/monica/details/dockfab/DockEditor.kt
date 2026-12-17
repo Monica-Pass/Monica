@@ -65,6 +65,15 @@ internal fun DockEditor(
     val view = LocalView.current
     val haptics = remember(view) { AndroidInteractionHapticDevice(view.context, view) }
     val listState = rememberLazyListState()
+    // Sorting closes the editor without changing the page shown in the preview.
+    var collapsedPage by remember { mutableStateOf<Entry?>(null) }
+    val currentPage by rememberUpdatedState(selected)
+    val expanded = collapsedPage != selected
+    LaunchedEffect(selected) { if (collapsedPage != selected) collapsedPage = null }
+    fun selectPage(page: Entry) {
+        collapsedPage = null
+        onSelect(page)
+    }
     val currentDock by rememberUpdatedState(dock)
     val currentOnReorder by rememberUpdatedState(onReorder)
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
@@ -113,7 +122,7 @@ internal fun DockEditor(
         ) {
             item(key = "stage") {
                 Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                    DockStage(dock, selected, slots, autoHide, onSelect, onSlot, Modifier.fillMaxWidth().padding(12.dp))
+                    DockStage(dock, selected, slots, autoHide, ::selectPage, onSlot, Modifier.fillMaxWidth().padding(12.dp))
                 }
             }
             item(key = "dock_hdr") { SectionLabel(R.string.df_dock) }
@@ -121,7 +130,7 @@ internal fun DockEditor(
                 ReorderableItem(reorderState, key = entry.name) { isDragging ->
                     DockRow(
                         entry = entry,
-                        isSelected = entry == selected,
+                        isSelected = expanded && entry == selected,
                         isDragging = isDragging,
                         isFirst = index == 0,
                         isLast = index == dock.lastIndex,
@@ -129,11 +138,14 @@ internal fun DockEditor(
                         slots = slots,
                         dragModifier = Modifier.longPressDraggableHandle(
                             enabled = dock.size > 1,
-                            onDragStarted = { dispatchInteractionHaptic(true, 1, haptics) },
+                            onDragStarted = {
+                                collapsedPage = currentPage
+                                dispatchInteractionHaptic(true, 1, haptics)
+                            },
                         ),
-                        onSelect = { onSelect(entry) },
-                        onSlot = { if (entry == selected) onSlot(it) },
-                        onSwap = { if (entry == selected) onSwap() },
+                        onSelect = { selectPage(entry) },
+                        onSlot = { if (expanded && entry == selected) onSlot(it) },
+                        onSwap = { if (expanded && entry == selected) onSwap() },
                         onHide = { onHide(entry) },
                     )
                 }
