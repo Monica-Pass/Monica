@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,13 +29,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.backup.FolderBackupRunner
+import takagi.ru.monica.backup.driveItemTypes
 import takagi.ru.monica.data.BackupPreferences
+import takagi.ru.monica.data.BackupReport
+import takagi.ru.monica.data.FailedItem
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.repository.SecureItemRepository
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.sync.SyncBackupProvider
 import takagi.ru.monica.sync.SyncDiagnostics
 import takagi.ru.monica.sync.SyncMode
@@ -46,6 +53,9 @@ import takagi.ru.monica.sync.SyncTaskAwaitResult
 import takagi.ru.monica.sync.SyncTaskRunner
 import takagi.ru.monica.sync.SyncTrigger
 import takagi.ru.monica.ui.components.SelectiveBackupCard
+import takagi.ru.monica.ui.components.BackupProblemDialog
+import takagi.ru.monica.utils.IncompleteBackupException
+import takagi.ru.monica.utils.requireCloudUpload
 import takagi.ru.monica.utils.BackupContentScope
 import takagi.ru.monica.utils.BackupFile
 import takagi.ru.monica.utils.BackupRestoreApplier
@@ -95,6 +105,7 @@ private class OneDriveBackupScreenState(
     var loadingEntries by mutableStateOf(false)
     var loadingBackups by mutableStateOf(false)
     var creatingBackup by mutableStateOf(false)
+    var backupProblem by mutableStateOf<BackupReport?>(null)
     var creatingFolder by mutableStateOf(false)
     var connectionState by mutableStateOf(OneDriveBackupConnectionState.NotConnected)
     var restoringBackupPath by mutableStateOf<String?>(null)
@@ -286,8 +297,11 @@ private class OneDriveBackupScreenState(
         }
     }
 
-    fun createBackup() {
-        if (currentSessionBackupConfig() == null) {
+    fun createBackup(skippedPasskeys: List<FailedItem> = emptyList()) {
+        if (creatingBackup) return
+        backupProblem = null
+        val target = currentSessionBackupConfig()
+        if (target == null) {
             Log.w(
                 ONEDRIVE_BACKUP_LOG_TAG,
                 "Create backup blocked: no config for current session, " +
@@ -300,6 +314,20 @@ private class OneDriveBackupScreenState(
             Toast.makeText(context, context.getString(R.string.backup_validation_error), Toast.LENGTH_SHORT).show()
             return
         }
+        val selected = backupPreferences
+        val encryption = webDavHelper.getEncryptionConfig()
+        if (encryption.enabled && encryption.password.isBlank()) {
+            browserError = context.getString(R.string.zip_backup_password_required)
+            return
+        }
+        val generation = SessionManager.lockGeneration.value
+        val epoch = FolderBackupRunner.foregroundEpoch.get()
+        fun checkSession() {
+            if (!FolderBackupRunner.authorized(generation) || FolderBackupRunner.foregroundEpoch.get() != epoch ||
+                currentSessionBackupConfig() != target || backupPreferences != selected || webDavHelper.getEncryptionConfig() != encryption)
+                throw CancellationException("Backup session changed")
+        }
+        browserError = null
         creatingBackup = true
         coroutineScope.launch {
             val backupTarget = SyncTarget.Backup(SyncBackupProvider.ONEDRIVE)
@@ -316,32 +344,20 @@ private class OneDriveBackupScreenState(
                         priority = SyncPriority.MANUAL,
                         mode = SyncMode.FOREGROUND,
                         networkPolicy = SyncNetworkPolicy.REQUIRED
-                    )
+                    ),
+                    cancelWhenWaiterCancelled = true
                 ) {
                     SyncDiagnostics.queued(taskId, targetLog, triggerLog)
                     val startedAt = SyncDiagnostics.start(taskId, targetLog, triggerLog)
                     try {
-                        val localPasswords = passwordRepository.getAllLocalPasswordEntries()
+                        checkSession()
+                        val localPasswords = if (selected.includePasswords) passwordRepository.getAllLocalPasswordEntries() else emptyList()
                         val securityManager = takagi.ru.monica.security.SecurityManager(context)
-                        val failedPasswordTitles = mutableListOf<String>()
                         val decryptedPasswords = localPasswords.map { entry ->
-                            runCatching {
-                                entry.copy(password = securityManager.decryptData(entry.password))
-                            }.getOrElse { error ->
-                                Log.w(
-                                    ONEDRIVE_BACKUP_LOG_TAG,
-                                    "Failed to decrypt password for OneDrive backup: ${entry.title} (${error.message})"
-                                )
-                                failedPasswordTitles += entry.title.ifBlank { entry.website.ifBlank { entry.username } }
-                                entry.copy(password = "")
-                            }
+                            checkSession()
+                            entry.copy(password = securityManager.decryptData(entry.password))
                         }
-                        if (failedPasswordTitles.isNotEmpty()) {
-                            throw IllegalStateException(
-                                context.getString(R.string.legacy_ui_backup_decrypt_failed, failedPasswordTitles.size)
-                            )
-                        }
-                        val localSecureItems = secureItemRepository.getAllLocalItems()
+                        val localSecureItems = secureItemRepository.getLocalBackupItems(selected.driveItemTypes())
                         Log.i(
                             ONEDRIVE_BACKUP_LOG_TAG,
                             "Creating OneDrive backup zip: passwords=${localPasswords.size}, " +
@@ -350,27 +366,20 @@ private class OneDriveBackupScreenState(
                         val (file, report) = webDavHelper.createBackupZip(
                             passwords = decryptedPasswords,
                             secureItems = localSecureItems,
-                            preferences = backupPreferences,
+                            preferences = selected,
+                            skippedPasskeys = skippedPasskeys,
+                            selectedPortableArchive = encryption.enabled,
+                            restrictToSelection = true,
+                            allowBackupEncryption = encryption.enabled,
+                            backupEncryptionPassword = encryption.password.takeIf { encryption.enabled },
                             contentScope = BackupContentScope.MONICA_LOCAL_ONLY
                         ).getOrThrow()
 
-                        if (!report.success || report.failedItems.isNotEmpty()) {
-                            file.delete()
-                            throw IllegalStateException(
-                                context.getString(R.string.webdav_create_backup_failed)
-                            )
-                        }
-
-                        Log.i(
-                            ONEDRIVE_BACKUP_LOG_TAG,
-                            "OneDrive backup zip ready: sizeBytes=${file.length()}, " +
-                                "passwords=${report.successItems.passwords}/${report.totalItems.passwords}, " +
-                                "totp=${report.successItems.totp}/${report.totalItems.totp}, " +
-                                "notes=${report.successItems.notes}/${report.totalItems.notes}, " +
-                                "warnings=${report.warnings.size}, failures=${report.failedItems.size}"
-                        )
                         try {
-                            backupHelper.uploadBackup(file, isPermanent = true).getOrThrow()
+                            checkSession()
+                            report.requireCloudUpload(skippedPasskeys, context.getString(R.string.backup_incomplete_upload_blocked))
+                            backupHelper.uploadBackup(file, isPermanent = true, partial = report.skippedItems.isNotEmpty(),
+                                expected = target, authorized = ::checkSession).getOrThrow()
                         } finally {
                             file.delete()
                         }
@@ -388,9 +397,11 @@ private class OneDriveBackupScreenState(
                     }
                 }
 
+                checkSession()
                 when (syncResult) {
                     is SyncTaskAwaitResult.Completed -> {
-                        Toast.makeText(
+                        if (syncResult.value.skippedItems.isNotEmpty()) backupProblem = syncResult.value
+                        else Toast.makeText(
                             context,
                             if (syncResult.value.hasIssues()) {
                                 syncResult.value.getSummary(context)
@@ -441,7 +452,8 @@ private class OneDriveBackupScreenState(
                         ).show()
                     }
                     is SyncTaskAwaitResult.Failed -> {
-                        Toast.makeText(
+                        if (syncResult.error is IncompleteBackupException) backupProblem = syncResult.error.report
+                        else Toast.makeText(
                             context,
                             context.getString(
                                 R.string.webdav_backup_failed,
@@ -454,6 +466,8 @@ private class OneDriveBackupScreenState(
                 if (syncResult is SyncTaskAwaitResult.Completed) {
                     refreshBackups()
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.e(ONEDRIVE_BACKUP_LOG_TAG, "OneDrive backup creation failed", error)
                 Toast.makeText(
@@ -479,6 +493,19 @@ private class OneDriveBackupScreenState(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OneDriveBackupScreen(
+    passwordRepository: PasswordRepository,
+    secureItemRepository: SecureItemRepository,
+    onNavigateBack: () -> Unit
+) {
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    val generation by SessionManager.lockGeneration.collectAsState()
+    if (!unlocked) return
+    key(generation) { OneDriveBackupContent(passwordRepository, secureItemRepository, onNavigateBack) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OneDriveBackupContent(
     passwordRepository: PasswordRepository,
     secureItemRepository: SecureItemRepository,
     onNavigateBack: () -> Unit
@@ -580,7 +607,7 @@ fun OneDriveBackupScreen(
                 when {
                     savedConfigForCurrentSession != null -> CloudBackupPrimaryButton(
                         label = stringResource(if (creatingBackup) R.string.webdav_backup_in_progress else R.string.webdav_create_new_backup),
-                        onClick = ::createBackup, busy = creatingBackup,
+                        onClick = { createBackup() }, busy = creatingBackup,
                         enabled = backupReady && !loadingBackups && restoringBackupPath == null,
                     )
                     session == null || connectionState == OneDriveBackupConnectionState.Failed -> CloudBackupPrimaryButton(
@@ -658,6 +685,7 @@ fun OneDriveBackupScreen(
             backupRow = { index, backup ->
                 CloudBackupFileRow(
                     backup = backup, sizeLabel = backupHelper.formatFileSize(backup.size), index = index, count = backupList.size,
+                    warningLabel = if (backup.name.contains("_partial_")) stringResource(R.string.passkey_partial_saved) else null,
                     busy = restoringBackupPath == backup.path, enabled = !loadingBackups && !creatingBackup && restoringBackupPath == null,
                     onRestore = {
                         showRestoreDialogFor = backup
@@ -688,6 +716,11 @@ fun OneDriveBackupScreen(
             },
         )
 
+        backupProblem?.let { report ->
+            BackupProblemDialog(report, onDismiss = { backupProblem = null }, onRetry = { createBackup() },
+                onSkipPasskeys = { createBackup(it) },
+                partialSaved = report.success && report.dataComplete && report.skippedItems.isNotEmpty())
+        }
         if (showFolderPicker && session != null) {
             CloudBackupFolderSheet(
                 account = session?.username.orEmpty(), currentPath = currentPath, entries = browserEntries,

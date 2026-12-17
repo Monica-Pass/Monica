@@ -157,9 +157,13 @@ internal class GoogleDriveFiles internal constructor(
     }
     // Each backup has its own random name and preallocated ID. No lookup by name is needed to create it.
     suspend fun uploadBackup(parent: String, file: File, automatic: Boolean, kind: String, hash: String,
-        beforeWrite: () -> Unit): DriveItem = withContext(Dispatchers.IO) {
+        partial: Boolean = false, beforeWrite: () -> Unit): DriveItem = withContext(Dispatchers.IO) {
         require(file.isFile)
-        val suffix = if (automatic) "_auto.enc.zip" else "_permanent.enc.zip"
+        val suffix = when {
+            partial -> "_partial_permanent.enc.zip"
+            automatic -> "_auto.enc.zip"
+            else -> "_permanent.enc.zip"
+        }
         val name = file.name.removeSuffix(".enc.zip") + suffix
         create(parent, name, file.asRequestBody(BINARY.toMediaType()), hash, kind, uniqueBackup = true, beforeWrite = beforeWrite)
     }

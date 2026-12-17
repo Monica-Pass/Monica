@@ -28,7 +28,9 @@ fun BackupProblemDialog(
 ) {
     val screenStrings = rememberScreenStrings()
     val items = if (partialSaved) report.skippedItems else report.failedItems
-    val skippable = report.failedItems.filter { it.type == screenStrings.get(R.string.backup_content_passkeys) }
+    val skippable = report.failedItems.takeIf { failures ->
+        report.dataComplete && failures.all { it.type == screenStrings.get(R.string.backup_content_passkeys) }
+    }.orEmpty()
     BasicAlertDialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * .85f).dp)
@@ -39,6 +41,11 @@ fun BackupProblemDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(if (partialSaved) R.string.passkey_partial_saved_detail else R.string.passkey_backup_problem_detail),
                         style = MaterialTheme.typography.bodyMedium)
+                    if (!report.dataComplete) {
+                        report.warnings.distinct().forEach { warning ->
+                            Text(warning, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         items.forEachIndexed { index, item ->
                             Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest,

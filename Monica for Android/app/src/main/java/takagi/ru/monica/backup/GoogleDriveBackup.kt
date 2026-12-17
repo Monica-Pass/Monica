@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import takagi.ru.monica.R
 import takagi.ru.monica.data.BackupPreferences
+import takagi.ru.monica.data.FailedItem
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.repository.PasswordRepository
@@ -136,8 +137,10 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
     private fun checkLocation() = check(settings.read() == location) { context.getString(R.string.cloud_message_remote_changed) }
 
     suspend fun create(passwords: PasswordRepository, items: SecureItemRepository, options: BackupPreferences,
-        password: String? = null, automaticPlan: GoogleBackupPlan? = null) = withContext(Dispatchers.IO) {
+        password: String? = null, automaticPlan: GoogleBackupPlan? = null,
+        skippedPasskeys: List<FailedItem> = emptyList()) = withContext(Dispatchers.IO) {
         require(options.hasAnyEnabled() && !options.includeWebDavConfig)
+        require(automaticPlan == null || skippedPasskeys.isEmpty())
         val authorized = gate()
         authorized()
         when (val result = SyncTaskRunner.requestAndAwait(SyncRequest(
@@ -153,18 +156,19 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
                 val revision = GoogleBackupScheduler.revision(context)
                 val secret = password ?: settings.password(location.account)
                 check(!secret.isNullOrBlank()) { context.getString(R.string.zip_backup_password_required) }
-                val (file, report) = archive(passwords, items, options, secret, authorized)
+                val (file, report) = archive(passwords, items, options, secret, skippedPasskeys, authorized)
                 try {
-                    check(report.success && report.dataComplete && report.failedItems.isEmpty() && report.skippedItems.isEmpty()) {
-                        context.getString(R.string.folder_backup_incomplete)
-                    }
-                    publish(file, automatic = automaticPlan != null, plan = plan, authorized = authorized)
-                    if (plan.automatic && options == plan.options && password == null)
+                    authorized()
+                    report.requireCloudUpload(skippedPasskeys, context.getString(R.string.backup_incomplete_upload_blocked))
+                    val partial = report.skippedItems.isNotEmpty()
+                    publish(file, automatic = automaticPlan != null, plan = plan, partial = partial, authorized = authorized)
+                    if (!partial && plan.automatic && options == plan.options && password == null)
                         GoogleBackupScheduler.completed(context, plan.id, revision, automatic = automaticPlan != null)
+                    report
                 } finally { file.delete() }
             }
         }) {
-            is SyncTaskAwaitResult.Completed -> Unit
+            is SyncTaskAwaitResult.Completed -> result.value
             is SyncTaskAwaitResult.Failed -> throw result.error
             is SyncTaskAwaitResult.Canceled -> throw CancellationException("Backup canceled")
             is SyncTaskAwaitResult.Merged -> error(context.getString(R.string.webdav_backup_in_progress))
@@ -173,14 +177,15 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
     }
 
     internal suspend fun archive(passwords: PasswordRepository, items: SecureItemRepository,
-        options: BackupPreferences, secret: String, authorized: () -> Unit) = stableArchive(options, authorized) {
+        options: BackupPreferences, secret: String, skippedPasskeys: List<FailedItem> = emptyList(),
+        authorized: () -> Unit) = stableArchive(options, authorized) {
         val security = SecurityManager(context)
         val localPasswords = if (options.includePasswords) passwords.getAllLocalPasswordEntries().map {
             authorized(); it.copy(password = security.decryptData(it.password))
         } else emptyList()
         WebDavHelper(context).createBackupZip(localPasswords, items.getLocalBackupItems(options.driveItemTypes()),
             preferences = options, contentScope = BackupContentScope.MONICA_LOCAL_ONLY, selectedPortableArchive = true,
-            allowBackupEncryption = true, backupEncryptionPassword = secret).getOrThrow()
+            allowBackupEncryption = true, backupEncryptionPassword = secret, skippedPasskeys = skippedPasskeys).getOrThrow()
     }
 
     // Room notifications are asynchronous: refreshVersionsSync can return while a notification
@@ -273,7 +278,9 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
         error(context.getString(R.string.google_drive_backup_local_changed))
     }
 
-    internal suspend fun publish(file: File, automatic: Boolean = false, plan: GoogleBackupPlan? = null, authorized: () -> Unit) {
+    internal suspend fun publish(file: File, automatic: Boolean = false, plan: GoogleBackupPlan? = null,
+        partial: Boolean = false, authorized: () -> Unit) {
+        require(!automatic || !partial)
         check(EncryptionHelper.hasEncryptedFileHeader(file))
         val size = file.length()
         val sha = file.inputStream().use { FolderBackupPolicy.digest(it, size, authorized) }
@@ -283,7 +290,7 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
             if (plan != null && settings.plan(location.account) != plan) throw CancellationException("Backup plan changed")
         }
         checkRequest()
-        val entry = drive.uploadBackup(location.folderId, file, automatic, kind, sha, ::checkRequest)
+        val entry = drive.uploadBackup(location.folderId, file, automatic, kind, sha, partial, ::checkRequest)
         check(entry.size == size && entry.kind == kind && entry.sha256 == sha) {
             context.getString(R.string.cloud_message_upload_unconfirmed, "Google Drive")
         }

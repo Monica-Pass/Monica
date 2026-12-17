@@ -152,5 +152,7 @@ data class FailedItem(
     val id: Long,
     val type: String,
     val title: String,
-    val reason: String
+    val reason: String,
+    /** In-memory identity for retry consent. Never written to the omission manifest. */
+    val passkeyCredentialId: String? = null,
 )

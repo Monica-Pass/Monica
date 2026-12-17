@@ -18,12 +18,15 @@ import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.backup.*
 import takagi.ru.monica.data.BackupPreferences
+import takagi.ru.monica.data.BackupReport
+import takagi.ru.monica.data.FailedItem
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.repository.SecureItemRepository
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.components.SelectiveBackupCard
+import takagi.ru.monica.ui.components.BackupProblemDialog
 import takagi.ru.monica.utils.*
 
 @Composable
@@ -83,11 +86,12 @@ private fun GoogleBackupAccountScreen(passwords: PasswordRepository, items: Secu
 @Composable
 internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocation?, save: (GoogleBackupLocation) -> Unit,
     connecting: Boolean, accountError: String?, signIn: () -> Unit, passwords: PasswordRepository,
-    items: SecureItemRepository, onBack: () -> Unit, loadHistory: suspend (GoogleDriveBackup) -> List<GoogleBackupRecord> = { it.history() }) {
+    items: SecureItemRepository, onBack: () -> Unit, drive: GoogleDriveBackup? = null,
+    loadHistory: suspend (GoogleDriveBackup) -> List<GoogleBackupRecord> = { it.history() }) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
-    val source = remember(location) { location?.let { GoogleDriveBackup(context, it) } }
+    val source = remember(location, drive) { location?.let { drive ?: GoogleDriveBackup(context, it) } }
     var revision by remember { mutableIntStateOf(0) }
     var history by remember(location) { mutableStateOf(emptyList<GoogleBackupRecord>()) }
     var reading by remember(location) { mutableStateOf(false) }
@@ -98,7 +102,11 @@ internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocatio
     var savingPlan by remember(location) { mutableStateOf(false) }
     val options = plan?.options ?: BackupPreferences()
     val published by GoogleBackupScheduler.published.collectAsState()
+    val attentionPlan by GoogleBackupScheduler.needsAttention.collectAsState()
+    val needsAttention = attentionPlan != null && attentionPlan == plan?.id
     var create by remember { mutableStateOf(false) }
+    var problem by remember(location) { mutableStateOf<BackupReport?>(null) }
+    var approved by remember(location) { mutableStateOf(emptyList<FailedItem>()) }
     var editPassword by remember { mutableStateOf(false) }
     var savedPassword by remember { mutableStateOf<Boolean?>(null) }
     var restore by remember { mutableStateOf<GoogleBackupRecord?>(null) }
@@ -118,6 +126,7 @@ internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocatio
         if (account == null) return@LaunchedEffect
         try {
             val loaded = withContext(Dispatchers.IO) {
+                GoogleBackupScheduler.refreshAttention(context)
                 val settings = GoogleBackupSettings(context)
                 settings.plan(account) to (settings.password(account) != null)
             }
@@ -152,12 +161,26 @@ internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocatio
             finally { plan = persisted; savingPlan = false }
         }
     }
-    fun backup(target: GoogleDriveBackup, secret: String? = null) {
+    fun backup(target: GoogleDriveBackup, secret: String? = null, skipped: List<FailedItem> = emptyList()) {
         val selected = options
         action {
-            target.create(passwords, items, selected, secret)
+            val report = try {
+                target.create(passwords, items, selected, secret, skippedPasskeys = skipped)
+            } catch (e: IncompleteBackupException) {
+                problem = e.report
+                return@action
+            }
             revision++
-            Toast.makeText(context, R.string.webdav_backup_success, Toast.LENGTH_SHORT).show()
+            if (report.skippedItems.isNotEmpty()) problem = report
+            else Toast.makeText(context, R.string.webdav_backup_success, Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun requestBackup(target: GoogleDriveBackup, skipped: List<FailedItem> = emptyList()) {
+        problem = null
+        if (savedPassword == true) backup(target, skipped = skipped)
+        else {
+            approved = skipped
+            create = true
         }
     }
     LaunchedEffect(source, revision, published) {
@@ -170,13 +193,14 @@ internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocatio
     }
     CloudBackupPage(title = Setting.GOOGLE_DRIVE_BACKUP.title(), configured = source != null,
         backups = history.map { it.file }, loading = reading, refreshEnabled = !busy,
-        onRefresh = { revision++ }, onNavigateBack = onBack, errorMessage = accountError ?: error,
+        onRefresh = { revision++ }, onNavigateBack = onBack, errorMessage = accountError ?: error ?:
+            if (needsAttention) stringResource(R.string.backup_incomplete_upload_blocked) else null,
         primaryAction = {
             when {
                 account == null -> CloudBackupPrimaryButton(stringResource(R.string.keepass_gdrive_sign_in_action), signIn, !busy, connecting, Icons.Default.Login)
                 source == null -> CloudBackupPrimaryButton(stringResource(R.string.folder_select_folder), { folders = true }, !busy, working, Icons.Default.FolderOpen)
-                else -> CloudBackupPrimaryButton(stringResource(R.string.webdav_create_new_backup), {
-                    if (savedPassword == true) backup(source) else create = true
+                else -> CloudBackupPrimaryButton(stringResource(if (needsAttention) R.string.passkey_retry_full_backup else R.string.webdav_create_new_backup), {
+                    requestBackup(source)
                 }, !busy && plan != null && options.hasAnyEnabled(), working)
             }
         }, location = {
@@ -220,8 +244,14 @@ internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocatio
         }, backupRow = { index, backup ->
             val record = history[index]
             CloudBackupFileRow(backup, Formatter.formatShortFileSize(context, backup.size), index, history.size,
+                warningLabel = if (backup.name.contains("_partial_")) stringResource(R.string.passkey_partial_saved) else null,
                 onRestore = { restore = record }, onDelete = { deleting = record }, enabled = !busy)
         })
+    problem?.let { report ->
+        if (source != null) BackupProblemDialog(report, onDismiss = { problem = null },
+            onRetry = { requestBackup(source) }, onSkipPasskeys = { requestBackup(source, it) },
+            partialSaved = report.success && report.dataComplete && report.skippedItems.isNotEmpty())
+    }
     if (folders && account != null) GoogleBackupFolderPicker(account, { folders = false }) { chosen ->
         folders = false
         action { withContext(Dispatchers.IO) { GoogleBackupSettings(context).save(chosen) }; save(chosen) }
@@ -229,7 +259,7 @@ internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocatio
     if ((create || editPassword) && account != null) {
         var password by remember { mutableStateOf("") }
         var confirmation by remember { mutableStateOf("") }
-        val close = { create = false; editPassword = false }
+        val close = { create = false; editPassword = false; approved = emptyList<FailedItem>() }
         fun savePreset(value: String?) {
             close()
             action {
@@ -253,7 +283,10 @@ internal fun GoogleBackupContent(account: String?, location: GoogleBackupLocatio
                     Text(stringResource(R.string.clear))
                 }
             } }, confirmButton = { TextButton(onClick = {
-                if (editPassword) savePreset(password) else if (source != null) { close(); backup(source, password) }
+                if (editPassword) savePreset(password) else if (source != null) {
+                    backup(source, password, approved)
+                    close()
+                }
             }, enabled = password.isNotBlank() && password == confirmation) {
                 Text(stringResource(if (editPassword) R.string.save else R.string.create))
             } }, dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } })

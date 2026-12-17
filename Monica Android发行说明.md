@@ -4,12 +4,26 @@
 
 ## 中文
 
+### 云备份
+
+- Google Drive 和 OneDrive 手动备份失败时可查看具体项目和原因。若只有部分通行密钥无法导出，可重试或确认跳过这些密钥，另存一份加密的部分备份。部分备份仅支持合并恢复，保留云端旧备份。
+- Google Drive 自动备份遇到数据不完整时会提示手动重试。相同数据会等到下个备份周期再检查，启用「改动后备份」时，修改相关数据也会触发检查。
+- Google Drive、OneDrive 和 WebDAV 重试时会重新检查通行密钥，已恢复可读的密钥会一并备份。新出现的失败项需要再次确认。
+- 修复 OneDrive 在图片、附件等数据缺失时仍可能上传并清理旧备份的问题。修正永久备份的加密标识，兼容旧文件名。
+
 ### Dock 与 FAB
 
 - 在「设置 → Dock 与 FAB」中可预览底部导航、长按拖动页面排序，并为每个页面配置主按钮侧边和上方的两个快捷入口。拖动时，展开的配置会平滑收起。通行密钥也可以单独放进 Dock。
 - 有顶部搜索框的页面可添加「搜索」小 FAB。点放大镜展开顶部搜索，再点叉号清空关键词并收起搜索框。
 
 ## English
+
+### Cloud backups
+
+- Manual Google Drive and OneDrive backups now show which items failed and why. If only some passkeys cannot be exported, retry or confirm that you want to skip them for this backup. The encrypted partial copy supports merge restore only and keeps older cloud backups.
+- If an automatic Google Drive backup is incomplete, you can retry manually. Google Drive checks again at the next scheduled interval or when selected data changes with backup after changes enabled.
+- Google Drive, OneDrive, and WebDAV recheck passkeys on retry. Recovered keys are included, and new failures require confirmation.
+- Fixed OneDrive uploading and removing older backups when images, attachments, or other data were missing. Permanent encrypted backups now use the correct filename extension, and older names are still recognized.
 
 ### Dock & FAB
 

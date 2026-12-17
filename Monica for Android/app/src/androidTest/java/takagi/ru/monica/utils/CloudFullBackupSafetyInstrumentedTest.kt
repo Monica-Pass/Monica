@@ -286,11 +286,14 @@ class CloudFullBackupSafetyInstrumentedTest {
                             cacheDirectory = base.cacheDir, strings = AppLocaleStringResolver(context))
                     }
                     oneDrive.saveConfig(OneDriveAccountSession("synthetic", "fixture", "Fixture"), "/")
-                    val name = archive.name.replace(".zip", "_permanent.zip")
+                    val name = archive.name.removeSuffix(".enc.zip") + "_permanent.enc.zip"
                     server.enqueue(MockResponse().setResponseCode(404)) // target does not exist
                     server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":"fixture","name":"$name","size":${archive.length()}}"""))
                     server.enqueue(MockResponse().setBody("""{"value":[]}""")) // retention listing
                     val backup = oneDrive.uploadBackup(archive, true).getOrThrow()
+                    assertEquals(name, backup.name)
+                    assertTrue(backup.isEncrypted())
+                    assertTrue(backup.copy(name = archive.name.replace(".zip", "_permanent.zip")).isEncrypted())
                     assertEquals("GET", server.takeRequest().method) // existence check
                     val upload = server.takeRequest()
                     assertEquals("PUT", upload.method)
@@ -312,6 +315,18 @@ class CloudFullBackupSafetyInstrumentedTest {
                     assertEquals("GET", server.takeRequest().method)
                     assertEquals("PUT", server.takeRequest().method)
                     assertEquals(7, server.requestCount) // no cleanup after failed upload
+                    val expected = checkNotNull(oneDrive.getConfig())
+                    assertTrue(oneDrive.uploadBackup(archive, true, expected = expected.copy(folderPath = "changed")).isFailure)
+                    assertTrue(oneDrive.uploadBackup(archive, true) { throw kotlinx.coroutines.CancellationException() }.isFailure)
+                    assertEquals(7, server.requestCount)
+                    server.enqueue(MockResponse().setResponseCode(404))
+                    server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":"partial","name":"partial","size":${archive.length()}}"""))
+                    server.enqueue(MockResponse().setBody("""{"value":[]}"""))
+                    val partial = oneDrive.uploadBackup(archive, true, partial = true, expected = expected).getOrThrow()
+                    assertTrue(partial.name.endsWith("_partial_permanent.enc.zip"))
+                    assertEquals("GET", server.takeRequest().method)
+                    assertEquals("PUT", server.takeRequest().method)
+                    assertEquals("Partial uploads must not start retention", 9, server.requestCount)
                 }
                 downloaded.writeBytes(archive.readBytes().copyOf(archive.length().toInt() / 2))
                 assertTrue(archiveHelper.restoreFromBackupFile(downloaded, "synthetic archive password",

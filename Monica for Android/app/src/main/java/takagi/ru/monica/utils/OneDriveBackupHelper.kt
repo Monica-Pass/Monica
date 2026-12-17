@@ -5,6 +5,9 @@ import takagi.ru.monica.R
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.security.SecurityManager
 import java.io.File
@@ -103,26 +106,38 @@ class OneDriveBackupHelper internal constructor(
         }
     }
 
-    suspend fun uploadBackup(file: File, isPermanent: Boolean): Result<BackupFile> = withContext(Dispatchers.IO) {
+    private fun permanentName(name: String, partial: Boolean = false): String {
+        val extension = if (name.endsWith(".enc.zip")) ".enc.zip" else ".zip"
+        val suffix = if (partial) "_partial_permanent" else "_permanent"
+        return name.removeSuffix(extension) + suffix + extension
+    }
+
+    suspend fun uploadBackup(file: File, isPermanent: Boolean, partial: Boolean = false,
+        expected: OneDriveBackupConfig? = null, authorized: () -> Unit = {}): Result<BackupFile> = withContext(Dispatchers.IO) {
         runCatching {
+            authorized()
             val config = getConfig() ?: throw IllegalStateException(strings.get(R.string.cloud_message_onedrive_backup_unconfigured))
-            val targetName = if (isPermanent) {
-                file.name.replace(".zip", "_permanent.zip")
-            } else {
-                file.name
+            check(expected == null || config == expected) { strings.get(R.string.cloud_message_remote_changed) }
+            if (partial) {
+                require(EncryptionHelper.hasEncryptedFileHeader(file)) { strings.get(R.string.passkey_partial_requires_encryption) }
             }
+            val targetName = if (isPermanent || partial) permanentName(file.name, partial) else file.name
             Log.i(
                 TAG,
                 "Uploading OneDrive backup: sizeBytes=${file.length()}, permanent=$isPermanent"
             )
             val targetPath = OneDriveKeePassFileSource.buildChildPath(config.folderPath, targetName, strings = strings)
+            currentCoroutineContext().ensureActive()
+            authorized()
             val written = source(config.accountId, targetPath).writeFrom(file, MdbxRemoteWriteMode.CREATE_ONLY)
-            cleanupBackups(protectedBackupName = targetName)
+            authorized()
+            if (!partial) cleanupBackups(protectedBackupName = targetName, expected = config, authorized = authorized)
                 .onSuccess { deleted ->
                     Log.i(TAG, "OneDrive backup cleanup completed after upload: deleted=$deleted")
                 }
                 .onFailure { error ->
-                    Log.w(TAG, "OneDrive backup cleanup failed after upload: ${error.message}", error)
+                    if (error is CancellationException) throw error
+                    Log.w(TAG, "OneDrive backup cleanup failed after upload: ${error.javaClass.simpleName}")
                 }
             BackupFile(
                 name = targetName,
@@ -153,7 +168,7 @@ class OneDriveBackupHelper internal constructor(
         runCatching {
             if (backupFile.isPermanent) return@runCatching true
             val config = getConfig() ?: throw IllegalStateException(strings.get(R.string.cloud_message_onedrive_backup_unconfigured))
-            val newName = backupFile.name.replace(".zip", "_permanent.zip")
+            val newName = permanentName(backupFile.name)
             source(config.accountId).renameEntry(backupFile.path, newName)
             true
         }
@@ -169,9 +184,16 @@ class OneDriveBackupHelper internal constructor(
         }
     }
 
-    suspend fun cleanupBackups(protectedBackupName: String? = null): Result<Int> = withContext(Dispatchers.IO) {
+    suspend fun cleanupBackups(protectedBackupName: String? = null, expected: OneDriveBackupConfig? = null,
+        authorized: () -> Unit = {}): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val backups = listBackups().getOrThrow()
+            val config = expected ?: getConfig() ?: error(strings.get(R.string.cloud_message_onedrive_backup_unconfigured))
+            fun checkTarget() {
+                authorized()
+                check(getConfig() == config) { strings.get(R.string.cloud_message_remote_changed) }
+            }
+            checkTarget()
+            val backups = loadBackupDirectory(config.accountId, config.folderPath).backups
                 .filter { BackupRetentionPolicy.isManagedTemporaryBackup(it.name) }
             val expiredBackups = BackupRetentionPolicy.expiredTemporaryBackupsToDelete(backups)
                 .filterNot { it.name == protectedBackupName }
@@ -183,7 +205,9 @@ class OneDriveBackupHelper internal constructor(
             var deleted = 0
             expiredBackups.forEach { backup ->
                 Log.d(TAG, "Deleting expired OneDrive backup")
-                deleteBackup(backup).getOrThrow()
+                currentCoroutineContext().ensureActive()
+                checkTarget()
+                source(config.accountId).deleteEntry(backup.path)
                 deleted++
             }
             deleted

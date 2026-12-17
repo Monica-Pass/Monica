@@ -3161,11 +3161,14 @@ class MultiPasswordSaveRegressionGuardTest {
         )
         assertTrue(
             "OneDrive backup must use the same Monica-local backup scope as WebDAV, so cached external database rows are not included.",
-            manualCreateBody.contains("val localPasswords = passwordRepository.getAllLocalPasswordEntries()") &&
-                manualCreateBody.contains("val localSecureItems = secureItemRepository.getAllLocalItems()") &&
+            manualCreateBody.contains("if (selected.includePasswords) passwordRepository.getAllLocalPasswordEntries()") &&
+                manualCreateBody.contains("secureItemRepository.getLocalBackupItems(selected.driveItemTypes())") &&
                 manualCreateBody.contains("contentScope = BackupContentScope.MONICA_LOCAL_ONLY") &&
                 !manualCreateBody.contains("contentScope = BackupContentScope.ALL_OFFLINE") &&
-                manualCreateBody.contains("backupHelper.uploadBackup(file, isPermanent = true).getOrThrow()") &&
+                manualCreateBody.contains("report.requireCloudUpload(skippedPasskeys,") &&
+                manualCreateBody.indexOf("report.requireCloudUpload(") < manualCreateBody.indexOf("backupHelper.uploadBackup(") &&
+                manualCreateBody.contains("backupHelper.uploadBackup(file, isPermanent = true, partial = report.skippedItems.isNotEmpty()") &&
+                manualCreateBody.contains("expected = target, authorized = ::checkSession).getOrThrow()") &&
                 manualCreateBody.contains("file.delete()")
         )
         assertTrue(

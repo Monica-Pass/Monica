@@ -12,6 +12,7 @@ import takagi.ru.monica.repository.SecureItemRepository
 import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.ChangeTriggeredBackupScheduler
+import takagi.ru.monica.utils.IncompleteBackupException
 
 /** Only an opaque plan ID and scheduling state leave protected storage. */
 internal object GoogleBackupScheduler {
@@ -21,9 +22,16 @@ internal object GoogleBackupScheduler {
     private var observedTables = emptySet<String>()
     private val updates = MutableStateFlow(0L)
     val published = updates.asStateFlow()
+    private val attention = MutableStateFlow<String?>(null)
+    val needsAttention = attention.asStateFlow()
     private fun prefs(context: Context) = context.getSharedPreferences("google_drive_schedule", Context.MODE_PRIVATE)
     fun enabled(context: Context) = prefs(context).contains("plan")
     fun revision(context: Context) = prefs(context).getLong("revision", 0)
+
+    fun refreshAttention(context: Context) = synchronized(lock) {
+        val p = prefs(context)
+        attention.value = p.getString("plan", null)?.takeIf { p.contains("incompleteAt") }
+    }
 
     private fun track(plan: GoogleBackupPlan) {
         observedPlan = plan.id
@@ -52,6 +60,7 @@ internal object GoogleBackupScheduler {
                     .putLong("changed", System.currentTimeMillis())
             }
             check(edit.commit())
+            attention.value = null
         }
         if (plan.automatic) {
             FolderBackupScheduler.observe(app)
@@ -74,7 +83,9 @@ internal object GoogleBackupScheduler {
     fun completed(context: Context, planId: String, revision: Long, automatic: Boolean = true) = synchronized(lock) {
         val p = prefs(context)
         if (p.getString("plan", null) == planId) {
-            check(p.edit().putLong("last", System.currentTimeMillis()).putLong("completed", revision).commit())
+            check(p.edit().putLong("last", System.currentTimeMillis()).putLong("completed", revision)
+                .remove("incompleteAt").remove("incompleteRevision").commit())
+            attention.value = null
             if (automatic) updates.value++
         }
     }
@@ -82,6 +93,10 @@ internal object GoogleBackupScheduler {
     internal fun dueDelay(context: Context, now: Long = System.currentTimeMillis()): Long? = synchronized(lock) {
         val p = prefs(context)
         if (!enabled(context)) return@synchronized null
+        // The foreground observer rechecks every minute. Don't hold a delayed KEEP job
+        // that would also delay a new edit, or repeatedly rebuild a known incomplete ZIP.
+        if (p.getLong("incompleteRevision", -1) == revision(context) &&
+            now - p.getLong("incompleteAt", 0) in 0L until FolderBackupPolicy.PERIOD_MS) return@synchronized null
         val last = p.getLong("last", 0).coerceAtMost(now)
         val pending = revision(context) > p.getLong("completed", 0)
         if (!pending && now - last < FolderBackupPolicy.PERIOD_MS) return@synchronized null
@@ -119,7 +134,20 @@ internal object GoogleBackupScheduler {
         val plan = settings.plan(location.account)
         if (!plan.automatic || plan.id != id || !plan.options.hasAnyEnabled() ||
             !FolderBackupRunner.authorized(generation) || epoch != FolderBackupRunner.foregroundEpoch.get()) return
-        create(location, plan)
+        val attemptedRevision = revision(context)
+        try {
+            create(location, plan)
+        } catch (error: IncompleteBackupException) {
+            synchronized(lock) {
+                val p = prefs(context)
+                if (p.getString("plan", null) == id) {
+                    p.edit().putLong("incompleteAt", System.currentTimeMillis())
+                        .putLong("incompleteRevision", attemptedRevision).apply()
+                    attention.value = id
+                }
+            }
+            throw error
+        }
     }
 }
 
@@ -137,6 +165,10 @@ internal class GoogleBackupWorker(context: Context, params: WorkerParameters) : 
         } catch (cancelled: CancellationException) {
             currentCoroutineContext().ensureActive()
             Result.success() // A session change defers this revision until the next unlock.
+        } catch (error: IncompleteBackupException) {
+            android.util.Log.w("GoogleBackup", "Incomplete archive: failed=${error.report.failedItems.size}, " +
+                "passkeys=${error.report.successItems.passkeys}/${error.report.totalItems.passkeys}, dataComplete=${error.report.dataComplete}")
+            Result.failure()
         } catch (error: Exception) {
             android.util.Log.w("GoogleBackup", "Backup deferred: ${error.javaClass.simpleName}")
             Result.retry()

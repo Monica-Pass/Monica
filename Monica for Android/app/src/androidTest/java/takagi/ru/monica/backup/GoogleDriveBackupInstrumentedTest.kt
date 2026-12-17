@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import android.os.SystemClock.elapsedRealtime
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.graphics.asAndroidBitmap
 import takagi.ru.monica.ui.screens.GoogleBackupContent
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.screens.awaitVaultPortraitHost
@@ -72,6 +73,18 @@ class GoogleDriveBackupInstrumentedTest {
             assertTrue(checkNotNull(GoogleBackupScheduler.dueDelay(context)) > 0)
             // Simulate elapsed quiet time without waiting for a real scheduled upload.
             check(prefs.edit().putLong("changed", 0).commit())
+            val incomplete = BackupReport(false, ItemCounts(), ItemCounts(), emptyList(), emptyList(), dataComplete = false)
+            val failure = runCatching {
+                GoogleBackupScheduler.runIfDue(context, plan.id) { _, _ -> throw IncompleteBackupException(incomplete, "blocked") }
+            }
+            assertTrue(failure.exceptionOrNull() is IncompleteBackupException)
+            assertEquals(plan.id, GoogleBackupScheduler.needsAttention.value)
+            assertNull(GoogleBackupScheduler.dueDelay(context))
+            assertFalse(prefs.contains("completed"))
+            GoogleBackupScheduler.runIfDue(context, plan.id) { _, _ -> fail("same incomplete revision") }
+            assertEquals(0L, GoogleBackupScheduler.dueDelay(context, System.currentTimeMillis() + FolderBackupPolicy.PERIOD_MS))
+            GoogleBackupScheduler.changed(context, setOf("secure_items"))
+            check(prefs.edit().putLong("changed", 0).commit())
             SessionManager.markLocked()
             GoogleBackupScheduler.runIfDue(context, plan.id) { _, _ -> fail("locked") }
             unlockFixture()
@@ -85,6 +98,7 @@ class GoogleDriveBackupInstrumentedTest {
                 calls++
             }
             assertEquals(1, calls)
+            assertNull(GoogleBackupScheduler.needsAttention.value)
             assertTrue(checkNotNull(GoogleBackupScheduler.dueDelay(context)) > FolderBackupPolicy.QUIET_MS)
             GoogleBackupScheduler.completed(context, plan.id, GoogleBackupScheduler.revision(context))
             assertNull(GoogleBackupScheduler.dueDelay(context))
@@ -140,6 +154,10 @@ class GoogleDriveBackupInstrumentedTest {
                 db.attachmentDao().insert(file)
             }
             attach(note, kotlin.random.Random(42).nextBytes(12 * 1024 * 1024))
+            val (otpOnly, otpReport) = codec.createBackupZip(emptyList(), items.getAllLocalItems(), authenticators,
+                restrictToSelection = true, allowBackupEncryption = false).getOrThrow()
+            archives += otpOnly
+            assertTrue(otpReport.dataComplete && otpOnly.length() < 64 * 1024)
             val expected = "selected payload".toByteArray()
             attach(otp, expected)
             val start = elapsedRealtime()
@@ -195,6 +213,138 @@ class GoogleDriveBackupInstrumentedTest {
     @org.junit.Before fun foregroundHost() {
         compose.awaitVaultPortraitHost()
         compose.waitUntil(5_000) { FolderBackupRunner.foreground }
+    }
+
+    @Test fun drivePageWaitsForConsentBeforeSendingPartialArchive() {
+        val context = unlockFixture()
+        val db = PasswordDatabase.getDatabase(context)
+        val dao = db.passkeyDao()
+        val account = "${java.util.UUID.randomUUID()}@example.invalid"
+        val location = GoogleBackupLocation(account, "folder", "/test")
+        val settings = GoogleBackupSettings(context)
+        val previous = settings.read()
+        val secret = "synthetic fixture backup password"
+        val failed = PasskeyEntry(credentialId = java.util.UUID.randomUUID().toString(), rpId = "example.invalid",
+            rpName = "Fixture", userId = "fixture", userName = "fixture", userDisplayName = "Example account",
+            publicKey = "fixture", privateKeyAlias = "monica-passkey-key-ref-v1:missing-fixture")
+        val passwords = PasswordRepository(db.passwordEntryDao())
+        val items = SecureItemRepository(db.secureItemDao())
+        val noteId = runBlocking { db.secureItemDao().insertItem(SecureItem(itemType = ItemType.NOTE,
+            title = "recoverable", itemData = """{"content":"synthetic"}""")) }
+        val payload = File.createTempFile("drive-retry-", ".enc.zip", context.cacheDir)
+        try {
+            runBlocking { dao.insert(failed) }
+            settings.save(location)
+            settings.setPassword(account, secret)
+            settings.configure(location, GoogleBackupPlan(options = authenticators.copy(includeAuthenticators = false,
+                includePasskeys = true, includeNotes = true)))
+            MockWebServer().use { server ->
+                server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                    override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                        if (request.requestUrl?.encodedPath == "/drive/v3/files/generateIds")
+                            return MockResponse().setBody("""{"ids":["fixture"]}""")
+                        if (request.method != "POST") return MockResponse().setResponseCode(400)
+                        val body = request.body.clone()
+                        val boundary = body.readUtf8LineStrict()
+                        while (body.readUtf8LineStrict().isNotEmpty()) continue
+                        val meta = JSONObject(body.readUtf8LineStrict())
+                        check(body.readUtf8LineStrict() == boundary)
+                        while (body.readUtf8LineStrict().isNotEmpty()) continue
+                        val bytes = body.readByteArray(body.indexOf(okio.ByteString.of(*"\r\n$boundary--".toByteArray())))
+                        payload.writeBytes(bytes)
+                        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+                        return MockResponse().setBody(meta.put("size", bytes.size.toString()).put("sha256Checksum", hash).toString())
+                    }
+                }
+                val files = GoogleDriveFiles(account, AppLocaleStringResolver(context), { "synthetic" }, {}, server.url("/"))
+                val drive = GoogleDriveBackup(context, location, files)
+                compose.setContent {
+                    takagi.ru.monica.ui.theme.MonicaTheme {
+                        GoogleBackupContent(account, location, {}, false, null, {}, passwords, items, {}, drive,
+                            loadHistory = { emptyList() })
+                    }
+                }
+                compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("cloud_backup_primary") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("cloud_backup_primary").performClick()
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag("backup_skip_passkeys").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("Example account").assertIsDisplayed()
+                assertEquals(0, server.requestCount)
+                File(context.filesDir, "drive-page-failure.png").outputStream().use {
+                    compose.onNode(isDialog()).captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+                compose.onNodeWithTag("backup_skip_passkeys").performClick()
+                compose.waitUntil(10_000) { compose.onAllNodesWithText(context.getString(R.string.passkey_partial_saved)).fetchSemanticsNodes().isNotEmpty() }
+                assertEquals(2, server.requestCount)
+                server.takeRequest()
+                assertTrue(server.takeRequest().body.readUtf8().contains("_partial_permanent.enc.zip"))
+                assertTrue(EncryptionHelper.hasEncryptedFileHeader(payload))
+                val restored = runBlocking { WebDavHelper(context).restoreFromBackupFile(payload, secret,
+                    overwrite = false, restoreMonicaConfig = false).getOrThrow() }
+                restored.content.portableAttachments.use { assertEquals("recoverable", restored.content.secureItems.single().title) }
+                compose.onNodeWithTag("backup_problem_close").performClick()
+            }
+        } finally {
+            payload.delete()
+            runBlocking {
+                db.secureItemDao().deleteItemById(noteId)
+                dao.getPasskeyById(failed.credentialId)?.let { dao.delete(it) }
+            }
+            settings.setPassword(account, null)
+            SecurityManager(context).removeProtectedString("gdrive_backup_plan_v1:$account")
+            if (previous == null) SecurityManager(context).removeProtectedString("gdrive_backup_location_v1") else settings.save(previous)
+            SessionManager.markLocked()
+        }
+    }
+
+    @Test fun manualRetryRechecksFailedKeysAndKeepsTheRestRecoverable() = runBlocking(Dispatchers.IO) {
+        val context = unlockFixture()
+        val db = PasswordDatabase.getDatabase(context)
+        val dao = db.passkeyDao()
+        val passwords = PasswordRepository(db.passwordEntryDao())
+        val items = SecureItemRepository(db.secureItemDao())
+        val location = GoogleBackupLocation("fixture@example.invalid", "folder", "/")
+        val helper = GoogleDriveBackup(context, location)
+        val secret = "independent synthetic fixture"
+        val options = authenticators.copy(includePasskeys = true, includeAuthenticators = false)
+        val key = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+        val material = java.util.Base64.getEncoder().encodeToString(key.private.encoded)
+        val fixture = PasskeyEntry(credentialId = java.util.UUID.randomUUID().toString(), rpId = "example.invalid",
+            rpName = "Fixture", userId = "fixture", userName = "fixture", userDisplayName = "Synthetic key",
+            publicKey = "fixture", privateKeyAlias = "monica-passkey-key-ref-v1:missing-fixture")
+        val healthy = fixture.copy(credentialId = java.util.UUID.randomUUID().toString(), privateKeyAlias = material)
+        val files = mutableListOf<File>()
+        val codec = WebDavHelper(context)
+        try {
+            dao.insertAll(listOf(fixture, healthy))
+            val stored = checkNotNull(dao.getPasskeyById(fixture.credentialId))
+            suspend fun archive(approved: List<FailedItem>) = helper.archive(passwords, items, options, secret, approved) {}
+                .also { files += it.first }
+            val failure = archive(emptyList()).second
+            assertEquals(stored.id, failure.failedItems.single().id)
+            assertTrue(runCatching { failure.requireCloudUpload(emptyList(), "blocked") }.exceptionOrNull() is IncompleteBackupException)
+            val approved = failure.failedItems
+            assertFalse(archive(listOf(approved.single().copy(passkeyCredentialId = "other"))).second.success)
+            val (partial, report) = archive(approved)
+            report.requireCloudUpload(approved, "blocked")
+            assertEquals(approved, report.skippedItems)
+            assertTrue(EncryptionHelper.hasEncryptedFileHeader(partial))
+            val replace = codec.restoreFromBackupFile(partial, secret, overwrite = true, restoreMonicaConfig = false)
+            assertEquals(context.getString(R.string.passkey_partial_replace_blocked), replace.exceptionOrNull()?.message)
+            val restored = codec.restoreFromBackupFile(partial, secret, overwrite = false, restoreMonicaConfig = false).getOrThrow()
+            restored.content.portableAttachments.use {
+                assertEquals(healthy.credentialId, restored.content.passkeys.single().credentialId)
+            }
+            assertEquals(stored, dao.getPasskeyById(fixture.credentialId))
+            dao.update(stored.copy(privateKeyAlias = material))
+            val repaired = archive(approved).second
+            assertTrue(repaired.skippedItems.isEmpty())
+            assertEquals(2, repaired.successItems.passkeys)
+            repaired.requireCloudUpload(emptyList(), "blocked")
+        } finally {
+            files.forEach { it.delete() }
+            for (entry in listOf(fixture, healthy)) dao.getPasskeyById(entry.credentialId)?.let { dao.delete(it) }
+            SessionManager.markLocked()
+        }
     }
 
     @Test fun passwordFieldsSurviveAcrossQueryBatches() = runBlocking(Dispatchers.IO) {

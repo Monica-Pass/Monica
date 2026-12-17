@@ -1874,6 +1874,7 @@ class WebDavHelper(
         backupEncryptionPassword: String? = null,
         skippedPasskeys: List<FailedItem> = emptyList(),
         selectedPortableArchive: Boolean = false,
+        restrictToSelection: Boolean = selectedPortableArchive,
     ): Result<Pair<File, BackupReport>> = BackupTemporaryFiles.deliverOnIo(
         discard = { result -> result.getOrNull()?.first?.delete() },
     ) {
@@ -1930,7 +1931,8 @@ class WebDavHelper(
                 configuredEncryptionPassword = encryptionPassword,
             )
             val shouldEncryptBackup = backupEncryptPassword != null
-            require(!selectedPortableArchive || (shouldEncryptBackup && !preferences.includeWebDavConfig))
+            require(!selectedPortableArchive || (shouldEncryptBackup && restrictToSelection))
+            require(!restrictToSelection || !preferences.includeWebDavConfig)
             require(skippedPasskeys.isEmpty() || shouldEncryptBackup) { context.getString(R.string.passkey_partial_requires_encryption) }
             val workspace = BackupTemporaryFiles.create(context.cacheDir).also { temporary = it }
             val cacheBackupDir = workspace.directory
@@ -2028,8 +2030,14 @@ class WebDavHelper(
                     emptyList()
                 }
                 val scopedPasskeys = passkeyCandidates.filter { BackupContentPolicy.shouldIncludePasskey(it, contentScope) }
-                val skippedIds = skippedPasskeys.map { it.id }.toSet()
-                val passkeysForBackup = scopedPasskeys.filterNot { it.id in skippedIds }
+                // Recheck every key on retry. A repaired key belongs in the archive and a new
+                // failure must be presented for confirmation, even if a row ID was reused.
+                val approved = skippedPasskeys.toSet()
+                val omittedPasskeys = mutableListOf<FailedItem>()
+                fun recordPasskeyFailure(item: FailedItem) {
+                    if (item in approved) omittedPasskeys.add(item) else failedItems.add(item)
+                }
+                val passkeysForBackup = scopedPasskeys
                 totalPasskeyCount = passkeysForBackup.size
                 mdbxFallbackItemCount += passkeysForBackup.count { it.isMdbxOwned() }
                 val skippedExternalPasskeyCount = passkeyCandidates.size - scopedPasskeys.size
@@ -2389,8 +2397,8 @@ class WebDavHelper(
                                 ) }
                                 keyAttempt.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
                                 if (keyAttempt.isFailure) {
-                                    failedItems.add(FailedItem(passkey.id, context.getString(R.string.backup_content_passkeys),
-                                        passkey.displayTitle(), context.getString(R.string.backup_passkey_unreadable)))
+                                    recordPasskeyFailure(FailedItem(passkey.id, context.getString(R.string.backup_content_passkeys),
+                                        passkey.displayTitle(), context.getString(R.string.backup_passkey_unreadable), passkey.credentialId))
                                     return@forEach
                                 }
                                 val keyDecision = keyAttempt.getOrThrow()
@@ -2407,9 +2415,10 @@ class WebDavHelper(
                                         )
                                     }
                                     PasskeyBackupPortabilityPolicy.ExportDecision.PrivateKeyMissing -> {
-                                        failedItems.add(
+                                        recordPasskeyFailure(
                                             FailedItem(
                                                 id = passkey.id,
+                                                passkeyCredentialId = passkey.credentialId,
                                                 type = context.getString(R.string.backup_content_passkeys),
                                                 title = passkey.displayTitle(),
                                                 reason = context.getString(
@@ -2498,14 +2507,14 @@ class WebDavHelper(
 
                 val passwordOwners = hashSetOf<Long>()
                 val itemOwners = hashSetOf<Long>()
-                if (selectedPortableArchive) {
+                if (restrictToSelection) {
                     filteredPasswords.mapTo(passwordOwners) { it.id }
                     filteredSecureItems.mapTo(itemOwners) { it.id }
                 }
                 ZipOutputStream(FileOutputStream(zipFile).buffered(64 * 1024)).use { zipOut ->
-                    if (skippedPasskeys.isNotEmpty()) {
+                    if (omittedPasskeys.isNotEmpty()) {
                         val omitted = org.json.JSONArray()
-                        skippedPasskeys.forEach { item -> omitted.put(org.json.JSONObject()
+                        omittedPasskeys.forEach { item -> omitted.put(org.json.JSONObject()
                             .put("id", item.id).put("type", "passkey").put("title", item.title).put("reason", item.reason)) }
                         val manifest = org.json.JSONObject().put("schemaVersion", 1).put("complete", false).put("skippedItems", omitted)
                         addBytesToZip(zipOut, manifest.toString().toByteArray(Charsets.UTF_8), "monica_partial_backup.json")
@@ -2540,7 +2549,7 @@ class WebDavHelper(
                     if (preferences.includePasswords && passwordHistoryJsonFile.exists()) {
                         addFileToZip(zipOut, passwordHistoryJsonFile, passwordHistoryJsonFile.name)
                     }
-                    if (preferences.includeGeneratorHistory || (selectedPortableArchive && preferences.shouldIncludeGeneratorHistory())) {
+                    if (preferences.includeGeneratorHistory || (restrictToSelection && preferences.shouldIncludeGeneratorHistory())) {
                         try {
                             val historyManager = PasswordHistoryManager(context)
                             val historyJson = historyManager.exportHistoryJson()
@@ -2583,7 +2592,7 @@ class WebDavHelper(
                     }
                     
                     // 7.6 备份回收站数据
-                    if (preferences.includeTrash || (selectedPortableArchive && preferences.shouldIncludeTrash())) {
+                    if (preferences.includeTrash || (restrictToSelection && preferences.shouldIncludeTrash())) {
                         try {
                             val database = takagi.ru.monica.data.PasswordDatabase.getDatabase(context)
                             val passwordEntryDao = database.passwordEntryDao()
@@ -2591,13 +2600,13 @@ class WebDavHelper(
                             
                             // 获取已删除的密码
                             val deletedPasswords = passwordEntryDao.getDeletedEntriesSync().filter {
-                                !selectedPortableArchive || it.isLocalOnlyEntry()
+                                !restrictToSelection || it.isLocalOnlyEntry()
                             }
                             // 获取已删除的安全项目
                             val deletedSecureItems = secureItemDao.getDeletedItemsSync().filter {
-                                !selectedPortableArchive || it.isLocalOnlyItem()
+                                !restrictToSelection || it.isLocalOnlyItem()
                             }
-                            if (selectedPortableArchive) {
+                            if (restrictToSelection) {
                                 deletedPasswords.mapTo(passwordOwners) { it.id }
                                 deletedSecureItems.mapTo(itemOwners) { it.id }
                             }
@@ -2712,7 +2721,7 @@ class WebDavHelper(
                     
                     // A selective Drive export must not silently include account templates or recovery settings.
                     // Select all disables the Passkey switch when the vault has no local Passkeys.
-                    if (!selectedPortableArchive || preferences.allEnabled() ||
+                    if (!restrictToSelection || preferences.allEnabled() ||
                         (preferences.copy(includePasskeys = true).allEnabled() && passkeyDao.getLocalPasskeyCount() == 0)) {
                         val configWarningCount = warnings.size
                         writeCommonAccountBackup(zipOut, cacheBackupDir, warnings)
@@ -2859,7 +2868,7 @@ class WebDavHelper(
                         val localAttachments = attachmentRepository.listAllActiveLocalAttachments()
                             .filter { attachment ->
                                 attachment.sourceEnum == takagi.ru.monica.attachments.model.AttachmentSource.LOCAL &&
-                                    (!selectedPortableArchive || attachment.parentPasswordId in passwordOwners ||
+                                    (!restrictToSelection || attachment.parentPasswordId in passwordOwners ||
                                         attachment.parentSecureItemId in itemOwners)
                             }
 
@@ -2966,7 +2975,7 @@ class WebDavHelper(
                     documents = cardWalletItems.count { it.itemType == ItemType.DOCUMENT },
                     billingAddresses = cardWalletItems.count { it.itemType == ItemType.BILLING_ADDRESS },
                     paymentAccounts = cardWalletItems.count { it.itemType == ItemType.PAYMENT_ACCOUNT },
-                    passkeys = totalPasskeyCount,
+                    passkeys = totalPasskeyCount - omittedPasskeys.size,
                     steamMaFiles = steamMaFileBackups.size,
                     images = totalImageCount
                 )
@@ -2990,7 +2999,7 @@ class WebDavHelper(
                     failedItems = failedItems,
                     warnings = warnings,
                     connectionCredentialsSkipped = connectionCredentialsSkipped,
-                    skippedItems = skippedPasskeys
+                    skippedItems = omittedPasskeys
                 )
                 android.util.Log.d(
                     "WebDavHelper",
@@ -3074,7 +3083,7 @@ class WebDavHelper(
                 }
 
                 // 上传
-                val partial = skippedPasskeys.isNotEmpty()
+                val partial = report.skippedItems.isNotEmpty()
                 val uploadResult = uploadBackup(backupFile, isPermanent || partial, isPartial = partial, progress = progress)
                 
                 if (uploadResult.isSuccess) {
@@ -6437,7 +6446,7 @@ data class BackupFile(
      * 判断是否为加密文件
      */
     fun isEncrypted(): Boolean {
-        return name.endsWith(".enc.zip")
+        return name.endsWith(".enc.zip") || name.endsWith(".enc_permanent.zip")
     }
 }
 
