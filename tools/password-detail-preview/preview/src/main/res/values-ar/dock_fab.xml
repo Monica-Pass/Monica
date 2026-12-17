@@ -1,0 +1,36 @@
+<resources>
+    <string name="df_title">التنقل والأزرار</string>
+    <string name="df_add">إضافة إلى الشريط</string>
+    <string name="df_remove">إزالة</string>
+    <string name="df_reset">إعادة الضبط</string>
+    <string name="df_dock">شريط التنقل</string>
+    <string name="df_unused">غير مستخدم</string>
+    <string name="df_auto_hide">إخفاء الشريط عند وجود صفحة واحدة</string>
+    <string name="df_fab">الاختصارات</string>
+    <string name="df_swap">تبديل الموضعين</string>
+    <string name="df_empty">فارغ</string>
+    <string name="df_back">رجوع</string>
+    <string name="df_left">بجانب</string>
+    <string name="df_above">أعلى</string>
+    <string name="df_main_action">إنشاء</string>
+    <string name="df_settings">الإعدادات</string>
+    <string name="df_slot">اختصار %1$d</string>
+    <string name="df_passkey">مفاتيح المرور</string>
+    <string name="df_top">العودة للأعلى</string>
+    <string name="df_recent">الأخيرة والمتكررة</string>
+    <string name="df_choose">اختر اختصارًا</string>
+    <string name="df_move">نقل %1$s من %2$s؟</string>
+    <string name="df_pause">ستتوقف اختصاراتها حتى تعود إلى الشريط.</string>
+    <string name="df_cancel">إلغاء</string>
+    <string name="df_confirm">نقل</string>
+    <string name="df_reset_question">استعادة التخطيط الافتراضي؟</string>
+    <string name="qs_tab_vault">الخزنة</string>
+    <string name="qs_tab_passwords">كلمات المرور</string>
+    <string name="qs_tab_authenticator">المصادقة</string>
+    <string name="qs_tab_card_wallet">محفظة البطاقات</string>
+    <string name="qs_tab_generator">المولّد</string>
+    <string name="qs_tab_notes">الملاحظات</string>
+    <string name="qs_tab_send">إرسال</string>
+    <string name="qs_tab_steam">Steam</string>
+    <string name="qs_tab_settings">الإعدادات</string>
+</resources>

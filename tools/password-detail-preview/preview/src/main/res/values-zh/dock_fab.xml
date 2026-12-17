@@ -1,0 +1,27 @@
+<resources>
+    <string name="df_title">Dock 与 FAB</string>
+    <string name="df_add">加入 Dock</string>
+    <string name="df_remove">移除</string>
+    <string name="df_reset">恢复默认</string>
+    <string name="df_dock">Dock</string>
+    <string name="df_unused">未使用</string>
+    <string name="df_auto_hide">仅一个页面时隐藏 Dock</string>
+    <string name="df_fab">小 FAB</string>
+    <string name="df_swap">交换位置</string>
+    <string name="df_empty">未设置</string>
+    <string name="df_back">返回</string>
+    <string name="df_left">侧边</string>
+    <string name="df_above">上方</string>
+    <string name="df_main_action">新建</string>
+    <string name="df_settings">设置</string>
+    <string name="df_slot">快捷入口 %1$d</string>
+    <string name="df_passkey">通行密钥</string>
+    <string name="df_top">回到顶部</string>
+    <string name="df_recent">最近打开与常用</string>
+    <string name="df_choose">选择快捷入口</string>
+    <string name="df_move">从 %2$s 移出「%1$s」？</string>
+    <string name="df_pause">它的小 FAB 将暂停使用，重新加入 Dock 时恢复。</string>
+    <string name="df_cancel">取消</string>
+    <string name="df_confirm">移动</string>
+    <string name="df_reset_question">恢复默认布局？</string>
+</resources>

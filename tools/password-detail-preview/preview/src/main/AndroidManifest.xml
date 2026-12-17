@@ -15,5 +15,6 @@
         <activity android:name=".identitydesign.IdentityPreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
         <activity android:name=".steamdesign.SteamAddPreviewActivity" android:exported="true" />
         <activity android:name=".swipedesign.SwipePreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name=".dockfab.DockFabPreviewActivity" android:exported="true" />
     </application>
 </manifest>

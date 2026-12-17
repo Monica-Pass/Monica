@@ -19,6 +19,8 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/animation/AnimationUtils.kt',
             'takagi/ru/monica/ui/animation/MotionRefreshRate.kt',
             'takagi/ru/monica/ui/components/MonicaExpansion.kt',
+            'takagi/ru/monica/ui/main/navigation/SteamDockIcon.kt',
+            'takagi/ru/monica/ui/haptic/InteractionHaptics.kt',
             'takagi/ru/monica/ui/scale/InterfaceScaleProvider.kt',
             'takagi/ru/monica/data/InterfaceScale.kt',
             'takagi/ru/monica/data/PaletteTuning.kt',

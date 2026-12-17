@@ -1,0 +1,27 @@
+<resources>
+    <string name="df_title">Dock &amp; FAB</string>
+    <string name="df_add">Add to Dock</string>
+    <string name="df_remove">Remove</string>
+    <string name="df_reset">Reset</string>
+    <string name="df_dock">Dock</string>
+    <string name="df_unused">Unused</string>
+    <string name="df_auto_hide">Hide Dock with one page</string>
+    <string name="df_fab">Shortcuts</string>
+    <string name="df_swap">Swap positions</string>
+    <string name="df_empty">Empty</string>
+    <string name="df_back">Back</string>
+    <string name="df_left">Beside</string>
+    <string name="df_above">Above</string>
+    <string name="df_main_action">Create</string>
+    <string name="df_settings">Settings</string>
+    <string name="df_slot">Shortcut %1$d</string>
+    <string name="df_passkey">Passkeys</string>
+    <string name="df_top">Back to top</string>
+    <string name="df_recent">Recent &amp; frequent</string>
+    <string name="df_choose">Choose shortcut</string>
+    <string name="df_move">Move %1$s from %2$s?</string>
+    <string name="df_pause">Its shortcuts will pause until it returns to the Dock.</string>
+    <string name="df_cancel">Cancel</string>
+    <string name="df_confirm">Move</string>
+    <string name="df_reset_question">Reset layout?</string>
+</resources>
