@@ -96,6 +96,38 @@ class BitwardenAuthRedactionTest {
         assertSame(cancelled, runCatching { redactedBitwardenAuthException(cancelled) }.exceptionOrNull())
     }
 
+    @Test fun v2LoginAndDeviceVerificationSendOneCompatibleDesktopVersion() = withServer { server, service, environment ->
+        server.enqueue(MockResponse().setBody("""{"kdf":0,"kdfIterations":1}"""))
+        server.enqueue(MockResponse().setResponseCode(400).setBody(
+            """{"error":"invalid_grant","ErrorModel":{"Message":"new device verification required"}}"""))
+        val challenge = service.login("$secret@example.invalid", "synthetic-password", environment = environment)
+            .getOrThrow() as LoginResult.TwoFactorRequired
+        try {
+            assertEquals(listOf(BitwardenAuthService.TWO_FACTOR_EMAIL_NEW_DEVICE), challenge.providers)
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":"Invalid New Device OTP"}"""))
+            assertTrue(service.loginNewDeviceOtp(challenge, "123456").isFailure)
+            assertEquals(3, server.requestCount)
+            repeat(3) {
+                val request = server.takeRequest()
+                assertEquals(listOf("2026.10.2"), request.headers.values("Bitwarden-Client-Version"))
+            }
+        } finally {
+            challenge.clear()
+        }
+    }
+
+    @Test fun rejectedClientVersionShowsUpdateGuidanceWithoutRetryOrServerText() = withServer { server, service, environment ->
+        server.enqueue(MockResponse().setBody("""{"kdf":0,"kdfIterations":1}"""))
+        server.enqueue(MockResponse().setResponseCode(400).setBody(
+            """{"error":"invalid_client_version","error_description":"Please update your app to continue using Bitwarden $secret"}"""))
+        val error = service.login("$secret@example.invalid", "synthetic-password", environment = environment).exceptionOrNull()!!
+        assertSafe(error)
+        val message = BitwardenRepository.parseErrorMessage(error.message, xmlTestStrings("zh"))
+        assertTrue(message.contains("更新 Monica"))
+        assertEquals(2, server.requestCount)
+        assertLogsSafe()
+    }
+
     @Test fun actualLoginRetryNeverReturnsOrLogsServerEchoes() = withServer { server, service, environment ->
         server.enqueue(MockResponse().setBody("""{"kdf":0,"kdfIterations":1}"""))
         repeat(2) { server.enqueue(MockResponse().setResponseCode(400).setBody(

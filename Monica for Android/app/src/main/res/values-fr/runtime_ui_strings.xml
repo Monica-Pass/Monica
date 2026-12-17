@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">Erreur inconnue</string>
+    <string name="bitwarden_message_client_update">Ce compte Bitwarden nécessite un client plus récent. Mettez à jour Monica et réessayez.</string>
     <string name="bitwarden_message_bad_login">Compte ou mot de passe incorrect.\n\nSi le mot de passe est correct, Bitwarden peut exiger la vérification du nouvel appareil. Consultez vos e-mails et terminez la vérification avant de réessayer.</string>
     <string name="bitwarden_message_code_expired">Code incorrect ou expiré. Demandez un nouveau code.</string>
     <string name="bitwarden_message_two_step_invalid">Code de vérification incorrect. Vérifiez-le et réessayez.</string>

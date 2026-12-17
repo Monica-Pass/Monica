@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">Bilinmeyen hata</string>
+    <string name="bitwarden_message_client_update">Bu Bitwarden hesabı için daha yeni bir istemci gerekiyor. Monica uygulamasını güncelleyip tekrar deneyin.</string>
     <string name="bitwarden_message_bad_login">Yanlış hesap veya şifre.\n\nŞifreniz doğruysa, Bitwarden yeni cihaz doğrulaması gerektirebilir. Tekrar denemeden önce e-postanızı kontrol edin ve doğrulamayı tamamlayın.</string>
     <string name="bitwarden_message_code_expired">Yanlış veya süresi dolmuş kod. Yenisini isteyin.</string>
     <string name="bitwarden_message_two_step_invalid">Yanlış doğrulama kodu. Kontrol edip tekrar deneyin.</string>

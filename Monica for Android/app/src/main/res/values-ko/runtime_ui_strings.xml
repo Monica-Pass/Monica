@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">알 수 없는 오류</string>
+    <string name="bitwarden_message_client_update">이 Bitwarden 계정에는 더 최신 클라이언트가 필요합니다. Monica를 업데이트한 후 다시 시도하세요.</string>
     <string name="bitwarden_message_bad_login">계정 또는 비밀번호가 올바르지 않습니다.\n\n비밀번호가 맞다면 Bitwarden에서 새 기기 확인을 요구할 수 있습니다. 이메일을 확인하고 인증을 완료한 후 다시 시도하세요.</string>
     <string name="bitwarden_message_code_expired">코드가 올바르지 않거나 만료되었습니다. 새 코드를 요청하세요.</string>
     <string name="bitwarden_message_two_step_invalid">인증 코드가 올바르지 않습니다. 확인한 후 다시 시도하세요.</string>

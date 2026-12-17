@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">未知錯誤</string>
+    <string name="bitwarden_message_client_update">此 Bitwarden 帳號需要較新的用戶端。請更新 Monica 後再試。</string>
     <string name="bitwarden_message_bad_login">帳號或密碼錯誤。\n\n若密碼無誤，可能需要驗證新裝置。請檢查 Bitwarden 驗證電子郵件，完成驗證後重試。</string>
     <string name="bitwarden_message_code_expired">驗證碼錯誤或已過期，請重新獲取。</string>
     <string name="bitwarden_message_two_step_invalid">兩步驗證碼錯誤，請檢查後重試。</string>

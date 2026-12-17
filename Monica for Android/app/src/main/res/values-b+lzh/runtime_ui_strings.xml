@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">其故未明</string>
+    <string name="bitwarden_message_client_update">此 Bitwarden 帳戶須用新版，請更新 Monica 後再試。</string>
     <string name="bitwarden_message_bad_login">名籍或密钥有误。\n\n若密钥无误，或须验新设备。请察 Bitwarden 邮件，验毕再试。</string>
     <string name="bitwarden_message_code_expired">验码有误或已逾期，请重取。</string>
     <string name="bitwarden_message_two_step_invalid">二重验码有误，请核而再试。</string>

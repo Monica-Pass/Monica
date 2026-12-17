@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">خطأ غير معروف</string>
+    <string name="bitwarden_message_client_update">يتطلب حساب Bitwarden هذا إصدارًا أحدث. حدّث Monica ثم حاول مجددًا.</string>
     <string name="bitwarden_message_bad_login">حساب أو كلمة مرور غير صحيحة.\n\nإذا كانت كلمة المرور الخاصة بك صحيحة، فقد يتطلب Bitwarden التحقق من جهاز جديد. تحقق من بريدك الإلكتروني وأكمل التحقق قبل المحاولة مرة أخرى.</string>
     <string name="bitwarden_message_code_expired">رمز غير صحيح أو منتهي الصلاحية. طلب واحدة جديدة.</string>
     <string name="bitwarden_message_two_step_invalid">رمز التحقق غير صحيح. التحقق من ذلك وحاول مرة أخرى.</string>

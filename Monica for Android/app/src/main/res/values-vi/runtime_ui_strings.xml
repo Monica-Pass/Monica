@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">Lỗi không xác định</string>
+    <string name="bitwarden_message_client_update">Tài khoản Bitwarden này yêu cầu phiên bản ứng dụng mới hơn. Hãy cập nhật Monica và thử lại.</string>
     <string name="bitwarden_message_bad_login">Sai tài khoản hoặc mật khẩu.\n\nNếu mật khẩu đúng, Bitwarden có thể yêu cầu xác minh thiết bị mới. Hãy kiểm tra email và hoàn tất xác minh trước khi thử lại.</string>
     <string name="bitwarden_message_code_expired">Mã sai hoặc hết hạn. Hãy yêu cầu mã mới.</string>
     <string name="bitwarden_message_two_step_invalid">Mã xác minh sai. Hãy kiểm tra và thử lại.</string>

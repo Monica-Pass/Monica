@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 
 /** The fixed phrases preserve the existing localized Repository error mapping. */
 internal enum class BitwardenAuthResponseKind(val safePhrase: String) {
+    CLIENT_VERSION("invalid_client_version"),
     BAD_LOGIN("invalid_username_or_password"),
     NEW_DEVICE_CODE("Invalid New Device OTP"),
     TWO_FACTOR_CODE("Two-step token is invalid"),
@@ -29,6 +30,7 @@ internal enum class BitwardenAuthResponseKind(val safePhrase: String) {
 internal fun classifyBitwardenAuthResponse(raw: String?): BitwardenAuthResponseKind {
     fun has(value: String) = raw?.contains(value, ignoreCase = true) == true
     return when {
+        has("invalid_client_version") -> BitwardenAuthResponseKind.CLIENT_VERSION
         has("invalid_username_or_password") || has("Username or password is incorrect") -> BitwardenAuthResponseKind.BAD_LOGIN
         has("Invalid New Device OTP") -> BitwardenAuthResponseKind.NEW_DEVICE_CODE
         has("Two-step token is invalid") || has("invalid two-step") -> BitwardenAuthResponseKind.TWO_FACTOR_CODE

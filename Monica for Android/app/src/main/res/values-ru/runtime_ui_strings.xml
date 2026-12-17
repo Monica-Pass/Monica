@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">Неизвестная ошибка</string>
+    <string name="bitwarden_message_client_update">Для этой учётной записи Bitwarden нужен более новый клиент. Обновите Monica и повторите попытку.</string>
     <string name="bitwarden_message_bad_login">Неверный аккаунт или пароль.\n\nЕсли пароль верен, Bitwarden может требовать проверку нового устройства. Проверьте почту и завершите проверку перед повторной попыткой.</string>
     <string name="bitwarden_message_code_expired">Код неверен или истёк. Запросите новый.</string>
     <string name="bitwarden_message_two_step_invalid">Неверный код подтверждения. Проверьте его и повторите попытку.</string>

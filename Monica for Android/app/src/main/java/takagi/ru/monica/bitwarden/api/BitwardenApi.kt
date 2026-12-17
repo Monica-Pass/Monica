@@ -55,7 +55,7 @@ interface BitwardenIdentityApi {
         @Header("device-type") deviceTypeHeader: String = "8",  // 8 = Linux (与 Keyguard 一致)
         @Header("cache-control") cacheControl: String = "no-store",
         @Header("Bitwarden-Client-Name") clientName: String = "desktop",
-        @Header("Bitwarden-Client-Version") clientVersion: String = "2025.9.1",  // 与 Keyguard 一致
+        @Header("Bitwarden-Client-Version") clientVersion: String = BitwardenApiFactory.DESKTOP_CLIENT_VERSION,
         @Field("grant_type") grantType: String = "password",
         @Field("username") username: String,
         @Field("password") passwordHash: String,  // 标准 Base64 编码的 Master Password Hash
@@ -74,7 +74,7 @@ interface BitwardenIdentityApi {
     @POST("connect/token")
     suspend fun refreshToken(
         @Header("Bitwarden-Client-Name") clientName: String = "desktop",
-        @Header("Bitwarden-Client-Version") clientVersion: String = "2025.9.1",
+        @Header("Bitwarden-Client-Version") clientVersion: String = BitwardenApiFactory.DESKTOP_CLIENT_VERSION,
         @Field("grant_type") grantType: String = "refresh_token",
         @Field("refresh_token") refreshToken: String,
         @Field("client_id") clientId: String = "desktop"
@@ -90,7 +90,7 @@ interface BitwardenIdentityApi {
         @Header("device-type") deviceTypeHeader: String = "8",  // 8 = Linux (与 Keyguard 一致)
         @Header("cache-control") cacheControl: String = "no-store",
         @Header("Bitwarden-Client-Name") clientName: String = "desktop",
-        @Header("Bitwarden-Client-Version") clientVersion: String = "2025.9.1",  // 与 Keyguard 一致
+        @Header("Bitwarden-Client-Version") clientVersion: String = BitwardenApiFactory.DESKTOP_CLIENT_VERSION,
         @Field("grant_type") grantType: String = "password",
         @Field("username") username: String,
         @Field("password") passwordHash: String,
@@ -115,7 +115,7 @@ interface BitwardenIdentityApi {
         @Header("device-type") deviceTypeHeader: String = "8",  // 8 = Linux (与 Keyguard 一致)
         @Header("cache-control") cacheControl: String = "no-store",
         @Header("Bitwarden-Client-Name") clientName: String = "desktop",
-        @Header("Bitwarden-Client-Version") clientVersion: String = "2025.9.1",
+        @Header("Bitwarden-Client-Version") clientVersion: String = BitwardenApiFactory.DESKTOP_CLIENT_VERSION,
         @Field("grant_type") grantType: String = "password",
         @Field("username") username: String,
         @Field("password") passwordHash: String,

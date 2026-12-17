@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">不明なエラー</string>
+    <string name="bitwarden_message_client_update">この Bitwarden アカウントには新しいクライアントが必要です。Monica を更新して再試行してください。</string>
     <string name="bitwarden_message_bad_login">アカウントまたはパスワードが正しくありません。\n\nパスワードが正しい場合、Bitwarden で新しい端末の確認が必要な可能性があります。メールを確認し、認証を完了してから再試行してください。</string>
     <string name="bitwarden_message_code_expired">コードが正しくないか、有効期限が切れています。新しいコードをリクエストしてください。</string>
     <string name="bitwarden_message_two_step_invalid">認証コードが正しくありません。確認して再試行してください。</string>

@@ -179,6 +179,9 @@ class BitwardenRepository(
             if (rawError.isNullOrBlank()) return strings.get(R.string.bitwarden_message_unknown)
             
             return when {
+                rawError.contains("invalid_client_version", ignoreCase = true) ->
+                    strings.get(R.string.bitwarden_message_client_update)
+
                 // 账号密码错误（也可能是新设备验证触发，Bitwarden 新版不区分这两种情况）
                 rawError.contains("invalid_username_or_password", ignoreCase = true) ||
                 rawError.contains("Username or password is incorrect", ignoreCase = true) ->

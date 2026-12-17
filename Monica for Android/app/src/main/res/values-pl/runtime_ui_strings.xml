@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">Nieznany błąd</string>
+    <string name="bitwarden_message_client_update">To konto Bitwarden wymaga nowszej wersji klienta. Zaktualizuj aplikację Monica i spróbuj ponownie.</string>
     <string name="bitwarden_message_bad_login">Błędne konto lub hasło.\n\nJeśli hasło jest poprawne, Bitwarden może wymagać weryfikacji nowego urządzenia. Sprawdź pocztę, dokończ weryfikację i spróbuj ponownie.</string>
     <string name="bitwarden_message_code_expired">Kod jest błędny lub wygasł. Poproś o nowy.</string>
     <string name="bitwarden_message_two_step_invalid">Błędny kod weryfikacyjny. Sprawdź go i spróbuj ponownie.</string>

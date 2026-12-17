@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">Kesalahan tidak diketahui</string>
+    <string name="bitwarden_message_client_update">Akun Bitwarden ini memerlukan aplikasi versi lebih baru. Perbarui Monica dan coba lagi.</string>
     <string name="bitwarden_message_bad_login">Akun atau kata sandi salah.\n\nJika kata sandi Anda benar, Bitwarden mungkin memerlukan verifikasi perangkat baru. Periksa email Anda dan selesaikan verifikasi sebelum mencoba lagi.</string>
     <string name="bitwarden_message_code_expired">Kode salah atau kedaluwarsa. Minta yang baru.</string>
     <string name="bitwarden_message_two_step_invalid">Kode verifikasi salah. Periksa dan coba lagi.</string>

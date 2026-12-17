@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bitwarden_message_unknown">Unbekannter Fehler</string>
+    <string name="bitwarden_message_client_update">Dieses Bitwarden-Konto benötigt einen neueren Client. Aktualisiere Monica und versuche es erneut.</string>
     <string name="bitwarden_message_bad_login">Falsches Konto oder Passwort.\n\nFalls Ihr Passwort korrekt ist, verlangt Bitwarden möglicherweise eine Gerätebestätigung. Prüfen Sie Ihre E-Mails und schließen Sie die Bestätigung vor dem nächsten Versuch ab.</string>
     <string name="bitwarden_message_code_expired">Falscher oder abgelaufener Code. Fordern Sie einen neuen an.</string>
     <string name="bitwarden_message_two_step_invalid">Falscher Bestätigungscode. Prüfen Sie ihn und versuchen Sie es erneut.</string>

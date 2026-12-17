@@ -1,3 +1,13 @@
+# Monica Android · 未发布 / Unreleased
+
+## 中文
+
+- 修复部分新注册的 Bitwarden 账号登录时提示「未能完成账号操作」的问题。若服务器要求更高的客户端版本，Monica 会提示更新后重试。
+
+## English
+
+- Fixed a sign-in failure affecting some newly created Bitwarden accounts. If the server requires a newer client, Monica now prompts you to update and try again.
+
 # Monica Android 1.0.335 · Ononoki Yotsugi
 
 发布日期 / Released: 2026-12-17
