@@ -1,12 +1,15 @@
-# Monica Android · 未发布 / Unreleased
-
-## 中文
-
-- 修复部分新注册的 Bitwarden 账号登录时提示「未能完成账号操作」的问题。若服务器要求更高的客户端版本，Monica 会提示更新后重试。
-
-## English
-
-- Fixed a sign-in failure affecting some newly created Bitwarden accounts. If the server requires a newer client, Monica now prompts you to update and try again.
+> [!IMPORTANT]
+> **1.0.335（追加版本） · 请核对完整版本号 `1.0.335-26121712-02`**
+>
+> 首版使用的客户端版本过低，部分新注册的 Bitwarden 账号登录时会提示「未能完成账号操作」。本次已修复。今后若服务器要求更高版本，Monica 会提示更新后重试。
+>
+> 已安装普通版 1.0.335 的用户，请打开 Monica「设置 → 关于 → 版本」查看完整版本号。**只要与 `1.0.335-26121712-02` 不一致（包括末尾为 `-01`），请下载本页对应架构的 APK 直接覆盖安装。** 两次发布的基础版本号相同，应用内检查更新可能仍显示已是最新版。无需卸载。
+>
+> **Additional build · Check for `1.0.335-26121712-02`**
+>
+> The first build reported an outdated client version, blocking sign-in for some newly created Bitwarden accounts. This build fixes sign-in and prompts you to update if the server requires a newer client in the future.
+>
+> If you installed the standard edition of 1.0.335, open **Settings → About → Version**. If the full version differs from `1.0.335-26121712-02` (including builds ending in `-01`), install the APK for your device from this page over your existing app. Both builds share the same base version, so the update checker may say you’re up to date.
 
 # Monica Android 1.0.335 · Ononoki Yotsugi
 
