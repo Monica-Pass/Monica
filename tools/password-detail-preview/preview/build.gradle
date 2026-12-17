@@ -16,7 +16,10 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
         filteringCharset = 'UTF-8'
         include 'takagi/ru/monica/data/AppSettings.kt',
             'takagi/ru/monica/bitwarden/ui/BitwardenVaultMotion.kt',
+            'takagi/ru/monica/ui/animation/AnimationUtils.kt',
             'takagi/ru/monica/ui/animation/MotionRefreshRate.kt',
+            'takagi/ru/monica/ui/components/MonicaExpansion.kt',
+            'takagi/ru/monica/ui/scale/InterfaceScaleProvider.kt',
             'takagi/ru/monica/data/InterfaceScale.kt',
             'takagi/ru/monica/data/PaletteTuning.kt',
             'takagi/ru/monica/data/QuickSetupPreset.kt',

@@ -4,6 +4,9 @@ package design.monica.details.steamdesign
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.*
@@ -32,6 +36,9 @@ import design.monica.details.R
 import design.monica.details.approvaldesign.ApprovalMorphingBadge
 import design.monica.details.approvaldesign.ApprovalSteamIcon
 import design.monica.details.approvaldesign.LocalApprovalMotion
+import takagi.ru.monica.ui.animation.AnimationUtils
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 
 // Synthetic field flags only. No credential input, scanning, or account operations.
 private data class Step(val page: String, val filled: Set<String> = emptySet()) {
@@ -80,6 +87,7 @@ internal fun SteamStepsDialog(initial: String, motionEnabled: Boolean, onDismiss
         CompositionLocalProvider(
             LocalDensity provides density, LocalConfiguration provides config,
             LocalLayoutDirection provides direction, LocalResources provides resources,
+            LocalExpansionAnimationsEnabled provides motionEnabled,
         ) {
             Box(
                 Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }
@@ -100,54 +108,33 @@ internal fun SteamStepsDialog(initial: String, motionEnabled: Boolean, onDismiss
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(30.dp), shadowElevation = 8.dp,
                 ) {
-                    // The surface follows one measured height, including large text and QR expansion.
-                    AnimatedContent(
-                        modifier = if (motionEnabled) Modifier.animateContentSize(
-                            motion.defaultSpatialSpec(), alignment = Alignment.TopCenter,
-                        ) else Modifier,
-                        targetState = current,
-                        contentKey = { it.page },
-                        transitionSpec = {
-                            if (!motionEnabled) {
-                                (EnterTransition.None togetherWith ExitTransition.None).using(null)
-                            } else {
-                                val returning = initialState.page == "risk" && targetState.page != "secret"
-                                val sign = if (returning xor (direction == LayoutDirection.Rtl)) -1 else 1
-                                ((slideInHorizontally(motion.defaultSpatialSpec()) { it * sign / 6 } +
-                                    fadeIn(motion.fastEffectsSpec())) togetherWith
-                                    (slideOutHorizontally(motion.fastSpatialSpec()) { -it * sign / 6 } +
-                                        fadeOut(motion.fastEffectsSpec()))).using(null)
+                    val scroll = rememberScrollState()
+                    LaunchedEffect(current.page) { scroll.scrollTo(0) }
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(scroll).padding(16.dp)
+                            .testTag("step_${current.page}"),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        SteamStepHeading(current, motionEnabled) {
+                            if (!closing) {
+                                previous = current
+                                current = Step("risk")
                             }
-                        }, label = "Steam step",
-                    ) { shown ->
-                        Column(
-                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                                .padding(16.dp).testTag("step_${shown.page}"),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            SteamStepHeading(shown) {
-                                if (shown == current && !closing) {
-                                    previous = current
-                                    current = Step("risk")
-                                }
-                            }
-                            SteamStepContent(shown.page, shown.filled, motionEnabled) { key ->
-                                if (shown == current && !closing) current = current.toggle(key)
-                            }
-                            SteamStepActions(shown, motionEnabled, onSecondary = {
-                                if (shown == current && !closing) {
-                                    if (shown.page == "risk") {
-                                        previous = null
-                                        current = Step("secret")
-                                    } else back()
-                                }
-                            }) {
-                                if (shown == current && !closing) when (shown.page) {
-                                    "risk" -> back()
-                                    "login" -> current = Step("transfer")
-                                    "qr" -> current = if (shown.qrReady) Step("transfer") else shown.toggle("qr")
-                                    else -> closing = true
-                                }
+                        }
+                        SteamStepBody(current, motionEnabled) { shown, key ->
+                            if (shown == current && !closing) current = current.toggle(key)
+                        }
+                        SteamStepActions(current, motionEnabled, onSecondary = {
+                            if (!closing && current.page == "risk") {
+                                previous = null
+                                current = Step("secret")
+                            } else back()
+                        }) {
+                            if (!closing) when (current.page) {
+                                "risk" -> back()
+                                "login" -> current = Step("transfer")
+                                "qr" -> current = if (current.qrReady) Step("transfer") else current.toggle("qr")
+                                else -> closing = true
                             }
                         }
                     }
@@ -158,7 +145,32 @@ internal fun SteamStepsDialog(initial: String, motionEnabled: Boolean, onDismiss
 }
 
 @Composable
-private fun SteamStepHeading(step: Step, onHelp: () -> Unit) {
+private fun SteamStepBody(step: Step, motionEnabled: Boolean, onToggle: (Step, String) -> Unit) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    AnimatedContent(
+        targetState = step,
+        contentKey = { it.page },
+        modifier = Modifier.fillMaxWidth().clipToBounds(),
+        transitionSpec = {
+            val returning = initialState.page == "risk" && targetState.page != "secret"
+            val direction = if (returning xor rtl) -1 else 1
+            val slide = spring<androidx.compose.ui.unit.IntOffset>(
+                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+            )
+            if (motionEnabled && initialState.page != targetState.page) {
+                (slideInHorizontally(slide) { direction * it } togetherWith
+                    slideOutHorizontally(slide) { -direction * it })
+                    .using(SizeTransform { _, _ -> AnimationUtils.expansionSizeSpec })
+            } else (EnterTransition.None togetherWith ExitTransition.None).using(null)
+        },
+        label = "Steam body",
+    ) { shown ->
+        SteamStepContent(shown.page, shown.filled, motionEnabled) { onToggle(shown, it) }
+    }
+}
+
+@Composable
+private fun SteamStepHeading(step: Step, motionEnabled: Boolean, onHelp: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val (label, icon) = when (step.page) {
         "login" -> R.string.steam_step_login to ApprovalSteamIcon
@@ -168,7 +180,7 @@ private fun SteamStepHeading(step: Step, onHelp: () -> Unit) {
         else -> R.string.steam_step_transfer to Icons.Rounded.VerifiedUser
     }
     val risk = step.page == "risk"
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth().animateMonicaContentSize().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ApprovalMorphingBadge(
             icon = icon, active = risk || step.qrReady || (step.ready && step.page != "qr"),
@@ -177,8 +189,17 @@ private fun SteamStepHeading(step: Step, onHelp: () -> Unit) {
             activeContent = if (risk) colors.onErrorContainer else colors.onPrimary,
             inactiveContainer = colors.primary, inactiveContent = colors.onPrimary,
         )
-        Text(stringResource(label), Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        AnimatedContent(
+            targetState = label,
+            modifier = Modifier.weight(1f).clipToBounds().semantics { heading() },
+            transitionSpec = {
+                if (motionEnabled) {
+                    (slideInVertically { it } togetherWith slideOutVertically { -it }).using(null)
+                } else (EnterTransition.None togetherWith ExitTransition.None).using(null)
+            }, label = "Steam heading",
+        ) { title ->
+            Text(stringResource(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
         if (step.page == "login" || step.page == "qr") {
             FilledTonalIconButton(onClick = onHelp, modifier = Modifier.testTag("step_help")) {
                 Icon(Icons.Rounded.HelpOutline, stringResource(R.string.steam_step_risk))
@@ -217,9 +238,14 @@ private fun SteamStepActions(step: Step, motionEnabled: Boolean, onSecondary: ()
             actions(Modifier.fillMaxWidth(), Modifier.fillMaxWidth())
         }
     } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Row(Modifier.fillMaxWidth().animateMonicaContentSize(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            actions(Modifier.weight(if (risk) 1.5f else 1f), Modifier.weight(if (risk) 1f else 1.55f))
+            val split by animateFloatAsState(
+                targetValue = if (risk) .60f else 1f / 2.55f,
+                animationSpec = if (motionEnabled) AnimationUtils.expansionRotationSpec else snap(),
+                label = "Steam action split",
+            )
+            actions(Modifier.weight(split), Modifier.weight(1f - split))
         }
     }
 }

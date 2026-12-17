@@ -81,6 +81,8 @@ import androidx.graphics.shapes.RoundedPolygon
 import design.monica.details.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import takagi.ru.monica.ui.components.MonicaExpandableContent
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 
 private const val MASKED_PASSWORD_DOTS = "••••••••••••"
 private const val MASKED_SECRET_KEY_DOTS = "•••• •••• ••••"
@@ -211,198 +213,141 @@ private fun SteamQrStep(
         animationSpec = floatSpec,
         label = "steamQrStageScale",
     )
-    val topRadius by animateDpAsState(
+    val stageRadius by animateDpAsState(
         targetValue = if (pressed && motionEnabled) 16.dp else if (compact) 20.dp else 24.dp,
         animationSpec = cornerSpec,
         label = "steamQrTopRadius",
     )
-    val bottomRadius by animateDpAsState(
-        targetValue = when {
-            pressed && motionEnabled -> 14.dp
-            qrReady -> 6.dp
-            compact -> 20.dp
-            else -> 24.dp
-        },
-        animationSpec = cornerSpec,
-        label = "steamQrBottomRadius",
+    val morphProgress by animateFloatAsState(
+        targetValue = if (qrReady) 1f else 0f,
+        animationSpec = if (motionEnabled) motion.defaultSpatialSpec() else snap(),
+        label = "steamQrMorph",
     )
-
-    val morphProgress = remember { Animatable(if (qrReady || !motionEnabled) 1f else 0f) }
-    val badgeAngle = remember { Animatable(0f) }
-    LaunchedEffect(qrReady, motionEnabled) {
-        val targetMorph = if (qrReady) 1f else 0f
-        if (motionEnabled) {
-            launch { morphProgress.animateTo(targetMorph, motion.defaultSpatialSpec()) }
-            launch {
-                if (qrReady) {
-                    badgeAngle.snapTo(-16f)
-                    badgeAngle.animateTo(0f, motion.defaultSpatialSpec())
-                } else {
-                    badgeAngle.animateTo(0f, motion.fastSpatialSpec())
-                }
-            }
-        } else {
-            morphProgress.snapTo(targetMorph)
-            badgeAngle.snapTo(0f)
-        }
-    }
-
     val stageMorph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
-    val stageShape = RoundedCornerShape(
-        topStart = topRadius,
-        topEnd = topRadius,
-        bottomStart = bottomRadius,
-        bottomEnd = bottomRadius,
-    )
+    val stageShape = RoundedCornerShape(stageRadius)
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = stageScale
+                scaleY = stageScale
+            }
+            .clip(stageShape)
+            .background(baseColor)
+            .testTag("field_qr")
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = colorScheme.primary),
+                role = Role.Button,
+                onClick = { onToggle("qr") },
+            ),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = stageScale
-                    scaleY = stageScale
-                }
-                .clip(stageShape)
-                .background(baseColor)
-                .testTag("field_qr")
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = ripple(bounded = true, color = colorScheme.primary),
-                    role = Role.Button,
-                    onClick = { onToggle("qr") },
-                ),
-        ) {
-            if (qrReady) {
-                val badgeSize = if (compact) 96.dp else 112.dp
-                val innerFrameSize = if (compact) 56.dp else 66.dp
-                val innerFrameColor = if (colorScheme.surface.luminance() > 0.5f) {
-                    colorScheme.surfaceContainerLowest
-                } else {
-                    colorScheme.surfaceContainer
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = if (compact) 14.dp else 18.dp,
-                            vertical = if (compact) 14.dp else 18.dp,
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(badgeSize)
-                            .graphicsLayer {
-                                val angle = badgeAngle.value
-                                rotationZ = angle
-                                shape = StepMorphShape(stageMorph, morphProgress.value)
-                                clip = true
-                            }
-                            .background(colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(innerFrameSize)
-                                .graphicsLayer { rotationZ = -badgeAngle.value }
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(innerFrameColor),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.QrCode2,
-                                contentDescription = null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(if (compact) 34.dp else 40.dp),
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colorScheme.secondaryContainer)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.steam_step_qr_demo),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSecondaryContainer,
-                            textAlign = TextAlign.Center,
-                            softWrap = true,
-                            maxLines = Int.MAX_VALUE,
-                            overflow = TextOverflow.Clip,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    }
-                }
+        MonicaExpandableContent(expanded = qrReady, modifier = Modifier.fillMaxWidth()) {
+            val badgeSize = if (compact) 96.dp else 112.dp
+            val innerFrameSize = if (compact) 56.dp else 66.dp
+            val innerFrameColor = if (colorScheme.surface.luminance() > 0.5f) {
+                colorScheme.surfaceContainerLowest
             } else {
-                Row(
+                colorScheme.surfaceContainer
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = if (compact) 14.dp else 18.dp,
+                    ).padding(top = if (compact) 14.dp else 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = if (compact) 12.dp else 14.dp,
-                            vertical = if (compact) 12.dp else 14.dp,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 13.dp),
+                        .size(badgeSize)
+                        .graphicsLayer {
+                            rotationZ = (morphProgress - 1f) * 16f
+                            shape = StepMorphShape(stageMorph, morphProgress)
+                            clip = true
+                        }
+                        .background(colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(if (compact) 38.dp else 44.dp)
-                            .clip(MaterialShapes.Cookie6Sided.toShape())
-                            .background(colorScheme.primaryContainer),
+                            .size(innerFrameSize)
+                            .graphicsLayer { rotationZ = (1f - morphProgress) * 16f }
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(innerFrameColor),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.QrCode2,
                             contentDescription = null,
-                            tint = colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(if (compact) 20.dp else 22.dp),
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(if (compact) 34.dp else 40.dp),
                         )
                     }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colorScheme.secondaryContainer)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Text(
-                        text = stringResource(R.string.steam_step_qr_intro),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurface,
+                        text = stringResource(R.string.steam_step_qr_demo),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSecondaryContainer,
+                        textAlign = TextAlign.Center,
                         softWrap = true,
                         maxLines = Int.MAX_VALUE,
                         overflow = TextOverflow.Clip,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
             }
         }
-
-        if (qrReady) {
-            StepNoticeTile(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = if (compact) 12.dp else 14.dp,
+                    vertical = if (compact) 12.dp else 14.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 13.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 38.dp else 44.dp)
+                    .clip(MaterialShapes.Cookie6Sided.toShape())
+                    .background(colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.QrCode2,
+                    contentDescription = null,
+                    tint = colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(if (compact) 20.dp else 22.dp),
+                )
+            }
+            Text(
                 text = stringResource(R.string.steam_step_qr_intro),
-                icon = Icons.Rounded.QrCode2,
-                polygon = MaterialShapes.Cookie6Sided,
-                containerColor = baseColor,
-                textColor = colorScheme.onSurfaceVariant,
-                badgeContainer = colorScheme.primaryContainer,
-                badgeContent = colorScheme.onPrimaryContainer,
-                slot = ConnectedSlot.BOTTOM,
-                compact = compact,
-                staggerIndex = 0,
-                motionEnabled = motionEnabled,
-                motion = motion,
-                smallText = true,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurface,
+                softWrap = true,
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -782,7 +727,7 @@ private fun DemoFieldGroup(
     onToggle: (String) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().animateMonicaContentSize(),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         fields.forEach { field ->
