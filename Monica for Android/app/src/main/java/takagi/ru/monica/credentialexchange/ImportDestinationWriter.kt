@@ -115,7 +115,7 @@ class ImportDestinationWriter(
     val uncommittedPasskeyCount get() = (passkeyIds - committedPasskeys).size
     private var nativePasswords = emptyList<KeePassEntryData>()
     private var nativePasskeys = emptyList<PasskeyEntry>()
-    private var nativeMdbxPasswords = emptyList<Pair<PasswordEntry, List<CustomField>>>()
+    private var nativeMdbxPasswordsByTitle = emptyMap<String, List<Pair<PasswordEntry, List<CustomField>>>>()
     private val pendingPasswordFields = mutableMapOf<Long, List<Triple<String, String, Boolean>>>()
     val acceptsDeletedRecords get() = destination.kind in setOf(ImportDestinationKind.LOCAL, ImportDestinationKind.MDBX)
     private var knownNativeTokens: MutableList<takagi.ru.monica.data.NativeApiToken>? = null
@@ -163,7 +163,7 @@ class ImportDestinationWriter(
                 check(resumeStore.list(destination.databaseId).isEmpty()) { "An interrupted import needs to be retried from database management first" }
                 if (includesPasswords) checkPasswordDestination()
                 val nativeEntries = mdbx.readStoredEntries(destination.databaseId)
-                nativeMdbxPasswords = nativeEntries.filter { it.entryType == "login" }.map { stored ->
+                nativeMdbxPasswordsByTitle = nativeEntries.filter { it.entryType == "login" }.map { stored ->
                     val data = JSONObject(stored.payloadJson)
                     val projection = PasswordEntry(title = stored.title, username = data.optString("username"),
                         website = data.optString("website"), password = security.encryptData(data.getString("password_plain")),
@@ -182,7 +182,7 @@ class ImportDestinationWriter(
                         CustomField(entryId = 0, title = field.getString("title"), value = field.getString("value"),
                             isProtected = field.optBoolean("is_protected"), sortOrder = field.optInt("sort_order", index))
                     }
-                }
+                }.groupBy { (entry, _) -> PasswordImportDuplicateResolver.normalize(entry.title) }
                 nativePasskeys = nativeEntries.filter { !it.deleted && it.entryType == "passkey" }.map { stored ->
                     val data = JSONObject(stored.payloadJson)
                     PasskeyEntry(credentialId = data.getString("credential_id"), rpId = data.getString("rp_id"),
@@ -215,13 +215,15 @@ class ImportDestinationWriter(
                     ?: database.customFieldDao().getFieldsByEntryIds(listOf(entry.id)).sortedBy { it.sortOrder }
                         .map { Triple(it.title, it.value, it.isProtected) }) == expectedFields
             }, deletedOnly = isDeleted)?.let { return it }
-        nativeMdbxPasswords.firstOrNull { (entry, fields) ->
+        val title = PasswordImportDuplicateResolver.normalize(snapshot.title)
+        nativeMdbxPasswordsByTitle[title].orEmpty().firstOrNull { (entry, fields) ->
             entry.isDeleted == isDeleted && PasswordImportDuplicateResolver.matches(entry, snapshot, security) &&
                 fields.sortedBy { it.sortOrder }.map { Triple(it.title, it.value, it.isProtected) } == expectedFields
         }?.let { (entry, fields) ->
             // Rebuild only the local index. Mirroring this incomplete projection would rewrite the file.
-            val existing = (database.passwordEntryDao().getByMdbxDatabaseIdSync(destination.databaseId) + database.passwordEntryDao().getDeletedEntriesSync())
-                .firstOrNull { it.mdbxDatabaseId == destination.databaseId && it.replicaGroupId == entry.replicaGroupId && it.isDeleted == entry.isDeleted }
+            val existing = database.passwordEntryDao().findMdbxImportProjection(
+                destination.databaseId, requireNotNull(entry.replicaGroupId), entry.isDeleted,
+            )
             if (existing != null) return existing
             val id = database.passwordEntryDao().insertPasswordEntry(entry)
             fields.forEach { database.customFieldDao().insert(it.copy(entryId = id)) }
@@ -468,10 +470,21 @@ class ImportDestinationWriter(
             discardUncommitted()
             progress.report(TransferProgress(TransferPhase.ATTACHMENTS))
             val attachments = AttachmentContainer.facade(context)
-            touchedPasswordIds.filter { it !in passwordIds || it in committedPasswords }
-                .forEach { entryId -> attemptSupplement { attachments.mirrorAttachmentsForPassword(entryId) } }
-            touchedSecureItemIds.filter { it !in secureItemIds || it in committedSecureItems }
-                .forEach { itemId -> attemptSupplement { attachments.mirrorAttachmentsForOwner(AttachmentOwner.secureItem(itemId)) } }
+            val attachmentDao = database.attachmentDao()
+            touchedPasswordIds.filter { it !in passwordIds || it in committedPasswords }.chunked(500).forEach { ids ->
+                attemptSupplement {
+                    attachmentDao.parentsWithActiveAttachments(ids).forEach { entryId ->
+                        attemptSupplement { attachments.mirrorAttachmentsForPassword(entryId) }
+                    }
+                }
+            }
+            touchedSecureItemIds.filter { it !in secureItemIds || it in committedSecureItems }.chunked(500).forEach { ids ->
+                attemptSupplement {
+                    attachmentDao.secureItemsWithActiveAttachments(ids).forEach { itemId ->
+                        attemptSupplement { attachments.mirrorAttachmentsForOwner(AttachmentOwner.secureItem(itemId)) }
+                    }
+                }
+            }
             attemptSupplement { mdbx.flushPendingWorkingCopy(id) }
             if (definitivelyRejected || (uncommittedPasswordCount + uncommittedSecureItemCount + uncommittedPasskeyCount == 0 && supplementalFailures == 0))
                 resumeStore.complete(resumeId)

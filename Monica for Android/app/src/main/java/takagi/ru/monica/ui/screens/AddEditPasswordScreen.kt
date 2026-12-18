@@ -222,6 +222,12 @@ private const val ICON_PICKER_PAGE_SIZE = 120
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PasswordEditorSourceStatus(isEditing: Boolean, failed: Boolean, back: () -> Unit) {
+    if (!isEditing && !failed) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(32.dp).testTag("password_editor_loading"))
+        }
+        return
+    }
     Scaffold(topBar = {
         PasswordEditorTopBar(stringResource(if (isEditing) R.string.edit_password_title else R.string.add_password_title), back) {
             if (!failed) androidx.compose.material3.LoadingIndicator(
@@ -791,34 +797,49 @@ private fun PasswordEntryEditor(
     var creditCardExpiry by rememberSaveable { mutableStateOf(entry?.creditCardExpiry.orEmpty()) }
     var creditCardCVV by rememberSaveable { mutableStateOf(entry?.creditCardCVV.orEmpty()) }
 
-    var categoryId by rememberSaveable { mutableStateOf<Long?>(entry?.categoryId) }
+    val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {
+        (if (isEditing) source?.inputs?.targets.orEmpty() else creationTargets).normalizedStorageTargets()
+    }
+    val creationTarget = if (isEditing) null else selectedStorageTargets.firstOrNull()
+    var categoryId by rememberSaveable {
+        mutableStateOf(entry?.categoryId ?: (creationTarget as? StorageTarget.MonicaLocal)?.categoryId)
+    }
     val categories by viewModel.categories.collectAsState()
     val currentFilter by viewModel.categoryFilter.collectAsState()
     
     // KeePass 数据库选择
-    var keepassDatabaseId by rememberSaveable { mutableStateOf<Long?>(entry?.keepassDatabaseId) }
-    var keepassGroupPath by rememberSaveable { mutableStateOf<String?>(entry?.keepassGroupPath) }
+    var keepassDatabaseId by rememberSaveable {
+        mutableStateOf(entry?.keepassDatabaseId ?: (creationTarget as? StorageTarget.KeePass)?.databaseId)
+    }
+    var keepassGroupPath by rememberSaveable {
+        mutableStateOf(entry?.keepassGroupPath ?: (creationTarget as? StorageTarget.KeePass)?.groupPath)
+    }
     var editingKeePassEntryUuid by rememberSaveable { mutableStateOf<String?>(entry?.keepassEntryUuid) }
-    val keepassDatabases by (localKeePassViewModel?.allDatabases ?: kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(initial = emptyList())
+    val keepassDatabases = localKeePassViewModel?.allDatabases?.collectAsState()?.value.orEmpty()
 
     // MDBX 数据库选择
-    var mdbxDatabaseId by rememberSaveable { mutableStateOf<Long?>(entry?.mdbxDatabaseId) }
-    var mdbxFolderId by rememberSaveable { mutableStateOf<String?>(entry?.mdbxFolderId) }
+    var mdbxDatabaseId by rememberSaveable {
+        mutableStateOf(entry?.mdbxDatabaseId ?: (creationTarget as? StorageTarget.Mdbx)?.databaseId)
+    }
+    var mdbxFolderId by rememberSaveable {
+        mutableStateOf(entry?.mdbxFolderId ?: (creationTarget as? StorageTarget.Mdbx)?.folderId)
+    }
     val mdbxDatabases by remember(localMdbxViewModel, database) {
         localMdbxViewModel?.allDatabases ?: database.localMdbxDatabaseDao().getAvailableDatabases()
-    }.collectAsState(initial = mdbxDatabasesFallback)
+    }.collectAsState(initial = localMdbxViewModel?.allDatabases?.value ?: mdbxDatabasesFallback)
 
     // Bitwarden Vault 选择
-    var bitwardenVaultId by rememberSaveable { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
-    var bitwardenFolderId by rememberSaveable { mutableStateOf<String?>(entry?.bitwardenFolderId) }
+    var bitwardenVaultId by rememberSaveable {
+        mutableStateOf(entry?.bitwardenVaultId ?: (creationTarget as? StorageTarget.Bitwarden)?.vaultId)
+    }
+    var bitwardenFolderId by rememberSaveable {
+        mutableStateOf(entry?.bitwardenFolderId ?: (creationTarget as? StorageTarget.Bitwarden)?.folderId)
+    }
     val bitwardenRepository = remember { BitwardenRepository.getInstance(context) }
     val passwordAttachmentEdits = remember(context) { takagi.ru.monica.attachments.ui.PasswordAttachmentEdits(context) }
     var originalAttachmentVaultId by remember(passwordId) { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
     val bitwardenVaults by remember(bitwardenRepository) { bitwardenRepository.getAllVaultsFlow() }
         .collectAsState(initial = emptyList())
-    val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {
-        source?.inputs?.targets.orEmpty().normalizedStorageTargets()
-    }
     var existingReplicaTargetKeys by remember { mutableStateOf<Set<String>>(source?.inputs?.targets.orEmpty().map(StorageTarget::stableKey).toSet()) }
     var currentReplicaGroupId by rememberSaveable { mutableStateOf<String?>(entry?.replicaGroupId) }
     var showStorageTargetSheet by remember { mutableStateOf(false) }
@@ -901,15 +922,18 @@ private fun PasswordEntryEditor(
         showPasswordGenerator || showCommonAccountSelector
     val allPasswordsForRef by (if (needsReferenceEntries) viewModel.allPasswordsForUi
         else remember { flowOf(emptyList<PasswordEntry>()) }).collectAsState(initial = emptyList())
-    val allNotes by (noteViewModel?.allNotes ?: flowOf(emptyList())).collectAsState(initial = emptyList())
+    var showBoundNotePicker by remember { mutableStateOf(false) }
+    val allNotes = if (showBoundNotePicker || credentialScopedBoundNoteId != null) {
+        noteViewModel?.allNotes?.collectAsState(initial = emptyList())?.value.orEmpty()
+    } else emptyList()
     val selectableNotes = remember(allNotes) { allNotes.filter { !it.isDeleted } }
     val selectedBoundNote = remember(credentialScopedBoundNoteId, selectableNotes) {
         credentialScopedBoundNoteId?.let { noteId -> selectableNotes.firstOrNull { it.id == noteId } }
     }
-    var showBoundNotePicker by remember { mutableStateOf(false) }
     var showAuthenticatorPicker by remember { mutableStateOf(false) }
-    val allTotpItemsForBinding by (totpViewModel?.allTotpItems ?: flowOf(emptyList()))
-        .collectAsState(initial = emptyList())
+    val allTotpItemsForBinding = if (showAuthenticatorPicker) {
+        totpViewModel?.allTotpItems?.collectAsState(initial = emptyList())?.value.orEmpty()
+    } else emptyList()
     val selectableTotpBindings = remember(showAuthenticatorPicker, allTotpItemsForBinding, totpViewModel) {
         if (!showAuthenticatorPicker || totpViewModel == null) {
             emptyList()
@@ -1368,11 +1392,12 @@ private fun PasswordEntryEditor(
     val canSelectPhoneTemplate = !isEditing && !commonAccountInfo.autoFillEnabled &&
         phoneTemplates.isNotEmpty()
     val generatorSessionUnlocked by takagi.ru.monica.security.SessionManager.isUnlocked.collectAsState()
-    val generatorVerification by (localKeePassViewModel?.verificationStates
-        ?: kotlinx.coroutines.flow.flowOf(emptyMap<Long, LocalKeePassViewModel.VerificationState>())).collectAsState(initial = emptyMap())
     val generatorOpen = showPasswordGenerator || (showCommonAccountSelector && commonAccountSelectorField == "username")
     val generatorField = if (showPasswordGenerator) "password" else "username"
-    val generatorSources = buildSet {
+    val generatorVerification = if (generatorOpen) {
+        localKeePassViewModel?.verificationStates?.collectAsState()?.value.orEmpty()
+    } else emptyMap()
+    val generatorSources = if (!generatorOpen) emptySet() else buildSet {
         add("local")
         keepassDatabases.filter {
             generatorVerification[it.id] !is LocalKeePassViewModel.VerificationState.Failed &&
@@ -3156,14 +3181,6 @@ private fun PasswordEntryEditor(
                 }
             }
         )
-    }
-
-    LaunchedEffect(isEditing, creationTargets) {
-        if (!isEditing) {
-            existingReplicaTargetKeys = emptySet()
-            currentReplicaGroupId = null
-            setSelectedStorageTargets(selectedStorageTargets.toList().ifEmpty { creationTargets })
-        }
     }
 
     val topBarTitle = stringResource(

@@ -48,6 +48,21 @@ class MdbxImportNativeIntegrationTest {
         } finally { f.close() }
     }
 
+    @Test fun csvKeepsLiteralCipherPrefixAndDeduplicatesWithinBatch() = runBlocking {
+        val f = TransferFixture()
+        try {
+            val target = f.mdbx(MdbxTigaMode.MULTI)
+            val file = File(f.root, "prefix.csv")
+            val row = ",0,login,${f.prefix},,,0,${f.website},fixture-user,MDK|literal-password,"
+            file.writeText("folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n$row\n$row")
+            assertEquals(1, f.model.importBitwardenCsv(Uri.fromFile(file), target).getOrThrow())
+            Mdbx2NativeReadSessions.invalidate(target.databaseId)
+            val saved = f.db.passwordEntryDao().getAllByMdbxDatabaseIdSync(target.databaseId).single()
+            assertEquals("MDK|literal-password", f.security.decryptData(saved.password))
+            assertEquals("MDK|literal-password", f.security.decryptData(f.mdbx.readPasswordDetail(saved).entry.password))
+        } finally { f.close() }
+    }
+
     @Test fun powerRejectsUnreadableLoginBeforeStagingOrNativeCommit() = runBlocking {
         val f = TransferFixture()
         try {

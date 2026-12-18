@@ -874,6 +874,8 @@ class PasswordRepository(
         )
     }
 
+    internal suspend fun hasKeePassRows(databaseId: Long) = passwordEntryDao.hasKeePassRows(databaseId)
+
     internal suspend fun applyKeePassProjection(block: suspend () -> Unit) =
         passwordEntryDao.applyKeePassProjection(block)
 

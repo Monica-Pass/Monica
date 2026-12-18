@@ -166,7 +166,15 @@ class KeePassDeleteInvestigationTest {
     }
 
     @Test fun coldProjectionPublishesWholeListOnly() = runBlocking {
-        scenario { model, service, id, room, _ ->
+        val batches = mutableListOf<Int>()
+        scenario(passwordDaoFactory = { dao ->
+            object : PasswordEntryDao by dao {
+                override suspend fun insertPasswordEntries(entries: List<PasswordEntry>): List<Long> {
+                    batches += entries.size
+                    return dao.insertPasswordEntries(entries)
+                }
+            }
+        }) { model, service, id, room, _ ->
             val counts = java.util.concurrent.CopyOnWriteArrayList<Int>()
             val observer = launch(Dispatchers.Default) {
                 room.passwordEntryDao().getPasswordEntriesByKeePassDatabase(id).collect { counts += it.size }
@@ -176,6 +184,7 @@ class KeePassDeleteInvestigationTest {
             while (counts.lastOrNull() != 300) delay(10)
             observer.cancelAndJoin()
             assertEquals(listOf(0, 300), counts.distinct())
+            assertEquals(listOf(300), batches)
             Log.i(TAG, "cold projection listCounts=$counts")
         }
     }

@@ -86,7 +86,7 @@ object PasswordImportDuplicateResolver {
         return plainLeft == plainRight
     }
 
-    private fun normalize(value: String?): String {
+    internal fun normalize(value: String?): String {
         return value
             ?.replace("\r\n", "\n")
             ?.trim()

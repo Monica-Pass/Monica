@@ -2032,11 +2032,18 @@ class PasswordViewModel internal constructor(
                 "uniqueKeys=${incomingKeys.size}"
         )
 
+        // A cold projection has no rows to reconcile. Check under the writer lock so even
+        // a concurrent insert or a recycled UUID forces the ordinary identity resolution.
+        val cold = activeBefore == 0 && incomingKeys.size == incomingEntries.size &&
+            incomingEntries.all { !it.entryUuid.isNullOrBlank() && it.monicaLocalId == null } &&
+            !repository.hasKeePassRows(databaseId)
+        val inserts = ArrayList<PasswordEntry>()
         incomingEntries.forEachIndexed { index, item ->
+            currentCoroutineContext().ensureActive()
             val hasStableKeePassUuid = !item.entryUuid.isNullOrBlank()
             val isRemoteConflictReplica = isRemoteConflictReplicaTitle(item.title)
             val existingByUuid = item.entryUuid
-                ?.takeIf { it.isNotBlank() }
+                ?.takeIf { !cold && it.isNotBlank() }
                 ?.let { repository.getPasswordEntryByKeePassUuid(databaseId, it) }
             val existingById = if (isRemoteConflictReplica) {
                 null
@@ -2138,13 +2145,26 @@ class PasswordViewModel internal constructor(
                     isDeleted = isInRecycleBin,
                     deletedAt = if (isInRecycleBin) Date() else null
                 )
-                val insertedId = repository.insertPasswordEntry(newEntry.withKeePassPresentation(item))
-                saveKeePassCustomFields(insertedId, item)
+                val presented = newEntry.withKeePassPresentation(item)
+                if (cold) {
+                    inserts += presented
+                } else {
+                    val insertedId = repository.insertPasswordEntry(presented)
+                    if (item.customFields.isNotEmpty()) saveKeePassCustomFields(insertedId, item)
+                }
             }
         }
 
-        val staleCount = reconcileKeePassEntries(databaseId, incomingKeys)
-        val activeAfter = repository.getPasswordEntriesByKeePassDatabaseSync(databaseId).size
+        if (cold) {
+            projection.checkGeneration()
+            val ids = repository.insertPasswordEntries(inserts)
+            incomingEntries.forEachIndexed { index, item ->
+                if (item.customFields.isNotEmpty()) saveKeePassCustomFields(ids[index], item)
+            }
+        }
+        val staleCount = if (cold) 0 else reconcileKeePassEntries(databaseId, incomingKeys)
+        val activeAfter = if (cold) inserts.size - recycleIncomingCount
+            else repository.getPasswordEntriesByKeePassDatabaseSync(databaseId).size
         projection.checkGeneration()
         Log.i(
             "PasswordViewModel",

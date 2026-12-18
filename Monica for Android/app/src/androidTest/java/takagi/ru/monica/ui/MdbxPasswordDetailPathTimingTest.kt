@@ -147,8 +147,17 @@ class MdbxPasswordDetailPathTimingTest : MdbxAutofillFixture() {
                     assertEquals(before + 1, calls.size)
                 } finally { database.passwordEntryDao().deletePasswordEntryById(unrelated) }
             }
+            var groupReadyMs: Double? = null
             if (scenario == "group-lock") {
-                compose.waitUntil(20000) { compose.onAllNodesWithText("second-user").fetchSemanticsNodes().isNotEmpty() }
+                val loading = context.getString(R.string.mdbx_detail_group_loading)
+                compose.waitUntil(20000) { compose.onAllNodesWithText(loading).fetchSemanticsNodes().isEmpty() }
+                compose.onNodeWithText("native-user").assertExists()
+                // On a short landscape viewport the second card is outside the lazy list's composition.
+                if (compose.onAllNodesWithText("second-user").fetchSemanticsNodes().isEmpty()) {
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("second-user"))
+                }
+                compose.onNodeWithText("second-user").assertExists()
+                groupReadyMs = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
                 compose.runOnIdle { SessionManager.markLocked(); Mdbx2NativeReadSessions.clear() }
                 compose.waitUntil(10000) { !visible.value }
                 compose.onNodeWithText("native-user").assertDoesNotExist()
@@ -162,6 +171,7 @@ class MdbxPasswordDetailPathTimingTest : MdbxAutofillFixture() {
             compose.runOnIdle { visible.value = false }
             val output = JSONObject().put("sample", sample).put("grouped", grouped).put("unrelated", 500)
                 .put("warmIndex", warmIndex).put("firstContentObservedMs", firstContentMs).put("passwordReadyObservedMs", passwordReadyMs)
+                .put("groupReadyMs", groupReadyMs)
                 .put("completedNativeLoadsAtReady", atReady.size).put("nativeLoads", JSONArray(atReady)).toString()
             InstrumentationRegistry.getInstrumentation().sendStatus(0, android.os.Bundle().apply {
                 putString("stream", "MDBX_DETAIL_UI $output\n")

@@ -211,7 +211,10 @@ object BackupRestoreApplier {
                     // restored relationship to a pre-existing password selected by scalar matching.
                     else if (password.boundNoteId != null) null
                     else PasswordImportDuplicateResolver.findMatchingEntry(passwordRepository, securityManager, snapshot, localOnlyDedup)
-                val encryptedImportedPassword = encryptImportedPasswordForDisplay(password.password, securityManager, logTag)
+                val encryptedImportedPassword = encryptImportedPasswordForDisplay(
+                    password.password, securityManager, logTag,
+                    reuseVerifiedMdk = destinationWriter?.destination?.mdbxId != null,
+                )
                 val encryptedImportedAuthenticatorKey = encryptImportedAuthenticatorKey(
                     value = password.authenticatorKey,
                     securityManager = securityManager
@@ -956,9 +959,13 @@ private fun encodeSecureItemDataForLocalStorage(
 private fun encryptImportedPasswordForDisplay(
     plainPassword: String,
     securityManager: SecurityManager,
-    logTag: String
+    logTag: String,
+    reuseVerifiedMdk: Boolean = false,
 ): String {
+    // CSV and exchange readers already wrapped literal passwords, including prefix-like text.
+    // Authenticate that envelope with the current key before reusing it for MDBX staging.
     val portablePassword = securityManager.decryptDataIfMonicaCiphertext(plainPassword)
+    if (reuseVerifiedMdk && plainPassword.startsWith("MDK|")) return plainPassword
     val primaryEncrypted = securityManager.encryptData(portablePassword)
     val primaryReadable = runCatching { securityManager.decryptData(primaryEncrypted) }
         .getOrNull()

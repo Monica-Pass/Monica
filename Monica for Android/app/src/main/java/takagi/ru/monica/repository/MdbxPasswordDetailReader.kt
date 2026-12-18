@@ -46,7 +46,7 @@ internal class MdbxPasswordDetailReader(context: Context, private val db: Passwo
             }
             if (summaries.size > MdbxPasswordGroupIndex.MAX_OBJECTS)
                 return PasswordDetailGroupSnapshot(listOf(primary), false)
-            val relations = mutableListOf<Triple<String, UInt, String>>()
+            val relations = ArrayList<MdbxPasswordGroupIndex.Relation>(summaries.size)
             // Keep only the group field. Yield between batches so other reads can acquire the file lock.
             for (batch in summaries.chunked(32)) {
                 val scopes = batch.map { MdbxTigaScope(MdbxTigaScopeType.ENTRY, it.id) }
@@ -59,8 +59,7 @@ internal class MdbxPasswordDetailReader(context: Context, private val db: Passwo
                         val group = if (summary.id == ref.objectId) JsonPrimitive(groupId) else {
                             Json.parseToJsonElement(vault.readObjectPayload(summary)).jsonObject["password_group_id"]
                         }
-                        val relation = buildJsonObject { group?.let { put("password_group_id", it) } }
-                        relations += Triple(summary.id, summary.version, relation.toString())
+                        relations += MdbxPasswordGroupIndex.Relation(summary.id, summary.version, group)
                     }
                     check(vault.getVaultRevision() == revision)
                     primary.requireCurrent()
@@ -71,7 +70,7 @@ internal class MdbxPasswordDetailReader(context: Context, private val db: Passwo
                 primary.requireCurrent()
                 check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
                 check(vault.getVaultRevision() == revision)
-                MdbxPasswordGroupIndex.complete(source, revision, relations, indexEpoch)
+                MdbxPasswordGroupIndex.completeRelations(source, revision, relations, indexEpoch)
                 MdbxPasswordGroupIndex.members(source, revision, groupId)
             }
         }

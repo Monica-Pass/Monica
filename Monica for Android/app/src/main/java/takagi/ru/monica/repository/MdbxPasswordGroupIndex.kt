@@ -28,11 +28,20 @@ internal object MdbxPasswordGroupIndex {
     /** Caller proves the enumeration and revision are complete. Unknown login schemas prevent reuse. */
     fun complete(source: LocalMdbxDatabase, revision: MdbxVaultRevision, objects: List<Triple<String, UInt, String>>, started: Epoch) {
         if (objects.size > MAX_OBJECTS) return
-        val groups = LinkedHashMap<String, MutableSet<String>>()
-        for ((id, schema, payload) in objects) {
-            if (schema != 1u) return
+        val relations = objects.map { (id, schema, payload) ->
             val parsed = runCatching { Json.parseToJsonElement(payload).jsonObject }.getOrNull() ?: return
-            val group = parsed["password_group_id"]
+            Relation(id, schema, parsed["password_group_id"])
+        }
+        completeRelations(source, revision, relations, started)
+    }
+
+    data class Relation(val id: String, val schema: UInt, val group: JsonElement?)
+
+    fun completeRelations(source: LocalMdbxDatabase, revision: MdbxVaultRevision, relations: List<Relation>, started: Epoch) {
+        if (relations.size > MAX_OBJECTS) return
+        val groups = LinkedHashMap<String, MutableSet<String>>()
+        for ((id, schema, group) in relations) {
+            if (schema != 1u) return
             if (group == null || group == JsonNull) continue
             if (group !is JsonPrimitive || !group.isString) return
             if (group.content.isNotBlank()) groups.getOrPut(group.content) { linkedSetOf() }.add(id)

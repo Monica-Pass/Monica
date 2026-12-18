@@ -1,7 +1,6 @@
 package takagi.ru.monica.ui.screens
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,9 +19,9 @@ private val DraftTargetsSaver = Saver<SnapshotStateList<StorageTarget>, ArrayLis
 @Composable
 internal fun rememberDraftStorageTargets(
     creating: Boolean,
-    existing: () -> List<StorageTarget> = { emptyList() },
+    initial: () -> List<StorageTarget> = { emptyList() },
 ): SnapshotStateList<StorageTarget> = if (creating) {
-    rememberSaveable(saver = DraftTargetsSaver) { mutableStateListOf() }
+    rememberSaveable(saver = DraftTargetsSaver) { initial().toMutableStateList() }
 } else {
-    remember { existing().toMutableStateList() }
+    remember { initial().toMutableStateList() }
 }

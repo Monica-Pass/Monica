@@ -763,7 +763,8 @@ fun PasswordDetailScreen(
                     ActionStripItem(
                         icon = MonicaIcons.Action.edit,
                         contentDescription = stringResource(R.string.edit),
-                        onClick = { editFromDetail(passwordId) }
+                        onClick = { editFromDetail(passwordId) },
+                        enabled = !nativeGroupLoading && !nativeGroupIncomplete
                     ),
                     ActionStripItem(
                         icon = if (passwordEntry?.isArchived == true) Icons.Default.Unarchive else Icons.Default.Archive,
@@ -962,6 +963,19 @@ fun PasswordDetailScreen(
                 // Other sections must not occupy the account cards' positions while an explicit
                 // group is unresolved. The real item header is already visible on a cold open.
                 if (!entry.isMdbxEntry() && (frame == null || !credentialPlacementKnown)) return@LazyColumn
+                // Show only the independently authorized login while the native group is resolving.
+                // Keep its Compose identity distinct so reveal state cannot move to a different account.
+                if (nativeGroupLoading && !credentialPlacementKnown && selectedEntry.isMdbxEntry() &&
+                    selectedEntry.loginType == "PASSWORD" && !isApiTemplate && !isGpgTemplate &&
+                    (shouldShowBasicInfo || shouldShowPasswordCard)) {
+                    item("loading_credential_${selectedEntry.id}") {
+                        ProjectCredentialDetailCard(listOf(selectedEntry), credentialMetadata, displayPasswords,
+                            unavailablePasswordSources, context, settings, onCreateSend, editFromDetail,
+                            onDelete = {}, onResyncUnreadable = resyncUnreadable,
+                            isResyncingUnreadable = isResyncingUnreadablePassword, passwordReadFailures = passwordReadFailures,
+                            separatedUsername = if (settings.separateUsernameAccountEnabled) separatedUsername else "")
+                    }
+                }
                 val credentialGroups = if (credentialPlacementKnown && !isApiTemplate && (credentialMetadata.isNotEmpty() ||
                     (!entry.isSsoLogin() && !isGpgTemplate &&
                     (shouldShowBasicInfo || shouldShowPasswordCard || detailTotp != null))))
