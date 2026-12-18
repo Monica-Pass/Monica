@@ -24,4 +24,7 @@
     <string name="df_cancel">Cancel</string>
     <string name="df_confirm">Move</string>
     <string name="df_reset_question">Reset layout?</string>
+    <string name="df_search">Search</string>
+    <string name="df_preview_search">Preview search FAB</string>
+    <string name="df_search_passwords">Search passwords</string>
 </resources>

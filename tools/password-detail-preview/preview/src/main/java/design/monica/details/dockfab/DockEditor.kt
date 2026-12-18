@@ -1,4 +1,5 @@
 package design.monica.details.dockfab
+import androidx.compose.material.icons.rounded.Search
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.unit.sp
@@ -59,6 +60,7 @@ internal fun DockEditor(
     onAutoHide: (Boolean) -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,
+    onPreviewSearch: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -102,6 +104,9 @@ internal fun DockEditor(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onPreviewSearch, modifier = Modifier.testTag("preview_search")) {
+                        Icon(Icons.Rounded.Search, stringResource(R.string.df_preview_search))
+                    }
                     FilledTonalIconButton(onClick = onReset, modifier = Modifier.padding(end = 8.dp).testTag("reset")) {
                         Icon(Icons.Rounded.RestartAlt, stringResource(R.string.df_reset))
                     }

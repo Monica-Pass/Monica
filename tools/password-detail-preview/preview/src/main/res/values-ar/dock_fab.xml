@@ -33,4 +33,7 @@
     <string name="qs_tab_send">إرسال</string>
     <string name="qs_tab_steam">Steam</string>
     <string name="qs_tab_settings">الإعدادات</string>
+    <string name="df_search">بحث</string>
+    <string name="df_preview_search">معاينة زر البحث</string>
+    <string name="df_search_passwords">البحث عن كلمات المرور</string>
 </resources>

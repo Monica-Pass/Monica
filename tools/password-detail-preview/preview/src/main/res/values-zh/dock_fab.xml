@@ -24,4 +24,7 @@
     <string name="df_cancel">取消</string>
     <string name="df_confirm">移动</string>
     <string name="df_reset_question">恢复默认布局？</string>
+    <string name="df_search">搜索</string>
+    <string name="df_preview_search">预览搜索 FAB</string>
+    <string name="df_search_passwords">搜索密码</string>
 </resources>

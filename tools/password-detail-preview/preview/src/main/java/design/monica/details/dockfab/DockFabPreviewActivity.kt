@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -63,6 +64,7 @@ class DockFabPreviewActivity : ComponentActivity() {
         val rtl = configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { dark })
         window.decorView.layoutDirection = configuration.layoutDirection
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
@@ -72,10 +74,21 @@ class DockFabPreviewActivity : ComponentActivity() {
                 LocalDensity provides Density(density.density, fontScale),
             ) {
                 ApprovalDesignTheme(darkTheme = dark, motionEnabled = motion) {
+                    val original = MaterialTheme.colorScheme
+                    val palette = if (dark) original.copy(
+                        background = original.surfaceContainerLow,
+                        surface = original.surfaceContainerLow,
+                        surfaceContainerLow = original.surfaceContainer,
+                        surfaceContainerLowest = original.surfaceContainerHigh,
+                    ) else original
+                    MaterialTheme(colorScheme = palette) {
                     CompositionLocalProvider(LocalExpansionAnimationsEnabled provides motion) {
+                        var searchPreview by remember { mutableStateOf(intent.getStringExtra("view") == "search") }
                         Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                            DockFabDesign { finish() }
+                            if (searchPreview) SearchFabPreview { searchPreview = false }
+                            else DockFabDesign(onPreviewSearch = { searchPreview = true }, onBack = { finish() })
                         }
+                    }
                     }
                 }
             }
@@ -93,10 +106,11 @@ internal enum class Entry(val icon: ImageVector, @androidx.annotation.StringRes 
     SEND(Icons.Default.Send, R.string.qs_tab_send),
     PASSKEY(Icons.Default.Key, R.string.df_passkey),
     STEAM(SteamDockIcon, R.string.qs_tab_steam),
+    SEARCH(Icons.Default.Search, R.string.df_search),
     TOP(Icons.Default.KeyboardArrowUp, R.string.df_top),
     RECENT(Icons.Default.History, R.string.df_recent);
 
-    val action get() = this == TOP || this == RECENT
+    val action get() = this == TOP || this == RECENT || this == SEARCH
     val supportsActions get() = this == PASSWORDS || this == VAULT
 }
 
@@ -121,7 +135,7 @@ private data class Layout(
 
     fun assign(page: Entry, index: Int, item: Entry?): Layout {
         require(page in dock && page != item && item != Entry.VAULT)
-        require(item?.action != true || page.supportsActions)
+        require(item?.action != true || item == Entry.SEARCH || page.supportsActions)
         val next = slots(page).toMutableList()
         if (item != null && next[1-index] == item) next.reverse() else next[index] = item
         val updated = if (item == null || item.action) saved else saved.mapValues { (_, pair) ->
@@ -133,7 +147,7 @@ private data class Layout(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DockFabDesign(onBack: () -> Unit) {
+private fun DockFabDesign(onPreviewSearch: () -> Unit, onBack: () -> Unit) {
     var layout by remember { mutableStateOf(Layout()) }
     var selected by remember { mutableStateOf(Entry.PASSWORDS) }
     var autoHide by remember { mutableStateOf(false) }
@@ -153,6 +167,7 @@ private fun DockFabDesign(onBack: () -> Unit) {
             }
         },
         onAutoHide = { autoHide = it }, onReset = { reset = true }, onBack = onBack,
+        onPreviewSearch = onPreviewSearch,
     )
     val target = pending
     if (reset || target != null) {
@@ -171,7 +186,7 @@ private fun DockFabDesign(onBack: () -> Unit) {
             }) { Text(stringResource(if (reset) R.string.df_reset else R.string.df_confirm)) }
         }, dismissButton = { TextButton(onClick = ::cancel) { Text(stringResource(R.string.df_cancel)) } })
     } else editing?.let { index ->
-        val options = (if (selected.supportsActions) actionSlots else emptyList()) +
+        val options = listOf(Entry.SEARCH) + (if (selected.supportsActions) actionSlots else emptyList()) +
             (layout.unused + layout.dock + pages).distinct().filter { it != Entry.VAULT && it != selected }
         ModalBottomSheet(onDismissRequest = { editing = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Column(Modifier.semantics { testTagsAsResourceId = true }.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 18.dp),
