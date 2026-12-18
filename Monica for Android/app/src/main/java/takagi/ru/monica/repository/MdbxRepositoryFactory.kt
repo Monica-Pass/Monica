@@ -38,10 +38,13 @@ object MdbxRepositoryFactory {
 }
 
 fun mdbxPasswordObjectId(entry: PasswordEntry): String =
-    entry.replicaGroupId
+    mdbxPasswordObjectId(entry.id, entry.replicaGroupId)
+
+internal fun mdbxPasswordObjectId(id: Long, replicaGroupId: String?): String =
+    replicaGroupId
         ?.takeIf { (it.startsWith("password:") && it.length > "password:".length) ||
             runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false) }
-        ?: "password:${entry.id}"
+        ?: "password:$id"
 
 fun mdbxSecureItemObjectId(item: SecureItem): String {
     val prefix = when (item.itemType) {
@@ -60,7 +63,7 @@ fun mdbxSecureItemObjectId(item: SecureItem): String {
 }
 
 internal fun mdbx2PhysicalEntryId(vaultId: String, logicalEntryId: String): String =
-    if (runCatching { UUID.fromString(logicalEntryId).toString() == logicalEntryId }.getOrDefault(false)) logicalEntryId else UUID.nameUUIDFromBytes(
+    if (logicalEntryId.length == 36 && runCatching { UUID.fromString(logicalEntryId).toString() == logicalEntryId }.getOrDefault(false)) logicalEntryId else UUID.nameUUIDFromBytes(
         "monica-entry:$vaultId:$logicalEntryId".toByteArray(Charsets.UTF_8)
     ).toString()
 

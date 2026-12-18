@@ -540,7 +540,7 @@ fun AddEditPasswordScreen(
         onSwitchToSshKey = onSwitchToSshKey,
         onNavigateBack = onNavigateBack,
         creationTargets = creationTargets,
-        deferReferenceLoading = nativeEditorAuthorization != null,
+        deferReferenceLoading = passwordId == null || nativeEditorAuthorization != null,
         onSwitchToGpg = { selectedTemplate = "GPG_KEY" },
         onSwitchToApiKey = { selectedTemplate = "API_KEY" }
     )
@@ -804,9 +804,9 @@ private fun PasswordEntryEditor(
     // MDBX 数据库选择
     var mdbxDatabaseId by rememberSaveable { mutableStateOf<Long?>(entry?.mdbxDatabaseId) }
     var mdbxFolderId by rememberSaveable { mutableStateOf<String?>(entry?.mdbxFolderId) }
-    val mdbxDatabases by (localMdbxViewModel?.allDatabases
-        ?: database.localMdbxDatabaseDao().getAvailableDatabases()
-    ).collectAsState(initial = mdbxDatabasesFallback)
+    val mdbxDatabases by remember(localMdbxViewModel, database) {
+        localMdbxViewModel?.allDatabases ?: database.localMdbxDatabaseDao().getAvailableDatabases()
+    }.collectAsState(initial = mdbxDatabasesFallback)
 
     // Bitwarden Vault 选择
     var bitwardenVaultId by rememberSaveable { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
@@ -814,7 +814,8 @@ private fun PasswordEntryEditor(
     val bitwardenRepository = remember { BitwardenRepository.getInstance(context) }
     val passwordAttachmentEdits = remember(context) { takagi.ru.monica.attachments.ui.PasswordAttachmentEdits(context) }
     var originalAttachmentVaultId by remember(passwordId) { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
-    val bitwardenVaults by bitwardenRepository.getAllVaultsFlow().collectAsState(initial = emptyList())
+    val bitwardenVaults by remember(bitwardenRepository) { bitwardenRepository.getAllVaultsFlow() }
+        .collectAsState(initial = emptyList())
     val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {
         source?.inputs?.targets.orEmpty().normalizedStorageTargets()
     }
@@ -894,8 +895,7 @@ private fun PasswordEntryEditor(
     }
     
     // 获取所有密码条目用于SSO关联选择；只需要元数据，避免打开编辑页时解密全量密码。
-    // A standalone autofill save already owns its candidate scan. Only subscribe to
-    // optional cross-entry suggestions when their control is actually in use.
+    // New entries and standalone autofill only need reference data when a control uses it.
     val needsReferenceEntries = !deferReferenceLoading || loginType.equals("SSO", ignoreCase = true) ||
         isUsernameFieldFocused || isSeparatedUsernameFieldFocused || focusedCredentialUsernameIndex != null ||
         showPasswordGenerator || showCommonAccountSelector

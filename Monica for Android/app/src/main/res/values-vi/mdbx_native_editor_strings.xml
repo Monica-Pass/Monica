@@ -16,4 +16,5 @@
     <string name="mdbx_native_app_locked">Mở khóa Monica theo quy trình thông thường của ứng dụng để tiếp tục.</string>
     <string name="mdbx_client_mode_unsupported_title">Glitter chưa được hỗ trợ</string>
     <string name="mdbx_client_mode_unsupported">Máy khách Android chưa hỗ trợ Glitter. Chọn Sky, Multi hoặc Power. Các tệp và bản ghi cơ sở dữ liệu hiện có được bảo tồn mà không cần hạ cấp hoặc chuyển đổi tự động. Sử dụng ứng dụng khách hỗ trợ Glitter để truy cập chúng.</string>
+    <string name="mdbx_password_disclosure_denied">Chính sách MDBX không cho phép xem và tự động điền mật khẩu trên thiết bị này. Hãy dùng thiết bị tương thích hoặc nhập tệp gốc vào kho Sky hoặc Multi mới.</string>
 </resources>

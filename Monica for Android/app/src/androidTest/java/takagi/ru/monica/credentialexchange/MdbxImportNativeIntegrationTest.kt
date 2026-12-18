@@ -1,6 +1,12 @@
 package takagi.ru.monica.credentialexchange
 
+import android.net.Uri
+import java.io.File
 import kotlinx.coroutines.runBlocking
+import takagi.ru.monica.autofill_ng.AutofillPasswordSource
+import takagi.ru.monica.autofill_ng.AutofillScope
+import takagi.ru.monica.data.MdbxTigaMode
+import takagi.ru.monica.security.SecurityManager
 import org.junit.Assert.*
 import org.junit.Test
 import takagi.ru.monica.data.*
@@ -12,6 +18,69 @@ class MdbxImportNativeIntegrationTest {
     private suspend fun <T> native(f: TransferFixture, id: Long, block: (MdbxVault) -> T): T {
         val path = requireNotNull(f.db.localMdbxDatabaseDao().getDatabaseById(id)).filePath
         return openVault(path, "Synthetic transfer fixture password", "import-independent-peer").use(block)
+    }
+
+    private fun bitwardenCsv(f: TransferFixture): Uri {
+        val file = File(f.root, "bitwarden.csv")
+        file.writeText("folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n" +
+            ",0,login,${f.prefix},,,0,${f.website},fixture-user,fixture-secret,")
+        return Uri.fromFile(file)
+    }
+
+    @Test fun bitwardenLoginReopensInDetailAndAutofill() = runBlocking {
+        val f = TransferFixture()
+        try {
+            for (mode in listOf(MdbxTigaMode.SKY, MdbxTigaMode.MULTI)) {
+                val target = f.mdbx(mode)
+                val id = target.databaseId
+                assertEquals(1, f.model.importBitwardenCsv(bitwardenCsv(f), target).getOrThrow())
+                Mdbx2NativeReadSessions.invalidate(id)
+                val row = f.db.passwordEntryDao().getAllByMdbxDatabaseIdSync(id).single()
+                val detail = f.mdbx.readPasswordDetail(row)
+                assertEquals("fixture-user", detail.entry.username)
+                assertEquals("fixture-secret", f.security.decryptData(detail.entry.password))
+                val source = AutofillPasswordSource(f.context, f.security, SecurityManager.dataReadGeneration.value, { true }, f.db)
+                try {
+                    val candidate = source.load(AutofillScope.Mdbx(id)).single()
+                    assertEquals("fixture-secret", source.resolve(candidate)?.password)
+                } finally { source.clear() }
+            }
+        } finally { f.close() }
+    }
+
+    @Test fun powerRejectsUnreadableLoginBeforeStagingOrNativeCommit() = runBlocking {
+        val f = TransferFixture()
+        try {
+            val target = f.mdbx(MdbxTigaMode.POWER)
+            val id = target.databaseId
+            val failure = f.model.importBitwardenCsv(bitwardenCsv(f), target).exceptionOrNull()
+            assertTrue(failure?.cause is MdbxDisclosureDeniedException)
+            assertTrue(f.db.passwordEntryDao().getAllByMdbxDatabaseIdSync(id).isEmpty())
+            assertTrue(native(f, id) { readMdbxNativeBrowser(it).objects.isEmpty() })
+            assertTrue(MdbxImportResumeStore(f.context).list(id).isEmpty())
+        } finally { f.close() }
+    }
+
+    @Test fun uuidImportUsesHeldSessionAndPreservesCustomFieldOrder() = runBlocking {
+        val f = TransferFixture()
+        try {
+            val target = f.mdbx()
+            val objectId = UUID.randomUUID().toString()
+            val draft = PasswordEntry(title = f.prefix, username = "fixture-user", website = f.website,
+                password = f.security.encryptData("fixture-secret"), mdbxDatabaseId = target.databaseId,
+                replicaGroupId = objectId)
+            val id = f.db.passwordEntryDao().insertPasswordEntry(draft)
+            for (name in listOf("First", "Second")) {
+                f.db.customFieldDao().insert(CustomField(entryId = id, title = name, value = "synthetic", sortOrder = 0))
+            }
+            kotlinx.coroutines.withTimeout(15000) {
+                f.mdbx.upsertImportBatch(target.databaseId, listOf(draft.copy(id = id)), emptyList(), emptyList()) {
+                    assertEquals(setOf(objectId), it)
+                }
+            }
+            val opened = f.mdbx.readPasswordDetail(draft.copy(id = id))
+            assertEquals(listOf("First", "Second"), opened.fields.map { it.title })
+        } finally { f.close() }
     }
 
     @Test fun stagedTypesCommitTogetherAndRepeatedFinishDoesNotOverwritePeer() = runBlocking {

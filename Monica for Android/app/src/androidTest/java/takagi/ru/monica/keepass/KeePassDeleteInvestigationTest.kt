@@ -16,7 +16,6 @@ import app.keemobile.kotpass.models.*
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import org.junit.Assert.*
 import org.junit.Test
 import takagi.ru.monica.data.*
@@ -35,7 +34,7 @@ import takagi.ru.monica.viewmodel.PasswordViewModel
 class KeePassDeleteInvestigationTest {
     @Test fun fortySelectedPasswordsUseOneFileCommit() = runBlocking {
         scenario { model, service, id, room, uri ->
-            project(model, id, service.readPasswordEntries(id).getOrThrow())
+            project(model, service, id, service.readPasswordEntries(id).getOrThrow())
             val targets = room.passwordEntryDao().getPasswordEntriesByKeePassDatabaseSync(id).take(40)
             val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
             fun writes(): Int = resolver.query(uri, arrayOf("commits"), null, null, null)!!.use {
@@ -56,7 +55,7 @@ class KeePassDeleteInvestigationTest {
     @Test fun localExternal300DeleteThenColdReload() = runBlocking {
         scenario { model, service, id, room, uri ->
             val snapshot = service.readPasswordEntries(id).getOrThrow()
-            project(model, id, snapshot)
+            project(model, service, id, snapshot)
             val entries = room.passwordEntryDao().getPasswordEntriesByKeePassDatabaseSync(id)
             assertEquals(300, entries.size)
             val counts = java.util.concurrent.CopyOnWriteArrayList<Int>()
@@ -74,7 +73,7 @@ class KeePassDeleteInvestigationTest {
             KeePassKdbxService.invalidateProcessCache(id)
             val after = service.readPasswordEntries(id).getOrThrow()
             assertEquals(0, after.count { !it.isInRecycleBin })
-            project(model, id, after)
+            project(model, service, id, after)
             assertEquals(0, room.passwordEntryDao().getPasswordEntriesByKeePassDatabaseSync(id).size)
             InstrumentationRegistry.getInstrumentation().targetContext.contentResolver.query(uri, arrayOf("reads", "commits"), null, null, null)!!.use {
                 it.moveToFirst(); Log.i(TAG, "file opens reads=${it.getInt(0)} commits=${it.getInt(1)} listCounts=$counts")
@@ -100,7 +99,7 @@ class KeePassDeleteInvestigationTest {
 
     @Test fun blockedSingleSaveDoesNotHideRowBeforeFileCommit() = runBlocking {
         scenario { model, service, id, room, uri ->
-            project(model, id, service.readPasswordEntries(id).getOrThrow())
+            project(model, service, id, service.readPasswordEntries(id).getOrThrow())
             val target = room.passwordEntryDao().getPasswordEntriesByKeePassDatabaseSync(id).first()
             command(uri, "block-next-write")
             try {
@@ -116,7 +115,7 @@ class KeePassDeleteInvestigationTest {
 
     @Test fun deniedWritePreservesFileAndEveryVisibleRow() = runBlocking {
         scenario { model, service, id, room, uri ->
-            project(model, id, service.readPasswordEntries(id).getOrThrow())
+            project(model, service, id, service.readPasswordEntries(id).getOrThrow())
             val targets = room.passwordEntryDao().getPasswordEntriesByKeePassDatabaseSync(id)
             val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
             val original = resolver.openInputStream(uri)!!.use { it.readBytes() }
@@ -130,7 +129,7 @@ class KeePassDeleteInvestigationTest {
 
     @Test fun staleSelectionCannotPartiallyDeleteDatabase() = runBlocking {
         scenario { model, service, id, room, uri ->
-            project(model, id, service.readPasswordEntries(id).getOrThrow())
+            project(model, service, id, service.readPasswordEntries(id).getOrThrow())
             val targets = room.passwordEntryDao().getPasswordEntriesByKeePassDatabaseSync(id)
             val stale = targets.dropLast(1) + targets.last().copy(keepassEntryUuid=UUID.randomUUID().toString())
             val before = counter(uri, "commits")
@@ -141,6 +140,31 @@ class KeePassDeleteInvestigationTest {
         }
     }
 
+    @Test fun projectionRechecksPasswordChangedWhileWaitingForWriter() = runBlocking {
+        var beforeWrite: suspend () -> Unit = {}
+        scenario(passwordDaoFactory = { dao ->
+            object : PasswordEntryDao by dao {
+                override suspend fun applyKeePassProjection(block: suspend () -> Unit) {
+                    beforeWrite()
+                    dao.applyKeePassProjection(block)
+                }
+            }
+        }) { model, service, id, room, _ ->
+            val source = service.readPasswordEntries(id).getOrThrow().first()
+            project(model, service, id, listOf(source))
+            val dao = room.passwordEntryDao()
+            val original = dao.getPasswordEntriesByKeePassDatabaseSync(id).single()
+            val security = SecurityManager(InstrumentationRegistry.getInstrumentation().targetContext)
+            val changed = security.encryptData("replacement-secret")
+            beforeWrite = { dao.updatePasswordEntry(original.copy(password = changed)) }
+            project(model, service, id, listOf(source.copy(password = "", title = "Updated title")))
+            val saved = dao.getPasswordEntriesByKeePassDatabaseSync(id).single()
+            assertEquals(original.id, saved.id)
+            assertEquals("Updated title", saved.title)
+            assertEquals(changed, saved.password)
+        }
+    }
+
     @Test fun coldProjectionPublishesWholeListOnly() = runBlocking {
         scenario { model, service, id, room, _ ->
             val counts = java.util.concurrent.CopyOnWriteArrayList<Int>()
@@ -148,7 +172,7 @@ class KeePassDeleteInvestigationTest {
                 room.passwordEntryDao().getPasswordEntriesByKeePassDatabase(id).collect { counts += it.size }
             }
             while (counts.lastOrNull() != 0) delay(10)
-            project(model, id, service.readPasswordEntries(id).getOrThrow())
+            project(model, service, id, service.readPasswordEntries(id).getOrThrow())
             while (counts.lastOrNull() != 300) delay(10)
             observer.cancelAndJoin()
             assertEquals(listOf(0, 300), counts.distinct())
@@ -186,16 +210,10 @@ class KeePassDeleteInvestigationTest {
         }
     }
 
-    private suspend fun project(model: PasswordViewModel, id: Long, entries: List<KeePassEntryData>) {
+    private suspend fun project(model: PasswordViewModel, service: KeePassKdbxService, id: Long, entries: List<KeePassEntryData>) {
+        val snapshot = service.loadWorkspace(id).getOrThrow().copy(passwords = entries)
         val started = SystemClock.elapsedRealtime()
-        withContext(Dispatchers.Main) {
-            suspendCoroutineUninterceptedOrReturn<Unit> { continuation ->
-                val method = PasswordViewModel::class.java.declaredMethods.single { it.name == "upsertKeePassEntries" }
-                method.isAccessible = true
-                try { method.invoke(model, id, entries, continuation) }
-                catch (error: java.lang.reflect.InvocationTargetException) { throw error.targetException }
-            }
-        }
+        assertTrue(model.applyKeePassWorkspaceSnapshot(id, snapshot, refreshPasswords = true, refreshTotp = false))
         Log.i(TAG, "projection rows=${entries.size} ms=${SystemClock.elapsedRealtime()-started}")
     }
 

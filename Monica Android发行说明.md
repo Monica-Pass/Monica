@@ -16,6 +16,12 @@
 - 在「设置 → Dock 与 FAB」中可预览底部导航、长按拖动页面排序，并为每个页面配置主按钮侧边和上方的两个快捷入口。拖动时，展开的配置会平滑收起。通行密钥也可以单独放进 Dock。
 - 有顶部搜索框的页面可添加「搜索」小 FAB。点放大镜展开顶部搜索，再点叉号清空关键词并收起搜索框。
 
+### MDBX 密码库
+
+- 减少从 KeePass 切回 MDBX 后新建密码的等待，加快保存和首次打开多凭据详情。
+- 批量导入时减少重复查询，修复导入旧版 UUID 记录时可能卡住的问题。
+- 从 Bitwarden CSV 等来源导入密码前，Monica 会检查当前设备能否读取目标库和文件夹中的密码，避免导入后只能看到列表、无法查看详情或自动填充。若已有条目受限，详情页会提示使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。
+
 ## English
 
 ### Cloud backups
@@ -29,3 +35,9 @@
 
 - Open Settings → Dock & FAB to preview the bottom bar, press and hold to reorder pages, and choose shortcuts beside and above each page’s main button. The editor collapses smoothly as you drag. You can also add Passkeys directly to the Dock.
 - On pages with a search bar, add the Search shortcut. Tap the magnifying glass to open search at the top, then tap the X to clear your query and close the bar.
+
+### MDBX vaults
+
+- Creating a password after switching from KeePass to MDBX takes less time. Passwords save faster and entries with multiple logins open sooner.
+- Bulk imports make fewer queries and no longer hang on legacy UUID records.
+- Before importing passwords from Bitwarden CSV or other sources, Monica checks whether the device can read passwords in the destination vault and folder. This prevents adding entries that appear in the list but cannot be viewed or used for autofill. For existing restricted entries, Monica suggests using a compatible device or importing the original file into a new Sky or Multi vault.

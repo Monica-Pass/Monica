@@ -64,17 +64,46 @@ internal fun readMdbxNativeBrowser(vault: MdbxVault): MdbxNativeBrowser {
 internal fun MdbxObjectSummary.nativeBrowserSummary() = MdbxNativeObjectSummary(
     objectId, collectionId, objectTypeId, title, payloadSchemaVersion, headCommitId)
 
+internal class MdbxDisclosureDeniedException : IllegalStateException("MDBX object disclosure was not authorized")
+
+/** Match the Android device profile used by the native disclosure API, even before the first login exists. */
+internal fun MdbxVault.requireReadablePasswordDestination(root: String, folderId: String?) {
+    val folder = folderId?.takeIf(String::isNotBlank) ?: root
+    val collection = getCollectionSummary(folder)
+    val scope = if (folder == root && collection == null) {
+        MdbxTigaScope(MdbxTigaScopeType.VAULT, null)
+    } else {
+        check(collection?.deleted == false) { "MDBX destination is unavailable" }
+        MdbxTigaScope(MdbxTigaScopeType.PROJECT, folder)
+    }
+    val decision = authorizeTigaOperation(scope, MdbxTigaOperation.REVEAL_SECRET,
+        MdbxDeviceContext(
+            assurance = MdbxDeviceAssurance.STANDARD,
+            secureClipboardAvailable = false,
+            screenCaptureProtectionAvailable = false,
+            secureTempFilesAvailable = true
+        ))
+    if (!MdbxAutofillReader.accepts(decision)) throw MdbxDisclosureDeniedException()
+}
+
+/** Caller verifies the vault revision around the read or bounded batch. */
+internal fun MdbxVault.readObjectPayload(summary: MdbxNativeObjectSummary): String {
+    val record = revealObjectWithLimits(summary.id, MdbxObjectDisclosureLimits(4uL * 1024uL * 1024uL)).`object`
+        ?: throw MdbxDisclosureDeniedException()
+    check(!record.deleted && record.collectionId == summary.collectionId &&
+        record.objectId == summary.id && record.objectTypeId == summary.type &&
+        record.title == summary.title && record.payloadSchemaVersion == summary.version)
+    return record.payloadJson
+}
+
 internal fun readMdbxNativeObject(vault: MdbxVault, id: String): MdbxNativeObjectDetail {
     val revision = vault.getVaultRevision()
     val summary = requireNotNull(vault.getObjectSummary(id)).also { check(!it.deleted) }
-    val record = vault.revealObjectWithLimits(id, MdbxObjectDisclosureLimits(4uL * 1024uL * 1024uL)).`object`
-        ?: error("MDBX object disclosure was not authorized")
-    check(!record.deleted && record.collectionId == summary.collectionId &&
-        record.objectId == summary.objectId && record.objectTypeId == summary.objectTypeId &&
-        record.title == summary.title && record.payloadSchemaVersion == summary.payloadSchemaVersion)
+    val nativeSummary = summary.nativeBrowserSummary()
+    val payload = vault.readObjectPayload(nativeSummary)
     val attachments = vault.listAttachments(summary.collectionId, id).filterNot { it.deleted }
     check(vault.getVaultRevision() == revision) { "MDBX changed while reading; reload the entry" }
-    return MdbxNativeObjectDetail(summary.nativeBrowserSummary(), record.payloadJson,
+    return MdbxNativeObjectDetail(nativeSummary, payload,
         attachments.map { it.fileName to it.originalSize.toLong() },
         attachments.map { MdbxNativeAttachment(it.attachmentId, it.fileName, it.mediaType, it.originalSize.toLong(), it.contentHash) })
 }

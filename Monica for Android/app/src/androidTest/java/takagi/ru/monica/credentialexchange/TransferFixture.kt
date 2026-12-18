@@ -107,11 +107,12 @@ internal class TransferFixture {
         return ImportDestination(ImportDestinationKind.KEEPASS, id)
     }
 
-    suspend fun mdbx(): ImportDestination {
-        val file = mdbx.createInitializedVaultFile(MdbxTigaMode.SKY, unlockPassword)
+    suspend fun mdbx(mode: MdbxTigaMode = MdbxTigaMode.SKY): ImportDestination {
+        val file = mdbx.createInitializedVaultFile(mode, unlockPassword)
         val id = db.localMdbxDatabaseDao().insertDatabase(LocalMdbxDatabase(name = "$prefix-MDBX",
             filePath = file.absolutePath, storageLocation = MdbxStorageLocation.INTERNAL.name,
             sourceType = MdbxSourceType.LOCAL_INTERNAL.name, engineType = MdbxEngineType.RUST_MDBX2.name,
+            tigaMode = mode.name,
             encryptedPassword = security.encryptData(unlockPassword), unlockMethod = MdbxUnlockMethod.MASTER_PASSWORD.storedValue))
         mdbxFiles[id] = file
         return ImportDestination(ImportDestinationKind.MDBX, id)

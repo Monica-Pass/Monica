@@ -49,7 +49,7 @@ internal object Mdbx2NativeReadSessions {
         database: LocalMdbxDatabase,
         file: File,
         open: () -> MdbxVault,
-        scope: MdbxTigaScope = MdbxTigaScope(MdbxTigaScopeType.VAULT, null),
+        scopes: List<MdbxTigaScope> = listOf(MdbxTigaScope(MdbxTigaScopeType.VAULT, null)),
         block: suspend (MdbxVault) -> T,
     ): T {
         fun stamp(target: File): FileStamp? = if (!target.isFile) null else {
@@ -75,7 +75,7 @@ internal object Mdbx2NativeReadSessions {
             remainingLifetimeMillis = { vault ->
                 // Recheck the requested resource, including stricter folder/entry policies.
                 // End retention one second early because Rust reports whole seconds.
-                (vault.readSessionRemainingSecs(scope).toLong() - 1L).coerceAtLeast(0L) * 1_000L
+                (scopes.minOf { vault.readSessionRemainingSecs(it) }.toLong() - 1L).coerceAtLeast(0L) * 1_000L
             },
             read = block)
     }

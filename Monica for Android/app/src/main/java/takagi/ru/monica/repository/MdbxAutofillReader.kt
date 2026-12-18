@@ -46,6 +46,8 @@ internal object MdbxAutofillReader {
     fun snapshot(vault: MdbxVault, databaseId: Long, namespace: String,
         decryptLegacy: (String) -> String, checkActive: () -> Unit,
         loginOnly: Boolean = false): MdbxAutofillSnapshot {
+        checkActive()
+        val vaultId = vault.info().vaultId
         val credentials = mutableListOf<MdbxAutofillCredential>()
         val wallets = mutableListOf<MdbxAutofillWallet>()
         var complete = true
@@ -70,19 +72,19 @@ internal object MdbxAutofillReader {
                         if (summary.deleted || summary.objectTypeId !in supportedTypes ||
                             (loginOnly && summary.objectTypeId != "login")) return@forEach
                         try {
-                            val disclosed = disclose(vault, namespace, summary, checkActive) { bytes -> total += bytes }
+                            val disclosed = disclose(vault, vaultId, namespace, summary, checkActive) { bytes -> total += bytes }
                             // The aggregate budget is not a per-object failure: stop traversal below.
                             if (disclosed == null) complete = false
                             else {
                                 val (record, revision) = disclosed
                                 if (record.objectTypeId == "login") {
                                     val credential = parse(record.payloadJson, databaseId, record.objectId,
-                                        record.collectionId, record.title, revision, decryptLegacy, vault.info().vaultId)
+                                        record.collectionId, record.title, revision, decryptLegacy, vaultId)
                                     if (credential != null) credentials += credential
                                     else if (!knownExcludedPayload(record.payloadJson)) complete = false
                                 } else {
                                     val wallet = parseWallet(record.payloadJson, record.objectTypeId, databaseId,
-                                        record.objectId, record.collectionId, record.title, revision, vault.info().vaultId)
+                                        record.objectId, record.collectionId, record.title, revision, vaultId)
                                     if (wallet != null) wallets += wallet
                                     else if (!knownExcludedPayload(record.payloadJson)) complete = false
                                 }
@@ -117,12 +119,13 @@ internal object MdbxAutofillReader {
         expectedRevision: String, decryptLegacy: (String) -> String,
         checkActive: () -> Unit): MdbxAutofillCredential? {
         checkActive()
+        val vaultId = vault.info().vaultId
         val summary = vault.getObjectSummary(objectId) ?: return null
-        if (revision(vault.info().vaultId, namespace, summary) != expectedRevision) return null
+        if (revision(vaultId, namespace, summary) != expectedRevision) return null
         if (summary.objectTypeId != "login") return null
-        val (record, revision) = disclose(vault, namespace, summary, checkActive) {} ?: return null
+        val (record, revision) = disclose(vault, vaultId, namespace, summary, checkActive) {} ?: return null
         val result = parse(record.payloadJson, databaseId, objectId, record.collectionId, record.title, revision,
-            decryptLegacy, vault.info().vaultId)
+            decryptLegacy, vaultId)
         checkActive()
         return result?.takeIf { it.revision == expectedRevision }
     }
@@ -130,16 +133,17 @@ internal object MdbxAutofillReader {
     fun wallet(vault: MdbxVault, databaseId: Long, namespace: String, objectId: String,
         expectedRevision: String, checkActive: () -> Unit): MdbxAutofillWallet? {
         checkActive()
+        val vaultId = vault.info().vaultId
         val summary = vault.getObjectSummary(objectId) ?: return null
-        if (summary.objectTypeId == "login" || revision(vault.info().vaultId, namespace, summary) != expectedRevision) return null
-        val (record, revision) = disclose(vault, namespace, summary, checkActive) {} ?: return null
+        if (summary.objectTypeId == "login" || revision(vaultId, namespace, summary) != expectedRevision) return null
+        val (record, revision) = disclose(vault, vaultId, namespace, summary, checkActive) {} ?: return null
         val result = parseWallet(record.payloadJson, record.objectTypeId, databaseId, objectId,
-            record.collectionId, record.title, revision, vault.info().vaultId)
+            record.collectionId, record.title, revision, vaultId)
         checkActive()
         return result?.takeIf { it.revision == expectedRevision }
     }
 
-    private fun disclose(vault: MdbxVault, namespace: String, summary: MdbxObjectSummary,
+    private fun disclose(vault: MdbxVault, vaultId: String, namespace: String, summary: MdbxObjectSummary,
         checkActive: () -> Unit, countBytes: (Int) -> Unit): Pair<MdbxObjectRecord, String>? {
         if (summary.deleted || summary.objectTypeId !in supportedTypes || summary.payloadSchemaVersion != 1u) return null
         checkActive()
@@ -153,7 +157,7 @@ internal object MdbxAutofillReader {
             vault.getCollectionSummary(summary.collectionId)?.deleted != false) return null
         countBytes(record.payloadJson.toByteArray(Charsets.UTF_8).size)
         checkActive()
-        return record to revision(vault.info().vaultId, namespace, summary)
+        return record to revision(vaultId, namespace, summary)
     }
 
     /** Native authorization is authoritative. Unsupported client constraints never get dropped. */
@@ -320,7 +324,11 @@ internal fun mdbxAutofillDigest(parts: List<String?>): String {
         digest.update(0.toByte())
         if (bytes != null) digest.update(bytes)
     }
-    val bytes = digest.digest()
+    return digest.digest().mdbxHex()
+}
+
+internal fun ByteArray.mdbxHex(): String {
+    val bytes = this
     val hex = "0123456789abcdef"
     return buildString(bytes.size * 2) {
         bytes.forEach { byte ->

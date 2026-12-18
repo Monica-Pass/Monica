@@ -75,7 +75,7 @@ object BackupRestoreApplier {
                     "Backup attachment has a missing or ambiguous secure-item owner"
                 }
             }
-            destinationWriter?.validate()
+            destinationWriter?.validate(includesPasswords = restoreResult.content.passwords.isNotEmpty())
             suspend fun apply(): RestoreApplyStats = applyRestoreResultInternal(
                 context = context,
                 restoreResult = restoreResult,

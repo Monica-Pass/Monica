@@ -105,10 +105,15 @@ internal class PasswordDetailEntryState : ViewModel() {
     override fun onCleared() = clear()
 }
 
+internal fun passwordDetailErrorMessage(error: Throwable?): Int =
+    if (error is takagi.ru.monica.repository.MdbxDisclosureDeniedException)
+        takagi.ru.monica.R.string.mdbx_password_disclosure_denied
+    else takagi.ru.monica.R.string.legacy_ui_view_load_failed
+
 /** Routing and display share the selected read. On Back the same entry already knows its type and content. */
 @Composable
 internal fun PasswordDetailDestination(
-    model: PasswordViewModel, id: Long, onUnavailable: () -> Unit,
+    model: PasswordViewModel, id: Long, onUnavailable: (Int) -> Unit,
     redirect: (PasswordEntry) -> Boolean, content: @Composable (PasswordDetailSnapshot) -> Unit,
 ) {
     val entry: PasswordDetailEntryState = viewModel()
@@ -128,7 +133,7 @@ internal fun PasswordDetailDestination(
     if (!allowed) {
         LaunchedEffect(entry, id) {
             destinationLife.currentStateFlow.first { it == Lifecycle.State.RESUMED }
-            onUnavailable()
+            onUnavailable(passwordDetailErrorMessage(resume.exceptionOrNull()))
         }
         return
     }
@@ -138,9 +143,9 @@ internal fun PasswordDetailDestination(
             withContext(Dispatchers.IO) { requireNotNull(model.readPasswordDetail(id)).also { it.requireCurrent() } }
                 .also { it.requireCurrent(); check(!it.entry.isDeleted) }
         } catch (e: CancellationException) { throw e }
-          catch (_: Exception) {
+          catch (error: Exception) {
             destinationLife.currentStateFlow.first { it == Lifecycle.State.RESUMED }
-            onUnavailable()
+            onUnavailable(passwordDetailErrorMessage(error))
             return@LaunchedEffect
         }
         if (!redirect(read.entry)) selected = read

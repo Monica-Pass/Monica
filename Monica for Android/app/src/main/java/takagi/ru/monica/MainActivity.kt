@@ -2643,8 +2643,8 @@ fun MonicaContent(
                     }
                 }
                 takagi.ru.monica.ui.screens.PasswordDetailDestination(viewModel, passwordId,
-                    onUnavailable = {
-                        android.widget.Toast.makeText(context, R.string.legacy_ui_view_load_failed, android.widget.Toast.LENGTH_SHORT).show()
+                    onUnavailable = { message ->
+                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                         navigateBackFromPasswordDetail()
                     },
                     redirect = { entry ->

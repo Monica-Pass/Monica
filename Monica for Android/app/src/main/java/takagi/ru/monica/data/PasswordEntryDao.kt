@@ -3,6 +3,8 @@ package takagi.ru.monica.data
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
+data class MdbxPasswordIdentity(val id: Long, val replicaGroupId: String?, val mdbxNativeRef: String?)
+
 /**
  * Data Access Object for password entries
  *
@@ -581,6 +583,11 @@ interface PasswordEntryDao {
     @Transaction
     @Query("SELECT * FROM password_entries WHERE mdbx_database_id = :databaseId AND isDeleted = 0 AND isArchived = 0")
     suspend fun getByMdbxDatabaseIdSync(databaseId: Long): List<PasswordEntry>
+
+    @Transaction
+    @Query("""SELECT id, replica_group_id AS replicaGroupId, mdbx_native_ref AS mdbxNativeRef
+        FROM password_entries WHERE mdbx_database_id = :databaseId""")
+    suspend fun getMdbxPasswordIdentities(databaseId: Long): List<MdbxPasswordIdentity>
 
     /** Identity reconciliation includes hidden projections; it never discloses tombstone payloads. */
     @Query("SELECT * FROM password_entries WHERE mdbx_database_id = :databaseId")

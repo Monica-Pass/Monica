@@ -72,12 +72,8 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
     }
     fun fields(id: Long): List<CustomField>? = baselines[id]?.let { checkSession(epoch); MdbxPasswordEditorPayload.fields(it.detail, id) }
     private fun decrypt(value: String): String = security.decryptDataIfMonicaCiphertext(value)
-    private fun physicalId(vault: MdbxVault, entry: PasswordEntry): String {
-        MdbxNativeReference.decode(entry.mdbxNativeRef)?.let { return it.objectId }
-        val replica = entry.replicaGroupId
-        if (replica != null && runCatching { UUID.fromString(replica) }.isSuccess && vault.getObjectSummary(replica) != null) return replica
-        return mdbx2PhysicalEntryId(vault.info().vaultId, mdbxPasswordObjectId(entry))
-    }
+    private fun PasswordEntry.identity() = MdbxPasswordIdentity(id, replicaGroupId, mdbxNativeRef)
+
     private fun frontier(branches: List<MdbxBranchInfo>) = branches.associate { it.branchId to it.headCommitId }
     private fun sameSource(a: LocalMdbxDatabase, b: LocalMdbxDatabase): Boolean =
         a.id == b.id && a.filePath == b.filePath && a.workingCopyPath == b.workingCopyPath &&
@@ -89,7 +85,8 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
     suspend fun loadForAction(owner: PasswordEntry): PasswordEntry {
         val deleted = sessions.withVault(requireNotNull(owner.mdbxDatabaseId)) { source, vault ->
             checkSession(epoch); requireMdbxAppReplicaAllowed(source)
-            val summary = requireNotNull(vault.getObjectSummary(physicalId(vault, owner)))
+            val objectId = physicalId(vault, vault.info().vaultId, owner.identity())
+            val summary = requireNotNull(vault.getObjectSummary(objectId))
             require(summary.objectTypeId == "login" && summary.payloadSchemaVersion == 1u)
             if (summary.deleted) owner.copy(title = summary.title, isDeleted = true,
                 mdbxFolderId = summary.collectionId,
@@ -170,16 +167,15 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
                 }
             }
         }
-        val room = db.passwordEntryDao().getAllByMdbxDatabaseIdSync(databaseId)
         val loaded = sessions.withNativeReadVault(databaseId) { source, vault ->
             checkSession(token)
             requireMdbxAppReplicaAllowed(source)
             val before = vault.listBranches()
             val groupRevision = vault.getVaultRevision()
             val indexEpoch = MdbxPasswordGroupIndex.epoch()
-            val vaultId = vault.info().vaultId
+            val vaultId = groupRevision.vaultId
             val root = Mdbx2VaultSessionExecutor.rootProjectId(vaultId)
-            val original = readObject(vault, physicalId(vault, owner))
+            val original = readObject(vault, physicalId(vault, vaultId, owner.identity()))
             val primary = MdbxPasswordEditorPayload.decode(original, owner, root, security::encryptData, ::decrypt)
             val group = primary.passwordGroupId
             val details = mutableListOf(original)
@@ -200,7 +196,7 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
                 check(groupRevision == vault.getVaultRevision()) { "MDBX group changed; reload" }
                 if (members == null) MdbxPasswordGroupIndex.complete(source, groupRevision, relationships, indexEpoch)
             }
-            val knownIds = room.associateBy { physicalId(vault, it) }
+            val knownIds = db.mdbxPasswordProjections(databaseId, vault, vaultId, details.mapTo(mutableSetOf()) { it.summary.id })
             val result = details.map { detail ->
                 val local = knownIds[detail.summary.id] ?: PasswordEntry(title = "", website = "", username = "", password = "", mdbxDatabaseId = databaseId)
                 val decoded = MdbxPasswordEditorPayload.decode(detail, local, root, security::encryptData, ::decrypt).copy(
@@ -238,13 +234,12 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
     private suspend fun readCommitted(source: LocalMdbxDatabase, vault: MdbxVault,
         targets: List<MdbxOperationJournal.Target>, token: Long): Projection {
         val revision = vault.getVaultRevision()
-        val known = db.passwordEntryDao().getAllByMdbxDatabaseIdSync(source.id)
+        val known = db.mdbxPasswordProjections(source.id, vault, revision.vaultId, targets.mapTo(mutableSetOf()) { it.objectId },
+            targets.filter { it.roomId != 0L }.associate { it.roomId to it.objectId })
         val removed = mutableListOf<Long>()
         val saved = targets.mapNotNull { target ->
             require(target.kind == "password")
-            val matches = known.filter { (target.roomId != 0L && it.id == target.roomId) || physicalId(vault, it) == target.objectId }
-            require(matches.size <= 1) { "Ambiguous MDBX password projection" }
-            val previous = matches.singleOrNull()
+            val previous = known[target.objectId]
             val summary = requireNotNull(vault.getObjectSummary(target.objectId))
             if (summary.deleted) { previous?.let { removed += it.id }; null }
             else (previous ?: PasswordEntry(title = "", website = "", username = "", password = "", mdbxDatabaseId = source.id)) to
@@ -314,10 +309,9 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
             if (previous != null) {
                 check(previous.source == sourceId && previous.vaultId == revision.vaultId) { "MDBX source changed; preserve pending save" }
                 if (vault.getOperationReceipt(previous.operationId) != null) {
-                    val restored = publish(readCommitted(source, vault, previous.targets, token), token)
                     completed = previous.operationId
                     recoveredDifferentRequest = previous.requestHash != requestHash
-                    return@withMutatingVault restored
+                    return@withMutatingVault null
                 }
                 check(previous.requestHash == requestHash && previous.revisionHash == revisionHash(revision)) {
                     "MDBX save outcome is unresolved; reopen its original source"
@@ -339,24 +333,7 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
             val destinations = rows.mapNotNull { (draft, _) ->
                 if (draft.id == 0L) draft.mdbxFolderId?.takeIf(String::isNotBlank) ?: root else null
             }.distinct()
-            for (folder in destinations) {
-                val scope = if (folder == root && vault.getCollectionSummary(root) == null) {
-                    MdbxTigaScope(MdbxTigaScopeType.VAULT, null)
-                } else {
-                    MdbxTigaScope(MdbxTigaScopeType.PROJECT, folder)
-                }
-                val decision = vault.authorizeTigaOperation(scope, MdbxTigaOperation.REVEAL_SECRET,
-                    MdbxDeviceContext(
-                        assurance = MdbxDeviceAssurance.STANDARD,
-                        secureClipboardAvailable = false,
-                        screenCaptureProtectionAvailable = false,
-                        secureTempFilesAvailable = true
-                    ))
-                check(decision.outcome == MdbxAuthorizationOutcome.ALLOW ||
-                    decision.outcome == MdbxAuthorizationOutcome.ALLOW_WITH_CONSTRAINTS) {
-                    "MDBX object disclosure was not authorized"
-                }
-            }
+            for (folder in destinations) vault.requireReadablePasswordDestination(root, folder)
             val commands = mutableListOf<MdbxWriteCommand>()
             val targets = rows.mapIndexed { index, (draft, fields) ->
                 require(draft.keepassDatabaseId == null && draft.bitwardenVaultId == null && draft.mdbxDatabaseId == databaseId)
@@ -406,13 +383,15 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
                     vault.commitNativeOperation(revision, "native-password-editor", commands, operationId = operation.operationId)
                 }
                 requestContext.ensureActive(); checkSession(token)
-                publish(readCommitted(source, vault, targets, token), token).also { completed = operation.operationId }
+                // Read back once, after transport finalization and verification of the receipt.
+                completed = operation.operationId
+                null
             } else publish(readCommitted(source, vault, targets, token), token)
         }
         // The external-file executor must also return successfully before acknowledging recovery.
         val refreshed = completed?.let { operationId -> journal.finish(sessions, databaseId, operationId, { checkSession(token) }) { source, vault, pending ->
             publish(readCommitted(source, vault, pending.targets, token), token)
-        } } ?: result
+        } } ?: checkNotNull(result)
         check(!recoveredDifferentRequest) { "Previous MDBX save recovered; reopen the editor" }
         refreshed
     } }
@@ -455,4 +434,32 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
         checkSession(token)
         result
     }
+}
+
+private fun physicalId(vault: MdbxVault, vaultId: String, row: MdbxPasswordIdentity): String {
+    MdbxNativeReference.decode(row.mdbxNativeRef)?.let { return it.objectId }
+    val replica = row.replicaGroupId
+    // Older projections can carry a non-canonical UUID. A logical password: ID
+    // is never a UUID and does not need a JNI lookup or an exception per row.
+    if (replica != null && ':' !in replica) {
+        val uuid = runCatching { UUID.fromString(replica) }.getOrNull()
+        if (uuid != null && (uuid.toString() == replica || vault.getObjectSummary(replica) != null)) return replica
+    }
+    return mdbx2PhysicalEntryId(vaultId, mdbxPasswordObjectId(row.id, replica))
+}
+
+/** Include tombstones when reconciling IDs, but only fetch the selected full rows. */
+internal suspend fun PasswordDatabase.mdbxPasswordProjections(databaseId: Long, vault: MdbxVault, vaultId: String,
+    objectIds: Set<String>, expectedIds: Map<Long, String> = emptyMap()): Map<String, PasswordEntry> = withTransaction {
+    val dao = passwordEntryDao()
+    val matches = mutableMapOf<String, Long>()
+    for (row in dao.getMdbxPasswordIdentities(databaseId)) {
+        val objectId = physicalId(vault, vaultId, row)
+        expectedIds[row.id]?.let { require(it == objectId) { "MDBX password identity changed" } }
+        if (objectId in objectIds) {
+            require(matches.put(objectId, row.id) == null) { "Ambiguous MDBX password projection" }
+        }
+    }
+    val rows = matches.values.chunked(500).flatMap { dao.getPasswordsByIds(it) }.associateBy { it.id }
+    matches.mapValues { rows.getValue(it.value) }
 }

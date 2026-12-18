@@ -134,7 +134,7 @@ internal class MdbxOperationJournal(context: Context, private val security: Secu
     companion object {
         private val locks = ConcurrentHashMap<String, Mutex>()
         fun digest(value: String): String = MessageDigest.getInstance("SHA-256")
-            .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+            .digest(value.toByteArray(Charsets.UTF_8)).mdbxHex()
         fun source(database: LocalMdbxDatabase): String {
             val path = File(database.resolvedActiveFilePath()).canonicalFile
             val identity = checkNotNull(Files.readAttributes(path.toPath(), BasicFileAttributes::class.java).fileKey())

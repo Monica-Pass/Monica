@@ -16,4 +16,5 @@
     <string name="mdbx_native_app_locked">Aby kontynuować, odblokuj Monica w zwykły sposób.</string>
     <string name="mdbx_client_mode_unsupported_title">Glitter nie jest jeszcze obsługiwany</string>
     <string name="mdbx_client_mode_unsupported">Klient Android nie obsługuje jeszcze Glitter. Wybierz Sky, Multi lub Power. Istniejące pliki i rekordy bazy danych są zachowywane bez automatycznego obniżania wersji lub konwersji. Aby uzyskać do nich dostęp, użyj klienta obsługującego Glitter.</string>
+    <string name="mdbx_password_disclosure_denied">Zasady MDBX uniemożliwiają wyświetlanie i automatyczne uzupełnianie haseł na tym urządzeniu. Użyj zgodnego urządzenia lub zaimportuj oryginalny plik do nowego sejfu Sky lub Multi.</string>
 </resources>

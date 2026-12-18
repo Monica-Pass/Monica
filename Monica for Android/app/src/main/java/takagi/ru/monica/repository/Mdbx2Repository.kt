@@ -1773,6 +1773,11 @@ class Mdbx2Repository(
                         "A previous import batch is unresolved; retry that import first"
                     }
                 }
+                // Authorization can change after the import preview or between resumed batches.
+                val root = Mdbx2VaultSessionExecutor.rootProjectId(revision.vaultId)
+                pending.filter { it.entryType == "login" }.map { it.folderId }.distinct().forEach { folder ->
+                    vault.requireReadablePasswordDestination(root, folder)
+                }
                 val intent = previous ?: MdbxOperationJournal.Pending(source, revision.vaultId, hash, UUID.randomUUID().toString(),
                     pending.map { MdbxOperationJournal.Target("import", 0, it.entryId) }, MdbxOperationJournal.digest(revision.toString()), hash)
                 if (previous == null) journal.writePrepared(databaseId, intent)
@@ -1805,7 +1810,13 @@ class Mdbx2Repository(
                 pendingBytes += bytes
                 if (largeEntry) flush()
             }
-            for (entry in passwords) append(passwordMutation(entry, normalizedImport = true))
+            for (batch in passwords.chunked(64)) {
+                val fields = customFieldDao?.getFieldsByEntryIds(batch.map { it.id }).orEmpty().groupBy { it.entryId }
+                for (entry in batch) {
+                    val ordered = fields[entry.id].orEmpty().sortedWith(compareBy({ it.sortOrder }, { it.id }))
+                    append(passwordMutation(entry, importVault = vault, importFields = ordered))
+                }
+            }
             for (item in secureItems) append(secureItemMutation(item))
             for (passkey in passkeys) append(passkeyMutation(passkey))
             flush()
@@ -2877,15 +2888,20 @@ class Mdbx2Repository(
         return count.coerceIn(1, MAX_PENDING_SYNC_ITEMS)
     }
 
-    private suspend fun passwordMutation(entry: PasswordEntry, normalizedImport: Boolean = false): EntryMutation? {
+    private suspend fun passwordMutation(
+        entry: PasswordEntry,
+        importVault: MdbxVault? = null,
+        importFields: List<takagi.ru.monica.data.CustomField>? = null,
+    ): EntryMutation? {
         val databaseId = entry.mdbxDatabaseId ?: return null
+        val normalizedImport = importVault != null
         MdbxUnknownEntry.requireEditable(entry)
-        entry.replicaGroupId?.takeIf { runCatching { UUID.fromString(it) }.isSuccess }?.let { nativeId ->
-            sessions.withNativeReadVault(databaseId) { _, vault ->
-                val native = vault.getObjectSummary(nativeId)
-                require(native == null || native.objectTypeId == "login") {
-                    "Cannot edit a native MDBX object through the password adapter"
-                }
+        entry.replicaGroupId?.takeIf { ':' !in it && runCatching { UUID.fromString(it) }.isSuccess }?.let { nativeId ->
+            // Imports already hold this vault's non-reentrant lock, including resumed UUID-based rows.
+            val native = if (importVault != null) importVault.getObjectSummary(nativeId)
+                else sessions.withNativeReadVault(databaseId) { _, vault -> vault.getObjectSummary(nativeId) }
+            require(native == null || native.objectTypeId == "login") {
+                "Cannot edit a native MDBX object through the password adapter"
             }
         }
         val entryId = passwordObjectId(entry)
@@ -2908,7 +2924,7 @@ class Mdbx2Repository(
             authenticatorKeyPlain = decryptSensitiveValue(entry.authenticatorKey, "authenticator_key", entry.id),
             decryptSensitiveContent = { value -> decryptSensitiveValue(value, "payment", entry.id) },
             boundNoteEntryId = resolveBoundNoteEntryId(entry),
-            customFieldRows = customFieldDao?.getFieldsByEntryIdSync(entry.id).orEmpty()
+            customFieldRows = importFields ?: customFieldDao?.getFieldsByEntryIdSync(entry.id).orEmpty()
         )
         payload.put("monica_password_encoding", "plaintext-v1")
         return EntryMutation(

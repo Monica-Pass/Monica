@@ -238,7 +238,7 @@ fun PasswordDetailScreen(
     var frame by remember(viewModel, passwordId) { mutableStateOf(returned?.frame) }
     val currentBack by rememberUpdatedState(onNavigateBack)
     val destinationLife = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    fun invalidateDetail(showError: Boolean = false) {
+    fun invalidateDetail(errorMessage: Int? = null) {
         frame = null
         entryState?.clear()
         if (isLeavingDetail) return
@@ -247,7 +247,7 @@ fun PasswordDetailScreen(
         // leave the stack untouched unless this destination actually resumes.
         coroutineScope.launch {
             if (entryState != null) destinationLife.currentStateFlow.first { it == androidx.lifecycle.Lifecycle.State.RESUMED }
-            if (showError) Toast.makeText(context, R.string.legacy_ui_view_load_failed, Toast.LENGTH_SHORT).show()
+            if (errorMessage != null) Toast.makeText(context, errorMessage, Toast.LENGTH_LONG).show()
             currentBack()
         }
     }
@@ -545,7 +545,7 @@ fun PasswordDetailScreen(
 
     fun detailUnavailable(error: Exception) {
         android.util.Log.w("PasswordDetailScreen", "Detail unavailable: ${error::class.simpleName}")
-        invalidateDetail(showError = true)
+        invalidateDetail(passwordDetailErrorMessage(error))
     }
 
     suspend fun resolveDetailSnapshots(

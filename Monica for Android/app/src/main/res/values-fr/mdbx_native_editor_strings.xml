@@ -16,4 +16,5 @@
     <string name="mdbx_native_app_locked">Déverrouillez Monica selon la procédure habituelle de l’application pour continuer.</string>
     <string name="mdbx_client_mode_unsupported_title">Glitter n\'est pas encore pris en charge</string>
     <string name="mdbx_client_mode_unsupported">Le client Android ne prend pas encore en charge Glitter. Choisissez Sky, Multi ou Power. Les fichiers et enregistrements de base de données existants sont conservés sans rétrogradation ni conversion automatique. Utilisez un client prenant en charge Glitter pour y accéder.</string>
+    <string name="mdbx_password_disclosure_denied">La politique MDBX empêche cet appareil d’afficher et de remplir automatiquement les mots de passe. Utilisez un appareil compatible ou importez le fichier original dans un nouveau coffre Sky ou Multi.</string>
 </resources>

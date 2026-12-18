@@ -177,6 +177,13 @@ internal class Mdbx2VaultSessionExecutor(
         databaseId: Long,
         scope: MdbxTigaScope = MdbxTigaScope(MdbxTigaScopeType.VAULT, null),
         block: suspend (LocalMdbxDatabase, MdbxVault) -> T
+    ): T = withNativeReadVault(databaseId, listOf(scope), block)
+
+    /** Each entry is disclosed independently. The shortest native policy bounds reuse of the handle. */
+    suspend fun <T> withNativeReadVault(
+        databaseId: Long,
+        scopes: List<MdbxTigaScope>,
+        block: suspend (LocalMdbxDatabase, MdbxVault) -> T
     ): T = withContext(Dispatchers.IO) {
         Mdbx2NativeRuntime.ensureLoaded()
         vaultLocks.getOrPut(databaseId) { Mutex() }.withLock {
@@ -186,16 +193,17 @@ internal class Mdbx2VaultSessionExecutor(
             writers.withLock(file) {
             Mdbx2NativeReadSessions.read(database, file,
                 open = { openVaultForRead(database, file) },
-                scope = scope,
+                scopes = scopes,
                 block = { vault ->
                     val lease = MdbxSourceLease(database, databaseDao, vault, kotlinx.coroutines.currentCoroutineContext())
                     withContext(lease.context()) {
                         lease.beforeWrite()
-                        val before = vault.incrementalSyncCheckpoint()
+                        val before = if (database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL)
+                            vault.incrementalSyncCheckpoint() else null
                         block(database, vault).also {
                             lease.verifySource()
-                            MdbxExternalPublicationBaselines.observedRead(MdbxOperationJournal.source(database),
-                                vault.info().vaultId, before, vault.incrementalSyncCheckpoint())
+                            if (before != null) MdbxExternalPublicationBaselines.observedRead(
+                                MdbxOperationJournal.source(database), vault.info().vaultId, before, vault.incrementalSyncCheckpoint())
                         }
                     }
                 })

@@ -16,4 +16,5 @@
     <string name="mdbx_native_app_locked">循應用常例解鎖 Monica，乃可續行。</string>
     <string name="mdbx_client_mode_unsupported_title">尚不支持 Glitter</string>
     <string name="mdbx_client_mode_unsupported">Android 客户端尚不支持 Glitter。请选择 Sky、Multi 或 Power。既有数据库文件与记录皆留，不自动降级或转换。欲访问之，请用支持 Glitter 之客户端。</string>
+    <string name="mdbx_password_disclosure_denied">此機未合 MDBX 安全之需，無由閱密碼、代填。請用相宜之機，或以原檔匯入新建之 Sky 或 Multi 庫。</string>
 </resources>

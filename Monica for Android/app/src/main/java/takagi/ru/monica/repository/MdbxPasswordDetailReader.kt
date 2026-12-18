@@ -47,31 +47,41 @@ internal class MdbxPasswordDetailReader(context: Context, private val db: Passwo
             if (summaries.size > MdbxPasswordGroupIndex.MAX_OBJECTS)
                 return PasswordDetailGroupSnapshot(listOf(primary), false)
             val relations = mutableListOf<Triple<String, UInt, String>>()
-            // Release the native connection between objects, so cancellation and foreground reads can proceed.
-            for (summary in summaries) {
-                currentCoroutineContext().ensureActive(); primary.requireCurrent()
-                val relation = if (summary.id == ref.objectId) buildJsonObject { put("password_group_id", groupId) }.toString()
-                else sessions.withNativeReadVault(databaseId, MdbxTigaScope(MdbxTigaScopeType.ENTRY, summary.id)) { _, vault ->
+            // Keep only the group field. Yield between batches so other reads can acquire the file lock.
+            for (batch in summaries.chunked(32)) {
+                val scopes = batch.map { MdbxTigaScope(MdbxTigaScopeType.ENTRY, it.id) }
+                sessions.withNativeReadVault(databaseId, scopes) { source, vault ->
+                    check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
                     check(vault.getVaultRevision() == revision)
-                    val detail = readObject(vault, summary.id)
-                    val payload = Json.parseToJsonElement(detail.payload).jsonObject
-                    buildJsonObject { payload["password_group_id"]?.let { put("password_group_id", it) } }.toString()
+                    for (summary in batch) {
+                        currentCoroutineContext().ensureActive()
+                        primary.requireCurrent()
+                        val group = if (summary.id == ref.objectId) JsonPrimitive(groupId) else {
+                            Json.parseToJsonElement(vault.readObjectPayload(summary)).jsonObject["password_group_id"]
+                        }
+                        val relation = buildJsonObject { group?.let { put("password_group_id", it) } }
+                        relations += Triple(summary.id, summary.version, relation.toString())
+                    }
+                    check(vault.getVaultRevision() == revision)
+                    primary.requireCurrent()
                 }
-                relations += Triple(summary.id, summary.version, relation)
                 yield()
             }
             members = sessions.withNativeReadVault(databaseId) { source, vault ->
-                check(vault.getVaultRevision() == revision); primary.requireCurrent()
+                primary.requireCurrent()
+                check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
+                check(vault.getVaultRevision() == revision)
                 MdbxPasswordGroupIndex.complete(source, revision, relations, indexEpoch)
                 MdbxPasswordGroupIndex.members(source, revision, groupId)
             }
         }
         val ids = members ?: return PasswordDetailGroupSnapshot(listOf(primary), false)
         check(ref.objectId in ids)
-        val identities = db.passwordEntryDao().getAllByMdbxDatabaseIdSync(databaseId).associateBy { row ->
-            MdbxNativeReference.decode(row.mdbxNativeRef)?.objectId ?: row.replicaGroupId?.takeIf {
-                runCatching { UUID.fromString(it) }.isSuccess
-            } ?: mdbx2PhysicalEntryId(ref.vaultId, mdbxPasswordObjectId(row))
+        val identities = if (ids.size == 1) emptyMap() else sessions.withNativeReadVault(databaseId) { source, vault ->
+            primary.requireCurrent()
+            check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
+            check(vault.getVaultRevision() == revision)
+            db.mdbxPasswordProjections(databaseId, vault, revision.vaultId, ids)
         }
         val loaded = ids.filter { it != ref.objectId }.mapNotNull { id -> identities[id]?.let { row ->
             load(row).also { check(it.entry.passwordGroupId == groupId) }

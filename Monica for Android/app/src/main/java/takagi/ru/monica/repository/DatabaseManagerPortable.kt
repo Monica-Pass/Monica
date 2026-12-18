@@ -652,7 +652,7 @@ internal suspend fun managerTransferPortable(repo: DatabaseManagerRepository, so
         }
         val writer = ImportDestinationWriter(repo.context, target.database,
             PasswordRepository(repo.db.passwordEntryDao()), SecureItemRepository(repo.db.secureItemDao()), destinationFolder = targetFolder)
-        writer.validate()
+        writer.validate(includesPasswords = password != null)
         val fields = password?.let { snapshot.fields[it.id].orEmpty() }.orEmpty()
         val normalizeLocalSensitiveValues = source.database.kind == ImportDestinationKind.LOCAL
         val mappedPassword = password?.let { original ->

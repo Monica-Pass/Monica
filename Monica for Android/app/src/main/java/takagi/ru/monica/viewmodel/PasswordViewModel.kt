@@ -1929,10 +1929,13 @@ class PasswordViewModel internal constructor(
     ): Boolean {
         val bridge = keepassBridge ?: return false
         val revision = snapshot.sessionRevision ?: return false
+        // Prepare the expensive comparisons without claiming either the KDBX mutation lock
+        // or Room's writer. The bridge checks the native revision before publishing.
+        val passwords = if (refreshPasswords) prepareKeePassProjection(databaseId, snapshot.passwords) else null
         return bridge.applyCurrentLegacyProjection(databaseId, revision) {
             val kinds = mutableSetOf<takagi.ru.monica.keepass.KeePassProjectionKind>()
-            if (refreshPasswords) {
-                upsertKeePassEntries(databaseId, snapshot.passwords)
+            if (passwords != null) {
+                upsertKeePassEntries(databaseId, passwords)
                 kinds += takagi.ru.monica.keepass.KeePassProjectionKind.PASSWORD
             }
             if (refreshTotp) {
@@ -1943,11 +1946,79 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    private suspend fun upsertKeePassEntries(databaseId: Long, entries: List<KeePassEntryData>) =
+    private class PreparedKeePassPassword(
+        val previousCiphertext: String?,
+        val ciphertext: String,
+        val samePlaintext: Boolean,
+    )
+
+    private fun prepareKeePassPassword(item: KeePassEntryData, existing: PasswordEntry?): PreparedKeePassPassword {
+        val normalizedPassword = normalizeIncomingKeePassPassword(item.password)
+        val existingPlainPassword = existing?.let { decryptForDisplay(it.password) }.orEmpty()
+        // Reuse only ciphertext that already has the protection encryptData would
+        // choose. Legacy/V2 values still migrate; C2 must migrate when a master
+        // password is enabled so password recovery never loses those values.
+        val canReusePassword = existing != null && normalizedPassword.isNotBlank() &&
+            normalizedPassword == existingPlainPassword &&
+            (existing.password.startsWith("MDK|") ||
+                (existing.password.startsWith("C2|") && !securityManager.isMasterPasswordSet()))
+        val encryptedPassword = if (canReusePassword) {
+            requireNotNull(existing).password
+        } else if (existing != null && normalizedPassword.isBlank()) {
+            if (existingPlainPassword.isNotBlank()) {
+                Log.w(
+                    "PasswordViewModel",
+                    "Skip KeePass blank-password overwrite for entryId=${existing.id}, title=${existing.title}"
+                )
+                existing.password
+            } else {
+                securityManager.encryptData(normalizedPassword)
+            }
+        } else {
+            securityManager.encryptData(normalizedPassword)
+        }
+        val importedPlainPassword = if (existing != null && encryptedPassword == existing.password) {
+            existingPlainPassword
+        } else {
+            normalizedPassword
+        }
+        return PreparedKeePassPassword(existing?.password, encryptedPassword, importedPlainPassword == existingPlainPassword)
+    }
+
+    private class KeePassProjection(
+        val entries: List<KeePassEntryData>,
+        val passwords: List<PreparedKeePassPassword>,
+        val rawCount: Int,
+        val activeBefore: Int,
+        val checkGeneration: () -> Unit,
+    )
+
+    private suspend fun prepareKeePassProjection(databaseId: Long, entries: List<KeePassEntryData>) =
         withContext(Dispatchers.IO) {
-        repository.applyKeePassProjection {
-        val incomingEntries = entries.filter { shouldImportKeePassPasswordEntry(it) }
-        val activeBefore = repository.getPasswordEntriesByKeePassDatabaseSync(databaseId).size
+            val generation = SecurityManager.dataReadGeneration.value
+            val lock = SessionManager.lockGeneration.value
+            val nativeLock = KeePassKdbxService.nativeLockVersions.value[databaseId]
+            fun checkGeneration() {
+                check(generation == SecurityManager.dataReadGeneration.value && lock == SessionManager.lockGeneration.value &&
+                    nativeLock == KeePassKdbxService.nativeLockVersions.value[databaseId]) {
+                    "KeePass projection authorization changed"
+                }
+            }
+            val incoming = entries.filter { shouldImportKeePassPasswordEntry(it) }
+            val active = repository.getPasswordEntriesByKeePassDatabaseSync(databaseId)
+            val activeByUuid = active.associateBy { it.keepassEntryUuid }
+            val prepared = incoming.map { item ->
+                currentCoroutineContext().ensureActive()
+                checkGeneration()
+                prepareKeePassPassword(item, item.entryUuid?.let(activeByUuid::get))
+            }
+            KeePassProjection(incoming, prepared, entries.size, active.size, ::checkGeneration)
+        }
+
+    private suspend fun upsertKeePassEntries(databaseId: Long, projection: KeePassProjection) = repository.applyKeePassProjection {
+        projection.checkGeneration()
+        val incomingEntries = projection.entries
+        val activeBefore = projection.activeBefore
         val recycleIncomingCount = incomingEntries.count { it.isInRecycleBin }
         val incomingKeys = incomingEntries
             .asSequence()
@@ -1956,12 +2027,12 @@ class PasswordViewModel internal constructor(
         Log.i(
             "PasswordViewModel",
             "KeePass password upsert begin: databaseId=$databaseId, " +
-                "raw=${entries.size}, importable=${incomingEntries.size}, " +
+                "raw=${projection.rawCount}, importable=${incomingEntries.size}, " +
                 "incomingRecycle=$recycleIncomingCount, activeBefore=$activeBefore, " +
                 "uniqueKeys=${incomingKeys.size}"
         )
 
-        incomingEntries.forEach { item ->
+        incomingEntries.forEachIndexed { index, item ->
             val hasStableKeePassUuid = !item.entryUuid.isNullOrBlank()
             val isRemoteConflictReplica = isRemoteConflictReplicaTitle(item.title)
             val existingByUuid = item.entryUuid
@@ -1985,35 +2056,11 @@ class PasswordViewModel internal constructor(
                 )
             }
             val sourceDates = takagi.ru.monica.keepass.resolveKeePassEntryDates(item.createdAtMillis, item.updatedAtMillis, existing?.createdAt, existing?.updatedAt)
-            val normalizedPassword = normalizeIncomingKeePassPassword(item.password)
-            val existingPlainPassword = existing?.let { decryptForDisplay(it.password) }.orEmpty()
-            // Reuse only ciphertext that already has the protection encryptData would
-            // choose. Legacy/V2 values still migrate; C2 must migrate when a master
-            // password is enabled so password recovery never loses those values.
-            val canReusePassword = existing != null && normalizedPassword.isNotBlank() &&
-                normalizedPassword == existingPlainPassword &&
-                (existing.password.startsWith("MDK|") ||
-                    (existing.password.startsWith("C2|") && !securityManager.isMasterPasswordSet()))
-            val encryptedPassword = if (canReusePassword) {
-                requireNotNull(existing).password
-            } else if (existing != null && normalizedPassword.isBlank()) {
-                if (existingPlainPassword.isNotBlank()) {
-                    Log.w(
-                        "PasswordViewModel",
-                        "Skip KeePass blank-password overwrite for entryId=${existing.id}, title=${existing.title}"
-                    )
-                    existing.password
-                } else {
-                    securityManager.encryptData(normalizedPassword)
-                }
-            } else {
-                securityManager.encryptData(normalizedPassword)
-            }
-            val importedPlainPassword = if (existing != null && encryptedPassword == existing.password) {
-                existingPlainPassword
-            } else {
-                normalizedPassword
-            }
+            // Recheck the selected row inside the transaction, including duplicate UUIDs,
+            // recycled entries and legacy ID matches that may differ from the snapshot.
+            val password = projection.passwords[index].takeIf { it.previousCiphertext == existing?.password }
+                ?: prepareKeePassPassword(item, existing)
+            val encryptedPassword = password.ciphertext
             if (existing != null) {
                 val isInRecycleBin = item.isInRecycleBin
                 val updated = existing.copy(
@@ -2051,7 +2098,7 @@ class PasswordViewModel internal constructor(
                     updatedAt = sourceDates.second
                 )
                 val presented = updated.withKeePassPresentation(item)
-                if (!existing.matchesKeePassImport(presented, importedPlainPassword, existingPlainPassword)) {
+                if (!existing.matchesKeePassImport(presented, password.samePlaintext)) {
                     repository.updatePasswordEntry(presented)
                 }
                 saveKeePassCustomFields(existing.id, item)
@@ -2098,15 +2145,14 @@ class PasswordViewModel internal constructor(
 
         val staleCount = reconcileKeePassEntries(databaseId, incomingKeys)
         val activeAfter = repository.getPasswordEntriesByKeePassDatabaseSync(databaseId).size
+        projection.checkGeneration()
         Log.i(
             "PasswordViewModel",
             "KeePass password upsert end: databaseId=$databaseId, " +
-                "raw=${entries.size}, importable=${incomingEntries.size}, " +
+                "raw=${projection.rawCount}, importable=${incomingEntries.size}, " +
                 "incomingRecycle=$recycleIncomingCount, staleRemoved=$staleCount, " +
                 "activeBefore=$activeBefore, activeAfter=$activeAfter"
         )
-    }
-
     }
 
     private fun PasswordEntry.withKeePassPresentation(source: KeePassEntryData): PasswordEntry {
@@ -2128,12 +2174,11 @@ class PasswordViewModel internal constructor(
 
     private fun PasswordEntry.matchesKeePassImport(
         imported: PasswordEntry,
-        importedPlainPassword: String,
-        existingPlainPassword: String
+        samePlaintext: Boolean
     ): Boolean {
         return copy(password = "", authenticatorKey = "") ==
             imported.copy(password = "", authenticatorKey = "") &&
-            existingPlainPassword == importedPlainPassword &&
+            samePlaintext &&
             decryptStoredSensitiveValue(authenticatorKey) == decryptStoredSensitiveValue(imported.authenticatorKey)
     }
 
@@ -5670,7 +5715,9 @@ class PasswordViewModel internal constructor(
                         val selectedTargetKeys = distinctTargets
                             .map(StorageTarget::stableKey)
                             .toSet()
-                        val allEntries = repository.getActiveSaveCandidates(originalIds, replicaGroupId)
+                        // A new UUID has no previous destinations to match or retire.
+                        val freshReplica = originalIds.isEmpty() && commonEntry.replicaGroupId.isNullOrBlank()
+                        val allEntries = if (freshReplica) emptyList() else repository.getActiveSaveCandidates(originalIds, replicaGroupId)
                         val originalEntries = originalIds.mapNotNull { id ->
                             allEntries.firstOrNull { it.id == id }
                         }
@@ -5771,7 +5818,7 @@ class PasswordViewModel internal constructor(
                                 }
                             }
 
-                        val activeReplicas = repository.getActiveSaveCandidates(emptyList(), replicaGroupId)
+                        val activeReplicas = if (freshReplica) emptyList() else repository.getActiveSaveCandidates(emptyList(), replicaGroupId)
                             .filter {
                                 it.replicaGroupId == replicaGroupId &&
                                     !it.isDeleted &&
@@ -6019,10 +6066,12 @@ class PasswordViewModel internal constructor(
             original.forEach { source -> destinations.forEach { target ->
                 requirePasswordSaveTarget(source, target)
             } }
-            val projectId = original.firstOrNull()?.explicitPasswordGroupId()
-                ?: commonEntry.explicitPasswordGroupId() ?: UUID.randomUUID().toString()
+            val existingProject = original.firstOrNull()?.explicitPasswordGroupId() ?: commonEntry.explicitPasswordGroupId()
+            val projectId = existingProject ?: UUID.randomUUID().toString()
             val replicaId = original.firstOrNull()?.replicaGroupId ?: projectId
-            val all = repository.getAllPasswordEntries().first().filter {
+            // A new project has no previous members or attachments to reconcile.
+            val all = if (originalIds.isEmpty() && existingProject == null) emptyList()
+            else repository.getAllPasswordEntries().first().filter {
                 !it.isDeleted && !it.isArchived && (it.explicitPasswordGroupId() == projectId ||
                     it.replicaGroupId == replicaId || it.id in originalIds)
             }

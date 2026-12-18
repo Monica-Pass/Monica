@@ -67,13 +67,22 @@ class MdbxPasswordEditorInstrumentedTest : MdbxAutofillFixture() {
     }
 
     @Test fun newCredentialRowsAreCreatedTogetherWithoutRoomAssignedNativeIds() = runBlocking {
-        val f = fixture(); val editor = editor()
+        val f = fixture()
+        SessionManager.markUnlocked()
+        Mdbx2NativeReadSessions.updateForeground(true)
+        val reads = mutableListOf<String>()
+        val editor = MdbxPasswordEditor(context, database, security) { vault, id ->
+            reads += id
+            readMdbxNativeObject(vault, id)
+        }
+        lease = editor.begin()
         val group = UUID.randomUUID().toString()
         val draft = PasswordEntry(title = "New group", website = "", username = "first", password = "one",
             mdbxDatabaseId = f.databaseId, mdbxFolderId = f.folderId, passwordGroupId = group)
         val before = native(f) { it.listCommitHistory(100u, null).items.size }
         val saved = editor.save(f.databaseId, listOf(draft to emptyList(), draft.copy(username = "second", password = "two") to emptyList()))
         assertEquals(2, saved.size); assertNotEquals(saved[0].replicaGroupId, saved[1].replicaGroupId)
+        assertEquals("Only read each newly committed object once", saved.map { it.replicaGroupId }, reads)
         native(f) { v ->
             assertEquals(before + 1, v.listCommitHistory(100u, null).items.size)
             saved.forEach { assertNotNull(v.getObjectSummary(it.replicaGroupId!!)) }
