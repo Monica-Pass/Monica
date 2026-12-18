@@ -1,7 +1,7 @@
 package takagi.ru.monica.bitwarden.service
 
 import android.content.Context
-import android.util.Base64
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -67,16 +67,14 @@ internal class BitwardenEditorAuthorization(
     fun copyKey(vaultId: Long): SymmetricCryptoKey {
         check(isVaultCurrent(vaultId)) { "Bitwarden editor session changed" }
         val vault = requireNotNull(grants[vaultId]).vault
-        fun decode(value: String): ByteArray = Base64.decode(
-            String(Base64.decode(value, Base64.NO_WRAP), Charsets.UTF_8), Base64.NO_WRAP)
-        val enc = decode(requireNotNull(vault.encryptedEncKey))
-        var mac: ByteArray? = null
-        try {
-            mac = decode(requireNotNull(vault.encryptedMacKey))
-            check(isVaultCurrent(vaultId)) { "Bitwarden keys unavailable" }
-            return takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec.requireGeneralPurpose(
-                takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec.fromStorageParts(enc, mac))
-        } finally { enc.fill(0); mac?.fill(0) }
+        val secrets = BitwardenVaultSecrets(security)
+        // Request-only authorization must not write or unlock a legacy account.
+        val key = secrets.accountKey(secrets.prepareMigration(vault))
+        if (!isVaultCurrent(vaultId)) {
+            key.clear()
+            error("Bitwarden editor session changed")
+        }
+        return key
     }
 
     override fun close() { active = false; grants.clear() }

@@ -1,5 +1,8 @@
 package takagi.ru.monica.utils
 
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets.Field
+
 import android.net.NetworkInfo
 import android.widget.Toast
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
@@ -1032,6 +1035,9 @@ class WebDavHelper(
             // Keep the existing skipped-credentials warning and omit Bitwarden configuration entirely.
             val bitwardenVaultBackups = if (backupEncryptPassword.isNullOrEmpty()) emptyList() else bitwardenVaults.map { vault ->
                 bitwardenRepository.withVaultTransportForBackup(vault.id) { current, environment ->
+                    val secrets = BitwardenVaultSecrets(securityManager)
+                    fun backup(field: Field, stored: String?) = encryptSensitiveBackupValue(
+                        secrets.forBackup(current.id, field, stored), backupEncryptPassword)
                     BitwardenVaultBackupEntry(
                         email = current.email,
                         userId = current.userId,
@@ -1041,12 +1047,12 @@ class WebDavHelper(
                         apiUrl = environment.api.toString(),
                         eventsUrl = current.eventsUrl,
                         transport = BitwardenTransportBackupCodec.seal(current, environment, backupEncryptPassword, strings),
-                        encryptedAccessToken = encryptSensitiveBackupValue(current.encryptedAccessToken, backupEncryptPassword),
-                        encryptedRefreshToken = encryptSensitiveBackupValue(current.encryptedRefreshToken, backupEncryptPassword),
+                        encryptedAccessToken = backup(Field.ACCESS, current.encryptedAccessToken),
+                        encryptedRefreshToken = backup(Field.REFRESH, current.encryptedRefreshToken),
                         accessTokenExpiresAt = current.accessTokenExpiresAt,
-                        encryptedMasterKey = encryptSensitiveBackupValue(current.encryptedMasterKey, backupEncryptPassword),
-                        encryptedEncKey = encryptSensitiveBackupValue(current.encryptedEncKey, backupEncryptPassword),
-                        encryptedMacKey = encryptSensitiveBackupValue(current.encryptedMacKey, backupEncryptPassword),
+                        encryptedMasterKey = backup(Field.MASTER, current.encryptedMasterKey),
+                        encryptedEncKey = backup(Field.ENC, current.encryptedEncKey),
+                        encryptedMacKey = backup(Field.MAC, current.encryptedMacKey),
                         kdfType = current.kdfType,
                         kdfIterations = current.kdfIterations,
                         kdfMemory = current.kdfMemory,
@@ -6297,7 +6303,7 @@ class WebDavHelper(
     }
 
     private fun encryptSensitiveBackupValue(value: String?, backupEncryptPassword: String?): String? {
-        val sanitizedValue = value?.takeIf { it.isNotBlank() } ?: return null
+        val sanitizedValue = value ?: return null
         val password = backupEncryptPassword ?: return null
         return EncryptionHelper.encryptString(sanitizedValue, password, strings)
     }

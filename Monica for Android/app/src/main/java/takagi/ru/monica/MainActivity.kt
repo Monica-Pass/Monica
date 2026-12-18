@@ -1212,6 +1212,7 @@ fun MonicaContent(
             // The visible page owns Bitwarden auto-sync, including its startup delay.
             // Authentication alone does not identify a database to sync.
             withContext(Dispatchers.IO) {
+                takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets(securityManager).migrateAll(database)
                 // Visible note text depends on this small repair, so it does not wait for the startup delay.
                 runCatching {
                     takagi.ru.monica.notes.domain.NoteCiphertextRepair.run(database.secureItemDao(), securityManager)

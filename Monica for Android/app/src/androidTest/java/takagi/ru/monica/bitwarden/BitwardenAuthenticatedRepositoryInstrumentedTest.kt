@@ -2,6 +2,8 @@ package takagi.ru.monica.bitwarden
 
 import android.content.SharedPreferences
 import android.util.Base64
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets.Field
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayInputStream
@@ -376,13 +378,76 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
         }
     }
 
+    @Test fun migrationIsAtomicAcrossRacingReadersAndRejectsStaleSnapshots(): Unit = runBlocking {
+        withFixture { f ->
+            val id = f.loginSuccessfully().id
+            f.repository.forceLock(id)
+            val source = f.row()
+            val db = PasswordDatabase.getDatabase(context)
+            val dao = db.bitwardenVaultDao()
+            val secrets = BitwardenVaultSecrets(SecurityManager(context))
+            val legacy = source.copy(
+                encryptedAccessToken = secrets.forBackup(id, Field.ACCESS, source.encryptedAccessToken),
+                encryptedRefreshToken = secrets.forBackup(id, Field.REFRESH, source.encryptedRefreshToken),
+                encryptedMasterKey = secrets.forBackup(id, Field.MASTER, source.encryptedMasterKey),
+                encryptedEncKey = secrets.forBackup(id, Field.ENC, source.encryptedEncKey),
+                encryptedMacKey = secrets.forBackup(id, Field.MAC, source.encryptedMacKey)
+            )
+            val generation = SessionManager.lockGeneration.value
+            val damaged = legacy.copy(encryptedEncKey = "invalid!")
+            dao.update(damaged)
+            secrets.migrateAll(db)
+            assertTrue(f.row() == damaged)
+            dao.update(legacy)
+            assertTrue(runCatching { secrets.migrate(db, legacy, generation - 1) }.isFailure)
+            assertTrue(f.row() == legacy)
+            val results = coroutineScope {
+                List(2) { async { secrets.migrate(db, legacy, generation) } }.awaitAll()
+            }
+            val migrated = f.row()
+            assertTrue(migrated.isLocked && results.all { it == migrated })
+            assertTrue(migrated.encryptedMasterKey?.startsWith("BW1|MDK|") == true)
+            secrets.migrateAll(db)
+            assertTrue(migrated == f.row())
+            assertTrue(f.repository.unlock(id, PASSWORD) is BitwardenRepository.UnlockResult.Success)
+            f.assertUserKey(id)
+            val reopened = f.row()
+            assertTrue(runCatching { secrets.migrate(db, legacy, generation) }.isFailure)
+            assertTrue(f.row() == reopened)
+        }
+    }
+
+    @Test fun boundCredentialsFailClosedWithoutReplacingDamagedCiphertext(): Unit = runBlocking {
+        withFixture { f ->
+            val id = f.loginSuccessfully().id
+            f.repository.forceLock(id)
+            val locked = f.row()
+            val secrets = BitwardenVaultSecrets(SecurityManager(context))
+            val value = requireNotNull(locked.encryptedEncKey)
+            assertTrue(runCatching { secrets.open(id + 1, Field.ENC, value) }.isFailure)
+            assertTrue(runCatching { secrets.open(id, Field.MAC, value) }.isFailure)
+            assertTrue(runCatching { secrets.open(id, Field.ENC, value.replace("BW1|", "BW2|")) }.isFailure)
+            val damaged = locked.copy(encryptedEncKey = value.dropLast(8))
+            PasswordDatabase.getDatabase(context).bitwardenVaultDao().update(damaged)
+            assertTrue(f.repository.unlock(id, PASSWORD) is BitwardenRepository.UnlockResult.Error)
+            assertFalse(f.repository.isVaultUnlocked(id))
+            assertTrue(f.row() == damaged)
+        }
+    }
+
     @Test fun modernAccountKeysSurviveLoginStoredRestoreAndPasswordUnlock(): Unit = runBlocking {
         for (algorithm in listOf(-70000L, -70010L)) withFixture(algorithm) { f ->
             val original = f.loginSuccessfully()
             f.assertUserKey(original.id)
             // A fresh Repository exercises the real encrypted durable columns, without a cached key.
             val fresh = BitwardenRepository(context)
-            assertTrue(fresh.tryRestoreUnlockState(original.id))
+            val previous = fresh.isNeverLockEnabled
+            try {
+                fresh.isNeverLockEnabled = false
+                assertFalse(fresh.tryRestoreUnlockState(original.id))
+                fresh.isNeverLockEnabled = true
+                assertTrue(fresh.tryRestoreUnlockState(original.id))
+            } finally { fresh.isNeverLockEnabled = previous }
             val restored = requireNotNull(fresh.getCachedSymmetricKey(original.id))
             try {
                 assertEquals(algorithm, restored.algorithm)
@@ -595,8 +660,9 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
             val result = repository.login(endpoint, email, PASSWORD, environment = environment)
             assertTrue("Real synthetic TLS login must publish its account", result is BitwardenRepository.RepositoryLoginResult.Success)
             return row().also {
-                assertEquals(initialAccessToken, decode(it.encryptedAccessToken))
-                assertEquals(initialRefreshToken, decode(it.encryptedRefreshToken))
+                assertTrue(listOf(it.encryptedAccessToken, it.encryptedRefreshToken, it.encryptedMasterKey,
+                    it.encryptedEncKey, it.encryptedMacKey).all { value -> value?.startsWith("BW1|MDK|") == true })
+                assertTokens(it, initialAccessToken, initialRefreshToken)
                 assertUserKey(it.id)
             }
         }
@@ -606,10 +672,15 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
 
         suspend fun row(): BitwardenVault = dao.getAllVaults().filter { it.email == email }.single()
 
+        private fun assertTokens(row: BitwardenVault, access: String, refresh: String) {
+            val secrets = BitwardenVaultSecrets(security)
+            assertTrue(access == secrets.open(row.id, Field.ACCESS, requireNotNull(row.encryptedAccessToken)))
+            assertTrue(refresh == secrets.open(row.id, Field.REFRESH, requireNotNull(row.encryptedRefreshToken)))
+        }
+
         suspend fun assertRotatedRow(before: BitwardenVault) {
             val after = row()
-            assertEquals(rotatedAccessToken, decode(after.encryptedAccessToken))
-            assertEquals(rotatedRefreshToken, decode(after.encryptedRefreshToken))
+            assertTokens(after, rotatedAccessToken, rotatedRefreshToken)
             assertTrue(requireNotNull(after.accessTokenExpiresAt) > System.currentTimeMillis() + 3_000_000)
             assertEquals("Refresh may replace only credentials, expiry and update time", before.copy(
                 encryptedAccessToken = after.encryptedAccessToken, encryptedRefreshToken = after.encryptedRefreshToken,
@@ -674,7 +745,6 @@ class BitwardenAuthenticatedRepositoryInstrumentedTest {
         }
     }
 
-    private fun decode(value: String?) = String(Base64.decode(requireNotNull(value), Base64.NO_WRAP), Charsets.UTF_8)
     private fun ok(body: String) = MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)
 
     /** Copied fixture pattern uses existing ASN.1 dependencies, without installing a global CA. */

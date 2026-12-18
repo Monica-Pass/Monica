@@ -4,6 +4,10 @@
 
 ## 中文
 
+### Bitwarden 与 Vaultwarden 安全
+
+- 使用 AES-GCM 加密保存在本机的账号密钥、访问令牌和刷新令牌。升级后解锁 Monica 时会自动迁移旧记录。恢复加密备份时，会在当前设备上重新加密这些数据。
+
 ### 云备份
 
 - Google Drive 和 OneDrive 手动备份失败时可查看具体项目和原因。若只有部分通行密钥无法导出，可重试或确认跳过这些密钥，另存一份加密的部分备份。部分备份仅支持合并恢复，保留云端旧备份。
@@ -23,6 +27,10 @@
 - 从 Bitwarden CSV 等来源导入密码前，Monica 会检查当前设备能否读取目标库和文件夹中的密码，避免导入后只能看到列表、无法查看详情或自动填充。若已有条目受限，详情页会提示使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。
 
 ## English
+
+### Bitwarden and Vaultwarden security
+
+- Monica now encrypts account keys, access tokens and refresh tokens on this device with AES-GCM. Unlock Monica after updating to migrate existing records. Restoring an encrypted backup re-encrypts these credentials on the destination device.
 
 ### Cloud backups
 

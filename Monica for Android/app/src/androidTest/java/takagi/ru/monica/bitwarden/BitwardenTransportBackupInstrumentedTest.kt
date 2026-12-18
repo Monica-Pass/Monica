@@ -1,5 +1,9 @@
 package takagi.ru.monica.bitwarden
 
+import takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets.Field
+
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -64,14 +68,53 @@ class BitwardenTransportBackupInstrumentedTest {
             assertNotEquals(source.id, restored.id)
             assertNotEquals(source.transportSecretRef, restored.transportSecretRef)
             assertNotEquals(source.transportRevision, restored.transportRevision)
-            assertEquals(source.encryptedAccessToken, restored.encryptedAccessToken)
-            assertEquals(source.encryptedEncKey, restored.encryptedEncKey)
+            val secrets = BitwardenVaultSecrets(SecurityManager(context))
+            fun verify(field: Field, old: String?, new: String?) {
+                assertTrue(old != new)
+                assertTrue(secrets.open(source.id, field, requireNotNull(old)) ==
+                    secrets.open(restored.id, field, requireNotNull(new)))
+            }
+            verify(Field.ACCESS, source.encryptedAccessToken, restored.encryptedAccessToken)
+            verify(Field.REFRESH, source.encryptedRefreshToken, restored.encryptedRefreshToken)
+            verify(Field.MASTER, source.encryptedMasterKey, restored.encryptedMasterKey)
+            verify(Field.ENC, source.encryptedEncKey, restored.encryptedEncKey)
+            verify(Field.MAC, source.encryptedMacKey, restored.encryptedMacKey)
             assertEquals(source.eventsUrl, restored.eventsUrl)
             assertTrue(restored.isLocked)
             assertFalse(f.repository.isVaultUnlocked(restored.id))
             assertEquals(originalEnvironment.fingerprint, f.resolve(restored).fingerprint)
             assertEquals(HEADER_SECRET, f.resolve(restored).headers.single().value)
             assertEquals(TLS_SECRET, f.resolve(restored).tls.clientCertPassword)
+        }
+    }
+
+    @Test fun invalidPortableCredentialDoesNotReserveAccountAndValidRetryPreservesEmptyMac(): Unit = runBlocking {
+        withFixture { f ->
+            val source = f.createSource()
+            val backup = f.exportEntry()
+            f.remove(source)
+            val strings = AppLocaleStringResolver(context)
+            fun encrypted(value: String) = EncryptionHelper.encryptString(value, BACKUP_PASSWORD, strings)
+            backup.put("encryptedEncKey", encrypted("invalid!"))
+            assertTrue(f.restore(backup).isNotEmpty())
+            assertTrue(f.rows().isEmpty())
+
+            val modern = BitwardenCrypto.SymmetricCryptoKey(
+                ByteArray(32) { 23 }, byteArrayOf(), -70000L, ByteArray(16) { 7 }
+            )
+            try {
+                val encoded = BitwardenKeyCodec.storageEncryptionBase64(modern)
+                backup.put("encryptedEncKey", encrypted(Base64.encodeToString(encoded.toByteArray(), Base64.NO_WRAP)))
+                backup.put("encryptedMacKey", encrypted(""))
+                f.restore(backup)
+                val roundTrip = f.exportEntry()
+                f.remove(f.row())
+                f.restore(roundTrip)
+                val restored = f.row()
+                assertTrue(restored.isLocked)
+                val key = BitwardenVaultSecrets(SecurityManager(context)).accountKey(restored)
+                try { assertTrue(key == modern) } finally { key.clear() }
+            } finally { modern.clear() }
         }
     }
 

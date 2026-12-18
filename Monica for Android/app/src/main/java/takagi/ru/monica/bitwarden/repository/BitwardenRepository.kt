@@ -68,6 +68,8 @@ import takagi.ru.monica.bitwarden.api.FolderUpdateRequest
 import takagi.ru.monica.bitwarden.BitwardenRestoreQueueOutcome
 import takagi.ru.monica.bitwarden.BitwardenVaultIdentity
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets
+import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets.Field
 import takagi.ru.monica.bitwarden.crypto.BitwardenKeyCodec
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 import takagi.ru.monica.bitwarden.crypto.BitwardenKdfMemoryException
@@ -259,6 +261,7 @@ class BitwardenRepository(
         syncIssues.recordDegradation(vaultId, phase, record)
     }
     private val transportSecurityManager by lazy { takagi.ru.monica.security.SecurityManager(context) }
+    private val vaultSecrets by lazy { BitwardenVaultSecrets(transportSecurityManager) }
     private val transportSecrets by lazy {
         BitwardenTransportSecretStore(
             read = { transportSecurityManager.getProtectedString(it) },
@@ -332,7 +335,7 @@ class BitwardenRepository(
         block: (BitwardenVault, BitwardenEnvironment) -> T): T = withContext(Dispatchers.IO) {
         val generation = takagi.ru.monica.security.SessionManager.lockGeneration.value
         syncMutexForVault(vaultId).withLock {
-            val first = requireNotNull(vaultDao.getVaultById(vaultId))
+            val first = vaultSecrets.migrate(database, requireNotNull(vaultDao.getVaultById(vaultId)), generation)
             val scope = authenticationScope(first.serverUrl, first.email)
             val epoch = BitwardenAuthSessionGate.epoch(scope)
             fun current() {
@@ -471,37 +474,57 @@ class BitwardenRepository(
                 val reservation = BitwardenVault(email = candidate.email, canonicalEmail = email,
                     userId = candidate.userId, accountKey = accountKey, serverUrl = restored.base.toString(),
                     apiUrl = restored.api.toString(), identityUrl = restored.identity.toString(), isLocked = true, isConnected = false)
-                val reserved = reservation.copy(id = vaultDao.insert(reservation))
-                currentCoroutineContext().ensureActive()
-                current()
-                val binding = environment?.let { transportSecrets.stage(reserved.id, restored) }
-                val saved = candidate.copy(id = reserved.id, canonicalEmail = email, accountKey = accountKey,
-                    serverUrl = restored.base.toString(), apiUrl = restored.api.toString(), identityUrl = restored.identity.toString(),
-                    environmentPreset = restored.preset.name.takeIf { binding != null },
-                    webVaultUrl = restored.web.toString().takeIf { binding != null && restored.webExplicit },
-                    notificationsUrl = restored.notifications.toString().takeIf { binding != null },
-                    transportRevision = binding?.revision.orEmpty(), transportSecretRef = binding?.reference,
-                    tlsCertificateAlias = null, tlsCaCertificatePem = null, tlsMtlsEnabled = false,
-                    tlsClientCertPkcs12Base64 = null, tlsEncryptedClientCertPassword = null,
-                    isLocked = true, isDefault = selection == null && vaultDao.getDefaultVault() == null, updatedAt = System.currentTimeMillis())
                 val caller = currentCoroutineContext()
-                check(takagi.ru.monica.security.SessionManager.publishAtGeneration(expectedAppGeneration) {
+                // Capture the allocated ID even if cancellation races the return from Room.
+                val reserved = withContext(kotlinx.coroutines.NonCancellable) {
+                    reservation.copy(id = vaultDao.insert(reservation))
+                }
+                val saved = try {
                     caller.ensureActive()
-                    synchronized(selectionMonitor) {
-                        // A finish can run while transport material is being staged. Reject it before
-                        // committing credentials, and keep the batch check/SQL/registration inseparable.
-                        if (selection != null) check(!selection.finished)
-                        database.runInTransaction {
-                            check(vaultDao.getVaultForTransportPublication(reserved.id) == reserved)
-                            vaultDao.publishTransport(saved)
-                            caller.ensureActive()
+                    current()
+                    val protectedVault = vaultSecrets.protectPortable(candidate.copy(id = reserved.id))
+                    caller.ensureActive()
+                    current()
+                    val binding = environment?.let { transportSecrets.stage(reserved.id, restored) }
+                    val saved = protectedVault.copy(
+                        canonicalEmail = email, accountKey = accountKey,
+                        serverUrl = restored.base.toString(), apiUrl = restored.api.toString(), identityUrl = restored.identity.toString(),
+                        environmentPreset = restored.preset.name.takeIf { binding != null },
+                        webVaultUrl = restored.web.toString().takeIf { binding != null && restored.webExplicit },
+                        notificationsUrl = restored.notifications.toString().takeIf { binding != null },
+                        transportRevision = binding?.revision.orEmpty(), transportSecretRef = binding?.reference,
+                        tlsCertificateAlias = null, tlsCaCertificatePem = null, tlsMtlsEnabled = false,
+                        tlsClientCertPkcs12Base64 = null, tlsEncryptedClientCertPassword = null,
+                        isLocked = true, isDefault = selection == null && vaultDao.getDefaultVault() == null,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                    check(SessionManager.publishAtGeneration(expectedAppGeneration) {
+                        caller.ensureActive()
+                        synchronized(selectionMonitor) {
+                            // A finish can run while transport material is being staged. Reject it before
+                            // committing credentials, and keep the batch check/SQL/registration inseparable.
+                            if (selection != null) check(!selection.finished)
+                            database.runInTransaction {
+                                check(vaultDao.getVaultForTransportPublication(reserved.id) == reserved)
+                                vaultDao.publishTransport(saved)
+                                caller.ensureActive()
+                            }
+                            if (selection != null) {
+                                selection.published[saved.id] = Triple(saved.accountKey, saved.transportSecretRef, saved.transportRevision)
+                            }
                         }
-                        if (selection != null) {
-                            selection.published[saved.id] = Triple(saved.accountKey, saved.transportSecretRef, saved.transportRevision)
+                        true
+                    } == true) { "Bitwarden restore session changed" }
+                    saved
+                } catch (failure: Throwable) {
+                    // A failed import must not leave an empty account that blocks a later retry.
+                    withContext(kotlinx.coroutines.NonCancellable) {
+                        database.withTransaction {
+                            if (vaultDao.getVaultById(reserved.id) == reserved) vaultDao.delete(reserved)
                         }
                     }
-                    true
-                } == true) { "Bitwarden restore session changed" }
+                    throw failure
+                }
                 if (selection == null && (securePrefs?.getLong(KEY_ACTIVE_VAULT_ID, -1) ?: -1) <= 0) setActiveVault(saved.id)
                 saved.id
             }
@@ -978,7 +1001,7 @@ class BitwardenRepository(
         val metadata = requireNotNull(prelogin.body())
         val email = BitwardenVaultIdentity.resolveCanonicalEmail(vault)
         val salt = if (key.isLegacy) email else {
-            decodeMasterRecord(decryptFromStorage(requireNotNull(vault.encryptedMasterKey)), email).first
+            decodeMasterRecord(vaultSecrets.open(vault.id, Field.MASTER, requireNotNull(vault.encryptedMasterKey)), email).first
         }
         BitwardenAccountMutationMetadata.checkPrelogin(metadata, accountKdf(vault), salt, email)
         val binding = accountMutationBinding(vault.copy(userId = profile.id), transportEnvironments.resolve(vault))
@@ -1102,9 +1125,7 @@ class BitwardenRepository(
 
     private fun verifyPreservedAccountKey(original: BitwardenVault, received: SymmetricCryptoKey) {
         if (original.encryptedEncKey == null && original.encryptedMacKey == null) return
-        val preserved = BitwardenKeyCodec.fromStorageBase64(
-            decryptFromStorage(requireNotNull(original.encryptedEncKey)),
-            decryptFromStorage(requireNotNull(original.encryptedMacKey)))
+        val preserved = vaultSecrets.accountKey(original)
         try { check(preserved == received) { "Account key changed; preserve the existing local account" } }
         finally { preserved.clear() }
     }
@@ -1117,15 +1138,13 @@ class BitwardenRepository(
         }
         checkCandidateIdentity(original, profile)
         check(profile.id == record.binding.userId && !profile.securityStamp.isNullOrBlank())
-        val preserved = BitwardenKeyCodec.fromStorageBase64(
-            decryptFromStorage(requireNotNull(original.encryptedEncKey)),
-            decryptFromStorage(requireNotNull(original.encryptedMacKey)))
+        val preserved = vaultSecrets.accountKey(original)
         try {
             check(BitwardenAccountMutationProtocol().recoveryKeyMatches(record,
                 accountMutationBinding(original.copy(userId = profile.id), environment), result.symmetricKey, preserved))
             if (BitwardenAccountKeys.requiresSignedState(preserved)) {
                 val email = record.binding.canonicalEmail
-                val savedSalt = decodeMasterRecord(decryptFromStorage(requireNotNull(original.encryptedMasterKey)), email).first
+                val savedSalt = decodeMasterRecord(vaultSecrets.open(original.id, Field.MASTER, requireNotNull(original.encryptedMasterKey)), email).first
                 check((result.kdfSalt ?: email) == savedSalt)
             }
             val wrapper = requireNotNull(profile.key)
@@ -1570,7 +1589,9 @@ class BitwardenRepository(
         }
         currentCoroutineContext().ensureActive()
         requireCurrent()
-        val original = findLoginVault(environment, email)
+        val original = findLoginVault(environment, email)?.let {
+            vaultSecrets.migrate(database, it, expectedAppGeneration)
+        }
         authenticationEditGuards[environment.revision]?.let { check(original?.id == it.vaultId) }
         var candidateProfile: ProfileResponse? = null
         if (original != null) {
@@ -1715,11 +1736,11 @@ class BitwardenRepository(
             serverUrl = savedEnvironment.base.toString(), identityUrl = savedEnvironment.identity.toString(), apiUrl = savedEnvironment.api.toString(),
             environmentPreset = savedEnvironment.preset.name, webVaultUrl = savedEnvironment.web.toString().takeIf { savedEnvironment.webExplicit },
             notificationsUrl = savedEnvironment.notifications.toString(), transportRevision = binding.revision, transportSecretRef = binding.reference,
-            encryptedAccessToken = encryptForStorage(result.accessToken),
-            encryptedRefreshToken = result.refreshToken?.let(::encryptForStorage), accessTokenExpiresAt = expiresAt,
-            encryptedMasterKey = encryptForStorage(encodeMasterRecord(result.masterKey, result.kdfSalt, canonicalEmail)),
-            encryptedEncKey = encryptForStorage(BitwardenKeyCodec.storageEncryptionBase64(result.symmetricKey)),
-            encryptedMacKey = encryptForStorage(Base64.encodeToString(result.symmetricKey.macKey, Base64.NO_WRAP)),
+            encryptedAccessToken = vaultSecrets.seal(reserved.id, Field.ACCESS, result.accessToken),
+            encryptedRefreshToken = result.refreshToken?.let { vaultSecrets.seal(reserved.id, Field.REFRESH, it) }, accessTokenExpiresAt = expiresAt,
+            encryptedMasterKey = vaultSecrets.seal(reserved.id, Field.MASTER, encodeMasterRecord(result.masterKey, result.kdfSalt, canonicalEmail)),
+            encryptedEncKey = vaultSecrets.seal(reserved.id, Field.ENC, BitwardenKeyCodec.storageEncryptionBase64(result.symmetricKey)),
+            encryptedMacKey = vaultSecrets.seal(reserved.id, Field.MAC, Base64.encodeToString(result.symmetricKey.macKey, Base64.NO_WRAP)),
             kdfType = result.kdfType, kdfIterations = result.kdfIterations, kdfMemory = result.kdfMemory, kdfParallelism = result.kdfParallelism,
             revisionDate = null, isLocked = false, isConnected = true,
             isDefault = reserved.isDefault || vaultDao.getDefaultVault() == null, updatedAt = System.currentTimeMillis(),
@@ -1770,11 +1791,12 @@ class BitwardenRepository(
      */
     suspend fun unlock(vaultId: Long, masterPassword: String): UnlockResult = withContext(Dispatchers.IO) {
         try {
-            val vault = vaultDao.getVaultById(vaultId) ?: return@withContext UnlockResult.Error(strings.get(R.string.bitwarden_message_vault_missing))
-            val unlockAppGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
+            val unlockAppGeneration = SessionManager.lockGeneration.value
+            val snapshot = vaultDao.getVaultById(vaultId) ?: return@withContext UnlockResult.Error(strings.get(R.string.bitwarden_message_vault_missing))
+            val vault = vaultSecrets.migrate(database, snapshot, unlockAppGeneration)
             val unlockEpoch = BitwardenAuthSessionGate.begin(authenticationScope(vault.serverUrl, vault.email))
             val canonicalEmail = BitwardenVaultIdentity.resolveCanonicalEmail(vault)
-            val record = vault.encryptedMasterKey?.let(::decryptFromStorage)
+            val record = vault.encryptedMasterKey?.let { vaultSecrets.open(vault.id, Field.MASTER, it) }
                 ?: return@withContext UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
             val (salt, storedMasterKey) = decodeMasterRecord(record, canonicalEmail)
             val normalizedIterations = when (vault.kdfType) {
@@ -1817,15 +1839,11 @@ class BitwardenRepository(
                 }
             
                 // 尝试从存储中恢复密钥
-                val storedEncKey = vault.encryptedEncKey?.let { decryptFromStorage(it) }
-                val storedMacKey = vault.encryptedMacKey?.let { decryptFromStorage(it) }
-                
-                if (storedEncKey != null && storedMacKey != null) {
+                if (vault.encryptedEncKey != null && vault.encryptedMacKey != null) {
                     try {
                         val resumeCreates = shouldResumeLocalCreates(vault)
-                        val symmetricKey = BitwardenKeyCodec.fromStorageBase64(storedEncKey, storedMacKey)
-                        
-                        val token = vault.encryptedAccessToken?.let(::decryptFromStorage)
+                        val token = vault.encryptedAccessToken?.let { vaultSecrets.open(vault.id, Field.ACCESS, it) }
+                        val symmetricKey = vaultSecrets.accountKey(vault)
                         if (!publishRecoveredVault(vault, symmetricKey, token, unlockAppGeneration, unlockEpoch)) {
                             return@withContext UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
                         }
@@ -1844,12 +1862,14 @@ class BitwardenRepository(
             } finally {
                 masterKey.fill(0)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: BitwardenKdfMemoryException) {
             Log.e(TAG, "解锁 KDF 内存不足")
             UnlockResult.Error(strings.get(R.string.bitwarden_message_kdf_memory))
         } catch (e: Exception) {
             Log.e(TAG, "解锁异常")
-            UnlockResult.Error(e.message ?: strings.get(R.string.bitwarden_message_unlock_failed))
+            UnlockResult.Error(strings.get(R.string.bitwarden_message_unlock_failed))
         }
     }
     
@@ -1876,6 +1896,8 @@ class BitwardenRepository(
         try {
             val vault = vaultDao.getVaultById(vaultId) ?: return@withContext false
             restoreUnlockStateFromVault(vault)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Log.e(TAG, "恢复解锁状态失败")
             false
@@ -1889,8 +1911,12 @@ class BitwardenRepository(
 
         val restoredVaultIds = linkedSetOf<Long>()
         getAllVaults().forEach { vault ->
-            if (restoreUnlockStateFromVault(vault)) {
-                restoredVaultIds += vault.id
+            try {
+                if (restoreUnlockStateFromVault(vault)) restoredVaultIds += vault.id
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Log.w(TAG, "Bitwarden auto-unlock unavailable")
             }
         }
         restoredVaultIds
@@ -2352,7 +2378,7 @@ class BitwardenRepository(
     ): String? {
         requireCurrent()
         val vault = vaultDao.getVaultById(original.id) ?: return null
-        val refreshToken = vault.encryptedRefreshToken?.let { decryptFromStorage(it) } ?: return null
+        val storedRefresh = vault.encryptedRefreshToken ?: return null
         val appGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
         fun current(): Boolean {
             requireCurrent()
@@ -2361,11 +2387,13 @@ class BitwardenRepository(
         return try {
             currentCoroutineContext().ensureActive()
             if (!current()) return null
+            val refreshToken = vaultSecrets.open(vault.id, Field.REFRESH, storedRefresh)
+            if (!current()) return null
             val result = authService.refreshToken(refreshToken = refreshToken, vault = vault).getOrNull() ?: return null
             currentCoroutineContext().ensureActive()
             if (!current()) return null
-            val encryptedAccess = encryptForStorage(result.accessToken)
-            val encryptedRefresh = result.refreshToken?.let(::encryptForStorage)
+            val encryptedAccess = vaultSecrets.seal(vault.id, Field.ACCESS, result.accessToken)
+            val encryptedRefresh = result.refreshToken?.let { vaultSecrets.seal(vault.id, Field.REFRESH, it) }
             BitwardenAuthSessionGate.inspect(authenticationScope(vault.serverUrl, vault.email)) {
                 if (!current()) return@inspect null
                 val caller = currentCoroutineContext()
@@ -3547,28 +3575,22 @@ class BitwardenRepository(
         return salt to parts[2]
     }
 
-    private fun encryptForStorage(data: String): String {
-        return Base64.encodeToString(data.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-    }
-    
-    private fun decryptFromStorage(data: String): String {
-        return String(Base64.decode(data, Base64.NO_WRAP), Charsets.UTF_8)
-    }
-
-    private suspend fun restoreUnlockStateFromVault(vault: BitwardenVault): Boolean {
-        if (isAccountMutationBlocked(vault.id) || vault.isLocked || !takagi.ru.monica.security.SessionManager.isUnlocked.value) return false
-        val appGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
-        val epoch = BitwardenAuthSessionGate.epoch(authenticationScope(vault.serverUrl, vault.email))
-        val storedEncKey = vault.encryptedEncKey?.let(::decryptFromStorage) ?: return false
-        val storedMacKey = vault.encryptedMacKey?.let(::decryptFromStorage) ?: return false
+    private suspend fun restoreUnlockStateFromVault(snapshot: BitwardenVault): Boolean {
+        val appGeneration = SessionManager.lockGeneration.value
+        if (!isNeverLockEnabled || isAccountMutationBlocked(snapshot.id) || snapshot.isLocked || !SessionManager.isUnlocked.value) return false
+        val epoch = BitwardenAuthSessionGate.epoch(authenticationScope(snapshot.serverUrl, snapshot.email))
+        val vault = vaultSecrets.migrate(database, snapshot, appGeneration)
+        if (vault.encryptedEncKey == null || vault.encryptedMacKey == null) return false
         val resumeCreates = shouldResumeLocalCreates(vault)
-        val symmetricKey = BitwardenKeyCodec.fromStorageBase64(storedEncKey, storedMacKey)
-        return publishRecoveredVault(vault, symmetricKey, vault.encryptedAccessToken?.let(::decryptFromStorage), appGeneration, epoch)
+        val token = vault.encryptedAccessToken?.let { vaultSecrets.open(vault.id, Field.ACCESS, it) }
+        if (!isNeverLockEnabled) return false
+        val symmetricKey = vaultSecrets.accountKey(vault)
+        return publishRecoveredVault(vault, symmetricKey, token, appGeneration, epoch, automatic = true)
             .also { restored -> if (restored && resumeCreates) requestLocalMutationSync(vault.id) }
     }
 
     private suspend fun publishRecoveredVault(vault: BitwardenVault, key: SymmetricCryptoKey, token: String?,
-        appGeneration: Long, epoch: Long): Boolean {
+        appGeneration: Long, epoch: Long, automatic: Boolean = false): Boolean {
         var transferred = false
         try {
             return BitwardenAuthSessionGate.publish(authenticationScope(vault.serverUrl, vault.email), epoch) {
@@ -3578,6 +3600,7 @@ class BitwardenRepository(
                     database.runInTransaction {
                         val latest = vaultDao.getVaultForTransportPublication(vault.id)
                         check(latest == vault) { "Bitwarden account changed during unlock" }
+                        if (automatic) check(isNeverLockEnabled && !latest.isLocked && !isAccountMutationBlocked(vault.id))
                         database.attachmentDao().resetRetiredBitwardenDownloads(vault.id)
                         vaultDao.publishTransport(vault.copy(isLocked = false, updatedAt = System.currentTimeMillis()))
                         caller.ensureActive()
