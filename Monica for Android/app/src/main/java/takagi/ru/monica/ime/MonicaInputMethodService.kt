@@ -13,7 +13,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.content.Intent
-import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.text.InputType
@@ -21,12 +20,17 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import java.util.Locale
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.WindowCompat
 import androidx.room.withTransaction
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
@@ -261,6 +265,7 @@ open class MonicaInputMethodService : InputMethodService() {
                     ) {
                         MonicaImeContent(
                             settings = settings,
+                            onSurfaceColorChanged = ::updateNavigationBar,
                             uiState = state,
                             onDatabaseScopeSelected = { scope ->
                                 uiState.update { it.copy(selectedDatabaseScope = scope) }
@@ -325,15 +330,24 @@ open class MonicaInputMethodService : InputMethodService() {
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
+    @Suppress("DEPRECATION")
+    private fun updateNavigationBar(surface: Color) {
+        val imeWindow = window?.window ?: return
+        imeWindow.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        imeWindow.decorView.setBackgroundColor(surface.toArgb())
+        imeWindow.navigationBarColor = surface.toArgb()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            imeWindow.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(imeWindow, imeWindow.decorView)
+            .isAppearanceLightNavigationBars = surface.luminance() > 0.179f
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         inputGeneration++
         customFieldFillJob?.cancel()
         inputViewVisible = true
-        window?.window?.let { imeWindow ->
-            imeWindow.navigationBarColor = Color.BLACK
-            imeWindow.decorView.setBackgroundColor(Color.BLACK)
-        }
         val previousState = uiState.value
         val identity = (info?.packageName.orEmpty() to (info?.fieldId ?: 0))
         val newSession = !restarting || identity != editorIdentity

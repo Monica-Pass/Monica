@@ -20,6 +20,10 @@
 - 在「设置 → Dock 与 FAB」中可预览底部导航、长按拖动页面排序，并为每个页面配置主按钮侧边和上方的两个快捷入口。拖动时，展开的配置会平滑收起。通行密钥也可以单独放进 Dock。深色模式下，编辑页背景调亮，展开区域更易辨认。
 - 有顶部搜索框的页面可添加「搜索」小 FAB。点放大镜展开顶部搜索，再点叉号清空关键词并收起搜索框。无论搜索按钮放在侧边还是上方，只有它会随键盘滑到右上方，键盘收起时沿原路返回。
 
+### Monica 键盘
+
+- 修复 Android 17 上收起键盘、切换输入法按钮和手势条遮挡底排按键的问题。底部切换区与键盘背景同色，系统图标随背景明暗自动调整。
+
 ### MDBX 密码库
 
 - 新建密码时直接载入所选库和文件夹，按需加载银行卡和笔记，减少从 KeePass 切回 MDBX 后保存时的等待。多凭据详情先显示当前账号，同时读取同组账号。
@@ -43,6 +47,10 @@
 
 - Open Settings → Dock & FAB to preview the bottom bar, press and hold to reorder pages, and choose shortcuts beside and above each page’s main button. The editor collapses smoothly as you drag. You can also add Passkeys directly to the Dock. In dark mode, a lighter background makes expanded sections easier to see.
 - On pages with a search bar, add the Search shortcut. Tap the magnifying glass to open search at the top, then tap the X to clear your query and close the bar. From either slot, only the Search button slides to the right edge above the keyboard. It slides back as the keyboard closes.
+
+### Monica keyboard
+
+- On Android 17, the hide button, keyboard switcher and gesture handle now sit below the bottom row of keys. The navigation area matches the keyboard background, with light or dark icons for contrast.
 
 ### MDBX vaults
 

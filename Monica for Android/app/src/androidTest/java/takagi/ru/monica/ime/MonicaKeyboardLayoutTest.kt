@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
@@ -83,6 +86,25 @@ class MonicaKeyboardLayoutTest {
         val file = File(directory, "$name.png")
         file.outputStream().use { compose.onNodeWithTag("keyboard_capture").captureToImage().asAndroidBitmap()
             .compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun navigationBarSpaceIsReservedOnceBelowTheFullKeyGrid() {
+        show()
+        val grid = bounds("ime_key_grid")
+        val keyboard = bounds("keyboard_capture")
+        val systemBars = compose.runOnIdle {
+            checkNotNull(ViewCompat.getRootWindowInsets(editor))
+                .getInsets(WindowInsetsCompat.Type.systemBars())
+        }
+        with(Density(density)) {
+            val gridPadding = 8.dp.roundToPx()
+            assertEquals(systemBars.bottom + gridPadding, (keyboard.bottom - grid.bottom).toInt())
+            assertEquals(240.dp.roundToPx() - 2 * gridPadding, grid.height.toInt())
+        }
+        val pixels = compose.onNodeWithTag("keyboard_capture").captureToImage().toPixelMap()
+        val middle = pixels.width / 2
+        val belowKeys = (grid.bottom - keyboard.top).toInt() + 1
+        assertEquals(pixels[middle, belowKeys], pixels[middle, pixels.height - 1])
     }
 
     @Test fun lettersUseOneGridAndRealInputKeepsShiftDeleteAndEnterWorking() {

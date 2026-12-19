@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.padding
@@ -87,7 +92,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
@@ -301,6 +305,7 @@ internal fun MonicaImeContent(
     onInsertCustomField: (MonicaImePasswordEntry, Long) -> Unit = { _, _ -> },
     onPasteClipboard: (ImeClipboardToken) -> Unit = {},
     onDismissClipboard: (ImeClipboardToken) -> Unit = {},
+    onSurfaceColorChanged: (Color) -> Unit = {},
 ) {
     val darkTheme = when (settings.themeMode) {
         ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
@@ -331,14 +336,16 @@ internal fun MonicaImeContent(
         customNeutralColor = settings.customNeutralColor,
         customNeutralVariantColor = settings.customNeutralVariantColor
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface
-        ) {
+        val surfaceColor = MaterialTheme.colorScheme.surface
+        LaunchedEffect(surfaceColor) { onSurfaceColorChanged(surfaceColor) }
+        Surface(modifier = Modifier.fillMaxWidth(), color = surfaceColor) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    // The IME caption bar can extend above the navigation gesture handle.
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                    )
             ) {
                 Column(
                     modifier = Modifier
@@ -445,8 +452,6 @@ internal fun MonicaImeContent(
                             )
                         }
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 }
             }
         }
