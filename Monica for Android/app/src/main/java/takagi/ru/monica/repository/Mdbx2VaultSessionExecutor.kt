@@ -256,8 +256,14 @@ internal class Mdbx2VaultSessionExecutor(
         }
     }
 
-    /** A fresh request-owned native handle; never opens the main UI or IME authorization session. */
     suspend fun <T> withAutofillReadVault(
+        databaseId: Long,
+        checkActive: () -> Unit,
+        block: suspend (LocalMdbxDatabase, MdbxVault, String, () -> Unit) -> T,
+    ): T = withIsolatedReadVault(databaseId, checkActive, block)
+
+    /** A fresh request-owned native handle. No handle or disclosure permission is retained. */
+    suspend fun <T> withIsolatedReadVault(
         databaseId: Long,
         checkActive: () -> Unit,
         block: suspend (LocalMdbxDatabase, MdbxVault, String, () -> Unit) -> T,
@@ -267,7 +273,7 @@ internal class Mdbx2VaultSessionExecutor(
         fun checkRequest() {
             requestContext.ensureActive()
             checkActive()
-            check(SecurityManager.dataReadGeneration.value == generation) { "MDBX autofill request expired" }
+            check(SecurityManager.dataReadGeneration.value == generation) { "MDBX read request expired" }
         }
         checkRequest()
         Mdbx2NativeRuntime.ensureLoaded()

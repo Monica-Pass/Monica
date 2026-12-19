@@ -6,6 +6,7 @@ import takagi.ru.monica.repository.MdbxPasskeyPayload
 
 import takagi.ru.monica.repository.readMdbxSshKeyData
 import android.content.Context
+import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -116,6 +117,8 @@ class ImportDestinationWriter(
     private var nativePasswords = emptyList<KeePassEntryData>()
     private var nativePasskeys = emptyList<PasskeyEntry>()
     private var nativeMdbxPasswordsByTitle = emptyMap<String, List<Pair<PasswordEntry, List<CustomField>>>>()
+    private val nativeMdbxPasswordProjections = mutableMapOf<Pair<String, Boolean>, PasswordEntry>()
+    private val stagedMdbxPasswordsByTitle = mutableMapOf<String, MutableList<PasswordEntry>>()
     private val pendingPasswordFields = mutableMapOf<Long, List<Triple<String, String, Boolean>>>()
     val acceptsDeletedRecords get() = destination.kind in setOf(ImportDestinationKind.LOCAL, ImportDestinationKind.MDBX)
     private var knownNativeTokens: MutableList<takagi.ru.monica.data.NativeApiToken>? = null
@@ -163,6 +166,13 @@ class ImportDestinationWriter(
                 check(resumeStore.list(destination.databaseId).isEmpty()) { "An interrupted import needs to be retried from database management first" }
                 if (includesPasswords) checkPasswordDestination()
                 val nativeEntries = mdbx.readStoredEntries(destination.databaseId)
+                nativeMdbxPasswordProjections.clear()
+                if (nativeEntries.any { it.entryType == "login" }) {
+                    for (row in database.passwordEntryDao().getMdbxImportProjections(destination.databaseId)) {
+                        val key = requireNotNull(row.replicaGroupId) to row.isDeleted
+                        nativeMdbxPasswordProjections.putIfAbsent(key, row)
+                    }
+                }
                 nativeMdbxPasswordsByTitle = nativeEntries.filter { it.entryType == "login" }.map { stored ->
                     val data = JSONObject(stored.payloadJson)
                     val projection = PasswordEntry(title = stored.title, username = data.optString("username"),
@@ -208,27 +218,39 @@ class ImportDestinationWriter(
     suspend fun findPassword(snapshot: ImportedPasswordSnapshot, importedFields: List<CustomFieldBackupEntry> = emptyList(),
         isDeleted: Boolean = false): PasswordEntry? {
         val expectedFields = importedFields.map { Triple(it.title, it.value, it.isProtected) }
+        val title = PasswordImportDuplicateResolver.normalize(snapshot.title)
+        if (destination.mdbxId != null) {
+            nativeMdbxPasswordsByTitle[title].orEmpty().firstOrNull { (entry, fields) ->
+                entry.isDeleted == isDeleted && PasswordImportDuplicateResolver.matches(entry, snapshot, security) &&
+                    fields.sortedBy { it.sortOrder }.map { Triple(it.title, it.value, it.isProtected) } == expectedFields
+            }?.let { (entry, fields) ->
+                val key = requireNotNull(entry.replicaGroupId) to entry.isDeleted
+                nativeMdbxPasswordProjections[key]?.let { return it }
+                // Restore only the local projection, atomically with its fields.
+                val restored = database.withTransaction {
+                    val dao = database.passwordEntryDao()
+                    dao.findMdbxImportProjection(destination.databaseId, key.first, key.second)?.let { return@withTransaction it }
+                    val id = dao.insertPasswordEntry(entry)
+                    fields.forEach { field -> database.customFieldDao().insert(field.copy(entryId = id)) }
+                    entry.copy(id = id)
+                }
+                nativeMdbxPasswordProjections[key] = restored
+                return restored
+            }
+            return stagedMdbxPasswordsByTitle[title].orEmpty().firstOrNull { entry ->
+                entry.isDeleted == isDeleted && pendingPasswordFields[entry.id] == expectedFields &&
+                    PasswordImportDuplicateResolver.matches(entry, snapshot, security)
+            }
+        }
         PasswordImportDuplicateResolver.findMatchingEntry(passwords, security, snapshot,
             localOnly = destination.kind == ImportDestinationKind.LOCAL,
             includeCandidate = { entry ->
-                destination.contains(entry) && (destination.mdbxId == null || entry.mdbxNativeRef != null || entry.id in passwordIds) && entry.isDeleted == isDeleted && (pendingPasswordFields[entry.id]
-                    ?: database.customFieldDao().getFieldsByEntryIds(listOf(entry.id)).sortedBy { it.sortOrder }
-                        .map { Triple(it.title, it.value, it.isProtected) }) == expectedFields
-            }, deletedOnly = isDeleted)?.let { return it }
-        val title = PasswordImportDuplicateResolver.normalize(snapshot.title)
-        nativeMdbxPasswordsByTitle[title].orEmpty().firstOrNull { (entry, fields) ->
-            entry.isDeleted == isDeleted && PasswordImportDuplicateResolver.matches(entry, snapshot, security) &&
-                fields.sortedBy { it.sortOrder }.map { Triple(it.title, it.value, it.isProtected) } == expectedFields
-        }?.let { (entry, fields) ->
-            // Rebuild only the local index. Mirroring this incomplete projection would rewrite the file.
-            val existing = database.passwordEntryDao().findMdbxImportProjection(
-                destination.databaseId, requireNotNull(entry.replicaGroupId), entry.isDeleted,
-            )
-            if (existing != null) return existing
-            val id = database.passwordEntryDao().insertPasswordEntry(entry)
-            fields.forEach { database.customFieldDao().insert(it.copy(entryId = id)) }
-            return entry.copy(id = id)
-        }
+                destination.contains(entry) && entry.isDeleted == isDeleted &&
+                    (pendingPasswordFields[entry.id]
+                        ?: database.customFieldDao().getFieldsByEntryIds(listOf(entry.id)).sortedBy { it.sortOrder }
+                            .map { Triple(it.title, it.value, it.isProtected) }) == expectedFields
+            },
+            deletedOnly = isDeleted)?.let { return it }
         if (isDeleted) return null
         // Native KDBX entries may not have a Room projection yet. Reuse their UUID instead of
         // duplicating an already existing credential in the actual file.
@@ -268,23 +290,27 @@ class ImportDestinationWriter(
             PasskeyPrivateKeyStore.hasUsablePrivateKey(context, entry.privateKeyAlias) &&
             (destination.bitwardenId == null || (entry.publicKeyAlgorithm in takagi.ru.monica.passkey.PasskeyAlgorithms.bitwardenCurves && entry.backupEligible != false))
 
-    suspend fun insertPassword(entry: PasswordEntry, importedFields: List<CustomFieldBackupEntry> = emptyList()): Long =
-        destination.password(entry).copy(
+    suspend fun insertPassword(entry: PasswordEntry, importedFields: List<CustomFieldBackupEntry> = emptyList()): Long {
+        val staged = destination.password(entry).copy(
             categoryId = destinationFolder?.toLongOrNull().takeIf { destination.kind == ImportDestinationKind.LOCAL },
             keepassGroupPath = destinationFolder.takeIf { destination.keepassId != null },
             mdbxFolderId = destinationFolder.takeIf { destination.mdbxId != null },
-        ).let { staged ->
-            // Only this importer owns provisional new identities; ordinary saves use native editors.
-            if (destination.mdbxId != null) {
-                checkPasswordDestination()
-                database.passwordEntryDao().insertPasswordEntry(staged)
-            } else passwordWriter.insertPasswordEntry(staged)
-        }.also {
-        check(it > 0)
-        pendingPasswordFields[it] = importedFields.map { field -> Triple(field.title, field.value, field.isProtected) }
-        passwordIds += it
-        touchedPasswordIds += it
-        if (destination.keepassId == null && destination.mdbxId == null) committedPasswords += it
+        )
+        // Only this importer owns provisional new identities; ordinary saves use native editors.
+        val id = if (destination.mdbxId != null) {
+            checkPasswordDestination()
+            database.passwordEntryDao().insertPasswordEntry(staged)
+        } else passwordWriter.insertPasswordEntry(staged)
+        check(id > 0)
+        pendingPasswordFields[id] = importedFields.map { field -> Triple(field.title, field.value, field.isProtected) }
+        if (destination.mdbxId != null) {
+            val normalizedTitle = PasswordImportDuplicateResolver.normalize(staged.title)
+            stagedMdbxPasswordsByTitle.getOrPut(normalizedTitle) { mutableListOf() }.add(staged.copy(id = id))
+        }
+        passwordIds += id
+        touchedPasswordIds += id
+        if (destination.keepassId == null && destination.mdbxId == null) committedPasswords += id
+        return id
     }
 
     suspend fun insertSecureItem(entry: SecureItem): Long = destination.secureItem(entry).copy(
@@ -561,7 +587,10 @@ class ImportDestinationWriter(
                 writer.committedPasswords += intent.committedPasswords; writer.committedSecureItems += intent.committedItems
                 writer.committedPasskeys += intent.committedPasskeys
                 writer.touchedPasswordIds += intent.touchedPasswords; writer.touchedSecureItemIds += intent.touchedItems
-                check(intent.passwords.all { db.passwordEntryDao().getPasswordEntryById(it)?.mdbxDatabaseId == databaseId } &&
+                check(intent.passwords.chunked(500).all { ids ->
+                    val rows = db.passwordEntryDao().getPasswordsByIds(ids)
+                    rows.size == ids.size && rows.all { it.mdbxDatabaseId == databaseId }
+                } &&
                     intent.items.all { db.secureItemDao().getItemById(it)?.mdbxDatabaseId == databaseId } &&
                     intent.passkeys.all { db.passkeyDao().getPasskeyByRecordId(it)?.mdbxDatabaseId == databaseId }) {
                     "An import staging record is unavailable; recovery materials were retained"

@@ -116,13 +116,14 @@ class MdbxPasswordDetailReaderTest : MdbxAutofillFixture() {
         var reads = 0
         val editor = MdbxPasswordEditor(context, database, security) { vault, id -> reads++; readMdbxNativeObject(vault, id) }
         editor.begin().use {
-            editor.load(row); assertEquals(101, reads)
+            editor.load(row); assertEquals("Only the selected login needs full detail and attachments", 1, reads)
             reads = 0; editor.load(row); assertEquals(1, reads)
             val other = UUID.randomUUID().toString()
             native(f) { it.executeWriteOperation(UUID.randomUUID().toString(), "new-group-member", listOf(
                 MdbxWriteCommand.CreateEntry(other, f.folderId, "login", "Added remotely", payload))) }
             reads = 0; editor.load(row)
-            assertEquals(102, reads); assertEquals(2, editor.entries().size)
+            assertEquals("Both group members need full details after a peer edit", 2, reads)
+            assertEquals(2, editor.entries().size)
             reads = 0; editor.load(row); assertEquals(2, reads)
         }
     }

@@ -15,6 +15,32 @@ class MdbxImportResumeTest {
         openVault(requireNotNull(f.db.localMdbxDatabaseDao().getDatabaseById(id)).filePath,
             "Synthetic transfer fixture password", "resume-independent-peer").use(block)
 
+    @Test fun progressSurvivesReopenAndRejectsMismatchedManifest() = runBlocking {
+        val f = TransferFixture()
+        val id = UUID.randomUUID().toString()
+        val store = MdbxImportResumeStore(f.context)
+        try {
+            val intent = MdbxImportResumeStore.Intent(id, f.mdbx().databaseId, "synthetic",
+                listOf(1, 2), listOf(3), listOf(4), listOf(1), emptyList(), emptyList(),
+                emptyList(), emptyList(), emptyList())
+            store.write(intent)
+            val reopened = MdbxImportResumeStore(f.context)
+            assertEquals(intent, reopened.read(id))
+            reopened.acknowledge(id, setOf(1, 2), setOf(3), setOf(4))
+            val updated = intent.copy(committedPasswords = listOf(1, 2), committedItems = listOf(3), committedPasskeys = listOf(4))
+            assertEquals(updated, MdbxImportResumeStore(f.context).read(id))
+            val progress = java.io.File(f.context.noBackupFilesDir, "mdbx-import-resume/$id.progress.enc")
+            val stale = progress.readBytes()
+            store.write(intent.copy(source = "replacement"))
+            progress.writeBytes(stale)
+            assertTrue(runCatching { reopened.read(id) }.isFailure)
+            assertTrue(store.exists(id))
+        } finally {
+            store.complete(id)
+            f.close()
+        }
+    }
+
     @Test fun cancelledPreparedImportResumesWithOriginalIdentity() = runBlocking {
         val f = TransferFixture()
         try {

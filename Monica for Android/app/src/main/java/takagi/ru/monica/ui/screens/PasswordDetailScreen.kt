@@ -101,6 +101,9 @@ import takagi.ru.monica.ui.model.SecretValueState
 import takagi.ru.monica.ui.model.PasswordReadFailure
 import takagi.ru.monica.ui.components.UnreadablePasswordField
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -224,7 +227,7 @@ fun PasswordDetailScreen(
     val returned = LocalReturnedPasswordDetail.current
     val entryState = LocalPasswordDetailEntry.current
     val hostLifecycle = (androidx.activity.compose.LocalActivity.current as? androidx.lifecycle.LifecycleOwner)?.lifecycle
-    val loadedSettings by settingsManager.settingsFlow.collectAsState(initial = returned?.frame?.settings)
+    val loadedSettings by settingsManager.settingsFlow.collectAsState(initial = returned?.frame?.settings ?: settingsManager.latestPresentationSettings)
     val settings = loadedSettings ?: AppSettings()
     val database = remember { PasswordDatabase.getDatabase(context.applicationContext) }
     val categories by viewModel.categories.collectAsState(initial = emptyList())
@@ -278,8 +281,7 @@ fun PasswordDetailScreen(
     }
     var nativeGroupLoading by remember(passwordId) { mutableStateOf(false) }
     var nativeGroupIncomplete by remember(passwordId) { mutableStateOf(false) }
-    var nativeGroupRequest by remember(passwordId) { mutableIntStateOf(0) }
-    var nativeGroupRefresh by remember(passwordId) { mutableIntStateOf(0) }
+    var nativeGroupJob by remember(passwordId) { mutableStateOf<Job?>(null) }
     var observedNativeRows by remember(passwordId) { mutableStateOf<List<Pair<Long, String?>>?>(null) }
     val detailSnapshots = frame?.snapshots.orEmpty()
     val credentialMetadata = frame?.metadata.orEmpty()
@@ -601,11 +603,60 @@ fun PasswordDetailScreen(
         addressInfoExpanded = hasAddressInfo(selected.entry)
     }
 
+    // Start the authorized scan as soon as the selected object is available. The first
+    // frame and the group must publish in order, even when the index is already warm.
+    val latestPasswords by rememberUpdatedState(allPasswords)
+    fun loadNativeGroup(primary: takagi.ru.monica.repository.PasswordDetailSnapshot, publishSelected: Boolean) {
+        nativeGroupJob?.cancel()
+        nativeGroupIncomplete = false
+        nativeGroupLoading = !primary.entry.passwordGroupId.isNullOrBlank()
+        nativeGroupJob = coroutineScope.launch {
+            val groupRead = async(Dispatchers.IO) {
+                try { viewModel.readMdbxPasswordDetailGroup(primary) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) {
+                    android.util.Log.w("PasswordDetailScreen", "MDBX group unavailable: ${error::class.simpleName}")
+                    null
+                }
+            }
+            if (publishSelected) {
+                try { publishDetailSnapshots(listOf(primary), latestPasswords) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) {
+                    groupRead.cancel()
+                    detailUnavailable(error)
+                    return@launch
+                }
+            }
+            try {
+                val group = groupRead.await()
+                primary.requireCurrent()
+                if (group == null) nativeGroupIncomplete = true
+                else if (!isLeavingDetail) {
+                    val otherSources = resolvePasswordDetailGroupPasswords(primary.entry, latestPasswords)
+                        .filter { !it.isMdbxEntry() || it.mdbxDatabaseId != primary.entry.mdbxDatabaseId }
+                    publishDetailSnapshots(group.members + resolveDetailSnapshots(otherSources), groupResolved = group.complete)
+                    nativeGroupIncomplete = !group.complete
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                nativeGroupIncomplete = true
+                android.util.Log.w("PasswordDetailScreen", "MDBX group unavailable: ${error::class.simpleName}")
+            } finally {
+                if (currentCoroutineContext()[Job] == nativeGroupJob) nativeGroupLoading = false
+            }
+        }
+    }
+    DisposableEffect(viewModel, passwordId) { onDispose { nativeGroupJob?.cancel() } }
+
     LaunchedEffect(passwordId) {
         if (isLeavingDetail) return@LaunchedEffect
         // Back remounts this destination with its complete group. The observer below rechecks the
         // source without clearing it or publishing just the selected row.
-        if (returned != null) return@LaunchedEffect
+        if (returned != null) {
+            returned.frame.selected.takeIf { it.entry.isMdbxEntry() }?.let { loadNativeGroup(it, false) }
+            return@LaunchedEffect
+        }
         val snapshot = try {
             initialSnapshot?.also {
                 require(it.entry.id == passwordId) { "Detail snapshot belongs to another entry" }
@@ -617,7 +668,10 @@ fun PasswordDetailScreen(
         if (isLeavingDetail) return@LaunchedEffect
         val entry = snapshot.entry
         // Native selected content is usable before resolving other group members.
-        nativeGroupLoading = entry.isMdbxEntry() && !entry.passwordGroupId.isNullOrBlank()
+        if (entry.isMdbxEntry()) {
+            loadNativeGroup(snapshot, true)
+            return@LaunchedEffect
+        }
         try { publishDetailSnapshots(listOf(snapshot), allPasswords) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { detailUnavailable(error); return@LaunchedEffect }
@@ -633,27 +687,6 @@ fun PasswordDetailScreen(
         }
     }
 
-    LaunchedEffect(passwordEntry?.mdbxNativeRef, nativeGroupRefresh) {
-        val request = ++nativeGroupRequest
-        val primary = detailSnapshots[passwordId]?.takeIf { it.entry.isMdbxEntry() } ?: return@LaunchedEffect
-        nativeGroupIncomplete = false
-        nativeGroupLoading = !primary.entry.passwordGroupId.isNullOrBlank()
-        try {
-            val group = withContext(Dispatchers.IO) { viewModel.readMdbxPasswordDetailGroup(primary) }
-            primary.requireCurrent()
-            if (!isLeavingDetail) {
-                val otherSources = resolvePasswordDetailGroupPasswords(primary.entry, allPasswords)
-                    .filter { !it.isMdbxEntry() || it.mdbxDatabaseId != primary.entry.mdbxDatabaseId }
-                publishDetailSnapshots(group.members + resolveDetailSnapshots(otherSources), groupResolved = group.complete)
-                nativeGroupIncomplete = !group.complete
-            }
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) {
-            nativeGroupIncomplete = true
-            android.util.Log.w("PasswordDetailScreen", "MDBX group unavailable: ${error::class.simpleName}")
-        } finally { if (request == nativeGroupRequest) nativeGroupLoading = false }
-    }
-
     LaunchedEffect(allPasswords, initialDetailDataLoaded, loadedSettings != null, fieldRefresh) {
         if (!initialDetailDataLoaded || isLeavingDetail) return@LaunchedEffect
         val current = passwordEntry ?: return@LaunchedEffect
@@ -667,15 +700,15 @@ fun PasswordDetailScreen(
             val previous = observedNativeRows
             observedNativeRows = version
             if (previous == null) {
-                if (related.any { it.id != passwordId && it.mdbxDatabaseId != current.mdbxDatabaseId }) nativeGroupRefresh++
+                if (related.any { it.id != passwordId && it.mdbxDatabaseId != current.mdbxDatabaseId }) {
+                    detailSnapshots[passwordId]?.let { loadNativeGroup(it, false) }
+                }
                 return@LaunchedEffect
             }
             if (previous == version) return@LaunchedEffect
             try {
                 val snapshot = withContext(Dispatchers.IO) { viewModel.readPasswordDetail(passwordId) } ?: return@LaunchedEffect
-                nativeGroupLoading = !snapshot.entry.passwordGroupId.isNullOrBlank()
-                publishDetailSnapshots(listOf(snapshot))
-                nativeGroupRefresh++
+                loadNativeGroup(snapshot, true)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { detailUnavailable(error) }
             return@LaunchedEffect

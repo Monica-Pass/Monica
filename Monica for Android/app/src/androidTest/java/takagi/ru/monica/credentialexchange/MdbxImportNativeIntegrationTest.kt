@@ -63,6 +63,31 @@ class MdbxImportNativeIntegrationTest {
         } finally { f.close() }
     }
 
+    @Test fun duplicateResolvesToPersistedIdBeforeAndAfterProjectionRebuild() = runBlocking {
+        val f = TransferFixture()
+        try {
+            val target = f.mdbx()
+            val draft = PasswordEntry(title = f.prefix, username = "synthetic", website = f.website,
+                password = f.security.encryptData("synthetic-secret"))
+            val snapshot = takagi.ru.monica.utils.ImportedPasswordSnapshot(
+                draft.title, draft.username, draft.website, "synthetic-secret")
+            val writer = ImportDestinationWriter(f.context, target, f.passwords, f.secureItems)
+            writer.validate(includesPasswords = true)
+            val id = writer.insertPassword(draft)
+            assertEquals(id, writer.findPassword(snapshot)?.id)
+            assertNull(writer.findPassword(snapshot, isDeleted = true))
+            writer.finish()
+            val dao = f.db.passwordEntryDao()
+            dao.deletePasswordEntryById(id)
+            val retry = ImportDestinationWriter(f.context, target, f.passwords, f.secureItems)
+            retry.validate(includesPasswords = true)
+            val restored = requireNotNull(retry.findPassword(snapshot))
+            assertTrue(restored.id > 0)
+            assertEquals(restored.id, retry.findPassword(snapshot)?.id)
+            assertEquals(restored.id, dao.getAllByMdbxDatabaseIdSync(target.databaseId).single().id)
+        } finally { f.close() }
+    }
+
     @Test fun powerRejectsUnreadableLoginBeforeStagingOrNativeCommit() = runBlocking {
         val f = TransferFixture()
         try {

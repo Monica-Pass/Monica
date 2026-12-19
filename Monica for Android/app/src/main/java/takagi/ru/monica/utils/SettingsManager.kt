@@ -537,6 +537,10 @@ class SettingsManager(private val context: Context) {
         }
     }
     
+    /** The same presentation snapshot a new settingsFlow collector would receive first. */
+    internal val latestPresentationSettings: AppSettings?
+        get() = sharedSettingsFlow?.replayCache?.lastOrNull()
+
     val settingsFlow: Flow<AppSettings> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         sharedSettingsFlow ?: synchronized(sharedSettingsFlowLock) {
             sharedSettingsFlow ?: dataStore.data

@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import takagi.ru.monica.repository.MdbxOperationJournal
 import takagi.ru.monica.security.SecurityManager
 import java.io.File
 import java.util.UUID
@@ -23,25 +24,51 @@ internal class MdbxImportResumeStore(context: Context) {
         UUID.fromString(id)
         return AtomicFile(File(directory, "$id.json.enc"))
     }
-    fun write(intent: Intent) = synchronized(lock) {
-        require(intent.passwords.size + intent.items.size + intent.passkeys.size <= 100_000)
-        check(directory.isDirectory || directory.mkdirs())
-        val bytes = security.encryptData(Json.encodeToString(intent)).toByteArray(Charsets.UTF_8)
+    // The immutable encrypted manifest remains readable as a v1 intent. Bind progress to
+    // its exact ciphertext, so replacing a manifest can never attach another run's IDs.
+    @Serializable private data class Progress(val manifest: String, val passwords: List<Long>,
+        val items: List<Long>, val passkeys: List<Long>)
+
+    private fun progressFile(id: String) = AtomicFile(File(directory, "$id.progress.enc"))
+    private var activeManifest: Pair<String, String>? = null
+
+    private fun writeEncrypted(atomic: AtomicFile, value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_BYTES)
-        val atomic = file(intent.id); val stream = atomic.startWrite()
+        val stream = atomic.startWrite()
         try { stream.write(bytes); atomic.finishWrite(stream) }
         catch (error: Throwable) { atomic.failWrite(stream); throw error }
         finally { bytes.fill(0) }
     }
-    fun read(id: String): Intent {
-        val bytes = file(id).openRead().use { input ->
-            require(input.channel.size() <= MAX_BYTES); input.readBytes()
+
+    private fun encrypted(atomic: AtomicFile): String {
+        val bytes = atomic.openRead().use { input ->
+            require(input.channel.size() <= MAX_BYTES)
+            input.readBytes()
         }
-        try {
-            return Json.decodeFromString<Intent>(security.decryptData(String(bytes, Charsets.UTF_8))).also {
-                check(it.id == id && it.version == 1)
-            }
-        } finally { bytes.fill(0) }
+        return try { String(bytes, Charsets.UTF_8) } finally { bytes.fill(0) }
+    }
+
+    fun write(intent: Intent) = synchronized(lock) {
+        require(intent.passwords.size + intent.items.size + intent.passkeys.size <= 100_000)
+        check(directory.isDirectory || directory.mkdirs())
+        val value = security.encryptData(Json.encodeToString(intent))
+        writeEncrypted(file(intent.id), value)
+        activeManifest = intent.id to MdbxOperationJournal.digest(value)
+        progressFile(intent.id).delete()
+    }
+
+    fun read(id: String): Intent = synchronized(lock) {
+        val value = encrypted(file(id))
+        val intent = Json.decodeFromString<Intent>(security.decryptData(value))
+        check(intent.id == id && intent.version == 1)
+        val digest = MdbxOperationJournal.digest(value)
+        activeManifest = id to digest
+        val progress = progressFile(id)
+        if (!progress.baseFile.exists() && !File(progress.baseFile.path + ".bak").exists()) return@synchronized intent
+        val saved = Json.decodeFromString<Progress>(security.decryptData(encrypted(progress)))
+        check(saved.manifest == digest)
+        intent.copy(committedPasswords = saved.passwords, committedItems = saved.items, committedPasskeys = saved.passkeys)
     }
     fun exists(id: String) = file(id).baseFile.exists() || File(file(id).baseFile.path + ".bak").exists()
     fun list(databaseId: Long): List<Intent> = synchronized(lock) {
@@ -50,10 +77,17 @@ internal class MdbxImportResumeStore(context: Context) {
             .map(::read).filter { it.databaseId == databaseId }
     }
     fun acknowledge(id: String, passwords: Set<Long>, items: Set<Long>, passkeys: Set<Long>) = synchronized(lock) {
-        val intent = read(id)
-        write(intent.copy(committedPasswords = passwords.toList(), committedItems = items.toList(), committedPasskeys = passkeys.toList()))
+        if (activeManifest?.first != id) read(id)
+        val manifest = checkNotNull(activeManifest)
+        check(exists(id))
+        val progress = Progress(manifest.second, passwords.toList(), items.toList(), passkeys.toList())
+        writeEncrypted(progressFile(id), security.encryptData(Json.encodeToString(progress)))
     }
-    fun complete(id: String) = synchronized(lock) { file(id).delete() }
+    fun complete(id: String) = synchronized(lock) {
+        file(id).delete()
+        progressFile(id).delete()
+        activeManifest = null
+    }
 
     companion object {
         private val lock = Any()

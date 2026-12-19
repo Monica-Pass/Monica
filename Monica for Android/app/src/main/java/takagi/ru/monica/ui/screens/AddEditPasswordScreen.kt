@@ -418,11 +418,18 @@ fun AddEditPasswordScreen(
     val security = takagi.ru.monica.ui.rememberUiSecurityManager()
     val repository = remember(database, security) { takagi.ru.monica.repository.SecureItemRepository(database.secureItemDao(), decryptSensitiveValue = security::decryptDataIfMonicaCiphertext) }
     viewModel.monicaKeePassStore?.let(repository::bindMonicaKeePassStore)
-    val banks = bankCardViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(key = "shared-template-banks") {
-        BankCardViewModel(repository, context, database.localKeePassDatabaseDao(), security, strings = takagi.ru.monica.utils.AppLocaleStringResolver(context))
+    // Resolve wallet models only when a bound note or a wallet control needs them.
+    val banks: @Composable () -> BankCardViewModel = {
+        bankCardViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(key = "shared-template-banks") {
+            BankCardViewModel(repository, context, database.localKeePassDatabaseDao(), security,
+                strings = takagi.ru.monica.utils.AppLocaleStringResolver(context))
+        }
     }
-    val notesModel = noteViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(key = "shared-template-notes") {
-        NoteViewModel(repository, context = context, localKeePassDatabaseDao = database.localKeePassDatabaseDao(), securityManager = security, strings = takagi.ru.monica.utils.AppLocaleStringResolver(context))
+    val notesModel: @Composable () -> NoteViewModel = {
+        noteViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(key = "shared-template-notes") {
+            NoteViewModel(repository, context = context, localKeePassDatabaseDao = database.localKeePassDatabaseDao(),
+                securityManager = security, strings = takagi.ru.monica.utils.AppLocaleStringResolver(context))
+        }
     }
     var selectedTemplate by remember(passwordId, initialLoginType) { mutableStateOf(initialLoginType) }
     // Once the app locks, dispose the editor and its memory-only secrets. Unlocking
@@ -503,7 +510,7 @@ fun AddEditPasswordScreen(
         }
     }
     val settingsManager = remember(context) { takagi.ru.monica.utils.SettingsManager(context) }
-    val settings by settingsManager.settingsFlow.collectAsState(initial = opening?.settings)
+    val settings by settingsManager.settingsFlow.collectAsState(initial = opening?.settings ?: settingsManager.latestPresentationSettings)
     val presentation = settings
     val accessRevoked = opening != null && !opening.access.currentInEditor()
     if (sourceFailed || accessRevoked || presentation == null || (passwordId != null && source == null)) {
@@ -519,8 +526,8 @@ fun AddEditPasswordScreen(
         source = source, sourceVerified = sourceVerified, settings = presentation, settingsManager = settingsManager,
         viewModel = viewModel,
         totpViewModel = totpViewModel,
-        bankCardViewModel = banks,
-        noteViewModel = notesModel,
+        bankCards = banks,
+        notesModel = notesModel,
         localKeePassViewModel = localKeePassViewModel,
         localMdbxViewModel = localMdbxViewModel,
         mdbxDatabasesFallback = mdbxDatabasesFallback,
@@ -563,8 +570,8 @@ private fun PasswordEntryEditor(
     settingsManager: takagi.ru.monica.utils.SettingsManager,
     viewModel: PasswordViewModel,
     totpViewModel: TotpViewModel? = null,
-    bankCardViewModel: BankCardViewModel? = null,
-    noteViewModel: NoteViewModel? = null,
+    bankCards: @Composable () -> BankCardViewModel,
+    notesModel: @Composable () -> NoteViewModel,
     localKeePassViewModel: LocalKeePassViewModel? = null,
     localMdbxViewModel: MdbxViewModel? = null,
     mdbxDatabasesFallback: List<takagi.ru.monica.data.LocalMdbxDatabase> = emptyList(),
@@ -835,10 +842,9 @@ private fun PasswordEntryEditor(
     var bitwardenFolderId by rememberSaveable {
         mutableStateOf(entry?.bitwardenFolderId ?: (creationTarget as? StorageTarget.Bitwarden)?.folderId)
     }
-    val bitwardenRepository = remember { BitwardenRepository.getInstance(context) }
     val passwordAttachmentEdits = remember(context) { takagi.ru.monica.attachments.ui.PasswordAttachmentEdits(context) }
     var originalAttachmentVaultId by remember(passwordId) { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
-    val bitwardenVaults by remember(bitwardenRepository) { bitwardenRepository.getAllVaultsFlow() }
+    val bitwardenVaults by remember(database) { database.bitwardenVaultDao().getAllVaultsFlow() }
         .collectAsState(initial = emptyList())
     var existingReplicaTargetKeys by remember { mutableStateOf<Set<String>>(source?.inputs?.targets.orEmpty().map(StorageTarget::stableKey).toSet()) }
     var currentReplicaGroupId by rememberSaveable { mutableStateOf<String?>(entry?.replicaGroupId) }
@@ -924,7 +930,7 @@ private fun PasswordEntryEditor(
         else remember { flowOf(emptyList<PasswordEntry>()) }).collectAsState(initial = emptyList())
     var showBoundNotePicker by remember { mutableStateOf(false) }
     val allNotes = if (showBoundNotePicker || credentialScopedBoundNoteId != null) {
-        noteViewModel?.allNotes?.collectAsState(initial = emptyList())?.value.orEmpty()
+        notesModel().allNotes.collectAsState(initial = emptyList()).value
     } else emptyList()
     val selectableNotes = remember(allNotes) { allNotes.filter { !it.isDeleted } }
     val selectedBoundNote = remember(credentialScopedBoundNoteId, selectableNotes) {
@@ -2037,7 +2043,8 @@ private fun PasswordEntryEditor(
     editingWallet?.let { snapshot ->
         val destination = contentExtraFields
         takagi.ru.monica.ui.components.EmbeddedWalletEditorDialog(snapshot, walletDrafts.draft(snapshot.id), walletParent,
-            bankCardViewModel, noteViewModel, onCopyDocument = { showEmbeddedDocumentPicker = true }, onCopyCard = if (bankCardViewModel != null) ({ showEmbeddedCardPicker = true }) else null, onDismiss = { editingWallet = null }, onSaved = { prepared ->
+            bankCards(), notesModel(), onCopyDocument = { showEmbeddedDocumentPicker = true },
+            onCopyCard = { showEmbeddedCardPicker = true }, onDismiss = { editingWallet = null }, onSaved = { prepared ->
                 val updated = EmbeddedWalletContent.put(destination.toList(), prepared.snapshot)
                 walletDrafts.add(prepared)
                 destination.clear(); destination.addAll(updated)
@@ -2121,8 +2128,8 @@ private fun PasswordEntryEditor(
             onDismiss = { showEmbeddedDocumentPicker = false },
             keepassDatabases = keepassDatabases, mdbxDatabases = mdbxDatabases, bitwardenVaults = bitwardenVaults)
     }
-    if (showEmbeddedCardPicker && bankCardViewModel != null) {
-        val cards by bankCardViewModel.parsedCards.collectAsState(initial = emptyList())
+    if (showEmbeddedCardPicker) {
+        val cards by bankCards().parsedCards.collectAsState(initial = emptyList())
         takagi.ru.monica.ui.components.EmbeddedWalletPicker(cards.map { it.item }, stringResource(R.string.embedded_copy_card),
             onSelect = { copyWalletItem(it); showEmbeddedCardPicker = false },
             onDismiss = { showEmbeddedCardPicker = false },
@@ -2136,7 +2143,7 @@ private fun PasswordEntryEditor(
     fun shouldShowSecurityVerification() =
         !isBarcodeMode && (contentMode || contentSectionEnabled(PasswordContentSection.AUTHENTICATOR, fieldVisibility.securityVerification) || authenticatorSecret.isNotEmpty())
     fun shouldShowCategoryAndNotes() =
-        contentSectionEnabled(PasswordContentSection.NOTES, fieldVisibility.categoryAndNotes || noteViewModel != null) ||
+        contentSectionEnabled(PasswordContentSection.NOTES, true) ||
             credentialScopedNotes.isNotEmpty() || credentialScopedBoundNoteId != null || copiedContent(EmbeddedWalletContent.Kind.NOTE) != null
     fun shouldShowPersonalInfo() =
         !isBarcodeMode && (contentSectionEnabled(PasswordContentSection.CONTACT, fieldVisibility.personalInfo) ||
@@ -3156,10 +3163,13 @@ private fun PasswordEntryEditor(
         }
     }
 
-    val requestSave = takagi.ru.monica.ui.password.withBitwardenSaveUnlock(
-        passwordId, originalAttachmentVaultId, bitwardenRepository, bitwardenVaults,
-        targets = ::buildStorageTargetsForSave, onSave = handleSave,
-    )
+    val requestSave = if (isEditing) {
+        val bitwardenRepository = remember(context) { BitwardenRepository.getInstance(context) }
+        takagi.ru.monica.ui.password.withBitwardenSaveUnlock(
+            passwordId, originalAttachmentVaultId, bitwardenRepository, bitwardenVaults,
+            targets = ::buildStorageTargetsForSave, onSave = handleSave,
+        )
+    } else handleSave
 
     blockedKeePassOperation?.let { blocked ->
         val reason = keepassBlockReasonLabel(blocked.reason)
@@ -4782,28 +4792,25 @@ private fun PasswordEntryEditor(
                     ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         // Import Button
-                        if (bankCardViewModel != null) {
-                            var showBankCardDialog by remember { mutableStateOf(false) }
-                            OutlinedButton(
-                                onClick = { showBankCardDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(Icons.Default.CreditCard, null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.import_from_bank_card))
-                            }
-                            
-                            // Bank Card Selection Logic (retained)
-                            if (showBankCardDialog) {
-                                val bankCards by bankCardViewModel.parsedCards.collectAsState(initial = emptyList())
-                                takagi.ru.monica.ui.components.EmbeddedWalletPicker(
-                                    bankCards.map { it.item }, stringResource(R.string.embedded_copy_card),
-                                    onSelect = { item -> copyWalletItem(item); showBankCardDialog = false },
-                                    onDismiss = { showBankCardDialog = false },
-            keepassDatabases = keepassDatabases, mdbxDatabases = mdbxDatabases, bitwardenVaults = bitwardenVaults)
+                        var showBankCardDialog by remember { mutableStateOf(false) }
+                        OutlinedButton(
+                            onClick = { showBankCardDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.CreditCard, null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.import_from_bank_card))
+                        }
 
-                            }
+                        if (showBankCardDialog) {
+                            val availableCards by bankCards().parsedCards.collectAsState(initial = emptyList())
+                            takagi.ru.monica.ui.components.EmbeddedWalletPicker(
+                                availableCards.map { it.item }, stringResource(R.string.embedded_copy_card),
+                                onSelect = { item -> copyWalletItem(item); showBankCardDialog = false },
+                                onDismiss = { showBankCardDialog = false },
+                                keepassDatabases = keepassDatabases, mdbxDatabases = mdbxDatabases,
+                                bitwardenVaults = bitwardenVaults)
                         }
 
 copiedContent(EmbeddedWalletContent.Kind.BANK_CARD)?.let { copied ->
@@ -5123,8 +5130,8 @@ private fun PasswordTotpBindingPickerBottomSheet(
     onSelect: (PasswordTotpBindingCandidate) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val vaultRemarks = rememberBitwardenVaultRemarks()
     if (!visible) return
+    val vaultRemarks = rememberBitwardenVaultRemarks()
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()

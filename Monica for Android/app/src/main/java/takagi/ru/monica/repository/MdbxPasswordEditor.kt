@@ -181,20 +181,33 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
             val details = mutableListOf(original)
             if (!group.isNullOrBlank()) {
                 val members = MdbxPasswordGroupIndex.members(source, groupRevision, group)
-                val relationships = mutableListOf(Triple(original.summary.id, original.summary.version, original.payload))
-                val candidates = members?.filter { it != original.summary.id }
-                    ?: readMdbxNativeBrowser(vault).objects.values.filter { it.type == "login" && it.id != original.summary.id }.map { it.id }
-                candidates.forEach { objectId ->
-                    currentCoroutineContext().ensureActive(); checkSession(token)
+                val candidates = members ?: run {
+                    val relations = mutableListOf<MdbxPasswordGroupIndex.Relation>()
+                    val matching = linkedSetOf<String>()
+                    for (summary in readMdbxNativeBrowser(vault).objects.values) {
+                        if (summary.type != "login") continue
+                        currentCoroutineContext().ensureActive()
+                        checkSession(token)
+                        val value = if (summary.id == original.summary.id) JsonPrimitive(group) else {
+                            Json.parseToJsonElement(vault.readObjectPayload(summary)).jsonObject["password_group_id"]
+                        }
+                        if (value?.jsonPrimitive?.contentOrNull == group) matching += summary.id
+                        relations += MdbxPasswordGroupIndex.Relation(summary.id, summary.version, value)
+                    }
+                    check(groupRevision == vault.getVaultRevision()) { "MDBX group changed; reload" }
+                    MdbxPasswordGroupIndex.completeRelations(source, groupRevision, relations, indexEpoch)
+                    matching
+                }
+                for (objectId in candidates) {
+                    if (objectId == original.summary.id) continue
+                    currentCoroutineContext().ensureActive()
+                    checkSession(token)
                     val detail = readObject(vault, objectId)
                     val payload = Json.parseToJsonElement(detail.payload).jsonObject
-                    val sameGroup = payload["password_group_id"]?.jsonPrimitive?.contentOrNull == group
-                    check(members == null || sameGroup) { "MDBX group changed; reload" }
-                    if (sameGroup) details += detail
-                    if (members == null) relationships += Triple(detail.summary.id, detail.summary.version, detail.payload)
+                    check(payload["password_group_id"]?.jsonPrimitive?.contentOrNull == group) { "MDBX group changed; reload" }
+                    details += detail
                 }
                 check(groupRevision == vault.getVaultRevision()) { "MDBX group changed; reload" }
-                if (members == null) MdbxPasswordGroupIndex.complete(source, groupRevision, relationships, indexEpoch)
             }
             val knownIds = db.mdbxPasswordProjections(databaseId, vault, vaultId, details.mapTo(mutableSetOf()) { it.summary.id })
             val result = details.map { detail ->

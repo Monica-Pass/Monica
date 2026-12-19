@@ -211,16 +211,16 @@ object BackupRestoreApplier {
                     // restored relationship to a pre-existing password selected by scalar matching.
                     else if (password.boundNoteId != null) null
                     else PasswordImportDuplicateResolver.findMatchingEntry(passwordRepository, securityManager, snapshot, localOnlyDedup)
-                val encryptedImportedPassword = encryptImportedPasswordForDisplay(
-                    password.password, securityManager, logTag,
-                    reuseVerifiedMdk = destinationWriter?.destination?.mdbxId != null,
-                )
-                val encryptedImportedAuthenticatorKey = encryptImportedAuthenticatorKey(
-                    value = password.authenticatorKey,
-                    securityManager = securityManager
-                )
-
                 if (existingEntry == null) {
+                    val encryptedImportedPassword = encryptImportedPasswordForDisplay(
+                        password.password, securityManager, logTag,
+                        reuseVerifiedMdk = destinationWriter?.destination?.mdbxId != null,
+                    )
+                    val encryptedImportedAuthenticatorKey = encryptImportedAuthenticatorKey(
+                        value = password.authenticatorKey,
+                        securityManager = securityManager
+                    )
+
                     val importedEntry = password.copy(
                             id = 0,
                             password = encryptedImportedPassword,

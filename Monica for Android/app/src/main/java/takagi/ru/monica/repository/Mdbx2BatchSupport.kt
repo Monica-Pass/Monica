@@ -60,54 +60,18 @@ internal fun MdbxVault.loadMdbx2EntryMutationSnapshot(
     preferredCollectionIds: Set<String>,
     rootCollectionId: String
 ): Mdbx2EntryMutationSnapshot {
-    val activeCollectionIds = linkedSetOf(rootCollectionId)
-    var collectionCursor: String? = null
-    val seenCollectionCursors = mutableSetOf<String>()
-    while (true) {
-        val page = listCollectionSummaries(MDBX2_SUMMARY_PAGE_SIZE, collectionCursor)
-        page.items.asSequence()
-            .filterNot { it.deleted }
-            .mapTo(activeCollectionIds) { it.collectionId }
-        val nextCursor = page.nextCursor ?: break
-        check(page.items.isNotEmpty() && seenCollectionCursors.add(nextCursor)) {
-            "MDBX2 collection summary pagination did not advance"
-        }
-        collectionCursor = nextCursor
+    // A point lookup includes tombstones. Scanning the whole vault for each batch of
+    // new IDs made successive batches progressively more expensive.
+    val activeCollectionIds = preferredCollectionIds.filterTo(linkedSetOf(rootCollectionId)) {
+        getCollectionSummary(it)?.deleted == false
     }
-
-    if (requestedObjectIds.isEmpty()) {
-        return Mdbx2EntryMutationSnapshot(activeCollectionIds, emptyMap())
-    }
-
-    val orderedCollectionIds = linkedSetOf<String>().apply {
-        preferredCollectionIds.filterTo(this) { it in activeCollectionIds }
-        add(rootCollectionId)
-        addAll(activeCollectionIds)
-    }
-    val remainingObjectIds = requestedObjectIds.toMutableSet()
-    val objectsById = HashMap<String, MdbxObjectSummary>(requestedObjectIds.size)
-
-    orderedCollectionIds.forEach { collectionId ->
-        collectRequestedObjectSummaries(
-            collectionId = collectionId,
-            deleted = false,
-            remainingObjectIds = remainingObjectIds,
-            destination = objectsById
-        )
-        if (remainingObjectIds.isEmpty()) return@forEach
-    }
-    if (remainingObjectIds.isNotEmpty()) {
-        orderedCollectionIds.forEach { collectionId ->
-            collectRequestedObjectSummaries(
-                collectionId = collectionId,
-                deleted = true,
-                remainingObjectIds = remainingObjectIds,
-                destination = objectsById
-            )
-            if (remainingObjectIds.isEmpty()) return@forEach
+    val objectsById = buildMap {
+        for (id in requestedObjectIds) {
+            val summary = getObjectSummary(id) ?: continue
+            check(summary.objectId == id)
+            put(id, summary)
         }
     }
-
     return Mdbx2EntryMutationSnapshot(activeCollectionIds, objectsById)
 }
 
@@ -214,34 +178,6 @@ internal fun planMdbx2WriteBatches(
     }
 }
 
-private fun MdbxVault.collectRequestedObjectSummaries(
-    collectionId: String,
-    deleted: Boolean,
-    remainingObjectIds: MutableSet<String>,
-    destination: MutableMap<String, MdbxObjectSummary>
-) {
-    if (remainingObjectIds.isEmpty()) return
-    var cursor: String? = null
-    val seenCursors = mutableSetOf<String>()
-    while (remainingObjectIds.isNotEmpty()) {
-        val page = if (deleted) {
-            listDeletedObjectSummaries(collectionId, null, MDBX2_SUMMARY_PAGE_SIZE, cursor)
-        } else {
-            listObjectSummaries(collectionId, null, MDBX2_SUMMARY_PAGE_SIZE, cursor)
-        }
-        page.items.forEach { summary ->
-            if (remainingObjectIds.remove(summary.objectId)) {
-                destination[summary.objectId] = summary
-            }
-        }
-        val nextCursor = page.nextCursor ?: break
-        check(page.items.isNotEmpty() && seenCursors.add(nextCursor)) {
-            "MDBX2 object summary pagination did not advance"
-        }
-        cursor = nextCursor
-    }
-}
-
 private fun MdbxWriteCommand.validatePresentationTitle() {
     val value = when (this) {
         is MdbxWriteCommand.CreateObject -> title
@@ -306,7 +242,6 @@ private fun MdbxWriteCommand.intentBytesUpperBound(): Long {
     }
 }
 
-private const val MDBX2_SUMMARY_PAGE_SIZE = 200u
 private const val MDBX2_MAX_PRESENTATION_TITLE_BYTES = 64L * 1024L
 private const val MDBX2_HARD_MAX_WRITE_COMMANDS = 4_096
 private const val MDBX2_HARD_MAX_WRITE_PAYLOAD_BYTES_PER_COMMAND = 16L * 1024L * 1024L

@@ -586,6 +586,14 @@ interface PasswordEntryDao {
 
     @Query("""
         SELECT * FROM password_entries
+        WHERE mdbx_database_id = :databaseId AND replica_group_id IS NOT NULL
+          AND (isArchived = 0 OR isDeleted = 1) AND $MDBX_AVAILABLE_ENTRY_FILTER
+        ORDER BY CASE WHEN isDeleted = 1 THEN deletedAt END DESC, id ASC
+    """)
+    suspend fun getMdbxImportProjections(databaseId: Long): List<PasswordEntry>
+
+    @Query("""
+        SELECT * FROM password_entries
         WHERE mdbx_database_id = :databaseId AND replica_group_id = :replicaId
           AND isDeleted = :deleted AND (isArchived = 0 OR isDeleted = 1)
           AND $MDBX_AVAILABLE_ENTRY_FILTER
