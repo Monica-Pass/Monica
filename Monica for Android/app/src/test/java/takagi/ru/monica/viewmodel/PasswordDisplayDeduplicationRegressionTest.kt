@@ -9,6 +9,25 @@ import takagi.ru.monica.data.PasswordEntry
 class PasswordDisplayDeduplicationRegressionTest {
 
     @Test
+    fun mixedListOnlyProcessesPossibleReplicasAndKeepsTheOriginalOrder() {
+        val local = PasswordEntry(id = 1, title = "same", website = "example.com", username = "u", password = "p")
+        val replica = local.copy(id = 2, replicaGroupId = "group")
+        val remote = replica.copy(id = 3, mdbxDatabaseId = 7L)
+        val other = local.copy(id = 4)
+        val conflict = local.copy(id = 5, mdbxDatabaseId = 7L, keepassDatabaseId = 2L)
+        val entries = listOf(local, replica, other, remote, conflict)
+        val result = filterPasswordDisplayCandidates(entries) { candidates ->
+            assertEquals(listOf(replica, remote, conflict), candidates)
+            candidates - replica
+        }
+        assertEquals(listOf(local, other, remote, conflict), result)
+        assertEquals(listOf(local, other), filterPasswordDisplayCandidates(listOf(local, other)) {
+            error("Independent local rows need no grouping or decryption")
+        })
+        assertEquals(listOf(local), filterPasswordDisplayCandidates(listOf(local, local)) { it.take(1) })
+    }
+
+    @Test
     fun independentLocalRowsDoNotShareAReplicaIdentity() {
         val first = PasswordEntry(id = 101, title = "same", website = "example.com", username = "u", password = "p")
         val second = first.copy(id = 102)

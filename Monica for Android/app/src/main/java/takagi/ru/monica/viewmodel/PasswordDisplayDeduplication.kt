@@ -80,3 +80,26 @@ internal fun dedupePasswordDisplayRows(
             }
         }
 }
+
+/** Local rows without replica identities cannot participate in any display collapse.
+ * Their ghost groups are local-only and exact matching uses the unique row id. */
+internal inline fun filterPasswordDisplayCandidates(
+    entries: List<PasswordEntry>,
+    filter: (List<PasswordEntry>) -> List<PasswordEntry>,
+): List<PasswordEntry> {
+    if (entries.size <= 1) return entries
+    val ids = HashSet<Long>(entries.size)
+    val candidates = ArrayList<PasswordEntry>()
+    for (entry in entries) {
+        // Preserve the original grouping and tie order for non-unique, including temporary, ids.
+        if (!ids.add(entry.id)) return filter(entries)
+        if (!entry.isLocalOnlyEntry() || !entry.replicaGroupId.isNullOrBlank()) candidates.add(entry)
+    }
+    if (candidates.size <= 1) return entries
+    if (candidates.size == entries.size) return filter(entries)
+    val visible = filter(candidates)
+    if (visible.size == candidates.size) return entries
+    val hidden = candidates.mapTo(HashSet()) { it.id }
+    visible.forEach { hidden.remove(it.id) }
+    return entries.filterNot { it.id in hidden }
+}

@@ -214,7 +214,11 @@ class MdbxViewModel(
     suspend fun listNativeApiTokens(databaseId: Long) = mdbx2Repository.listNativeApiTokens(databaseId)
 
     internal val nativeApiTokenList by lazy {
-        NativeApiTokenListStore(viewModelScope, mdbx2Repository::listNativeApiTokens)
+        NativeApiTokenListStore(
+            viewModelScope,
+            captureAuthorization = { takagi.ru.monica.repository.mdbxAttachmentAuthorization() },
+            read = mdbx2Repository::listNativeApiTokens,
+        )
     }
 
     /** Existing list metadata can paint the destination before authorized payload disclosure. */

@@ -909,22 +909,10 @@ class PasswordViewModel internal constructor(
                 val shouldDedupe = !searching && !isExplicitSourceView && smartDedupe && filter is CategoryFilter.All
                 val shouldKeepRawDisplay = searching || isExplicitSourceView
                 
-                val filtered = if (shouldDedupe) {
-                    dedupeSmart(entries)
-                } else {
-                    entries
-                }
-                val exactDeduped = if (shouldKeepRawDisplay) {
-                    filtered
-                } else {
-                    dedupeExactEntries(filtered)
-                }
-                // Keep the stored ciphertext intact for explicit copy/move operations, but
-                // do not decrypt every row merely to render the password list.
-                if (shouldKeepRawDisplay) {
-                    exactDeduped
-                } else {
-                    filterGhostEntriesForDisplay(exactDeduped)
+                if (shouldKeepRawDisplay) return@combine entries
+                filterPasswordDisplayCandidates(entries) { candidates ->
+                    val filtered = if (shouldDedupe) dedupeSmart(candidates) else candidates
+                    filterGhostEntriesForDisplay(dedupeExactEntries(filtered))
                 }
             }
         }

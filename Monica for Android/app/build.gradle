@@ -7,6 +7,15 @@ plugins {
     id 'kotlin-parcelize'
 }
 
+// Avoid listing the APK's asset directories while the first cards are rendering.
+def bundledIconSlugs = ['icons', 'extraicons'].collectMany { directory ->
+    fileTree("src/main/assets/stratum_icons/$directory").matching { include '*' }.files
+        .collect { it.name }.sort()
+        .findAll { it ==~ /(?i).+\.(webp|png)/ }
+        .collect { it.toLowerCase(Locale.ROOT).replaceFirst(/(_dark)?\.(webp|png)$/, '') }
+        .findAll { !it.isBlank() }
+}.unique()
+
 android {
     namespace 'takagi.ru.monica'
     compileSdk 37
@@ -110,6 +119,7 @@ android {
         buildConfigField 'String', 'FULL_VERSION_NAME', "\"${fullVersionName}\""
         buildConfigField 'String', 'BUILD_DETAIL_TAG', "\"${buildDateTag}${buildVersionTag}-${buildDailySeq}\""
         buildConfigField 'int', 'BW_DIAG_SCHEMA', '1'
+        buildConfigField 'String', 'BUNDLED_ICON_SLUGS', groovy.json.JsonOutput.toJson(bundledIconSlugs.join('\n'))
         
     }
 

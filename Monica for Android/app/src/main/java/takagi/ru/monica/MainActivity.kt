@@ -553,9 +553,7 @@ class MainActivity : BaseMonicaActivity() {
 
         // Notification Validator is temporarily disabled for stability.
         lifecycleScope.launch {
-            settingsManager.updateNotificationValidatorEnabled(false)
-            settingsManager.updateNotificationValidatorAutoMatch(false)
-            settingsManager.updateNotificationValidatorId(-1L)
+            settingsManager.resetNotificationValidator()
             val intent = Intent(this@MainActivity, takagi.ru.monica.service.NotificationValidatorService::class.java)
             stopService(intent)
         }

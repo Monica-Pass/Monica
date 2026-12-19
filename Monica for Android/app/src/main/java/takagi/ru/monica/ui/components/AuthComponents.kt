@@ -304,13 +304,13 @@ fun PasswordVerificationContent(
         }
     }
     
-    BoxWithConstraints(modifier.fillMaxSize()
-        .windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+    // Give the scroll viewport the available height directly. Its content can still grow with the IME open.
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .imePadding()
             .readableWidth(544.dp)
             .verticalScroll(rememberScrollState())
-            .heightIn(min = maxHeight)
             .padding(horizontal = 32.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -476,6 +476,5 @@ fun PasswordVerificationContent(
                 )
             }
         }
-    }
     }
 }

@@ -1117,6 +1117,14 @@ class SettingsManager(private val context: Context) {
         }
     }
 
+    suspend fun resetNotificationValidator() {
+        dataStore.edit { preferences ->
+            preferences[NOTIFICATION_VALIDATOR_ENABLED_KEY] = false
+            preferences[NOTIFICATION_VALIDATOR_AUTO_MATCH_KEY] = false
+            preferences[NOTIFICATION_VALIDATOR_ID_KEY] = -1L
+        }
+    }
+
     suspend fun updateNotificationValidatorEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[NOTIFICATION_VALIDATOR_ENABLED_KEY] = false

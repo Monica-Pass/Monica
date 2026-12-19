@@ -4,6 +4,11 @@
 
 ## 中文
 
+### 启动与多库列表
+
+- 简化登录页布局计算，提前生成内置图标索引，减少解锁时的资源争用。
+- 打开“全部”时，分批读取 MDBX 库中的 API 令牌，优先处理手动选择的库。独立的本地密码条目可以跳过重复项分组。
+
 ### Bitwarden 与 Vaultwarden 安全
 
 - 使用 AES-GCM 加密保存在本机的账号密钥、访问令牌和刷新令牌。升级后解锁 Monica 时会自动迁移旧记录。恢复加密备份时，会在当前设备上重新加密这些数据。
@@ -31,6 +36,11 @@
 - 从 Bitwarden CSV 等来源导入密码前，Monica 会检查当前设备能否读取目标库和文件夹中的密码，避免导入后只能看到列表、无法查看详情或自动填充。若已有条目受限，详情页会提示使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。
 
 ## English
+
+### Startup and multi-vault lists
+
+- Simplified login screen layout and indexed bundled icons at build time to reduce resource contention when unlocking.
+- The All view now reads API tokens from MDBX vaults in small batches, prioritizing the vault you select. Independent local passwords skip duplicate grouping.
 
 ### Bitwarden and Vaultwarden security
 

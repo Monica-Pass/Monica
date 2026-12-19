@@ -2,7 +2,11 @@ package takagi.ru.monica.viewmodel
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -28,19 +32,29 @@ internal data class NativeApiTokenListState(
 /** Metadata only: survives navigation, coalesces reads and replaces each result atomically. */
 internal class NativeApiTokenListStore(
     private val scope: CoroutineScope,
+    private val captureAuthorization: () -> (() -> Unit),
     private val read: suspend (Long) -> List<NativeApiTokenSummary>,
 ) {
     private val mutableState = MutableStateFlow(NativeApiTokenListState())
     val state = mutableState.asStateFlow()
-    private val jobs = mutableMapOf<NativeApiTokenSource, Job>()
+    // Each cold vault open can run a memory-intensive KDF. Leave room for the foreground list.
+    private val batchReads = Semaphore(2)
+    private class PendingRead(val authorize: () -> Unit, var queued: Boolean) {
+        lateinit var job: Job
+    }
+    private val jobs = mutableMapOf<NativeApiTokenSource, PendingRead>()
     private val refreshAfterRead = mutableSetOf<NativeApiTokenSource>()
 
     fun request(sources: List<NativeApiTokenSource>, refresh: Boolean = false) {
         scope.launch {
+            val batch = sources.size > 1
             for (source in sources) {
-                if (jobs[source]?.isActive == true) continue
-                if (!refresh && (source in state.value.entries || source in state.value.failed)) continue
-                load(source)
+                val pending = jobs[source]
+                if (pending != null) {
+                    // Promote a queued vault immediately when the user selects it.
+                    if ((batch || !pending.queued) && runCatching { pending.authorize() }.isSuccess) continue
+                } else if (!refresh && (source in state.value.entries || source in state.value.failed)) continue
+                load(source, batch)
             }
         }
     }
@@ -50,26 +64,42 @@ internal class NativeApiTokenListStore(
             val sources = (state.value.entries.keys + state.value.failed + state.value.loading)
                 .associateBy { it.id }.values.filter { it.id == databaseId }
             for (source in sources) {
-                if (jobs[source]?.isActive == true) refreshAfterRead.add(source) else load(source)
+                if (source in jobs) refreshAfterRead.add(source) else load(source, batch = false)
             }
         }
     }
 
-    private fun load(source: NativeApiTokenSource) {
+    private fun load(source: NativeApiTokenSource, batch: Boolean) {
+        val authorize = try {
+            captureAuthorization()
+        } catch (_: IllegalStateException) {
+            // A stopped or locked screen will refresh when it resumes.
+            return
+        }
+        jobs.remove(source)?.job?.cancel()
         // A replaced database must never inherit the previous file's cached rows.
-        val staleSources = (state.value.entries.keys + jobs.keys).filter { it.id == source.id && it != source }
+        val staleSources = (state.value.entries.keys + state.value.failed + jobs.keys)
+            .filterTo(mutableSetOf()) { it.id == source.id && it != source }
         val replacedFiles = staleSources.filter { it.path != source.path }.toSet()
-        staleSources.forEach { jobs.remove(it)?.cancel(); refreshAfterRead.remove(it) }
+        staleSources.forEach { jobs.remove(it)?.job?.cancel(); refreshAfterRead.remove(it) }
         mutableState.update {
             it.copy(entries = it.entries - replacedFiles,
-                loading = (it.loading - staleSources.toSet()) + source,
-                failed = it.failed - staleSources.toSet() - source)
+                loading = (it.loading - staleSources) + source,
+                failed = it.failed - staleSources - source)
         }
-        jobs[source] = scope.launch {
+        val pending = PendingRead(authorize, queued = batch)
+        pending.job = scope.launch(start = CoroutineStart.LAZY) {
+            suspend fun readCurrent(): List<NativeApiTokenSummary> {
+                pending.queued = false
+                refreshAfterRead.remove(source)
+                authorize()
+                return read(source.id)
+            }
             try {
                 do {
-                    refreshAfterRead.remove(source)
-                    val rows = read(source.id)
+                    val rows = if (batch) batchReads.withPermit { readCurrent() } else readCurrent()
+                    ensureActive()
+                    authorize()
                     mutableState.update { it.copy(
                         entries = it.entries.filterKeys { key -> key.id != source.id } + (source to rows),
                         failed = it.failed - source) }
@@ -78,10 +108,19 @@ internal class NativeApiTokenListStore(
                 throw cancelled
             } catch (_: Exception) {
                 // Keep the last successful snapshot; a transient read error is not an empty vault.
-                mutableState.update { it.copy(failed = it.failed + source) }
+                ensureActive()
+                if (runCatching { authorize() }.isSuccess) {
+                    mutableState.update { it.copy(failed = it.failed + source) }
+                }
             } finally {
-                mutableState.update { it.copy(loading = it.loading - source) }
+                if (jobs[source] === pending) {
+                    jobs.remove(source)
+                    refreshAfterRead.remove(source)
+                    mutableState.update { it.copy(loading = it.loading - source) }
+                }
             }
         }
+        jobs[source] = pending
+        pending.job.start()
     }
 }

@@ -57,6 +57,12 @@ internal fun filterNativeApiTokens(
         (query.isBlank() || listOf(token.title, token.collectionTitle).any { it.contains(query.trim(), true) })
 }
 
+private data class VisibleNativeTokens(
+    val entries: List<NativeApiTokenSummary>,
+    val loading: Boolean,
+    val failed: Boolean,
+)
+
 @Composable
 internal fun rememberNativeTokenList(
     viewModel: MdbxViewModel?, filter: CategoryFilter, query: String,
@@ -84,7 +90,7 @@ internal fun rememberNativeTokenList(
         }
     }.map { it.nativeApiTokenSource() } }
     val store = viewModel.nativeApiTokenList
-    val snapshot by store.state.collectAsStateWithLifecycle()
+    val snapshot = store.state.collectAsStateWithLifecycle()
     val active = includeTokens || onlyTokens
     val latestSources by rememberUpdatedState(if (active) sources else emptyList())
     val owner = LocalLifecycleOwner.current
@@ -98,20 +104,27 @@ internal fun rememberNativeTokenList(
     LaunchedEffect(store, sources, active) {
         if (active) store.request(sources)
     }
-    val entries = remember(snapshot.entries, sources, filter, query, active, favoritesOnly) {
-        if (active) filterNativeApiTokens(sources.flatMap(snapshot::rowsFor), filter, query, favoritesOnly)
-        else emptyList()
+    // Empty vaults finishing in the background need not recompose the whole password list.
+    val visibleTokens by remember(snapshot, sources, filter, query, active, favoritesOnly, databasesLoaded) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (!active) return@derivedStateOf VisibleNativeTokens(emptyList(), false, false)
+            val current = snapshot.value
+            VisibleNativeTokens(
+                entries = filterNativeApiTokens(sources.flatMap(current::rowsFor), filter, query, favoritesOnly),
+                loading = !databasesLoaded || sources.any { it in current.loading ||
+                    (it !in current.entries && it !in current.failed) },
+                failed = sources.any { it in current.failed },
+            )
+        }
     }
-    val loading = active && (!databasesLoaded || sources.any { it in snapshot.loading ||
-        (it !in snapshot.entries && it !in snapshot.failed) })
-    val failed = active && sources.any { it in snapshot.failed }
+    val entries = visibleTokens.entries
     val sourceVisible = filter == CategoryFilter.All || filter == CategoryFilter.Starred ||
         filter is CategoryFilter.MdbxDatabase || filter is CategoryFilter.MdbxFolderFilter
     return NativeTokenListUi(
         entries = entries,
         visible = sources.isNotEmpty() && sourceVisible,
         onlyTokens = onlyTokens && sourceVisible && sources.isNotEmpty(),
-        loading = loading, failed = failed,
+        loading = visibleTokens.loading, failed = visibleTokens.failed,
         byDisplayId = remember(entries) { entries.associateBy { it.displayId } },
         onToggle = onToggle, onOpen = onOpen,
         onRetry = { store.request(sources, refresh = true) },

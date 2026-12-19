@@ -846,9 +846,10 @@ class BiometricUnlockRegressionGuardTest {
         )
         assertTrue(
             "Password editor bank-card picker must reuse parsed card state instead of parsing encrypted card data in Compose.",
-            addEditPasswordScreenSource.contains("val bankCards by bankCardViewModel.parsedCards.collectAsState") &&
-                !addEditPasswordScreenSource.contains("bankCardViewModel.allCards.collectAsState") &&
-                !addEditPasswordScreenSource.contains("bankCardViewModel.parseCardData(item.itemData)")
+            addEditPasswordScreenSource.contains("val cards by bankCards().parsedCards.collectAsState") &&
+                addEditPasswordScreenSource.contains("val availableCards by bankCards().parsedCards.collectAsState") &&
+                !addEditPasswordScreenSource.contains(".allCards.collectAsState") &&
+                !addEditPasswordScreenSource.contains(".parseCardData(")
         )
         assertTrue(
             "Password editor load must move entry lookup, sibling scan, secret inspection, and custom fields off the main thread.",

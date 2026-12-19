@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.R
 import java.io.File
 import java.io.FileOutputStream
@@ -50,14 +51,18 @@ data class AutoMatchedSimpleIcon(
 )
 
 object SimpleIconCatalog {
-    @Volatile
-    private var cachedOptions: List<SimpleIconOption>? = null
-    @Volatile
-    private var cachedSlugs: Set<String>? = null
+    private val slugs by lazy {
+        BuildConfig.BUNDLED_ICON_SLUGS.lineSequence().filter { it.isNotBlank() }
+            .toCollection(LinkedHashSet()).apply { add(MONICA_ICON_SLUG) }
+    }
+    private val options by lazy {
+        slugs.map { slug -> SimpleIconOption(slug, prettyLabel(slug)) }
+            .sortedBy { it.label.lowercase(Locale.ROOT) }
+    }
 
+    @Suppress("UNUSED_PARAMETER")
     fun search(context: Context, query: String): List<SimpleIconOption> {
         val q = query.trim().lowercase(Locale.ROOT)
-        val options = getOptions(context)
         if (q.isEmpty()) return options
         return options.filter { option ->
             option.label.lowercase(Locale.ROOT).contains(q) ||
@@ -65,40 +70,8 @@ object SimpleIconCatalog {
         }
     }
 
-    private fun getOptions(context: Context): List<SimpleIconOption> {
-        cachedOptions?.let { return it }
-        val slugs = LinkedHashSet<String>()
-        collectSlugs(context, STRATUM_ICON_ASSET_MAIN_DIR, slugs)
-        collectSlugs(context, STRATUM_ICON_ASSET_EXTRA_DIR, slugs)
-        // The former duplicate asset shares the launcher drawable; saved slugs stay unchanged.
-        slugs.add(MONICA_ICON_SLUG)
-
-        val resolved = slugs.map { slug ->
-            SimpleIconOption(slug = slug, label = prettyLabel(slug))
-        }.sortedBy { it.label.lowercase(Locale.ROOT) }
-
-        cachedOptions = resolved
-        return resolved
-    }
-
-    fun getSlugs(context: Context): Set<String> {
-        cachedSlugs?.let { return it }
-        val slugs = getOptions(context).mapTo(LinkedHashSet()) { it.slug }
-        cachedSlugs = slugs
-        return slugs
-    }
-
-    private fun collectSlugs(context: Context, assetDir: String, output: MutableSet<String>) {
-        val files = runCatching { context.assets.list(assetDir).orEmpty() }.getOrDefault(emptyArray())
-        files.forEach { name ->
-            if (name.substringAfterLast('.', "").lowercase(Locale.ROOT) !in SIMPLE_ICON_ASSET_EXTENSIONS) return@forEach
-            val raw = name.substringBeforeLast('.').lowercase(Locale.ROOT)
-            val normalized = if (raw.endsWith("_dark")) raw.removeSuffix("_dark") else raw
-            if (normalized.isNotBlank()) {
-                output.add(normalized.lowercase(Locale.ROOT))
-            }
-        }
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun getSlugs(context: Context): Set<String> = slugs
 
     private fun prettyLabel(slug: String): String {
         val parts = slug.replace('_', ' ').replace('-', ' ')
