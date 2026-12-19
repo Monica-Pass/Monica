@@ -20,5 +20,6 @@
         <activity android:name=".steamdesign.SteamAddPreviewActivity" android:exported="true" />
         <activity android:name=".swipedesign.SwipePreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
         <activity android:name=".dockfab.DockFabPreviewActivity" android:exported="true" />
+        <activity android:name=".bitwardendesign.BitwardenPreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
     </application>
 </manifest>
