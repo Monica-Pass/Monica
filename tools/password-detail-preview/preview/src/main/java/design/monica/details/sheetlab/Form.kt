@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import design.monica.details.R
@@ -45,6 +46,8 @@ internal fun FormDemo(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     val motionOn = LocalExpansionAnimationsEnabled.current && LocalApprovalMotionEnabled.current && ValueAnimator.areAnimatorsEnabled()
 
     var name by rememberSaveable { mutableStateOf("") }
+    var groupIcon by rememberSaveable { mutableStateOf(GroupIcon.Folder) }
+    var sequence by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var tags by rememberSaveable { mutableStateOf("") }
     var expires by rememberSaveable { mutableStateOf(false) }
@@ -68,8 +71,8 @@ internal fun FormDemo(onDismiss: () -> Unit, onSave: (String) -> Unit) {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(expiryDate)
     }
     val parsedTags = remember(tags) { tags.split(',', ';', '،', '，').map(String::trim).filter(String::isNotEmpty).distinct() }
-    val customPolicy = autoType != GroupPolicy.INHERIT || search != GroupPolicy.INHERIT
-    val active = cleanName.isNotEmpty() || notes.isNotBlank() || parsedTags.isNotEmpty() || expires || customPolicy
+    val customPolicy = autoType != GroupPolicy.INHERIT || search != GroupPolicy.INHERIT || sequence.isNotBlank()
+    val active = cleanName.isNotEmpty() || notes.isNotBlank() || parsedTags.isNotEmpty() || expires || customPolicy || groupIcon != GroupIcon.Folder
 
     SheetFormLayout(
         title = stringResource(R.string.lab_form_title), icon = Icons.Rounded.CreateNewFolder, active = active,
@@ -85,7 +88,9 @@ internal fun FormDemo(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             FormField(name, { name = it; touched = true }, R.string.lab_form_name_label, R.string.lab_form_name_placeholder,
-                Icons.Rounded.Folder, RoundedCornerShape(20.dp, 20.dp, 6.dp, 6.dp), Modifier.testTag("form_name"), nameError, true, ImeAction.Next) { focus.moveFocus(FocusDirection.Down) }
+                shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 6.dp), modifier = Modifier.testTag("form_name"),
+                errorText = nameError, imeAction = ImeAction.Next,
+                leading = { GroupIconButton(groupIcon) { groupIcon = it } }) { focus.moveFocus(FocusDirection.Down) }
             FormField(notes, { notes = it }, R.string.lab_form_notes_label, R.string.lab_form_notes_placeholder,
                 Icons.AutoMirrored.Rounded.Notes, RoundedCornerShape(6.dp), Modifier.testTag("form_notes"), singleLine = false)
             FormField(tags, { tags = it }, R.string.lab_form_tags_label, R.string.lab_form_tags_placeholder,
@@ -132,7 +137,7 @@ internal fun FormDemo(onDismiss: () -> Unit, onSave: (String) -> Unit) {
         val chevron by animateFloatAsState(if (advancedOpen) 180f else 0f, if (motionOn) motion.fastSpatialSpec() else snap(), label = "advChev")
         Surface(shape = RoundedCornerShape(20.dp), color = cs.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
-                Surface(onClick = { advancedOpen = !advancedOpen }, shape = RoundedCornerShape(20.dp), color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("form_advanced_toggle")) {
+                Surface(onClick = { focus.clearFocus(); advancedOpen = !advancedOpen }, shape = RoundedCornerShape(20.dp), color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("form_advanced_toggle")) {
                     FormCardHeader(Icons.Rounded.Tune, customPolicy || advancedOpen, stringResource(R.string.lab_form_advanced_title),
                         stringResource(if (customPolicy) R.string.lab_form_advanced_custom else R.string.lab_form_advanced_default), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), customPolicy) {
                         Icon(Icons.Rounded.ExpandMore, null, Modifier.size(22.dp).rotate(chevron), tint = cs.onSurfaceVariant)
@@ -141,6 +146,9 @@ internal fun FormDemo(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                 Reveal(open = advancedOpen) {
                     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PolicySelector(R.string.lab_form_policy_autotype, Icons.Rounded.Keyboard, autoType, motionOn, motion, "autotype") { autoType = it }
+                        FormField(sequence, { sequence = it }, R.string.lab_form_sequence, R.string.lab_form_sequence_example,
+                            Icons.Rounded.Code, RoundedCornerShape(14.dp), Modifier.testTag("form_sequence"),
+                            imeAction = ImeAction.Done, textDirection = TextDirection.Ltr) { focus.clearFocus() }
                         PolicySelector(R.string.lab_form_policy_search, Icons.Rounded.Search, search, motionOn, motion, "search") { search = it }
                     }
                 }
@@ -178,15 +186,17 @@ internal fun SheetFormLayout(
 
 @Composable
 private fun FormField(
-    value: String, onValueChange: (String) -> Unit, labelRes: Int, placeholderRes: Int, icon: ImageVector, shape: Shape,
-    modifier: Modifier = Modifier, errorText: String? = null, singleLine: Boolean = true, imeAction: ImeAction = ImeAction.Default, onIme: () -> Unit = {},
+    value: String, onValueChange: (String) -> Unit, labelRes: Int, placeholderRes: Int, icon: ImageVector? = null, shape: Shape,
+    modifier: Modifier = Modifier, errorText: String? = null, singleLine: Boolean = true, imeAction: ImeAction = ImeAction.Default,
+    textDirection: TextDirection = TextDirection.Content, leading: (@Composable () -> Unit)? = null, onIme: () -> Unit = {},
 ) = Column(Modifier.fillMaxWidth()) {
     val cs = MaterialTheme.colorScheme
     TextField(
         value = value, onValueChange = onValueChange, modifier = modifier.fillMaxWidth().animateMonicaContentSize(), shape = shape, isError = errorText != null,
         label = { Text(stringResource(labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        placeholder = { Text(stringResource(placeholderRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(icon, null, Modifier.size(20.dp)) }, singleLine = singleLine,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = textDirection),
+        placeholder = { Text(stringResource(placeholderRes), style = MaterialTheme.typography.bodyMedium.copy(textDirection = textDirection), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = leading ?: { if (icon != null) Icon(icon, null, Modifier.size(20.dp)) }, singleLine = singleLine,
         minLines = if (singleLine) 1 else 2, maxLines = if (singleLine) 1 else 4,
         keyboardOptions = KeyboardOptions(imeAction = imeAction), keyboardActions = KeyboardActions(onNext = { onIme() }, onDone = { onIme() }),
         colors = TextFieldDefaults.colors(

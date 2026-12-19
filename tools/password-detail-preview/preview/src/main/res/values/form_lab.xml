@@ -26,4 +26,34 @@
     <string name="lab_form_policy_inherit">Inherit</string>
     <string name="lab_form_policy_enable">Enable</string>
     <string name="lab_form_policy_disable">Disable</string>
+    <string name="lab_form_sequence">Default Auto-Type sequence</string>
+    <string name="lab_form_icon">Group icon</string>
+    <string name="lab_form_icon_builtin">Built-in icons</string>
+    <string name="lab_form_icon_vault">Vault icons</string>
+    <string name="lab_form_icon_error">Cannot read this icon. Choose an image up to 2 MB.</string>
+    <string name="lab_form_icon_device">Choose from device</string>
+    <string name="lab_form_sequence_example" translatable="false">{USERNAME}{TAB}{PASSWORD}{ENTER}</string>
+    <!-- GroupIcon declaration order -->
+    <string-array name="lab_form_icon_names">
+        <item>Folder</item>
+        <item>Open folder</item>
+        <item>Key</item>
+        <item>Globe</item>
+        <item>Warning</item>
+        <item>Server</item>
+        <item>Badge</item>
+        <item>Puzzle piece</item>
+        <item>Document</item>
+        <item>Email</item>
+        <item>Settings</item>
+        <item>Bank</item>
+        <item>Clock</item>
+        <item>Lock</item>
+        <item>Home</item>
+        <item>Star</item>
+        <item>Bitwarden</item>
+        <item>OneDrive</item>
+        <item>Google Drive</item>
+        <item>Selected image</item>
+    </string-array>
 </resources>

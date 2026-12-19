@@ -22,4 +22,33 @@
     <string name="lab_form_policy_inherit">وراثة</string>
     <string name="lab_form_policy_enable">تفعيل</string>
     <string name="lab_form_policy_disable">تعطيل</string>
+    <string name="lab_form_sequence">تسلسل الكتابة التلقائية الافتراضي</string>
+    <string name="lab_form_icon">أيقونة المجموعة</string>
+    <string name="lab_form_icon_builtin">أيقونات مضمّنة</string>
+    <string name="lab_form_icon_vault">أيقونات الخزنة</string>
+    <string name="lab_form_icon_error">تعذّرت قراءة الأيقونة. اختر صورة لا يتجاوز حجمها ٢ ميغابايت.</string>
+    <string name="lab_form_icon_device">اختيار من الجهاز</string>
+    <!-- GroupIcon declaration order -->
+    <string-array name="lab_form_icon_names">
+        <item>مجلد</item>
+        <item>مجلد مفتوح</item>
+        <item>مفتاح</item>
+        <item>الكرة الأرضية</item>
+        <item>تحذير</item>
+        <item>خادم</item>
+        <item>بطاقة تعريف</item>
+        <item>قطعة أحجية</item>
+        <item>مستند</item>
+        <item>بريد إلكتروني</item>
+        <item>الإعدادات</item>
+        <item>بنك</item>
+        <item>ساعة</item>
+        <item>قفل</item>
+        <item>الصفحة الرئيسية</item>
+        <item>نجمة</item>
+        <item>Bitwarden</item>
+        <item>OneDrive</item>
+        <item>Google Drive</item>
+        <item>صورة مختارة</item>
+    </string-array>
 </resources>

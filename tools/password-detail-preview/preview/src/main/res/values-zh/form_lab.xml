@@ -22,4 +22,33 @@
     <string name="lab_form_policy_inherit">继承</string>
     <string name="lab_form_policy_enable">启用</string>
     <string name="lab_form_policy_disable">禁用</string>
+    <string name="lab_form_sequence">默认自动输入序列</string>
+    <string name="lab_form_icon">分组图标</string>
+    <string name="lab_form_icon_builtin">内置图标</string>
+    <string name="lab_form_icon_vault">库内图标</string>
+    <string name="lab_form_icon_error">无法读取图标，请选择不超过 2 MB 的图片。</string>
+    <string name="lab_form_icon_device">从设备选择</string>
+    <!-- GroupIcon declaration order -->
+    <string-array name="lab_form_icon_names">
+        <item>文件夹</item>
+        <item>打开的文件夹</item>
+        <item>钥匙</item>
+        <item>地球</item>
+        <item>警告</item>
+        <item>服务器</item>
+        <item>证件</item>
+        <item>拼图</item>
+        <item>文档</item>
+        <item>邮件</item>
+        <item>设置</item>
+        <item>银行</item>
+        <item>时钟</item>
+        <item>锁</item>
+        <item>主页</item>
+        <item>星标</item>
+        <item>Bitwarden</item>
+        <item>OneDrive</item>
+        <item>Google Drive</item>
+        <item>自选图片</item>
+    </string-array>
 </resources>
