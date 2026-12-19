@@ -1,0 +1,175 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+package design.monica.details.sheetlab
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import takagi.ru.monica.ui.components.animateMonicaContentSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import design.monica.details.R
+import design.monica.details.approvaldesign.*
+import kotlinx.coroutines.launch
+import takagi.ru.monica.bitwarden.ui.BitwardenExpandableSection
+import takagi.ru.monica.bitwarden.ui.rememberBitwardenVaultMotion
+
+@Composable
+internal fun Reveal(open: Boolean, content: @Composable () -> Unit) {
+    BitwardenExpandableSection(rememberBitwardenVaultMotion(open), content = content)
+}
+
+internal fun groupShape(first: Boolean, last: Boolean): RoundedCornerShape {
+    val top = if (first) 22.dp else 5.dp
+    val bottom = if (last) 22.dp else 5.dp
+    return RoundedCornerShape(top, top, bottom, bottom)
+}
+
+@Composable
+internal fun LabHeader(title: String, icon: ImageVector, active: Boolean, onDismiss: () -> Unit, count: Int? = null) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ApprovalMorphingBadge(icon, active, MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf,
+            cs.tertiaryContainer, cs.onTertiaryContainer, cs.primaryContainer, cs.onPrimaryContainer)
+        Text(title, Modifier.weight(1f).padding(horizontal = 10.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (count != null) Text("$count", style = MaterialTheme.typography.labelLarge, color = cs.primary)
+        IconButton(onDismiss, Modifier.testTag("close")) {
+            Icon(Icons.Rounded.Close, stringResource(R.string.lab_close))
+        }
+    }
+}
+
+internal data class PanelAction(val id: String, val label: Int, val icon: ImageVector)
+
+private val demos = listOf(
+    PanelAction("picker", R.string.lab_pick_authenticator_title, Icons.Rounded.VerifiedUser),
+    PanelAction("password", R.string.lab_pick_password_title, Icons.Rounded.Key),
+    PanelAction("actions", R.string.lab_add, Icons.Rounded.AddCircle),
+    PanelAction("form", R.string.lab_form_title, Icons.Rounded.CreateNewFolder),
+    PanelAction("passkeys", R.string.lab_passkeys, Icons.Rounded.Key),
+)
+private val common = listOf(
+    PanelAction("api", R.string.lab_api, Icons.Rounded.Key),
+    PanelAction("token", R.string.lab_token, Icons.Rounded.Token),
+    PanelAction("ssh", R.string.lab_ssh, Icons.Rounded.Terminal),
+    PanelAction("qr", R.string.lab_qr, Icons.Rounded.QrCode),
+)
+private val extra = listOf(
+    PanelAction("gpg", R.string.lab_gpg, Icons.Rounded.EnhancedEncryption),
+    PanelAction("notes", R.string.lab_form_notes_label, Icons.AutoMirrored.Rounded.Notes),
+    PanelAction("fields", R.string.lab_fields, Icons.Rounded.DataObject),
+)
+
+@Composable
+internal fun SheetLab(view: String?, onBack: () -> Unit) {
+    var passkeys by rememberSaveable { mutableStateOf(view == "passkeys") }
+    var panel by rememberSaveable { mutableStateOf(demos.firstOrNull { it.id == view && !passkeys }?.id) }
+    val results = remember { mutableStateMapOf<String, String>() }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    if (passkeys) {
+        val back = { passkeys = false }
+        BackHandler(onBack = back)
+        PasskeyDemo(back)
+    } else {
+        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.lab_back)) }
+                Text(stringResource(R.string.lab_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(14.dp))
+            demos.forEachIndexed { index, demo ->
+                val title = stringResource(demo.label)
+                Surface(onClick = { if (demo.id == "passkeys") passkeys = true else panel = demo.id },
+                    modifier = Modifier.padding(bottom = 2.dp).testTag(demo.id), color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = groupShape(index == 0, index == demos.lastIndex)) {
+                    Row(Modifier.fillMaxWidth().animateMonicaContentSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Icon(demo.icon, null, tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.titleMedium)
+                            results[demo.id]?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                    }
+                }
+            }
+        }
+    }
+    val id = panel ?: return
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun close(result: String? = null) {
+        scope.launch {
+            sheet.hide()
+            if (!sheet.isVisible) {
+                if (result != null) results[id] = result
+                panel = null
+            }
+        }
+    }
+    ModalBottomSheet(onDismissRequest = { panel = null }, sheetState = sheet, containerColor = approvalSheetContainerColor()) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).semantics { testTagsAsResourceId = true }) {
+            when (id) {
+                "picker", "password" -> PickerDemo(id == "password", results[id], { close() }) { close(it) }
+                "actions" -> ActionPanel(stringResource(R.string.lab_add), Icons.Rounded.Add, common, extra,
+                    onDismiss = { close() }, onAction = { close(resources.getString(it.label)) })
+                "form" -> FormDemo({ close() }) { close(it) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ActionPanel(title: String, icon: ImageVector, actions: List<PanelAction>,
+    more: List<PanelAction>, onDismiss: () -> Unit, onAction: (PanelAction) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val motion = rememberBitwardenVaultMotion(expanded)
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+        LabHeader(title, icon, expanded, onDismiss)
+        Spacer(Modifier.height(12.dp))
+        @Composable fun item(action: PanelAction, first: Boolean, last: Boolean) {
+            Surface(onClick = { onAction(action) }, shape = groupShape(first, last), color = approvalRaisedCardColor(),
+                modifier = Modifier.padding(bottom = 2.dp).testTag("action_${action.id}")) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Icon(action.icon, null, Modifier.size(22.dp), tint = cs.primary)
+                    Text(stringResource(action.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Icon(Icons.Rounded.Add, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
+                }
+            }
+        }
+        actions.forEachIndexed { i, action -> item(action, i == 0, i == actions.lastIndex && more.isEmpty()) }
+        if (more.isNotEmpty()) {
+            BitwardenExpandableSection(motion) { Column { more.forEach { item(it, false, false) } } }
+            Surface(onClick = { expanded = !expanded }, shape = groupShape(false, true), color = cs.secondaryContainer,
+                modifier = Modifier.testTag("more")) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center) {
+                    Text(stringResource(if (expanded) R.string.lab_less else R.string.lab_more), style = MaterialTheme.typography.labelLarge)
+                    Icon(Icons.Rounded.ExpandMore, null, Modifier.rotate(180f * motion.expressiveProgress()))
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,29 @@
+<resources>
+    <string name="lab_form_title">New KeePass group</string>
+    <string name="lab_form_cancel">Cancel</string>
+    <string name="lab_form_save">Create group</string>
+
+    <string name="lab_form_name_label">Group name</string>
+    <string name="lab_form_name_placeholder">e.g. Cloud infrastructure</string>
+    <string name="lab_form_notes_label">Notes</string>
+    <string name="lab_form_notes_placeholder">Optional details for this group</string>
+    <string name="lab_form_tags_label">Tags</string>
+    <string name="lab_form_tags_placeholder">work, critical, ops</string>
+
+    <string name="lab_form_error_name_required">Enter a group name to continue</string>
+
+    <string name="lab_form_expiry_title">Expire group</string>
+    <string name="lab_form_expiry_subtitle">Never expires</string>
+    <string name="lab_form_expiry_date_label">Expiry date</string>
+    <string name="lab_form_expiry_change">Change</string>
+    <string name="lab_form_date_confirm">Done</string>
+
+    <string name="lab_form_advanced_title">Advanced policies</string>
+    <string name="lab_form_advanced_default">Inherit from parent</string>
+    <string name="lab_form_advanced_custom">Custom overrides</string>
+    <string name="lab_form_policy_autotype">Auto-Type</string>
+    <string name="lab_form_policy_search">Include in search</string>
+    <string name="lab_form_policy_inherit">Inherit</string>
+    <string name="lab_form_policy_enable">Enable</string>
+    <string name="lab_form_policy_disable">Disable</string>
+</resources>

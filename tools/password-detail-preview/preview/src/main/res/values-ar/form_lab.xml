@@ -1,0 +1,25 @@
+<resources>
+    <string name="lab_form_title">مجموعة KeePass جديدة</string>
+    <string name="lab_form_cancel">إلغاء</string>
+    <string name="lab_form_save">إنشاء مجموعة</string>
+    <string name="lab_form_name_label">اسم المجموعة</string>
+    <string name="lab_form_name_placeholder">مثال: حسابات العمل</string>
+    <string name="lab_form_notes_label">ملاحظات</string>
+    <string name="lab_form_notes_placeholder">اختياري</string>
+    <string name="lab_form_tags_label">الوسوم</string>
+    <string name="lab_form_tags_placeholder">العمل, التطوير</string>
+    <string name="lab_form_error_name_required">أدخل اسم المجموعة</string>
+    <string name="lab_form_expiry_title">تاريخ الانتهاء</string>
+    <string name="lab_form_expiry_subtitle">بلا انتهاء</string>
+    <string name="lab_form_expiry_date_label">تاريخ الانتهاء</string>
+    <string name="lab_form_expiry_change">تغيير</string>
+    <string name="lab_form_date_confirm">تم</string>
+    <string name="lab_form_advanced_title">إعدادات متقدمة</string>
+    <string name="lab_form_advanced_default">وراثة من المجموعة الأم</string>
+    <string name="lab_form_advanced_custom">مخصّص</string>
+    <string name="lab_form_policy_autotype">الكتابة التلقائية</string>
+    <string name="lab_form_policy_search">تضمين في البحث</string>
+    <string name="lab_form_policy_inherit">وراثة</string>
+    <string name="lab_form_policy_enable">تفعيل</string>
+    <string name="lab_form_policy_disable">تعطيل</string>
+</resources>

@@ -1,0 +1,25 @@
+<resources>
+    <string name="lab_form_title">新建 KeePass 分组</string>
+    <string name="lab_form_cancel">取消</string>
+    <string name="lab_form_save">新建分组</string>
+    <string name="lab_form_name_label">分组名称</string>
+    <string name="lab_form_name_placeholder">例如：工作账号</string>
+    <string name="lab_form_notes_label">备注</string>
+    <string name="lab_form_notes_placeholder">选填</string>
+    <string name="lab_form_tags_label">标签</string>
+    <string name="lab_form_tags_placeholder">工作, 开发</string>
+    <string name="lab_form_error_name_required">请输入分组名称</string>
+    <string name="lab_form_expiry_title">设置过期时间</string>
+    <string name="lab_form_expiry_subtitle">永不过期</string>
+    <string name="lab_form_expiry_date_label">过期日期</string>
+    <string name="lab_form_expiry_change">更改</string>
+    <string name="lab_form_date_confirm">完成</string>
+    <string name="lab_form_advanced_title">高级设置</string>
+    <string name="lab_form_advanced_default">沿用上级分组</string>
+    <string name="lab_form_advanced_custom">自定义</string>
+    <string name="lab_form_policy_autotype">自动输入</string>
+    <string name="lab_form_policy_search">参与搜索</string>
+    <string name="lab_form_policy_inherit">继承</string>
+    <string name="lab_form_policy_enable">启用</string>
+    <string name="lab_form_policy_disable">禁用</string>
+</resources>
