@@ -30,8 +30,6 @@
     <string name="lab_qr">QR code</string>
     <string name="lab_gpg">GPG key</string>
     <string name="lab_fields">Custom field</string>
-    <string name="lab_more">More</string>
-    <string name="lab_less">Show less</string>
     <string name="lab_passkeys">Passkeys</string>
     <string name="lab_usb">Security keys</string>
     <string name="lab_no_key">No security key connected</string>

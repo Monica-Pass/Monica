@@ -30,8 +30,6 @@
     <string name="lab_qr">二维码</string>
     <string name="lab_gpg">GPG 密钥</string>
     <string name="lab_fields">自定义字段</string>
-    <string name="lab_more">更多</string>
-    <string name="lab_less">收起</string>
     <string name="lab_passkeys">通行密钥</string>
     <string name="lab_usb">物理密钥</string>
     <string name="lab_no_key">未连接物理密钥</string>

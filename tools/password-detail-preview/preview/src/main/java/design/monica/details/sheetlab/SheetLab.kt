@@ -18,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -67,13 +66,11 @@ private val demos = listOf(
     PanelAction("form", R.string.lab_form_title, Icons.Rounded.CreateNewFolder),
     PanelAction("passkeys", R.string.lab_passkeys, Icons.Rounded.Key),
 )
-private val common = listOf(
+private val addActions = listOf(
     PanelAction("api", R.string.lab_api, Icons.Rounded.Key),
     PanelAction("token", R.string.lab_token, Icons.Rounded.Token),
     PanelAction("ssh", R.string.lab_ssh, Icons.Rounded.Terminal),
     PanelAction("qr", R.string.lab_qr, Icons.Rounded.QrCode),
-)
-private val extra = listOf(
     PanelAction("gpg", R.string.lab_gpg, Icons.Rounded.EnhancedEncryption),
     PanelAction("notes", R.string.lab_form_notes_label, Icons.AutoMirrored.Rounded.Notes),
     PanelAction("fields", R.string.lab_fields, Icons.Rounded.DataObject),
@@ -131,7 +128,7 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).semantics { testTagsAsResourceId = true }) {
             when (id) {
                 "picker", "password" -> PickerDemo(id == "password", results[id], { close() }) { close(it) }
-                "actions" -> ActionPanel(stringResource(R.string.lab_add), Icons.Rounded.Add, common, extra,
+                "actions" -> ActionPanel(stringResource(R.string.lab_add), Icons.Rounded.Add, addActions,
                     onDismiss = { close() }, onAction = { close(resources.getString(it.label)) })
                 "form" -> FormDemo({ close() }) { close(it) }
             }
@@ -141,33 +138,22 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
 
 @Composable
 internal fun ActionPanel(title: String, icon: ImageVector, actions: List<PanelAction>,
-    more: List<PanelAction>, onDismiss: () -> Unit, onAction: (PanelAction) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val motion = rememberBitwardenVaultMotion(expanded)
+    onDismiss: () -> Unit, onAction: (PanelAction) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-        LabHeader(title, icon, expanded, onDismiss)
+    Column(Modifier.padding(bottom = 12.dp)) {
+        LabHeader(title, icon, active = false, onDismiss = onDismiss)
         Spacer(Modifier.height(12.dp))
-        @Composable fun item(action: PanelAction, first: Boolean, last: Boolean) {
-            Surface(onClick = { onAction(action) }, shape = groupShape(first, last), color = approvalRaisedCardColor(),
-                modifier = Modifier.padding(bottom = 2.dp).testTag("action_${action.id}")) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 18.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Icon(action.icon, null, Modifier.size(22.dp), tint = cs.primary)
-                    Text(stringResource(action.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Icon(Icons.Rounded.Add, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
-                }
-            }
-        }
-        actions.forEachIndexed { i, action -> item(action, i == 0, i == actions.lastIndex && more.isEmpty()) }
-        if (more.isNotEmpty()) {
-            BitwardenExpandableSection(motion) { Column { more.forEach { item(it, false, false) } } }
-            Surface(onClick = { expanded = !expanded }, shape = groupShape(false, true), color = cs.secondaryContainer,
-                modifier = Modifier.testTag("more")) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center) {
-                    Text(stringResource(if (expanded) R.string.lab_less else R.string.lab_more), style = MaterialTheme.typography.labelLarge)
-                    Icon(Icons.Rounded.ExpandMore, null, Modifier.rotate(180f * motion.expressiveProgress()))
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            actions.forEachIndexed { index, action ->
+                Surface(onClick = { onAction(action) }, shape = groupShape(index == 0, index == actions.lastIndex),
+                    color = approvalRaisedCardColor(), modifier = Modifier.testTag("action_${action.id}")) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Icon(action.icon, null, Modifier.size(22.dp), tint = cs.primary)
+                        Text(stringResource(action.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.Rounded.Add, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
+                    }
                 }
             }
         }

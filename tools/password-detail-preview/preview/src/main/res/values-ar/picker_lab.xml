@@ -30,8 +30,6 @@
     <string name="lab_qr">رمز الاستجابة السريعة</string>
     <string name="lab_gpg">مفتاح GPG</string>
     <string name="lab_fields">حقل مخصّص</string>
-    <string name="lab_more">المزيد</string>
-    <string name="lab_less">عرض أقل</string>
     <string name="lab_passkeys">مفاتيح المرور</string>
     <string name="lab_usb">مفاتيح الأمان</string>
     <string name="lab_no_key">لا يوجد مفتاح أمان متصل</string>
