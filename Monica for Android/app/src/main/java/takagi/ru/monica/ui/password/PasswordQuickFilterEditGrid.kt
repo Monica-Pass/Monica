@@ -148,7 +148,8 @@ internal fun PasswordQuickFilterEditGrid(params: PasswordQuickFilterEditGridPara
                 var placementJob by remember { mutableStateOf<Job?>(null) }
                 val active = dragging == item
                 // Measure the untransformed slot; the inner layer alone follows the finger.
-                Box(Modifier
+                val slot = Modifier.testTag("quick_filter_" + item.name)
+                val dragModifier = if (!params.editing) Modifier else Modifier
                     .zIndex(if (active) 1f else 0f)
                     .onGloballyPositioned { coordinates ->
                         val next = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
@@ -162,9 +163,7 @@ internal fun PasswordQuickFilterEditGrid(params: PasswordQuickFilterEditGridPara
                             }
                         }
                     }
-                    .testTag("quick_filter_" + item.name)
-                    .pointerInput(params.editing) {
-                        if (!params.editing) return@pointerInput
+                    .pointerInput(item) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = { point ->
                                 bounds[item]?.let { rect ->
@@ -218,15 +217,16 @@ internal fun PasswordQuickFilterEditGrid(params: PasswordQuickFilterEditGridPara
                             },
                         )
                     }
-                ) {
-                    PasswordQuickFilterEditItem(item, params, Modifier.graphicsLayer {
-                        val offset = if (active) visualOrigin - (bounds[item]?.topLeft ?: visualOrigin)
-                            else if (params.editing) placement.value else Offset.Zero
-                        translationX = offset.x
-                        translationY = offset.y
-                        shadowElevation = if (active) 6.dp.toPx() else 0f
-                        shape = RoundedCornerShape(20.dp)
-                    }.testTag("quick_filter_visual_" + item.name))
+                val translation = if (!params.editing) Modifier else Modifier.graphicsLayer {
+                    val offset = if (active) visualOrigin - (bounds[item]?.topLeft ?: visualOrigin)
+                        else placement.value
+                    translationX = offset.x
+                    translationY = offset.y
+                    shadowElevation = if (active) 6.dp.toPx() else 0f
+                    shape = RoundedCornerShape(20.dp)
+                }
+                Box(slot.then(dragModifier)) {
+                    PasswordQuickFilterEditItem(item, params, translation.testTag("quick_filter_visual_" + item.name))
                 }
             }
         }

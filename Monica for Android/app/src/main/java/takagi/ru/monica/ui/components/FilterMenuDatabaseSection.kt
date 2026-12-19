@@ -67,7 +67,7 @@ internal fun <T> FilterMenuDatabaseSection(
             showExpanded, if (collapsible) ({ expanded = !expanded }) else null,
             Modifier.testTag(if (collapsible) "database_expand_toggle" else "database_static_header"))
         // Retain virtualization for unusually large database lists.
-        if (items.size > 32) {
+        if (items.size > EagerDatabaseChipLimit) {
             DatabaseFilterChipContent(items, showExpanded, isSelected, onSelect,
                 availableWidth = width.takeIf { it > 0 }?.let { with(density) { it.toDp() } })
         } else {

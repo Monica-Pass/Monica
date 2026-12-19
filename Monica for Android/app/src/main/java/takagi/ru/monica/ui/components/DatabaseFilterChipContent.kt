@@ -18,11 +18,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -39,6 +38,7 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +96,11 @@ internal fun <T> DatabaseFilterChipContent(
             modifier = Modifier.widthIn(max = width),
         )
     }
+    // Prepare the wrapped layout once the popup has its real width. Only the expanded
+    // branch reads the result, so finishing measurement never invalidates the collapsed row.
+    val rowEnds = if (items.size > EagerDatabaseChipLimit && (availableWidth != null || expanded)) {
+        rememberDatabaseChipRows(items, width, textStyle)
+    } else null
     Box(modifier = viewport.animateContentSize(tween(180)).clipToBounds()) {
         if (!expanded) {
             LazyRow(modifier = viewport, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -112,54 +117,7 @@ internal fun <T> DatabaseFilterChipContent(
         } else {
             // Keep the user's position while updated names/status markers are regrouped.
             val listState = rememberLazyListState()
-            val direction = LocalLayoutDirection.current
-            val fontResolver = LocalFontFamilyResolver.current
-            val typeface = fontResolver.resolve(
-                textStyle.fontFamily,
-                textStyle.fontWeight ?: FontWeight.Normal,
-                textStyle.fontStyle ?: FontStyle.Normal,
-                textStyle.fontSynthesis ?: FontSynthesis.All,
-            ).value
-            val padding = FilterChipDefaults.ContentPadding
-            val elementSpacing = FilterChipDefaults.HorizontalSpacing
-            val availableWidth = with(density) { width.roundToPx().coerceAtLeast(1) }
-            // Material's chip retains a zero-width trailing slot: Row measures two internal gaps.
-            // Status dots are part of the label, and Icons without a size modifier are 24dp.
-            val iconAndPaddingWidth = with(density) {
-                24.dp.roundToPx() + 2 * elementSpacing.roundToPx() +
-                    padding.calculateLeftPadding(direction).roundToPx() +
-                    padding.calculateRightPadding(direction).roundToPx()
-            }
-            val statusWidth = with(density) { 7.dp.roundToPx() + 6.dp.roundToPx() }
-            val spacing = with(density) { 8.dp.roundToPx() }
-            val minimumWidth = with(density) { 48.dp.roundToPx() }
-            // Only display metadata is retained. Changing selection does not reshape every label.
-            val labels = remember(items) { items.map { it.label to (it.statusDotColor != null) } }
-            var rowEnds by remember(labels, width, density, direction, fontResolver, textStyle, typeface) {
-                mutableStateOf<IntArray?>(null)
-            }
-            LaunchedEffect(labels, width, density, direction, fontResolver, textStyle, typeface) {
-                rowEnds = withContext(Dispatchers.Default) {
-                    // Do not share TextMeasurer's mutable cache with the UI thread.
-                    val measurer = TextMeasurer(fontResolver, density, direction, cacheSize = 0)
-                    val widths = IntArray(labels.size) { index ->
-                        ensureActive()
-                        val (label, hasStatus) = labels[index]
-                        val extra = iconAndPaddingWidth + if (hasStatus) statusWidth else 0
-                        val measured = measurer.measure(
-                            text = AnnotatedString(label),
-                            style = textStyle,
-                            softWrap = false,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            constraints = Constraints(maxWidth = (availableWidth - extra).coerceAtLeast(0)),
-                        ).size.width
-                        (measured + extra).coerceIn(minimumWidth.coerceAtMost(availableWidth), availableWidth)
-                    }
-                    databaseFilterChipRowEnds(widths, availableWidth, spacing)
-                }
-            }
-            val rows = rowEnds
+            val rows = rowEnds?.value
             if (rows == null) {
                 // Render the first viewport immediately while remaining labels are measured off-thread.
                 FlowRow(
@@ -190,7 +148,64 @@ internal fun <T> DatabaseFilterChipContent(
     }
 }
 
-private const val EagerDatabaseChipLimit = 32
+internal const val EagerDatabaseChipLimit = 32
+
+@Composable
+private fun <T> rememberDatabaseChipRows(
+    items: List<DatabaseFilterChipItem<T>>,
+    width: Dp,
+    textStyle: TextStyle,
+): State<IntArray?> {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val fontResolver = LocalFontFamilyResolver.current
+    val typeface = fontResolver.resolve(
+        textStyle.fontFamily,
+        textStyle.fontWeight ?: FontWeight.Normal,
+        textStyle.fontStyle ?: FontStyle.Normal,
+        textStyle.fontSynthesis ?: FontSynthesis.All,
+    ).value
+    val padding = FilterChipDefaults.ContentPadding
+    val elementSpacing = FilterChipDefaults.HorizontalSpacing
+    val widthPx = with(density) { width.roundToPx().coerceAtLeast(1) }
+    // Material's chip retains a zero-width trailing slot: Row measures two internal gaps.
+    // Status dots are part of the label, and Icons without a size modifier are 24dp.
+    val iconAndPaddingWidth = with(density) {
+        24.dp.roundToPx() + 2 * elementSpacing.roundToPx() +
+            padding.calculateLeftPadding(direction).roundToPx() +
+            padding.calculateRightPadding(direction).roundToPx()
+    }
+    val statusWidth = with(density) { 7.dp.roundToPx() + 6.dp.roundToPx() }
+    val spacing = with(density) { 8.dp.roundToPx() }
+    val minimumWidth = with(density) { 48.dp.roundToPx() }
+    // Only display metadata is retained. Changing selection does not reshape every label.
+    val labels = remember(items) { items.map { it.label to (it.statusDotColor != null) } }
+    val rowEnds = remember(labels, width, density, direction, fontResolver, textStyle, typeface) {
+        mutableStateOf<IntArray?>(null)
+    }
+    LaunchedEffect(labels, width, density, direction, fontResolver, textStyle, typeface) {
+        rowEnds.value = withContext(Dispatchers.Default) {
+            // Do not share TextMeasurer's mutable cache with the UI thread.
+            val measurer = TextMeasurer(fontResolver, density, direction, cacheSize = 0)
+            val widths = IntArray(labels.size) { index ->
+                ensureActive()
+                val (label, hasStatus) = labels[index]
+                val extra = iconAndPaddingWidth + if (hasStatus) statusWidth else 0
+                val measured = measurer.measure(
+                    text = AnnotatedString(label),
+                    style = textStyle,
+                    softWrap = false,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = (widthPx - extra).coerceAtLeast(0)),
+                ).size.width
+                (measured + extra).coerceIn(minimumWidth.coerceAtMost(widthPx), widthPx)
+            }
+            databaseFilterChipRowEnds(widths, widthPx, spacing)
+        }
+    }
+    return rowEnds
+}
 
 /** Estimates for the dropdown's sizing probe; real measurement still determines content height. */
 private data class DatabaseChipViewportIntrinsics(val width: Dp, val height: Dp) : LayoutModifier {

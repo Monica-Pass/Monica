@@ -424,7 +424,6 @@ internal data class VaultV2SectionLayout(
 
 internal data class VaultV2ComputedListState(
 	val allItemsRaw: List<VaultV2Item> = emptyList(),
-	val passwordById: Map<Long, PasswordEntry> = emptyMap(),
 )
 
 internal data class VaultV2VisibleListState(
@@ -1556,6 +1555,49 @@ internal fun seedVaultV2DisplayListState(
 	VaultV2DisplayListState(emptyList(), VaultV2VisibleListState())
 }
 
+private fun groupVaultSecureItems(items: List<SecureItem>) = items.groupBy { it.itemType }
+
+@Composable
+private fun VisibleDatabaseSyncEffects(
+	selectedMdbxDatabaseId: Long?,
+	selectedKeePassDatabaseId: Long?,
+	mdbxDatabases: List<LocalMdbxDatabase>,
+	keepassDatabases: List<LocalKeePassDatabase>,
+	showOverview: Boolean,
+	state: VaultV2PaneState,
+	mdbxViewModel: MdbxViewModel?,
+	passwordViewModel: PasswordViewModel,
+	bankCardViewModel: BankCardViewModel,
+	documentViewModel: DocumentViewModel,
+	noteViewModel: NoteViewModel,
+) {
+	val mdbxDatabaseIds = remember(mdbxDatabases) { mdbxDatabases.map { it.id } }
+	LaunchedEffect(selectedMdbxDatabaseId, mdbxDatabaseIds, showOverview) {
+		if (showOverview) return@LaunchedEffect
+		selectedMdbxDatabaseId?.let { databaseId ->
+			if (databaseId in mdbxDatabaseIds) {
+				mdbxViewModel?.activateMdbxDatabase(databaseId)
+				passwordViewModel.refreshMdbxFolders(databaseId)
+				mdbxViewModel?.autoSyncVisibleVault(databaseId)
+			}
+		}
+	}
+	val keepassDatabaseIds = remember(keepassDatabases) { keepassDatabases.map { it.id } }
+	LaunchedEffect(selectedKeePassDatabaseId, keepassDatabaseIds, showOverview) {
+		if (showOverview) return@LaunchedEffect
+		val databaseId = selectedKeePassDatabaseId ?: return@LaunchedEffect
+		if (databaseId !in keepassDatabaseIds) {
+			state.clearFolderNavigationHistory()
+			state.updateStorageFilter(UnifiedCategoryFilterSelection.All)
+			return@LaunchedEffect
+		}
+		passwordViewModel.syncKeePassDatabaseForVisibleVault(databaseId)
+		bankCardViewModel.syncKeePassCards(databaseId)
+		documentViewModel.syncKeePassDocuments(databaseId)
+		noteViewModel.syncKeePassNotes(databaseId)
+	}
+}
+
 @OptIn(
 	ExperimentalMaterial3Api::class,
 	ExperimentalFoundationApi::class,
@@ -1744,16 +1786,18 @@ fun VaultV2Pane(
 		)
 	}
 	LaunchedEffect(isAuthenticated) { if (!isAuthenticated) showSortSheet = false }
-	val attachmentParentIds by database.attachmentDao()
-		.observeParentsWithActiveAttachments()
-		.collectAsState(initial = emptyList())
+	val attachmentParentIds by remember(database) {
+		database.attachmentDao().observeParentsWithActiveAttachments()
+	}.collectAsState(initial = emptyList())
 	val activeAttachmentParentIds = remember(attachmentParentIds) { attachmentParentIds.toSet() }
 	val density = LocalDensity.current
 	val scope = rememberCoroutineScope()
     val aggregateStackRepository = remember(database) {
         takagi.ru.monica.repository.PasswordPageAggregateStackRepository(database.passwordPageAggregateStackDao())
     }
-    val aggregateStackEntries by aggregateStackRepository.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val aggregateStackEntries by remember(aggregateStackRepository) {
+        aggregateStackRepository.observeAll()
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     var showStackDialog by remember { mutableStateOf(false) }
     var selectedStackMode by remember { mutableStateOf(takagi.ru.monica.ui.ManualStackDialogMode.STACK) }
 	val bitwardenViewModel: BitwardenViewModel = viewModel()
@@ -2053,7 +2097,10 @@ fun VaultV2Pane(
             .map { if (it.password.isEmpty()) it else it.copy(password = "") }
     }
     val useNativeList = selectedKeePassDatabaseId != null && !showOverview && !state.isArchiveView
-    fun nativeItems(type: takagi.ru.monica.data.ItemType) = listSnapshot?.secureItems.orEmpty().filter { it.itemType == type }
+    val nativeItemsByType = remember(listSnapshot) {
+        groupVaultSecureItems(listSnapshot?.secureItems.orEmpty())
+    }
+    fun nativeItems(type: takagi.ru.monica.data.ItemType) = nativeItemsByType[type].orEmpty()
     val totpItems = if (useNativeList) nativeItems(takagi.ru.monica.data.ItemType.TOTP) else sharedTotpItems
     val bankCardItems = if (useNativeList) nativeItems(takagi.ru.monica.data.ItemType.BANK_CARD) else sharedBankCardItems
     val documentItems = if (useNativeList) nativeItems(takagi.ru.monica.data.ItemType.DOCUMENT) else sharedDocumentItems
@@ -2121,29 +2168,19 @@ fun VaultV2Pane(
 			null
 		}
 	}
-	LaunchedEffect(selectedMdbxDatabaseId, mdbxDatabases.map { it.id }, showOverview) {
-		if (showOverview) return@LaunchedEffect
-		selectedMdbxDatabaseId?.let { databaseId ->
-			if (mdbxDatabases.any { it.id == databaseId }) {
-				mdbxViewModel?.activateMdbxDatabase(databaseId)
-				passwordViewModel.refreshMdbxFolders(databaseId)
-				mdbxViewModel?.autoSyncVisibleVault(databaseId)
-			}
-		}
-	}
-	LaunchedEffect(selectedKeePassDatabaseId, keepassDatabases.map { it.id }, showOverview) {
-		if (showOverview) return@LaunchedEffect
-		val databaseId = selectedKeePassDatabaseId ?: return@LaunchedEffect
-		if (keepassDatabases.none { it.id == databaseId }) {
-			state.clearFolderNavigationHistory()
-			state.updateStorageFilter(UnifiedCategoryFilterSelection.All)
-			return@LaunchedEffect
-		}
-		passwordViewModel.syncKeePassDatabaseForVisibleVault(databaseId)
-		bankCardViewModel.syncKeePassCards(databaseId)
-		documentViewModel.syncKeePassDocuments(databaseId)
-		noteViewModel.syncKeePassNotes(databaseId)
-	}
+	VisibleDatabaseSyncEffects(
+		selectedMdbxDatabaseId,
+		selectedKeePassDatabaseId,
+		mdbxDatabases,
+		keepassDatabases,
+		showOverview,
+		state,
+		mdbxViewModel,
+		passwordViewModel,
+		bankCardViewModel,
+		documentViewModel,
+		noteViewModel,
+	)
 	val isTopBarSyncing = selectedBitwardenVaultId?.let { vaultId ->
 		bitwardenSyncStatusByVault[vaultId].isUserVisibleSyncInProgress()
 	} == true
@@ -2557,7 +2594,7 @@ fun VaultV2Pane(
 		passkeyItems,
 	) {
 		VaultV2ComputedSources(
-			passwords = sourcePasswordEntries + nativePasswordCards,
+			passwords = if (nativePasswordCards.isEmpty()) sourcePasswordEntries else sourcePasswordEntries + nativePasswordCards,
 			totpItems = totpItems,
 			bankCardItems = bankCardItems,
 			documentItems = documentItems,
@@ -2578,12 +2615,16 @@ fun VaultV2Pane(
 			fallback = VaultV2ComputedListState(),
 		)
 	}
+	// The current list owns the index. A retained display snapshot can describe a previous selection.
+	val passwordIndex = remember(visiblePasswordEntries) {
+		lazy(LazyThreadSafetyMode.SYNCHRONIZED) { visiblePasswordEntries.associateBy { it.id } }
+	}
 	val computedListStateAsync = rememberVaultV2AsyncComputedValue(
 		computationKey = computedSnapshotKey to computedSources,
 		initialValue = computedSnapshotSeed.value,
 		initialHasComputed = computedSnapshotSeed.hasSnapshot,
 	) {
-		val visiblePasswordIds = visiblePasswordEntries.mapTo(hashSetOf()) { it.id }
+		val visiblePasswordIds = if (visibleTotpItems.isEmpty()) emptySet() else passwordIndex.value.keys
 
 		val secondaryLists = coroutineScope {
 			val totpDeferred = async(Dispatchers.Default) {
@@ -2725,7 +2766,6 @@ fun VaultV2Pane(
 			)
 		VaultV2ComputedListState(
 			allItemsRaw = allItemsRaw,
-			passwordById = visiblePasswordEntries.associateBy { it.id },
 		)
 	}
 	LaunchedEffect(
@@ -2743,9 +2783,6 @@ fun VaultV2Pane(
 		}
 	}
 	val computedListState = computedListStateAsync.value
-	val passwordById = remember(visiblePasswordEntries, showOverview) {
-		if (showOverview) emptyMap() else visiblePasswordEntries.associateBy { it.id }
-	}
 
 	var isAutoScrollingToTop by remember { mutableStateOf(false) }
 	var lastHandledFastScrollRequestKey by remember {
@@ -3924,7 +3961,7 @@ fun VaultV2Pane(
 				showEmptyState = showVaultEmptyState && nativeTokens.entries.isEmpty() && !nativeTokens.loading && !nativeTokens.failed,
 				emptyStateText = emptyStateText,
 				listState = listState,
-				passwordById = passwordById,
+				findPassword = { id -> if (showOverview) null else passwordIndex.value[id] },
 				appSettings = appSettings,
 				securityManager = securityManager,
 				selectedKeys = selectedKeys,
@@ -4812,7 +4849,7 @@ internal fun VaultV2List(
 	showEmptyState: Boolean,
 	emptyStateText: String,
 	listState: LazyListState,
-	passwordById: Map<Long, PasswordEntry>,
+	findPassword: (Long) -> PasswordEntry?,
 	appSettings: AppSettings,
 	securityManager: SecurityManager,
 	selectedKeys: MutableList<String>,
@@ -4963,7 +5000,7 @@ internal fun VaultV2List(
 						item = item,
 						boundPassword = when (item.type) {
 							VaultV2ItemType.AUTHENTICATOR,
-							VaultV2ItemType.PASSKEY -> item.boundPasswordId?.let(passwordById::get)
+							VaultV2ItemType.PASSKEY -> item.boundPasswordId?.let(findPassword)
 							else -> null
 						},
 						appSettings = appSettings,

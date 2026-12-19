@@ -764,9 +764,9 @@ fun PasswordListContent(
     val biometricHelper = remember { BiometricHelper(context) }
     val canUseBiometric = activity != null && appSettings.biometricEnabled && biometricHelper.isBiometricAvailable()
     val database = remember { takagi.ru.monica.data.PasswordDatabase.getDatabase(context) }
-    val attachmentParentIds by database.attachmentDao()
-        .observeParentsWithActiveAttachments()
-        .collectAsState(initial = emptyList())
+    val attachmentParentIds by remember(database) {
+        database.attachmentDao().observeParentsWithActiveAttachments()
+    }.collectAsState(initial = emptyList())
     val activeAttachmentParentIds = remember(attachmentParentIds) {
         attachmentParentIds.toSet()
     }
@@ -867,7 +867,9 @@ fun PasswordListContent(
             database.passwordPageAggregateStackDao()
         )
     }
-    val aggregateStackEntries by aggregateStackRepository.observeAll().collectAsState(initial = emptyList())
+    val aggregateStackEntries by remember(aggregateStackRepository) {
+        aggregateStackRepository.observeAll()
+    }.collectAsState(initial = emptyList())
 
     // Top actions menu and display options sheet state
     var topActionsMenuExpanded by remember { mutableStateOf(false) }

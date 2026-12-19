@@ -8,6 +8,7 @@
 
 - 简化登录页布局计算，提前生成内置图标索引，减少解锁时的资源争用。
 - 打开“全部”时，分批读取 MDBX 库中的 API 令牌，优先处理手动选择的库。独立的本地密码条目可以跳过重复项分组。
+- 减少密码列表刷新时重复查询附件和堆叠信息的次数。数据库较多时，提前在后台计算筛选菜单的换行位置，让展开更流畅。
 
 ### Bitwarden 与 Vaultwarden 安全
 
@@ -41,6 +42,7 @@
 
 - Simplified login screen layout and indexed bundled icons at build time to reduce resource contention when unlocking.
 - The All view now reads API tokens from MDBX vaults in small batches, prioritizing the vault you select. Independent local passwords skip duplicate grouping.
+- Reduced repeated attachment and stack queries when refreshing the password list. With many databases, the filter menu now calculates row breaks in the background before you expand it.
 
 ### Bitwarden and Vaultwarden security
 
