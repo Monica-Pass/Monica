@@ -11,6 +11,28 @@ class MdbxPasswordEditorPayloadTest {
     private val base = PasswordEntry(id = 2, title = "Stale", website = "old", username = "old", password = "old", mdbxDatabaseId = 3)
     private fun decode(d: MdbxNativeObjectDetail) = MdbxPasswordEditorPayload.decode(d, base, "root", { it }, { it })
 
+    @Test fun portableDictionaryIsProtectedAndCannotInjectStackMetadataOrBeRewrittenAsAnArray() {
+        val d = detail("""{"url":"https://example.test","custom_fields":{"account":"42","__monica_no_stack":"1"}}""")
+        val (entry, fields) = MdbxPasswordEditorPayload.readDetail(d, base, "root", { it }, { it })
+        assertEquals("https://example.test", entry.website)
+        assertEquals(listOf("account", "[__monica_no_stack]"), fields.map { it.title })
+        assertTrue(fields.all { it.isProtected && it.entryId == base.id })
+        assertThrows(IllegalArgumentException::class.java) { MdbxPasswordEditorPayload.fields(d, base.id) }
+    }
+
+    @Test fun detailAcceptsNullFieldsAndSshObjectsButStillRejectsMalformedValues() {
+        val d = detail("""{"website":"","url":"old","custom_fields":null,"ssh_key_data":{"name":"imported"}}""")
+        val (entry, fields) = MdbxPasswordEditorPayload.readDetail(d, base, "root", { it }, { it })
+        assertEquals("", entry.website)
+        assertTrue(fields.isEmpty())
+        assertEquals("imported", Json.parseToJsonElement(entry.sshKeyData).jsonObject.getValue("name").jsonPrimitive.content)
+        assertThrows(IllegalStateException::class.java) { decode(d) }
+        val malformed = detail("""{"customFields":{"nested":{"value":"secret"}}}""")
+        assertThrows(IllegalArgumentException::class.java) {
+            MdbxPasswordEditorPayload.readDetail(malformed, base, "root", { it }, { it })
+        }
+    }
+
     @Test fun nativeValuesOverrideStaleRoomAndPreserveEmptyPassword() {
         val d = detail("""{"password_plain":"","password":"old","username":"native","website":"","notes":""}""")
         val read = decode(d)

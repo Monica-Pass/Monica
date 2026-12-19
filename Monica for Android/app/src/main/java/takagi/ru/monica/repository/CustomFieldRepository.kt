@@ -55,10 +55,13 @@ class CustomFieldRepository(
     /**
      * 批量获取多个条目的自定义字段
      */
-    suspend fun getFieldsByEntryIds(entryIds: List<Long>): Map<Long, List<CustomField>> {
+    suspend fun getFieldsByEntryIds(entryIds: List<Long>, titles: List<String>? = null): Map<Long, List<CustomField>> {
         if (entryIds.isEmpty()) return emptyMap()
         // Android SQLite versions may allow only 999 bindings in one statement.
-        val fields = entryIds.distinct().chunked(800).flatMap { customFieldDao.getFieldsByEntryIds(it) }
+        val fields = entryIds.distinct().chunked(800).flatMap { ids ->
+            if (titles == null) customFieldDao.getFieldsByEntryIds(ids)
+            else customFieldDao.getFieldsByEntryIdsAndTitles(ids, titles)
+        }
         return fields.groupBy { it.entryId }
     }
     

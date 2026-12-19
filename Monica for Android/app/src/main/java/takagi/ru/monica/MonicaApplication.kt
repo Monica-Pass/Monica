@@ -130,14 +130,21 @@ class MonicaApplication : Application() {
         startupScope.launch(Dispatchers.Main) {
             androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 SessionManager.isUnlocked.collectLatest { unlocked ->
+                    var firstPass = true
                     if (unlocked) while (true) {
                         withContext(Dispatchers.IO) {
                             runCatching {
                                 val dao = takagi.ru.monica.data.PasswordDatabase.getDatabase(this@MonicaApplication).localMdbxDatabaseDao()
-                                dao.getAvailableDatabasesSnapshot().filter(takagi.ru.monica.workers.MdbxExternalPublishWorker::eligible)
+                                val rows = dao.getAvailableDatabasesSnapshot()
+                                rows.filter(takagi.ru.monica.workers.MdbxExternalPublishWorker::eligible)
                                     .forEach { row -> takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(this@MonicaApplication, row.id) }
-                                dao.getAvailableDatabasesSnapshot().filter(takagi.ru.monica.workers.MdbxAutoSyncWorker::eligible)
-                                    .forEach { row -> takagi.ru.monica.workers.MdbxAutoSyncWorker.enqueue(this@MonicaApplication, row.id, pull = true) }
+                                rows.filter(takagi.ru.monica.workers.MdbxAutoSyncWorker::eligible).forEach { row ->
+                                    val pending = row.lastSyncStatus == takagi.ru.monica.data.MdbxSyncStatus.PENDING_UPLOAD.name
+                                    takagi.ru.monica.workers.MdbxAutoSyncWorker.enqueue(
+                                        this@MonicaApplication, row.id, pull = !pending, visible = firstPass
+                                    )
+                                }
+                                firstPass = false
                             }
                         }
                         delay(60_000L)

@@ -3,11 +3,34 @@ package takagi.ru.monica.ui
 import org.junit.Assert.*
 import org.junit.Test
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.ui.password.MdbxStackScope
 import takagi.ru.monica.ui.password.PasswordAggregateRetainedState
+import takagi.ru.monica.ui.password.PasswordGroupingEntryRevision
 import takagi.ru.monica.ui.password.PasswordGroupingSnapshotKey
+import takagi.ru.monica.ui.password.PasswordManualStackMetadata
 import takagi.ru.monica.ui.password.StackCardMode
+import takagi.ru.monica.viewmodel.CategoryFilter
 
 class PasswordGroupingRetainedStateTest {
+    @Test fun searchReusesOnlyCurrentMdbxRowsWithinTheSameUnlockedSource() {
+        val state = PasswordAggregateRetainedState()
+        val scope = MdbxStackScope(CategoryFilter.MdbxDatabase(7), "source", 10, 11, 12)
+        val row = PasswordGroupingEntryRevision(1, 2, "ref")
+        val metadata = PasswordManualStackMetadata(listOf(row, row.copy(id = 3)), mapOf(1L to "group"), emptySet(), scope)
+        state.updateManualStackMetadata(metadata)
+        val subset = listOf(row)
+        assertSame(metadata, state.seedManualStackMetadata(subset, scope))
+        assertNull(state.seedManualStackMetadata(listOf(row.copy(mdbxNativeRef = "changed")), scope))
+        assertNull(state.seedManualStackMetadata(listOf(row.copy(updatedAtMillis = 3)), scope))
+        for (other in listOf(scope.copy(filter = CategoryFilter.MdbxDatabase(8)), scope.copy(activePath = "other"),
+            scope.copy(syncedAt = 11), scope.copy(lockGeneration = 12), scope.copy(readGeneration = 13), null)) {
+            assertNull(state.seedManualStackMetadata(subset, other))
+            assertNull(state.seedManualStackMetadata(metadata.revisions, other))
+        }
+        state.clear()
+        assertNull(state.seedManualStackMetadata(subset, scope))
+    }
+
     @Test fun onlyExactSnapshotsMaySkipGroupingAndLockClearsThem() {
         val state = PasswordAggregateRetainedState()
         val entries = listOf(PasswordEntry(id = 1, title = "Example", username = "user", website = "https://example.invalid", password = "synthetic"))

@@ -97,10 +97,13 @@ class Mdbx2UnknownTypeInstrumentedTest {
                 vault.executeWriteOperation(UUID.randomUUID().toString(), "future-client-delete",
                     listOf(MdbxWriteCommand.DeleteEntry(objectId, folder)))
             }
+            val staleId = room.passwordEntryDao().insertPasswordEntry(projected.copy(id = 0, isDeleted = true))
             preload()
             withTimeout(30_000) {
-                while (room.passwordEntryDao().getPasswordEntryById(projected.id) != null) delay(100)
+                while (room.passwordEntryDao().getPasswordEntryById(projected.id) != null ||
+                    room.passwordEntryDao().getPasswordEntryById(staleId) != null) delay(100)
             }
+            assertTrue(room.passwordEntryDao().getAllByMdbxDatabaseIdSync(id).isEmpty())
             assertTrue(repository.readStoredEntries(id).single { it.entryId == objectId }.deleted)
         } finally {
             models.forEach { it.viewModelScope.cancel() }

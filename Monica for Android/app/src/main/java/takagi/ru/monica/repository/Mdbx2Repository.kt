@@ -1266,9 +1266,20 @@ class Mdbx2Repository(
             val indexEpoch = MdbxPasswordGroupIndex.epoch()
             val entries = buildList {
                 vault.listAllProjects().forEach { project ->
-                    vault.listEntries(project.collectionId, null).forEach { entry ->
-                        val summary = requireNotNull(vault.getObjectSummary(entry.entryId))
-                        add(entry.toStoredEntry().copy(nativeRef = MdbxNativeReference.from(databaseId, revision.vaultId, summary).encode()))
+                    val rows = vault.listEntries(project.collectionId, null)
+                    if (rows.isNotEmpty()) {
+                        val summaries = mutableMapOf<String, uniffi.mdbx_ffi.MdbxObjectSummary>()
+                        var cursor: String? = null
+                        do {
+                            val page = vault.listObjectSummaries(project.collectionId, null, 200u, cursor)
+                            page.items.associateByTo(summaries) { it.objectId }
+                            cursor = page.nextCursor
+                        } while (cursor != null)
+                        for (entry in rows) {
+                            val summary = summaries[entry.entryId] ?: requireNotNull(vault.getObjectSummary(entry.entryId))
+                            val ref = MdbxNativeReference.from(databaseId, revision.vaultId, summary)
+                            add(entry.toStoredEntry().copy(nativeRef = ref.encode()))
+                        }
                     }
                     vault.listDeletedEntries(project.collectionId, null).forEach { entry ->
                         val summary = requireNotNull(vault.getObjectSummary(entry.entryId))
@@ -1289,14 +1300,15 @@ class Mdbx2Repository(
     override suspend fun readStoredAttachments(databaseId: Long): List<MdbxStoredAttachment> =
         sessions.withVault(databaseId) { database, vault ->
             requireMdbxAppReplicaAllowed(database)
-            val logicalEntryIds = vault.listAllProjects()
-                .flatMap { project ->
+            val projects = vault.listAllProjects()
+            val logicalEntryIds by lazy(LazyThreadSafetyMode.NONE) {
+                projects.asSequence().flatMap { project ->
                     vault.listEntries(project.collectionId, null) +
                         vault.listDeletedEntries(project.collectionId, null)
-                }
-                .associate { entry -> entry.entryId to entry.logicalEntryId() }
+                }.associate { entry -> entry.entryId to entry.logicalEntryId() }
+            }
             buildList {
-                vault.listAllProjects().forEach { project ->
+                projects.forEach { project ->
                     vault.listAttachments(project.collectionId, null)
                         .filterNot { it.deleted }
                         .forEach { attachment ->

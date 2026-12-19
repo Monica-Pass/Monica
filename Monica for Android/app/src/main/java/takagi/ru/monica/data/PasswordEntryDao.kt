@@ -607,6 +607,10 @@ interface PasswordEntryDao {
         FROM password_entries WHERE mdbx_database_id = :databaseId""")
     suspend fun getMdbxPasswordIdentities(databaseId: Long): List<MdbxPasswordIdentity>
 
+    @Query("""SELECT id FROM password_entries WHERE mdbx_database_id = :databaseId
+        AND isDeleted = 1 AND loginType GLOB 'MDBX_UNKNOWN:*' AND replica_group_id IN (:entryIds)""")
+    suspend fun getStaleMdbxReadOnlyProjectionIds(databaseId: Long, entryIds: List<String>): List<Long>
+
     /** Identity reconciliation includes hidden projections; it never discloses tombstone payloads. */
     @Query("SELECT * FROM password_entries WHERE mdbx_database_id = :databaseId")
     suspend fun getAllByMdbxDatabaseIdSync(databaseId: Long): List<PasswordEntry>

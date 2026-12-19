@@ -1521,21 +1521,15 @@ internal fun buildVaultV2DisplayListState(
 	config: VaultV2VisibleListConfig,
 ): VaultV2DisplayListState {
 	return buildVaultV2DisplayListStateFromItems(
-		computedItems = computedItems,
-		currentPasswordItems = buildVaultV2PasswordItems(currentPasswordEntries),
+		allItemsRaw = mergeVaultV2ImmediatePasswordItems(computedItems, buildVaultV2PasswordItems(currentPasswordEntries)),
 		config = config,
 	)
 }
 
 private fun buildVaultV2DisplayListStateFromItems(
-	computedItems: List<VaultV2Item>,
-	currentPasswordItems: List<VaultV2Item>,
+	allItemsRaw: List<VaultV2Item>,
 	config: VaultV2VisibleListConfig,
 ): VaultV2DisplayListState {
-	val allItemsRaw = mergeVaultV2ImmediatePasswordItems(
-		computedItems = computedItems,
-		currentPasswordItems = currentPasswordItems,
-	)
 	return VaultV2DisplayListState(
 		allItemsRaw = allItemsRaw,
 		visibleListState = buildVaultV2VisibleListState(
@@ -2419,9 +2413,8 @@ fun VaultV2Pane(
 			return@LaunchedEffect
 		}
 		if (manualStackEntryRevisions == lastCustomFieldEntryRevisions) return@LaunchedEffect
-		lastCustomFieldEntryRevisions = manualStackEntryRevisions
 		val fieldMap = withContext(Dispatchers.IO) {
-			passwordViewModel.getCustomFieldsByEntryIds(allIds)
+			passwordViewModel.getCustomFieldsByEntryIds(allIds, stackOnly = true)
 		}
 		val (manualStackMap, noStackIds) = withContext(Dispatchers.Default) {
 			val manualStack = fieldMap.mapNotNull { (entryId, fields) ->
@@ -2438,6 +2431,7 @@ fun VaultV2Pane(
 			}.toSet()
 			manualStack to noStack
 		}
+		lastCustomFieldEntryRevisions = manualStackEntryRevisions
 		manualStackGroupByEntryId = manualStackMap
 		noStackEntryIds = noStackIds
 		state.updateManualStackMetadata(
@@ -2482,7 +2476,7 @@ fun VaultV2Pane(
 		quickFolderNodeByPath,
 		categoryMenuQuickFolderPasswordCountByCategoryId,
 		visiblePasswordEntries,
-		searchQuery,
+		searchQuery.isNotBlank(),
 		keepassDatabases,
 		selectedKeePassGroups,
 		bitwardenVaults,
@@ -3032,19 +3026,23 @@ fun VaultV2Pane(
 				.takeIf { visibleSnapshotSeed.hasSnapshot },
 		)
 	}
+	// Reuse the sorted source across keystrokes. Only the async stage evaluates this lazy value.
+	val mergedItems = remember(computedListState.allItemsRaw, currentPasswordItems) {
+		lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+			mergeVaultV2ImmediatePasswordItems(
+				computedItems = computedListState.allItemsRaw,
+				currentPasswordItems = currentPasswordItems.value,
+			)
+		}
+	}
 	val displayListStateAsync = rememberVaultV2AsyncComputedValue(
 		enabled = !showOverview,
-		computationKey = Triple(
-			computedListState.allItemsRaw,
-			currentPasswordItems,
-			visibleListConfig,
-		),
+		computationKey = mergedItems to visibleListConfig,
 		initialValue = displayListSeed,
 		initialHasComputed = !showOverview && computedSnapshotSeed.hasSnapshot && visibleSnapshotSeed.hasSnapshot,
 	) {
 		buildVaultV2DisplayListStateFromItems(
-			computedItems = computedListState.allItemsRaw,
-			currentPasswordItems = currentPasswordItems.value,
+			allItemsRaw = mergedItems.value,
 			config = visibleListConfig,
 		)
 	}

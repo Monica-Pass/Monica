@@ -214,6 +214,18 @@ internal class MdbxBrowserIndex(nodes: List<MdbxStructureNode>) {
         parents[node.id] else node.parentId?.takeIf { it in folders }
     private val children = this.nodes.groupBy(::parent)
     fun children(id: String?) = children[id].orEmpty()
+    // Compute each title key once per sort. Search reuses the order for this snapshot.
+    private fun sorted(rows: List<MdbxStructureNode>) = rows
+        .map { it.name.lowercase(java.util.Locale.ROOT) to it }
+        .sortedWith(compareBy<Pair<String, MdbxStructureNode>> { it.first }.thenBy { it.second.id })
+        .map { it.second }
+
+    val sortedNodes by lazy { sorted(this.nodes) }
+    fun sortedChildren(id: String?): List<MdbxStructureNode> {
+        val rows = children(id)
+        return if (rows.size == nodes.size) sortedNodes else sorted(rows)
+    }
+
     fun ancestors(id: String?): List<MdbxStructureNode> {
         val chain = mutableListOf<MdbxStructureNode>()
         var cursor = id

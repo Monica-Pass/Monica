@@ -5,7 +5,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Date
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -37,7 +36,7 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 @RunWith(AndroidJUnit4::class)
 class Mdbx2RepositoryInstrumentedTest {
     @Test
-    fun nestedFolderCrudAndReopenRoundTrip() = runBlocking {
+    fun nestedFolderCrudAndReopenRoundTrip() = runMdbxForegroundTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val databaseDao = room.localMdbxDatabaseDao()
@@ -100,7 +99,7 @@ class Mdbx2RepositoryInstrumentedTest {
     }
 
     @Test
-    fun snapshotRestoreReconcilesRoomWithoutRestart() = runBlocking {
+    fun snapshotRestoreReconcilesRoomWithoutRestart() = runMdbxForegroundTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val application = context.applicationContext as Application
         val room = PasswordDatabase.getDatabase(context)
@@ -224,7 +223,7 @@ class Mdbx2RepositoryInstrumentedTest {
     }
 
     @Test
-    fun historyDiffSnapshotRestoreAndDeleteRoundTrip() = runBlocking {
+    fun historyDiffSnapshotRestoreAndDeleteRoundTrip() = runMdbxForegroundTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val databaseDao = room.localMdbxDatabaseDao()
@@ -281,7 +280,11 @@ class Mdbx2RepositoryInstrumentedTest {
             assertTrue(snapshot.isFull)
             assertTrue(snapshot.integrityOk)
 
-            repository.upsertPassword(before.copy(title = "After", username = "after-user"))
+            val staleEdit = before.copy(title = "After", username = "after-user")
+            assertTrue(runCatching { repository.upsertPassword(staleEdit) }.exceptionOrNull() is IllegalArgumentException)
+            val current = repository.loadNativePassword(before.copy(id = 0, replicaGroupId = mdbxPasswordObjectId(before)))
+            assertEquals(before.title, current.title)
+            repository.saveNativePasswords(listOf(current.copy(title = staleEdit.title, username = staleEdit.username)))
             val history = repository.listDeltaHistory(databaseId)
             assertTrue(history.size >= 2)
             var diff: MdbxCommitDiff? = null
@@ -313,13 +316,16 @@ class Mdbx2RepositoryInstrumentedTest {
             repository.deleteSnapshot(databaseId, snapshot.snapshotId)
             assertTrue(repository.listSnapshots(databaseId).none { it.snapshotId == snapshot.snapshotId })
         } finally {
-            if (databaseId > 0L) databaseDao.deleteDatabaseById(databaseId)
+            if (databaseId > 0L) {
+                room.passwordEntryDao().deleteAllByMdbxDatabaseId(databaseId)
+                databaseDao.deleteDatabaseById(databaseId)
+            }
             repository.deleteOwnedVaultFile(vaultFile)
         }
     }
 
     @Test
-    fun passwordAttachmentAndReopenRoundTrip() = runBlocking {
+    fun passwordAttachmentAndReopenRoundTrip() = runMdbxForegroundTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val databaseDao = room.localMdbxDatabaseDao()
@@ -372,7 +378,11 @@ class Mdbx2RepositoryInstrumentedTest {
             assertEquals("Initial", created.title)
             assertEquals("alice", JSONObject(created.payloadJson).getString("username"))
 
-            repository.upsertPassword(entry.copy(title = "Updated", username = "bob"))
+            val staleEdit = entry.copy(title = "Updated", username = "bob")
+            assertTrue(runCatching { repository.upsertPassword(staleEdit) }.exceptionOrNull() is IllegalArgumentException)
+            val current = repository.loadNativePassword(entry.copy(id = 0, replicaGroupId = mdbxPasswordObjectId(entry)))
+            assertEquals(entry.title, current.title)
+            repository.saveNativePasswords(listOf(current.copy(title = staleEdit.title, username = staleEdit.username)))
             val updated = repository.readStoredEntries(databaseId).single { !it.deleted }
             assertEquals("Updated", updated.title)
             assertEquals("bob", JSONObject(updated.payloadJson).getString("username"))
@@ -458,7 +468,7 @@ class Mdbx2RepositoryInstrumentedTest {
             repository.deleteAttachment(databaseId, "password:42", attachment)
             assertTrue(repository.readStoredAttachments(databaseId).isEmpty())
 
-            repository.deletePassword(entry)
+            repository.deletePassword(repository.loadNativePassword(current))
             repository.deleteSecureItem(authenticator)
             repository.deletePasskey(passkey)
             repository.deleteSteamMaFileEntry(databaseId, steamEntryId)
@@ -477,7 +487,10 @@ class Mdbx2RepositoryInstrumentedTest {
             assertTrue(deleted.all { it.deleted })
         } finally {
             encryptedAttachmentPath?.let { AttachmentStorage(context).delete(it) }
-            if (databaseId > 0L) databaseDao.deleteDatabaseById(databaseId)
+            if (databaseId > 0L) {
+                room.passwordEntryDao().deleteAllByMdbxDatabaseId(databaseId)
+                databaseDao.deleteDatabaseById(databaseId)
+            }
             vaultFile.delete()
         }
     }

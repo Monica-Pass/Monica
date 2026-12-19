@@ -777,7 +777,9 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    private fun searchRows(rows: List<PasswordEntry>, generation: Long): Flow<List<PasswordEntry>> = flow {
+    private fun searchRows(
+        rows: List<PasswordEntry>, generation: Long, previewMainFields: Boolean = false,
+    ): Flow<List<PasswordEntry>> = flow {
         val snapshot = PasswordSearchSnapshot.prepare(rows)
         val native = nativeSearchFields(rows)
         val roomIds = rows.mapNotNull { it.id.takeIf { id -> id > 0 } }
@@ -787,12 +789,20 @@ class PasswordViewModel internal constructor(
                 Log.w("PasswordViewModel", "Custom field search unavailable: ${error.javaClass.simpleName}")
                 emit(emptyList())
             }.mapLatest { PasswordSearchSnapshot.fields(if (native.isEmpty()) it else it + native) }
-        emitAll(combine(fields, searchTerms.filter { it.isNotEmpty() }) { values, term -> values to term }
+        // A sync transaction can delay the first custom-field read. Publish known matches
+        // immediately, but only report no results once all searchable fields are available.
+        val available: Flow<Map<Long, List<String>>?> = fields
+        val updates = if (previewMainFields) available.onStart { emit(null) } else available
+        emitAll(combine(updates, searchTerms.filter { it.isNotEmpty() }) { values, term -> values to term }
             .mapLatest { (values, term) ->
-                snapshot.filter(rows, values, term).takeIf {
-                    SessionManager.isUnlocked.value && generation == SessionManager.lockGeneration.value
-                }.orEmpty()
-            })
+                val matches = snapshot.filter(rows, values.orEmpty(), term)
+                when {
+                    !SessionManager.isUnlocked.value || generation != SessionManager.lockGeneration.value -> emptyList()
+                    term != searchQuery.value.trim() -> null
+                    values == null && matches.isEmpty() -> null
+                    else -> matches
+                }
+            }.filterNotNull())
     }
 
     private val passwordEntriesSource: Flow<List<PasswordEntry>> = combine(
@@ -821,10 +831,15 @@ class PasswordViewModel internal constructor(
                 if (!searching) scoped else scoped.flatMapLatest { searchRows(it, checkNotNull(request.generation)) }
             } else if (searching) {
                 val source = if (filter is CategoryFilter.Archived) rawArchivedPasswordsSource else rawAllPasswordsSource
-                source.flatMapLatest { rows ->
-                    val scoped = if (filter is CategoryFilter.LocalOnly) filterLocalOnlyComparedToBitwarden(rows)
-                        else applyCategoryFilterInMemory(rows, filter, localCategoryIdsInScope)
-                    searchRows(scoped, checkNotNull(request.generation))
+                val scoped = source.map { rows ->
+                    if (filter is CategoryFilter.LocalOnly) filterLocalOnlyComparedToBitwarden(rows)
+                    else applyCategoryFilterInMemory(rows, filter, localCategoryIdsInScope)
+                }
+                // Sync status updates can invalidate Room without changing the searchable rows.
+                val mdbx = filter is CategoryFilter.MdbxDatabase || filter is CategoryFilter.MdbxFolderFilter
+                val changes = if (mdbx) scoped.distinctUntilChanged() else scoped
+                changes.flatMapLatest {
+                    searchRows(it, checkNotNull(request.generation), previewMainFields = mdbx)
                 }
             } else {
 
@@ -6866,9 +6881,10 @@ class PasswordViewModel internal constructor(
     /**
      * 批量获取多个条目的自定义字段（用于列表显示优化）
      */
-    suspend fun getCustomFieldsByEntryIds(entryIds: List<Long>): Map<Long, List<CustomField>> {
+    suspend fun getCustomFieldsByEntryIds(entryIds: List<Long>, stackOnly: Boolean = false): Map<Long, List<CustomField>> {
         val native = entryIds.filter { takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(it) }
-        return customFieldRepository?.getFieldsByEntryIds(entryIds - native.toSet()).orEmpty() +
+        val titles = if (stackOnly) listOf(MONICA_MANUAL_STACK_GROUP_FIELD_TITLE, MONICA_NO_STACK_FIELD_TITLE) else null
+        return customFieldRepository?.getFieldsByEntryIds(entryIds - native.toSet(), titles).orEmpty() +
             native.associateWith { monicaKeePassStore?.fields(it).orEmpty() } +
             entryIds.mapNotNull { id -> mdbxPasswordEditor?.fields(id)?.let { id to it } }.toMap()
     }

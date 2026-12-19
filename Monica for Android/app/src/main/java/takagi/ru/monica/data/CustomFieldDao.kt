@@ -69,6 +69,9 @@ interface CustomFieldDao {
      */
     @Query("SELECT * FROM custom_fields WHERE entry_id IN (:entryIds) ORDER BY entry_id, sort_order ASC")
     suspend fun getFieldsByEntryIds(entryIds: List<Long>): List<CustomField>
+
+    @Query("SELECT * FROM custom_fields WHERE entry_id IN (:entryIds) AND title IN (:titles) ORDER BY entry_id, sort_order, id")
+    suspend fun getFieldsByEntryIdsAndTitles(entryIds: List<Long>, titles: List<String>): List<CustomField>
     
     /**
      * 检查指定条目是否有自定义字段

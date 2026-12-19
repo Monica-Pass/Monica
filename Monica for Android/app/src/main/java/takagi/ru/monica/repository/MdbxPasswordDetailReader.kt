@@ -121,11 +121,12 @@ internal class MdbxPasswordDetailReader(context: Context, private val db: Passwo
             require(reference == null || reference.vaultId == vaultId) { "MDBX source changed" }
             val objectId = knownId ?: mdbx2PhysicalEntryId(vaultId, mdbxPasswordObjectId(owner))
             val detail = readObject(vault, objectId)
-            val entry = MdbxPasswordEditorPayload.decode(detail, owner,
+            val (entry, fields) = MdbxPasswordEditorPayload.readDetail(detail, owner,
                 Mdbx2VaultSessionExecutor.rootProjectId(vaultId), security::encryptData,
-                security::decryptDataIfMonicaCiphertext).copy(
+                security::decryptDataIfMonicaCiphertext)
+            val current = entry.copy(
                 mdbxNativeRef = MdbxNativeReference.from(source.id, vaultId, detail.summary).encode())
-            PasswordDetailSnapshot(entry, MdbxPasswordEditorPayload.fields(detail, owner.id),
+            PasswordDetailSnapshot(current, fields,
                 authorize, MdbxOperationJournal.source(source)).also {
                 request.ensureActive(); authorize()
             }

@@ -2,10 +2,15 @@ package takagi.ru.monica.repository
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import takagi.ru.monica.MainActivity
 import takagi.ru.monica.security.SecureStartupResult
 import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SessionManager
+
+internal fun runMdbxForegroundTest(block: suspend () -> Unit) = runBlocking {
+    withMdbxForegroundTestSession(block)
+}
 
 /** Native editor operations in these tests have the same foreground/unlock requirements as the UI. */
 internal suspend fun <T> withMdbxForegroundTestSession(block: suspend () -> T): T {

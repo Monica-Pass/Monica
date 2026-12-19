@@ -10,7 +10,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Date
 import java.util.UUID
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -43,7 +42,7 @@ import takagi.ru.monica.webdav.WebDavGateway
 @RunWith(AndroidJUnit4::class)
 class Mdbx2RealWebDavInstrumentedTest {
     @Test
-    fun realWebDavBootstrapSyncAttachmentConflictAndReopen() = runBlocking {
+    fun realWebDavBootstrapSyncAttachmentConflictAndReopen() = runMdbxForegroundTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val arguments = InstrumentationRegistry.getArguments()
         val serverUrl = arguments.getString(ARG_SERVER_URL)?.trim().orEmpty()

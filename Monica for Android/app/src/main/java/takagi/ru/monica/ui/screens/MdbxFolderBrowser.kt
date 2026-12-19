@@ -57,18 +57,25 @@ internal fun MdbxFolderBrowser(
             else -> folderId = chain.dropLast(1).lastOrNull()?.id
         }
     }
-    val typeNames = nodes.filter { it.type == MdbxStructureNodeType.ENTRY }.map { it.metadata }.distinct()
-        .associateWith { mdbxBrowserTypeName(it) }
-    val visible = remember(index, currentId, query, descending, typeNames) {
-        val source = if (query.isBlank()) index.children(currentId) else index.nodes.filter {
-            it.name.contains(query.trim(), true) || it.metadata.contains(query.trim(), true) ||
-                typeNames[it.metadata].orEmpty().contains(query.trim(), true)
-        }
-        source.sortedWith(compareBy<MdbxStructureNode> { it.name.lowercase(Locale.ROOT) }.thenBy { it.id })
-            .let { if (descending) it.asReversed() else it }
+    val types = remember(index) {
+        index.nodes.asSequence().filter { it.type == MdbxStructureNodeType.ENTRY }
+            .map { it.metadata }.distinct().toList()
     }
-    val folders = visible.filter { it.type == MdbxStructureNodeType.FOLDER }
-    val entries = visible.filter { it.type == MdbxStructureNodeType.ENTRY }
+    val typeNames = types.associateWith { mdbxBrowserTypeName(it) }
+    val term = query.trim()
+    val (folders, entries) = remember(index, currentId, term, descending, typeNames) {
+        val sorted = if (term.isEmpty()) index.sortedChildren(currentId) else index.sortedNodes
+        val source = if (descending) sorted.asReversed() else sorted
+        val matchedTypes = typeNames.filterValues { it.contains(term, ignoreCase = true) }.keys
+        val folders = mutableListOf<MdbxStructureNode>()
+        val entries = mutableListOf<MdbxStructureNode>()
+        for (node in source) {
+            if (term.isNotEmpty() && node.metadata !in matchedTypes &&
+                !node.name.contains(term, ignoreCase = true) && !node.metadata.contains(term, ignoreCase = true)) continue
+            if (node.type == MdbxStructureNodeType.FOLDER) folders.add(node) else entries.add(node)
+        }
+        folders to entries
+    }
     Column(modifier.fillMaxSize().testTag("mdbx-browser-$paneId")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(enabled = enabled, onClick = {
@@ -128,7 +135,7 @@ internal fun MdbxFolderBrowser(
             scrollStates.SaveableStateProvider("${currentId.orEmpty()}:${query.isNotBlank()}:$descending") {
                 LazyColumn(Modifier.fillMaxSize().testTag("mdbx-list-$paneId"),
                     contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (visible.isEmpty()) item {
+                    if (folders.isEmpty() && entries.isEmpty()) item {
                         Text(stringResource(if (query.isBlank()) R.string.keepass_native_empty_group else R.string.no_results),
                             Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

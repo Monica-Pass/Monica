@@ -27,7 +27,7 @@ internal object MdbxPasswordEditorPayload {
     /** 仅为兼容读取或归属校验而识别，编辑器不会主动产出的顶层键。 */
     internal val readOnlyCompatibilityKeys: Set<String> = setOf(
         "monica_entry_id", "bitwarden_mode", "keepass_mode",
-        "appPackageName", "appName", "wifiMetadata",
+        "appPackageName", "appName", "wifiMetadata", "url", "sshKeyData",
     )
 
     fun parse(detail: MdbxNativeObjectDetail): JsonObject {
@@ -51,8 +51,37 @@ internal object MdbxPasswordEditorPayload {
     private fun JsonObject.alias(key: String, old: String) = if (containsKey(key)) string(key) else string(old)
 
     fun decode(detail: MdbxNativeObjectDetail, base: PasswordEntry, root: String,
+        encrypt: (String) -> String, decryptLegacy: (String) -> String): PasswordEntry =
+        decode(detail, parse(detail), base, root, encrypt, decryptLegacy)
+
+    /** Accept portable import shapes only when reading. The editor must preserve the original schema. */
+    fun readDetail(detail: MdbxNativeObjectDetail, base: PasswordEntry, root: String,
+        encrypt: (String) -> String, decryptLegacy: (String) -> String): Pair<PasswordEntry, List<CustomField>> {
+        val source = parse(detail)
+        val values = source.toMutableMap()
+        val url = source["url"] as? JsonPrimitive
+        if ("website" !in source && url?.isString == true) values["website"] = url
+        val ssh = source["ssh_key_data"]?.takeUnless { it == JsonNull } ?: source["sshKeyData"]
+        if (ssh != null) values["ssh_key_data"] = if (ssh is JsonObject) JsonPrimitive(ssh.toString()) else ssh
+        val entry = decode(detail, JsonObject(values), base, root, encrypt, decryptLegacy)
+        val raw = source["custom_fields"]?.takeUnless { it == JsonNull } ?: source["customFields"]
+        val fields = when (raw) {
+            null, JsonNull -> emptyList()
+            is JsonObject -> raw.entries.mapIndexed { index, (name, value) ->
+                require(value is JsonPrimitive && value.isString) { "Unsupported MDBX custom field value" }
+                // KDBX dictionaries carry no protection flags or trusted Monica metadata.
+                val title = if (name.trimStart().startsWith("monica.", true) ||
+                    name.trimStart().startsWith("__monica_", true)) "[$name]" else name
+                CustomField(id = FIELD_ID_BASE + index, entryId = base.id, title = title,
+                    value = value.content, isProtected = true, sortOrder = index)
+            }
+            else -> arrayFields(raw, base.id)
+        }
+        return entry to fields
+    }
+
+    private fun decode(detail: MdbxNativeObjectDetail, j: JsonObject, base: PasswordEntry, root: String,
         encrypt: (String) -> String, decryptLegacy: (String) -> String): PasswordEntry {
-        val j = parse(detail)
         val password = if (j.containsKey("password_plain")) j.string("password_plain") else decryptLegacy(j.string("password"))
         val wifi = j["wifi_metadata"] ?: j["wifiMetadata"]
         return base.copy(title = detail.summary.title, website = j.string("website"), username = j.string("username"),
@@ -79,6 +108,10 @@ internal object MdbxPasswordEditorPayload {
     fun fields(detail: MdbxNativeObjectDetail, entryId: Long): List<CustomField> {
         val j = parse(detail)
         val array = j["custom_fields"] ?: j["customFields"] ?: return emptyList()
+        return arrayFields(array, entryId)
+    }
+
+    private fun arrayFields(array: JsonElement, entryId: Long): List<CustomField> {
         require(array is JsonArray) { "Unsupported MDBX custom fields" }
         return array.mapIndexed { index, raw ->
             val field = raw.jsonObject

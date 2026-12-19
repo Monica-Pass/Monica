@@ -1994,20 +1994,20 @@ class MdbxViewModel(
 
     fun autoSyncVisibleVault(databaseId: Long) {
         viewModelScope.launch {
-            if (_operationState.value is OperationState.Loading) return@launch
             val database = withContext(Dispatchers.IO) {
                 databaseDao.getDatabaseById(databaseId)
             }
             if (database?.isUsable != true) return@launch
-            if (database != null && !database.supports(MdbxCapability.REMOTE_SYNC)) {
+            if (database.supports(MdbxCapability.REMOTE_SYNC) && database.isRemoteSource()) {
+                takagi.ru.monica.workers.MdbxAutoSyncWorker.enqueue(context, databaseId, pull = true, visible = true)
+                return@launch
+            }
+            if (_operationState.value is OperationState.Loading) return@launch
+            if (!database.supports(MdbxCapability.REMOTE_SYNC)) {
                 refreshSingleVaultState(databaseId)
                 return@launch
             }
-            if (database != null && database.isRemoteSource()) {
-                takagi.ru.monica.workers.MdbxAutoSyncWorker.enqueue(context, databaseId, pull = true)
-                return@launch
-            }
-            val shouldSync = database != null &&
+            val shouldSync =
                 database.lastSyncStatus != MdbxSyncStatus.PENDING_UPLOAD.name &&
                 database.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL
             if (!shouldSync) {
@@ -3620,10 +3620,18 @@ class MdbxViewModel(
                     ?.let { roomId -> stored.entryId to roomId }
             }
             .toMap()
+        // Earlier clients kept hidden read-only rows for native tombstones.
+        entries.asSequence().filter { it.deleted && MdbxUnknownEntry.isReadOnly(it) }
+            .map { it.entryId }.chunked(500).forEach { ids ->
+                passwordEntryDao.getStaleMdbxReadOnlyProjectionIds(databaseId, ids).forEach { id ->
+                    passwordEntryDao.deletePasswordEntryById(id)
+                }
+            }
+        val nativeEntryIds = entries.mapTo(mutableSetOf()) { it.entryId }
         val existingPasswordsByEntryId = normalizeLegacyMdbxPasswordRows(
             databaseId = databaseId,
             remoteRoomIdsByEntryId = remotePasswordRoomIdsByEntryId,
-            nativeEntryIds = entries.mapTo(mutableSetOf()) { it.entryId }
+            nativeEntryIds = nativeEntryIds
         )
             .dedupeMdbxPasswordRowsByEntryId()
             .mapNotNull { entry -> entry.replicaGroupId?.let { it to entry } }
@@ -3674,6 +3682,7 @@ class MdbxViewModel(
                 !it.optBoolean("device_sync_staging") && it.optLong("deleted_at", -1) != 0L
             } }.getOrDefault(false) }.forEach { stored ->
                 if (MdbxUnknownEntry.isReadOnly(stored)) {
+                    if (stored.deleted) return@forEach
                     activePasswordEntryIds += stored.entryId
                     val existing = existingPasswordsByEntryId[stored.entryId]
                     val projection = MdbxUnknownEntry.project(databaseId, stored, existing)
@@ -3731,17 +3740,18 @@ class MdbxViewModel(
                 .values
                 .let { orphanedRows ->
                     // Read-only projections have no local edits to rescue. Follow native deletion/type changes.
-                    orphanedRows.filter(MdbxUnknownEntry::isProjection).forEach {
+                    val (projections, editableRows) = orphanedRows.partition(MdbxUnknownEntry::isProjection)
+                    projections.forEach {
                         passwordEntryDao.deletePasswordEntryById(it.id)
                     }
                     // Confirmed native UUID projections follow the engine's deletion/type
                     // state. They must never be rescued as newly generated legacy objects.
-                    val nativeRows = orphanedRows.filter { row -> row.replicaGroupId?.let { id ->
-                        id in entries.map { it.entryId } && runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
-                    } == true }
+                    val (nativeRows, legacyRows) = editableRows.partition { row ->
+                        val id = row.replicaGroupId
+                        id != null && id in nativeEntryIds && runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
+                    }
                     applyRemoteStateToOrphanedMdbxPasswordRows(database, nativeRows, "native_source_changed")
-                    val (remoteDeletedRows, missingRemoteRows) = orphanedRows
-                        .filterNot { MdbxUnknownEntry.isProjection(it) || it in nativeRows }.partition {
+                    val (remoteDeletedRows, missingRemoteRows) = legacyRows.partition {
                         it.replicaGroupId in deletedPasswordEntryIds
                     }
                     if (orphanedRows.isNotEmpty()) {
@@ -4101,7 +4111,7 @@ class MdbxViewModel(
             title = stored.title,
             website = payload.optString("website"),
             username = payload.optString("username"),
-            password = securityManager.encryptData(plainPassword),
+            password = existing?.password ?: securityManager.encryptData(plainPassword),
             notes = payload.optString("notes"),
             appPackageName = payload.optStringPreservingExisting(
                 primaryKey = "app_package_name",
@@ -4144,7 +4154,7 @@ class MdbxViewModel(
             .copy(isDeleted = stored.deleted, deletedAt = if(stored.deleted) existing?.deletedAt ?: Date() else null)
         val localPasswordId = if (existing != null) {
             if (!existing.matchesMdbxImport(entry, plainPassword)) {
-                passwordEntryDao.updatePasswordEntry(entry)
+                passwordEntryDao.updatePasswordEntry(entry.copy(password = securityManager.encryptData(plainPassword)))
             }
             existing.id
         } else {

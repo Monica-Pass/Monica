@@ -21,6 +21,7 @@ internal data class PasswordAggregateSnapshotSeed(
 internal data class PasswordGroupingSnapshotKey(
     val sourceEntries: List<PasswordEntry>,
     val config: PasswordGroupingConfig,
+    val scope: MdbxStackScope? = null,
 )
 
 internal data class PasswordGroupingSnapshotSeed(
@@ -32,13 +33,29 @@ internal data class PasswordGroupingSnapshotSeed(
 internal data class PasswordGroupingEntryRevision(
     val id: Long,
     val updatedAtMillis: Long,
+    val mdbxNativeRef: String? = null,
+)
+
+internal data class MdbxStackScope(
+    val filter: CategoryFilter,
+    val activePath: String,
+    val syncedAt: Long?,
+    val lockGeneration: Long,
+    val readGeneration: Long,
 )
 
 internal data class PasswordManualStackMetadata(
     val revisions: List<PasswordGroupingEntryRevision>,
     val manualStackGroupByEntryId: Map<Long, String>,
     val noStackEntryIds: Set<Long>,
-)
+    val scope: MdbxStackScope? = null,
+) {
+    // Built with the field map off the UI thread. A search can use only known, current rows.
+    private val indexedRevisions = if (scope != null) revisions.toHashSet() else emptySet()
+
+    fun covers(requested: List<PasswordGroupingEntryRevision>): Boolean =
+        requested.size <= indexedRevisions.size && indexedRevisions.containsAll(requested)
+}
 
 internal class PasswordAggregateRetainedState {
     private var snapshotKey: PasswordAggregateSnapshotKey? = null
@@ -92,8 +109,9 @@ internal class PasswordAggregateRetainedState {
 
     fun seedManualStackMetadata(
         revisions: List<PasswordGroupingEntryRevision>,
+        scope: MdbxStackScope? = null,
     ): PasswordManualStackMetadata? = manualStackMetadata?.takeIf {
-        it.revisions == revisions
+        it.scope == scope && (it.revisions == revisions || (scope != null && it.covers(revisions)))
     }
 
     fun updateManualStackMetadata(metadata: PasswordManualStackMetadata) {
@@ -113,7 +131,7 @@ internal class PasswordAggregateRetainedState {
 private fun PasswordGroupingSnapshotKey.isCompatibleWith(
     other: PasswordGroupingSnapshotKey,
 ): Boolean {
-    if (sourceEntries != other.sourceEntries) return false
+    if (scope != other.scope || sourceEntries != other.sourceEntries) return false
     return config.isStructurallyEqualTo(other.config)
 }
 

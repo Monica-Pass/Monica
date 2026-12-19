@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.*
+import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.sync.SyncTaskAwaitResult
@@ -20,14 +21,25 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 
 /** Durable delivery; manual and automatic jobs share SyncTaskRunner's per-vault lock. */
 class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = synchronize(applicationContext,
-        inputData.getLong("database", -1), inputData.getBoolean("pull", false), runAttemptCount)
+    override suspend fun doWork(): Result {
+        val id = inputData.getLong("database", -1)
+        val pull = inputData.getBoolean("pull", false)
+        // Only the initial visibility request is tied to the screen. Durable retries and
+        // local edits that joined the queue still follow the normal worker policy.
+        val visible = pull && runAttemptCount == 0 && inputData.getBoolean("visible", false)
+        return synchronize(applicationContext, id, pull, runAttemptCount, visible = visible)
+    }
 
     companion object {
-        private suspend fun synchronize(applicationContext: Context, id: Long, pull: Boolean, attempt: Int, localMutation: Boolean = false): Result {
+        private suspend fun synchronize(
+            applicationContext: Context, id: Long, pull: Boolean, attempt: Int,
+            localMutation: Boolean = false, visible: Boolean = false,
+        ): Result {
             // Dirty state remains in Room; foreground/unlock recovery re-enqueues it.
             // Do not park a retry chain (and delay the next unlock) or open a locked vault.
             if (!SessionManager.isUnlocked.value) return Result.success()
+            val generation = SessionManager.lockGeneration.value
+            val foregroundGeneration = Mdbx2NativeReadSessions.foregroundGeneration
             if (id <= 0) return Result.failure()
             val preferences = MdbxAutoSyncPreferences(applicationContext)
             if (!preferences.isEnabled(id)) return Result.success()
@@ -50,6 +62,8 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
                     })["sync", MdbxViewModel::class.java]
                 }
                 fun retryPending() = if (attempt < 6) Result.retry() else Result.failure()
+                if (visible && row.lastSyncStatus != MdbxSyncStatus.PENDING_UPLOAD.name &&
+                    !stillForeground(generation, foregroundGeneration)) return Result.success()
                 when (vm.syncAutomatically(id, localMutation)) {
                     is SyncTaskAwaitResult.Completed -> {
                         val after = db.localMdbxDatabaseDao().getDatabaseById(id)
@@ -81,25 +95,34 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
 
         private val schedulerScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
         private val foreground = MdbxForegroundSyncQueue(schedulerScope)
+        // A visibility event must never replace a pending local edit in the foreground queue.
+        private val foregroundPulls = MdbxForegroundSyncQueue(schedulerScope, settleMillis = 0)
         private val schedulerMutex = kotlinx.coroutines.sync.Mutex()
         internal fun eligible(row: LocalMdbxDatabase) = row.isUsable &&
             row.supports(MdbxCapability.REMOTE_SYNC) && row.isRemoteSource()
 
-        fun enqueue(context: Context, id: Long, pull: Boolean = false) {
+        private data class VisiblePull(val generation: Long, val scheduledAt: Long, val retry: Boolean)
+        private val visiblePulls = mutableMapOf<Long, VisiblePull>() // guarded by schedulerMutex
+        private const val VISIBLE_INTERVAL_MS = 10_000L
+
+        private fun stillForeground(generation: Long, foregroundGeneration: Long) =
+            SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+                Mdbx2NativeReadSessions.isForeground && Mdbx2NativeReadSessions.foregroundGeneration == foregroundGeneration
+
+        fun enqueue(context: Context, id: Long, pull: Boolean = false, visible: Boolean = false) {
             val app = context.applicationContext
             val preferences = MdbxAutoSyncPreferences(app)
             if (!preferences.isEnabled(id)) return
+            val generation = SessionManager.lockGeneration.value
+            val foregroundGeneration = Mdbx2NativeReadSessions.foregroundGeneration
+            fun isCurrent() = stillForeground(generation, foregroundGeneration)
             if (!pull) {
                 preferences.resetIdle(id)
                 // Foreground edits should not queue behind an old WorkManager backoff.
                 // Keep that durable job intact: never cancel an in-flight publication.
-                if (SessionManager.isUnlocked.value && takagi.ru.monica.repository.Mdbx2NativeReadSessions.isForeground) {
-                    val generation = SessionManager.lockGeneration.value
-                    val foregroundGeneration = takagi.ru.monica.repository.Mdbx2NativeReadSessions.foregroundGeneration
+                if (isCurrent()) {
                     foreground.enqueue(id) {
-                        if (SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
-                            takagi.ru.monica.repository.Mdbx2NativeReadSessions.isForeground &&
-                            takagi.ru.monica.repository.Mdbx2NativeReadSessions.foregroundGeneration == foregroundGeneration) {
+                        if (isCurrent()) {
                             synchronize(app, id, pull = false, attempt = 0, localMutation = true)
                         }
                     }
@@ -107,24 +130,43 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             }
             schedulerScope.launch {
               try { schedulerMutex.withLock {
-                if (!preferences.isEnabled(id) || (pull && !preferences.isPollDue(id))) return@withLock
+                if (!preferences.isEnabled(id)) return@withLock
+                if (pull && visible) {
+                    if (!isCurrent()) return@withLock
+                } else if (pull && !preferences.isPollDue(id)) return@withLock
                 val row = PasswordDatabase.getDatabase(app).localMdbxDatabaseDao().getDatabaseById(id)
                     ?: return@withLock
                 if (!eligible(row)) return@withLock
                 val work = WorkManager.getInstance(app)
                 val active = work.getWorkInfosForUniqueWork("mdbx-auto-$id").get().filter { !it.state.isFinished }
+                if (pull && visible) {
+                    if (!isCurrent() || !preferences.isEnabled(id)) return@withLock
+                    val retry = active.none { it.state == WorkInfo.State.RUNNING } &&
+                        active.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+                    val last = visiblePulls[id]
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    // A failed first pull can enter backoff inside the normal visibility cooldown.
+                    if (last?.generation == generation && now - last.scheduledAt < VISIBLE_INTERVAL_MS &&
+                        (!retry || last.retry)) return@withLock
+                    if (retry) {
+                        visiblePulls[id] = VisiblePull(generation, now, retry = true)
+                        foregroundPulls.enqueue(id) {
+                            if (isCurrent()) synchronize(app, id, pull = true, attempt = 0, visible = true)
+                        }
+                        return@withLock
+                    }
+                }
                 // An enqueued successor will read all edits already committed before this call.
                 // If only the running job remains, append one successor to cover its final-checkpoint race.
                 if (active.any { it.state != WorkInfo.State.RUNNING } || (pull && active.isNotEmpty())) return@withLock
-            val request = OneTimeWorkRequestBuilder<MdbxAutoSyncWorker>()
-                .setInputData(workDataOf("database" to id, "pull" to pull))
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .setInitialDelay(if (pull) 0 else 3, TimeUnit.SECONDS)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                .build()
-            // Never cancel an in-flight publication. Appended save jobs also cover edits made
-            // between the running job's final checkpoint and WorkManager recording completion.
+                val request = OneTimeWorkRequestBuilder<MdbxAutoSyncWorker>()
+                    .setInputData(workDataOf("database" to id, "pull" to pull, "visible" to visible))
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setInitialDelay(if (pull) 0 else 3, TimeUnit.SECONDS)
+                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                    .build()
                 work.enqueueUniqueWork("mdbx-auto-$id", ExistingWorkPolicy.APPEND_OR_REPLACE, request).result.get()
+                if (pull && visible) visiblePulls[id] = VisiblePull(generation, android.os.SystemClock.elapsedRealtime(), retry = false)
               } } catch (_: Exception) {
                   // A committed save must remain successful. Pending state is recovered on unlock.
               }

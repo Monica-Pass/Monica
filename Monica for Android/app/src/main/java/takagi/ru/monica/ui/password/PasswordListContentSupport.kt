@@ -268,13 +268,8 @@ internal fun rememberPasswordListQuickFolderUiState(
                 else -> null
             }
         }
-    val quickFolderSourceEntries = remember(searchQuery, passwordEntries, allPasswords) {
-        if (searchQuery.isNotBlank()) {
-            passwordEntries
-        } else {
-            allPasswords
-        }
-    }
+    val isSearchActive = searchQuery.isNotBlank()
+    val quickFolderSourceEntries = if (isSearchActive) passwordEntries else allPasswords
     val baseQuickFolderPasswordCountByCategoryId = rememberAsyncComputed(
         quickFolderSourceEntries,
         categories,
@@ -318,7 +313,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         quickFolderPasswordCountByCategoryId,
         allPasswords,
         passwordEntries,
-        searchQuery,
+        isSearchActive,
         keepassDatabases,
         keepassGroupsForSelectedDb,
         bitwardenVaults,
@@ -341,7 +336,7 @@ internal fun rememberPasswordListQuickFolderUiState(
             quickFolderPasswordCountByCategoryId = quickFolderPasswordCountByCategoryId,
             allPasswords = allPasswords,
             searchScopedPasswords = passwordEntries,
-            isSearchActive = searchQuery.isNotBlank(),
+            isSearchActive = isSearchActive,
             keepassDatabases = keepassDatabases,
             keepassGroupsForSelectedDb = keepassGroupsForSelectedDb,
             bitwardenVaults = bitwardenVaults,
@@ -359,7 +354,7 @@ internal fun rememberPasswordListQuickFolderUiState(
         categoryMenuQuickFolderPasswordCountByCategoryId,
         allPasswords,
         passwordEntries,
-        searchQuery,
+        isSearchActive,
         keepassDatabases,
         keepassGroupsForSelectedDb,
         bitwardenVaults,
@@ -378,7 +373,7 @@ internal fun rememberPasswordListQuickFolderUiState(
             quickFolderPasswordCountByCategoryId = categoryMenuQuickFolderPasswordCountByCategoryId,
             allPasswords = allPasswords,
             searchScopedPasswords = passwordEntries,
-            isSearchActive = searchQuery.isNotBlank(),
+            isSearchActive = isSearchActive,
             keepassDatabases = keepassDatabases,
             keepassGroupsForSelectedDb = keepassGroupsForSelectedDb,
             bitwardenVaults = bitwardenVaults,

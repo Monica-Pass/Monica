@@ -258,6 +258,9 @@ import takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget
 import takagi.ru.monica.ui.password.PasswordAggregateRetainedStateViewModel
 import takagi.ru.monica.ui.password.PasswordGroupingEntryRevision
 import takagi.ru.monica.ui.password.PasswordGroupingSnapshotKey
+import takagi.ru.monica.data.resolvedActiveFilePath
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.password.MdbxStackScope
 import takagi.ru.monica.ui.password.PasswordManualStackMetadata
 import takagi.ru.monica.ui.password.PasswordAggregateWalletItemType
 import takagi.ru.monica.ui.password.PasswordListAggregateConfig
@@ -411,9 +414,10 @@ fun PasswordListContent(
     val categoriesReady by viewModel.categoriesReady.collectAsState()
     val currentFilter = nativeFilter
     val isAuthenticated by viewModel.isAuthenticated.collectAsState()
+    val sessionUnlocked by SessionManager.isUnlocked.collectAsState()
     val aggregateRetainedStateViewModel: PasswordAggregateRetainedStateViewModel = viewModel()
-    LaunchedEffect(isAuthenticated) {
-        if (!isAuthenticated) {
+    LaunchedEffect(isAuthenticated, sessionUnlocked) {
+        if (!isAuthenticated || !sessionUnlocked) {
             aggregateRetainedStateViewModel.retainedState.clear()
         }
     }
@@ -1092,7 +1096,16 @@ fun PasswordListContent(
             quickFilterNeverStack ||
             quickFilterUnstacked
 
-    val manualStackEntryRevisions = remember(passwordEntries, deletedItemIds) {
+    val canReadGroups = selectedMdbxDatabaseId == null ||
+        (isAuthenticated && sessionUnlocked && selectedMdbxDatabase != null)
+    val stackScope = if (selectedMdbxDatabase != null && canReadGroups) {
+        val lockGeneration by SessionManager.lockGeneration.collectAsState()
+        val readGeneration by SecurityManager.dataReadGeneration.collectAsState()
+        MdbxStackScope(currentFilter, selectedMdbxDatabase.resolvedActiveFilePath(),
+            selectedMdbxDatabase.lastSyncedAt, lockGeneration, readGeneration)
+    } else null
+    val manualStackEntryRevisions = remember(passwordEntries, deletedItemIds, shouldLoadManualStackMetadata) {
+        if (!shouldLoadManualStackMetadata) return@remember emptyList()
         passwordEntries
             .asSequence()
             .filter { entry -> entry.id !in deletedItemIds }
@@ -1100,50 +1113,19 @@ fun PasswordListContent(
                 PasswordGroupingEntryRevision(
                     id = entry.id,
                     updatedAtMillis = entry.updatedAt.time,
+                    mdbxNativeRef = entry.mdbxNativeRef,
                 )
             }
             .toList()
     }
-    val retainedManualStackMetadata = remember(
-        manualStackEntryRevisions,
-        shouldLoadManualStackMetadata,
-    ) {
-        if (shouldLoadManualStackMetadata) {
-            aggregateRetainedStateViewModel.retainedState.seedManualStackMetadata(
-                manualStackEntryRevisions
-            )
-        } else {
-            null
-        }
+    val retainedState = aggregateRetainedStateViewModel.retainedState
+    var stackMetadata by remember(retainedState, manualStackEntryRevisions, stackScope, canReadGroups) {
+        val seed = if (canReadGroups && manualStackEntryRevisions.isNotEmpty()) {
+            retainedState.seedManualStackMetadata(manualStackEntryRevisions, stackScope)
+        } else null
+        mutableStateOf(seed)
     }
-    var manualStackGroupByEntryId by remember(
-        manualStackEntryRevisions,
-        shouldLoadManualStackMetadata,
-    ) {
-        mutableStateOf(retainedManualStackMetadata?.manualStackGroupByEntryId.orEmpty())
-    }
-    var noStackEntryIds by remember(
-        manualStackEntryRevisions,
-        shouldLoadManualStackMetadata,
-    ) {
-        mutableStateOf(retainedManualStackMetadata?.noStackEntryIds.orEmpty())
-    }
-    var lastCustomFieldEntryRevisions by remember(
-        manualStackEntryRevisions,
-        shouldLoadManualStackMetadata,
-    ) {
-        mutableStateOf(retainedManualStackMetadata?.revisions.orEmpty())
-    }
-    var hasManualStackMetadataForCurrentInputs by remember(
-        manualStackEntryRevisions,
-        shouldLoadManualStackMetadata,
-    ) {
-        mutableStateOf(
-            !shouldLoadManualStackMetadata ||
-                manualStackEntryRevisions.isEmpty() ||
-                retainedManualStackMetadata != null
-        )
-    }
+    val hasManualStackMetadataForCurrentInputs = canReadGroups && (manualStackEntryRevisions.isEmpty() || stackMetadata != null)
     val emptyStateMessage = remember(
         currentFilter,
         quickFoldersEnabledForCurrentFilter,
@@ -1163,9 +1145,9 @@ fun PasswordListContent(
         )
     }
     val effectiveManualStackGroupByEntryId =
-        if (shouldLoadManualStackMetadata) manualStackGroupByEntryId else emptyMap()
+        stackMetadata?.manualStackGroupByEntryId.orEmpty()
     val effectiveNoStackEntryIds =
-        (if (shouldLoadManualStackMetadata) noStackEntryIds else emptySet()) +
+        stackMetadata?.noStackEntryIds.orEmpty() +
             aggregateStackEntries.filter { it.stackOrder < 0 }
                 .mapNotNull { it.itemKey.removePrefix("password:").toLongOrNull() }
     val groupingConfig = remember(
@@ -1352,33 +1334,14 @@ fun PasswordListContent(
         }
     }
 
-    LaunchedEffect(manualStackEntryRevisions, shouldLoadManualStackMetadata) {
-        if (!shouldLoadManualStackMetadata) {
-            manualStackGroupByEntryId = emptyMap()
-            noStackEntryIds = emptySet()
-            lastCustomFieldEntryRevisions = emptyList()
-            hasManualStackMetadataForCurrentInputs = true
-            return@LaunchedEffect
-        }
-        val revisionsSnapshot = manualStackEntryRevisions
-        val allIds = revisionsSnapshot.map(PasswordGroupingEntryRevision::id)
-        if (allIds.isEmpty()) {
-            manualStackGroupByEntryId = emptyMap()
-            noStackEntryIds = emptySet()
-            lastCustomFieldEntryRevisions = emptyList()
-            hasManualStackMetadataForCurrentInputs = true
-            return@LaunchedEffect
-        }
-        if (revisionsSnapshot == lastCustomFieldEntryRevisions) {
-            hasManualStackMetadataForCurrentInputs = true
-            return@LaunchedEffect
-        }
-        hasManualStackMetadataForCurrentInputs = false
-        lastCustomFieldEntryRevisions = revisionsSnapshot
+    LaunchedEffect(retainedState, manualStackEntryRevisions, stackScope, canReadGroups) {
+        if (!canReadGroups || hasManualStackMetadataForCurrentInputs) return@LaunchedEffect
+        val generation = retainedState.currentGeneration()
+        val allIds = manualStackEntryRevisions.map(PasswordGroupingEntryRevision::id)
         val fieldMap = withContext(Dispatchers.IO) {
-            viewModel.getCustomFieldsByEntryIds(allIds)
+            viewModel.getCustomFieldsByEntryIds(allIds, stackOnly = true)
         }
-        val (manualStackMap, noStackIds) = withContext(Dispatchers.Default) {
+        val metadata = withContext(Dispatchers.Default) {
             val manualStack = fieldMap.mapNotNull { (entryId, fields) ->
                 val groupId = fields.firstOrNull {
                     it.title == MONICA_MANUAL_STACK_GROUP_FIELD_TITLE
@@ -1391,20 +1354,16 @@ fun PasswordListContent(
                 }
                 if (hasNoStack) entryId else null
             }.toSet()
-            manualStack to noStack
+            PasswordManualStackMetadata(manualStackEntryRevisions, manualStack, noStack, stackScope)
         }
-        manualStackGroupByEntryId = manualStackMap
-        noStackEntryIds = noStackIds
-        hasManualStackMetadataForCurrentInputs = true
-        aggregateRetainedStateViewModel.retainedState.updateManualStackMetadata(
-            PasswordManualStackMetadata(
-                revisions = revisionsSnapshot,
-                manualStackGroupByEntryId = manualStackMap,
-                noStackEntryIds = noStackIds,
-            )
-        )
+        if (generation != retainedState.currentGeneration()) return@LaunchedEffect
+        if (stackScope != null && (!SessionManager.isUnlocked.value ||
+                stackScope.lockGeneration != SessionManager.lockGeneration.value ||
+                stackScope.readGeneration != SecurityManager.dataReadGeneration.value)) return@LaunchedEffect
+        stackMetadata = metadata
+        retainedState.updateManualStackMetadata(metadata)
     }
-    
+
     // 根据分组模式对密码进行分组（后台线程计算，避免阻塞首滑）
     val visiblePasswordsForAutoGrouping = remember(
         visiblePasswordEntries,
@@ -1412,35 +1371,52 @@ fun PasswordListContent(
     ) {
         visiblePasswordEntries.filter { it.id !in manualAggregateStackBuildResult.stackedPasswordIds }
     }
-    val groupingSnapshotKey = remember(visiblePasswordsForAutoGrouping, groupingConfig) {
+    val groupingSnapshotKey = remember(visiblePasswordsForAutoGrouping, groupingConfig, stackScope) {
         PasswordGroupingSnapshotKey(
             sourceEntries = visiblePasswordsForAutoGrouping,
             config = groupingConfig,
+            scope = stackScope,
         )
     }
-    val initialRetainedGroupingSeed = remember {
+    val groupSource = remember(
+        selectedMdbxDatabaseId, stackScope?.activePath, stackScope?.lockGeneration,
+        stackScope?.readGeneration, canReadGroups,
+    ) { Any() }
+    val initialRetainedGroupingSeed = remember(groupSource) {
         // The retained grouping is safe to show while metadata is being refreshed:
         // the input snapshot still carries the previous complete list and the
         // async computation below will replace it once the current data is ready.
-        aggregateRetainedStateViewModel.retainedState.groupingSeed(groupingSnapshotKey)
+        if (canReadGroups) retainedState.groupingSeed(groupingSnapshotKey) else null
     }
     // Keep the last complete grouping visible while a new folder is being calculated. Resetting
     // this state with groupingSnapshotKey causes a full-screen loading flash on every folder hop.
-    var groupedPasswords by remember {
-        mutableStateOf(initialRetainedGroupingSeed.groups)
+    var groupedPasswords by remember(groupSource) {
+        mutableStateOf(initialRetainedGroupingSeed?.groups.orEmpty())
     }
-    var completedGroupingSnapshotKey by remember {
+    var completedGroupingSnapshotKey by remember(groupSource) {
         mutableStateOf(
-            if (initialRetainedGroupingSeed.hasSnapshot) groupingSnapshotKey else null
+            if (initialRetainedGroupingSeed?.hasSnapshot == true) groupingSnapshotKey else null
         )
     }
-    val hasGroupedPasswordsReadyForCurrentInputs =
-        hasManualStackMetadataForCurrentInputs &&
-            completedGroupingSnapshotKey == groupingSnapshotKey
-    LaunchedEffect(groupingSnapshotKey, hasManualStackMetadataForCurrentInputs) {
-        val generation = aggregateRetainedStateViewModel.retainedState.currentGeneration()
+    // Render a narrow search in this frame with the same grouping rules as the worker.
+    val narrowSearch = selectedMdbxDatabaseId != null && searchQuery.isNotBlank() &&
+        hasManualStackMetadataForCurrentInputs && visiblePasswordsForAutoGrouping.size <= 8 &&
+        visiblePasswordsForAutoGrouping.sumOf {
+            it.title.length.toLong() + it.website.length + it.notes.length + it.appName.length + it.appPackageName.length
+        } <= 4096L
+    val immediateGroups = remember(groupingSnapshotKey, narrowSearch) {
+        if (narrowSearch) buildGroupedPasswordsForEntries(visiblePasswordsForAutoGrouping, groupingConfig) else null
+    }
+    val hasGroupedPasswordsReadyForCurrentInputs = immediateGroups != null ||
+        (hasManualStackMetadataForCurrentInputs && completedGroupingSnapshotKey == groupingSnapshotKey)
+    LaunchedEffect(groupingSnapshotKey, hasManualStackMetadataForCurrentInputs, narrowSearch, groupSource) {
+        val generation = retainedState.currentGeneration()
         val sourceEntries = visiblePasswordsForAutoGrouping
-        if (!hasManualStackMetadataForCurrentInputs) {
+        if (!hasManualStackMetadataForCurrentInputs) return@LaunchedEffect
+        if (immediateGroups != null) {
+            groupedPasswords = immediateGroups
+            completedGroupingSnapshotKey = groupingSnapshotKey
+            retainedState.updateGroupingIfCurrent(generation, groupingSnapshotKey, immediateGroups)
             return@LaunchedEffect
         }
         val retainedSeed = aggregateRetainedStateViewModel.retainedState.groupingSeed(groupingSnapshotKey)
@@ -1467,6 +1443,7 @@ fun PasswordListContent(
                 config = groupingConfig
             )
         }
+        if (generation != retainedState.currentGeneration()) return@LaunchedEffect
         groupedPasswords = computedGroups
         completedGroupingSnapshotKey = groupingSnapshotKey
         aggregateRetainedStateViewModel.retainedState.updateGroupingIfCurrent(
@@ -1476,7 +1453,7 @@ fun PasswordListContent(
         )
     }
 
-    val groupedPasswordsForRender = remember(
+    val groupedPasswordsForRender = immediateGroups ?: remember(
         groupedPasswords,
         hasGroupedPasswordsReadyForCurrentInputs,
     ) {
@@ -1499,7 +1476,7 @@ fun PasswordListContent(
     }
     // 首次进入页面后保持稳定态，避免目录切换/返回父级时重复触发首帧门控
     var hasCompletedInitialPasswordListStabilization by rememberSaveable {
-        mutableStateOf(initialRetainedGroupingSeed.hasSnapshot)
+        mutableStateOf(initialRetainedGroupingSeed?.hasSnapshot == true)
     }
     val initialRenderState = remember(
         hasCompletedInitialPasswordListStabilization,

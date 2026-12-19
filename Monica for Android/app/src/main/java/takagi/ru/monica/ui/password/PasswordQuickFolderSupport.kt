@@ -808,23 +808,39 @@ internal fun buildMdbxFolderQuickFolderShortcuts(
     allPasswords: List<takagi.ru.monica.data.PasswordEntry>,
     isSearchActive: Boolean
 ): List<PasswordQuickFolderShortcut> {
-    val folderCountById = folders.associate { folder ->
-        folder.folderId to countMdbxFolderPasswords(databaseId, folder.folderId, allPasswords)
+    val children = folders.filter { it.folderId.isNotBlank() && it.isDirectMdbxChildOf(currentParentFolderId) }
+    if (children.isEmpty()) return emptyList()
+    val explicitCounts = mutableMapOf<String, Int>()
+    val categoryCounts = mutableMapOf<Long?, Int>()
+    for (entry in allPasswords) {
+        if (entry.mdbxDatabaseId != databaseId) continue
+        val id = entry.mdbxFolderId?.trim().orEmpty()
+        if (id.isNotEmpty()) {
+            explicitCounts[id] = (explicitCounts[id] ?: 0) + 1
+        } else {
+            categoryCounts[entry.categoryId] = (categoryCounts[entry.categoryId] ?: 0) + 1
+        }
     }
-    return folders
+    fun count(folder: MdbxStoredFolderEntry): Int {
+        val id = folder.folderId.trim()
+        if (id.equals("root", ignoreCase = true)) return categoryCounts[null] ?: 0
+        val explicit = explicitCounts[id] ?: 0
+        if (!id.startsWith("category:")) return explicit
+        return explicit + (categoryCounts[id.removePrefix("category:").toLongOrNull()] ?: 0)
+    }
+    return children
         .asSequence()
-        .filter { it.folderId.isNotBlank() }
-        .filter { folder -> folder.isDirectMdbxChildOf(currentParentFolderId) }
-        .filter { folder -> !isSearchActive || (folderCountById[folder.folderId] ?: 0) > 0 }
         .sortedWith(compareBy<MdbxStoredFolderEntry>({ it.name }, { it.folderId }))
-        .map { folder ->
+        .mapNotNull { folder ->
+            val passwordCount = count(folder)
+            if (isSearchActive && passwordCount == 0) return@mapNotNull null
             PasswordQuickFolderShortcut(
                 key = "mdbx_${databaseId}_${folder.folderId}",
                 title = folder.name.ifBlank { context.getString(R.string.legacy_ui_folder_fallback, folder.folderId.take(8)) },
                 subtitle = context.getString(R.string.legacy_ui_mdbx_folder),
                 isBack = false,
                 targetFilter = CategoryFilter.MdbxFolderFilter(databaseId, folder.folderId),
-                passwordCount = folderCountById[folder.folderId] ?: 0
+                passwordCount = passwordCount
             )
         }
         .toList()
@@ -898,30 +914,6 @@ internal fun buildMdbxFolderPathLabel(
 
 private fun MdbxStoredFolderEntry.parentFolderIdForComparison(): String? {
     return parentFolderId.normalizedMdbxParentId()
-}
-
-internal fun countMdbxFolderPasswords(
-    databaseId: Long,
-    folderId: String,
-    allPasswords: List<takagi.ru.monica.data.PasswordEntry>
-): Int {
-    val normalizedFolderId = folderId.trim()
-    return allPasswords.count { entry ->
-        if (entry.mdbxDatabaseId != databaseId) {
-            false
-        } else {
-            val explicitFolderId = entry.mdbxFolderId?.trim().orEmpty()
-            when {
-                normalizedFolderId.equals("root", ignoreCase = true) ->
-                    explicitFolderId.isBlank() && entry.categoryId == null
-                explicitFolderId.isNotBlank() -> explicitFolderId == normalizedFolderId
-                normalizedFolderId.startsWith("category:") -> {
-                    entry.categoryId == normalizedFolderId.removePrefix("category:").toLongOrNull()
-                }
-                else -> false
-            }
-        }
-    }
 }
 
 internal fun CategoryFilter.supportsQuickFolders(): Boolean = when (this) {
