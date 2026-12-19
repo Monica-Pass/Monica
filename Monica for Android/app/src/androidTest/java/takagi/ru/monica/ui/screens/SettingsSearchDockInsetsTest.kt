@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -22,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import takagi.ru.monica.ui.dockfab.aboveSearchKeyboard
 
 @RunWith(AndroidJUnit4::class)
 class SettingsSearchDockInsetsTest {
@@ -80,6 +82,52 @@ class SettingsSearchDockInsetsTest {
 
         compose.runOnIdle { hostBottom.floatValue = 0f }
         assertFrame(0, 24, 16, "The standalone screen accounts for the system navigation inset")
+    }
+
+    @Test
+    fun sideShortcutSlidesWithKeyboardAndReversesMidway() {
+        val ime = TestBottomInset()
+        val source = TestBottomInset()
+        val target = TestBottomInset()
+        val open = mutableStateOf(true)
+        compose.setContent {
+            Box(Modifier.fillMaxSize().testTag("root")) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(end = 88.dp, bottom = 80.dp)
+                        .aboveSearchKeyboard(open.value, 72.dp, ime, source, target)
+                        .size(48.dp).testTag("side")
+                )
+            }
+        }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithTag("side").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        val side = compose.onNodeWithTag("side")
+        val slot = side.fetchSemanticsNode()
+        val start = slot.positionInRoot
+        val density = slot.layoutInfo.density.density
+        val root = compose.onNodeWithTag("root").fetchSemanticsNode()
+        val clearance = root.size.height - start.y - slot.size.height - 12 * density
+        val travel = 160 * density
+        val height = (clearance + travel).toInt()
+        fun checkFrame(progress: Float, closing: Boolean = false) {
+            compose.runOnIdle {
+                open.value = !closing
+                source.bottom.intValue = if (closing) height else 0
+                target.bottom.intValue = if (closing) 0 else height
+                ime.bottom.intValue = (clearance + travel * progress).toInt()
+            }
+            val point = side.fetchSemanticsNode().positionInRoot
+            assertEquals("Horizontal progress $progress", start.x + 72 * density * progress, point.x, 1.5f)
+            assertEquals("Vertical progress $progress", start.y - travel * progress, point.y, 1.5f)
+        }
+        for (fraction in listOf(0f, 0.05f, 0.25f, 0.5f, 0.75f, 1f)) checkFrame(fraction)
+        checkFrame(0.5f, closing = true)
+        checkFrame(0.75f)
+        checkFrame(1f)
+        for (fraction in listOf(0.75f, 0.5f, 0.25f, 0f)) checkFrame(fraction, closing = true)
+        compose.runOnIdle { ime.bottom.intValue = 0 }
+        assertEquals(start, side.fetchSemanticsNode().positionInRoot)
     }
 
     private class TestBottomInset : WindowInsets {

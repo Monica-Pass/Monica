@@ -246,7 +246,7 @@ internal fun BoxScope.MainScreenFabOverlay(
         visible = showFab && (isFabVisible || searchOpen || fastScrollStripVisible),
         enter = slideInHorizontally(initialOffsetX = { it * 2 }) + fadeIn(),
         exit = slideOutHorizontally(targetOffsetX = { it * 2 }) + fadeOut(),
-        modifier = if (searchOpen) fabOverlayModifier.imePadding() else fabOverlayModifier
+        modifier = fabOverlayModifier
     ) {
         val backToTopInteractionSource = remember { MutableInteractionSource() }
         Box(modifier = Modifier.fillMaxSize()) {
@@ -257,12 +257,13 @@ internal fun BoxScope.MainScreenFabOverlay(
                     DockEntry.RECENT -> isVaultLikeTab && quickAccessEnabled
                     else -> true
                 }
+                val sideOffset = if (index == 0) 72.dp else 0.dp
                 AnimatedVisibility(
                     visible = showShortcuts && available,
                     enter = scaleIn(initialScale = 0.25f) + fadeIn(tween(120)),
                     exit = scaleOut(targetScale = 0.25f) + fadeOut(tween(90)),
                     modifier = Modifier.align(Alignment.BottomEnd).padding(
-                        end = if (index == 0) 88.dp else 16.dp,
+                        end = 16.dp + sideOffset,
                         bottom = fabBottomOffset + if (index == 0) 16.dp else 88.dp,
                     ),
                 ) {
@@ -302,7 +303,7 @@ internal fun BoxScope.MainScreenFabOverlay(
                             }
                         }
                     } else {
-                        DockAction(entry) {
+                        DockAction(entry, searchEndOffset = sideOffset) {
                             if (entry == DockEntry.RECENT) onShowPasswordQuickAccessSheetChange(true)
                             else onNavigateToShortcut(entry)
                         }

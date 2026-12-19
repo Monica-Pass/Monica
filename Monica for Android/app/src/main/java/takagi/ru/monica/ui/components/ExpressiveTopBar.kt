@@ -274,6 +274,8 @@ fun ExpressiveTopBar(
                                     Text(
                                         text = resolvedSearchHint,
                                         style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                     )
                                 }

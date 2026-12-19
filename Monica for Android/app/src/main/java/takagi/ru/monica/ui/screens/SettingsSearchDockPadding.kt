@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,19 @@ internal fun rememberSettingsSearchDockPadding(
     navigationBars: WindowInsets = WindowInsets.navigationBars,
 ): PaddingValues {
     val density = LocalDensity.current
+    val imeBottom = rememberSearchImeBottom(searchOpen, ime)
+    return remember(density, expandProgress, hostBottomInset, imeBottom, navigationBars) {
+        SettingsSearchVerticalPadding {
+            val systemBottom = navigationBars.getBottom(density)
+            val remainingPx = (maxOf(systemBottom, imeBottom.value) - hostBottomInset.value).coerceAtLeast(0f)
+            with(density) { remainingPx.toDp() } + lerp(16.dp, 12.dp, expandProgress.value.coerceIn(0f, 1f))
+        }
+    }
+}
+
+@Composable
+internal fun rememberSearchImeBottom(searchOpen: Boolean, ime: WindowInsets = WindowInsets.ime): State<Int> {
+    val density = LocalDensity.current
     val open by rememberUpdatedState(searchOpen)
     var followClosingIme by remember { mutableStateOf(false) }
     LaunchedEffect(searchOpen, ime, density) {
@@ -42,13 +56,8 @@ internal fun rememberSettingsSearchDockPadding(
             followClosingIme = false
         }
     }
-    return remember(density, expandProgress, hostBottomInset, ime, navigationBars) {
-        SettingsSearchVerticalPadding {
-            val systemBottom = navigationBars.getBottom(density)
-            val keyboardBottom = if (open || followClosingIme) ime.getBottom(density) else 0
-            val remainingPx = (maxOf(systemBottom, keyboardBottom) - hostBottomInset.value).coerceAtLeast(0f)
-            with(density) { remainingPx.toDp() } + lerp(16.dp, 12.dp, expandProgress.value.coerceIn(0f, 1f))
-        }
+    return remember(density, ime) {
+        derivedStateOf { if (open || followClosingIme) ime.getBottom(density) else 0 }
     }
 }
 

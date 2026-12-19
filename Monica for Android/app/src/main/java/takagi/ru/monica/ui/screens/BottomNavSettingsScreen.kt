@@ -27,12 +27,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import takagi.ru.monica.ui.theme.LocalPureBlackAppearance
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BottomNavSettingsScreen(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val palette = if (colors.surface.luminance() < 0.5f && !LocalPureBlackAppearance.current) {
+        colors.copy(
+            background = colors.surfaceContainerLow,
+            surface = colors.surfaceContainerLow,
+            surfaceContainerLow = colors.surfaceContainer,
+            surfaceContainerLowest = colors.surfaceContainerHigh,
+        )
+    } else colors
+    MaterialTheme(colorScheme = palette) {
+        BottomNavSettingsContent(viewModel, onNavigateBack)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BottomNavSettingsContent(viewModel: SettingsViewModel, onNavigateBack: () -> Unit) {
     val settings by viewModel.settings.collectAsState()
     val loaded by viewModel.settingsLoaded.collectAsState()
     if (!loaded) return

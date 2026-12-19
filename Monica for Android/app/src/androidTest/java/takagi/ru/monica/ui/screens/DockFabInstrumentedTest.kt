@@ -1,12 +1,14 @@
 package takagi.ru.monica.ui.screens
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,6 +20,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.MainActivity
+import takagi.ru.monica.R
 import takagi.ru.monica.data.*
 import takagi.ru.monica.security.SecureStartupResult
 import takagi.ru.monica.security.SecureStorageStartup
@@ -42,6 +45,30 @@ class DockFabInstrumentedTest {
     private fun tag(name: String) = await(hasTestTag(name))
     private fun tab(name: String) = await((hasText(name) or hasContentDescription(name)) and hasClickAction())
 
+    private fun checkSearchPosition(
+        scenario: ActivityScenario<MainActivity>,
+        resting: Offset,
+        endX: Float = resting.x,
+    ) {
+        var keyboardTop = 0
+        var imeHeight = 0
+        scenario.onActivity { activity ->
+            val decor = activity.window.decorView
+            imeHeight = WindowInsetsCompat.toWindowInsetsCompat(decor.rootWindowInsets)
+                .getInsets(WindowInsetsCompat.Type.ime()).bottom
+            keyboardTop = decor.height - imeHeight
+        }
+        if (InstrumentationRegistry.getArguments().getString("requireIme") == "true") {
+            assertTrue("Expected a visible software keyboard", imeHeight > 0)
+        }
+        val button = tag("shortcut_SEARCH").fetchSemanticsNode()
+        // The 40 dp face is inset 4 dp from the 48 dp touch target, which clears the IME by 12 dp.
+        val gap = 16 * button.layoutInfo.density.density
+        val expected = if (imeHeight > 0) minOf(resting.y, keyboardTop - gap - button.size.height) else resting.y
+        assertEquals("Search at the trailing edge", if (expected < resting.y) endX else resting.x, button.positionInRoot.x, 1f)
+        assertEquals("Search position with IME height $imeHeight", expected, button.positionInRoot.y, 2f)
+    }
+
     private fun capture(name: String) {
         compose.waitForIdle()
         instrumentation.uiAutomation.waitForIdle(250, 3000)
@@ -65,7 +92,7 @@ class DockFabInstrumentedTest {
             check(!security.isMasterPasswordSet())
             manager.updateQuickSetupCompleted(true)
             manager.updateLanguage(Language.CHINESE)
-            manager.updateThemeMode(ThemeMode.LIGHT)
+            manager.updateThemeMode(ThemeMode.DARK)
             manager.updateScreenshotProtectionEnabled(false)
             val backup = manager.exportPageAdjustmentSettings()
             manager.importPageAdjustmentSettings(backup.copy(
@@ -94,6 +121,14 @@ class DockFabInstrumentedTest {
             tab("Dock 与 FAB").performTouchInput { click(Offset(width * 0.2f, center.y)) }
             tag("slot_1").assertIsDisplayed()
             capture("editor")
+            runBlocking { manager.updateOledPureBlackEnabled(true) }
+            capture("editor-oled")
+            runBlocking {
+                manager.updateOledPureBlackEnabled(false)
+                manager.updateThemeMode(ThemeMode.LIGHT)
+            }
+            capture("editor-light")
+            runBlocking { manager.updateThemeMode(ThemeMode.DARK) }
             tag("slot_1").performClick()
             tag("choice_PASSKEY").performScrollTo()
             capture("picker")
@@ -123,16 +158,30 @@ class DockFabInstrumentedTest {
             tag("choice_SEARCH").performClick()
             compose.waitUntil(5000) { layout().slots(DockEntry.PASSWORDS)[1] == DockEntry.SEARCH }
             val saved = layout()
+            tag("reset").performClick()
+            tag("confirm").assertIsDisplayed()
+            Espresso.pressBack()
+            compose.onNodeWithTag("confirm").assertDoesNotExist()
+            assertEquals(saved, layout())
             Espresso.pressBack()
             tab("密码").performClick()
             tag("shortcut_PASSKEY").assertIsDisplayed()
             capture("home")
             val search = hasTestTag("shortcut_SEARCH")
-            await(search and hasContentDescription("搜索")).performClick()
+            val resting = tag("shortcut_SEARCH").fetchSemanticsNode().positionInRoot
+            fun fixedPositions() = listOf(
+                tag("shortcut_PASSKEY"), await(hasContentDescription("添加")), tab("设置"),
+            ).map { it.fetchSemanticsNode().positionInRoot }
+            val fixed = fixedPositions()
+            await(search and hasContentDescription("搜索")).performTouchInput { click() }
             await(hasSetTextAction()).performTextInput("fixture")
             await(search and hasContentDescription("关闭搜索")).assertIsDisplayed()
             capture("search")
-            tag("shortcut_SEARCH").performClick()
+            checkSearchPosition(scenario, resting)
+            assertEquals(fixed, fixedPositions())
+            tag("shortcut_SEARCH").performTouchInput { click() }
+            await(search and hasContentDescription("搜索"))
+            compose.waitUntil(5000) { tag("shortcut_SEARCH").fetchSemanticsNode().positionInRoot == resting }
             await(search and hasContentDescription("搜索")).performClick()
             await(hasSetTextAction()).assertTextEquals("")
             await(hasContentDescription("关闭搜索") and !search).performClick()
@@ -166,22 +215,43 @@ class DockFabInstrumentedTest {
                 val destination = hasText(label) and navigationTab
                 await(destination).performSemanticsAction(SemanticsActions.OnClick)
                 await(destination and isSelected())
-                await(search and hasContentDescription("搜索")).performClick()
+                val shortcut = await(search and hasContentDescription("搜索"))
+                compose.waitForIdle()
+                val slot = shortcut.fetchSemanticsNode().positionInRoot
+                shortcut.performTouchInput { click() }
                 await(search and hasContentDescription("关闭搜索")).assertIsDisplayed()
                 await(hasSetTextAction()).assertIsDisplayed()
                 capture(page.name.lowercase().replace('_', '-'))
+                checkSearchPosition(scenario, slot, endX = resting.x)
+                if (page == DockEntry.PASSKEY && Build.VERSION.SDK_INT >= 34) {
+                    var message = ""
+                    scenario.onActivity { message = it.getString(R.string.passkey_empty_message) }
+                    val hint = compose.onNodeWithText(message).assertIsDisplayed().fetchSemanticsNode()
+                    val close = tag("shortcut_SEARCH").fetchSemanticsNode()
+                    assertTrue("Search covers passkey hint", hint.boundsInRoot.bottom <= close.boundsInRoot.top)
+                }
                 if (page == DockEntry.NOTES) {
                     Espresso.closeSoftKeyboard()
                     Espresso.pressBack()
                 } else {
-                    tag("shortcut_SEARCH").performClick()
+                    tag("shortcut_SEARCH").performTouchInput { click() }
                 }
                 await(search and hasContentDescription("搜索")).assertIsDisplayed()
+                compose.waitUntil(5000) { tag("shortcut_SEARCH").fetchSemanticsNode().positionInRoot == slot }
                 val passwords = hasText("密码") and navigationTab
                 await(passwords).performSemanticsAction(SemanticsActions.OnClick)
                 await(passwords and isSelected())
                 compose.waitUntil(5000) { compose.onAllNodes(search).fetchSemanticsNodes().isEmpty() }
             }
+
+            runBlocking { manager.updateDockLayout(saved) }
+            await(search and hasContentDescription("搜索")).performClick()
+            await(hasSetTextAction()).performTextInput("fixture-lock")
+            await(hasText("fixture-lock")).assertIsDisplayed()
+            SessionManager.markLocked()
+            compose.waitUntil(5000) { compose.onAllNodes(search).fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithText("fixture-lock").assertDoesNotExist()
+            capture("locked")
         }
     }
 }

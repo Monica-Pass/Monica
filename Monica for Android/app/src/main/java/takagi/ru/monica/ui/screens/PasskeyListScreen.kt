@@ -1002,6 +1002,7 @@ fun PasskeyListScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .imePadding()
                                 .pointerInput(isSearchExpanded) {
                                     detectVerticalDragGestures(
                                         onVerticalDrag = { _, dragAmount -> pullAction.onVerticalDrag(dragAmount) },
