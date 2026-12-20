@@ -39,18 +39,26 @@ class LocalOtpUpgradeIntegrityTest {
             template.customFieldDao().insert(CustomField(entryId = 55, title = "Recovery", value = "synthetic recovery"))
             val fields = template.customFieldDao().getFieldsByEntryIdSync(55)
             val source = template.openHelper.writableDatabase
-            val schema = mutableListOf<String>()
-            source.query("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND type IN ('table', 'index') ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END").use { c ->
-                while (c.moveToNext()) {
-                    val table = c.getString(0)
-                    if (table in setOf("android_metadata", "room_master_table", "sqlite_sequence") || table.endsWith("key_file_fingerprint")) continue
-                    var sql = c.getString(1)
-                    if (table == "local_keepass_databases") listOf("key_file_internal_path", "key_file_name", "key_file_fingerprint").forEach {
-                        sql = sql.replace(", `$it` TEXT", "")
+            // Reconstruct the pre-78 columns from the frozen fixture, independent of today's Room DDL.
+            val laterColumns = mapOf(
+                "local_keepass_databases" to listOf("key_file_internal_path", "key_file_name", "key_file_fingerprint"),
+                "password_entries" to listOf("password_group_id"),
+                "passkeys" to listOf("backup_eligible", "backup_state"),
+                "secure_items" to listOf("isArchived", "archivedAt", "bitwarden_archive_intent"),
+                "bitwarden_sends" to listOf("auth_type", "recipient_emails", "encrypted_cache", "cache_version"),
+                "bitwarden_vaults" to listOf("environment_preset", "web_vault_url", "notifications_url", "transport_revision", "transport_secret_ref"),
+            )
+            val laterObjects = listOf("room_master_table", "key_file_fingerprint` ON", "bitwarden_cipher_sources",
+                "bitwarden_password_history_states", "single_vault_dedup_recovery", "timeline_events", "timeline_targets")
+            val schema = InstrumentationRegistry.getInstrumentation().context.assets.open("compat/schema86.sql")
+                .bufferedReader().use { it.readLines() }
+                .filter { line -> line.startsWith("CREATE ") && laterObjects.none { it in line } }
+                .map { line ->
+                    val table = line.substringAfter('`').substringBefore('`')
+                    laterColumns[table].orEmpty().fold(line) { sql, column ->
+                        sql.replace(Regex(", `$column` [^,)]*"), "")
                     }
-                    schema += sql
                 }
-            }
             val helper = FrameworkSQLiteOpenHelperFactory().create(SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(name).callback(object : SupportSQLiteOpenHelper.Callback(77) {
                     override fun onCreate(db: SupportSQLiteDatabase) { schema.forEach(db::execSQL) }
@@ -58,24 +66,34 @@ class LocalOtpUpgradeIntegrityTest {
                 }).build())
             try {
                 val old = helper.writableDatabase
-                for (table in listOf("password_entries", "secure_items", "custom_fields")) source.query("SELECT * FROM $table").use { c ->
-                    val sql = "INSERT INTO $table (${c.columnNames.joinToString { "`$it`" }}) VALUES (${c.columnNames.joinToString { "?" }})"
-                    while (c.moveToNext()) {
-                        val args = Array<Any?>(c.columnCount) { i -> when (c.getType(i)) {
-                            android.database.Cursor.FIELD_TYPE_NULL -> null
-                            android.database.Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
-                            android.database.Cursor.FIELD_TYPE_FLOAT -> c.getDouble(i)
-                            android.database.Cursor.FIELD_TYPE_BLOB -> c.getBlob(i)
-                            else -> c.getString(i)
-                        } }
-                        old.execSQL(sql, args)
+                for (table in listOf("password_entries", "secure_items", "custom_fields")) {
+                    val columns = old.query("SELECT * FROM $table LIMIT 0").use { it.columnNames.joinToString { name -> "`$name`" } }
+                    source.query("SELECT $columns FROM $table").use { c ->
+                        val sql = "INSERT INTO $table (${c.columnNames.joinToString { "`$it`" }}) VALUES (${c.columnNames.joinToString { "?" }})"
+                        while (c.moveToNext()) {
+                            val args = Array<Any?>(c.columnCount) { i -> when (c.getType(i)) {
+                                android.database.Cursor.FIELD_TYPE_NULL -> null
+                                android.database.Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
+                                android.database.Cursor.FIELD_TYPE_FLOAT -> c.getDouble(i)
+                                android.database.Cursor.FIELD_TYPE_BLOB -> c.getBlob(i)
+                                else -> c.getString(i)
+                            } }
+                            old.execSQL(sql, args)
+                        }
                     }
                 }
                 assertEquals(77, old.version)
             } finally { helper.close() }
             repeat(2) {
                 val upgraded = Room.databaseBuilder(context, PasswordDatabase::class.java, name)
-                    .addMigrations(PasswordDatabase.MIGRATION_77_78).build()
+                    .addMigrations(
+                        PasswordDatabase.MIGRATION_77_78, PasswordDatabase.MIGRATION_78_79,
+                        PasswordDatabase.MIGRATION_79_80, PasswordDatabase.MIGRATION_80_81,
+                        PasswordDatabase.MIGRATION_81_82, PasswordDatabase.MIGRATION_82_83,
+                        PasswordDatabase.MIGRATION_83_84, PasswordDatabase.MIGRATION_84_85,
+                        PasswordDatabase.MIGRATION_85_87, PasswordDatabase.MIGRATION_87_88,
+                        PasswordDatabase.MIGRATION_88_89,
+                    ).build()
                 try {
                     assertEquals(samples, upgraded.secureItemDao().getItemsByIds(samples.map { it.id }).sortedBy { it.id })
                     assertEquals(password, upgraded.passwordEntryDao().getPasswordEntryById(55))
@@ -86,7 +104,7 @@ class LocalOtpUpgradeIntegrityTest {
                             decryptIfNeeded = security::decryptDataIfMonicaCiphertext))
                         assertTrue(TotpGenerator.generateOtp(parsed, currentSeconds = 1_700_000_000).isNotEmpty())
                     }
-                    assertEquals(78, upgraded.openHelper.writableDatabase.version)
+                    assertEquals(source.version, upgraded.openHelper.writableDatabase.version)
                 } finally { upgraded.close() }
             }
         } finally { template.close(); context.deleteDatabase(name) }

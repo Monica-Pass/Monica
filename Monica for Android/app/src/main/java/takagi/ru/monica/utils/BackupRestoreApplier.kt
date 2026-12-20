@@ -630,11 +630,16 @@ object BackupRestoreApplier {
         // Publish only the successfully mapped NOTE into the newly inserted password. Until
         // this point cancellation or a failed note write leaves an independent, unbound row.
         ordinaryBoundPasswords.forEach { (id, source) ->
+            val noteId = secureItemIdMap[requireNotNull(source.boundNoteId)]
+            if (noteId == null) {
+                currentCoroutineContext().ensureActive()
+                val reason = "Bound note was not restored; the new password remains unbound"
+                check(!restoreResult.overwriteLocal) { reason }
+                passwordFailed++
+                failedPasswordDetails.add("${source.title} (${source.username}): $reason")
+                return@forEach
+            }
             try {
-                val sourceNoteId = requireNotNull(source.boundNoteId)
-                val noteId = requireNotNull(secureItemIdMap[sourceNoteId]) {
-                    "Bound note was not restored; the new password remains unbound"
-                }
                 database.withTransaction {
                     val importingContext = currentCoroutineContext()
                     importingContext.ensureActive()

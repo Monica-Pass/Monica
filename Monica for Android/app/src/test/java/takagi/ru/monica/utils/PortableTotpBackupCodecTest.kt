@@ -40,6 +40,29 @@ class PortableTotpBackupCodecTest {
     }
 
     @Test
+    fun `unwraps legacy key and maFile fields while retaining unknown data`() {
+        val input = """{"key":"C2|key","pin":123,"steamRawJson":"{\"identity_secret\":\"V2|id\",\"future\":\"MDK|opaque\"}"}"""
+        val result = PortableTotpBackupCodec.encode(input, "Steam") { value ->
+            if (value.startsWith("C2|") || value.startsWith("V2|")) value.substringAfter('|') else value
+        }
+        assertEquals("key", result.field("key"))
+        assertFalse(json.parseToJsonElement(result).jsonObject.getValue("pin").jsonPrimitive.isString)
+        assertEquals("id", result.field("steamRawJson").field("identity_secret"))
+        assertEquals("MDK|opaque", result.field("steamRawJson").field("future"))
+    }
+
+    @Test
+    fun `refuses a remaining envelope and propagates cancellation`() {
+        val input = """{"secret":"MDK|outer"}"""
+        assertThrows(PortableSecretExportException::class.java) {
+            PortableTotpBackupCodec.encode(input, "Account") { if (it.startsWith("MDK|")) "V2|inner" else it }
+        }
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            PortableTotpBackupCodec.encode(input, "Account") { throw java.util.concurrent.CancellationException() }
+        }
+    }
+
+    @Test
     fun `rejects an unreadable nested secret`() {
         assertThrows(PortableSecretExportException::class.java) {
             PortableTotpBackupCodec.encode("{\"secret\":\"MDK|lost\"}", "Account") { value ->

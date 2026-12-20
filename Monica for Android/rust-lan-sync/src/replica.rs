@@ -808,6 +808,75 @@ fn retain_pending(state: &mut State, locals: &BTreeMap<String, Local>) -> Result
     Ok(())
 }
 
+// Older Android writers could leave local envelopes inside an otherwise portable OTP.
+// Reject them before merging, including on retries and exports of cached records.
+fn validate_portable_totp(data: &Value) -> Result<()> {
+    let payload = &data["payload"];
+    if data["entry_type"] == "steam-mafile" {
+        let raw = payload["mafile_json"]
+            .as_str()
+            .ok_or("invalid_vault_payload")?;
+        validate_steam_fields(raw)?;
+        if payload.get("item_data").is_none() {
+            return Ok(());
+        }
+    } else if data["entry_type"] != "totp" {
+        return Ok(());
+    }
+    let raw = payload["item_data"]
+        .as_str()
+        .ok_or("invalid_vault_payload")?;
+    if local_envelope(raw) {
+        return Err("invalid_vault_payload");
+    }
+    if raw.trim_start().starts_with('{') {
+        let fields = crate::exact_json::from_str(raw).map_err(|_| "invalid_vault_payload")?;
+        for name in [
+            "secret",
+            "key",
+            "pin",
+            "steamSharedSecretBase64",
+            "steamRevocationCode",
+            "steamIdentitySecret",
+            "steamRawJson",
+        ] {
+            if fields[name].as_str().is_some_and(local_envelope) {
+                return Err("invalid_vault_payload");
+            }
+        }
+        if let Some(steam) = fields["steamRawJson"].as_str() {
+            if steam.trim_start().starts_with('{') {
+                validate_steam_fields(steam)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn local_envelope(value: &str) -> bool {
+    let value = value.trim_start();
+    ["MDK|", "C2|", "V2|"]
+        .iter()
+        .any(|prefix| value.starts_with(prefix))
+}
+
+fn validate_steam_fields(raw: &str) -> Result<()> {
+    let fields = crate::exact_json::from_str(raw).map_err(|_| "invalid_vault_payload")?;
+    for name in [
+        "shared_secret",
+        "sharedSecret",
+        "identity_secret",
+        "identitySecret",
+        "revocation_code",
+        "revocationCode",
+    ] {
+        if fields[name].as_str().is_some_and(local_envelope) {
+            return Err("invalid_vault_payload");
+        }
+    }
+    Ok(())
+}
+
 fn incoming_state(baseline: &State, value: &Value, omit: bool) -> Result<State> {
     let path = Path::new(string(value, "path")?);
     if std::fs::metadata(path)
@@ -827,6 +896,7 @@ fn incoming_state(baseline: &State, value: &Value, omit: bool) -> Result<State> 
     }
     for (id, record) in &wire.records {
         validate_record(record)?;
+        validate_portable_totp(&record.data)?;
         if id != &record.id {
             return Err("invalid_record");
         }
@@ -1090,6 +1160,9 @@ pub(super) fn request(value: &Value) -> Result<Value> {
                 &replica.state,
                 value["skip_nonzero_passkeys"].as_bool().unwrap_or(false),
             );
+            for record in wire.records.values() {
+                validate_portable_totp(&record.data)?;
+            }
             let asset_ids: BTreeSet<_> = wire
                 .records
                 .values()
@@ -1197,6 +1270,7 @@ pub(super) fn request(value: &Value) -> Result<Value> {
                 if bindings.is_some() && binding.is_none() {
                     continue; // An unavailable source is not a deletion or a new local copy.
                 }
+                validate_portable_totp(&record.data)?;
                 let item = json!({"record":record,"local_id":binding.map(|(id,_)|id),"scope":binding.map(|(_,b)|&b.scope),"expected_guard":binding.map(|(_,b)|&b.guard)});
                 bytes += serde_json::to_vec(&item)
                     .map_err(|_| "invalid_record")?
@@ -1277,6 +1351,55 @@ mod tests {
     }
 
     #[test]
+    fn totp_wire_rejects_local_envelopes_only_in_known_secret_fields() {
+        let otp = |raw: &str| json!({"entry_type":"totp", "payload":{"item_data":raw}});
+        for value in [" MDK|fixture", "C2|fixture", "V2|fixture"] {
+            assert!(validate_portable_totp(&otp(value)).is_err());
+            for field in [
+                "secret",
+                "key",
+                "pin",
+                "steamSharedSecretBase64",
+                "steamRevocationCode",
+                "steamIdentitySecret",
+                "steamRawJson",
+            ] {
+                let raw = json!({(field): value}).to_string();
+                assert!(validate_portable_totp(&otp(&raw)).is_err());
+            }
+        }
+        let valid = otp(r#"{"secret":"JBSWY3DPEHPK3PXP","future":"V2|opaque","pin":null}"#);
+        assert!(validate_portable_totp(&valid).is_ok());
+        assert!(validate_portable_totp(&otp("JBSWY3DPEHPK3PXP")).is_ok());
+    }
+
+    #[test]
+    fn legacy_steam_envelopes_stop_the_entire_received_batch_before_merge() {
+        let steam = r#"{"identity_secret":" C2|fixture"}"#;
+        let target = state("phone");
+        for data in [
+            json!({"entry_type":"steam-mafile", "payload":{"mafile_json":steam}}),
+            json!({"entry_type":"totp", "payload":{"item_data":json!({"steamRawJson":steam}).to_string()}}),
+            json!({"entry_type":"totp", "payload":{"item_data":r#"{"key":"MDK|fixture"}"#}}),
+        ] {
+            let mut source = state("legacy");
+            reconcile(&mut source, local("a", "a", "example")).unwrap();
+            let mut row = local("b", "b", "");
+            row.data = data;
+            reconcile(&mut source, row).unwrap();
+            let (root, request) = receive_file(export_wire(&source, false));
+            for omit in [false, true] {
+                assert!(matches!(
+                    incoming_state(&target, &request, omit),
+                    Err("invalid_vault_payload")
+                ));
+                assert!(target.records.is_empty());
+            }
+            std::fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[test]
     fn opaque_numbers_and_marker_objects_survive_replica_export_receive_and_reload() {
         let exact = crate::exact_json::from_str(r#"{"title":"Synthetic","future":{"big":123456789012345678901234567890,"decimal":1.2345678901234567890123456789,"huge":1e400,"marker":{"$serde_json::private::Number":"123"},"raw":{"$serde_json::private::RawValue":"[false]"}}}"#).unwrap();
         let mut source = state("source");
@@ -1285,7 +1408,8 @@ mod tests {
         let source: State = serde_json::from_slice(&serde_json::to_vec(&source).unwrap()).unwrap();
         let (root, request) = receive_file(export_wire(&source, false));
         let received = incoming_state(&state("receiver"), &request, false).unwrap();
-        let reloaded: State = serde_json::from_slice(&serde_json::to_vec(&received).unwrap()).unwrap();
+        let reloaded: State =
+            serde_json::from_slice(&serde_json::to_vec(&received).unwrap()).unwrap();
         assert_eq!(reloaded.records["global-one"].data, exact);
         let (second, request) = receive_file(export_wire(&reloaded, false));
         let roundtrip = incoming_state(&source, &request, false).unwrap();

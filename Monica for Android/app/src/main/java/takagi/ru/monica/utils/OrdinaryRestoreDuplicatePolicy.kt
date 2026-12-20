@@ -7,6 +7,8 @@ import kotlinx.serialization.json.Json
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.SecureItem
+import takagi.ru.monica.data.isBitwardenLinkedCategory
+import takagi.ru.monica.data.isMonicaLocalCategory
 import takagi.ru.monica.data.model.BankCardData
 import takagi.ru.monica.data.model.DocumentData
 import takagi.ru.monica.data.model.NoteData
@@ -24,17 +26,31 @@ internal object OrdinaryRestoreDuplicatePolicy {
         incoming: ExportItem,
         hasIncomingRelations: Boolean,
     ): SecureItem? {
-        if (hasIncomingRelations || !hasStandaloneMetadata(incoming)) return null
+        if (hasIncomingRelations) return null
+        val folderId = incoming.categoryId
+        val comparable = if (folderId != null && incoming.itemType == ItemType.NOTE.name) {
+            incoming.copy(categoryId = null)
+        } else incoming
+        if (!hasStandaloneMetadata(comparable)) return null
         val itemType = ItemType.valueOf(incoming.itemType)
         val plain = readablePayload(securityManager, incoming.itemData) ?: return null
         if (!hasKnownStandalonePayload(itemType, plain)) return null
         // These reads include every attachment and password state, including deleted/archived
         // inbound relationships. No credential values need to be read to prove isolation.
         return database.withTransaction {
-            database.secureItemDao().getActiveLocalItemsByTypeSync(itemType).firstOrNull { candidate ->
+            if (folderId != null) {
+                val categories = database.categoryDao()
+                val folder = categories.getCategoryById(folderId) ?: return@withTransaction null
+                if (!folder.isMonicaLocalCategory() || folder.isBitwardenLinkedCategory() ||
+                    folder.name.isBlank() || categories.hasExternalEntries(folderId) ||
+                    categories.findByNameForRestore(folder.name).size != 1
+                ) return@withTransaction null
+            }
+            val candidates = database.secureItemDao().findLocalRestoreCandidates(itemType, incoming.title, folderId)
+            candidates.firstOrNull { candidate ->
                 val candidatePlain = readablePayload(securityManager, candidate.itemData)
                 candidatePlain != null &&
-                    isEquivalentStandalone(incoming, candidate, plain, candidatePlain) &&
+                    isEquivalentStandalone(comparable, candidate.copy(categoryId = null), plain, candidatePlain) &&
                     database.attachmentDao().getAllBySecureItem(candidate.id).isEmpty() &&
                     !database.openHelper.readableDatabase.query(
                         "SELECT 1 FROM password_entries WHERE boundNoteId = ? LIMIT 1",
@@ -78,7 +94,8 @@ internal object OrdinaryRestoreDuplicatePolicy {
         incoming.itemType in setOf(ItemType.BANK_CARD.name, ItemType.DOCUMENT.name, ItemType.NOTE.name) &&
             !incoming.isFromAppExport && !incoming.isDeleted && !incoming.isArchived &&
             incoming.deletedAt == null && incoming.archivedAt == null &&
-            incoming.categoryId == null && incoming.imagePaths.isEmpty() &&
+            incoming.categoryId == null && (incoming.imagePaths.isEmpty() ||
+                (incoming.itemType == ItemType.NOTE.name && incoming.imagePaths == "[]")) &&
             incoming.keepassDatabaseId == null && incoming.keepassGroupPath == null &&
             incoming.bitwardenVaultId == null && incoming.bitwardenFolderId == null &&
             incoming.importedCustomFields.isEmpty() && incoming.importedAuthenticatorKey.isNullOrEmpty()

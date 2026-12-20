@@ -1,5 +1,9 @@
 package takagi.ru.monica.utils
 
+import androidx.room.withTransaction
+import takagi.ru.monica.data.isBitwardenLinkedCategory
+import takagi.ru.monica.data.isMonicaLocalCategory
+import takagi.ru.monica.lansync.DeviceRoomVaultMetadata
 import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets
 import takagi.ru.monica.bitwarden.crypto.BitwardenVaultSecrets.Field
 
@@ -176,7 +180,8 @@ private data class NoteBackupEntry(
     val bitwardenFolderId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val categoryName: String? = null
+    val categoryName: String? = null,
+    val localFolderUuid: String? = null
 )
 
 @Serializable
@@ -1800,21 +1805,29 @@ class WebDavHelper(
         return entry.copy(
             password = portableSensitiveBackupValue(
                 value = entry.password,
+                recordType = R.string.nav_passwords,
+                field = R.string.password,
                 securityManager = securityManager,
                 entryTitle = entry.title
             ),
             authenticatorKey = portableSensitiveBackupValue(
                 value = entry.authenticatorKey,
+                recordType = R.string.nav_passwords,
+                field = R.string.totp_secret,
                 securityManager = securityManager,
                 entryTitle = entry.title
             ),
             creditCardNumber = portableSensitiveBackupValue(
                 value = entry.creditCardNumber,
+                recordType = R.string.nav_passwords,
+                field = R.string.credit_card_number,
                 securityManager = securityManager,
                 entryTitle = entry.title
             ),
             creditCardCVV = portableSensitiveBackupValue(
                 value = entry.creditCardCVV,
+                recordType = R.string.nav_passwords,
+                field = R.string.cvv,
                 securityManager = securityManager,
                 entryTitle = entry.title
             )
@@ -1841,6 +1854,12 @@ class WebDavHelper(
         } else {
             portableSensitiveBackupValue(
                 value = item.itemData,
+                recordType = when (item.itemType) {
+                    ItemType.DOCUMENT -> R.string.nav_documents
+                    ItemType.BILLING_ADDRESS -> R.string.billing_address
+                    ItemType.PAYMENT_ACCOUNT -> R.string.payment_account
+                    else -> R.string.nav_bank_cards
+                },
                 securityManager = securityManager,
                 entryTitle = item.title
             )
@@ -1851,13 +1870,17 @@ class WebDavHelper(
     private fun portableSensitiveBackupValue(
         value: String,
         securityManager: SecurityManager,
-        entryTitle: String
+        entryTitle: String,
+        recordType: Int,
+        field: Int? = null,
     ): String {
         if (value.isBlank()) return value
         return PortableSecretExportPolicy.resolve(
             storedValue = value,
             entryTitle = entryTitle,
-            decryptIfNeeded = securityManager::decryptDataIfMonicaCiphertext
+            recordType = recordType,
+            field = field,
+            decryptIfNeeded = securityManager::decryptDataIfMonicaCiphertext,
         )
     }
 
@@ -2069,10 +2092,33 @@ class WebDavHelper(
                     }
                 val categoryMap = allCategories.associateBy { it.id }
                 val passwordCategoryById = filteredPasswords.associate { it.id to it.categoryId }
-                val pendingZipEntries = mutableListOf<String>()
-                fun addFileToZipPending(entryName: String) {
-                    pendingZipEntries.add(entryName)
+                val iconNames = linkedSetOf<String>()
+                val imageNames = linkedSetOf<String>()
+                fun collectIcon(type: String?, value: String?) {
+                    if (!type.equals("UPLOADED", ignoreCase = true) || value.isNullOrBlank()) return
+                    if (value == "null" || value.startsWith("device-asset:") || value.startsWith("mdbx:")) return
+                    iconNames.add(File(value).name)
                 }
+                fun collectAuthenticatorIcon(payload: String) {
+                    if (!payload.trimStart().startsWith('{')) return
+                    val fields = Json.parseToJsonElement(payload).jsonObject
+                    collectIcon(fields["customIconType"]?.jsonPrimitive?.contentOrNull,
+                        fields["customIconValue"]?.jsonPrimitive?.contentOrNull)
+                }
+                fun collectImages(item: SecureItem) {
+                    if (!preferences.includeImages || item.imagePaths.isBlank()) return
+                    try {
+                        Json.parseToJsonElement(item.imagePaths).jsonArray.forEach { element ->
+                            val name = element.jsonPrimitive.content
+                            if (name.isBlank() || name.startsWith("device-asset:")) return@forEach
+                            if (name.endsWith(".enc")) imageNames.add(name)
+                            else incompleteWarning(strings.get(R.string.backup_report_file_missing, strings.get(R.string.backup_content_images)))
+                        }
+                    } catch (error: IllegalArgumentException) {
+                        incompleteWarning(strings.get(R.string.backup_report_parse_failed, strings.get(R.string.backup_content_images)))
+                    }
+                }
+                filteredSecureItems.forEach(::collectImages)
 
                 // 4. 导出密码数据到JSON
                 if (preferences.includePasswords && filteredPasswords.isNotEmpty()) {
@@ -2080,7 +2126,6 @@ class WebDavHelper(
                     
                     // 收集所有自定义字段用于CSV导出
                     val allCustomFieldsMap = mutableMapOf<Long, List<CustomFieldBackupEntry>>()
-                    val uploadedPasswordIconFiles = mutableSetOf<String>()
                     val driveFields = if (selectedPortableArchive) {
                         takagi.ru.monica.repository.CustomFieldRepository(customFieldDao)
                             .getFieldsByEntryIds(filteredPasswords.map { it.id })
@@ -2154,12 +2199,7 @@ class WebDavHelper(
                                 // ✅ 自定义字段
                                 customFields = fields
                             )
-                            if (
-                                password.customIconType.equals("UPLOADED", ignoreCase = true) &&
-                                !password.customIconValue.isNullOrBlank()
-                            ) {
-                                uploadedPasswordIconFiles.add(File(password.customIconValue).name)
-                            }
+                            collectIcon(password.customIconType, password.customIconValue)
                             val folderKey = toFolderKey(categoryName)
                             val targetDir = File(foldersRootDir, "$folderKey/passwords")
                             if (!targetDir.exists()) targetDir.mkdirs()
@@ -2206,18 +2246,6 @@ class WebDavHelper(
                         incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.password_history_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
                     }
 
-                    if (uploadedPasswordIconFiles.isNotEmpty()) {
-                        val iconDir = File(context.filesDir, "password_icons")
-                        uploadedPasswordIconFiles.forEach { fileName ->
-                            val iconFile = File(iconDir, fileName)
-                            if (iconFile.exists()) {
-                                addFileToZipPending("password_icons/$fileName")
-                            } else {
-                                incompleteWarning(strings.get(R.string.backup_report_file_missing, fileName))
-                            }
-                        }
-                    }
-                    
                     try {
                         if (allCategories.isNotEmpty()) {
                             val categoriesFile = File(cacheBackupDir, "categories.json")
@@ -2241,6 +2269,7 @@ class WebDavHelper(
                     totpItems.forEach { item ->
                         try {
                             val categoryName = item.categoryId?.let { id -> categoryMap[id]?.name }
+                            collectAuthenticatorIcon(item.itemData)
                             val backup = TotpBackupEntry(
                                 id = item.id,
                                 title = item.title,
@@ -2347,9 +2376,20 @@ class WebDavHelper(
                 // 6.5 导出笔记
                 if (noteItems.isNotEmpty()) {
                     val json = Json { prettyPrint = false }
+                    val uniqueNames = allCategories.groupingBy { it.name }.eachCount()
+                    val folderUuids = mutableMapOf<Long, String?>()
+                    val localNotes = backupSecureItemCandidates.filter { it.itemType == ItemType.NOTE && it.isLocalOnlyItem() }
+                        .mapTo(mutableSetOf()) { it.id }
                     noteItems.forEach { item ->
                         try {
                             val categoryName = item.categoryId?.let { id -> categoryMap[id]?.name }
+                            val folder = item.categoryId?.let(categoryMap::get)
+                            val folderUuid = if (folder != null && item.id in localNotes && folder.name.isNotBlank() &&
+                                folder.isMonicaLocalCategory() && !folder.isBitwardenLinkedCategory() && uniqueNames[folder.name] == 1
+                            ) folderUuids.getOrPut(folder.id) {
+                                if (categoryDao.hasExternalEntries(folder.id)) null
+                                else DeviceRoomVaultMetadata.folderIdentity(database, folder.id)
+                            } else null
                             val backup = NoteBackupEntry(
                                 id = item.id,
                                 title = item.title,
@@ -2366,6 +2406,7 @@ class WebDavHelper(
                                 bitwardenFolderId = null,
                                 createdAt = item.createdAt.time,
                                 updatedAt = item.updatedAt.time,
+                                localFolderUuid = folderUuid,
                                 categoryName = categoryName
                             )
                             val folderKey = toFolderKey(categoryName)
@@ -2566,37 +2607,6 @@ class WebDavHelper(
                             incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.password_history_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
-                    if (preferences.includeImages) {
-                        try {
-                            val imageFileNames = extractAllImageFileNames(filteredSecureItems)
-                            val imageDir = File(context.filesDir, "secure_images")
-                            imageFileNames.forEach { fileName ->
-                                val imageFile = File(imageDir, fileName)
-                                if (imageFile.exists()) {
-                                    addFileToZip(zipOut, imageFile, "images/$fileName")
-                                    successImageCount++
-                                } else {
-                                    incompleteWarning(strings.get(R.string.backup_report_file_missing, fileName))
-                                }
-                            }
-                        } catch (e: Exception) {
-                            incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.backup_content_images), e.message ?: strings.get(R.string.import_data_unknown_error)))
-                        }
-                    }
-
-                    if (pendingZipEntries.isNotEmpty()) {
-                        val iconDir = File(context.filesDir, "password_icons")
-                        pendingZipEntries.forEach { entryName ->
-                            val fileName = entryName.substringAfterLast("/")
-                            val iconFile = File(iconDir, fileName)
-                            if (iconFile.exists()) {
-                                addFileToZip(zipOut, iconFile, entryName)
-                            } else {
-                                incompleteWarning(strings.get(R.string.backup_report_file_missing, fileName))
-                            }
-                        }
-                    }
-                    
                     // 7.6 备份回收站数据
                     if (preferences.includeTrash || (restrictToSelection && preferences.shouldIncludeTrash())) {
                         try {
@@ -2632,6 +2642,7 @@ class WebDavHelper(
                                 
                                 val trashPasswordBackups = deletedPasswords.map { deletedPassword ->
                                     val password = portablePasswordForBackup(deletedPassword, securityManager)
+                                    collectIcon(password.customIconType, password.customIconValue)
                                     val categoryName = password.categoryId?.let { id -> categoryMap[id]?.name }
                                     TrashPasswordBackupEntry(
                                         id = password.id,
@@ -2684,7 +2695,9 @@ class WebDavHelper(
                             if (deletedSecureItems.isNotEmpty()) {
                                 val trashSecureItemBackups = deletedSecureItems.map { deletedItem ->
                                     val item = portableSecureItemForBackup(deletedItem, securityManager)
+                                    collectImages(item)
                                     val normalizedItemData = if (item.itemType == ItemType.TOTP) {
+                                        collectAuthenticatorIcon(item.itemData)
                                         normalizeRestoredTotpItemData(item.itemData, item.title)
                                     } else {
                                         item.itemData
@@ -2720,11 +2733,28 @@ class WebDavHelper(
                             val totalTrashCount = deletedPasswords.size + deletedSecureItems.size
                             android.util.Log.d("WebDavHelper", "Backup $totalTrashCount trash items (${deletedPasswords.size} passwords, ${deletedSecureItems.size} secure items)")
                         } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException || e is PortableSecretExportException) throw e
                             android.util.Log.w("WebDavHelper", "Failed to backup trash: ${e.javaClass.simpleName}")
                             incompleteWarning(strings.get(R.string.backup_report_backup_failed, strings.get(R.string.backup_content_trash), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
                     
+                    // Write each referenced file once, including shared live/trash assets.
+                    fun writeAsset(directory: String, name: String, prefix: String): Boolean {
+                        val dir = File(context.filesDir, directory)
+                        val file = File(dir, name)
+                        if (name.isBlank() || name.contains("..") || name.contains('\\') || File(name).name != name ||
+                            !file.isFile || file.canonicalFile.parentFile != dir.canonicalFile || file.length() == 0L
+                        ) {
+                            incompleteWarning(strings.get(R.string.backup_report_file_missing, File(name).name))
+                            return false
+                        }
+                        addFileToZip(zipOut, file, "$prefix/$name")
+                        return true
+                    }
+                    imageNames.forEach { if (writeAsset("secure_images", it, "images")) successImageCount++ }
+                    iconNames.forEach { writeAsset("password_icons", it, "password_icons") }
+
                     // A selective Drive export must not silently include account templates or recovery settings.
                     // Select all disables the Passkey switch when the vault has no local Passkeys.
                     if (!restrictToSelection || preferences.allEnabled() ||
@@ -2972,7 +3002,7 @@ class WebDavHelper(
                 }
 
                 // 生成报告
-                val totalImageCount = if (preferences.includeImages) extractAllImageFileNames(filteredSecureItems).size else 0
+                val totalImageCount = imageNames.size
                 val totalCounts = ItemCounts(
                     passwords = backupPasswordCandidates.size,
                     notes = noteItems.size,
@@ -3075,7 +3105,7 @@ class WebDavHelper(
             android.util.Log.d("WebDavHelper", "Backup file created: ${backupFile.length() / 1024}KB")
 
             try {
-                if (!report.success || report.failedItems.isNotEmpty()) {
+                if (!report.success || report.failedItems.isNotEmpty() || !report.dataComplete) {
                     android.util.Log.e(
                         "WebDavHelper",
                         "Backup upload blocked because generated backup is incomplete: " +
@@ -3085,8 +3115,8 @@ class WebDavHelper(
                             "notes=${report.successItems.notes}/${report.totalItems.notes}, " +
                             "passkeys=${report.successItems.passkeys}/${report.totalItems.passkeys}"
                     )
-                    requireCompleteBackup(report, strings.get(R.string.backup_incomplete_upload_blocked))
                 }
+                report.requireCloudUpload(skippedPasskeys, strings.get(R.string.backup_incomplete_upload_blocked))
 
                 // 上传
                 val partial = report.skippedItems.isNotEmpty()
@@ -3207,32 +3237,6 @@ class WebDavHelper(
         }
     }
     
-    /**
-     * 从安全项目列表中提取所有图片文件名
-     */
-    private fun extractAllImageFileNames(secureItems: List<SecureItem>): Set<String> {
-        val imageFileNames = mutableSetOf<String>()
-        val json = Json { ignoreUnknownKeys = true }
-        
-        secureItems.forEach { item ->
-            try {
-                if (!item.imagePaths.isNullOrBlank()) {
-                    val imagePathsArray = json.parseToJsonElement(item.imagePaths).jsonArray
-                    imagePathsArray.forEach { element ->
-                        val imagePath = element.jsonPrimitive.content
-                        if (imagePath.endsWith(".enc")) {
-                            imageFileNames.add(imagePath)
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("WebDavHelper", "Failed to parse imagePaths for item ${item.id}: ${e.javaClass.simpleName}")
-            }
-        }
-        
-        return imageFileNames
-    }
-
     private suspend fun createSteamMaFileBackups(
         securityManager: SecurityManager
     ): List<SteamMaFileBackupEntry> {
@@ -3382,6 +3386,7 @@ class WebDavHelper(
     private class RestoreParsedEntries {
         val passwordsWithMetadata = mutableListOf<Pair<PasswordEntry, String?>>()  // ✅ 存储密码和分类名称
         val notesWithMetadata = mutableListOf<Pair<DataExportImportManager.ExportItem, String?>>()
+        val noteFolders = mutableMapOf<String, MutableSet<String?>>()
         val totpWithMetadata = mutableListOf<Pair<DataExportImportManager.ExportItem, String?>>()
         val bankCardsWithMetadata = mutableListOf<Pair<DataExportImportManager.ExportItem, String?>>()
         val documentsWithMetadata = mutableListOf<Pair<DataExportImportManager.ExportItem, String?>>()
@@ -3568,8 +3573,7 @@ class WebDavHelper(
                         val categoryDao = database.categoryDao()
 
                         // 获取当前所有分类
-                        val existingCategories = if (importDataOnly) emptyList() else
-                            try { categoryDao.getAllCategories().first() } catch (e: Exception) { emptyList() }
+                        val existingCategories = if (importDataOnly) emptyList() else categoryDao.getDeviceSyncCategories()
                         val categoryByName = existingCategories.associateBy { it.name }.toMutableMap()
 
                         // 收集需要创建的分类名称
@@ -3584,6 +3588,9 @@ class WebDavHelper(
                             .distinct()
                             .filter { !importDataOnly && it.isNotBlank() && !categoryByName.containsKey(it) }
 
+                        // Restore a portable identity only on an unambiguous newly created local folder.
+                        val folderIds = noteFolders.mapValues { (_, ids) -> ids.singleOrNull() }
+                        val folderIdCounts = noteFolders.values.flatMap { it.filterNotNull() }.groupingBy { it }.eachCount()
                         // 创建缺失的分类
                         categoryNamesToCreate.forEach { categoryName ->
                             try {
@@ -3592,11 +3599,18 @@ class WebDavHelper(
                                     name = categoryName,
                                     sortOrder = maxSortOrder
                                 )
-                                val newId = categoryDao.insert(newCategory)
-                                val createdCategory = newCategory.copy(id = newId)
-                                categoryByName[categoryName] = createdCategory
-                                android.util.Log.d("WebDavHelper", "Created category: $categoryName (id=$newId)")
+                                val uuid = folderIds[categoryName]?.takeIf {
+                                    folderIdCounts[it] == 1 && runCatching { java.util.UUID.fromString(it).toString() == it }.getOrDefault(false)
+                                }
+                                categoryByName[categoryName] = database.withTransaction {
+                                    val existing = categoryDao.findByNameForRestore(categoryName).firstOrNull()
+                                    if (existing != null) return@withTransaction existing
+                                    val id = categoryDao.insert(newCategory)
+                                    if (uuid != null) DeviceRoomVaultMetadata.folderIdentity(database, id, uuid)
+                                    newCategory.copy(id = id)
+                                }
                             } catch (e: Exception) {
+                                if (e is kotlinx.coroutines.CancellationException) throw e
                                 android.util.Log.w("WebDavHelper", "Failed to create category: ${e.javaClass.simpleName}")
                             }
                         }
@@ -3994,7 +4008,7 @@ class WebDavHelper(
                     }
                     normalizedEntryName.contains("/notes/") || normalizedEntryName.startsWith("notes/") -> {
                         backupNoteCount++
-                        val noteItem = restoreNoteFromJson(tempFile)
+                        val noteItem = restoreNoteFromJson(tempFile, noteFolders)
                         if (noteItem != null) {
                             notesWithMetadata.add(noteItem)
                             restoredNoteCount++
@@ -5266,7 +5280,10 @@ class WebDavHelper(
         }.getOrDefault(false)
     }
 
-    private fun restoreNoteFromJson(file: File): Pair<DataExportImportManager.ExportItem, String?>? {
+    private fun restoreNoteFromJson(
+        file: File,
+        noteFolders: MutableMap<String, MutableSet<String?>>,
+    ): Pair<DataExportImportManager.ExportItem, String?>? {
         return try {
             val json = Json { ignoreUnknownKeys = true }
             val text = file.readText(Charsets.UTF_8)
@@ -5279,6 +5296,11 @@ class WebDavHelper(
             }
             fun booleanField(name: String, defaultValue: Boolean = false): Boolean {
                 return entry[name]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: defaultValue
+            }
+            val categoryName = entry["categoryName"]?.jsonPrimitive?.contentOrNull
+            if (!categoryName.isNullOrBlank()) {
+                val uuid = (entry["localFolderUuid"] as? JsonPrimitive)?.contentOrNull
+                noteFolders.getOrPut(categoryName) { mutableSetOf() }.add(uuid)
             }
             Pair(
                 restoreSecureItemAsMonicaLocal(
@@ -5295,7 +5317,7 @@ class WebDavHelper(
                     isArchived = booleanField("isArchived"),
                     archivedAt = longField("archivedAt").takeIf { it > 0L },
                 ),
-                entry["categoryName"]?.jsonPrimitive?.contentOrNull
+                categoryName
             )
         } catch (e: Exception) {
             android.util.Log.w("WebDavHelper", "Failed to restore note: ${e.javaClass.simpleName}")

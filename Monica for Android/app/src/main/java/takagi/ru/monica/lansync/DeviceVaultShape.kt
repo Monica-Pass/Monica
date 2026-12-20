@@ -1,8 +1,10 @@
 package takagi.ru.monica.lansync
 
 import org.json.JSONObject
+import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.utils.PortableTotpBackupCodec
 
 internal object DeviceVaultShape {
     val types = setOf("login", "ssh-key", "totp", "note", "card", "document-ref", "identity", "billing-address", "payment-account", "passkey", "api-token", "steam-mafile", "folder", "vault-metadata")
@@ -110,6 +112,7 @@ internal object DeviceVaultShape {
 
     fun readIcon(context: android.content.Context,value: String): ByteArray {
         val file = takagi.ru.monica.ui.icons.PasswordCustomIconStore.resolveIconFile(context,value) ?: throw LanSyncException("asset_unavailable")
+        if (file.length() == 0L) throw LanSyncException("asset_unavailable")
         if(file.length() > 64L*1024*1024) throw LanSyncException("asset_limit")
         return file.readBytes()
     }
@@ -179,9 +182,14 @@ internal object DeviceVaultShape {
     }
 
     fun fromLocal(item: SecureItem, folder: String, security: SecurityManager): JSONObject {
+        val itemData = if (item.itemType == ItemType.TOTP) {
+            PortableTotpBackupCodec.encode(item.itemData, item.title, security::decryptDataIfMonicaCiphertext)
+        } else {
+            security.decryptDataIfMonicaCiphertext(item.itemData)
+        }
         val type = when(item.itemType.name) { "BANK_CARD" -> "card"; "DOCUMENT" -> "document-ref"; "BILLING_ADDRESS" -> "billing-address"; "PAYMENT_ACCOUNT" -> "payment-account"; else -> item.itemType.name.lowercase() }
         val payload = ExactJson.objectValue().put("kind", item.itemType.name.lowercase()).put("notes", item.notes)
-            .put("item_data", security.decryptDataIfMonicaCiphertext(item.itemData)).put("image_paths", item.imagePaths)
+            .put("item_data", itemData).put("image_paths", item.imagePaths)
             .put("sort_order", item.sortOrder).put("is_favorite", item.isFavorite).put("created_at", item.createdAt.time)
         return normalize(payload, item.title, folder, type).put("trashed", item.isDeleted)
     }

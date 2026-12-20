@@ -186,7 +186,7 @@ abstract class PasswordDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_80_81 = object : androidx.room.migration.Migration(80, 81) {
+        internal val MIGRATION_80_81 = object : androidx.room.migration.Migration(80, 81) {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 database.execSQL("""
                     CREATE TABLE IF NOT EXISTS bitwarden_cipher_sources (

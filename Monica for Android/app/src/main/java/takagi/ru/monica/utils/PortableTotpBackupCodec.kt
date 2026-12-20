@@ -5,20 +5,29 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
+import takagi.ru.monica.R
 import takagi.ru.monica.data.model.TotpData
+import takagi.ru.monica.security.LocalCipherEnvelope
 
 /** Removes installation-bound encryption from both the TOTP payload and its nested secret fields. */
 internal object PortableTotpBackupCodec {
     private val json = Json { ignoreUnknownKeys = true }
-    private val sensitiveFields = setOf(
-        "secret",
-        "pin",
-        "steamSharedSecretBase64",
-        "steamRevocationCode",
-        "steamIdentitySecret",
-        "steamRawJson"
+    private val otpFields = mapOf(
+        "secret" to R.string.totp_secret,
+        "key" to R.string.totp_secret,
+        "pin" to R.string.pin_code,
+        "steamSharedSecretBase64" to R.string.steam_key_only_secret_label,
+        "steamRevocationCode" to R.string.steam_revocation_code_label,
+        "steamIdentitySecret" to R.string.export_option_steam_mafile,
+        "steamRawJson" to R.string.import_type_steam_guard_json_label,
+    )
+    private val maFileFields = mapOf(
+        "shared_secret" to R.string.steam_key_only_secret_label,
+        "sharedSecret" to R.string.steam_key_only_secret_label,
+        "identity_secret" to R.string.export_option_steam_mafile,
+        "identitySecret" to R.string.export_option_steam_mafile,
+        "revocation_code" to R.string.steam_revocation_code_label,
+        "revocationCode" to R.string.steam_revocation_code_label,
     )
 
     /** Change installation-specific bindings without rebuilding (and truncating) the OTP payload. */
@@ -37,33 +46,31 @@ internal object PortableTotpBackupCodec {
         entryTitle: String,
         decryptIfNeeded: (String) -> String
     ): String {
-        val portablePayload = PortableSecretExportPolicy.resolve(
-            storedValue = storedItemData,
-            entryTitle = entryTitle,
-            decryptIfNeeded = decryptIfNeeded
-        )
+        fun read(value: String, field: Int? = null): String = PortableSecretExportPolicy.resolve(
+            value, entryTitle, R.string.nav_authenticator, field,
+        ) { stored ->
+            decryptIfNeeded(stored).also { check(LocalCipherEnvelope.format(it) == null) }
+        }
+        val portablePayload = read(storedItemData)
         if (!portablePayload.trimStart().startsWith('{')) return portablePayload
 
-        val root = try {
-            json.parseToJsonElement(portablePayload) as? JsonObject
-                ?: throw IllegalArgumentException("TOTP payload is not a JSON object")
-        } catch (error: Throwable) {
-            throw PortableSecretExportException(entryTitle, error)
+        fun parseObject(raw: String, field: Int? = null): JsonObject = try {
+            json.parseToJsonElement(raw) as? JsonObject ?: throw IllegalArgumentException()
+        } catch (error: IllegalArgumentException) {
+            throw PortableSecretExportException(entryTitle, error, R.string.nav_authenticator, field)
         }
 
-        val portableFields = root.mapValues { (name, element) ->
-            if (name !in sensitiveFields) return@mapValues element
-            val storedValue = runCatching { element.jsonPrimitive.contentOrNull }
-                .getOrNull()
-                ?: return@mapValues element
-            JsonPrimitive(
-                PortableSecretExportPolicy.resolve(
-                    storedValue = storedValue,
-                    entryTitle = entryTitle,
-                    decryptIfNeeded = decryptIfNeeded
-                )
-            )
-        }
-        return JsonObject(portableFields).toString()
+        fun portableFields(root: JsonObject, fields: Map<String, Int>): JsonObject = JsonObject(root.mapValues { (name, element) ->
+            val field = fields[name] ?: return@mapValues element
+            if (element !is JsonPrimitive || !element.isString) return@mapValues element
+            val value = read(element.content, field)
+            if (name == "steamRawJson" && value.trimStart().startsWith('{')) {
+                val raw = parseObject(value, field)
+                val portable = portableFields(raw, maFileFields)
+                if (portable != raw) return@mapValues JsonPrimitive(portable.toString())
+            }
+            JsonPrimitive(value)
+        })
+        return portableFields(parseObject(portablePayload), otpFields).toString()
     }
 }

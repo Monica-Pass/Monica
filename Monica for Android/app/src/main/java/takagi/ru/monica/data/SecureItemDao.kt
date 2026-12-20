@@ -288,6 +288,14 @@ interface SecureItemDao {
     """)
     suspend fun getActiveLocalItemsByTypeSync(itemType: ItemType): List<SecureItem>
 
+    @Query("""
+        SELECT * FROM secure_items
+        WHERE itemType = :type AND title = :title AND categoryId IS :categoryId
+          AND isDeleted = 0 AND isArchived = 0
+          AND bitwarden_vault_id IS NULL AND keepass_database_id IS NULL AND mdbx_database_id IS NULL
+    """)
+    suspend fun findLocalRestoreCandidates(type: ItemType, title: String, categoryId: Long?): List<SecureItem>
+
     /** Same local ownership and archive/deletion scope as the actual backup input. */
     suspend fun getLocalItemCountByType(itemType: ItemType): Int =
         getBackupItemMetadata(itemType).count { it.isLocalOnlyItem() }

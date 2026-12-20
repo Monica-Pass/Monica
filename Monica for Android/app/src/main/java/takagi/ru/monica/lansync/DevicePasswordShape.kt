@@ -62,8 +62,11 @@ internal object DevicePasswordShape {
         if (data.getString("title").length > 4096 || data.getString("folder").length > 4096) invalid("label_limit")
         if (data.opt("is_archived") !is Boolean) invalid("is_archived_type")
         val archived = data.opt("archived_at")
-        if (archived != null && archived != JSONObject.NULL &&
-            ((archived !is Long && archived !is Int) || (archived as Number).toLong() !in 0..253402300799999L)) invalid("archived_at_type")
+        if (archived != null && archived != JSONObject.NULL) {
+            // JNI returns ExactJson numbers. Require an integer token without rounding or truncation.
+            val millis = (archived as? Number)?.toString()?.toLongOrNull() ?: invalid("archived_at_type")
+            if (millis !in 0..253402300799999L) invalid("archived_at_type")
+        }
         val fields = data.optJSONArray("custom_fields") ?: invalid("custom_fields_type")
         if (fields.length() > 1024) invalid("custom_fields_limit")
         for (index in 0 until fields.length()) {

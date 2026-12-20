@@ -656,7 +656,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
         catch (failure: Exception) {
             recordFailure(failure, "preparing")
             manualPeers.clear()
-            val waitSeconds = if (failureOperation in setOf("local_attachment", "metadata_attachment")) {
+            val waitSeconds = if (error == "asset_unavailable" || failureKind == "PortableSecretExportException") {
                 (preferences?.intervalSeconds ?: 0).coerceAtLeast(60)
             } else 10
             loadAfter = SystemClock.elapsedRealtime() + waitSeconds * 1000L

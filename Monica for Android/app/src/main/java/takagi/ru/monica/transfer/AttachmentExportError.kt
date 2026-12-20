@@ -41,10 +41,12 @@ internal suspend fun <T> withAttachmentExportError(attachment: ExportAttachment,
 
 internal fun databaseExportErrorMessage(context: Context, error: Throwable): String {
     val strings = AppLocaleStringResolver(context)
-    if (error is PortableSecretExportException) return strings.get(
-        R.string.backup_sensitive_data_unreadable,
-        error.entryTitle.ifBlank { strings.get(R.string.untitled) },
-    )
+    if (error is PortableSecretExportException) {
+        val title = error.entryTitle.ifBlank { strings.get(R.string.untitled) }
+        val location = listOfNotNull(error.recordType, error.field).joinToString(" · ") { strings.get(it) }
+        val message = strings.get(R.string.backup_sensitive_data_unreadable, title)
+        return if (location.isEmpty()) message else "$message\n$location"
+    }
     if (error !is AttachmentExportException) return error.message ?: strings.get(R.string.export_data_error)
     val cause = checkNotNull(error.cause)
     val reason = when {

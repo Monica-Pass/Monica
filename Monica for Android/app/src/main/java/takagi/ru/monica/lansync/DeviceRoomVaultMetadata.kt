@@ -9,10 +9,31 @@ import java.util.UUID
 /** Keeps portable identities and fields that an older Room model cannot represent. */
 internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, private val security: SecurityManager,
     private val lookup: (List<String>) -> JSONObject) {
+    companion object {
+        private fun ensureVaultIdentities(database: PasswordDatabase) {
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TABLE IF NOT EXISTS device_sync_vault_identity(global_id TEXT PRIMARY KEY NOT NULL,local_id TEXT UNIQUE NOT NULL)"
+            )
+        }
+
+        // Never replace an existing local mapping or reuse another row's portable identity.
+        fun folderIdentity(database: PasswordDatabase, folderId: Long, proposed: String? = null): String? {
+            ensureVaultIdentities(database)
+            val db = database.openHelper.writableDatabase
+            val address = "folder:$folderId"
+            fun lookup() = db.query("SELECT global_id FROM device_sync_vault_identity WHERE local_id=?", arrayOf(address))
+                .use { if (it.moveToFirst()) it.getString(0) else null }
+            lookup()?.let { return it }
+            db.execSQL("INSERT OR IGNORE INTO device_sync_vault_identity(global_id,local_id) VALUES(?,?)",
+                arrayOf(proposed ?: UUID.randomUUID().toString(), address))
+            return lookup()
+        }
+    }
+
     private fun tables() {
         val db = database.openHelper.writableDatabase
         db.execSQL("CREATE TABLE IF NOT EXISTS device_sync_password_identity (global_id TEXT PRIMARY KEY NOT NULL,local_id INTEGER UNIQUE NOT NULL REFERENCES password_entries(id) ON DELETE CASCADE,entry_type TEXT NOT NULL DEFAULT 'login')")
-        db.execSQL("CREATE TABLE IF NOT EXISTS device_sync_vault_identity(global_id TEXT PRIMARY KEY NOT NULL,local_id TEXT UNIQUE NOT NULL)")
+        ensureVaultIdentities(database)
         db.execSQL("CREATE TABLE IF NOT EXISTS device_sync_content_extensions(local_id TEXT PRIMARY KEY NOT NULL,payload TEXT NOT NULL)")
         db.execSQL("CREATE TABLE IF NOT EXISTS device_sync_attachment_identity(local_id INTEGER PRIMARY KEY NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,portable_id TEXT NOT NULL)")
         db.execSQL("CREATE TABLE IF NOT EXISTS device_sync_pending_bindings(local_id TEXT PRIMARY KEY NOT NULL,guard TEXT NOT NULL)")
@@ -49,6 +70,11 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
             val item = items.getJSONObject(i); known[item.getString("local_id")] = item.getString("global_id")
         } }
         addresses.forEach { address ->
+            if (address.startsWith("folder:") && address !in known) {
+                folderIdentity(database, address.substringAfter(':').toLong())
+                    ?: throw LanSyncException("invalid_folder", "room_folder_identity")
+                return@forEach
+            }
             val id = known[address] ?: global(address) ?: UUID.randomUUID().toString()
             if(address.startsWith("local:")) database.openHelper.writableDatabase.execSQL("INSERT OR REPLACE INTO device_sync_password_identity(global_id,local_id,entry_type) VALUES(?,?,COALESCE((SELECT entry_type FROM device_sync_password_identity WHERE local_id=?),'login'))", arrayOf<Any?>(id, address.substringAfter(':').toLong(), address.substringAfter(':').toLong()))
             else database.openHelper.writableDatabase.execSQL("INSERT OR REPLACE INTO device_sync_vault_identity(global_id,local_id) VALUES(?,?)", arrayOf(id,address))
@@ -80,16 +106,7 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
     }
     fun folder(category: Category): JSONObject {
         if (!category.isMonicaLocalCategory()) throw LanSyncException("invalid_folder", "room_folder_scope")
-        val address = "folder:${category.id}"
-        // Local categories may also have a Bitwarden link. That does not make the
-        // local records using them external. A category can also be created after
-        // the initial identity scan, so assign its portable identity on demand.
-        val id = global(address) ?: run {
-            database.openHelper.writableDatabase.execSQL(
-                "INSERT OR IGNORE INTO device_sync_vault_identity(global_id,local_id) VALUES(?,?)",
-                arrayOf(UUID.randomUUID().toString(), address))
-            global(address) ?: throw LanSyncException("invalid_folder", "room_folder_identity")
-        }
+        val id = folderIdentity(database, category.id) ?: throw LanSyncException("invalid_folder", "room_folder_identity")
         val result = supplement("folder:${category.id}", ExactJson.objectValue().put("title", category.name).put("folder", "").put("entry_type", "folder").put("payload",ExactJson.objectValue()))
         val payload = result.getJSONObject("payload")
         val path = payload.optJSONArray("path") ?: ExactJson.arrayValue().put(ExactJson.objectValue().put("id",id).put("title",category.name).put("parent",JSONObject.NULL))
@@ -125,8 +142,9 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
         }
         val result = supplement("secure:${item.id}", current)
         val p = result.getJSONObject("payload")
-        if(item.itemType == ItemType.TOTP) {
-            val details = ExactJson.objectValue(p.optString("item_data", "{}"))
+        // Legacy bare secrets and otpauth URIs have no Room binding to translate.
+        if (item.itemType == ItemType.TOTP && p.getString("item_data").trimStart().startsWith('{')) {
+            val details = ExactJson.objectValue(p.getString("item_data"))
             p.put("bound_password_entry_id",details.optLong("boundPasswordId", -1).takeIf { it > 0 }?.let { global("local:$it") } ?: JSONObject.NULL)
             details.remove("boundPasswordId"); p.put("item_data",details.toString())
         }
@@ -197,7 +215,9 @@ internal class DeviceRoomVaultMetadata(private val database: PasswordDatabase, p
             val p = supplement("secure:${entry.id}",ExactJson.objectValue()).optJSONObject("payload") ?: continue
             if(!p.has("bound_password_entry_id")) continue
             val desired = localPassword(p.optString("bound_password_entry_id"))
-            val details = ExactJson.objectValue(security.decryptDataIfMonicaCiphertext(entry.itemData))
+            val raw = security.decryptDataIfMonicaCiphertext(entry.itemData)
+            if (!raw.trimStart().startsWith('{') && desired == null) continue
+            val details = ExactJson.objectValue(raw)
             if(details.optLong("boundPasswordId",-1) != (desired ?: -1)) {
                 details.put("boundPasswordId",desired ?: JSONObject.NULL)
                 database.secureItemDao().updateItem(entry.copy(itemData = security.encryptDataLegacyCompat(details.toString())))

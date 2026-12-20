@@ -126,8 +126,12 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         val nativeDatabases = selectedNativeDatabases()
         val revisions = nativeDatabases.map { preparingDeviceSync("mdbx_revision_${it.id}") { "${it.id}:${native.deviceSyncRevision(it.id)}" } }
         val marker = observed.toString() + revisions.joinToString(";")
-        observedChanges = observed; lastRevisionCheck = checkedAt
-        if (!force && marker == sourceRevision) return
+        if (!force && marker == sourceRevision) {
+            lastRevisionCheck = checkedAt
+            return
+        }
+        // A failed or cancelled scan must never make the previous snapshot look current.
+        sourceRevision = null
         onProgress?.invoke(DeviceSyncProgress("preparing"))
         val local = mutableListOf<DevicePasswordSnapshot>()
         val issues = mutableListOf<DevicePasskeySyncIssue>()
@@ -193,6 +197,8 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         flush()
         request("replica_scan_end")
         passkeyIssues = issues.toList()
+        observedChanges = observed
+        lastRevisionCheck = checkedAt
         sourceRevision = marker
     }
 
@@ -650,7 +656,12 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             sources += DeviceVaultAsset(hash, "", 0, row.sizeBytes, local = row)
         }
         DeviceVaultShape.icons(data).forEachIndexed { index,value ->
-            val bytes = DeviceVaultShape.readIcon(app,value)
+            val bytes = try {
+                DeviceVaultShape.readIcon(app, value)
+            } catch (error: java.io.IOException) {
+                if (error is LanSyncException && error.code != "asset_unavailable") throw error
+                throw unavailableAttachment(data.optString("title"), "local_icon", error.javaClass.simpleName)
+            }
             val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
             descriptors.put(ExactJson.objectValue().put("id",hash).put("attachment_id","custom-icon:$index").put("file_name","icon-$index.png").put("media_type","image/png").put("size",bytes.size).put("icon",true))
             sources += DeviceVaultAsset(hash,"",0,bytes.size.toLong(),icon=value)
@@ -663,7 +674,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             for(index in 0 until list.length()) {
                 val name = list.optString(index)
                 if(name.isBlank() || name.startsWith("device-asset:")) continue
-                val bytes = images.readImageBytes(name) ?: throw LanSyncException("asset_unavailable")
+                val bytes = images.readImageBytes(name) ?: throw unavailableAttachment(data.optString("title"), "local_image")
                 val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
                 descriptors.put(ExactJson.objectValue().put("id", hash).put("attachment_id", "image:$index").put("file_name", "image-$index.png").put("media_type", "image/png").put("size", bytes.size).put("image", true))
                 sources += DeviceVaultAsset(hash, "", 0, bytes.size.toLong(), image = name)
