@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
@@ -43,6 +44,8 @@ class MdbxPasswordDetailPathTimingTest : MdbxAutofillFixture() {
 
     @Test fun liveNativeRevisionRefreshesButUnrelatedRoomChangeDoesNotReadAgain() = measure(false, scenario = "revision")
     @Test fun completedGroupShowsAllCredentialsThenLockHidesEverything() = measure(true, scenario = "group-lock")
+    @Test fun warmGroupShowsAllCredentialsThenLockHidesEverything() = measure(true, true, "group-lock")
+    @Test fun lockDuringGroupScanHidesVerifiedCards() = measure(true, scenario = "preview-lock")
     @Test fun removedSourceClearsVisibleNativeDetail() = measure(false, scenario = "source")
 
     private fun measure(grouped: Boolean, warmIndex: Boolean = false, scenario: String = ""): Unit = runBlocking {
@@ -61,7 +64,8 @@ class MdbxPasswordDetailPathTimingTest : MdbxAutofillFixture() {
         val id = database.passwordEntryDao().insertPasswordEntry(PasswordEntry(
             title = "Stale projection", website = "", username = "stale", password = "",
             mdbxDatabaseId = f.databaseId, mdbxFolderId = f.folderId, replicaGroupId = f.objectId))
-        if (scenario == "group-lock") {
+        val multiple = scenario == "group-lock" || scenario == "preview-lock"
+        if (multiple) {
             val member = UUID.randomUUID().toString()
             val peer = openVault(f.file.path, vaultPassword, "detail-ui-group")
             try { peer.executeWriteOperation(UUID.randomUUID().toString(), "sibling", listOf(
@@ -82,9 +86,12 @@ class MdbxPasswordDetailPathTimingTest : MdbxAutofillFixture() {
                 editorLoads.incrementAndGet()
                 return native.loadNativePassword(entry)
             }
-            override suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot {
+            override suspend fun readPasswordDetailGroup(
+                primary: PasswordDetailSnapshot,
+                onVerifiedMembers: ((List<PasswordDetailSnapshot>) -> Unit)?,
+            ): PasswordDetailGroupSnapshot {
                 activeLoads.incrementAndGet()
-                try { return native.readPasswordDetailGroup(primary) } finally { activeLoads.decrementAndGet() }
+                try { return native.readPasswordDetailGroup(primary, onVerifiedMembers) } finally { activeLoads.decrementAndGet() }
             }
             override suspend fun readPasswordDetail(entry: PasswordEntry): PasswordDetailSnapshot {
                 val at = SystemClock.elapsedRealtimeNanos()
@@ -148,16 +155,34 @@ class MdbxPasswordDetailPathTimingTest : MdbxAutofillFixture() {
                 } finally { database.passwordEntryDao().deletePasswordEntryById(unrelated) }
             }
             var groupReadyMs: Double? = null
-            if (scenario == "group-lock") {
-                val loading = context.getString(R.string.mdbx_detail_group_loading)
-                compose.waitUntil(20000) { compose.onAllNodesWithText(loading).fetchSemanticsNodes().isEmpty() }
-                compose.onNodeWithText("native-user").assertExists()
-                // On a short landscape viewport the second card is outside the lazy list's composition.
-                if (compose.onAllNodesWithText("second-user").fetchSemanticsNodes().isEmpty()) {
-                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("second-user"))
+            var secondContentMs: Double? = null
+            if (multiple) {
+                val list = compose.onNode(hasScrollToIndexAction())
+                // The second card can be off screen in landscape. Wait for the real account
+                // layout to replace the selected-only card, then bring the sibling into view.
+                compose.waitUntil(20000) {
+                    val index = list.fetchSemanticsNode().config[SemanticsProperties.IndexForKey]
+                    compose.runOnIdle { index("primary_project_credential") >= 0 }
                 }
-                compose.onNodeWithText("second-user").assertExists()
-                groupReadyMs = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+                compose.onNodeWithText("native-user").assertExists()
+                if (!compose.onNodeWithText("second-user").isDisplayed()) {
+                    list.performScrollToNode(hasText("second-user"))
+                }
+                compose.onNodeWithText("second-user").assertIsDisplayed()
+                secondContentMs = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+                compose.onNodeWithText("stale-sibling").assertDoesNotExist()
+                val edit = hasContentDescription(context.getString(R.string.edit))
+                if (scenario == "preview-lock") {
+                    compose.onNode(edit).assertIsNotEnabled()
+                    assertTrue("The scan must still be running at lock", activeLoads.get() > 0)
+                } else {
+                    compose.waitUntil(20000) {
+                        activeLoads.get() == 0 && compose.onAllNodes(edit and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+                    }
+                    compose.onNodeWithText(context.getString(R.string.mdbx_detail_group_incomplete)).assertDoesNotExist()
+                    compose.onNodeWithText("second-user").assertExists()
+                    groupReadyMs = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
+                }
                 compose.runOnIdle { SessionManager.markLocked(); Mdbx2NativeReadSessions.clear() }
                 compose.waitUntil(10000) { !visible.value }
                 compose.onNodeWithText("native-user").assertDoesNotExist()
@@ -171,7 +196,7 @@ class MdbxPasswordDetailPathTimingTest : MdbxAutofillFixture() {
             compose.runOnIdle { visible.value = false }
             val output = JSONObject().put("sample", sample).put("grouped", grouped).put("unrelated", 500)
                 .put("warmIndex", warmIndex).put("firstContentObservedMs", firstContentMs).put("passwordReadyObservedMs", passwordReadyMs)
-                .put("groupReadyMs", groupReadyMs)
+                .put("secondContentObservedMs", secondContentMs).put("groupReadyMs", groupReadyMs)
                 .put("completedNativeLoadsAtReady", atReady.size).put("nativeLoads", JSONArray(atReady)).toString()
             InstrumentationRegistry.getInstrumentation().sendStatus(0, android.os.Bundle().apply {
                 putString("stream", "MDBX_DETAIL_UI $output\n")

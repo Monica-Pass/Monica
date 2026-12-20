@@ -62,7 +62,10 @@ interface MdbxRepository {
         throw UnsupportedOperationException("Native MDBX password editor is unavailable")
     suspend fun readPasswordDetail(entry: PasswordEntry): PasswordDetailSnapshot =
         throw UnsupportedOperationException("Native MDBX password details are unavailable")
-    suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot =
+    suspend fun readPasswordDetailGroup(
+        primary: PasswordDetailSnapshot,
+        onVerifiedMembers: ((List<PasswordDetailSnapshot>) -> Unit)? = null,
+    ): PasswordDetailGroupSnapshot =
         throw UnsupportedOperationException("Native MDBX password groups are unavailable")
     /** Rows without an editor baseline (id == 0) take their custom fields from [newEntryFields]. */
     suspend fun saveNativePasswords(

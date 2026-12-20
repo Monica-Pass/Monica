@@ -1440,8 +1440,11 @@ class PasswordViewModel internal constructor(
         val entry = getRawPasswordEntryById(id) ?: return null
         return takagi.ru.monica.repository.PasswordDetailSnapshot(entry, getCustomFieldsByEntryIdSync(id))
     }
-    internal suspend fun readMdbxPasswordDetailGroup(primary: takagi.ru.monica.repository.PasswordDetailSnapshot) =
-        repository.readMdbxPasswordDetailGroup(primary)
+    internal suspend fun readMdbxPasswordDetailGroup(
+        primary: takagi.ru.monica.repository.PasswordDetailSnapshot,
+        onVerifiedMembers: ((List<takagi.ru.monica.repository.PasswordDetailSnapshot>) -> Unit)? = null,
+    ) =
+        repository.readMdbxPasswordDetailGroup(primary, onVerifiedMembers)
 
     suspend fun getRawPasswordEntryById(id: Long, forEdit: Boolean = false): PasswordEntry? {
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) return monicaKeePassStore?.get(id, forEdit)

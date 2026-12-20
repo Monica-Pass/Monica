@@ -36,7 +36,7 @@
 - 搜索先显示标题、账号等已匹配的记录，再补齐自定义字段的结果。减少同步、列表分组和文件夹计数时的重复读取与计算。
 - 修复其他客户端删除未知类型条目后，本地仍保留只读记录的问题。
 - 修复部分导入条目因自定义字段为字典或空值、SSH 密钥信息为对象而无法打开详情的问题。
-- 新建密码时直接载入所选库和文件夹，按需加载银行卡和笔记，减少从 KeePass 切回 MDBX 后保存时的等待。多凭据详情先显示当前账号，同时读取同组账号。
+- 新建密码时直接载入所选库和文件夹，按需加载银行卡和笔记，减少从 KeePass 切回 MDBX 后保存时的等待。多凭据详情先显示当前账号，其他账号经原库验证后即可查看，整组核对完成后可编辑或删除。
 - 批量导入按条目 ID 查找记录，减少重复加密和附件查询。中断后可更快继续导入，重复导入时复用已保存的条目。修复导入旧版 UUID 记录时可能卡住的问题。
 - 从 Bitwarden CSV 等来源导入密码前，Monica 会检查当前设备能否读取目标库和文件夹中的密码，避免导入后只能看到列表、无法查看详情或自动填充。若已有条目受限，详情页会提示使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。
 
@@ -74,6 +74,6 @@
 - Search shows matches from titles, usernames and other main fields as custom field results load. Sync, list grouping and folder counts reuse more of the work already done.
 - Fixed stale read-only records left behind when another client deleted an item of an unknown type.
 - Fixed an issue opening imported logins with dictionary or null custom fields, or SSH key data stored as an object.
-- The new password form opens with the selected vault and folder and loads cards and notes on demand. Saving takes less time after switching from KeePass to MDBX. The selected login appears while other logins in the group load.
+- The new password form opens with the selected vault and folder and loads cards and notes on demand. Saving takes less time after switching from KeePass to MDBX. When a login has multiple accounts, the selected account appears first. You can view other accounts as the vault verifies them and edit or delete once the full group is verified.
 - Bulk imports look up entries by ID and avoid redundant encryption and attachment queries. Interrupted imports resume faster, and retries reuse saved entries. Fixed a hang when importing legacy UUID records.
 - Before importing passwords from Bitwarden CSV or other sources, Monica checks whether the device can read passwords in the destination vault and folder. This prevents adding entries that appear in the list but cannot be viewed or used for autofill. For existing restricted entries, Monica suggests using a compatible device or importing the original file into a new Sky or Multi vault.

@@ -76,8 +76,11 @@ class MdbxRepositoryRouter(
     override suspend fun readPasswordDetail(entry: PasswordEntry): PasswordDetailSnapshot =
         repositoryForEntry(entry.mdbxDatabaseId).readPasswordDetail(entry)
 
-    override suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot =
-        repositoryForEntry(primary.entry.mdbxDatabaseId).readPasswordDetailGroup(primary)
+    override suspend fun readPasswordDetailGroup(
+        primary: PasswordDetailSnapshot,
+        onVerifiedMembers: ((List<PasswordDetailSnapshot>) -> Unit)?,
+    ): PasswordDetailGroupSnapshot =
+        repositoryForEntry(primary.entry.mdbxDatabaseId).readPasswordDetailGroup(primary, onVerifiedMembers)
 
     override suspend fun loadNativePassword(entry: PasswordEntry): PasswordEntry =
         repositoryForEntry(entry.mdbxDatabaseId).loadNativePassword(entry)

@@ -23,7 +23,10 @@ internal class MdbxPasswordDetailReader(context: Context, private val db: Passwo
     private val sessions = Mdbx2VaultSessionExecutor(context, db.localMdbxDatabaseDao(), security)
 
     /** Runs alongside presentation of the selected content. Unknown projections remain explicit, never fabricated. */
-    suspend fun group(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot {
+    suspend fun group(
+        primary: PasswordDetailSnapshot,
+        onVerifiedMembers: ((List<PasswordDetailSnapshot>) -> Unit)? = null,
+    ): PasswordDetailGroupSnapshot {
         primary.requireCurrent()
         val indexEpoch = MdbxPasswordGroupIndex.epoch()
         val groupId = primary.entry.passwordGroupId?.takeIf(String::isNotBlank)
@@ -37,16 +40,50 @@ internal class MdbxPasswordDetailReader(context: Context, private val db: Passwo
             val current = vault.getVaultRevision()
             current to MdbxPasswordGroupIndex.members(source, current, groupId)
         }
-        var members = indexed
-        if (members == null) {
-            val summaries = sessions.withNativeReadVault(databaseId) { _, vault ->
+        suspend fun readMembers(ids: Set<String>): PasswordDetailGroupSnapshot {
+            check(ref.objectId in ids)
+            val identities = if (ids.size == 1) emptyMap() else sessions.withNativeReadVault(databaseId) { source, vault ->
+                primary.requireCurrent()
+                check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
                 check(vault.getVaultRevision() == revision)
-                readMdbxNativeBrowser(vault).objects.values.filter { it.type == "login" }
+                db.mdbxPasswordProjections(databaseId, vault, revision.vaultId, ids)
             }
-            if (summaries.size > MdbxPasswordGroupIndex.MAX_OBJECTS)
-                return PasswordDetailGroupSnapshot(listOf(primary), false)
-            val relations = ArrayList<MdbxPasswordGroupIndex.Relation>(summaries.size)
-            suspend fun collectRelations(vault: MdbxVault, batch: List<MdbxNativeObjectSummary>) {
+            val loaded = ids.filter { it != ref.objectId }.mapNotNull { id ->
+                val row = identities[id] ?: return@mapNotNull null
+                load(row).also {
+                    check(it.sourceIdentity == primary.sourceIdentity && it.entry.passwordGroupId == groupId)
+                    val member = requireNotNull(MdbxNativeReference.decode(it.entry.mdbxNativeRef))
+                    check(member.vaultId == revision.vaultId && member.objectId == id)
+                }
+            }
+            sessions.withNativeReadVault(databaseId) { source, vault ->
+                primary.requireCurrent()
+                check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
+                check(vault.getVaultRevision() == revision)
+            }
+            return PasswordDetailGroupSnapshot(listOf(primary) + loaded, loaded.size + 1 == ids.size)
+        }
+        if (indexed != null) return readMembers(indexed)
+
+        val (summaries, priority) = sessions.withNativeReadVault(databaseId) { source, vault ->
+            primary.requireCurrent()
+            check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
+            check(vault.getVaultRevision() == revision)
+            val logins = readMdbxNativeBrowser(vault).objects.values.filter { it.type == "login" }
+            val candidates = if (onVerifiedMembers != null && logins.size in 33..MdbxPasswordGroupIndex.MAX_OBJECTS) {
+                db.passwordEntryDao().getMdbxGroupCandidates(databaseId, primary.entry.id, groupId)
+                    .mapTo(mutableSetOf()) { physicalId(vault, revision.vaultId, it) }
+            } else emptySet()
+            logins to candidates
+        }
+        if (summaries.size > MdbxPasswordGroupIndex.MAX_OBJECTS)
+            return PasswordDetailGroupSnapshot(listOf(primary), false)
+        val relations = ArrayList<MdbxPasswordGroupIndex.Relation>(summaries.size)
+        suspend fun scan(batch: List<MdbxNativeObjectSummary>) {
+            if (batch.isEmpty()) return
+            val scopes = batch.map { MdbxTigaScope(MdbxTigaScopeType.ENTRY, it.id) }
+            sessions.withNativeReadVault(databaseId, scopes) { source, vault ->
+                check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
                 check(vault.getVaultRevision() == revision)
                 for (summary in batch) {
                     currentCoroutineContext().ensureActive()
@@ -59,47 +96,32 @@ internal class MdbxPasswordDetailReader(context: Context, private val db: Passwo
                 check(vault.getVaultRevision() == revision)
                 primary.requireCurrent()
             }
-            // Large cold scans use a short-lived connection. Each object still goes through
-            // native disclosure, but there is no reusable session to time for every scope.
-            for (batch in summaries.chunked(512)) {
-                if (batch.size >= 128) {
-                    sessions.withIsolatedReadVault(databaseId, primary.requireCurrent) { source, vault, _, _ ->
-                        check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
-                        collectRelations(vault, batch)
-                    }
-                } else {
-                    val scopes = batch.map { MdbxTigaScope(MdbxTigaScopeType.ENTRY, it.id) }
-                    sessions.withNativeReadVault(databaseId, scopes) { source, vault ->
-                        check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
-                        collectRelations(vault, batch)
-                    }
-                }
-                yield()
-            }
-            members = sessions.withNativeReadVault(databaseId) { source, vault ->
-                primary.requireCurrent()
-                check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
-                check(vault.getVaultRevision() == revision)
-                MdbxPasswordGroupIndex.completeRelations(source, revision, relations, indexEpoch)
-                MdbxPasswordGroupIndex.members(source, revision, groupId)
-            }
         }
-        val ids = members ?: return PasswordDetailGroupSnapshot(listOf(primary), false)
-        check(ref.objectId in ids)
-        val identities = if (ids.size == 1) emptyMap() else sessions.withNativeReadVault(databaseId) { source, vault ->
+
+        // Room only orders the cold scan. Publish a bounded first batch after native disclosure,
+        // identity reconciliation and a revision check. Only the full scan can populate the index.
+        val pending = if (onVerifiedMembers != null && priority.isNotEmpty()) {
+            val (first, rest) = summaries.partition { it.id in priority && it.id != ref.objectId }
+            scan(first)
+            val matches = relations.filter { it.schema == 1u && it.group == JsonPrimitive(groupId) }
+            if (matches.isNotEmpty()) {
+                val verified = readMembers(matches.mapTo(linkedSetOf(ref.objectId)) { it.id })
+                if (verified.members.size > 1) onVerifiedMembers(verified.members)
+            }
+            rest
+        } else summaries
+        for (batch in pending.chunked(512)) {
+            scan(batch)
+            yield()
+        }
+        val members = sessions.withNativeReadVault(databaseId) { source, vault ->
             primary.requireCurrent()
             check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
             check(vault.getVaultRevision() == revision)
-            db.mdbxPasswordProjections(databaseId, vault, revision.vaultId, ids)
-        }
-        val loaded = ids.filter { it != ref.objectId }.mapNotNull { id -> identities[id]?.let { row ->
-            load(row).also { check(it.entry.passwordGroupId == groupId) }
-        } }
-        sessions.withNativeReadVault(databaseId) { source, vault ->
-            primary.requireCurrent(); check(MdbxOperationJournal.source(source) == primary.sourceIdentity)
-            check(vault.getVaultRevision() == revision)
-        }
-        return PasswordDetailGroupSnapshot(listOf(primary) + loaded, loaded.size + 1 == ids.size)
+            MdbxPasswordGroupIndex.completeRelations(source, revision, relations, indexEpoch)
+            MdbxPasswordGroupIndex.members(source, revision, groupId)
+        } ?: return PasswordDetailGroupSnapshot(listOf(primary), false)
+        return readMembers(members)
     }
 
     suspend fun load(owner: PasswordEntry): PasswordDetailSnapshot {

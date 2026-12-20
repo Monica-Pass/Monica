@@ -150,7 +150,10 @@ class Mdbx2Repository(
     override suspend fun loadNativePassword(entry: PasswordEntry) = passwordActions.load(entry)
     private val passwordDetails by lazy { MdbxPasswordDetailReader(appContext, PasswordDatabase.getDatabase(appContext), securityManager) }
     override suspend fun readPasswordDetail(entry: PasswordEntry) = passwordDetails.load(entry)
-    override suspend fun readPasswordDetailGroup(primary: PasswordDetailSnapshot) = passwordDetails.group(primary)
+    override suspend fun readPasswordDetailGroup(
+        primary: PasswordDetailSnapshot,
+        onVerifiedMembers: ((List<PasswordDetailSnapshot>) -> Unit)?,
+    ) = passwordDetails.group(primary, onVerifiedMembers)
     override suspend fun saveNativePasswords(
         entries: List<PasswordEntry>,
         newEntryFields: ((PasswordEntry) -> List<CustomFieldDraft>)?,

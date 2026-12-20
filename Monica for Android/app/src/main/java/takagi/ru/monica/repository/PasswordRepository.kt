@@ -516,8 +516,11 @@ class PasswordRepository(
 
     internal suspend fun readMdbxPasswordDetail(id: Long): PasswordDetailSnapshot? =
         getMdbxEditorIdentity(id)?.let { requireNotNull(mdbxRepository).readPasswordDetail(it) }
-    internal suspend fun readMdbxPasswordDetailGroup(primary: PasswordDetailSnapshot): PasswordDetailGroupSnapshot =
-        requireNotNull(mdbxRepository).readPasswordDetailGroup(primary)
+    internal suspend fun readMdbxPasswordDetailGroup(
+        primary: PasswordDetailSnapshot,
+        onVerifiedMembers: ((List<PasswordDetailSnapshot>) -> Unit)? = null,
+    ): PasswordDetailGroupSnapshot =
+        requireNotNull(mdbxRepository).readPasswordDetailGroup(primary, onVerifiedMembers)
 
     /** Identity-only lookup for an already authorized native editor; never expose this as content. */
     internal suspend fun getMdbxEditorIdentity(id: Long): PasswordEntry? =

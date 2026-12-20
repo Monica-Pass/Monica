@@ -449,7 +449,7 @@ internal class MdbxPasswordEditor(context: Context, private val db: PasswordData
     }
 }
 
-private fun physicalId(vault: MdbxVault, vaultId: String, row: MdbxPasswordIdentity): String {
+internal fun physicalId(vault: MdbxVault, vaultId: String, row: MdbxPasswordIdentity): String {
     MdbxNativeReference.decode(row.mdbxNativeRef)?.let { return it.objectId }
     val replica = row.replicaGroupId
     // Older projections can carry a non-canonical UUID. A logical password: ID

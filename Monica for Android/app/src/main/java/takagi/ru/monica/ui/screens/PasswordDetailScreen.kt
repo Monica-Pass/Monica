@@ -102,6 +102,8 @@ import takagi.ru.monica.ui.model.PasswordReadFailure
 import takagi.ru.monica.ui.components.UnreadablePasswordField
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
+import kotlinx.coroutines.CompletableDeferred
+import takagi.ru.monica.repository.PasswordDetailSnapshot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -410,6 +412,11 @@ fun PasswordDetailScreen(
     
     // Helper function for deletion
     fun executeDeletion() {
+        // A source refresh can start while the confirmation or biometric prompt is open.
+        if (nativeGroupLoading || nativeGroupIncomplete) {
+            itemToDelete = null
+            return
+        }
         if (itemToDelete != null) {
             // Delete specific password
             viewModel.deletePasswordEntry(itemToDelete!!)
@@ -479,7 +486,8 @@ fun PasswordDetailScreen(
     val boundNote by boundNoteFlow.collectAsState(initial = null)
     var showBoundNotePicker by remember { mutableStateOf(false) }
     val detailTotp = linkedTotp ?: frame?.authenticators?.get(passwordId)
-    val editFromDetail: (Long) -> Unit = { id ->
+    val editFromDetail: (Long) -> Unit = edit@{ id ->
+        if (nativeGroupLoading || nativeGroupIncomplete) return@edit
         val opening = frame?.openings?.get(id)
         editorOpenings?.offer(viewModel, opening)
         if (opening != null) entryState?.editing(frame, linkedTotp, viewModel, hostLifecycle)
@@ -573,15 +581,21 @@ fun PasswordDetailScreen(
         snapshots: List<takagi.ru.monica.repository.PasswordDetailSnapshot>,
         projectIndex: List<PasswordEntry> = emptyList(),
         groupResolved: Boolean = false,
+        verifiedPreview: Boolean = false,
     ) {
         val selected = snapshots.firstOrNull { it.entry.id == passwordId } ?: return
         snapshots.forEach { it.requireCurrent() }
         val generation = takagi.ru.monica.security.SessionManager.lockGeneration.value
         val presentation = loadedSettings
+        // Reuse only the exact authorized snapshot from this in-flight native group.
+        val previous = frame?.takeIf { selected.entry.isMdbxEntry() && it.selected === selected && !it.complete }
         val prepared = withContext(Dispatchers.IO) {
-            val access = if (editorOpenings == null || presentation == null || selected.entry.isArchived) null
+            val access = if (verifiedPreview || editorOpenings == null || presentation == null || selected.entry.isArchived) null
                 else editorReadAccess(selected.entry, context, generation)
-            val states = snapshots.associate { it.entry.id to viewModel.inspectDetailSecretState(it.entry) }
+            val states = snapshots.associate { row ->
+                val existing = if (row === selected) previous?.states?.get(passwordId) else null
+                row.entry.id to (existing ?: viewModel.inspectDetailSecretState(row.entry))
+            }
             val fields = snapshots.associate { it.entry.id to it.fields }
             val metadata = fields.mapNotNull { (id, values) ->
                 ProjectCredentialGroup.read(values.map(takagi.ru.monica.data.CustomFieldDraft::fromCustomField))?.let { id to it }
@@ -590,8 +604,12 @@ fun PasswordDetailScreen(
                 prepareDetailEditorOpenings(selected.entry, snapshots.map { it.entry }, fields, states, projectIndex,
                     presentation, securityManager, access)
                 else emptyMap()
-            val authenticators = snapshots.mapNotNull { row -> viewModel.resolvePasswordDetailAuthenticator(row.entry)?.let { row.entry.id to it } }.toMap()
-            val known = groupResolved || selected.entry.explicitPasswordGroupId() == null ||
+            val authenticators = snapshots.mapNotNull { row ->
+                val totp = if (row === selected && previous != null) previous.authenticators[passwordId]
+                    else viewModel.resolvePasswordDetailAuthenticator(row.entry)
+                totp?.let { row.entry.id to it }
+            }.toMap()
+            val known = groupResolved || (verifiedPreview && metadata.isEmpty()) || selected.entry.explicitPasswordGroupId() == null ||
                 (selected.entry.isMdbxEntry() && metadata.size == snapshots.size && metadata.values.any { it.primary })
             PasswordDetailFrame(selected, snapshots.associateBy { it.entry.id }, metadata, states, authenticators, opening,
                 presentation, known, groupResolved)
@@ -599,39 +617,54 @@ fun PasswordDetailScreen(
         if (isLeavingDetail) return
         snapshots.forEach { it.requireCurrent() }
         frame = prepared
-        personalInfoExpanded = hasPersonalInfo(selected.entry)
-        addressInfoExpanded = hasAddressInfo(selected.entry)
+        if (previous == null) {
+            personalInfoExpanded = hasPersonalInfo(selected.entry)
+            addressInfoExpanded = hasAddressInfo(selected.entry)
+        }
     }
 
-    // Start the authorized scan as soon as the selected object is available. The first
-    // frame and the group must publish in order, even when the index is already warm.
+    // Prepare the selected account before starting group work. A returning editor
+    // already has a complete frame and must never regress to a partial preview.
     val latestPasswords by rememberUpdatedState(allPasswords)
     fun loadNativeGroup(primary: takagi.ru.monica.repository.PasswordDetailSnapshot, publishSelected: Boolean) {
         nativeGroupJob?.cancel()
         nativeGroupIncomplete = false
         nativeGroupLoading = !primary.entry.passwordGroupId.isNullOrBlank()
         nativeGroupJob = coroutineScope.launch {
+            if (publishSelected) {
+                try { publishDetailSnapshots(listOf(primary), latestPasswords) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) {
+                    detailUnavailable(error)
+                    return@launch
+                }
+            }
+            val preview = CompletableDeferred<List<PasswordDetailSnapshot>?>()
             val groupRead = async(Dispatchers.IO) {
-                try { viewModel.readMdbxPasswordDetailGroup(primary) }
+                try {
+                    val onVerified: ((List<PasswordDetailSnapshot>) -> Unit)? =
+                        if (publishSelected) ({ members -> preview.complete(members) }) else null
+                    viewModel.readMdbxPasswordDetailGroup(primary, onVerified)
+                }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) {
                     android.util.Log.w("PasswordDetailScreen", "MDBX group unavailable: ${error::class.simpleName}")
                     null
                 }
+                finally { preview.complete(null) }
             }
-            if (publishSelected) {
-                try { publishDetailSnapshots(listOf(primary), latestPasswords) }
-                catch (cancelled: CancellationException) { throw cancelled }
-                catch (error: Exception) {
-                    groupRead.cancel()
-                    detailUnavailable(error)
-                    return@launch
-                }
-            }
+            val selectedFrame = frame
             try {
+                val verified = preview.await()
+                if (verified != null && !groupRead.isCompleted && !isLeavingDetail) {
+                    publishDetailSnapshots(verified, verifiedPreview = true)
+                }
                 val group = groupRead.await()
                 primary.requireCurrent()
-                if (group == null) nativeGroupIncomplete = true
+                if (group == null) {
+                    if (verified != null && !isLeavingDetail) frame = selectedFrame
+                    nativeGroupIncomplete = true
+                }
                 else if (!isLeavingDetail) {
                     val otherSources = resolvePasswordDetailGroupPasswords(primary.entry, latestPasswords)
                         .filter { !it.isMdbxEntry() || it.mdbxDatabaseId != primary.entry.mdbxDatabaseId }
@@ -640,6 +673,12 @@ fun PasswordDetailScreen(
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
+                groupRead.cancel()
+                if (runCatching { primary.requireCurrent() }.isFailure) {
+                    invalidateDetail()
+                    return@launch
+                }
+                if (!isLeavingDetail) frame = selectedFrame
                 nativeGroupIncomplete = true
                 android.util.Log.w("PasswordDetailScreen", "MDBX group unavailable: ${error::class.simpleName}")
             } finally {
@@ -820,7 +859,7 @@ fun PasswordDetailScreen(
                     ActionStripItem(
                         icon = MonicaIcons.Action.delete,
                         contentDescription = stringResource(R.string.delete),
-                        onClick = { showDeleteDialog = true },
+                        onClick = { itemToDelete = null; showDeleteDialog = true },
                         enabled = !nativeGroupLoading && !nativeGroupIncomplete,
                         tint = MaterialTheme.colorScheme.error
                     )
@@ -1023,6 +1062,7 @@ fun PasswordDetailScreen(
                         ProjectCredentialDetailCard(primaryRows, credentialMetadata, displayPasswords, unavailablePasswordSources,
                             context, settings, onCreateSend, editFromDetail,
                             parsedAuthenticators = frame?.authenticators.orEmpty(),
+                            canDeletePassword = !nativeGroupLoading && !nativeGroupIncomplete,
                             onResyncUnreadable = resyncUnreadable, isResyncingUnreadable = isResyncingUnreadablePassword,
                             passwordReadFailures = passwordReadFailures,
                             onDelete = { itemToDelete = it; showDeleteDialog = true },
@@ -1056,6 +1096,7 @@ fun PasswordDetailScreen(
                     item("passwords") {
                         PasswordListCard(
                             passwords = detailPasswords,
+                            canDeletePassword = !nativeGroupLoading && !nativeGroupIncomplete,
                             displayPasswords = displayPasswords,
                             unavailablePasswordSources = unavailablePasswordSources,
                             passwordReadFailures = passwordReadFailures,
@@ -1115,6 +1156,7 @@ fun PasswordDetailScreen(
                             passwordReadFailures = passwordReadFailures,
                                 onDelete = { itemToDelete = it; showDeleteDialog = true },
                                 parsedAuthenticators = frame?.authenticators.orEmpty(),
+                                canDeletePassword = !nativeGroupLoading && !nativeGroupIncomplete,
                                 resolvedTotp = selectedAuthenticator?.takeIf { rows.any { row -> row.id == passwordId } })
                         }
                     }
@@ -2684,6 +2726,7 @@ internal fun ProjectCredentialDetailCard(
     onResyncUnreadable: (PasswordEntry) -> Unit, isResyncingUnreadable: Boolean,
     passwordReadFailures: Map<Long, PasswordReadFailure> = emptyMap(),
     parsedAuthenticators: Map<Long, TotpData> = emptyMap(),
+    canDeletePassword: Boolean = true,
 ) {
     val ordered = rows.sortedBy { metadata[it.id]?.passwordOrder ?: 0 }
     val first = ordered.first()
@@ -2714,7 +2757,7 @@ internal fun ProjectCredentialDetailCard(
                     onResyncUnreadable = { onResyncUnreadable(row) }, isResyncingUnreadable = isResyncingUnreadable,
                     showSecurityAnalysis = settings.passwordDetailSecurityAnalysisEnabled, index = index + 1,
                     showIndex = passwordRows.size > 1, onDelete = { onDelete(row) }, context = context,
-                    canDelete = metadata.isEmpty() && passwordRows.size > 1, onCreateSend = onCreateSend)
+                    canDelete = canDeletePassword && metadata.isEmpty() && passwordRows.size > 1, onCreateSend = onCreateSend)
             }
         } }
         totp?.let {
@@ -2754,6 +2797,7 @@ internal fun CredentialDetailNoteContent(note: String, context: Context, modifie
 @Composable
 private fun PasswordListCard(
     passwords: List<PasswordEntry>,
+    canDeletePassword: Boolean,
     displayPasswords: Map<Long, String>,
     unavailablePasswordSources: Map<Long, PasswordSource>,
     passwordReadFailures: Map<Long, PasswordReadFailure>,
@@ -2779,7 +2823,7 @@ private fun PasswordListCard(
                     showIndex = passwords.size > 1,
                     onDelete = { onDelete(entry) },
                     context = context,
-                    canDelete = passwords.size > 1,
+                    canDelete = canDeletePassword && passwords.size > 1,
                     onCreateSend = onCreateSend
                 )
                 }

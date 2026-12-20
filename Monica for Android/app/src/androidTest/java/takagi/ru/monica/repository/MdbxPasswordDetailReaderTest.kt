@@ -128,6 +128,39 @@ class MdbxPasswordDetailReaderTest : MdbxAutofillFixture() {
         }
     }
 
+    @Test fun staleGroupHintsNeverAuthorizeAnotherAccountOrCompleteAPartialIndex() = runBlocking {
+        unlock()
+        val payload = LOGIN.dropLast(1) + ",\"password_group_id\":\"same-group\"}"
+        val f = fixture(payload = payload, mode = MdbxTigaMode.MULTI)
+        val row = identity(f)
+        val sibling = UUID.randomUUID().toString()
+        val unrelated = UUID.randomUUID().toString()
+        native(f) { vault ->
+            vault.executeWriteOperation(UUID.randomUUID().toString(), "seed", buildList {
+                add(MdbxWriteCommand.CreateEntry(sibling, f.folderId, "login", "Sibling", payload))
+                add(MdbxWriteCommand.CreateEntry(unrelated, f.folderId, "login", "Unrelated", LOGIN))
+                repeat(40) { add(MdbxWriteCommand.CreateEntry(UUID.randomUUID().toString(), f.folderId, "login", "Other", LOGIN)) }
+            })
+        }
+        val dao = database.passwordEntryDao()
+        dao.insertPasswordEntry(row.copy(id = 0, replicaGroupId = unrelated, passwordGroupId = "same-group"))
+        val otherId = dao.insertPasswordEntry(row.copy(id = 0, replicaGroupId = sibling, passwordGroupId = "same-group"))
+        val reader = MdbxPasswordDetailReader(context, database, security)
+        val selected = reader.load(row)
+        val source = database.localMdbxDatabaseDao().getDatabaseById(f.databaseId)!!
+        val revision = native(f) { it.getVaultRevision() }
+        var previews = 0
+        val group = reader.group(selected) { partial ->
+            previews++
+            assertEquals(listOf(row.id, otherId), partial.map { it.entry.id })
+            assertNull(MdbxPasswordGroupIndex.members(source, revision, "same-group"))
+        }
+        assertEquals(1, previews)
+        assertTrue(group.complete)
+        assertEquals(listOf(row.id, otherId), group.members.map { it.entry.id })
+        assertTrue(reader.group(selected) { fail("Warm group must skip the preview") }.complete)
+    }
+
     @Test fun missingGroupProjectionIsExplicitAndReadDoesNotInsertIt() = runBlocking {
         unlock()
         val payload = LOGIN.dropLast(1) + ",\"password_group_id\":\"missing-member\"}"

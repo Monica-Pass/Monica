@@ -607,6 +607,13 @@ interface PasswordEntryDao {
         FROM password_entries WHERE mdbx_database_id = :databaseId""")
     suspend fun getMdbxPasswordIdentities(databaseId: Long): List<MdbxPasswordIdentity>
 
+    // Hints only. Older projections may have no group ID, so try nearby rows after exact matches.
+    @Query("""SELECT id, replica_group_id AS replicaGroupId, mdbx_native_ref AS mdbxNativeRef
+        FROM password_entries WHERE mdbx_database_id = :databaseId AND id != :selectedId AND isDeleted = 0
+        AND (password_group_id = :groupId OR password_group_id IS NULL OR password_group_id = '')
+        ORDER BY CASE WHEN password_group_id = :groupId THEN 0 ELSE 1 END, abs(id - :selectedId), id LIMIT 16""")
+    suspend fun getMdbxGroupCandidates(databaseId: Long, selectedId: Long, groupId: String): List<MdbxPasswordIdentity>
+
     @Query("""SELECT id FROM password_entries WHERE mdbx_database_id = :databaseId
         AND isDeleted = 1 AND loginType GLOB 'MDBX_UNKNOWN:*' AND replica_group_id IN (:entryIds)""")
     suspend fun getStaleMdbxReadOnlyProjectionIds(databaseId: Long, entryIds: List<String>): List<Long>
