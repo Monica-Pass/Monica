@@ -1,9 +1,10 @@
 package takagi.ru.monica.bitwarden.ui
 
+import takagi.ru.monica.ui.components.EditorSheet
+import takagi.ru.monica.ui.components.LocalFilledEntryForm
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.bitwarden.service.BitwardenAccountRules
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -107,12 +108,30 @@ internal fun BitwardenRegistrationDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = dismiss,
+    EditorSheet(
+        title = stringResource(R.string.bitwarden_account_create),
+        onDismiss = dismiss,
         modifier = Modifier.testTag("bitwarden_registration_dialog"),
-        title = { Text(stringResource(R.string.bitwarden_account_create)) },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+        actions = {
+            TextButton(onClick = dismiss, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel)) }
+            Button(onClick = { if (operation.current(operation.revision, lifecycle)) { if (complete) {
+                val registeredEmail = email
+                operation.dispose(); clearProof(); email = ""; name = ""
+                currentRegistered(registeredEmail)
+            } else submit() } }, enabled = !busy && BitwardenAccountRules.validHint(hint),
+                modifier = Modifier.weight(1.5f).testTag("bitwarden_registration_submit")) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(when {
+                    complete -> R.string.confirm
+                    ticket == null -> R.string.bitwarden_account_send_verification
+                    ticket?.readyForPassword != true -> R.string.legacy_ui_verify
+                    else -> R.string.bitwarden_account_create
+                }))
+            }
+        },
+    ) {
+        CompositionLocalProvider(LocalFilledEntryForm provides true) {
+            Column(Modifier.fillMaxWidth().animateMonicaContentSize().padding(horizontal = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(accountEnvironmentBase(environmentDraft), style = MaterialTheme.typography.bodySmall)
                 if (complete) {
@@ -150,25 +169,8 @@ internal fun BitwardenRegistrationDialog(
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = { if (operation.current(operation.revision, lifecycle)) { if (complete) {
-                val registeredEmail = email
-                operation.dispose(); clearProof(); email = ""; name = ""
-                currentRegistered(registeredEmail)
-            } else submit() } }, enabled = !busy && BitwardenAccountRules.validHint(hint),
-                modifier = Modifier.testTag("bitwarden_registration_submit")) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text(stringResource(when {
-                    complete -> R.string.confirm
-                    ticket == null -> R.string.bitwarden_account_send_verification
-                    ticket?.readyForPassword != true -> R.string.legacy_ui_verify
-                    else -> R.string.bitwarden_account_create
-                }))
-            }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+        }
+    }
 }
 
 @Composable
@@ -212,10 +214,23 @@ internal fun BitwardenPasswordHintDialog(
             finally { if (operation.revision == revision) busy = false }
         }
     }
-    AlertDialog(onDismissRequest = dismiss, modifier = Modifier.testTag("bitwarden_password_hint_dialog"),
-        title = { Text(stringResource(R.string.bitwarden_account_request_hint)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    EditorSheet(
+        title = stringResource(R.string.bitwarden_account_request_hint),
+        onDismiss = dismiss,
+        modifier = Modifier.testTag("bitwarden_password_hint_dialog"),
+        actions = {
+            TextButton(onClick = dismiss, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel)) }
+            Button(onClick = {
+                if (sent) dismiss() else submitHint()
+            }, enabled = !busy && email.isNotBlank(), modifier = Modifier.weight(1.5f).testTag("bitwarden_password_hint_submit")) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(if (sent) R.string.confirm else R.string.bitwarden_account_request_hint))
+            }
+        },
+    ) {
+        CompositionLocalProvider(LocalFilledEntryForm provides true) {
+            Column(Modifier.fillMaxWidth().animateMonicaContentSize().padding(horizontal = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(accountEnvironmentBase(environmentDraft), style = MaterialTheme.typography.bodySmall)
                 if (sent) Text(stringResource(R.string.bitwarden_account_hint_sent))
                 else OutlinedTextField(value = email, onValueChange = { operation.reset(); busy = false; error = null; email = it }, saveTextState = false,
@@ -223,17 +238,8 @@ internal fun BitwardenPasswordHintDialog(
                     modifier = Modifier.fillMaxWidth().testTag("bitwarden_password_hint_email"))
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                if (sent) dismiss() else submitHint()
-            }, enabled = !busy && email.isNotBlank(), modifier = Modifier.testTag("bitwarden_password_hint_submit")) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text(stringResource(if (sent) R.string.confirm else R.string.bitwarden_account_request_hint))
-            }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+        }
+    }
 }
 
 /** One immutable environment per operation; revocation also closes its owned transports. */

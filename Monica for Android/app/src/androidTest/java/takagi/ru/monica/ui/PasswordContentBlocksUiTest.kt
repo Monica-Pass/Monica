@@ -28,6 +28,8 @@ import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.model.PasswordContentBlocks
 import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.repository.PasswordRepository
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.screens.AddEditPasswordInitialDraft
 import takagi.ru.monica.ui.screens.AddEditPasswordScreen
@@ -66,11 +68,16 @@ class PasswordContentBlocksUiTest {
 
     @Before fun setup() {
         db = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
-        security = SecurityManager(context)
+        val startup = runBlocking { SecureStorageStartup.prepareForEntry(context) }
+        check(startup is SecureStartupResult.Ready)
+        security = startup.manager
         model = PasswordViewModel(PasswordRepository(db.passwordEntryDao(), categoryDao = db.categoryDao()), security,
             customFieldRepository = CustomFieldRepository(db.customFieldDao()), strings = AppLocaleStringResolver(context))
     }
-    @After fun cleanup() { model.viewModelScope.cancel(); db.close() }
+    @After fun cleanup() {
+        if (::model.isInitialized) model.viewModelScope.cancel()
+        if (::db.isInitialized) db.close()
+    }
 
     @Test fun distinctKindsRepeatSaveReopenAndDisplayWithoutExposingSecrets() {
         show()
@@ -109,6 +116,11 @@ class PasswordContentBlocksUiTest {
         assertEquals("synthetic-0-key", stored().first().block!!.value("key"))
         compose.runOnIdle { showDetail = true }
         val card = "block_card_${PasswordContentBlocks.token(first.id)}"
+        // The detail list initially contains just the header while fields load.
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithTag("detail_account_$savedId", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         val details = compose.onNode(hasScrollAction())
         details.performScrollToNode(hasTestTag(card))
         compose.bringAboveFloatingActions(compose.onNodeWithTag(card), details)
@@ -255,7 +267,7 @@ class PasswordContentBlocksUiTest {
     }
     private fun add(kind: PasswordContentBlocks.Kind) {
         scroll("password_content_add").performClick()
-        if (kind == PasswordContentBlocks.Kind.GPG_KEY) compose.onNodeWithText(context.getString(R.string.content_block_more)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.content_block_more)).assertDoesNotExist()
         try {
             compose.onNodeWithTag("block_add_${kind.name}").performScrollTo().performClick()
         } catch (failure: AssertionError) {

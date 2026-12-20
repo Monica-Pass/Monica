@@ -1,5 +1,13 @@
 package takagi.ru.monica.bitwarden.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.window.DialogProperties
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
+import takagi.ru.monica.ui.components.LocalFilledEntryForm
+import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.components.entryGroupShape
+import takagi.ru.monica.ui.accountsync.ApprovalMorphingBadge
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.res.stringResource
@@ -58,7 +66,7 @@ import takagi.ru.monica.util.TotpGenerator
  * - 邮箱 + 主密码登录
  * - 两步验证（TOTP、Email、Authenticator 等）
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BitwardenLoginScreen(
     viewModel: BitwardenViewModel,
@@ -264,119 +272,137 @@ fun BitwardenLoginScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Logo 和标题
-                Spacer(modifier = Modifier.height(24.dp))
-                
-                Icon(
-                    imageVector = Icons.Outlined.Shield,
-                    contentDescription = null,
-                    modifier = Modifier.size(80.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                Text(
-                    text = stringResource(R.string.legacy_ui_bitwarden_connect),
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                
-                Text(
-                    text = stringResource(R.string.legacy_ui_bitwarden_connect_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-                
-                Spacer(modifier = Modifier.height(32.dp))
-                
-                // 邮箱输入
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { if (!existingAccount && email != it) { resetPendingAuthentication(clearPassword = true); email = it } },
-                    enabled = !existingAccount,
-                    saveTextState = false,
-                    label = { Text(stringResource(R.string.legacy_ui_email_address)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Email, contentDescription = null)
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Next
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                    ),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("bitwarden_login_email")
-                )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // 主密码输入
-                OutlinedTextField(
-                    value = masterPassword,
-                    onValueChange = { resetPendingAuthentication(); masterPassword = it },
-                    saveTextState = false,
-                    label = { Text(stringResource(R.string.master_password)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Lock, contentDescription = null)
-                    },
-                    trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = if (showPassword) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
-                            )
-                        }
-                    },
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
-                        autoCorrect = false,
-                        capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus()
-                            submitPrimaryLogin()
-                        }
-                    ),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("bitwarden_login_password")
-                )
-                
-                Spacer(modifier = Modifier.height(8.dp))
-
+                val colors = MaterialTheme.colorScheme
+                val loading = loginState is BitwardenViewModel.LoginState.Loading
+                Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ApprovalMorphingBadge(Icons.Outlined.Shield, loading || loginState is BitwardenViewModel.LoginState.Error,
+                        MaterialShapes.Cookie9Sided, MaterialShapes.SoftBurst, colors.tertiaryContainer,
+                        colors.onTertiaryContainer, colors.primaryContainer, colors.onPrimaryContainer,
+                        size = 62.dp, iconSize = 29.dp)
+                    Text(stringResource(R.string.legacy_ui_bitwarden_connect), Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                }
                 BitwardenSettingRow(
                     title = stringResource(R.string.bitwarden_server_title), icon = Icons.Outlined.Cloud,
+                    first = true, last = false, enabled = !loading,
                     supporting = resolveServerUrlForLogin().orEmpty(),
                     onClick = { resetPendingAuthentication(clearPassword = true); showServerConfiguration = true },
                     modifier = Modifier.testTag("bitwarden_server_configure"),
                 )
-                takagi.ru.monica.ui.screens.LocalServerPermission(
-                    resolveServerUrlForLogin(), environmentDraft.apiUrl, environmentDraft.identityUrl,
-                    environmentDraft.webUrl, environmentDraft.notificationsUrl,
-                )
-                if (existingAccount) {
-                    Text(stringResource(R.string.bitwarden_server_reauthenticate_hint),
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(Modifier.height(2.dp))
+                Surface(shape = entryGroupShape(1, 2), color = colors.surfaceContainer) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        CompositionLocalProvider(LocalFilledEntryForm provides true) {
+                            // 邮箱输入
+                            OutlinedTextField(
+                                shape = RoundedCornerShape(16.dp),
+                                value = email,
+                                onValueChange = { if (!existingAccount && email != it) { resetPendingAuthentication(clearPassword = true); email = it } },
+                                enabled = !existingAccount,
+                                saveTextState = false,
+                                label = { Text(stringResource(R.string.legacy_ui_email_address)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Email, contentDescription = null)
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Email,
+                                    imeAction = ImeAction.Next
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                                ),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("bitwarden_login_email")
+                            )
 
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // 主密码输入
+                            OutlinedTextField(
+                                shape = RoundedCornerShape(16.dp),
+                                value = masterPassword,
+                                onValueChange = { resetPendingAuthentication(); masterPassword = it },
+                                saveTextState = false,
+                                label = { Text(stringResource(R.string.master_password)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Lock, contentDescription = null)
+                                },
+                                trailingIcon = {
+                                    IconButton(onClick = { showPassword = !showPassword }) {
+                                        Icon(
+                                            if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                            contentDescription = if (showPassword) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
+                                        )
+                                    }
+                                },
+                                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Password,
+                                    imeAction = ImeAction.Done,
+                                    autoCorrect = false,
+                                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        focusManager.clearFocus()
+                                        submitPrimaryLogin()
+                                    }
+                                ),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("bitwarden_login_password")
+                            )
+
+                        }
+                        takagi.ru.monica.ui.screens.LocalServerPermission(
+                            resolveServerUrlForLogin(), environmentDraft.apiUrl, environmentDraft.identityUrl,
+                            environmentDraft.webUrl, environmentDraft.notificationsUrl,
+                        )
+                        if (existingAccount) {
+                            Text(stringResource(R.string.bitwarden_server_reauthenticate_hint),
+                                style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                        }
+                        Column(Modifier.fillMaxWidth().animateMonicaContentSize()) {
+                            if (loginState is BitwardenViewModel.LoginState.Error) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Error,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = (loginState as BitwardenViewModel.LoginState.Error).message,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 // 登录按钮
                 Button(
                     onClick = {
                         focusManager.clearFocus()
                         submitPrimaryLogin()
                     },
-                    enabled = loginState !is BitwardenViewModel.LoginState.Loading 
-                            && email.trim().isNotBlank() 
+                    enabled = loginState !is BitwardenViewModel.LoginState.Loading
+                            && email.trim().isNotBlank()
                             && masterPassword.isNotBlank()
                             && resolveServerUrlForLogin() != null,
                     modifier = Modifier
@@ -396,51 +422,23 @@ fun BitwardenLoginScreen(
                         Text(stringResource(R.string.legacy_ui_login))
                     }
                 }
-                
-                if (!existingAccount) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { resetPendingAuthentication(clearPassword = true); showRegistration = true }, enabled = loginState !is BitwardenViewModel.LoginState.Loading && resolveServerUrlForLogin() != null,
-                        modifier = Modifier.weight(1f).testTag("bitwarden_create_account")) {
-                        Text(stringResource(R.string.bitwarden_account_create))
-                    }
-                    TextButton(onClick = { resetPendingAuthentication(clearPassword = true); showPasswordHint = true }, enabled = loginState !is BitwardenViewModel.LoginState.Loading && resolveServerUrlForLogin() != null,
-                        modifier = Modifier.weight(1f).testTag("bitwarden_request_password_hint")) {
-                        Text(stringResource(R.string.bitwarden_account_request_hint))
-                    }
-                }
 
-                // 错误信息
-                if (loginState is BitwardenViewModel.LoginState.Error) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Error,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = (loginState as BitwardenViewModel.LoginState.Error).message,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                    }
+                if (!existingAccount) {
+                    val available = !loading && resolveServerUrlForLogin() != null
+                    Spacer(Modifier.height(12.dp))
+                    BitwardenSettingRow(stringResource(R.string.bitwarden_account_create), Icons.Outlined.PersonAdd,
+                        modifier = Modifier.testTag("bitwarden_create_account"), first = true, last = false,
+                        enabled = available, onClick = { resetPendingAuthentication(clearPassword = true); showRegistration = true })
+                    Spacer(Modifier.height(2.dp))
+                    BitwardenSettingRow(stringResource(R.string.bitwarden_account_request_hint), Icons.Outlined.Key,
+                        modifier = Modifier.testTag("bitwarden_request_password_hint"), first = false, last = true,
+                        enabled = available, onClick = { resetPendingAuthentication(clearPassword = true); showPasswordHint = true })
                 }
-                
-                Spacer(modifier = Modifier.height(24.dp))
-                
+                Spacer(Modifier.height(16.dp))
                 // 安全提示
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -535,6 +533,7 @@ fun BitwardenLoginScreen(
 
     if (showCaptchaDialog) {
         AlertDialog(
+            properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
             onDismissRequest = {
                 resetPendingAuthentication(clearPassword = true)
             },
@@ -676,6 +675,7 @@ private fun CaptchaWebViewDialog(
     }
     val encodedSiteKey = android.text.TextUtils.htmlEncode(siteKey)
     AlertDialog(
+        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.legacy_ui_captcha_verification)) },
         text = {
@@ -790,6 +790,7 @@ fun TwoFactorDialog(
     val working = busy || sendingEmail || sendingNewDeviceEmail
     val canDismiss = !busy && !sendingEmail
     AlertDialog(
+        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
         onDismissRequest = { if (canDismiss) onDismiss() },
         modifier = Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .85f).dp)
             .testTag("bitwarden_two_factor_dialog"),

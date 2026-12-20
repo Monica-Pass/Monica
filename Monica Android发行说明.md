@@ -21,6 +21,12 @@
 - Google Drive、OneDrive 和 WebDAV 重试时会重新检查通行密钥，已恢复可读的密钥会一并备份。新出现的失败项需要再次确认。
 - 修复 OneDrive 在图片、附件等数据缺失时仍可能上传并清理旧备份的问题。修正永久备份的加密标识，兼容旧文件名。
 
+### 编辑与同步界面
+
+- Bitwarden 登录页将服务器和账号信息分组显示，注册和密码提示可在底部面板完成。同步问题可以展开查看，冲突详情分别显示本地和云端版本。
+- 选择密码和绑定验证器时，可以按来源、数据库和分组筛选。添加内容可直接滚动查看全部选项。新建 KeePass 分组时，可在高级设置中填写自动输入序列。
+- 通行密钥进入和退出多选时，卡片保持原有高度。新面板跟随应用配色与全局截屏保护设置。
+
 ### Dock 与 FAB
 
 - 在「设置 → Dock 与 FAB」中可预览底部导航、长按拖动页面排序，并为每个页面配置主按钮侧边和上方的两个快捷入口。拖动时，展开的配置会平滑收起。通行密钥也可以单独放进 Dock。深色模式下，编辑页背景调亮，展开区域更易辨认。
@@ -58,6 +64,12 @@
 - If an automatic Google Drive backup is incomplete, you can retry manually. Google Drive checks again at the next scheduled interval or when selected data changes with backup after changes enabled.
 - Google Drive, OneDrive, and WebDAV recheck passkeys on retry. Recovered keys are included, and new failures require confirmation.
 - Fixed OneDrive uploading and removing older backups when images, attachments, or other data were missing. Permanent encrypted backups now use the correct filename extension, and older names are still recognized.
+
+### Editing and sync
+
+- Bitwarden groups server and account fields on the sign-in screen. Register or request a password hint in a bottom sheet. Expand sync issues and compare local and cloud versions in separate sections.
+- Filter passwords and authenticators by source, database and group. Scroll through all Add content options. Set a default auto-type sequence under advanced options when creating a KeePass group.
+- Passkey cards keep their height when entering and leaving multi-select. The new sheets follow the app palette and screenshot protection setting.
 
 ### Dock & FAB
 

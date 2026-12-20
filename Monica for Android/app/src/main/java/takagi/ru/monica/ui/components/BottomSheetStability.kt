@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.components
 
+import androidx.compose.material3.ModalBottomSheetProperties
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -69,6 +71,7 @@ internal fun MonicaModalBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
+        properties = ModalBottomSheetProperties(securePolicy = rememberDialogScreenshotPolicy()),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = containerColor,
         tonalElevation = tonalElevation,

@@ -1,5 +1,8 @@
 package takagi.ru.monica.bitwarden.ui
 
+import takagi.ru.monica.ui.components.SheetHeading
+import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.components.entryGroupShape
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -97,6 +100,7 @@ private fun ConflictSheet(
     ModalBottomSheet(onDismissRequest = { if (!busy) close() },
         properties = ModalBottomSheetProperties(securePolicy = policy),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SheetHeading(stringResource(R.string.mdbx_ui_compare_versions), close, enabled = !busy)
         LazyColumn(Modifier.fillMaxWidth().testTag("bw_compare"), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
@@ -159,24 +163,29 @@ private fun ConflictSheet(
 
 @Composable
 private fun ConflictField(field: BitwardenConflictField, canReveal: Boolean) {
-    var visible by remember(field) { mutableStateOf(!field.sensitive) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(field.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (field.sensitive && canReveal) IconButton({ visible = !visible }) {
-                    Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        stringResource(if (visible) R.string.hide else R.string.show))
-                }
-            }
-            for ((label, value) in listOf(R.string.bw_conflict_local to field.local, R.string.bw_conflict_server to field.server)) {
-                Text(stringResource(label), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                Text(when {
-                    value.isEmpty() -> "—"
-                    visible -> value
-                    else -> "••••••••"
-                })
+    var revealed by remember(field, canReveal) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().animateMonicaContentSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(field.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            if (field.sensitive && canReveal) IconButton({ revealed = !revealed }) {
+                Icon(if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    stringResource(if (revealed) R.string.hide else R.string.show))
             }
         }
+        listOf(R.string.bw_conflict_local to field.local, R.string.bw_conflict_server to field.server)
+            .forEachIndexed { index, (label, value) ->
+                Surface(Modifier.fillMaxWidth(), shape = entryGroupShape(index, 2),
+                    color = if (index == 0) colors.surfaceContainerHigh else colors.secondaryContainer) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+                        Text(when {
+                            value.isEmpty() -> "—"
+                            !field.sensitive || (revealed && canReveal) -> value
+                            else -> "••••••••"
+                        })
+                    }
+                }
+            }
     }
 }

@@ -1,5 +1,8 @@
 package takagi.ru.monica.bitwarden.ui
 
+import androidx.compose.ui.Alignment
+import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.components.entryGroupShape
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.layout.*
@@ -61,33 +64,45 @@ fun BitwardenSyncQueueScreen(
                 val hasIssues = report != null && (report.items.isNotEmpty() || report.accountFailure != null)
                 val summary = summarizeBitwardenQueue(listOfNotNull(snapshot).filter { current },
                     if (report == null) emptyMap() else mapOf(vault.id to report))
-                item(key = "account:${vault.id}") {
-                    BitwardenSectionTitle(vault.displayLabel(vaultRemarks))
-                    if (vault.displayLabel(vaultRemarks) != vault.email) Text(vault.email, style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
-                }
+                val label = vault.displayLabel(vaultRemarks)
                 if (!current) item(key = "locked:${vault.id}") {
-                    BitwardenSettingRow(stringResource(R.string.bitwarden_queue_locked), Icons.Outlined.Lock,
+                    BitwardenSettingRow(label, Icons.Outlined.Lock,
+                        supporting = stringResource(R.string.bitwarden_queue_locked),
                         modifier = Modifier.testTag("bitwarden_queue_locked_${vault.id}"))
                 } else {
                     item(key = "status:${vault.id}") {
-                        BitwardenSettingRow(queueStatusLabel(status, reviews.size), Icons.Outlined.Sync,
-                            first = true, last = false,
-                            supporting = listOf(stringResource(R.string.legacy_ui_pending_count, summary.pending),
-                                stringResource(R.string.legacy_ui_failed_count, summary.failed)).joinToString(" · "),
-                            modifier = Modifier.testTag("bitwarden_queue_status_${vault.id}"))
-                    }
-                    item(key = "retry:${vault.id}") {
-                        BitwardenSettingRow(stringResource(R.string.legacy_ui_sync), Icons.Outlined.Refresh,
-                            first = false, last = !hasIssues,
-                            enabled = status?.isRunning != true && report?.running != true,
-                            onClick = { if (viewModel.isSyncQueueCurrent(snapshot!!)) viewModel.requestManualSync(vault.id) },
-                            modifier = Modifier.testTag("bitwarden_queue_retry_${vault.id}"))
+                        val running = status?.isRunning == true || report?.running == true
+                        Surface(shape = entryGroupShape(0, if (hasIssues) 2 else 1),
+                            color = MaterialTheme.colorScheme.surfaceContainer) {
+                            Row(Modifier.fillMaxWidth().animateMonicaContentSize().padding(16.dp)
+                                .testTag("bitwarden_queue_status_${vault.id}"),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Cloud, null, tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(label, style = MaterialTheme.typography.titleMedium)
+                                    if (label != vault.email) Text(vault.email, style = MaterialTheme.typography.bodySmall)
+                                    Text(queueStatusLabel(status, reviews.size), color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.labelLarge)
+                                    Text(listOf(stringResource(R.string.legacy_ui_pending_count, summary.pending),
+                                        stringResource(R.string.legacy_ui_failed_count, summary.failed)).joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                FilledTonalIconButton(
+                                    enabled = !running,
+                                    onClick = { if (viewModel.isSyncQueueCurrent(snapshot!!)) viewModel.requestManualSync(vault.id) },
+                                    modifier = Modifier.testTag("bitwarden_queue_retry_${vault.id}"),
+                                ) {
+                                    if (running) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                                    else Icon(Icons.Outlined.Sync, stringResource(R.string.legacy_ui_sync))
+                                }
+                            }
+                        }
                     }
                     if (hasIssues && report != null) {
                         item(key = "issues:${vault.id}") {
                             BitwardenSettingRow(stringResource(R.string.bitwarden_sync_issues_button, report.items.size),
                                 Icons.Outlined.SyncProblem, first = false, last = true,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 onClick = { if (viewModel.isSyncQueueCurrent(snapshot!!)) issueVaultId = vault.id },
                                 modifier = Modifier.testTag("bitwarden_queue_issues_${vault.id}"))
                         }
@@ -97,7 +112,7 @@ fun BitwardenSyncQueueScreen(
                         itemsIndexed(reviews, key = { _, conflict -> "review:${conflict.id}" }) { index, conflict ->
                             BitwardenSettingRow(conflict.entryTitle.ifBlank { stringResource(R.string.bitwarden_sync_issues_no_title) },
                                 Icons.Outlined.SyncProblem, first = index == 0, last = index == reviews.lastIndex,
-                                supporting = stringResource(R.string.mdbx_ui_compare_versions) + " · " + conflict.bitwardenCipherId,
+                                supporting = conflict.bitwardenCipherId, trailingBadge = stringResource(R.string.mdbx_ui_compare_versions),
                                 onClick = { if (viewModel.isSyncQueueCurrent(snapshot!!)) compareId = conflict.id },
                                 modifier = Modifier.testTag("bw_review_${conflict.id}"))
                         }

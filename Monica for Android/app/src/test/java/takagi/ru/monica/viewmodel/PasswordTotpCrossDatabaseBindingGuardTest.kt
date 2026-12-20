@@ -92,16 +92,11 @@ class PasswordTotpCrossDatabaseBindingGuardTest {
         ).readText()
 
         assertTrue(
-            "Password page authenticator picker must expose source filter chips.",
-            passwordScreen.contains("PasswordTotpPickerSourceFilter") &&
-                passwordScreen.contains("filter_keepass") &&
-                passwordScreen.contains("filter_bitwarden") &&
-                passwordScreen.contains("MDBX")
-        )
-        assertTrue(
-            "Authenticator picker search field should hide the Material TextField underline.",
-            passwordScreen.contains("focusedIndicatorColor = Color.Transparent") &&
-                passwordScreen.contains("unfocusedIndicatorColor = Color.Transparent")
+            "Both binding routes should use the same scoped picker.",
+            passwordScreen.contains("VaultItemPicker(stringResource(R.string.select_authenticator_to_bind)") &&
+                passwordPicker.contains("VaultItemPicker(title, rows") &&
+                passwordPicker.contains("filter_keepass") && passwordPicker.contains("filter_bitwarden") &&
+                passwordPicker.contains("filter_mdbx")
         )
         assertTrue(
             "Password binding picker should keep the same underline-free search styling.",

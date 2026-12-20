@@ -1,12 +1,9 @@
 package takagi.ru.monica.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,11 +11,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.CustomFieldDraft
@@ -108,33 +103,21 @@ internal fun ItemEditorAddContent(
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.password_content_add))
     }
-    if (open) ModalBottomSheet(onDismissRequest = { open = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
-            .padding(horizontal = 12.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.password_content_add), style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp))
-            val custom = if (fields != null && onFieldsChange != null) listOf(
-                ItemEditorContentOption("custom_text", R.string.entry_field_text, Icons.Default.TextFields),
-                ItemEditorContentOption("custom_hidden", R.string.entry_field_hidden, Icons.Default.Lock),
-            ) else emptyList()
-            val choices = custom + options
-            choices.forEachIndexed { index, option ->
-                ListItem(
-                    headlineContent = { Text(stringResource(option.title)) },
-                    leadingContent = { Icon(option.icon, null, tint = MaterialTheme.colorScheme.primary) },
-                    trailingContent = if (option.selected) {{ Icon(Icons.Default.Check, null) }} else null,
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                    modifier = Modifier.fillMaxWidth().clip(entryGroupShape(index, choices.size))
-                        .testTag("item_editor_choose_${option.key}").clickable(role = Role.Button) {
-                            open = false
-                            if (option.key.startsWith("custom_") && fields != null && onFieldsChange != null) {
-                                onFieldsChange(fields + CustomFieldDraft(id = CustomFieldDraft.nextTempId(fields.map { it.id }),
-                                    title = "", value = "", isProtected = option.key == "custom_hidden"))
-                                sections.reveal("custom")
-                            } else sections.reveal(option.key)
-                        },
-                )
+    if (open) EditorSheet(stringResource(R.string.password_content_add), { open = false }) {
+        val custom = if (fields != null && onFieldsChange != null) listOf(
+            ItemEditorContentOption("custom_text", R.string.entry_field_text, Icons.Default.TextFields),
+            ItemEditorContentOption("custom_hidden", R.string.entry_field_hidden, Icons.Default.Lock),
+        ) else emptyList()
+        val choices = custom + options
+        choices.forEachIndexed { index, option ->
+            EditorAction(option.title, option.icon, index, choices.size,
+                Modifier.testTag("item_editor_choose_${option.key}"), option.selected) {
+                open = false
+                if (option.key.startsWith("custom_") && fields != null && onFieldsChange != null) {
+                    onFieldsChange(fields + CustomFieldDraft(id = CustomFieldDraft.nextTempId(fields.map { it.id }),
+                        title = "", value = "", isProtected = option.key == "custom_hidden"))
+                    sections.reveal("custom")
+                } else sections.reveal(option.key)
             }
         }
     }

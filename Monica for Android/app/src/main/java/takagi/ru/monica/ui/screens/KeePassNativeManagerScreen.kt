@@ -1,9 +1,23 @@
 package takagi.ru.monica.ui.screens
 
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.PopupProperties
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
+import java.time.ZoneOffset
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.ui.platform.testTag
+import takagi.ru.monica.ui.components.EditorSheet
+import takagi.ru.monica.ui.components.MonicaExpansionChevron
+import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.components.entryGroupShape
 import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.haptic.switchClick
 
-import android.app.DatePickerDialog
 import android.content.Intent
 import android.net.Uri
 
@@ -189,7 +203,6 @@ import takagi.ru.monica.ui.components.CustomFieldSectionHeader
 import takagi.ru.monica.util.PasswordGenerator
 import java.text.DateFormat
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Date
@@ -2893,8 +2906,33 @@ private fun NativeSearchSwitch(label: String, checked: Boolean, onCheckedChange:
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NativeCreateGroupDialog(
+private fun GroupExpiryPicker(expiry: Instant, onDismiss: () -> Unit, onSelect: (Instant) -> Unit) {
+    val zone = ZoneId.systemDefault()
+    // Material dates are UTC midnight. KeePass stores the start of the selected local day.
+    val date = expiry.atZone(zone).toLocalDate()
+    // Existing databases can contain expiry dates outside the Material picker defaults.
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        yearRange = minOf(date.year, 1900)..maxOf(date.year, 2100),
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
+        confirmButton = {
+            TextButton(enabled = state.selectedDateMillis != null, onClick = {
+                val selectedDate = Instant.ofEpochMilli(requireNotNull(state.selectedDateMillis)).atZone(ZoneOffset.UTC).toLocalDate()
+                onSelect(selectedDate.atStartOfDay(zone).toInstant())
+                onDismiss()
+            }) { Text(stringResource(R.string.confirm)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) { DatePicker(state) }
+}
+
+@Composable
+internal fun NativeCreateGroupDialog(
     customIcons: Map<UUID, app.keemobile.kotpass.models.CustomIcon>,
     customIconReferences: Map<UUID, Int>,
     onDismiss: () -> Unit,
@@ -2947,138 +2985,25 @@ private fun NativeCreateGroupDialog(
         }
     }
 
-    fun openDatePicker() {
-        val local = expiryTime.atZone(ZoneId.systemDefault())
-        DatePickerDialog(
-            context,
-            { _, year, month, day ->
-                expiryTime = LocalDate.of(year, month + 1, day)
-                    .atStartOfDay(ZoneId.systemDefault())
-                    .toInstant()
-            },
-            local.year,
-            local.monthValue - 1,
-            local.dayOfMonth,
-        ).show()
+    var pickingDate by remember { mutableStateOf(false) }
+    if (pickingDate) {
+        GroupExpiryPicker(expiryTime, onDismiss = { pickingDate = false }) { expiryTime = it }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(R.string.keepass_native_create_group)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = name,
-                    onValueChange = { name = it; error = null },
-                    label = { Text(stringResource(R.string.folder_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(R.string.notes)) },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = tagsText,
-                    onValueChange = { tagsText = it },
-                    label = { Text(stringResource(R.string.keepass_native_tags)) },
-                    supportingText = { Text(stringResource(R.string.note_tags_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = switchClick(expires) { expires = it }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.expiry_date))
-                        Text(
-                            stringResource(R.string.keepass_native_group_expiration_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = expires, onCheckedChange = { expires = it })
-                }
-                if (expires) {
-                    OutlinedButton(onClick = ::openDatePicker, modifier = Modifier.fillMaxWidth()) {
-                        Text(DateFormat.getDateInstance().format(Date.from(expiryTime)))
-                    }
-                }
-                Text(
-                    stringResource(R.string.keepass_native_custom_icon_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { showCustomIconPicker = true },
-                        enabled = customIcons.isNotEmpty(),
-                        modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.keepass_native_custom_icon_choose)) }
-                    Button(
-                        onClick = { imagePickerLauncher.launch("image/*") },
-                        modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.keepass_native_custom_icon_upload)) }
-                }
-                OutlinedButton(
-                    onClick = { showPredefinedIconPicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(keepassPredefinedIconVector(selectedPredefinedIcon), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.keepass_native_custom_icon_builtin, selectedPredefinedIcon.name))
-                }
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = defaultSequence,
-                    onValueChange = { defaultSequence = it },
-                    label = { Text(stringResource(R.string.keepass_native_default_auto_type_sequence)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Box {
-                    OutlinedButton(onClick = { searchMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.keepass_native_search_policy, groupOverrideLabel(searching)))
-                    }
-                    DropdownMenu(expanded = searchMenuExpanded, onDismissRequest = { searchMenuExpanded = false }) {
-                        GroupOverride.entries.forEach { value ->
-                            DropdownMenuItem(
-                                text = { Text(groupOverrideLabel(value)) },
-                                leadingIcon = { if (searching == value) Icon(Icons.Default.Check, contentDescription = null) },
-                                onClick = { searching = value; searchMenuExpanded = false },
-                            )
-                        }
-                    }
-                }
-                Box {
-                    OutlinedButton(onClick = { autoTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.keepass_native_auto_type_policy, groupOverrideLabel(autoType)))
-                    }
-                    DropdownMenu(expanded = autoTypeMenuExpanded, onDismissRequest = { autoTypeMenuExpanded = false }) {
-                        GroupOverride.entries.forEach { value ->
-                            DropdownMenuItem(
-                                text = { Text(groupOverrideLabel(value)) },
-                                leadingIcon = { if (autoType == value) Icon(Icons.Default.Check, contentDescription = null) },
-                                onClick = { autoType = value; autoTypeMenuExpanded = false },
-                            )
-                        }
-                    }
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    var advanced by remember { mutableStateOf(false) }
+    var iconMenu by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val popupProperties = PopupProperties(focusable = true, securePolicy = rememberDialogScreenshotPolicy())
+    EditorSheet(
+        title = stringResource(R.string.keepass_native_create_group),
+        onDismiss = onDismiss,
+        busy = busy,
+        actions = {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.cancel))
             }
-        },
-        confirmButton = {
             Button(
+                modifier = Modifier.weight(1.35f).testTag("group_create"),
                 enabled = name.isNotBlank() && !busy,
                 onClick = {
                     val parsedTags = tagsText.split(',', ';', '\n')
@@ -3110,10 +3035,122 @@ private fun NativeCreateGroupDialog(
                 else Text(stringResource(R.string.create))
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        },
-    )
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
+                    val bytes = pendingCustomIcon?.bytes ?: selectedCustomIconUuid?.let { customIcons[it]?.data }
+                    val bitmap = remember(bytes) {
+                        bytes?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+                    }
+                    FilledTonalIconButton({ iconMenu = true }, Modifier.size(56.dp).testTag("group_icon"), enabled = !busy) {
+                        val label = stringResource(R.string.keepass_native_custom_icon_title)
+                        if (bitmap != null) Image(bitmap, label, Modifier.size(32.dp))
+                        else Icon(keepassPredefinedIconVector(selectedPredefinedIcon), label)
+                    }
+                    DropdownMenu(properties = popupProperties, expanded = iconMenu, onDismissRequest = { iconMenu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.keepass_native_custom_icon_builtin_picker)) },
+                            onClick = { iconMenu = false; showPredefinedIconPicker = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.keepass_native_custom_icon_choose)) },
+                            enabled = customIcons.isNotEmpty(), onClick = { iconMenu = false; showCustomIconPicker = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.keepass_native_custom_icon_upload)) },
+                            onClick = { iconMenu = false; imagePickerLauncher.launch("image/*") })
+                    }
+                }
+                OutlinedTextField(
+                    enabled = !busy,
+                    shape = DatabaseManagementFieldShape,
+                    value = name,
+                    onValueChange = { name = it; error = null },
+                    label = { Text(stringResource(R.string.folder_name)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f).testTag("group_name"),
+                )
+            }
+            OutlinedTextField(
+                enabled = !busy,
+                shape = DatabaseManagementFieldShape,
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text(stringResource(R.string.notes)) },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                enabled = !busy,
+                shape = DatabaseManagementFieldShape,
+                value = tagsText,
+                onValueChange = { tagsText = it },
+                label = { Text(stringResource(R.string.keepass_native_tags)) },
+                supportingText = { Text(stringResource(R.string.note_tags_placeholder)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Surface(shape = entryGroupShape(0, 2), color = colors.surfaceContainerHigh) {
+                Column(Modifier.fillMaxWidth().animateMonicaContentSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = switchClick(expires) { expires = it }),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.expiry_date), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.keepass_native_group_expiration_hint),
+                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        }
+                        Switch(enabled = !busy, checked = expires, onCheckedChange = { expires = it })
+                    }
+                    if (expires) OutlinedButton(enabled = !busy, onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(DateFormat.getDateInstance().format(Date.from(expiryTime)))
+                    }
+                }
+            }
+        }
+        Surface(shape = entryGroupShape(1, 2), color = colors.surfaceContainerHigh) {
+            Column(Modifier.fillMaxWidth().animateMonicaContentSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth().testTag("group_advanced").clickable(enabled = !busy) { advanced = !advanced }.padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.advanced_options), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    MonicaExpansionChevron(advanced, stringResource(if (advanced) R.string.collapse else R.string.expand))
+                }
+                if (advanced) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        enabled = !busy,
+                        shape = DatabaseManagementFieldShape,
+                        value = defaultSequence,
+                        onValueChange = { defaultSequence = it },
+                        label = { Text(stringResource(R.string.keepass_native_default_auto_type_sequence)) },
+                        modifier = Modifier.fillMaxWidth().testTag("group_sequence"),
+                    )
+                    Box {
+                        OutlinedButton(enabled = !busy, onClick = { searchMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.keepass_native_search_policy, groupOverrideLabel(searching)))
+                        }
+                        DropdownMenu(properties = popupProperties, expanded = searchMenuExpanded, onDismissRequest = { searchMenuExpanded = false }) {
+                            GroupOverride.entries.forEach { value ->
+                                DropdownMenuItem(
+                                    text = { Text(groupOverrideLabel(value)) },
+                                    leadingIcon = { if (searching == value) Icon(Icons.Default.Check, contentDescription = null) },
+                                    onClick = { searching = value; searchMenuExpanded = false },
+                                )
+                            }
+                        }
+                    }
+                    Box {
+                        OutlinedButton(enabled = !busy, onClick = { autoTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.keepass_native_auto_type_policy, groupOverrideLabel(autoType)))
+                        }
+                        DropdownMenu(properties = popupProperties, expanded = autoTypeMenuExpanded, onDismissRequest = { autoTypeMenuExpanded = false }) {
+                            GroupOverride.entries.forEach { value ->
+                                DropdownMenuItem(
+                                    text = { Text(groupOverrideLabel(value)) },
+                                    leadingIcon = { if (autoType == value) Icon(Icons.Default.Check, contentDescription = null) },
+                                    onClick = { autoType = value; autoTypeMenuExpanded = false },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        error?.let { Text(it, Modifier.padding(8.dp), color = colors.error) }
+    }
 
     if (showCustomIconPicker) {
         NativeCustomIconPickerDialog(
@@ -3439,22 +3476,13 @@ private fun NativeGroupPropertiesDialog(
             }
         }
     }
-    fun openDatePicker() {
-        val local = expiryTime.atZone(ZoneId.systemDefault())
-        DatePickerDialog(
-            context,
-            { _, year, month, day ->
-                expiryTime = LocalDate.of(year, month + 1, day)
-                    .atStartOfDay(ZoneId.systemDefault())
-                    .toInstant()
-            },
-            local.year,
-            local.monthValue - 1,
-            local.dayOfMonth,
-        ).show()
+    var pickingDate by remember { mutableStateOf(false) }
+    if (pickingDate) {
+        GroupExpiryPicker(expiryTime, onDismiss = { pickingDate = false }) { expiryTime = it }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
         title = { Text(stringResource(R.string.keepass_native_group_properties)) },
         text = {
             Column(
@@ -3502,7 +3530,7 @@ private fun NativeGroupPropertiesDialog(
                     Switch(checked = expires, onCheckedChange = { expires = it })
                 }
                 if (expires) {
-                    OutlinedButton(onClick = ::openDatePicker, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(DateFormat.getDateInstance().format(Date.from(expiryTime)))
                     }
                 }

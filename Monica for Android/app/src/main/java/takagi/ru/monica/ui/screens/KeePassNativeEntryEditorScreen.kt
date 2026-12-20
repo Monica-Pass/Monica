@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import androidx.compose.ui.window.DialogProperties
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -1137,6 +1139,7 @@ internal fun NativePredefinedIconPickerDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
+        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.keepass_native_custom_icon_builtin_picker)) },
         text = {
@@ -1273,6 +1276,7 @@ internal fun NativeCustomIconPickerDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
+        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.keepass_native_custom_icon_picker_title)) },
         text = {

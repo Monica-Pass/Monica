@@ -1,82 +1,41 @@
 package takagi.ru.monica.ui.components
 
-import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
-import takagi.ru.monica.bitwarden.displayLabel
+import takagi.ru.monica.utils.decodeKeePassPathForDisplay
+import androidx.compose.ui.window.PopupProperties
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import takagi.ru.monica.ui.components.OutlinedTextField
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
-import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+import takagi.ru.monica.bitwarden.displayLabel
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.PasswordEntry
-import takagi.ru.monica.data.bitwarden.BitwardenFolder
-import takagi.ru.monica.data.bitwarden.BitwardenVault
+import takagi.ru.monica.repository.MdbxRepositoryFactory
+import takagi.ru.monica.security.SecurityManager
 
-private enum class PasswordPickerSourceFilter {
-    ALL,
-    LOCAL,
-    KEEPASS,
-    MDBX,
-    BITWARDEN
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PasswordEntryPickerBottomSheet(
     visible: Boolean,
@@ -86,487 +45,220 @@ fun PasswordEntryPickerBottomSheet(
     onSelect: (PasswordEntry) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val vaultRemarks = rememberBitwardenVaultRemarks()
     if (!visible) return
+    val rows = remember(passwords) {
+        passwords.map { entry ->
+            BindingRow(entry, entry.id, entry.title, listOf(entry.username, entry.website), entry.appName,
+                entry.isLocalOnlyEntry(), entry.categoryId, entry.keepassDatabaseId, entry.keepassGroupPath,
+                entry.mdbxDatabaseId, entry.mdbxFolderId, entry.bitwardenVaultId, entry.bitwardenFolderId)
+        }
+    }
+    VaultItemPicker(title, rows, selectedEntryId, onSelect, onDismiss)
+}
 
-    val context = LocalContext.current
-    val database = remember(context) { PasswordDatabase.getDatabase(context) }
-    val keepassDatabases by database.localKeePassDatabaseDao().getAllDatabases().collectAsState(initial = emptyList())
-    val mdbxDatabases by database.localMdbxDatabaseDao().getAvailableDatabases().collectAsState(initial = emptyList())
-    val bitwardenVaults by database.bitwardenVaultDao().getAllVaultsFlow().collectAsState(initial = emptyList())
-    var foldersByVault by remember { mutableStateOf<Map<Long, List<BitwardenFolder>>>(emptyMap()) }
+internal class BindingRow<T>(
+    val item: T, val id: Long, val title: String, val details: List<String>, val appName: String,
+    val local: Boolean, val category: Long?, val keepass: Long?, val groupPath: String?,
+    val mdbx: Long?, val mdbxFolder: String?, val vault: Long?, val folder: String?,
+) {
+    val supporting = details.filter(String::isNotBlank).joinToString(" · ")
+}
+
+private enum class Source(val label: Int, val icon: ImageVector) {
+    ALL(R.string.filter_all, Icons.Default.AllInclusive),
+    LOCAL(R.string.filter_local_only, Icons.Default.PhoneAndroid),
+    KEEPASS(R.string.filter_keepass, Icons.Default.Storage),
+    MDBX(R.string.filter_mdbx, Icons.Default.Folder),
+    BITWARDEN(R.string.filter_bitwarden, Icons.Default.Cloud)
+}
+
+private data class Scope(val source: Source, val database: Long? = null, val folder: String? = null) {
+    fun matches(row: BindingRow<*>): Boolean = when (source) {
+        Source.ALL -> true
+        Source.LOCAL -> row.local && (folder == null || row.category?.toString() == folder)
+        Source.KEEPASS -> row.keepass != null && (database == null || row.keepass == database) &&
+            (folder == null || row.groupPath == folder)
+        Source.MDBX -> row.mdbx != null && (database == null || row.mdbx == database) &&
+            (folder == null || row.mdbxFolder == folder)
+        Source.BITWARDEN -> row.vault != null && (database == null || row.vault == database) &&
+            (folder == null || row.folder == folder)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun <T> VaultItemPicker(
+    title: String, rows: List<BindingRow<T>>, selectedId: Long?, onSelect: (T) -> Unit, onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    val db = remember(context) { PasswordDatabase.getDatabase(context) }
+    val remarks = rememberBitwardenVaultRemarks()
+    val keepass by remember(db) { db.localKeePassDatabaseDao().getAllDatabases() }.collectAsState(emptyList())
+    val mdbx by remember(db) { db.localMdbxDatabaseDao().getAvailableDatabases() }.collectAsState(emptyList())
+    val vaults by remember(db) { db.bitwardenVaultDao().getAllVaultsFlow() }.collectAsState(emptyList())
+    val categories by remember(db) { db.categoryDao().getAllCategories() }.collectAsState(emptyList())
+    val databases = remember(keepass, mdbx, vaults, remarks) {
+        mapOf(Source.KEEPASS to keepass.associate { it.id to it.name },
+            Source.MDBX to mdbx.associate { it.id to it.name },
+            Source.BITWARDEN to vaults.associate { it.id to it.displayLabel(remarks) })
+    }
+    val folders = remember { mutableStateMapOf<Scope, Map<String, String>>() }
+    LaunchedEffect(categories) {
+        folders[Scope(Source.LOCAL)] = categories.associate { it.id.toString() to it.name }
+    }
+    LaunchedEffect(rows) {
+        folders.keys.filter { it.source == Source.KEEPASS }.forEach { folders.remove(it) }
+        rows.groupBy { it.keepass }.forEach { (id, entries) ->
+            if (id != null) folders[Scope(Source.KEEPASS, id)] = entries.mapNotNull { it.groupPath }
+                .filter(String::isNotBlank).distinct().associateWith(::decodeKeePassPathForDisplay)
+        }
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    var source by rememberSaveable { mutableStateOf(Source.ALL) }
+    var database by rememberSaveable { mutableStateOf<Long?>(null) }
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    val active = Scope(source, database, folder)
+    var browsing by remember { mutableStateOf<Scope?>(null) }
+    val vaultId = browsing?.takeIf { it.source == Source.BITWARDEN }?.database
+        ?: database?.takeIf { source == Source.BITWARDEN && folder != null }
+    LaunchedEffect(vaultId) {
+        if (vaultId != null) {
+            db.bitwardenFolderDao().getFoldersByVaultFlow(vaultId).collect { list ->
+                folders[Scope(Source.BITWARDEN, vaultId)] = list.associate { it.bitwardenFolderId to it.name }
+            }
+        }
+    }
+    val mdbxId = browsing?.takeIf { it.source == Source.MDBX }?.database
+        ?: database?.takeIf { source == Source.MDBX && folder != null }
+    LaunchedEffect(mdbxId) {
+        if (mdbxId == null) return@LaunchedEffect
+        folders[Scope(Source.MDBX, mdbxId)] = withContext(Dispatchers.IO) {
+            val list = runCatching {
+                MdbxRepositoryFactory.create(context, db, SecurityManager(context)).listFolders(mdbxId)
+            }.getOrDefault(emptyList())
+            val names = list.associate { it.folderId to it.name }
+            list.associate { folder ->
+                val path = folder.pathKey.split('/').mapNotNull(names::get).joinToString(" / ")
+                folder.folderId to path.ifBlank { folder.name }
+            }
+        }
+    }
+    val filtered = remember(rows, query, active) {
+        val term = query.trim()
+        if (active.source == Source.ALL && term.isEmpty()) return@remember rows
+        rows.filter { row -> active.matches(row) && (term.isEmpty() || row.title.contains(term, true) ||
+            row.appName.contains(term, true) || row.details.any { it.contains(term, true) }) }
+    }
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-
-    LaunchedEffect(bitwardenVaults) {
-        foldersByVault = withContext(Dispatchers.IO) {
-            bitwardenVaults.associate { vault ->
-                vault.id to database.bitwardenFolderDao().getFoldersByVault(vault.id)
+    val colors = MaterialTheme.colorScheme
+    fun applyFilter(next: Scope) {
+        source = next.source
+        database = next.database
+        folder = next.folder
+        browsing = null
+    }
+    MonicaModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            SheetHeading(title, onDismiss)
+            TextField(query, { query = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                placeholder = { Text(stringResource(R.string.search)) }, singleLine = true,
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = {
+                    Box {
+                        IconButton({ browsing = Scope(Source.ALL) }) {
+                            Icon(Icons.Default.Tune, stringResource(R.string.filter_title),
+                                tint = if (source == Source.ALL) colors.onSurfaceVariant else colors.primary)
+                        }
+                        ScopeMenu(browsing, active, databases, folders, { browsing = it }, ::applyFilter)
+                    }
+                }, shape = RoundedCornerShape(28.dp), colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+            Column(Modifier.fillMaxWidth().animateMonicaContentSize()) {
+                if (source != Source.ALL) {
+                    val path = listOfNotNull(stringResource(source.label), databases[source]?.get(database),
+                        folders[active.copy(folder = null)]?.get(folder)).joinToString(" / ")
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(path, Modifier.weight(1f), color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        IconButton({ applyFilter(Scope(Source.ALL)) }) { Icon(Icons.Default.Close, stringResource(R.string.clear)) }
+                    }
+                }
+            }
+            Text(stringResource(R.string.password_picker_results_count, filtered.size),
+                Modifier.padding(start = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.labelMedium)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 480.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (filtered.isEmpty()) item { Text(stringResource(R.string.no_results), Modifier.padding(24.dp)) }
+                itemsIndexed(filtered, key = { _, row -> row.id }) { index, row ->
+                    val origin = when {
+                        row.vault != null -> Scope(Source.BITWARDEN, row.vault, row.folder)
+                        row.keepass != null -> Scope(Source.KEEPASS, row.keepass, row.groupPath)
+                        row.mdbx != null -> Scope(Source.MDBX, row.mdbx, row.mdbxFolder)
+                        else -> Scope(Source.LOCAL, folder = row.category?.toString())
+                    }
+                    val label = listOfNotNull(stringResource(origin.source.label),
+                        databases[origin.source]?.get(origin.database),
+                        folders[origin.copy(folder = null)]?.get(origin.folder)).joinToString(" · ")
+                    val chosen = row.id == selectedId
+                    Surface(onClick = { scope.launch { state.hide(); onSelect(row.item) } },
+                        modifier = Modifier.fillMaxWidth().semantics { selected = chosen },
+                        shape = entryGroupShape(index, filtered.size),
+                        color = if (chosen) colors.secondaryContainer else colors.surfaceContainerHigh) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(origin.source.icon, null, tint = colors.primary)
+                            Column(Modifier.weight(1f)) {
+                                Text(row.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (row.supporting.isNotBlank()) Text(row.supporting, style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (chosen) Icon(Icons.Default.CheckCircle, null)
+                        }
+                    }
+                }
             }
         }
     }
+}
 
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var sourceFilter by rememberSaveable { mutableStateOf(PasswordPickerSourceFilter.ALL) }
-    var selectedKeePassDatabaseId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var selectedMdbxDatabaseId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var selectedVaultId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var selectedFolderId by rememberSaveable { mutableStateOf<String?>(null) }
-
-    var keepassMenuExpanded by remember { mutableStateOf(false) }
-    var mdbxMenuExpanded by remember { mutableStateOf(false) }
-    var vaultMenuExpanded by remember { mutableStateOf(false) }
-    var folderMenuExpanded by remember { mutableStateOf(false) }
-
-    val keepassNameById = remember(keepassDatabases) {
-        keepassDatabases.associate { it.id to it.name }
-    }
-    val mdbxNameById = remember(mdbxDatabases) {
-        mdbxDatabases.associate { it.id to it.name }
-    }
-    val vaultLabelById = remember(vaultRemarks, bitwardenVaults) {
-        bitwardenVaults.associate { vault ->
-            val label = vault.displayLabel(vaultRemarks)
-            vault.id to label
-        }
-    }
-    val selectedVaultFolders = remember(selectedVaultId, foldersByVault) {
-        selectedVaultId?.let { foldersByVault[it] }.orEmpty()
-    }
-    val folderNameById = remember(selectedVaultFolders) {
-        selectedVaultFolders.associate { it.bitwardenFolderId to it.name }
-    }
-
-    val filteredPasswords = remember(
-        passwords,
-        searchQuery,
-        sourceFilter,
-        selectedKeePassDatabaseId,
-        selectedMdbxDatabaseId,
-        selectedVaultId,
-        selectedFolderId
-    ) {
-        val query = searchQuery.trim()
-        passwords.filter { entry ->
-            val matchesQuery = query.isBlank() || listOf(
-                entry.title,
-                entry.username,
-                entry.website,
-                entry.appName
-            ).any { value -> value.contains(query, ignoreCase = true) }
-
-            val matchesSource = when (sourceFilter) {
-                PasswordPickerSourceFilter.ALL -> true
-                PasswordPickerSourceFilter.LOCAL -> entry.isLocalOnlyEntry()
-                PasswordPickerSourceFilter.KEEPASS -> {
-                    val keepassId = entry.keepassDatabaseId
-                    keepassId != null && (selectedKeePassDatabaseId == null || keepassId == selectedKeePassDatabaseId)
-                }
-                PasswordPickerSourceFilter.MDBX -> {
-                    val mdbxId = entry.mdbxDatabaseId
-                    mdbxId != null && (selectedMdbxDatabaseId == null || mdbxId == selectedMdbxDatabaseId)
-                }
-                PasswordPickerSourceFilter.BITWARDEN -> {
-                    val vaultId = entry.bitwardenVaultId
-                    val folderId = entry.bitwardenFolderId
-                    vaultId != null &&
-                        (selectedVaultId == null || vaultId == selectedVaultId) &&
-                        (selectedFolderId == null || folderId == selectedFolderId)
-                }
-            }
-
-            matchesQuery && matchesSource
-        }
-    }
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    MonicaModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = stringResource(R.string.password_picker_results_count, filteredPasswords.size),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            TextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.search)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                    errorIndicatorColor = Color.Transparent
-                )
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = sourceFilter == PasswordPickerSourceFilter.ALL,
-                    onClick = {
-                        sourceFilter = PasswordPickerSourceFilter.ALL
-                        selectedKeePassDatabaseId = null
-                        selectedMdbxDatabaseId = null
-                        selectedVaultId = null
-                        selectedFolderId = null
-                    },
-                    label = { Text(stringResource(R.string.filter_all)) }
-                )
-                FilterChip(
-                    selected = sourceFilter == PasswordPickerSourceFilter.LOCAL,
-                    onClick = {
-                        sourceFilter = PasswordPickerSourceFilter.LOCAL
-                        selectedKeePassDatabaseId = null
-                        selectedMdbxDatabaseId = null
-                        selectedVaultId = null
-                        selectedFolderId = null
-                    },
-                    label = { Text(stringResource(R.string.filter_local_only)) }
-                )
-                FilterChip(
-                    selected = sourceFilter == PasswordPickerSourceFilter.KEEPASS,
-                    onClick = {
-                        sourceFilter = PasswordPickerSourceFilter.KEEPASS
-                        selectedMdbxDatabaseId = null
-                        selectedVaultId = null
-                        selectedFolderId = null
-                    },
-                    label = { Text(stringResource(R.string.filter_keepass)) }
-                )
-                FilterChip(
-                    selected = sourceFilter == PasswordPickerSourceFilter.MDBX,
-                    onClick = {
-                        sourceFilter = PasswordPickerSourceFilter.MDBX
-                        selectedKeePassDatabaseId = null
-                        selectedVaultId = null
-                        selectedFolderId = null
-                    },
-                    label = { Text("MDBX") }
-                )
-                FilterChip(
-                    selected = sourceFilter == PasswordPickerSourceFilter.BITWARDEN,
-                    onClick = {
-                        sourceFilter = PasswordPickerSourceFilter.BITWARDEN
-                        selectedKeePassDatabaseId = null
-                        selectedMdbxDatabaseId = null
-                    },
-                    label = { Text(stringResource(R.string.filter_bitwarden)) }
-                )
-            }
-
-            if (sourceFilter == PasswordPickerSourceFilter.KEEPASS) {
-                ExposedDropdownMenuBox(
-                    expanded = keepassMenuExpanded,
-                    onExpandedChange = { keepassMenuExpanded = !keepassMenuExpanded }
-                ) {
-                    OutlinedTextField(
-                        readOnly = true,
-                        value = selectedKeePassDatabaseId?.let { keepassNameById[it] }
-                            ?: stringResource(R.string.password_picker_all_databases),
-                        onValueChange = {},
-                        label = { Text(stringResource(R.string.password_picker_filter_database)) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = keepassMenuExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        singleLine = true
-                    )
-                    ExposedDropdownMenu(
-                        expanded = keepassMenuExpanded,
-                        onDismissRequest = { keepassMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.password_picker_all_databases)) },
-                            onClick = {
-                                selectedKeePassDatabaseId = null
-                                keepassMenuExpanded = false
-                            }
-                        )
-                        keepassDatabases.forEach { databaseItem ->
-                            DropdownMenuItem(
-                                text = { Text(databaseItem.name) },
-                                onClick = {
-                                    selectedKeePassDatabaseId = databaseItem.id
-                                    keepassMenuExpanded = false
-                                }
-                            )
-                        }
+@Composable
+private fun ScopeMenu(
+    browsing: Scope?, active: Scope, databases: Map<Source, Map<Long, String>>,
+    folders: Map<Scope, Map<String, String>>, browse: (Scope?) -> Unit, select: (Scope) -> Unit,
+) {
+    if (browsing == null) return
+    DropdownMenu(expanded = true, onDismissRequest = { browse(null) }, modifier = Modifier.width(260.dp),
+        properties = PopupProperties(focusable = true, securePolicy = rememberDialogScreenshotPolicy())) {
+        Column(Modifier.fillMaxWidth().animateMonicaContentSize().padding(horizontal = 8.dp)) {
+            @Composable fun option(label: String, value: Scope, deeper: Boolean) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).clickable { select(value) }.heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (active == value) Icons.Default.Check else value.source.icon, null, Modifier.size(20.dp))
+                        Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (deeper) IconButton({ browse(value) }) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.expand) + " " + label)
                     }
                 }
             }
-
-            if (sourceFilter == PasswordPickerSourceFilter.MDBX) {
-                ExposedDropdownMenuBox(
-                    expanded = mdbxMenuExpanded,
-                    onExpandedChange = { mdbxMenuExpanded = !mdbxMenuExpanded }
-                ) {
-                    OutlinedTextField(
-                        readOnly = true,
-                        value = selectedMdbxDatabaseId?.let { mdbxNameById[it] }
-                            ?: stringResource(R.string.password_picker_all_databases),
-                        onValueChange = {},
-                        label = { Text(stringResource(R.string.password_picker_filter_database)) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mdbxMenuExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        singleLine = true
-                    )
-                    ExposedDropdownMenu(
-                        expanded = mdbxMenuExpanded,
-                        onDismissRequest = { mdbxMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.password_picker_all_databases)) },
-                            onClick = {
-                                selectedMdbxDatabaseId = null
-                                mdbxMenuExpanded = false
-                            }
-                        )
-                        mdbxDatabases.forEach { databaseItem ->
-                            DropdownMenuItem(
-                                text = { Text(databaseItem.name) },
-                                onClick = {
-                                    selectedMdbxDatabaseId = databaseItem.id
-                                    mdbxMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (sourceFilter == PasswordPickerSourceFilter.BITWARDEN) {
-                ExposedDropdownMenuBox(
-                    expanded = vaultMenuExpanded,
-                    onExpandedChange = { vaultMenuExpanded = !vaultMenuExpanded }
-                ) {
-                    OutlinedTextField(
-                        readOnly = true,
-                        value = selectedVaultId?.let { vaultLabelById[it] }
-                            ?: stringResource(R.string.password_picker_all_vaults),
-                        onValueChange = {},
-                        label = { Text(stringResource(R.string.password_picker_filter_vault)) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = vaultMenuExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        singleLine = true
-                    )
-                    ExposedDropdownMenu(
-                        expanded = vaultMenuExpanded,
-                        onDismissRequest = { vaultMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.password_picker_all_vaults)) },
-                            onClick = {
-                                selectedVaultId = null
-                                selectedFolderId = null
-                                vaultMenuExpanded = false
-                            }
-                        )
-                        bitwardenVaults.forEach { vault ->
-                            val label = vaultLabelById[vault.id].orEmpty()
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    selectedVaultId = vault.id
-                                    selectedFolderId = null
-                                    vaultMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                if (selectedVaultId != null) {
-                    ExposedDropdownMenuBox(
-                        expanded = folderMenuExpanded,
-                        onExpandedChange = { folderMenuExpanded = !folderMenuExpanded }
-                    ) {
-                        OutlinedTextField(
-                            readOnly = true,
-                            value = selectedFolderId?.let { folderNameById[it] }
-                                ?: stringResource(R.string.password_picker_all_folders),
-                            onValueChange = {},
-                            label = { Text(stringResource(R.string.password_picker_filter_folder)) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = folderMenuExpanded) },
-                            modifier = Modifier
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth(),
-                            singleLine = true
-                        )
-                        ExposedDropdownMenu(
-                            expanded = folderMenuExpanded,
-                            onDismissRequest = { folderMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.password_picker_all_folders)) },
-                                onClick = {
-                                    selectedFolderId = null
-                                    folderMenuExpanded = false
-                                }
-                            )
-                            selectedVaultFolders.forEach { folder ->
-                                DropdownMenuItem(
-                                    text = { Text(folder.name) },
-                                    onClick = {
-                                        selectedFolderId = folder.bitwardenFolderId
-                                        folderMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (filteredPasswords.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 40.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.no_results),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            if (browsing.source == Source.ALL) {
+                Source.entries.forEach { source ->
+                    option(stringResource(source.label), Scope(source),
+                        !databases[source].isNullOrEmpty() || !folders[Scope(source)].isNullOrEmpty())
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredPasswords, key = { it.id }) { entry ->
-                        val sourceLabel = when {
-                            entry.bitwardenVaultId != null -> {
-                                val vaultText = vaultLabelById[entry.bitwardenVaultId].orEmpty()
-                                val folderText = entry.bitwardenFolderId?.let { folderId ->
-                                    foldersByVault[entry.bitwardenVaultId]?.firstOrNull { it.bitwardenFolderId == folderId }?.name
-                                } ?: stringResource(R.string.category_none)
-                                "${stringResource(R.string.filter_bitwarden)} · $vaultText · $folderText"
-                            }
-                            entry.keepassDatabaseId != null -> {
-                                val dbName = keepassNameById[entry.keepassDatabaseId]
-                                    ?: entry.keepassDatabaseId.toString()
-                                "${stringResource(R.string.filter_keepass)} · $dbName"
-                            }
-                            entry.mdbxDatabaseId != null -> {
-                                val dbName = mdbxNameById[entry.mdbxDatabaseId]
-                                    ?: entry.mdbxDatabaseId.toString()
-                                "MDBX · $dbName"
-                            }
-                            else -> stringResource(R.string.filter_local_only)
-                        }
-
-                        val selected = entry.id == selectedEntryId
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    scope.launch {
-                                        sheetState.hide()
-                                        onSelect(entry)
-                                    }
-                                },
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                }
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = when {
-                                        entry.bitwardenVaultId != null -> Icons.Default.Cloud
-                                        entry.keepassDatabaseId != null -> Icons.Default.Storage
-                                        entry.mdbxDatabaseId != null -> Icons.Default.Folder
-                                        else -> Icons.Default.PhoneAndroid
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    }
-                                )
-
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = entry.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    val supporting = listOf(entry.username, entry.website)
-                                        .filter { it.isNotBlank() }
-                                        .joinToString(" · ")
-                                    if (supporting.isNotBlank()) {
-                                        Text(
-                                            text = supporting,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Text(
-                                        text = sourceLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                if (selected) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                        }
-                    }
+                val parent = if (browsing.database == null) Scope(Source.ALL) else Scope(browsing.source)
+                DropdownMenuItem(text = { Text(stringResource(R.string.back)) }, onClick = { browse(parent) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) })
+                option(databases[browsing.source]?.get(browsing.database) ?: stringResource(browsing.source.label), browsing, false)
+                if (browsing.database == null) databases[browsing.source]?.forEach { (id, label) ->
+                    val child = Scope(browsing.source, id)
+                    option(label, child, child.source != Source.KEEPASS || !folders[child].isNullOrEmpty())
                 }
+                folders[browsing]?.forEach { (id, label) -> option(label, browsing.copy(folder = id), false) }
             }
         }
     }

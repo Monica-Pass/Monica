@@ -1,22 +1,16 @@
 package takagi.ru.monica.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import takagi.ru.monica.data.model.PasswordContentBlocks
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 
@@ -50,57 +44,24 @@ fun PasswordContentMenu(
     onAddBlock: ((PasswordContentBlocks.Kind) -> Unit)? = null,
     onAddCredential: (() -> Unit)? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
-            Text(stringResource(R.string.password_content_add), style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
-            Text(stringResource(R.string.password_content_same_item), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp))
-            if (onAddCredential != null) {
-                Surface(onClick = onAddCredential, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("add_project_credential")) {
-                    ListItem(headlineContent = { Text(stringResource(R.string.project_credential)) },
-                        leadingContent = { Icon(Icons.Default.Person, null) }, trailingContent = { Icon(Icons.Default.Add, null) },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh))
-                }
+    EditorSheet(stringResource(R.string.password_content_add), onDismiss) {
+        if (onAddCredential != null) {
+            EditorAction(R.string.project_credential, Icons.Default.Person, 0, 1,
+                Modifier.testTag("add_project_credential"), onClick = onAddCredential)
+            Spacer(Modifier.height(8.dp))
+        }
+        if (onAddBlock != null) {
+            val kinds = listOf(PasswordContentBlocks.Kind.API_KEY, PasswordContentBlocks.Kind.API_TOKEN,
+                PasswordContentBlocks.Kind.SSH_KEY, PasswordContentBlocks.Kind.QR_CODE, PasswordContentBlocks.Kind.GPG_KEY)
+            kinds.forEachIndexed { index, kind ->
+                EditorAction(kind.labelRes(), kind.blockIcon(), index, kinds.size,
+                    Modifier.testTag("block_add_${kind.name}")) { onAddBlock(kind) }
             }
-            if (onAddBlock != null) {
-                var more by remember { mutableStateOf(false) }
-                val kinds = listOf(PasswordContentBlocks.Kind.API_KEY, PasswordContentBlocks.Kind.API_TOKEN,
-                    PasswordContentBlocks.Kind.SSH_KEY, PasswordContentBlocks.Kind.QR_CODE) +
-                    if (more) listOf(PasswordContentBlocks.Kind.GPG_KEY) else emptyList()
-                kinds.forEachIndexed { index, kind ->
-                    Surface(onClick = { onAddBlock(kind) }, shape = entryGroupShape(index, kinds.size),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp).testTag("block_add_${kind.name}")) {
-                        ListItem(headlineContent = { Text(stringResource(kind.labelRes())) },
-                            leadingContent = { Icon(kind.blockIcon(), null) }, trailingContent = { Icon(Icons.Default.Add, null) },
-                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh))
-                    }
-                }
-                if (!more) TextButton(onClick = { more = true }) { Text(stringResource(R.string.content_block_more)) }
-                Spacer(Modifier.height(12.dp))
-            }
-            sections.forEachIndexed { index, section ->
-                val shape = RoundedCornerShape(
-                    topStart = if (index == 0) 24.dp else 4.dp,
-                    topEnd = if (index == 0) 24.dp else 4.dp,
-                    bottomStart = if (index == sections.lastIndex) 24.dp else 4.dp,
-                    bottomEnd = if (index == sections.lastIndex) 24.dp else 4.dp,
-                )
-                ListItem(
-                    headlineContent = { Text(stringResource(section.title)) },
-                    supportingContent = { Text(stringResource(section.description)) },
-                    leadingContent = { Icon(section.icon, null, tint = MaterialTheme.colorScheme.primary) },
-                    trailingContent = { Icon(Icons.Default.Add, contentDescription = null) },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(shape)
-                        .testTag("password_content_choose_${section.name}")
-                        .clickable(role = Role.Button) { onAdd(section) },
-                )
-            }
+            Spacer(Modifier.height(8.dp))
+        }
+        sections.forEachIndexed { index, section ->
+            EditorAction(section.title, section.icon, index, sections.size,
+                Modifier.testTag("password_content_choose_${section.name}")) { onAdd(section) }
         }
     }
 }

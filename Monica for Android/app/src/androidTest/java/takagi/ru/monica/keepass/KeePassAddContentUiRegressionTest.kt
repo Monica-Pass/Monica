@@ -115,7 +115,7 @@ class KeePassAddContentUiRegressionTest {
                         closeDetails()
                         for (kind in PasswordContentBlocks.Kind.entries) {
                             menu()
-                            if (kind == PasswordContentBlocks.Kind.GPG_KEY) compose.onNodeWithText(context.getString(R.string.content_block_more)).performScrollTo().performClick()
+                            compose.onNodeWithText(context.getString(R.string.content_block_more)).assertDoesNotExist()
                             compose.onNodeWithTag("block_add_${kind.name}").performScrollTo().performClick()
                             compose.onNodeWithTag("block_title").performScrollTo().performTextReplacement("UI $kind")
                             val values = when (kind) {

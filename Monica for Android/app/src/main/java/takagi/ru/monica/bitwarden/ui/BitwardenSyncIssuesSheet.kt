@@ -1,12 +1,18 @@
 package takagi.ru.monica.bitwarden.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import takagi.ru.monica.ui.components.SheetHeading
+import takagi.ru.monica.ui.components.MonicaExpansionChevron
+import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.components.entryGroupShape
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import kotlinx.coroutines.launch
 import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -63,7 +69,6 @@ internal fun BitwardenSyncIssuesSheet(
     onCompare: (Long) -> Unit = {},
     onOpenItem: ((String, Long?, Boolean) -> Unit)? = null,
 ) {
-    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     val items = report.items.filter {
         query.isBlank() || it.itemId.contains(query, ignoreCase = true) ||
@@ -72,16 +77,17 @@ internal fun BitwardenSyncIssuesSheet(
     ModalBottomSheet(onDismissRequest = onDismiss,
         properties = ModalBottomSheetProperties(securePolicy = rememberDialogScreenshotPolicy()),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SheetHeading(stringResource(R.string.bitwarden_sync_issues_title), onDismiss)
         LazyColumn(Modifier.fillMaxWidth().testTag("bitwarden_sync_issues"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item {
-                Text(stringResource(R.string.bitwarden_sync_issues_title), style = MaterialTheme.typography.titleLarge)
                 Text(account, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.bitwarden_sync_issues_help), style = MaterialTheme.typography.bodySmall)
             }
             item {
+                Spacer(Modifier.height(8.dp))
                 if (report.running) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(stringResource(R.string.bitwarden_sync_issues_running))
@@ -96,37 +102,49 @@ internal fun BitwardenSyncIssuesSheet(
             }
             if (report.items.isNotEmpty()) item {
                 OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.bitwarden_sync_issues_search)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth().testTag("bitwarden_sync_issues_search"))
+                    shape = RoundedCornerShape(24.dp), singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("bitwarden_sync_issues_search"))
             }
             if (items.isEmpty()) item {
                 Text(stringResource(if (report.items.isEmpty()) R.string.bitwarden_sync_issues_empty
                     else R.string.bitwarden_sync_issues_no_matches))
             }
-            items(items) { issue ->
+            itemsIndexed(items) { index, issue ->
                 val conflict = conflicts.firstOrNull { it.bitwardenCipherId == issue.itemId }
                 val canOpen = onOpenItem != null && issue.kind == SyncIssueKind.CIPHER &&
                     issue.phase in listOf(SyncIssuePhase.DOWNLOAD, SyncIssuePhase.UPDATE)
-                val modifier = if (canOpen) Modifier.clickable { onOpenItem(issue.itemId, conflict?.id, false) } else Modifier
-                Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(issue.title ?: stringResource(R.string.bitwarden_sync_issues_no_title),
-                            style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(issue.kind.label()) + " · " + stringResource(issue.phase.label()),
-                            style = MaterialTheme.typography.labelLarge)
-                        SelectionContainer {
-                            Text(stringResource(R.string.bitwarden_sync_issues_id, issue.itemId),
-                                style = MaterialTheme.typography.bodySmall)
+                var expanded by remember(issue, report.startedAt) { mutableStateOf(true) }
+                Card(Modifier.fillMaxWidth(), shape = entryGroupShape(index, items.size),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    Column(Modifier.fillMaxWidth().animateMonicaContentSize().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).clickable {
+                                if (canOpen) onOpenItem(issue.itemId, conflict?.id, false) else expanded = !expanded
+                            }) {
+                                Text(issue.title ?: stringResource(R.string.bitwarden_sync_issues_no_title),
+                                    style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(issue.kind.label()) + " · " + stringResource(issue.phase.label()),
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                            IconButton({ expanded = !expanded }) {
+                                MonicaExpansionChevron(expanded, stringResource(if (expanded) R.string.collapse else R.string.expand))
+                            }
                         }
-                        Text(stringResource(issue.reason.label()), style = MaterialTheme.typography.bodyMedium)
-                        if (issue.kind == SyncIssueKind.CIPHER) {
-                            FlowRow(verticalArrangement = Arrangement.Center) {
-                                if (conflict != null) {
-                                    FilledTonalButton({ onCompare(conflict.id) }, Modifier.testTag("bw_issue_compare_${conflict.id}")) {
-                                        Text(stringResource(R.string.mdbx_ui_compare_versions))
+                        if (expanded) {
+                            SelectionContainer {
+                                Text(stringResource(R.string.bitwarden_sync_issues_id, issue.itemId),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(stringResource(issue.reason.label()), style = MaterialTheme.typography.bodyMedium)
+                            if (issue.kind == SyncIssueKind.CIPHER) {
+                                FlowRow(verticalArrangement = Arrangement.Center) {
+                                    if (conflict != null) {
+                                        FilledTonalButton({ onCompare(conflict.id) }, Modifier.testTag("bw_issue_compare_${conflict.id}")) {
+                                            Text(stringResource(R.string.mdbx_ui_compare_versions))
+                                        }
                                     }
+                                    if (canOpen) SyncItemActions(issue.itemId) { onOpenItem(issue.itemId, conflict?.id, it) }
                                 }
-                                if (canOpen) SyncItemActions(issue.itemId) { onOpenItem(issue.itemId, conflict?.id, it) }
                             }
                         }
                     }

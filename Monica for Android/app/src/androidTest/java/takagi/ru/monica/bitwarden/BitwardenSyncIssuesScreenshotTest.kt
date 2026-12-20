@@ -1,5 +1,10 @@
 package takagi.ru.monica.bitwarden
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.material3.MaterialTheme
+import takagi.ru.monica.data.ColorScheme
+import takagi.ru.monica.ui.components.PasswordContentMenu
+import takagi.ru.monica.ui.components.PasswordContentSection
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -80,6 +85,52 @@ class BitwardenSyncIssuesScreenshotTest {
         runBlocking { settings.updateScreenshotProtectionEnabled(previousProtection) }
         compose.runOnIdle {
             compose.activity.window.setFlags(previousParentFlags and secureFlag, secureFlag)
+        }
+    }
+
+    @Test fun openEditorFollowsThemeAndScreenshotSetting() {
+        setProtection(false)
+        visible = true
+        var dark by mutableStateOf(false)
+        var surface = 0
+        compose.setContent {
+            MonicaTheme(darkTheme = dark, colorScheme = if (dark) ColorScheme.FOREST_GREEN else ColorScheme.OCEAN_BLUE) {
+                val color = MaterialTheme.colorScheme.surfaceContainerHigh.toArgb()
+                androidx.compose.runtime.SideEffect { surface = color }
+                if (visible) PasswordContentMenu(PasswordContentSection.entries, {}, { visible = false })
+            }
+        }
+        val window = awaitWindowProtection(false, false, "editor-light")
+        val light = compose.runOnIdle { surface }
+        assertEditorSurface(light)
+        setProtection(true)
+        assertSame(window, awaitWindowProtection(true, true, "editor-protected"))
+        compose.runOnIdle { dark = true }
+        setProtection(false)
+        assertSame(window, awaitWindowProtection(false, false, "editor-dark"))
+        val night = compose.runOnIdle { surface }
+        assertTrue(light != night)
+        assertEditorSurface(night)
+        dismissAndAssertParent(false)
+    }
+
+    private fun assertEditorSurface(expected: Int) {
+        compose.onNodeWithTag("password_content_choose_NOTES").assertIsDisplayed()
+        // Match actual card pixels in a full display capture, including the separate sheet window.
+        compose.waitUntil(5_000) {
+            val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return@waitUntil false
+            try {
+                var hits = 0
+                for (y in 0 until bitmap.height step 10) for (x in 0 until bitmap.width step 10) {
+                    val pixel = bitmap.getPixel(x, y)
+                    if ((0..16 step 8).all { shift ->
+                            kotlin.math.abs(((pixel shr shift) and 255) - ((expected shr shift) and 255)) <= 2
+                        }) hits++
+                }
+                hits > bitmap.width * bitmap.height / 5000
+            } finally {
+                bitmap.recycle()
+            }
         }
     }
 

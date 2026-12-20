@@ -1,5 +1,7 @@
 package takagi.ru.monica.bitwarden.ui
 
+import androidx.compose.ui.window.DialogProperties
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +30,7 @@ internal fun BitwardenTotpPickerDialog(
         .filter { query.isBlank() || it.item.title.contains(query, true) ||
             it.totpData.issuer.contains(query, true) || it.totpData.accountName.contains(query, true) }
     AlertDialog(onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
         modifier = Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * .85f).dp).testTag("bitwarden_totp_picker"),
         title = { Text(stringResource(R.string.legacy_ui_totp_from_monica)) },
         text = {

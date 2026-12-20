@@ -1,5 +1,7 @@
 package takagi.ru.monica.bitwarden.ui
 
+import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.ui.navigation.MonicaPageContent
 import takagi.ru.monica.ui.navigation.MonicaPageDialogMotion
 
@@ -129,7 +131,8 @@ internal fun BitwardenServerConfigurationDialog(
         }
     }
 
-    Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false, securePolicy = rememberDialogScreenshotPolicy())) {
         val view = LocalView.current
         val lightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
         SideEffect {
@@ -169,9 +172,10 @@ internal fun BitwardenServerConfigurationDialog(
                                 ServerConfigurationPage.OVERVIEW -> {
                                     if (baseLocked) ServerConfigurationNotice(stringResource(R.string.bitwarden_server_locked))
                                     Text(stringResource(R.string.bitwarden_server_preset), style = MaterialTheme.typography.labelLarge)
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(Modifier.animateMonicaContentSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         BitwardenEnvironmentPreset.entries.forEachIndexed { index, preset ->
-                                            Surface(shape = bitwardenGroupShape(index == 0, index == 2), color = MaterialTheme.colorScheme.surfaceContainer) {
+                                            Surface(shape = bitwardenGroupShape(index == 0, index == 2), color = if (editor.preset == preset)
+                                                MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
                                                 Row(Modifier.fillMaxWidth().clickable(enabled = !baseLocked && !editor.validating) {
                                                     if (editor.preset != preset) editor.deployment(preset, "")
                                                 }.heightIn(min = 56.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

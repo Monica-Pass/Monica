@@ -1,5 +1,11 @@
 package takagi.ru.monica.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import java.util.Locale
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
@@ -986,6 +992,7 @@ fun PasskeyListScreen(
 
         // 主内容 + 左下角胶囊多选栏
         Box(modifier = Modifier.fillMaxSize()) {
+            val selectionProgress by passkeyProgress(selectionMode)
             val contentPullOffset = currentOffset.toInt()
             PullSearchHint(currentOffset = currentOffset, triggerDistance = searchTriggerDistance)
 
@@ -1053,7 +1060,7 @@ fun PasskeyListScreen(
                                 start = 16.dp,
                                 end = 16.dp,
                                 top = 8.dp,
-                                bottom = if (selectionMode) 140.dp else 100.dp
+                                bottom = 100.dp + 40.dp * selectionProgress
                             ),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -1070,7 +1077,7 @@ fun PasskeyListScreen(
                                 val isSelected = selectedPasskeys.contains(passkeyKey)
                                 val isPendingDelete = pendingDeletePasskey?.managementKey() == passkeyKey
 
-                                key(passkeyKey, isSelected, isPendingDelete, selectionMode) {
+                                key(passkeyKey) {
                                     SwipeActions(
                                         onSwipeLeft = {
                                             haptic.performWarning()
@@ -1153,7 +1160,12 @@ fun PasskeyListScreen(
             }
 
             if (!selectionMode) {
-                Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 20.dp)) {
+                Box(Modifier.align(Alignment.BottomEnd).graphicsLayer {
+                    alpha = 1f - selectionProgress
+                    translationX = -selectionProgress * size.width * .4f
+                    scaleX = 1f - selectionProgress * .2f
+                    scaleY = scaleX
+                }.padding(end = 16.dp, bottom = 20.dp)) {
                     dockActions {
                         ExtendedFloatingActionButton(
                             onClick = { context.startActivity(android.content.Intent(context, takagi.ru.monica.passkey.hardware.HardwareSecurityKeyActivity::class.java)) },
@@ -1168,6 +1180,10 @@ fun PasskeyListScreen(
                 PasskeySelectionActionBar(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
+                        .graphicsLayer {
+                            alpha = selectionProgress
+                            translationX = (1f - selectionProgress) * size.width * .4f
+                        }
                         .padding(start = 16.dp, bottom = 20.dp),
                     selectedCount = selectedPasskeys.size,
                     onExit = {
@@ -1627,7 +1643,7 @@ private fun PasskeyGroupHeader(
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun PasskeyListItem(
+internal fun PasskeyListItem(
     passkey: PasskeyEntry,
     boundPassword: PasswordEntry?,
     currentCategoryName: String,
@@ -1727,14 +1743,13 @@ private fun PasskeyListItem(
         null
     }
 
+    val mode by passkeyProgress(selectionMode)
+    val checked by passkeyProgress(selectionMode && isSelected)
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = if (selectionMode && isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        }
+        shape = RoundedCornerShape(18.dp + 8.dp * checked),
+        color = lerp(colors.surfaceContainerLow, colors.secondaryContainer, checked)
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -1742,6 +1757,7 @@ private fun PasskeyListItem(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .semantics { if (selectionMode) selected = isSelected }
                     .combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1861,24 +1877,26 @@ private fun PasskeyListItem(
                     }
                 }
 
-                if (selectionMode) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = { onToggleSelect() }
+                Box(Modifier.graphicsLayer { alpha = 1f - mode }) {
+                    SyncStatusIcon(
+                        status = syncStatus.takeIf { passkey.bitwardenVaultId != null || it == SyncStatus.FAILED },
+                        size = 16.dp
                     )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SyncStatusIcon(
-                            status = syncStatus.takeIf { passkey.bitwardenVaultId != null || it == SyncStatus.FAILED },
-                            size = 16.dp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = stringResource(R.string.passkey_view_details),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward,
+                        if (selectionMode) null else stringResource(R.string.passkey_view_details),
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = 1f - mode
+                            scaleY = scaleX
+                            rotationZ = 55f * mode
+                        }, tint = colors.onSurfaceVariant)
+                    Checkbox(checked = isSelected, onCheckedChange = null, modifier = Modifier.graphicsLayer {
+                        scaleX = mode
+                        scaleY = mode
+                        rotationZ = -55f * (1f - mode)
+                    })
                 }
             }
 
@@ -2182,3 +2200,10 @@ private fun PasskeyEntry.passkeyReferenceDedupKey(): String {
         append(userDisplayName.trim().lowercase())
     }
 }
+
+@Composable
+private fun passkeyProgress(active: Boolean): State<Float> = animateFloatAsState(
+    targetValue = if (active) 1f else 0f,
+    animationSpec = if (LocalExpansionAnimationsEnabled.current) spring(dampingRatio = .92f, stiffness = 510f) else snap(),
+    label = "passkeySelection"
+)
