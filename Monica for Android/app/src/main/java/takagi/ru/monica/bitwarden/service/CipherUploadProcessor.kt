@@ -502,16 +502,17 @@ class CipherUploadProcessor(
             ItemType.DOCUMENT -> parseDocumentData(item).cardFace?.imageAttachmentName
             else -> null
         }
-            ?.takeIf(CardFaceAttachment::isManagedFileName)
+            ?.takeIf(CardFaceAttachment::isValidAttachmentName)
         val facade = AttachmentContainer.facade(context.applicationContext)
         val owner = AttachmentOwner.secureItem(item.id)
-        val managedAttachments = facade.list(owner).filter { attachment ->
+        val allAttachments = facade.list(owner)
+        val hasManagedAttachments = allAttachments.any { attachment ->
             CardFaceAttachment.isManagedFileName(attachment.fileName)
         }
-        if (managedAttachments.isEmpty()) return Result.success(Unit)
-        val hasPendingLocalImage = fileName != null && managedAttachments.any { attachment ->
+        val hasPendingLocalImage = fileName != null && allAttachments.any { attachment ->
             attachment.sourceEnum == AttachmentSource.LOCAL && attachment.fileName == fileName
         }
+        if (!hasManagedAttachments && !hasPendingLocalImage) return Result.success(Unit)
         if (hasPendingLocalImage && !BitwardenVaultPremiumStore.isPremium(context, vault.id)) {
             // U5：门禁判断与跳过行为保留，只补降级记录（不含附件文件名/内容）。
             degradationSink?.onDegradation(

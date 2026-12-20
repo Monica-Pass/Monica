@@ -14,6 +14,21 @@ import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.repository.SecureItemRepository
 import java.util.Date
 
+internal fun shouldCleanupPreviousCardFaceAttachment(
+    candidateFileName: String,
+    newFileName: String?,
+    previousAttachmentName: String?,
+    ownerBackendChanged: Boolean
+): Boolean {
+    val matchesTarget = candidateFileName == newFileName ||
+        (!previousAttachmentName.isNullOrBlank() && candidateFileName == previousAttachmentName)
+    if (!matchesTarget) return false
+    // Backend migration only forgets the stale local row for the old backend.
+    if (ownerBackendChanged) return true
+    // Never delete non-managed user attachments when replacing or clearing a card face.
+    return CardFaceAttachment.isManagedFileName(candidateFileName)
+}
+
 /**
  * Stores the encrypted image referenced by a secure item's [CardFaceConfig].
  *
@@ -73,10 +88,10 @@ class CardFaceAttachmentManager(
                     }
                     ?: bitwardenRepository?.getAttachmentBitwardenContext(vault, item.bitwardenCipherId)
             }
-
+            try {
             if (bytesToSave != null && newName != null) {
-                require(CardFaceAttachment.isManagedFileName(newName)) {
-                    "Invalid managed card-face name"
+                require(CardFaceAttachment.isValidAttachmentName(newName)) {
+                    "Invalid card-face attachment name"
                 }
                 val source = when {
                     bitwardenContext?.isOnline == true -> AttachmentSource.BITWARDEN
@@ -88,7 +103,7 @@ class CardFaceAttachmentManager(
                         owner = owner,
                         source = source,
                         fileName = newName,
-                        mimeType = CardFaceAttachment.MIME_TYPE,
+                        mimeType = CardFaceAttachment.mimeTypeFor(newName, bytesToSave),
                         bytes = bytesToSave,
                         isPlusActivated = true,
                         bitwardenPremium = bitwardenVault?.let { vault ->
@@ -108,9 +123,12 @@ class CardFaceAttachmentManager(
                     facade.list(owner)
                         .filter { attachment ->
                             attachment.id != saved.id &&
-                                (attachment.fileName == newName ||
-                                    (!previousAttachmentName.isNullOrBlank() &&
-                                        attachment.fileName == previousAttachmentName))
+                                shouldCleanupPreviousCardFaceAttachment(
+                                    candidateFileName = attachment.fileName,
+                                    newFileName = newName,
+                                    previousAttachmentName = previousAttachmentName,
+                                    ownerBackendChanged = ownerBackendChanged
+                                )
                         }
                         .forEach { old ->
                             // KeePass replaces a binary by name. Deleting the old row remotely
@@ -141,32 +159,43 @@ class CardFaceAttachmentManager(
                 }
                 item.bitwardenVaultId?.let { bitwardenRepository?.requestLocalMutationSync(it) }
             } else if (config == null && !previousAttachmentName.isNullOrBlank()) {
-                if (bitwardenVault == null || ownerBackendChanged) {
-                    facade.list(owner)
-                        .filter { it.fileName == previousAttachmentName }
-                        .forEach { old ->
-                            if (ownerBackendChanged) {
-                                facade.forgetLocalAttachment(old.id)
-                            } else {
-                                facade.deleteAttachment(
-                                    attachmentId = old.id,
-                                    bitwardenContext = bitwardenContext,
-                                    keepassContext = keepassContext
-                                )
+                val shouldDeletePrevious = shouldCleanupPreviousCardFaceAttachment(
+                    candidateFileName = previousAttachmentName,
+                    newFileName = null,
+                    previousAttachmentName = previousAttachmentName,
+                    ownerBackendChanged = ownerBackendChanged
+                )
+                if (shouldDeletePrevious) {
+                    if (bitwardenVault == null || ownerBackendChanged) {
+                        facade.list(owner)
+                            .filter { it.fileName == previousAttachmentName }
+                            .forEach { old ->
+                                if (ownerBackendChanged) {
+                                    facade.forgetLocalAttachment(old.id)
+                                } else {
+                                    facade.deleteAttachment(
+                                        attachmentId = old.id,
+                                        bitwardenContext = bitwardenContext,
+                                        keepassContext = keepassContext
+                                    )
+                                }
                             }
-                        }
-                } else {
-                    repository.updateItem(
-                        item.copy(
-                            bitwardenLocalModified = true,
-                            syncStatus = "PENDING",
-                            updatedAt = Date()
+                    } else {
+                        repository.updateItem(
+                            item.copy(
+                                bitwardenLocalModified = true,
+                                syncStatus = "PENDING",
+                                updatedAt = Date()
+                            )
                         )
-                    )
+                    }
                 }
                 item.bitwardenVaultId?.let { bitwardenRepository?.requestLocalMutationSync(it) }
             }
             Unit
+            } finally {
+                bitwardenContext?.wrappingKey?.clear()
+            }
         }.onFailure { if (it is CancellationException) throw it }
         } finally {
             copiedBytes?.fill(0)
@@ -178,7 +207,7 @@ class CardFaceAttachmentManager(
         val facade = requireNotNull(attachmentFacade)
         val item = requireNotNull(repository.getItemById(secureItemId))
         val attachment = facade.list(AttachmentOwner.secureItem(secureItemId))
-            .firstOrNull { it.fileName == fileName }
+            .singleOrNull { it.fileName == fileName }
             ?: error("Card face attachment is unavailable")
         val keepass = item.keepassDatabaseId?.let { databaseId ->
             item.keepassEntryUuid?.takeIf(String::isNotBlank)?.let {
@@ -193,6 +222,10 @@ class CardFaceAttachmentManager(
                 bitwardenRepository?.fetchAttachmentCipherSnapshot(vault, cipherId)?.context
             } ?: bitwardenRepository?.getAttachmentBitwardenContext(vault, item.bitwardenCipherId)
         }
-        facade.readAttachmentBytes(attachment.id, 25 * 1024 * 1024, bitwarden, keepass)
+        try {
+            facade.readAttachmentBytes(attachment.id, 25 * 1024 * 1024, bitwarden, keepass)
+        } finally {
+            bitwarden?.wrappingKey?.clear()
+        }
     }
 }

@@ -1304,27 +1304,66 @@ class BitwardenRepository(
         cipherId: String
     ): AttachmentCipherSnapshot? = withContext(Dispatchers.IO) {
         if (cipherId.isBlank() || !isNetworkAvailable()) return@withContext null
-        val accessToken = accessTokenCache[vault.id] ?: return@withContext null
         val vaultKey = symmetricKeyCache[vault.id] ?: return@withContext null
-        val requireCurrent = attachmentGuard(vault, vaultKey, accessToken)
-        requireCurrent()
+        var accessToken = accessTokenCache[vault.id] ?: return@withContext null
+        attachmentGuard(vault, vaultKey, accessToken)()
+        val latestVault = vaultDao.getVaultById(vault.id) ?: return@withContext null
+        if ((latestVault.accessTokenExpiresAt ?: 0L) <= System.currentTimeMillis() + 60_000L) {
+            val previous = accessToken
+            accessToken = refreshToken(
+                vault = latestVault,
+                publishIfCurrent = {
+                    isTransportCurrent(vault) && symmetricKeyCache[vault.id] === vaultKey &&
+                        isAccessTokenCurrent(vault.id, previous)
+                }
+            ) ?: return@withContext null
+        }
         val vaultApi = apiManager.getVaultApi(vault)
-        val response = runCatching {
+        var response = try {
             vaultApi.getCipher(
                 authorization = "Bearer $accessToken",
                 cipherId = cipherId
             )
-        }.getOrNull() ?: return@withContext null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return@withContext null
+        }
+        if (response.code() == 401) {
+            val previous = accessToken
+            val refreshed = refreshToken(
+                vault = vaultDao.getVaultById(vault.id) ?: latestVault,
+                publishIfCurrent = {
+                    isTransportCurrent(vault) && symmetricKeyCache[vault.id] === vaultKey &&
+                        isAccessTokenCurrent(vault.id, previous)
+                },
+                rejectedAccessToken = previous
+            ) ?: return@withContext null
+            accessToken = refreshed
+            response = try {
+                vaultApi.getCipher(
+                    authorization = "Bearer $accessToken",
+                    cipherId = cipherId
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@withContext null
+            }
+        }
         if (!response.isSuccessful) return@withContext null
+        val activeToken = accessTokenCache[vault.id] ?: accessToken
+        val requireCurrent = attachmentGuard(vault, vaultKey, activeToken)
+        requireCurrent()
         val cipher = response.body() ?: return@withContext null
-        val effectiveKey = BitwardenCipherKeyResolver.resolveRemoteCipherKey(vaultApi, accessToken, cipher, vaultKey)
+        val effectiveKey = BitwardenCipherKeyResolver.resolveRemoteCipherKey(vaultApi, activeToken, cipher, vaultKey)
         try {
             requireCurrent()
             AttachmentCipherSnapshot(
                 context = takagi.ru.monica.attachments.facade.AttachmentFacade.BitwardenContext(
                     vaultApi = vaultApi,
                     httpClient = apiManager.getOkHttpClient(vault),
-                    accessToken = accessToken,
+                    accessToken = activeToken,
                     cipherId = cipherId,
                     wrappingKey = effectiveKey.copyOwned(),
                     isOnline = true,
