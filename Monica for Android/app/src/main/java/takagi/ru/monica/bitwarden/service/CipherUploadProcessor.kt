@@ -509,11 +509,13 @@ class CipherUploadProcessor(
         val hasManagedAttachments = allAttachments.any { attachment ->
             CardFaceAttachment.isManagedFileName(attachment.fileName)
         }
-        val hasPendingLocalImage = fileName != null && allAttachments.any { attachment ->
-            attachment.sourceEnum == AttachmentSource.LOCAL && attachment.fileName == fileName
+        val matches = allAttachments.filter { it.fileName == fileName }
+        val pending = matches.singleOrNull()?.takeIf { it.sourceEnum == AttachmentSource.LOCAL }
+        if (matches.size > 1 && matches.any { it.sourceEnum == AttachmentSource.LOCAL }) {
+            return Result.failure(IllegalStateException("Ambiguous card-face attachment"))
         }
-        if (!hasManagedAttachments && !hasPendingLocalImage) return Result.success(Unit)
-        if (hasPendingLocalImage && !BitwardenVaultPremiumStore.isPremium(context, vault.id)) {
+        if (!hasManagedAttachments && pending == null) return Result.success(Unit)
+        if (pending != null && !BitwardenVaultPremiumStore.isPremium(context, vault.id)) {
             // U5：门禁判断与跳过行为保留，只补降级记录（不含附件文件名/内容）。
             degradationSink?.onDegradation(
                 vault.id,
@@ -554,14 +556,17 @@ class CipherUploadProcessor(
                         }
                     },
                 )
-                if (hasPendingLocalImage) {
+                if (pending != null) {
                     facade.promoteLocalAttachmentsToBitwarden(
                         owner = owner,
                         targetContext = targetContext,
-                        fileNames = setOf(requireNotNull(fileName))
+                        fileNames = setOf(pending.fileName),
+                        attachmentIds = setOf(pending.id)
                     )
                 }
                 facade.list(owner)
+                    .groupBy { it.fileName }
+                    .values.mapNotNull { it.singleOrNull() }
                     .filter { attachment ->
                         CardFaceAttachment.isManagedFileName(attachment.fileName) &&
                             (fileName == null || attachment.fileName != fileName)

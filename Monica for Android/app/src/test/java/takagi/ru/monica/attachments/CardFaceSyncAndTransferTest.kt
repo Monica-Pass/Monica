@@ -47,7 +47,6 @@ import takagi.ru.monica.bitwarden.api.CipherIdentityApiData
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
 import takagi.ru.monica.bitwarden.service.CipherSyncProcessor
 import takagi.ru.monica.bitwarden.service.CipherSyncResult
-import takagi.ru.monica.bitwarden.service.shouldBackfillCardFaceConfig
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.SecureItem
@@ -93,16 +92,6 @@ class CardFaceSyncAndTransferTest {
         database.close()
         ReflectionHelpers.setStaticField(PasswordDatabase::class.java, "INSTANCE", previousDb)
         storageDir.deleteRecursively()
-    }
-
-    @Test
-    fun shouldBackfillCardFaceConfigDetectsMissingOrChangedRemoteCardFace() {
-        val remote = CardFaceConfig("cmb-front.png", CardFaceDisplayMode.ALL, showBrandIcon = true)
-        assertTrue(shouldBackfillCardFaceConfig(remote, localCardFace = null, isServerDeleted = false))
-        assertTrue(shouldBackfillCardFaceConfig(remote, localCardFace = CardFaceConfig("other.png"), isServerDeleted = false))
-        assertFalse(shouldBackfillCardFaceConfig(remote, localCardFace = remote, isServerDeleted = false))
-        assertFalse(shouldBackfillCardFaceConfig(null, localCardFace = null, isServerDeleted = false))
-        assertFalse(shouldBackfillCardFaceConfig(remote, localCardFace = null, isServerDeleted = true))
     }
 
     @Test
@@ -173,6 +162,22 @@ class CardFaceSyncAndTransferTest {
         // Second sync with same revisionDate and matching cardFace should skip cleanly
         val secondCardResult = processor.syncCipherFromServer(vault, cardCipher, key)
         assertTrue("Expected unchanged skip, got $secondCardResult", secondCardResult is CipherSyncResult.Skipped)
+
+        val changed = cardCipher.copy(fields = listOf(cardCipher.fields!!.single().copy(
+            value = BitwardenCrypto.encryptString(cardFaceJson.replace("boc-front.png", "other.png"), key)
+        )))
+        val dirty = updatedCard.copy(bitwardenLocalModified = true, syncStatus = "PENDING")
+        database.secureItemDao().updateItem(dirty)
+        assertTrue(processor.syncCipherFromServer(vault, changed, key) is CipherSyncResult.Skipped)
+        assertEquals(dirty.itemData, database.secureItemDao().getItemById(cardId)?.itemData)
+        database.secureItemDao().updateItem(updatedCard)
+        assertTrue(processor.syncCipherFromServer(vault, cardCipher.copy(fields = null), key) is CipherSyncResult.Skipped)
+        assertTrue(processor.syncCipherFromServer(vault, changed, key) is CipherSyncResult.Updated)
+        val refreshed = requireNotNull(database.secureItemDao().getItemById(cardId))
+        assertEquals("other.png", CardWalletDataCodec.parseBankCardData(refreshed.itemData)?.cardFace?.imageAttachmentName)
+        val deleted = changed.copy(deletedDate = revision)
+        processor.syncCipherFromServer(vault, deleted, key)
+        assertTrue(database.secureItemDao().getItemById(cardId)?.isDeleted == true)
 
         // 2. Existing DOCUMENT with same revisionDate and cardFace == null
         val existingDoc = SecureItem(
@@ -325,6 +330,28 @@ class CardFaceSyncAndTransferTest {
         assertEquals("cmb-front.png", moved.fileName)
         assertEquals("image/png", moved.mimeType)
         assertTrue(moved.id != oldId)
+    }
+
+    @Test
+    fun ambiguousManagedNamesArePreservedOnClearAndReplace() = runBlocking {
+        val facade = testFacade()
+        val items = SecureItemRepository(database.secureItemDao())
+        val manager = CardFaceAttachmentManager(items, facade, null)
+        val id = items.insertItem(SecureItem(itemType = ItemType.DOCUMENT, title = "test", itemData = "{}"))
+        val owner = AttachmentOwner.secureItem(id)
+        val name = CardFaceAttachment.newFileName()
+        repeat(2) { index ->
+            facade.addInlineAttachment(AttachmentFacade.InlineUploadRequest(
+                owner = owner, source = AttachmentSource.LOCAL, fileName = name,
+                mimeType = "image/jpeg", bytes = byteArrayOf(1, 2, index.toByte()), isPlusActivated = true
+            ))
+        }
+        val originals = facade.list(owner).map { it.id }.toSet()
+        assertEquals(2, originals.size)
+        manager.update(id, null, null, name).getOrThrow()
+        assertEquals(originals, facade.list(owner).map { it.id }.toSet())
+        manager.update(id, CardFaceConfig(CardFaceAttachment.newFileName()), byteArrayOf(4, 5), name).getOrThrow()
+        assertEquals(originals, facade.list(owner).filter { it.fileName == name }.map { it.id }.toSet())
     }
 
     @Test

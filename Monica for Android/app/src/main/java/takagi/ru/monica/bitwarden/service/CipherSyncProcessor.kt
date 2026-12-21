@@ -34,12 +34,6 @@ import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.steam.data.SteamExternalMaFileContract
 import java.util.Date
 
-internal fun shouldBackfillCardFaceConfig(
-    remoteCardFace: CardFaceConfig?,
-    localCardFace: CardFaceConfig?,
-    isServerDeleted: Boolean
-): Boolean = !isServerDeleted && remoteCardFace != null && remoteCardFace != localCardFace
-
 /**
  * 多类型 Cipher 同步处理器
  * 
@@ -1392,20 +1386,10 @@ class CipherSyncProcessor(
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
         if (existing != null) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
-            val existingCardFace = CardWalletDataCodec.parseBankCardData(existing.itemData) { encrypted ->
-                securityManager.decryptData(encrypted)
-            }?.cardFace
-            val remoteCardFace = CardWalletDataCodec.parseCardFaceConfig(
-                decryptedFields.associate { it.name to it.value }
-                    .valueByNames(CARD_FACE_FIELD_NAME, "monica_card_face")
-            )
-            val needsCardFaceBackfill = shouldBackfillSyncedCardFace(
-                remoteCardFace = remoteCardFace,
-                localCardFace = existingCardFace,
-                isServerDeleted = isServerDeleted
-            )
-            if (!hasLegacyCardFields && !needsCardFaceBackfill &&
-                shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)
+            if (!hasLegacyCardFields && shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt) &&
+                !needsCardFaceBackfill(decryptedFields) {
+                    CardWalletDataCodec.parseBankCardData(existing.itemData, securityManager::decryptData)?.cardFace
+                }
             ) {
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
@@ -1497,20 +1481,11 @@ class CipherSyncProcessor(
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
         if (existing != null) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
-            val existingCardFace = CardWalletDataCodec.parseDocumentData(
-                existing.itemData,
-                securityManager::decryptData
-            )?.cardFace
-            val remoteCardFace = CardWalletDataCodec.parseCardFaceConfig(
-                decryptedFields.associate { it.name to it.value }
-                    .valueByNames(CARD_FACE_FIELD_NAME, "monica_card_face")
-            )
-            val needsCardFaceBackfill = shouldBackfillSyncedCardFace(
-                remoteCardFace = remoteCardFace,
-                localCardFace = existingCardFace,
-                isServerDeleted = isServerDeleted
-            )
-            if (!needsCardFaceBackfill && shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
+            if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt) &&
+                !needsCardFaceBackfill(decryptedFields) {
+                    CardWalletDataCodec.parseDocumentData(existing.itemData, securityManager::decryptData)?.cardFace
+                }
+            ) {
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
         }
@@ -2008,11 +1983,16 @@ class CipherSyncProcessor(
         return ""
     }
 
-    internal fun shouldBackfillSyncedCardFace(
-        remoteCardFace: CardFaceConfig?,
-        localCardFace: CardFaceConfig?,
-        isServerDeleted: Boolean
-    ): Boolean = shouldBackfillCardFaceConfig(remoteCardFace, localCardFace, isServerDeleted)
+    // Only inspect local encrypted data for unchanged, live records with a remote image.
+    private inline fun needsCardFaceBackfill(
+        fields: List<DecryptedCustomField>,
+        localFace: () -> CardFaceConfig?,
+    ): Boolean {
+        val remote = CardWalletDataCodec.parseCardFaceConfig(
+            fields.associate { it.name to it.value }.valueByNames(CARD_FACE_FIELD_NAME, "monica_card_face")
+        ) ?: return false
+        return remote != localFace()
+    }
 
     private fun resolveSyncedCardBillingAddress(
         existingCardData: BankCardData?,

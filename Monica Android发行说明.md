@@ -28,6 +28,7 @@
 
 ### 编辑与同步界面
 
+- [#219](https://github.com/Monica-Pass/Monica/pull/219) 修复从 Bitwarden 或 Vaultwarden 同步后银行卡和证件卡面无法显示的问题。支持其他客户端设置的图片文件名，替换或清除卡面时保留外部普通附件。
 - Bitwarden 登录页将服务器和账号信息分组显示，注册和密码提示可在底部面板完成。同步问题可以展开查看，冲突详情分别显示本地和云端版本。
 - 选择密码和绑定验证器时，可以按来源、数据库和分组筛选。添加内容可直接滚动查看全部选项。新建 KeePass 分组时，可在高级设置中填写自动输入序列。
 - 通行密钥进入和退出多选时，卡片保持原有高度。新面板跟随应用配色与全局截屏保护设置。
@@ -77,6 +78,7 @@
 
 ### Editing and sync
 
+- [#219](https://github.com/Monica-Pass/Monica/pull/219) Fixed missing bank card and document images after Bitwarden or Vaultwarden sync. Monica recognizes image filenames set by other clients and keeps ordinary attachments when you replace or remove a card image.
 - Bitwarden groups server and account fields on the sign-in screen. Register or request a password hint in a bottom sheet. Expand sync issues and compare local and cloud versions in separate sections.
 - Filter passwords and authenticators by source, database and group. Scroll through all Add content options. Set a default auto-type sequence under advanced options when creating a KeePass group.
 - Passkey cards keep their height when entering and leaving multi-select. The new sheets follow the app palette and screenshot protection setting.
