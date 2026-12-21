@@ -506,8 +506,11 @@ class MdbxViewModel(
         val snapshotId: String
     )
 
+    internal suspend fun findRegisteredDatabase(databaseId: Long): LocalMdbxDatabase? =
+        databaseDao.getDatabaseById(databaseId)
+
     internal suspend fun isVaultAvailable(databaseId: Long): Boolean =
-        databaseDao.getDatabaseById(databaseId)?.isUsable == true
+        findRegisteredDatabase(databaseId)?.isUsable == true
 
     fun activateMdbxDatabase(databaseId: Long) {
         viewModelScope.launch {

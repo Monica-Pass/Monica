@@ -259,14 +259,14 @@ fun MdbxManagerScreen(
     LaunchedEffect(Unit) {
         viewModel.pruneMissingLocalVaults()
     }
-    LaunchedEffect(databasesLoaded, databases) {
-        val databasePage = page as? MdbxManagerPage.DatabasePage
-        if (
-            databasesLoaded &&
-            databasePage != null &&
-            databases.none { it.id == databasePage.databaseId }
-        ) {
-            page = MdbxManagerPage.Hub
+    LaunchedEffect(databasesLoaded, databases, page) {
+        val databasePage = page as? MdbxManagerPage.DatabasePage ?: return@LaunchedEffect
+        if (!databasesLoaded || selectedDatabase != null) return@LaunchedEffect
+        // The loaded flag can reach Compose before the first list. Confirm removal
+        // before abandoning a history shortcut on that transient empty frame.
+        val registered = viewModel.findRegisteredDatabase(databasePage.databaseId)
+        if (registered == null) {
+            if (page == databasePage) page = MdbxManagerPage.Hub
         }
     }
     LaunchedEffect(selectedDatabase?.id) {
