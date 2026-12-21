@@ -14,7 +14,7 @@ internal fun walletFaceAttachment(type: ItemType, payload: String, decrypt: (Str
         ItemType.BILLING_ADDRESS -> CardWalletDataCodec.parseBillingAddressData(payload, decrypt)?.cardFace
         else -> null
     }
-    return face?.imageAttachmentName?.takeIf(CardFaceAttachment::isManagedFileName)
+    return face?.imageAttachmentName?.takeIf(CardFaceAttachment::isValidAttachmentName)
 }
 
 /** A native writer may spell out default properties or reorder a JSON object. Unknown properties

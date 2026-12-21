@@ -68,6 +68,30 @@ class AttachmentFacade(
 ) {
     private val attachmentRecovery by lazy { BitwardenAttachmentRecoveryStore(context) }
 
+    /** A display request may add one missing image, never reconcile or remove unrelated rows. */
+    internal suspend fun importMissingCardFace(
+        owner: AttachmentOwner,
+        fileName: String,
+        remoteAttachments: List<CipherAttachmentApiData>,
+        bitwardenContext: BitwardenContext,
+    ) {
+        val remote = remoteAttachments.singleOrNull { it.fileName == fileName } ?: return
+        if (remote.id.isBlank() || remoteAttachments.count { it.id == remote.id } != 1) return
+        val binding = bitwardenContext.recoveryBinding?.invoke(owner) ?: return
+        BitwardenAttachmentMutationGate.withLock(context) {
+            bitwardenContext.requireCurrent()
+            val protected = attachmentRecovery.protectedRemoteIds(binding, remoteAttachments, namesAreDecoded = true)
+            if (remote.id in protected) return@withLock
+            bitwardenContext.withPublication {
+                requireRecoveryOwner(binding)
+                val existing = repository.list(owner, includeDeleted = true)
+                if (existing.none { it.fileName == fileName || it.bitwardenAttachmentId == remote.id }) {
+                    repository.insert(BitwardenAttachmentReconciler.pendingAttachment(owner, remote, System.currentTimeMillis()))
+                }
+            }
+        }
+    }
+
     suspend fun reconcileBitwardenAttachments(
         owner: AttachmentOwner,
         remoteAttachments: List<CipherAttachmentApiData>?,

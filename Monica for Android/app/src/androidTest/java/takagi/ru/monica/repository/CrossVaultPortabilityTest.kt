@@ -922,9 +922,12 @@ class CrossVaultPortabilityTest {
 
     @Test fun aCardFaceAndItsImageStayTogetherInAnActualMdbxFile() = moveCardFace(MDBX)
     @Test fun aCardFaceAndItsImageStayTogetherInAnActualKeePassFile() = moveCardFace(KEEPASS)
-    private fun moveCardFace(kind: ImportDestinationKind) = scenario { r ->
+    @Test fun externalCardFaceSurvivesMdbxTransfer() = moveCardFace(MDBX, "external-front.jpg")
+    @Test fun externalCardFaceSurvivesKeePassTransfer() = moveCardFace(KEEPASS, "external-front.jpg")
+    private fun moveCardFace(kind: ImportDestinationKind, externalName: String? = null) = scenario { r ->
         val face = JSONArray(asset("wallet-variants")).rows().single { it.getString("case") == "missing-bank-face" }
             .getJSONObject("fields").getJSONObject("cardFace")
+        if (externalName != null) face.put("imageAttachmentName", externalName)
         val name = face.getString("imageAttachmentName")
         val payload = JSONObject(data.getJSONObject("wallet").getJSONObject("BANK_CARD").toString()).put("cardFace", face)
         val id = db.secureItemDao().insertItem(SecureItem(title = prefix, itemType = ItemType.BANK_CARD,

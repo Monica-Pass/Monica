@@ -1,6 +1,7 @@
 package takagi.ru.monica.data.model
 
 import kotlinx.serialization.Serializable
+import java.net.URLConnection
 import java.util.Locale
 import java.util.UUID
 
@@ -125,10 +126,58 @@ object CardFaceAttachment {
     }
 
     fun isManagedFileName(fileName: String): Boolean = managedName.matches(fileName)
+
+    fun isValidAttachmentName(fileName: String): Boolean {
+        if (fileName.isEmpty() || fileName.length > 255) return false
+        if (fileName != fileName.trim()) return false
+        if (fileName == "." || fileName == ".." || fileName.contains("..")) return false
+        if (fileName.any { it == '/' || it == '\\' || it == ':' || it.isISOControl() }) return false
+        return true
+    }
+
+    fun mimeTypeFor(fileName: String, bytes: ByteArray? = null): String {
+        sniffImageMimeType(bytes)?.let { return it }
+        val lower = fileName.lowercase(Locale.ROOT)
+        return when {
+            lower.endsWith(".png") -> "image/png"
+            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> MIME_TYPE
+            lower.endsWith(".webp") -> "image/webp"
+            lower.endsWith(".gif") -> "image/gif"
+            else -> URLConnection.guessContentTypeFromName(fileName)
+                ?.takeIf { it.startsWith("image/") }
+                ?: MIME_TYPE
+        }
+    }
+
+    private fun sniffImageMimeType(bytes: ByteArray?): String? {
+        if (bytes == null) return null
+        if (bytes.size >= 8 &&
+            bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte() &&
+            bytes[4] == 0x0D.toByte() && bytes[5] == 0x0A.toByte() &&
+            bytes[6] == 0x1A.toByte() && bytes[7] == 0x0A.toByte()
+        ) return "image/png"
+        if (bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
+        ) return MIME_TYPE
+        if (bytes.size >= 6 &&
+            bytes[0] == 'G'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
+            bytes[2] == 'F'.code.toByte() && bytes[3] == '8'.code.toByte() &&
+            (bytes[4] == '7'.code.toByte() || bytes[4] == '9'.code.toByte()) &&
+            bytes[5] == 'a'.code.toByte()
+        ) return "image/gif"
+        if (bytes.size >= 12 &&
+            bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
+            bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() &&
+            bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() &&
+            bytes[10] == 'B'.code.toByte() && bytes[11] == 'P'.code.toByte()
+        ) return "image/webp"
+        return null
+    }
 }
 
 fun CardFaceConfig.validatedOrNull(): CardFaceConfig? =
-    takeIf { CardFaceAttachment.isManagedFileName(imageAttachmentName) || imageAttachmentName.matches(Regex("wallet-[a-zA-Z0-9-]+")) }
+    takeIf { CardFaceAttachment.isValidAttachmentName(imageAttachmentName) }
 
 /**
  * 账单地址详细信息

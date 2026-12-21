@@ -86,6 +86,23 @@ class BitwardenAttachmentReconciler private constructor(
     companion object {
         private const val DEFAULT_FILE_NAME = "attachment"
 
+        internal fun pendingAttachment(owner: AttachmentOwner, remote: CipherAttachmentApiData, now: Long) =
+            Attachment(
+                id = 0,
+                parentPasswordId = owner.passwordId,
+                parentSecureItemId = owner.secureItemId,
+                source = AttachmentSource.BITWARDEN.name,
+                fileName = remote.fileName ?: DEFAULT_FILE_NAME,
+                mimeType = guessBitwardenAttachmentMimeType(remote.fileName),
+                sizeBytes = 0L,
+                bitwardenAttachmentId = remote.id,
+                bitwardenUrl = remote.url,
+                bitwardenFileKeyEnc = remote.key,
+                downloadState = AttachmentDownloadState.PENDING.name,
+                createdAt = now,
+                updatedAt = now
+            )
+
         fun lazy(
             repositoryProvider: () -> AttachmentRepository,
             storageProvider: () -> AttachmentStorage
@@ -143,21 +160,7 @@ class BitwardenAttachmentReconciler private constructor(
         // Allocation can publish metadata before the server has received any file bytes.
         // The durable uploader adopts these IDs only after its byte receipt/reconciliation.
         val inserts = remoteById.filterKeys { it !in localById && it !in pendingUploadIds }.values.map { remote ->
-            Attachment(
-                id = 0,
-                parentPasswordId = owner.passwordId,
-                parentSecureItemId = owner.secureItemId,
-                source = AttachmentSource.BITWARDEN.name,
-                fileName = remote.fileName ?: DEFAULT_FILE_NAME,
-                mimeType = guessMimeType(remote.fileName),
-                sizeBytes = 0L,
-                bitwardenAttachmentId = remote.id,
-                bitwardenUrl = remote.url,
-                bitwardenFileKeyEnc = remote.key,
-                downloadState = AttachmentDownloadState.PENDING.name,
-                createdAt = now,
-                updatedAt = now
-            )
+            pendingAttachment(owner, remote, now)
         }
         val cleanupPaths = (removals.mapNotNull { it.localPath } +
             updates.filter { it.second.invalidateCache }.mapNotNull { it.first.localPath }).toSet()
@@ -188,10 +191,6 @@ class BitwardenAttachmentReconciler private constructor(
         currentCoroutineContext().ensureActive()
         requireCurrent()
         return Report(inserted = inserts.size, removed = removals.size, updated = updates.size)
-    }
-
-    private fun guessMimeType(fileName: String?): String {
-        return guessBitwardenAttachmentMimeType(fileName)
     }
 }
 

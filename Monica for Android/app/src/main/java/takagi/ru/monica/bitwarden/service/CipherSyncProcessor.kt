@@ -12,6 +12,7 @@ import takagi.ru.monica.bitwarden.sync.SyncItemType
 import takagi.ru.monica.bitwarden.sync.BitwardenMutationSyncBridge
 import takagi.ru.monica.data.*
 import takagi.ru.monica.data.model.BankCardData
+import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.data.model.CardWalletDataCodec
 import takagi.ru.monica.data.model.CardType
 import takagi.ru.monica.data.model.DocumentData
@@ -999,7 +1000,7 @@ class CipherSyncProcessor(
             ItemType.TOTP -> if (TotpMapper.isStandaloneTotpCipher(cipher)) readTotp(cipher, key, null) else null
             ItemType.NOTE -> if (cipher.type == 2 && cipher.secureNote?.type == 0) readNote(cipher, key) else null
             ItemType.BANK_CARD -> cipher.card?.takeIf { cipher.type == 3 }?.let { readCard(cipher, it, key, null, decryptCustomFields(cipher.fields, key)) }
-            ItemType.DOCUMENT -> cipher.identity?.takeIf { cipher.type == 4 }?.let { readIdentity(cipher, it, key, null) }
+            ItemType.DOCUMENT -> cipher.identity?.takeIf { cipher.type == 4 }?.let { readIdentity(cipher, it, key, null, decryptCustomFields(cipher.fields, key)) }
             else -> null
         }
 
@@ -1111,10 +1112,9 @@ class CipherSyncProcessor(
     }
 
     private fun readIdentity(cipher: CipherApiResponse, identity: CipherIdentityApiData, symmetricKey: SymmetricCryptoKey,
-        existing: SecureItem?): WalletContents {
+        existing: SecureItem?, decryptedFields: List<DecryptedCustomField>): WalletContents {
         val name = decryptString(cipher.name, symmetricKey) ?: "Identity"
         val notes = decryptString(cipher.notes, symmetricKey) ?: ""
-        val decryptedFields = decryptCustomFields(cipher.fields, symmetricKey)
         val customFieldMap = decryptedFields.associate { it.name to it.value }
         val fieldDocumentType = parseDocumentType(customFieldMap["monica_document_type"])
         val resolvedDocumentType = fieldDocumentType ?: guessDocumentType(identity)
@@ -1386,7 +1386,11 @@ class CipherSyncProcessor(
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
         if (existing != null) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
-            if (!hasLegacyCardFields && shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
+            if (!hasLegacyCardFields && shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt) &&
+                !needsCardFaceBackfill(decryptedFields) {
+                    CardWalletDataCodec.parseBankCardData(existing.itemData, securityManager::decryptData)?.cardFace
+                }
+            ) {
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
         }
@@ -1473,15 +1477,20 @@ class CipherSyncProcessor(
         val identity = cipher.identity ?: return CipherSyncResult.Skipped("No identity data")
         val isServerDeleted = serverDeletedAt != null
         
+        val decryptedFields = decryptCustomFields(cipher.fields, symmetricKey)
         val existing = secureItemDao.getByBitwardenCipherIdInVault(vault.id, cipher.id)
         if (existing != null) {
             resolveLocalDirtySecureItem(existing, vault, cipher)?.let { return it }
-            if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt)) {
+            if (shouldSkipSecureItemRemoteSync(existing, cipher, serverDeletedAt) &&
+                !needsCardFaceBackfill(decryptedFields) {
+                    CardWalletDataCodec.parseDocumentData(existing.itemData, securityManager::decryptData)?.cardFace
+                }
+            ) {
                 return CipherSyncResult.Skipped(SKIP_REMOTE_UNCHANGED, CipherSkip.UNCHANGED)
             }
         }
         
-        val (name, notes, raw) = readIdentity(cipher, identity, symmetricKey, existing)
+        val (name, notes, raw) = readIdentity(cipher, identity, symmetricKey, existing, decryptedFields)
         val itemData = encodeSecureItemDataForLocalStorage(raw)
 
         if (existing == null) {
@@ -1972,6 +1981,17 @@ class CipherSyncProcessor(
             normalized[normalizeFieldName(name)]?.let { return it }
         }
         return ""
+    }
+
+    // Only inspect local encrypted data for unchanged, live records with a remote image.
+    private inline fun needsCardFaceBackfill(
+        fields: List<DecryptedCustomField>,
+        localFace: () -> CardFaceConfig?,
+    ): Boolean {
+        val remote = CardWalletDataCodec.parseCardFaceConfig(
+            fields.associate { it.name to it.value }.valueByNames(CARD_FACE_FIELD_NAME, "monica_card_face")
+        ) ?: return false
+        return remote != localFace()
     }
 
     private fun resolveSyncedCardBillingAddress(

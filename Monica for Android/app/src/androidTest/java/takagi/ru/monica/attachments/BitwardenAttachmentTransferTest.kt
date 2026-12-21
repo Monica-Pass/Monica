@@ -2,7 +2,19 @@ package takagi.ru.monica.attachments
 
 import takagi.ru.monica.utils.AppLocaleStringResolver
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.viewModelScope
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.Rule
+import takagi.ru.monica.bitwarden.api.CipherAttachmentApiData
+import takagi.ru.monica.data.ItemType
+import takagi.ru.monica.data.SecureItem
+import takagi.ru.monica.ui.cardwallet.rememberCardFaceBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
@@ -51,11 +63,65 @@ import takagi.ru.monica.viewmodel.PasswordViewModel
 /** Real HTTP -> cipher/item/file keys -> encrypted storage -> Room -> password copy/move. */
 @RunWith(AndroidJUnit4::class)
 class BitwardenAttachmentTransferTest {
+    @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val database get() = PasswordDatabase.getDatabase(context)
     private val facade get() = AttachmentContainer.facade(context)
     private val attachmentRepository get() = AttachmentContainer.repository(context)
     private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun cardFaceLoadsOnceAcrossListAndDetailAndDisappearsOnVaultLock() = runBlocking {
+        check(!takagi.ru.monica.security.SessionManager.isUnlocked.value) { "Use a dedicated locked test session" }
+        check(takagi.ru.monica.security.SecureStorageStartup.prepareWithRetry(context) is
+            takagi.ru.monica.security.SecureStartupResult.Ready)
+        scenario {
+            val name = "external-front.png"
+            val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.argb(128, 0, 0, 255))
+            val bytes = ByteArrayOutputStream().use { out ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
+                out.toByteArray()
+            }
+            bitmap.recycle()
+            val card = SecureItem(itemType = ItemType.BANK_CARD, title = prefix, itemData = "{}",
+                bitwardenVaultId = vaultId, bitwardenCipherId = cipherId)
+            val id = database.secureItemDao().insertItem(card)
+            val owner = AttachmentOwner.secureItem(id)
+            try {
+                prepareCardFace(name, bytes)
+                val unrelated = Attachment(parentSecureItemId = id, source = AttachmentSource.BITWARDEN.name,
+                    fileName = "receipt.pdf", mimeType = "application/pdf", sizeBytes = 100L,
+                    bitwardenAttachmentId = "other", downloadState = AttachmentDownloadState.PENDING.name,
+                    createdAt = 1, updatedAt = 1)
+                val unrelatedId = attachmentRepository.insert(unrelated)
+                val visible = AtomicReference<Pair<Bitmap?, Bitmap?>>()
+                val saved = card.copy(id = id)
+                compose.setContent {
+                    val list = rememberCardFaceBitmap(saved, name, maxDimension = 640)
+                    val detail = rememberCardFaceBitmap(saved, name, maxDimension = 1200)
+                    SideEffect { visible.set(list to detail) }
+                }
+                compose.waitUntil(15_000) { visible.get()?.let { it.first != null && it.second != null } == true }
+                assertEquals(128, Color.alpha(requireNotNull(visible.get().first).getPixel(0, 0)))
+                assertEquals(1, blobDownloads.get())
+                assertEquals(unrelated.copy(id = unrelatedId), facade.getById(unrelatedId))
+                val row = facade.list(owner).single { it.fileName == name }
+                assertEquals(AttachmentDownloadState.DOWNLOADED, row.downloadStateEnum)
+                assertArrayEquals(bytes, facade.readAttachmentBytes(row.id, 100_000))
+                lockAccount()
+                compose.waitUntil(5_000) { visible.get() == (null to null) }
+                restoreAccount()
+                compose.waitUntil(5_000) { visible.get().let { it.first != null && it.second != null } }
+                assertEquals(1, blobDownloads.get())
+                takagi.ru.monica.security.SessionManager.markLocked()
+                compose.waitUntil(5_000) { visible.get() == (null to null) }
+            } finally {
+                facade.list(owner).forEach { facade.forgetLocalAttachment(it.id) }
+                database.secureItemDao().deleteItemById(id)
+            }
+        }
+    }
 
     @Test
     fun officialAttachmentCanBePreviewedAndCopiedWithoutChangingTheSource() = runBlocking {
@@ -186,6 +252,8 @@ class BitwardenAttachmentTransferTest {
         private val itemKey = key(65)
         private val fileKey = key(129)
         private val metadata = ConcurrentHashMap<String, AttachmentDownloadInfo>()
+        val blobDownloads = AtomicInteger()
+        private var cardFace: CipherAttachmentApiData? = null
         private val payloads = ConcurrentHashMap<String, ByteArray>()
         private val client = OkHttpClient()
         private val api = Retrofit.Builder().baseUrl(server.url("/"))
@@ -200,7 +268,7 @@ class BitwardenAttachmentTransferTest {
             val endpoint = server.url("/").toString()
             vaultId = database.bitwardenVaultDao().insert(BitwardenVault(
                 email = "$prefix@example.invalid", canonicalEmail = "$prefix@example.invalid", userId = prefix, accountKey = prefix, isLocked = false,
-                serverUrl = endpoint, identityUrl = endpoint, apiUrl = endpoint
+                serverUrl = endpoint, identityUrl = endpoint, apiUrl = endpoint, isConnected = true, syncEnabled = false
             ))
             keyCache()[vaultId] = vaultKey
             tokenCache()[vaultId] = "synthetic-attachment-token"
@@ -210,12 +278,14 @@ class BitwardenAttachmentTransferTest {
                     val path = request.path.orEmpty()
                     return when {
                         path == "/ciphers/$cipherId" -> MockResponse().setBody(json.encodeToString(CipherApiResponse(
-                            id = cipherId, key = BitwardenCrypto.encrypt(itemKey.encKey + itemKey.macKey, vaultKey)
+                            id = cipherId, key = BitwardenCrypto.encrypt(itemKey.encKey + itemKey.macKey, vaultKey),
+                            attachments = cardFace?.let { listOf(it) }
                         )))
                         path.startsWith("/ciphers/$cipherId/attachment/") -> metadata[path.substringAfterLast('/')]?.let {
                             MockResponse().setBody(json.encodeToString(it))
                         } ?: MockResponse().setResponseCode(404)
                         path.startsWith("/payload/") -> payloads[path.substringAfterLast('/')]?.let {
+                            blobDownloads.incrementAndGet()
                             // Signed blob URLs must not receive the account bearer token.
                             if (request.getHeader("Authorization") != null) MockResponse().setResponseCode(403)
                             else MockResponse().setBody(Buffer().write(it))
@@ -224,6 +294,24 @@ class BitwardenAttachmentTransferTest {
                     }
                 }
             }
+        }
+
+        fun prepareCardFace(name: String, bytes: ByteArray) {
+            val id = "card-front"
+            val wrapped = BitwardenCrypto.encrypt(fileKey.encKey + fileKey.macKey, itemKey)
+            val url = server.url("/payload/$id").toString()
+            metadata[id] = AttachmentDownloadInfo(id = id, url = url, key = wrapped)
+            payloads[id] = officialPayload(bytes, fileKey)
+            cardFace = CipherAttachmentApiData(id = id, key = wrapped, url = url,
+                fileName = BitwardenCrypto.encryptString(name, itemKey))
+        }
+
+        suspend fun lockAccount() = bwRepository.forceLock(vaultId)
+
+        suspend fun restoreAccount() {
+            tokenCache()[vaultId] = "synthetic-attachment-token"
+            keyCache()[vaultId] = vaultKey
+            database.bitwardenVaultDao().setLocked(vaultId, false)
         }
 
         suspend fun insertEntry(remote: Boolean): PasswordEntry {

@@ -234,4 +234,94 @@ class CardWalletDataCodecTest {
         assertEquals("Tokyo", CardWalletDataCodec.parseBillingAddress(decoded?.billingAddress.orEmpty()).city)
         assertFalse(decoded?.isEmpty() ?: true)
     }
+
+    @Test
+    fun externalCardFaceAttachmentNamesRoundTripForBankCardAndDocument() {
+        val validNames = listOf(
+            "cmb-front.png",
+            "招行卡面.webp",
+            "passport face (1).jpg",
+            CardFaceAttachment.fileNameFor("0123456789abcdef"),
+            "wallet-cardface-315"
+        )
+        for (name in validNames) {
+            val face = CardFaceConfig(
+                imageAttachmentName = name,
+                displayMode = CardFaceDisplayMode.ALL,
+                showBrandIcon = true
+            )
+            val card = BankCardData(
+                cardNumber = "4242424242424242",
+                cardholderName = "Alice",
+                expiryMonth = "12",
+                expiryYear = "2030",
+                cardFace = face
+            )
+            assertEquals(face, CardWalletDataCodec.parseBankCardData(CardWalletDataCodec.encodeBankCardData(card))?.cardFace)
+
+            val doc = DocumentData(
+                documentType = DocumentType.PASSPORT,
+                documentNumber = "P123",
+                fullName = "Alice",
+                cardFace = face
+            )
+            assertEquals(face, CardWalletDataCodec.parseDocumentData(CardWalletDataCodec.encodeDocumentData(doc))?.cardFace)
+
+            val encodedFace = CardWalletDataCodec.encodeCardFaceConfig(face)
+            assertEquals(face, CardWalletDataCodec.parseCardFaceConfig(encodedFace))
+        }
+    }
+
+    @Test
+    fun unsafeCardFaceAttachmentNamesAreRejectedForBankCardAndDocument() {
+        val invalidNames = listOf(
+            "",
+            "   ",
+            ".",
+            "..",
+            "../secret.jpg",
+            "../../secret.jpg",
+            "a..b.png",
+            "dir/card.png",
+            "dir\\card.png",
+            "file:///secret.jpg",
+            "content://provider/card.png",
+            "C:card.png",
+            " card.png",
+            "card.png ",
+            "card\n.png",
+            "card\u0000.png",
+            "a".repeat(256) + ".png"
+        )
+        for (name in invalidNames) {
+            assertFalse("Expected invalid name to be rejected: $name", CardFaceAttachment.isValidAttachmentName(name))
+            assertEquals(null, CardFaceConfig(imageAttachmentName = name).validatedOrNull())
+
+            val escaped = name
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\u0000", "\\u0000")
+            val cardJson = """{"cardNumber":"4242","cardFace":{"imageAttachmentName":"$escaped"}}"""
+            val docJson = """{"documentType":"PASSPORT","cardFace":{"imageAttachmentName":"$escaped"}}"""
+            assertEquals(null, CardWalletDataCodec.parseBankCardData(cardJson)?.cardFace)
+            assertEquals(null, CardWalletDataCodec.parseDocumentData(docJson)?.cardFace)
+        }
+    }
+
+    @Test
+    fun cardFaceMimeTypeDetectsMagicBytesAndFallsBackToExtension() {
+        val pngMagic = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val jpegMagic = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        val webpMagic = "RIFF1234WEBP".encodeToByteArray()
+        val gifMagic = "GIF89a".encodeToByteArray()
+
+        assertEquals("image/png", CardFaceAttachment.mimeTypeFor("card.bin", pngMagic))
+        assertEquals("image/jpeg", CardFaceAttachment.mimeTypeFor("card.bin", jpegMagic))
+        assertEquals("image/webp", CardFaceAttachment.mimeTypeFor("card.bin", webpMagic))
+        assertEquals("image/gif", CardFaceAttachment.mimeTypeFor("card.bin", gifMagic))
+        assertEquals("image/png", CardFaceAttachment.mimeTypeFor("cmb.PNG"))
+        assertEquals("image/webp", CardFaceAttachment.mimeTypeFor("front.webp"))
+        assertEquals("image/jpeg", CardFaceAttachment.mimeTypeFor("card.jpg"))
+    }
 }

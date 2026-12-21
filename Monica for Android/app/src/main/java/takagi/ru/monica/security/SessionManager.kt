@@ -167,6 +167,7 @@ object SessionManager {
     fun markLocked(clearSecondarySession: Boolean = true) {
         takagi.ru.monica.passkey.PasskeyPortabilityCache.shared.clear()
         _isUnlocked.value = false
+        takagi.ru.monica.ui.cardwallet.CardFaceImageLoader.clear()
         unlockElapsedTimestamp = 0L
         unlockWallTimestamp = 0L
         lastRefreshPersistElapsedTimestamp = 0L
