@@ -574,6 +574,34 @@ class Mdbx2RemoteSyncCoordinatorTest {
     }
 
     @Test
+    fun completeStreamTreeReceivesPeersAndFallsBackForMissingAcknowledgedStreams() = runBlocking {
+        val root = tempDirectory("mdbx2-stream-tree")
+        try {
+            val memory = MemoryTransport()
+            val receiver = FakeEngine("vault-a", "receiver")
+            val sync = coordinator(root, receiver, FakeStateDao())
+            val remote = "vaults/main.mdbx"
+            sync.registerDownloadedBootstrap(1, remote)
+            publishFixtureSegment(root, memory, remote, "source", "c0", "c1")
+            val prefix = MdbxRemoteSyncPaths.streamsRoot(remote)
+            val paths = memory.writeOrder.filter { it.endsWith(".mdbxsync") }.map { it.removePrefix("$prefix/") }
+            assertEquals(1, paths.size)
+            var tree = paths
+            val transport = object : MdbxRemoteTransport by memory {
+                override suspend fun listStreamTree(streamsRoot: String): List<String> = tree
+            }
+            memory.listPaths.clear()
+            assertEquals(1, sync.synchronize(1, remote, transport).appliedCommits)
+            assertTrue(memory.listPaths.isEmpty())
+            tree = emptyList()
+            assertEquals(0, sync.synchronize(1, remote, transport).appliedCommits)
+            assertTrue(memory.listPaths.contains(prefix))
+            tree = paths + (paths.single().substringBeforeLast('-') + "-" + "b".repeat(64) + ".mdbxsync")
+            assertEquals(1, sync.synchronize(1, remote, transport).blockedStreams)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun parallelListingSharesTheLimitAcrossDevices() = runBlocking {
         val root = tempDirectory("mdbx2-parallel-devices")
         try {

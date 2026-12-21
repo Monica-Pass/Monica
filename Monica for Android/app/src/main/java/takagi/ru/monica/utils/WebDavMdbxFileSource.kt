@@ -49,6 +49,25 @@ class WebDavMdbxFileSource internal constructor(
     private val objectTransfer by lazy { WebDavMdbxObjectTransfer(httpClient) }
     // One source lives for one sync transport. Segment/blob uploads share these parents.
     private val verifiedDirectories = mutableSetOf<String>()
+    private var listedStreamsRoot: String? = null
+
+    internal suspend fun listStreamTree(root: String): List<String>? {
+        synchronized(verifiedDirectories) {
+            verifiedDirectories.clear()
+            listedStreamsRoot = null
+        }
+        val url = WebDavKeePassFileSource.buildRemoteUrl(normalizedServerUrl, root)
+        val tree = takagi.ru.monica.webdav.MdbxStreamTree.read(httpClient, url) ?: return null
+        // A server silently treating infinity as Depth: 0 also returns just the root.
+        // Confirm an empty tree before accepting it, even on the first peer pull.
+        if (tree.directories.isEmpty() && listDirectory(root).isNotEmpty()) return null
+        synchronized(verifiedDirectories) {
+            listedStreamsRoot = root
+            verifiedDirectories.add(root)
+            tree.directories.forEach { verifiedDirectories.add("$root/$it") }
+        }
+        return tree.files
+    }
 
     override suspend fun testConnection(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
@@ -309,7 +328,10 @@ class WebDavMdbxFileSource internal constructor(
             // walking up only for 404s, then create the missing directories in order.
             while (parent.isNotEmpty() && parent !in verifiedDirectories) {
                 val url = WebDavKeePassFileSource.buildRemoteUrl(normalizedServerUrl, parent)
-                if (directoryExists(url)) {
+                // A complete snapshot already identified missing generation parents. MKCOL
+                // is create-only, and the 405 race below still verifies the resulting path.
+                val listed = listedStreamsRoot?.let { parent.startsWith("$it/") } == true
+                if (!listed && directoryExists(url)) {
                     verifiedDirectories.add(parent)
                     break
                 }
@@ -328,6 +350,7 @@ class WebDavMdbxFileSource internal constructor(
             }
         } catch (error: IOException) {
             verifiedDirectories.clear()
+            listedStreamsRoot = null
             throw error
         }
     }

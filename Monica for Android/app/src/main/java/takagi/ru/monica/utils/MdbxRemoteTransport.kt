@@ -15,6 +15,15 @@ import java.util.Locale
 interface MdbxRemoteTransport {
     suspend fun testConnection()
 
+    /** Complete, relative device/generation/segments/file paths, or null for ordinary discovery. */
+    suspend fun listStreamTree(streamsRoot: String): List<String>? = null
+
+    /** Only transports that can overlap a directory walk with immutable writes return roots. */
+    suspend fun openStreamDirectories(streamsRoot: String): List<MdbxRemoteObject>? {
+        testConnection()
+        return null
+    }
+
     suspend fun stat(path: String): MdbxRemoteObject?
 
     /** Opt in only when independent directory reads can safely share this transport. */

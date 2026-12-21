@@ -14,6 +14,31 @@ class WebDavMdbxRemoteTransport internal constructor(
     strings: StringResolver
 ) : MdbxRemoteTransport {
     override val parallelDirectoryReads = true
+    private val authority = takagi.ru.monica.webdav.WebDavUrlBuilder.authorityOf(serverUrl)
+
+    private companion object {
+        // Remember only an unavailable capability. Never reuse a previous directory listing.
+        @Volatile var unavailableTree: Pair<String, Long>? = null
+    }
+
+    override suspend fun listStreamTree(streamsRoot: String): List<String>? {
+        val prior = unavailableTree
+        if (prior?.first == authority && android.os.SystemClock.elapsedRealtime() < prior.second) return null
+        val files = retry.run(recheckAfterDisconnect = true) { source.listStreamTree(streamsRoot) }
+        if (files == null) unavailableTree = authority to (android.os.SystemClock.elapsedRealtime() + 300_000L)
+        return files
+    }
+
+    override suspend fun openStreamDirectories(streamsRoot: String): List<MdbxRemoteObject>? =
+        try {
+            retry.run(recheckAfterDisconnect = true) { source.listDirectory(streamsRoot) }
+                .map(FileSourceEntry::toRemoteObject)
+        } catch (error: Exception) {
+            if (WebDavErrorClassifier.classify(error).kind != WebDavErrorKind.NotFound) throw error
+            testConnection()
+            null
+        }
+
     private val retry = MdbxWebDavRetry(WebDavGateway.hostOf(serverUrl))
     private val source = WebDavMdbxFileSource(serverUrl, username, password, strings, metadataRetry = retry)
 

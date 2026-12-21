@@ -94,7 +94,7 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
 
 
         private val schedulerScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
-        private val foreground = MdbxForegroundSyncQueue(schedulerScope)
+        private val foreground = MdbxForegroundSyncQueue(schedulerScope, settleMillis = 40)
         // A visibility event must never replace a pending local edit in the foreground queue.
         private val foregroundPulls = MdbxForegroundSyncQueue(schedulerScope, settleMillis = 0)
         private val schedulerMutex = kotlinx.coroutines.sync.Mutex()

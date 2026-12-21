@@ -165,10 +165,10 @@ internal class Mdbx2RemoteSyncCoordinator(
     suspend fun synchronize(
         databaseId: Long,
         remoteVaultPath: String,
-        transport: MdbxRemoteTransport
+        transport: MdbxRemoteTransport,
+        prepareLocal: suspend () -> Unit = {}
     ): Mdbx2RemoteSyncReport = lock(databaseId) {
         sessions.withSession(databaseId) { engine ->
-            transport.testConnection()
             ensureLocalDirectories()
             var state = stateStore.read(databaseId)
             require(state.vaultId == engine.vaultId) {
@@ -176,6 +176,19 @@ internal class Mdbx2RemoteSyncCoordinator(
             }
             require(state.bootstrapCheckpoint != null && state.exportCheckpoint != null) {
                 "MDBX2 remote sync bootstrap state is missing"
+            }
+            // Take a fresh snapshot for every attempt. Only metadata overlaps local repair.
+            // Do not let an incomplete tree advance a cursor or bypass ordinary discovery.
+            val (tree, roots) = coroutineScope {
+                val listing = async {
+                    val snapshot = discoverStreamTree(remoteVaultPath, transport, state)
+                    val devices = if (snapshot == null) {
+                        transport.openStreamDirectories(MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath))
+                    } else null
+                    snapshot to devices
+                }
+                prepareLocal()
+                listing.await()
             }
             // A bootstrap or an interrupted receive can leave referenced Blobs
             // absent locally. Repair them before publishing: a subsequent local
@@ -185,13 +198,22 @@ internal class Mdbx2RemoteSyncCoordinator(
             )
             state = recoveredBlobs.state
             var report = Mdbx2RemoteSyncReport()
-            val publication = publishLocalSegments(
-                databaseId = databaseId,
-                remoteVaultPath = remoteVaultPath,
-                transport = transport,
-                engine = engine,
-                initialState = state
-            )
+            // The fallback walk starts from a fresh root listing. It reads only remote
+            // metadata and never shares the engine or mutates cursors with the publisher.
+            val (publication, discovered) = kotlinx.coroutines.supervisorScope {
+                val walk = roots?.let { devices ->
+                    val next = state.remoteStreams.associate { it.streamId to it.nextSequence }
+                    async { listRemoteSegments(remoteVaultPath, transport, next, devices) }
+                }
+                val sent = publishLocalSegments(
+                    databaseId = databaseId,
+                    remoteVaultPath = remoteVaultPath,
+                    transport = transport,
+                    engine = engine,
+                    initialState = state
+                )
+                sent to (tree ?: walk?.await())
+            }
             state = publication.state
             report = report.copy(
                 uploadedSegments = publication.uploadedSegments,
@@ -199,6 +221,7 @@ internal class Mdbx2RemoteSyncCoordinator(
             )
 
             val receive = receiveRemoteSegments(
+                discovered = discovered,
                 databaseId = databaseId,
                 remoteVaultPath = remoteVaultPath,
                 transport = transport,
@@ -455,13 +478,15 @@ internal class Mdbx2RemoteSyncCoordinator(
     }
 
     private suspend fun receiveRemoteSegments(
+        discovered: List<RemoteSegmentDescriptor>?,
         databaseId: Long,
         remoteVaultPath: String,
         transport: MdbxRemoteTransport,
         engine: Mdbx2SyncEngine,
         initialState: MdbxSyncStateSnapshot
     ): ReceiveResult {
-        var remaining = listRemoteSegments(remoteVaultPath, transport, initialState.remoteStreams.associate { it.streamId to it.nextSequence })
+        val next = initialState.remoteStreams.associate { it.streamId to it.nextSequence }
+        var remaining = (discovered ?: listRemoteSegments(remoteVaultPath, transport, next))
             .groupBy { it.streamKey }.toSortedMap()
             .mapValues { (_, files) -> files.sortedBy(RemoteSegmentDescriptor::sequence) }
         var state = initialState
@@ -736,14 +761,41 @@ internal class Mdbx2RemoteSyncCoordinator(
         return BlobDownloadResult(state, downloaded)
     }
 
+    private suspend fun discoverStreamTree(
+        remoteVaultPath: String,
+        transport: MdbxRemoteTransport,
+        state: MdbxSyncStateSnapshot
+    ): List<RemoteSegmentDescriptor>? {
+        val root = MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath)
+        val files = transport.listStreamTree(root) ?: return null
+        val streams = state.remoteStreams.associateBy { it.streamId }
+        val verified = hashSetOf<String>()
+        val result = mutableListOf<RemoteSegmentDescriptor>()
+        for (file in files) {
+            val parts = file.split('/')
+            if (parts.size != 4 || parts[2] != SEGMENTS_DIRECTORY) return null
+            val descriptor = parseSegmentDescriptor(
+                MdbxRemoteObject(parts[0], true), MdbxRemoteObject(parts[1], true),
+                MdbxRemoteObject("$root/$file", false)
+            ) ?: continue
+            val stream = streams[descriptor.streamKey]
+            val last = (stream?.nextSequence ?: 0L) - 1
+            if (descriptor.sequence == last) verified += descriptor.streamKey
+            if (descriptor.sequence >= last) result += descriptor
+        }
+        if (streams.values.any { it.nextSequence > 0 && it.streamId !in verified }) return null
+        return result
+    }
+
     private suspend fun listRemoteSegments(
         remoteVaultPath: String,
         transport: MdbxRemoteTransport,
-        nextSequence: Map<String, Long>
+        nextSequence: Map<String, Long>,
+        roots: List<MdbxRemoteObject>? = null
     ): List<RemoteSegmentDescriptor> {
         val streamsRoot = MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath)
         val batchSize = if (transport.parallelDirectoryReads) 4 else 1
-        val devices = transport.list(streamsRoot).filter(MdbxRemoteObject::isDirectory)
+        val devices = (roots ?: transport.list(streamsRoot)).filter(MdbxRemoteObject::isDirectory)
         return buildList {
             // Share the limit across devices. A vault with many one-generation devices
             // otherwise performs two sequential round trips for every device.

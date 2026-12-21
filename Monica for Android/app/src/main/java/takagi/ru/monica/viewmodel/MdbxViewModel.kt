@@ -2057,8 +2057,15 @@ class MdbxViewModel(
                     !takagi.ru.monica.workers.MdbxAutoSyncPreferences(context).isEnabled(databaseId))) {
                 return@runMdbxTaskThroughCoordinator
             }
+            // A foreground save can finish before its queued follow-up starts. A pull
+            // or an explicit manual request must always consult the remote source.
+            if (trigger == SyncTrigger.LOCAL_MUTATION &&
+                databaseDao.getDatabaseById(databaseId)?.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name
+            ) return@runMdbxTaskThroughCoordinator
             refreshVaultFromSource(databaseId)
-            refreshSingleVaultState(databaseId)
+            // Worker-only models are immediately discarded. The durable status and
+            // checkpoints have already been confirmed by completeRemoteSync.
+            if (!backgroundOnly) refreshSingleVaultState(databaseId)
         }
     }
 
@@ -4782,18 +4789,20 @@ class MdbxViewModel(
         require(state.vaultId != null && state.bootstrapCheckpoint != null) {
             "MDBX2 remote sync is not initialized; reconnect the vault to register its bootstrap"
         }
-        val repairMs = measureTimeMillis { mdbx2Repository.repairReadablePasswordCiphertexts(database.id) }
+        var repairMs = 0L
         val started = android.os.SystemClock.elapsedRealtime()
         val report = mdbx2RemoteSyncCoordinator.synchronize(
             databaseId = database.id,
             remoteVaultPath = remotePath,
             transport = transport
-        )
+        ) {
+            repairMs = measureTimeMillis { mdbx2Repository.repairReadablePasswordCiphertexts(database.id) }
+        }
         val syncMs = android.os.SystemClock.elapsedRealtime() - started
         val projectionMs = measureTimeMillis { importEntriesFromVault(database.id) }
         val completionMs = measureTimeMillis { mdbx2Repository.completeRemoteSync(database.id, report) }
         MdbxDiagLogger.append(
-            "[MDBX][perf][remoteSync] databaseId=${database.id} repairMs=$repairMs syncMs=$syncMs " +
+            "[MDBX][perf][remoteSync] databaseId=${database.id} repairMs=$repairMs syncIncludingRepairMs=$syncMs " +
                 "projectionMs=$projectionMs completionMs=$completionMs uploaded=${report.uploadedSegments} " +
                 "downloaded=${report.downloadedSegments} applied=${report.appliedCommits}"
         )

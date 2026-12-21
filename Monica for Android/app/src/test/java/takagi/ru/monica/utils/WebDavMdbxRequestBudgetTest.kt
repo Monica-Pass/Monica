@@ -69,6 +69,52 @@ class WebDavMdbxRequestBudgetTest {
         }
     }
 
+    @Test fun streamTreeReplacesDirectoryWalkAndRechecksTheServerEveryTime() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val source = source(server)
+            val root = "vault name.sync/streams"
+            val path = "/dav/vault%20name.sync/streams/"
+            val parents = listOf("", "phone/", "phone/g1/", "phone/g1/segments/")
+            val file = "phone/g1/segments/0000000000-" + "a".repeat(64) + ".mdbxsync"
+            fun xml(entries: List<String>) = entries.joinToString("",
+                "<multistatus xmlns=\"DAV:\">", "</multistatus>") { name ->
+                val type = if (name.endsWith("/") || name.isEmpty()) "<collection/>" else ""
+                "<response><href>$path$name</href><propstat><prop><resourcetype>$type</resourcetype></prop>" +
+                    "<status>HTTP/1.1 200 OK</status></propstat></response>"
+            }
+            fun respond(text: String) = server.enqueue(MockResponse().setResponseCode(207).setBody(text))
+            respond(xml(parents + file))
+            assertEquals(listOf(file), source.listStreamTree(root))
+            val first = server.takeRequest()
+            assertEquals("PROPFIND", first.method)
+            assertEquals("infinity", first.getHeader("Depth"))
+            assertEquals(path, first.path)
+            assertEquals(1, server.requestCount)
+            respond(xml(parents.take(1)))
+            respond(xml(parents.take(2)))
+            assertNull(source.listStreamTree(root))
+            assertEquals("infinity", server.takeRequest().getHeader("Depth"))
+            assertEquals("1", server.takeRequest().getHeader("Depth"))
+            respond(xml(parents.take(1)))
+            respond(xml(parents.take(1)))
+            assertEquals(emptyList<String>(), source.listStreamTree(root))
+            respond(xml(parents.take(2)))
+            assertNull(source.listStreamTree(root))
+            respond(xml(parents + file).replace("200 OK", "403 Forbidden"))
+            assertNull(source.listStreamTree(root))
+            respond(xml(parents + file).replace("0000000000-", "%2Foutside-"))
+            assertNull(source.listStreamTree(root))
+            respond(xml(parents + file).removeSuffix("</multistatus>"))
+            assertNull(source.listStreamTree(root))
+            server.enqueue(MockResponse().setResponseCode(403))
+            assertNull(source.listStreamTree(root))
+            server.enqueue(MockResponse().setResponseCode(401))
+            assertTrue(runCatching { source.listStreamTree(root) }.isFailure)
+        } finally { server.shutdown() }
+    }
+
     private fun source(server: MockWebServer) = WebDavMdbxFileSource(
         server.url("/dav").toString(), "fixture-user", "fixture-password", StringResolver { id, _ -> "resource:$id" })
 

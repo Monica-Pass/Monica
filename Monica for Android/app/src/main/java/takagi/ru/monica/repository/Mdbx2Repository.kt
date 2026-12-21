@@ -1700,15 +1700,27 @@ class Mdbx2Repository(
         // app replica and must never enter that path, even before a sync or while locked.
         if (database.tigaModeEnum == MdbxTigaMode.GLITTER ||
             takagi.ru.monica.repository.MdbxClientModePolicy.isEnvelope(database.encryptedPassword)) return 0
+        suspend fun currentRevision() = sessions.withNativeReadVault(databaseId) { _, vault ->
+            requireMdbxRemoteVaultAllowed(vault)
+            databaseId to vault.getVaultRevision()
+        }
+        val before = if (database.isRemoteSource()) currentRevision() else null
+        if (before != null && before == cleanRemoteRevision) return 0
+        var clean = true
         val candidates = readStoredEntries(databaseId).filter { !it.deleted && it.entryType == "login" }
         var repaired = 0
         for (stored in candidates) {
-            val payload = runCatching { Json.parseToJsonElement(stored.payloadJson).jsonObject }.getOrNull() ?: continue
+            val payload = runCatching { Json.parseToJsonElement(stored.payloadJson).jsonObject }.getOrNull()
+            if (payload == null) {
+                clean = false
+                continue
+            }
             val original = (payload["password_plain"] as? JsonPrimitive)?.contentOrNull ?: continue
             // New writes explicitly identify password_plain as user content. A password
             // can itself be a valid Monica ciphertext; never "repair" that content.
             if ((payload["monica_password_encoding"] as? JsonPrimitive)?.contentOrNull == "plaintext-v1") continue
             if (!securityManager.looksLikeMonicaCiphertext(original)) continue
+            clean = false // Inaccessible legacy values must be retried, even without another edit.
             val plain = runCatching { decryptSensitiveValue(original, "password", 0) }.getOrNull() ?: continue
             if (plain == original) continue
             sessions.withMutatingVault(databaseId) { _, vault ->
@@ -1726,6 +1738,7 @@ class Mdbx2Repository(
                 repaired++
             }
         }
+        if (clean && before != null && currentRevision() == before) cleanRemoteRevision = before
         return repaired
     }
 
@@ -3472,6 +3485,8 @@ class Mdbx2Repository(
     )
 
     companion object {
+        // Keep only the last fully checked revision. No payloads, passwords or key material.
+        @Volatile private var cleanRemoteRevision: Pair<Long, uniffi.mdbx_ffi.MdbxVaultRevision>? = null
         private const val MIGRATION_BATCH_SIZE = 100
         private const val STEAM_MAFILE_ENTRY_TYPE = "steam-mafile"
         private const val DEFAULT_MIME_TYPE = "application/octet-stream"
