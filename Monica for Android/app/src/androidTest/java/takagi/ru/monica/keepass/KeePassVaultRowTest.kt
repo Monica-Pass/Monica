@@ -1,5 +1,6 @@
 package takagi.ru.monica.keepass
 
+import takagi.ru.monica.ui.password.LocalKeePassTags
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
@@ -37,6 +38,10 @@ class KeePassVaultRowTest {
                     KeePassFieldChange(KeePassDxPasskeyCodec.FIELD_USER_HANDLE, "c3ludGhldGljLXVzZXI"),
                     KeePassFieldChange(KeePassDxPasskeyCodec.FIELD_RELYING_PARTY, "example.test")),
                 browser.sourceRevision.sha256).getOrThrow()
+            val labels = listOf("work-220", "Passkey")
+            service.replaceNativeEntryPresentation(id, entry.identity.entryUuid,
+                KeePassNativeEntryPresentationUpdate(tags = labels),
+                service.openNativeBrowser(id).getOrThrow().sourceRevision.sha256).getOrThrow()
             val store = requireNotNull(model.monicaKeePassStore)
             model.holdNativeKeePassRead(id).use {
                 val snapshot = store.refresh(id)
@@ -44,6 +49,9 @@ class KeePassVaultRowTest {
                 assertTrue(target.authenticatorKey.isNotBlank())
                 val passkey = snapshot.passkeys.single()
                 val otp = snapshot.secureItems.single { it.itemType == ItemType.TOTP }
+                for (rowId in listOf(target.id, otp.id, passkey.id)) assertEquals(labels, store.tags(rowId))
+                assertEquals(listOf(target), model.filterNativeListRows(snapshot.rows, KeePassPasswordNativeScope(id), "WORK-220"))
+                assertEquals(listOf(target), model.prepareNativeListSearch(snapshot.rows)("work-220"))
                 val context = InstrumentationRegistry.getInstrumentation().targetContext
                 val security = SecurityManager(context)
                 fun bytes() = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
@@ -66,10 +74,13 @@ class KeePassVaultRowTest {
                 var login = false
                 compose.setContent {
                     MaterialTheme {
-                        VaultV2ItemCard(row, null, AppSettings(), security, false, MaterialTheme.shapes.large,
-                            { login = true }, {}, onOpenPart = { opened = it })
+                        androidx.compose.runtime.CompositionLocalProvider(LocalKeePassTags provides snapshot.tagsById) {
+                            VaultV2ItemCard(row, null, AppSettings(), security, false, MaterialTheme.shapes.large,
+                                { login = true }, {}, onOpenPart = { opened = it })
+                        }
                     }
                 }
+                compose.onNodeWithText("work-220 · Passkey", useUnmergedTree = true).assertIsDisplayed()
                 compose.onNodeWithTag("vault_item_${row.key}").assertIsDisplayed()
                 compose.onNodeWithTag("vault_passkey_${row.key}").performClick()
                 compose.runOnIdle {
@@ -107,6 +118,8 @@ class KeePassVaultRowTest {
                 assertArrayEquals(before, bytes())
                 store.clear(id)
                 assertNull(store.passkeyEntryUuid(passkey))
+                assertTrue(store.tags(target.id).isEmpty())
+                assertTrue(store.tags(passkey.id).isEmpty())
             }
         }
     }

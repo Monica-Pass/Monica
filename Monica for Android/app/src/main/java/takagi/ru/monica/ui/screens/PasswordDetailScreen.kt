@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.password.rememberKeePassTags
+import takagi.ru.monica.ui.password.KeePassEntryTags
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -1029,6 +1031,14 @@ fun PasswordDetailScreen(
                         primaryWebsite = primaryWebsite,
                         iconCardsEnabled = iconCardsEnabled,
                         unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy
+                    )
+                }
+
+                if (entry.keepassDatabaseId != null) item("keepass_tags") {
+                    KeePassEntryTags(
+                        rememberKeePassTags(entry.keepassDatabaseId, entry.id, entry.keepassEntryUuid,
+                            store = viewModel.monicaKeePassStore),
+                        expanded = true,
                     )
                 }
 

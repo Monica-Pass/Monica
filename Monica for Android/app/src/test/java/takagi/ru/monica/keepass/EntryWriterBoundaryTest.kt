@@ -257,6 +257,40 @@ class EntryWriterBoundaryTest {
     }
 
     @Test
+    fun passkeyNamingAndNativeTagApplyOnlyOnCreation() {
+        val passkey = passkeyRow()
+        var suffix = KeePassPasskeyNaming.DEFAULT_SUFFIX
+        val writer = KeePassPasskeyEntryWriter({ it }, { "fixture" }, { suffix })
+        val created = writer.buildPasskeyEntry(passkey)
+        assertEquals("Example(Passkey)", created.fields.getValue("Title").content)
+        assertEquals(listOf("Passkey"), created.tags)
+        for (input in listOf("Example [Passkey]", "Example (Passkey)", "Example(Passkey)")) {
+            assertEquals("Example", KeePassPasskeyNaming.siteName(input))
+            assertEquals("Example(Passkey)", KeePassPasskeyNaming.title(input, suffix))
+        }
+        for (custom in listOf("", " [Passkey]", " (Passkey)", " · 登录")) {
+            suffix = custom
+            val entry = writer.buildPasskeyEntry(passkey.copy(rpName = ""))
+            assertEquals("example.test$custom", entry.fields.getValue("Title").content)
+            assertEquals(created.tags, entry.tags)
+        }
+        assertFalse(KeePassPasskeyNaming.valid("{REF:P@T:Example}"))
+        assertFalse(KeePassPasskeyNaming.valid("\n"))
+        val original = mixedEntry().copy(tags = listOf("work", "自定义"))
+        val updated = writer.buildUpdatedPasskeyEntry(original, passkey.copy(notes = "new remark"))
+        assertRetainedFields(original, updated, "Title", "UserName", "URL", "Password", "Notes", "otp")
+        assertEquals(original.tags, updated.tags)
+        val standalone = writer.buildUpdatedPasskeyEntry(created.copy(tags = emptyList()), passkey.copy(notes = "edited"))
+        assertTrue(standalone.tags.isEmpty())
+        assertEquals("edited", standalone.fields.getValue("Notes").content)
+        val protectedEntry = created.copy(fields = EntryFields.of("Notes" to protectedValue("previous")))
+        val modified = writer.buildUpdatedPasskeyEntry(protectedEntry, passkey.copy(notes = "modified"))
+        assertTrue(modified.fields.getValue("Notes") is EntryValue.Encrypted)
+        assertEquals("modified", modified.fields.getValue("Notes").content)
+        assertEquals("Example(Passkey)", standalone.fields.getValue("Title").content)
+    }
+
+    @Test
     fun passkeyResolutionPrecedesPemExportAndBothReceiveOriginalAlias() {
         val original = mixedEntry()
         val before = fieldSnapshot(original)

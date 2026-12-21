@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">KeePass geçiş anahtarı son eki</string>
+    <string name="keepass_passkey_suffix_hint">Yalnızca yeni KDBX kayıtlarına uygulanır. Son ek istemiyorsanız boş bırakın. Yeni geçiş anahtarlarına otomatik olarak Passkey etiketi eklenir.</string>
+    <string name="keepass_passkey_suffix_invalid">Süslü parantez kullanmadan tek satırda en fazla 64 karakter girin.</string>
+</resources>

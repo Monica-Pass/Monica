@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">KeePass 패스키 접미사</string>
+    <string name="keepass_passkey_suffix_hint">새 KDBX 항목에만 적용됩니다. 비워 두면 접미사가 붙지 않습니다. 새 패스키에는 Passkey 태그가 자동으로 추가됩니다.</string>
+    <string name="keepass_passkey_suffix_invalid">중괄호 없이 한 줄에 최대 64자까지 입력하세요.</string>
+</resources>

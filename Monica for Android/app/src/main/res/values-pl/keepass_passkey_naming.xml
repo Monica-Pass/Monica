@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">Przyrostek kluczy dostępu KeePass</string>
+    <string name="keepass_passkey_suffix_hint">Dotyczy tylko nowych wpisów KDBX. Pozostaw puste pole, aby pominąć przyrostek. Nowe klucze dostępu automatycznie otrzymują tag Passkey.</string>
+    <string name="keepass_passkey_suffix_invalid">Wpisz do 64 znaków w jednym wierszu, bez nawiasów klamrowych.</string>
+</resources>

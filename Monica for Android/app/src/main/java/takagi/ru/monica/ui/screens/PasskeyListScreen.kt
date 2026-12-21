@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.password.rememberKeePassTags
+import takagi.ru.monica.ui.password.KeePassEntryTags
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -1870,6 +1872,8 @@ internal fun PasskeyListItem(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        KeePassEntryTags(rememberKeePassTags(passkey.keepassDatabaseId, passkey.id,
+                            credentialId = passkey.credentialId))
                         if (passkey.isKeePassCompatible() || (portability != null && portability != takagi.ru.monica.passkey.PasskeyPortability.PORTABLE)) {
                             Spacer(modifier = Modifier.height(6.dp))
                             takagi.ru.monica.ui.components.PasskeyPortabilityBadges(passkey, portability)

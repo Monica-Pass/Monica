@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">لاحقة مفتاح مرور KeePass</string>
+    <string name="keepass_passkey_suffix_hint">تُستخدم اللاحقة في إدخالات KDBX الجديدة فقط. اتركها فارغة لإلغائها. يُضاف الوسم Passkey تلقائيًا إلى مفاتيح المرور الجديدة.</string>
+    <string name="keepass_passkey_suffix_invalid">استخدم 64 حرفًا كحد أقصى في سطر واحد دون أقواس معقوفة.</string>
+</resources>

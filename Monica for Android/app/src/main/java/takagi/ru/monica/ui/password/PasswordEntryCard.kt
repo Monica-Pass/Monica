@@ -334,6 +334,15 @@ fun PasswordEntryCard(
                             resolvePasswordCardDisplayLines(entry, passwordCardDisplayFields).take(3)
                         }
                     }
+                    if (entry.keepassDatabaseId != null && !shouldHideDisplayLines &&
+                        passwordCardDisplayMode != takagi.ru.monica.data.PasswordCardDisplayMode.TITLE_ONLY) {
+                        val tags = if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entry.id)) {
+                            LocalKeePassTags.current[entry.id].orEmpty()
+                        } else {
+                            rememberKeePassTags(entry.keepassDatabaseId, entry.id, entry.keepassEntryUuid)
+                        }
+                        KeePassEntryTags(tags)
+                    }
                     displayLines.forEach { line ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(if (isSingleCard) 8.dp else 6.dp),

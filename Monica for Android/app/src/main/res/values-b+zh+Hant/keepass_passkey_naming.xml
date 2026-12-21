@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">KeePass 通行金鑰後綴</string>
+    <string name="keepass_passkey_suffix_hint">僅用於新建的 KDBX 項目，留空則不加後綴。新增通行金鑰時會自動加上 Passkey 標籤。</string>
+    <string name="keepass_passkey_suffix_invalid">最多 64 個字元，不能換行或使用大括號。</string>
+</resources>

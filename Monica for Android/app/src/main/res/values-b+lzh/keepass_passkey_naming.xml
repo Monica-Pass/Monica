@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">KeePass 通行金鑰名尾</string>
+    <string name="keepass_passkey_suffix_hint">唯新建 KDBX 條目用之，留空則免。新建通行金鑰，並加 Passkey 籤。</string>
+    <string name="keepass_passkey_suffix_invalid">限六十四字，勿換行或用大括號。</string>
+</resources>

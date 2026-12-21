@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">Суффикс ключей доступа KeePass</string>
+    <string name="keepass_passkey_suffix_hint">Применяется только к новым записям KDBX. Оставьте поле пустым, чтобы не добавлять суффикс. Новые ключи доступа автоматически получают метку Passkey.</string>
+    <string name="keepass_passkey_suffix_invalid">До 64 символов в одной строке без фигурных скобок.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">KeePass パスキーの接尾辞</string>
+    <string name="keepass_passkey_suffix_hint">新しい KDBX エントリーにのみ適用されます。空欄にすると接尾辞は付きません。新しいパスキーには Passkey タグが自動で付きます。</string>
+    <string name="keepass_passkey_suffix_invalid">波かっこを使わず、1 行 64 文字以内で入力してください。</string>
+</resources>

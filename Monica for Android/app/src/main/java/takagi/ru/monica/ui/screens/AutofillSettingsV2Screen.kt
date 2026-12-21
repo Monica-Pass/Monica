@@ -390,6 +390,7 @@ private fun AutofillSettingsContent(
                         Setting.AUTOFILL_SYSTEM_PASSKEY_SETTINGS.titleRes,
                         Setting.HARDWARE_KEY_ENABLE.titleRes,
                         Setting.PASSKEY_CREATE_WITH_PRF.titleRes,
+                        Setting.KEEPASS_PASSKEY_SUFFIX.titleRes,
                         Setting.TRUSTED_BROWSERS.titleRes,
                     ),
                 ) {
@@ -400,6 +401,7 @@ private fun AutofillSettingsContent(
                         onClick = { openCredentialProviderSettings(context) },
                     )
                     PasskeyPrfSetting(preferences)
+                    KeePassPasskeyNamingSetting()
                     takagi.ru.monica.passkey.hardware.HardwarePasskeySetting(inSettingsGroup = true)
                     AutofillActionRow(
                         icon = Icons.Outlined.Language,

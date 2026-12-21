@@ -52,7 +52,7 @@ object KeePassDxPasskeyCodec {
             ?: return null
         val normalizedCredentialId = PasskeyCredentialIdCodec.normalize(rawCredentialId) ?: rawCredentialId
         val normalizedRpId = PasskeyRpIdNormalizer.normalize(relyingParty) ?: relyingParty
-        val rpName = title.removeSuffix(" [Passkey]").ifBlank { normalizedRpId }
+        val rpName = KeePassPasskeyNaming.siteName(title).ifBlank { normalizedRpId }
 
         return PasskeyEntry(
             credentialId = normalizedCredentialId,

@@ -52,6 +52,20 @@ class VaultV2DisplayListStateTest {
         assertFalse(result.visibleListState.filteredItems.any { it.title == "Old title" })
     }
 
+    @Test
+    fun nativeTagSearchUsesTheCurrentVaultAfterPasswordRowsAreRebuilt() {
+        val rows = listOf(password(1L, "First").copy(keepassDatabaseId = 7),
+            password(2L, "Second").copy(keepassDatabaseId = 8))
+        val filter = config(setOf(PasswordPageContentType.PASSWORD), "office").copy(
+            storageSelection = UnifiedCategoryFilterSelection.KeePassDatabaseFilter(7),
+            keepassTags = mapOf(1L to listOf("Office"), 2L to listOf("Office")),
+        )
+        val matches = buildVaultV2DisplayListState(emptyList(), rows, filter)
+        assertEquals(listOf(1L), matches.visibleListState.filteredItems.map { it.passwordEntry?.id })
+        val cleared = buildVaultV2DisplayListState(emptyList(), rows, filter.copy(keepassTags = emptyMap()))
+        assertEquals(emptyList<VaultV2Item>(), cleared.visibleListState.filteredItems)
+    }
+
     private val firstPasskey = PasskeyEntry(
         id = 11, credentialId = "credential-a", rpId = "telegram.org", rpName = "Telegram",
         userId = "user", userName = "demo", userDisplayName = "Demo",

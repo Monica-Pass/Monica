@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">KeePass 通行密钥后缀</string>
+    <string name="keepass_passkey_suffix_hint">仅用于新建的 KDBX 条目，留空则不加后缀。新建通行密钥会自动添加 Passkey 标签。</string>
+    <string name="keepass_passkey_suffix_invalid">最多 64 个字符，不能换行或使用花括号。</string>
+</resources>

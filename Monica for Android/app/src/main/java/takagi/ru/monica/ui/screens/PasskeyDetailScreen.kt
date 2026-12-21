@@ -202,6 +202,7 @@ fun PasskeyDetailScreen(
 
         PasskeyDetailPane(
             passkey = passkey,
+            store = passwordViewModel.monicaKeePassStore,
             boundPasswordTitle = boundPasswordTitle,
             onBindPassword = { passkeyToBind = passkey },
             onChangeBinding = { passkeyToBind = passkey },

@@ -748,6 +748,7 @@ class PasswordViewModel internal constructor(
         return scoped.filter { row ->
             term in row.title.lowercase() || term in row.username.lowercase() || term in row.website.lowercase() ||
                 term in row.appName.lowercase() || term in row.appPackageName.lowercase() ||
+                store.tags(row.id).any { it.contains(term, ignoreCase = true) } ||
                 store.fields(row.id).any { field ->
                     !field.title.startsWith("monica.", ignoreCase = true) &&
                         (term in field.title.lowercase() || (!field.isProtected && term in field.value.lowercase()))
@@ -770,6 +771,7 @@ class PasswordViewModel internal constructor(
         val store = monicaKeePassStore ?: return@buildList
         for (row in rows) {
             if (!takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(row.id)) continue
+            store.tags(row.id).forEach { tag -> add(SearchFieldRow(row.id, "", tag)) }
             store.fields(row.id).forEach { field ->
                 if (!field.title.startsWith("monica.", ignoreCase = true)) {
                     add(SearchFieldRow(row.id, field.title, if (field.isProtected) "" else field.value))

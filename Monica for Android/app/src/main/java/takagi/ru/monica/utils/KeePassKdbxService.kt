@@ -1,5 +1,6 @@
 package takagi.ru.monica.utils
 
+import takagi.ru.monica.keepass.KeePassPasskeyNaming
 import takagi.ru.monica.keepass.KeePassPasswordEntryWriter
 import takagi.ru.monica.keepass.KeePassSecureItemFieldCodec
 import takagi.ru.monica.keepass.KeePassPasskeyEntryWriter
@@ -519,6 +520,7 @@ class KeePassKdbxService(
         portableSecureItemDataForKeePass = ::portableSecureItemDataForKeePass,
     )
     private val passkeyEntryWriter = KeePassPasskeyEntryWriter(
+        titleSuffix = { KeePassPasskeyNaming.read(context) },
         resolvePrivateKey = { keyReference -> PasskeyPrivateKeyStore.resolve(context, keyReference) },
         exportPrivateKeyPem = { keyMaterial -> PasskeyPrivateKeyStore.exportPem(context, keyMaterial) },
     )
@@ -541,6 +543,23 @@ class KeePassKdbxService(
         private fun notifyNativeIconsChanged(databaseId: Long) {
             val versions = nativeIconVersions.value
             nativeIconVersions.value = versions + (databaseId to ((versions[databaseId] ?: 0L) + 1L))
+        }
+
+        internal fun cachedNativeTags(databaseId: Long, entryUuid: String?, credentialId: String?): List<String> {
+            val loaded = synchronized(loadedDatabaseCache) { loadedDatabaseCache[databaseId]?.loaded }
+                ?: return emptyList()
+            val session = loaded.nativeSession.value
+            val tags = if (entryUuid != null) {
+                val uuid = runCatching { UUID.fromString(entryUuid) }.getOrNull() ?: return emptyList()
+                session.entriesByIdentity[KeePassNativeEntryIdentity(databaseId, uuid)]
+                    ?.singleOrNull()?.takeUnless { it.isInRecycleBin }?.entry?.tags
+            } else {
+                val key = PasskeyCredentialIdCodec.normalize(credentialId) ?: return emptyList()
+                session.passkeyTags[key]
+            }
+            return synchronized(loadedDatabaseCache) {
+                tags.takeIf { loadedDatabaseCache[databaseId]?.loaded === loaded }.orEmpty()
+            }
         }
 
         /** Read only an already-unlocked session. Never load a file or run its KDF for an icon. */

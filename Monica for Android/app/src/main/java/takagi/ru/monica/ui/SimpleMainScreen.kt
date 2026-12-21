@@ -1929,6 +1929,7 @@ fun SimpleMainScreen(
                     )
 
                     VaultV2DetailKind.PASSKEY -> PasskeyDetailPaneContent(
+                        passwordViewModel = passwordViewModel,
                         selectedPasskey = selectedPasskey,
                         passkeyTotalCount = passkeyTotalCount,
                         passkeyBoundCount = passkeyBoundCount,

@@ -46,6 +46,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val passkeys: List<PasskeyEntry>,
         val sourceBrowser: KeePassNativeBrowserSnapshot = browser,
         val passwordProjection: KeePassMonicaPasswordProjection? = null,
+        val tagsById: Map<Long, List<String>> = emptyMap(),
     )
 
     private val mutex = Mutex()
@@ -293,6 +294,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         check(workspace.sessionRevision == browser.sourceRevision.sha256) { "KeePass database changed while reading" }
         check((KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
         requireReadable(databaseId)
+        val tagsById = mutableMapOf<Long, List<String>>()
         val custom = linkedMapOf<Long, List<CustomField>>()
         val rows = workspace.passwords.filterNot { it.isInRecycleBin }.map { source ->
             val uuid = UUID.fromString(requireNotNull(source.entryUuid))
@@ -300,6 +302,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             val record = browser.entriesByIdentity[identity]?.singleOrNull()
                 ?: error("KeePass entry identity is missing or ambiguous")
             val id = idFor(identity)
+            if (record.tags.isNotEmpty()) tagsById[id] = record.tags
             val occurrences = mutableMapOf<String, Int>()
             custom[id] = source.customFields.filterNot { !it.fromPortableField && it.title in UI_FIELDS }.mapIndexed { index, field ->
                 val count = occurrences.getOrDefault(field.title, 0)
@@ -324,16 +327,20 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         }
         val secureRows = workspace.secureItems.filterNot { it.isInRecycleBin }.map { source ->
             val identity = KeePassNativeEntryIdentity(databaseId, UUID.fromString(source.item.keepassEntryUuid))
-            check(browser.entriesByIdentity[identity]?.size == 1) { "KeePass secure item identity is missing or ambiguous" }
+            val record = browser.entriesByIdentity[identity]?.singleOrNull()
+                ?: error("KeePass secure item identity is missing or ambiguous")
             val id = auxiliaryId(identity, "secure:${source.item.itemType}")
+            if (record.tags.isNotEmpty()) tagsById[id] = record.tags
             synchronized(this) { secureIdentities[id] = identity }
             source.item.copy(id = id, itemData = if (source.item.itemType == ItemType.NOTE)
                 security?.encryptData(source.item.itemData) ?: source.item.itemData else source.item.itemData)
         }
         val passkeys = workspace.passkeys.map { (uuid, row) ->
             val identity = KeePassNativeEntryIdentity(databaseId, uuid)
-            check(browser.entriesByIdentity[identity]?.size == 1) { "KeePass passkey identity is missing or ambiguous" }
+            val record = browser.entriesByIdentity[identity]?.singleOrNull()
+                ?: error("KeePass passkey identity is missing or ambiguous")
             val id = auxiliaryId(identity, "passkey")
+            if (record.tags.isNotEmpty()) tagsById[id] = record.tags
             synchronized(this) { passkeyIdentities[id] = identity }
             row.copy(id = id)
         }
@@ -347,7 +354,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 boundNoteId = noteUuid?.let { uuid -> secureRows.singleOrNull { it.itemType == ItemType.NOTE && it.keepassEntryUuid == uuid }?.id } ?: row.boundNoteId)
                 .let { updated -> previousRows[row.id]?.takeIf { it == updated } ?: updated }
         }
-        return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, passkeys, read.sourceBrowser, read.passwordProjection).also { snapshot ->
+        return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, passkeys, read.sourceBrowser, read.passwordProjection, tagsById).also { snapshot ->
             synchronized(this) {
                 requireReadable(databaseId)
                 check((KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
@@ -486,6 +493,14 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         snapshot.passkeys.filter { row ->
             passkeyIdentities[row.id]?.let { snapshot.browser.entriesByIdentity[it]?.singleOrNull()?.parentGroup } == group
         }
+    }
+
+    fun tags(id: Long): List<String> = synchronized(this) {
+        if (!SessionManager.isUnlocked.value) return emptyList()
+        val identity = identities[id] ?: secureIdentities[id] ?: passkeyIdentities[id] ?: return emptyList()
+        val snapshot = snapshots.value[identity.databaseId] ?: return emptyList()
+        if (snapshot.lockVersion != (KeePassKdbxService.nativeLockVersions.value[identity.databaseId] ?: 0L)) return emptyList()
+        snapshot.tagsById[id].orEmpty()
     }
 
     fun fields(id: Long): List<CustomField> = synchronized(this) {

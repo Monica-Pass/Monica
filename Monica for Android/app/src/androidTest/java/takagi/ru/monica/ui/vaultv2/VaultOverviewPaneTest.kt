@@ -921,7 +921,8 @@ class VaultOverviewPaneTest {
         scrollbarGutterPx = kotlin.math.ceil(12 * context.resources.displayMetrics.density).toInt()
         fun rename(file: app.keemobile.kotpass.database.KeePassDatabase, label: String) =
             file.modifyParentGroup { copy(entries = entries.take(1).map {
-                it.copy(fields = it.fields + ("Title" to app.keemobile.kotpass.models.EntryValue.Plain(label)))
+                it.copy(tags = listOf("Tag $label"),
+                    fields = it.fields + ("Title" to app.keemobile.kotpass.models.EntryValue.Plain(label)))
             }) }
         KeePassDeleteInvestigationTest().scenario(databaseTransform = { rename(it, "Switch A") }) { _, _, a, _, aUri ->
             KeePassDeleteInvestigationTest().scenario(databaseTransform = { rename(it, "Switch B") }) { _, _, b, _, bUri ->
@@ -935,6 +936,7 @@ class VaultOverviewPaneTest {
                 }
                 val actionableA = hasClickAction() and (hasText("Switch A") or hasAnyDescendant(hasText("Switch A")))
                 compose.waitUntil(30_000) { compose.onAllNodes(actionableA).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("Tag Switch A", useUnmergedTree = true).assertIsDisplayed()
                 val originalList = retainedBitmap()
                 capture("keepass-real-vault-ready-a.png")
                 val store = requireNotNull(testPasswordModel.monicaKeePassStore)
@@ -955,9 +957,12 @@ class VaultOverviewPaneTest {
                 } finally { compose.mainClock.autoAdvance = true; mutex.unlock() }
                 val actionableB = hasClickAction() and (hasText("Switch B") or hasAnyDescendant(hasText("Switch B")))
                 compose.waitUntil(30_000) { compose.onAllNodes(actionableB).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("Tag Switch A", useUnmergedTree = true).assertDoesNotExist()
+                compose.onNodeWithText("Tag Switch B", useUnmergedTree = true).assertIsDisplayed()
                 capture("keepass-switch-ready.png")
                 compose.runOnIdle { testKeepassModel.lockKeePassDatabase(b) }
                 compose.onAllNodes(actionableB).assertCountEquals(0)
+                compose.onNodeWithText("Tag Switch B", useUnmergedTree = true).assertDoesNotExist()
                 compose.onNodeWithTag("database-locked-status").assertExists()
                 capture("keepass-switch-locked.png")
                 listOf(aUri, bUri).forEachIndexed { i, uri ->

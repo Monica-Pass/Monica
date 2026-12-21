@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">KeePass passkey suffix</string>
+    <string name="keepass_passkey_suffix_hint">Only new KDBX entries use this suffix. Leave it blank for no suffix. New passkeys also get the Passkey tag.</string>
+    <string name="keepass_passkey_suffix_invalid">Use up to 64 characters on one line without braces.</string>
+</resources>

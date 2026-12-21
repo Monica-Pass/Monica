@@ -11,7 +11,6 @@ import takagi.ru.monica.data.PasskeyEntry
 import java.time.Instant
 import java.util.UUID
 import takagi.ru.monica.utils.KeePassFieldReferenceResolver.getFieldValue
-import takagi.ru.monica.keepass.KeePassEntryFieldSupport.preserveExistingLoginFields
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_PASSKEY_CREDENTIAL_ID
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_PASSKEY_DATA
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_PASSKEY_MODE
@@ -22,11 +21,13 @@ import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_PASS
 internal class KeePassPasskeyEntryWriter(
     private val resolvePrivateKey: (String?) -> String?,
     private val exportPrivateKeyPem: (String?) -> String?,
+    private val titleSuffix: () -> String = { KeePassPasskeyNaming.DEFAULT_SUFFIX },
 ) {
     fun buildPasskeyEntry(passkey: PasskeyEntry): Entry {
         return Entry(
             uuid = UUID.randomUUID(),
             fields = buildPasskeyFields(passkey),
+            tags = listOf("Passkey"),
             times = buildPasskeyTimeData(passkey)
         )
     }
@@ -55,23 +56,37 @@ internal class KeePassPasskeyEntryWriter(
         passkey: PasskeyEntry,
         existingEntry: Entry? = null
     ): EntryFields {
-        val readableTitle = passkey.rpName.ifBlank { passkey.rpId }.ifBlank { "Passkey" }
         val portablePasskey = passkey.copy(
             privateKeyAlias = resolvePrivateKey(passkey.privateKeyAlias).orEmpty()
         )
         val payload = KeePassPasskeySyncCodec.encode(portablePasskey)
-        val pairs = mutableListOf<Pair<String, EntryValue>>(
-            "Title" to EntryValue.Plain("$readableTitle [Passkey]"),
-            "UserName" to EntryValue.Plain(passkey.userName.ifBlank { passkey.userDisplayName }),
-            "Password" to EntryValue.Encrypted(EncryptedValue.fromString("")),
-            "URL" to EntryValue.Plain(
-                when {
-                    passkey.rpId.isBlank() -> ""
-                    "://" in passkey.rpId -> passkey.rpId
-                    else -> "https://${passkey.rpId}"
-                }
-            ),
-            "Notes" to EntryValue.Plain(passkey.notes),
+        val pairs = mutableListOf<Pair<String, EntryValue>>()
+        if (existingEntry == null) {
+            val site = passkey.rpName.ifBlank { passkey.rpId }.ifBlank { "Passkey" }
+            val url = when {
+                passkey.rpId.isBlank() -> ""
+                "://" in passkey.rpId -> passkey.rpId
+                else -> "https://${passkey.rpId}"
+            }
+            pairs += "Title" to EntryValue.Plain(KeePassPasskeyNaming.title(site, titleSuffix()))
+            pairs += "UserName" to EntryValue.Plain(passkey.userName.ifBlank { passkey.userDisplayName })
+            pairs += "Password" to EntryValue.Encrypted(EncryptedValue.fromString(""))
+            pairs += "URL" to EntryValue.Plain(url)
+        }
+        // A shared login owns its native notes. The Passkey payload carries its own remark.
+        val sharedLogin = existingEntry != null && (
+            !existingEntry.fields["Password"]?.content.isNullOrEmpty() ||
+                existingEntry.fields.keys.any(KeePassFieldRegistry::isKeePassTotpField)
+            )
+        val previousNotes = existingEntry?.fields?.get("Notes")
+        if (!sharedLogin && previousNotes?.content != passkey.notes) {
+            pairs += "Notes" to if (previousNotes is EntryValue.Encrypted) {
+                EntryValue.Encrypted(EncryptedValue.fromString(passkey.notes))
+            } else {
+                EntryValue.Plain(passkey.notes)
+            }
+        }
+        pairs += listOf(
             FIELD_MONICA_PASSKEY_CREDENTIAL_ID to EntryValue.Plain(passkey.credentialId),
             FIELD_MONICA_PASSKEY_MODE to EntryValue.Plain(PasskeyEntry.MODE_KEEPASS_COMPAT),
             FIELD_MONICA_PASSKEY_DATA to EntryValue.Encrypted(EncryptedValue.fromString(payload))
@@ -100,7 +115,7 @@ internal class KeePassPasskeyEntryWriter(
         passkey: PasskeyEntry,
         existingEntry: Entry? = null
     ): KeePassEntryFieldPatch {
-        val replacementFields = preserveExistingLoginFields(buildPasskeyFields(passkey, existingEntry), existingEntry)
+        val replacementFields = buildPasskeyFields(passkey, existingEntry)
         return KeePassEntryFieldPatch.fromEntryFields(
             replacementFields = replacementFields,
             removeManagedField = KeePassFieldRegistry::isPasskeyEntryOverlayField,

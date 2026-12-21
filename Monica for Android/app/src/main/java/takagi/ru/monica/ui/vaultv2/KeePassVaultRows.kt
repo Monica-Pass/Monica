@@ -1,7 +1,25 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.ui.password.rememberKeePassTags
+import takagi.ru.monica.ui.password.LocalKeePassTags
+import androidx.compose.runtime.Composable
 import java.util.UUID
 import takagi.ru.monica.keepass.KeePassNativeEntryIdentity
+
+private fun VaultV2Item.recordId(): Long? = passwordEntry?.id ?: totpItem?.id ?: secureItem?.id ?: passkeyEntry?.id
+
+internal fun VaultV2Item.nativeTags(tagsById: Map<Long, List<String>>): List<String> {
+    if (tagsById.isEmpty() || keepassDatabaseId() == null) return emptyList()
+    return tagsById[recordId()].orEmpty()
+}
+
+@Composable
+internal fun VaultV2Item.rememberNativeTags(): List<String> {
+    val databaseId = keepassDatabaseId() ?: return emptyList()
+    val id = recordId() ?: return emptyList()
+    if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) return LocalKeePassTags.current[id].orEmpty()
+    return rememberKeePassTags(databaseId, id, keepassEntryUuid(), passkeyEntry?.credentialId)
+}
 
 internal fun VaultV2Item.hasVaultType(target: VaultV2ItemType): Boolean =
     type == target || keepassParts.any { it.type == target }

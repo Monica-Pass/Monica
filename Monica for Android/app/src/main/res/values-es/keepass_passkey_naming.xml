@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">Sufijo de claves de acceso de KeePass</string>
+    <string name="keepass_passkey_suffix_hint">Solo se aplica a las entradas KDBX nuevas. Déjalo en blanco para omitir el sufijo. Las claves de acceso nuevas reciben la etiqueta Passkey automáticamente.</string>
+    <string name="keepass_passkey_suffix_invalid">Usa hasta 64 caracteres en una línea, sin llaves.</string>
+</resources>

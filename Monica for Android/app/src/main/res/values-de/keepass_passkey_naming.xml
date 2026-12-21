@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">Suffix für KeePass-Passkeys</string>
+    <string name="keepass_passkey_suffix_hint">Gilt nur für neue KDBX-Einträge. Für Einträge ohne Suffix leer lassen. Neue Passkeys erhalten automatisch das Tag Passkey.</string>
+    <string name="keepass_passkey_suffix_invalid">Maximal 64 Zeichen in einer Zeile, ohne geschweifte Klammern.</string>
+</resources>

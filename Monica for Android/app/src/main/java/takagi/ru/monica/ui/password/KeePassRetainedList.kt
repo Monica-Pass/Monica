@@ -43,6 +43,8 @@ internal class KeePassListRetention<T> {
     fun clear() { source = null; content = null }
 }
 
+private data class TaggedList(val content: KeePassListContent, val tagsById: Map<Long, List<String>>)
+
 /** Reuses the original list subtree and its remembered row/scroll state during a pending read. */
 @Composable
 internal fun KeePassRetainedList(
@@ -51,7 +53,8 @@ internal fun KeePassRetainedList(
     content: KeePassListContent,
     modifier: Modifier = Modifier,
 ) {
-    val retained = remember(read?.generation) { KeePassListRetention<KeePassListContent>() }
+    val retained = remember(read?.generation) { KeePassListRetention<TaggedList>() }
+    val currentList = TaggedList(content, read?.snapshot?.tagsById.orEmpty())
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mounted = remember { booleanArrayOf(true) }
     DisposableEffect(retained, lifecycle) {
@@ -80,13 +83,13 @@ internal fun KeePassRetainedList(
         }
     }
     val shown = when {
-        read?.databaseId == null -> { retained.clear(); content }
+        read?.databaseId == null -> { retained.clear(); currentList }
         !read.visible || read.locked -> { retained.clear(); null }
         !blocked -> {
             SideEffect {
-                if (canInteract()) retained.update(KeePassListSource(read.databaseId, "", read.versions[read.databaseId] ?: 0L), content)
+                if (canInteract()) retained.update(KeePassListSource(read.databaseId, "", read.versions[read.databaseId] ?: 0L), currentList)
             }
-            content
+            currentList
         }
         else -> retained.previous(read.versions)
     }
@@ -107,6 +110,9 @@ internal fun KeePassRetainedList(
         } else Modifier
     Box(modifier.fillMaxSize().testTag("keepass-retained-list")
         .onFocusChanged { listHasFocus = it.hasFocus }.focusGroup().then(inputGuard)) {
-        CompositionLocalProvider(LocalKeePassListInteraction provides canInteract) { shown?.Render() }
+        CompositionLocalProvider(
+            LocalKeePassListInteraction provides canInteract,
+            LocalKeePassTags provides shown?.tagsById.orEmpty(),
+        ) { shown?.content?.Render() }
     }
 }

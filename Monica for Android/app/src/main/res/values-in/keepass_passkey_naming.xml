@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">Akhiran kunci sandi KeePass</string>
+    <string name="keepass_passkey_suffix_hint">Hanya berlaku untuk entri KDBX baru. Kosongkan jika tidak ingin memakai akhiran. Kunci sandi baru otomatis diberi tag Passkey.</string>
+    <string name="keepass_passkey_suffix_invalid">Gunakan maksimal 64 karakter dalam satu baris tanpa kurung kurawal.</string>
+</resources>

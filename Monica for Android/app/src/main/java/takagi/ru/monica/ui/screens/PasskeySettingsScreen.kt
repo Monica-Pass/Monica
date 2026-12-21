@@ -124,6 +124,7 @@ fun PasskeySettingsScreen(
                 
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     PasskeyPrfSetting(remember(context) { AutofillPreferences(context) })
+                    KeePassPasskeyNamingSetting()
                 }
                 Spacer(modifier = Modifier.height(16.dp))
 

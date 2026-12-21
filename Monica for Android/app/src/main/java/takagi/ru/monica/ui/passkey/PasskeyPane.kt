@@ -50,6 +50,7 @@ internal fun PasskeyPane(
                     onNavigateToAuthenticator = onNavigateToAuthenticator
                 ) },
         detail = { PasskeyDetailPaneContent(
+                    passwordViewModel = passwordViewModel,
                     selectedPasskey = selectedPasskey,
                     passkeyTotalCount = passkeyTotalCount,
                     passkeyBoundCount = passkeyBoundCount,
@@ -63,6 +64,7 @@ internal fun PasskeyPane(
 
 @Composable
 internal fun PasskeyDetailPaneContent(
+    passwordViewModel: PasswordViewModel,
     selectedPasskey: PasskeyEntry?,
     passkeyTotalCount: Int,
     passkeyBoundCount: Int,
@@ -82,6 +84,7 @@ internal fun PasskeyDetailPaneContent(
         val boundPasswordTitle = passkey.boundPasswordId?.let(resolvePasswordTitle)
         PasskeyDetailPane(
             passkey = passkey,
+            store = passwordViewModel.monicaKeePassStore,
             boundPasswordTitle = boundPasswordTitle,
             onOpenBoundPassword = passkey.boundPasswordId?.let { boundId ->
                 { onOpenPasswordDetail(boundId) }

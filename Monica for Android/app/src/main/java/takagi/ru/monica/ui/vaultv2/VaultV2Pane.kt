@@ -560,6 +560,7 @@ internal data class VaultV2VisibleListConfig(
 	val contentBlockTypes: Map<Long, Set<PasswordPageContentType>> = emptyMap(),
 	val nativeOnly: Boolean = false,
 	val sort: VaultListSort = VaultListSort.TITLE_ASC,
+	val keepassTags: Map<Long, List<String>> = emptyMap(),
 )
 
 private const val VAULT_V2_FAST_SCROLL_LOG_TAG = "VaultV2FastScroll"
@@ -1540,7 +1541,9 @@ internal fun buildVaultV2VisibleListState(
 			)
 		) return@filter false
 
-		config.normalizedQuery.isBlank() || item.searchableValues.any { value ->
+		config.normalizedQuery.isBlank() || item.nativeTags(config.keepassTags).any {
+			it.contains(config.normalizedQuery, ignoreCase = true)
+		} || item.searchableValues.any { value ->
 			value.contains(config.normalizedQuery, ignoreCase = true)
         } || item.passwordEntry?.id?.let { config.accountRemarks[it]?.contains(config.normalizedQuery, ignoreCase = true) } == true
 	}.toList()
@@ -2992,6 +2995,7 @@ fun VaultV2Pane(
         result.value
     } else emptyMap()
 	val visibleListConfig = remember(
+		listSnapshot?.tagsById,
 		accountRemarks,
 		appSettings.vaultListSort,
 		overviewItemType,
@@ -3019,6 +3023,7 @@ fun VaultV2Pane(
 		state.isArchiveView,
 	) {
 		VaultV2VisibleListConfig(
+			keepassTags = listSnapshot?.tagsById.orEmpty(),
 			accountRemarks = accountRemarks,
 			sort = appSettings.vaultListSort,
 			overviewItemType = overviewItemType,
@@ -5347,6 +5352,7 @@ internal fun VaultV2ItemCard(
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
 				)
+				KeePassEntryTags(item.rememberNativeTags())
 				authenticatorState?.let { state ->
 					val authenticator = item.keepassParts.firstOrNull {
 						item.type == VaultV2ItemType.PASSWORD && (it.totpItem?.id ?: 0L) > 0L

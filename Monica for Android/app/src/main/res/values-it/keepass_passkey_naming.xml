@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">Suffisso delle passkey di KeePass</string>
+    <string name="keepass_passkey_suffix_hint">Si applica solo alle nuove voci KDBX. Lascia vuoto per omettere il suffisso. Le nuove passkey ricevono automaticamente il tag Passkey.</string>
+    <string name="keepass_passkey_suffix_invalid">Usa al massimo 64 caratteri su una riga, senza parentesi graffe.</string>
+</resources>

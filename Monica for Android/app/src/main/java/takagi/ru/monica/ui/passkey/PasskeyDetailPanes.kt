@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.password.rememberKeePassTags
+import takagi.ru.monica.ui.password.KeePassEntryTags
 import takagi.ru.monica.ui.components.formatRelativeTime
 
 import androidx.compose.foundation.horizontalScroll
@@ -125,6 +127,7 @@ internal fun PasskeyOverviewPane(
 @Composable
 internal fun PasskeyDetailPane(
     passkey: PasskeyEntry,
+    store: takagi.ru.monica.keepass.KeePassMonicaPasswordStore? = null,
     boundPasswordTitle: String?,
     onBindPassword: (() -> Unit)? = null,
     onChangeBinding: (() -> Unit)? = null,
@@ -160,6 +163,11 @@ internal fun PasskeyDetailPane(
             title = displayTitle,
             hasBoundPassword = boundPasswordTitle != null,
             onEditRemark = onEditRemark
+        )
+
+        KeePassEntryTags(
+            rememberKeePassTags(passkey.keepassDatabaseId, passkey.id, credentialId = passkey.credentialId, store = store),
+            expanded = true,
         )
 
         PasskeySectionCard(

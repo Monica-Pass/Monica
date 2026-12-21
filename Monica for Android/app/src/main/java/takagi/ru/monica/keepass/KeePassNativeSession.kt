@@ -1,5 +1,6 @@
 package takagi.ru.monica.keepass
 
+import takagi.ru.monica.passkey.PasskeyCredentialIdCodec
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.Group
@@ -45,6 +46,18 @@ internal data class KeePassNativeSession(
     val duplicateEntryIdentities: Set<KeePassNativeEntryIdentity>
 ) {
     val revisionToken: String = sourceRevision.sha256
+
+    // Room passkeys have no entry UUID. Resolve only unique credentials in this revision.
+    val passkeyTags by lazy {
+        entryNodes.asSequence().filterNot { it.isInRecycleBin }.mapNotNull { node ->
+            val fields = node.entry.fields
+            val raw = fields[KeePassCompatibilityFieldNames.FIELD_MONICA_PASSKEY_CREDENTIAL_ID]?.content
+                ?.takeIf { it.isNotBlank() } ?: fields[KeePassDxPasskeyCodec.FIELD_CREDENTIAL_ID]?.content
+                ?: return@mapNotNull null
+            val id = PasskeyCredentialIdCodec.normalize(raw) ?: return@mapNotNull null
+            id to node.entry.tags
+        }.groupBy({ it.first }, { it.second }).mapValues { it.value.singleOrNull().orEmpty() }
+    }
 }
 
 internal object KeePassNativeSessionBuilder {

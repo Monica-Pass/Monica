@@ -1,0 +1,5 @@
+<resources>
+    <string name="keepass_passkey_suffix">Hậu tố khóa truy cập KeePass</string>
+    <string name="keepass_passkey_suffix_hint">Chỉ áp dụng cho mục KDBX mới. Để trống nếu không muốn thêm hậu tố. Khóa truy cập mới tự động được gắn thẻ Passkey.</string>
+    <string name="keepass_passkey_suffix_invalid">Nhập tối đa 64 ký tự trên một dòng, không dùng dấu ngoặc nhọn.</string>
+</resources>
