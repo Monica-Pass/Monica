@@ -83,6 +83,7 @@ import takagi.ru.monica.ui.password.KeePassFileMenuItems
 import takagi.ru.monica.ui.password.KeepassNativeManagerTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCommitHistoryTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCreateSnapshotTopActionsMenuItem
+import takagi.ru.monica.ui.password.AggregateMdbxSyncAction
 import takagi.ru.monica.ui.password.MdbxSyncTopActionsMenuItem
 import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
@@ -221,6 +222,23 @@ internal fun PasswordListTopSection(
             onSearchExpandedChange = onSearchExpandedChange,
             searchHint = stringResource(R.string.search_passwords_hint),
             onActionPillBoundsChanged = if (isArchiveView) null else onCategoryPillBoundsChange,
+            searchAction = {
+                if (isAuthenticated && currentFilter is CategoryFilter.All && !isArchiveView) {
+                    AggregateMdbxSyncAction(mdbxDatabases, mdbxViewModel)
+                } else if (isAuthenticated && !isArchiveView && !appSettings.passwordListQuickFolderPathBannerEnabled &&
+                    selectedMdbxDatabase?.supports(MdbxCapability.REMOTE_SYNC) == true && mdbxViewModel != null
+                ) {
+                    IconButton(onClick = {
+                        if (selectedMdbxDatabase.mdbxPathShouldFlushPendingUpload()) {
+                            mdbxViewModel.flushPendingVaultUpload(selectedMdbxDatabase.id)
+                        } else {
+                            mdbxViewModel.syncVault(selectedMdbxDatabase.id)
+                        }
+                    }) {
+                        Icon(Icons.Default.Sync, stringResource(R.string.legacy_ui_sync_mdbx))
+                    }
+                }
+            },
             actions = {
                 if (isArchiveView) {
                     IconButton(onClick = { viewModel.closeArchiveView() }) {
@@ -442,6 +460,9 @@ internal fun PasswordListTopSection(
                                     onTopActionsMenuExpandedChange(false)
                                     takagi.ru.monica.ui.screens.DatabaseManagerNavigation.open(takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, selectedMdbxDatabaseId))
                                 })
+                            }
+                            if (isAuthenticated && currentFilter is CategoryFilter.All && !isArchiveView) {
+                                AggregateMdbxSyncAction(mdbxDatabases, mdbxViewModel) { onTopActionsMenuExpandedChange(false) }
                             }
                             if (
                                 selectedMdbxDatabaseId != null &&

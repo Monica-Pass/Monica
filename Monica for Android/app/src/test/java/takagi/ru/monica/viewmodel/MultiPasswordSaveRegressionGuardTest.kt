@@ -277,9 +277,9 @@ class MultiPasswordSaveRegressionGuardTest {
         val creationTargetCall = addPasswordSource
             .substringAfter("passwordCreationTargets(creationFilter, inheritedCreationTargets, initialStorageExplicit,", missingDelimiterValue = "")
             .substringBefore("if ((passwordId == null")
-        val initialTargetEffect = addPasswordSource
-            .substringAfter("LaunchedEffect(isEditing, creationTargets) {", missingDelimiterValue = "")
-            .substringBefore("val topBarTitle = stringResource(")
+        val initialTargets = addPasswordSource
+            .substringAfter("val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {", missingDelimiterValue = "")
+            .substringBefore("val mdbxDatabases by")
         val targetSelection = addPasswordSource.substringAfter("fun setSelectedStorageTargets(", missingDelimiterValue = "")
             .substringBefore("fun addSelectedStorageTarget(")
 
@@ -302,8 +302,10 @@ class MultiPasswordSaveRegressionGuardTest {
                 Regex("initialMdbxDatabaseId,\\s*initialMdbxFolderId,").containsMatchIn(creationTargetCall) &&
                 targetResolver.contains("mdbxDatabaseId = mdbxId, mdbxFolderId = mdbxFolder") &&
                 targetResolver.contains("is CategoryFilter.MdbxFolderFilter -> StorageTarget.Mdbx(filter.databaseId, filter.folderId)") &&
-                initialTargetEffect.contains("if (!isEditing)") &&
-                initialTargetEffect.contains("setSelectedStorageTargets(selectedStorageTargets.toList().ifEmpty { creationTargets })") &&
+                initialTargets.contains("else creationTargets).normalizedStorageTargets()") &&
+                initialTargets.contains("val creationTarget = if (isEditing) null else selectedStorageTargets.firstOrNull()") &&
+                initialTargets.contains("entry?.mdbxDatabaseId ?: (creationTarget as? StorageTarget.Mdbx)?.databaseId") &&
+                initialTargets.contains("entry?.mdbxFolderId ?: (creationTarget as? StorageTarget.Mdbx)?.folderId") &&
                 targetSelection.contains("selectedStorageTargets.addAll(normalizedTargets)") &&
                 targetSelection.contains("syncLegacyStorageState(normalizedTargets)") &&
                 addPasswordSource.contains("mdbxFolderId = primaryTarget.folderId") &&

@@ -1,6 +1,9 @@
 package takagi.ru.monica.repository
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import takagi.ru.monica.viewmodel.MdbxViewModel
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -94,6 +97,90 @@ class MdbxNativeAttachmentTest : MdbxAutofillFixture() {
         assertNull(MdbxOperationJournal(context, security, "attachment").read(f.databaseId))
         upload(facade, owner)
         assertEquals(before + 1uL, native(f) { it.diagnosticsSummary().commitCount })
+    }
+
+    private fun projectionModel() = MdbxViewModel(
+        context.applicationContext as android.app.Application, database.localMdbxDatabaseDao(),
+        database.mdbxRemoteSourceDao(), database.passwordEntryDao(), database.secureItemDao(),
+        database.passkeyDao(), database.attachmentDao(), database.customFieldDao(), security, backgroundOnly = true
+    )
+
+    @Test fun failedProjectionBatchRollsBackAndCanBeRetried() = runBlocking {
+        val (f, owner) = owner()
+        val passwords = database.passwordEntryDao()
+        val peerId = UUID.randomUUID().toString()
+        native(f) { vault ->
+            vault.executeWriteOperation(UUID.randomUUID().toString(), "add-peer", listOf(
+                MdbxWriteCommand.CreateEntry(peerId, f.folderId, "login", "Peer", LOGIN)
+            ))
+        }
+        val peerRow = passwords.insertPasswordEntry(PasswordEntry(title = "Old peer", website = "",
+            username = "", password = "", mdbxDatabaseId = f.databaseId, replicaGroupId = peerId))
+        val before = passwords.getByMdbxDatabaseIdSync(f.databaseId).associateBy { it.id }
+        val model = projectionModel()
+        val sql = database.openHelper.writableDatabase
+        try {
+            sql.execSQL("CREATE TABLE projection_writes (row_id INTEGER)")
+            sql.execSQL("""CREATE TRIGGER fail_second_projection AFTER UPDATE ON password_entries BEGIN
+                INSERT INTO projection_writes VALUES (NEW.id);
+                SELECT RAISE(ABORT, 'synthetic batch failure') WHERE (SELECT COUNT(*) FROM projection_writes) = 2;
+            END""")
+            try {
+                assertTrue(runCatching { model.refreshManagerProjection(f.databaseId) }.isFailure)
+            } finally {
+                sql.execSQL("DROP TRIGGER fail_second_projection")
+                sql.execSQL("DROP TABLE projection_writes")
+            }
+            assertEquals(before, passwords.getByMdbxDatabaseIdSync(f.databaseId).associateBy { it.id })
+            model.refreshManagerProjection(f.databaseId)
+            assertEquals("Native source record", passwords.getPasswordEntryById(owner.id)?.title)
+            assertEquals("Peer", passwords.getPasswordEntryById(peerRow)?.title)
+        } finally {
+            model.viewModelScope.cancel()
+        }
+    }
+
+    @Test fun refreshReconcilesAttachmentsByOwnerAndPreservesPendingActions() = runBlocking {
+        val (f, owner) = owner()
+        native(f) { vault ->
+            vault.executeWriteOperation(UUID.randomUUID().toString(), "add-note", listOf(
+                MdbxWriteCommand.CreateEntry(UUID.randomUUID().toString(), f.folderId, "note", "Note", "{}")
+            ))
+        }
+        val dao = database.attachmentDao()
+        val model = projectionModel()
+        try {
+            val uploaded = upload(facade(), owner)
+            val sessions = Mdbx2VaultSessionExecutor(context, database.localMdbxDatabaseDao(), security)
+            val reader = sessions.withNativeReadVault(f.databaseId) { _, vault -> vault }
+            assertEquals(uploaded.mdbxAttachmentId, store().readStoredAttachments(f.databaseId).single().attachmentId)
+            sessions.withNativeReadVault(f.databaseId) { _, vault -> assertSame(reader, vault) }
+            dao.deleteById(uploaded.id)
+            model.refreshManagerProjection(f.databaseId)
+            val restored = dao.getActiveByParent(owner.id).single()
+            restored.localPath?.let(paths::add)
+            assertEquals(uploaded.mdbxAttachmentId, restored.mdbxAttachmentId)
+            assertTrue(AttachmentStorage(context).exists(requireNotNull(restored.localPath)))
+
+            val noteId = database.secureItemDao().getByMdbxDatabaseIdSync(f.databaseId).single().id
+            assertEquals(owner.id, noteId)
+            val noteRow = restored.copy(id = 0L, parentPasswordId = null, parentSecureItemId = noteId,
+                mdbxAttachmentId = UUID.randomUUID().toString(), mdbxPendingAction = "upload")
+            val noteRowId = dao.insert(noteRow)
+            store().deleteAttachment(f.databaseId, f.objectId, restored)
+            dao.update(restored.copy(mdbxPendingAction = "delete"))
+            model.refreshManagerProjection(f.databaseId)
+            assertEquals("delete", dao.getById(restored.id)?.mdbxPendingAction)
+            assertEquals("upload", dao.getById(noteRowId)?.mdbxPendingAction)
+
+            dao.update(restored)
+            dao.update(noteRow.copy(id = noteRowId, mdbxPendingAction = null))
+            model.refreshManagerProjection(f.databaseId)
+            assertTrue(dao.getActiveByParent(owner.id).isEmpty())
+            assertTrue(dao.getActiveBySecureItem(noteId).isEmpty())
+        } finally {
+            model.viewModelScope.cancel()
+        }
     }
 
     @Test fun uploadAndNativeReadbackDeletionKeepUuidAndNoopCommitCount() = runBlocking {

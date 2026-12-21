@@ -1301,7 +1301,7 @@ class Mdbx2Repository(
         }
 
     override suspend fun readStoredAttachments(databaseId: Long): List<MdbxStoredAttachment> =
-        sessions.withVault(databaseId) { database, vault ->
+        sessions.withNativeReadVault(databaseId) { database, vault ->
             requireMdbxAppReplicaAllowed(database)
             val projects = vault.listAllProjects()
             val logicalEntryIds by lazy(LazyThreadSafetyMode.NONE) {

@@ -229,6 +229,7 @@ import takagi.ru.monica.ui.password.KeePassFileMenuItems
 import takagi.ru.monica.ui.password.KeepassNativeManagerTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCommitHistoryTopActionsMenuItem
 import takagi.ru.monica.ui.password.MdbxCreateSnapshotTopActionsMenuItem
+import takagi.ru.monica.ui.password.AggregateMdbxSyncAction
 import takagi.ru.monica.ui.password.MdbxSyncTopActionsMenuItem
 import takagi.ru.monica.ui.password.showsNearbySyncMenu
 import takagi.ru.monica.ui.password.PasswordTopActionsDropdownMenu
@@ -3490,6 +3491,11 @@ fun VaultV2Pane(
 					isSearchExpanded = it
 				},
 				searchHint = stringResource(R.string.topbar_search_hint),
+				searchAction = {
+				    if (isAuthenticated && storageSelection is UnifiedCategoryFilterSelection.All && !state.isArchiveView) {
+				        AggregateMdbxSyncAction(mdbxDatabases, mdbxViewModel)
+				    }
+				},
 				actions = {
 					if (state.isArchiveView && !appSettings.vaultOverviewEnabled) {
 						IconButton(onClick = state::closeArchiveView) {
@@ -3717,6 +3723,9 @@ fun VaultV2Pane(
 									}
 								)
 							}
+                            if (isAuthenticated && storageSelection is UnifiedCategoryFilterSelection.All && !state.isArchiveView) {
+                                AggregateMdbxSyncAction(mdbxDatabases, mdbxViewModel) { isTopActionsMenuExpanded = false }
+                            }
                             if (
                                 selectedMdbxDatabaseId != null &&
                                 mdbxViewModel != null &&

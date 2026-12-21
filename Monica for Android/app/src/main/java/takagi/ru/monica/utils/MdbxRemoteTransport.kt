@@ -17,6 +17,9 @@ interface MdbxRemoteTransport {
 
     suspend fun stat(path: String): MdbxRemoteObject?
 
+    /** Opt in only when independent directory reads can safely share this transport. */
+    val parallelDirectoryReads: Boolean get() = false
+
     suspend fun list(path: String? = null): List<MdbxRemoteObject>
 
     suspend fun ensureDirectory(path: String)

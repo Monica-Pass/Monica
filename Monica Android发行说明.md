@@ -43,6 +43,9 @@
 
 ### MDBX 密码库
 
+- WebDAV 同步分批并行读取历史目录，缩短历史记录较多时的等待。同步后分批更新密码列表、核对附件，减少大库反复刷新的次数。
+- 修复经典列表加载时偶尔误切回“全部”、导致已选库未触发自动同步的问题。“全部”列表的右上角菜单和搜索栏可手动同步已连接的远程 MDBX 库，有多个库时可选择目标，同名库显示来源路径。
+- 新建密码时按需加载附件服务和图标，在后台读取常用账号建议。验证码预览显示时才启动计时，同步图标只在同步进行时旋转。
 - 开启自动同步后，解锁、回到前台或重新进入远程库时会主动检查更新。网络故障后重新进入库，可在后台任务等待重试时提前同步。
 - 搜索先显示标题、账号等已匹配的记录，再补齐自定义字段的结果。减少同步、列表分组和文件夹计数时的重复读取与计算。
 - 修复其他客户端删除未知类型条目后，本地仍保留只读记录的问题。
@@ -92,6 +95,9 @@
 
 ### MDBX vaults
 
+- WebDAV sync reads history folders in small parallel batches to reduce delays on vaults with long histories. Monica batches password updates and attachment checks to reduce repeated list refreshes in large vaults.
+- Fixed a race that could switch the classic list back to All while loading and skip auto-sync for the selected vault. The All view now offers manual sync from the top-right menu and search bar. Choose a vault when several remote MDBX vaults are connected. Paths distinguish vaults with the same name.
+- The new password form loads attachment services and icons on demand and reads account suggestions in the background. The OTP timer runs only while a preview is visible. The sync icon spins only during sync.
 - With auto-sync enabled, Monica checks for changes when you unlock the app, return to the foreground, or reopen a remote vault. After a network failure, reopening the vault can start a sync while the background job waits to retry.
 - Search shows matches from titles, usernames and other main fields as custom field results load. Sync, list grouping and folder counts reuse more of the work already done.
 - Fixed stale read-only records left behind when another client deleted an item of an unknown type.

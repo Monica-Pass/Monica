@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.password
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -17,13 +18,29 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.data.LocalMdbxDatabase
+import takagi.ru.monica.data.MdbxCapability
+import takagi.ru.monica.data.isRemoteSource
+import takagi.ru.monica.data.supports
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.mdbxPathShouldFlushPendingUpload
+import takagi.ru.monica.ui.screens.displayPath
+import takagi.ru.monica.ui.screens.rememberScreenStrings
+import takagi.ru.monica.viewmodel.MdbxViewModel
 
 internal val PasswordTopActionsMenuOffset = DpOffset(x = 0.dp, y = 6.dp)
 
@@ -198,6 +215,66 @@ internal fun MdbxSyncTopActionsMenuItem(
         leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null) },
         onClick = onClick
     )
+}
+
+/** An aggregate list has no selected vault. Never infer a target from a search hit. */
+@Composable
+internal fun AggregateMdbxSyncAction(
+    databases: List<LocalMdbxDatabase>,
+    model: MdbxViewModel?,
+    dismissMenu: (() -> Unit)? = null,
+) {
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    if (model == null || !unlocked) return
+    val targets = remember(databases) {
+        databases.filter { it.sourceId != null && it.isRemoteSource() && it.supports(MdbxCapability.REMOTE_SYNC) }
+    }
+    if (targets.isEmpty()) return
+    val generation = SessionManager.lockGeneration.collectAsState().value
+    var choosing by remember(generation, targets.map { it.id }) { mutableStateOf(false) }
+    fun sync(database: LocalMdbxDatabase) {
+        choosing = false
+        dismissMenu?.invoke()
+        if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation) return
+        if (database.mdbxPathShouldFlushPendingUpload()) model.flushPendingVaultUpload(database.id)
+        else model.syncVault(database.id)
+    }
+    val open: () -> Unit = {
+        val only = targets.singleOrNull()
+        if (only != null) sync(only) else choosing = !choosing
+    }
+    if (dismissMenu != null) {
+        MdbxSyncTopActionsMenuItem(onClick = open)
+        if (choosing) MdbxSyncChoices(targets, ::sync)
+    } else {
+        Box {
+            IconButton(onClick = open) {
+                Icon(Icons.Default.Sync, stringResource(R.string.legacy_ui_sync_mdbx))
+            }
+            PasswordTopActionsDropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                MdbxSyncChoices(targets, ::sync)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MdbxSyncChoices(targets: List<LocalMdbxDatabase>, onChoose: (LocalMdbxDatabase) -> Unit) {
+    val context = LocalContext.current
+    val strings = rememberScreenStrings()
+    val labels = remember(targets, context, strings) {
+        val names = targets.groupingBy { it.name }.eachCount()
+        val paths = targets.map { if (names[it.name] == 1) it.name else it.displayPath(context, strings) }
+        val counts = paths.groupingBy { it }.eachCount()
+        paths.mapIndexed { index, path -> if (counts[path] == 1) path else "$path · #${targets[index].id}" }
+    }
+    targets.forEachIndexed { index, database ->
+        TopActionsMenuItem(
+            text = { Text(labels[index]) },
+            leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
+            onClick = { onChoose(database) },
+        )
+    }
 }
 
 @Composable

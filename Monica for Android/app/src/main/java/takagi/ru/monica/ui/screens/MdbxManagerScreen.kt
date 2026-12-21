@@ -5171,7 +5171,7 @@ private fun Context.findActivity(): Activity? =
         else -> null
     }
 
-private fun LocalMdbxDatabase.displayPath(context: Context, strings: StringResolver): String {
+internal fun LocalMdbxDatabase.displayPath(context: Context, strings: StringResolver): String {
     val raw = filePath.takeIf { it.isNotBlank() } ?: workingCopyPath.orEmpty()
     return when (sourceTypeEnum) {
         MdbxSourceType.REMOTE_WEBDAV -> "WebDAV · $raw"

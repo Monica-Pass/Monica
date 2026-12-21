@@ -2,7 +2,10 @@ package takagi.ru.monica.webdav
 
 import com.thegrizzlylabs.sardineandroid.impl.SardineException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -36,6 +39,21 @@ class MdbxWebDavRetryTest {
         val fresh = MdbxWebDavRetry("fixture", { 0 }, { fail("ambiguous writes must not be retried") })
         assertSame(failure, runCatching { fresh.run { writes++; throw failure } }.exceptionOrNull())
         assertEquals(1, writes)
+    }
+
+    @Test fun parallelReadsReserveRetriesBeforeWaiting() = runBlocking {
+        var waits = 0
+        val retry = MdbxWebDavRetry("fixture", { 0L }, { waits++; yield() })
+        val successes = List(4) {
+            async {
+                var attempts = 0
+                runCatching {
+                    retry.run { if (attempts++ == 0) throw RateLimitedIOException("limited", 1000) }
+                }.isSuccess
+            }
+        }.awaitAll()
+        assertEquals(2, waits)
+        assertEquals(2, successes.count { it })
     }
 
     @Test fun oneSyncSharesItsRetryBudgetAcrossFiles() = runBlocking<Unit> {

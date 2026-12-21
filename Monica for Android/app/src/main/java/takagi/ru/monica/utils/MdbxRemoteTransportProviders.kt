@@ -13,6 +13,7 @@ class WebDavMdbxRemoteTransport internal constructor(
     password: String,
     strings: StringResolver
 ) : MdbxRemoteTransport {
+    override val parallelDirectoryReads = true
     private val retry = MdbxWebDavRetry(WebDavGateway.hostOf(serverUrl))
     private val source = WebDavMdbxFileSource(serverUrl, username, password, strings, metadataRetry = retry)
 

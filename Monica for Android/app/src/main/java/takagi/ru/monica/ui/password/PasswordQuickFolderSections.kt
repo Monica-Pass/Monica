@@ -620,8 +620,8 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState) {
             }
         }
 
-        val spin by rememberInfiniteTransition(label = "mdbx-path-sync-spin")
-            .animateFloat(
+        val rotation = if (isSyncing) {
+            rememberInfiniteTransition(label = "mdbx-path-sync-spin").animateFloat(
                 initialValue = 0f,
                 targetValue = 360f,
                 animationSpec = infiniteRepeatable(
@@ -630,7 +630,7 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState) {
                 ),
                 label = "mdbx-path-sync-rotation"
             )
-        val rotation = if (isSyncing) spin else 0f
+        } else null
 
         Surface(
             shape = CircleShape,
@@ -648,7 +648,7 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState) {
                     contentDescription = stringResource(R.string.legacy_ui_sync_mdbx),
                     modifier = Modifier
                         .size(19.dp)
-                        .graphicsLayer { rotationZ = rotation }
+                        .graphicsLayer { rotationZ = rotation?.value ?: 0f }
                 )
             }
         }

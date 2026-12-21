@@ -6,6 +6,9 @@ import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -739,22 +742,38 @@ internal class Mdbx2RemoteSyncCoordinator(
         nextSequence: Map<String, Long>
     ): List<RemoteSegmentDescriptor> {
         val streamsRoot = MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath)
+        val batchSize = if (transport.parallelDirectoryReads) 4 else 1
         return buildList {
-            transport.list(streamsRoot).filter(MdbxRemoteObject::isDirectory).forEach { device ->
-                transport.list(device.path).filter(MdbxRemoteObject::isDirectory).forEach { generation ->
-                    // Retain the last applied segment to detect a changed digest, plus every unseen segment.
-                    val streamKey = device.path.substringAfterLast('/') + "/" + generation.path.substringAfterLast('/')
-                    val firstRelevant = (nextSequence[streamKey] ?: 0L).coerceAtLeast(1L) - 1
-                    // Both transports return an empty list for a missing directory.
-                    transport.list("${generation.path}/$SEGMENTS_DIRECTORY")
-                        .asSequence()
-                        .filterNot(MdbxRemoteObject::isDirectory)
-                        .mapNotNull { remote -> parseSegmentDescriptor(device, generation, remote) }
-                        .filter { it.sequence >= firstRelevant }
-                        .forEach(::add)
+            for (device in transport.list(streamsRoot).filter(MdbxRemoteObject::isDirectory)) {
+                val generations = transport.list(device.path).filter(MdbxRemoteObject::isDirectory)
+                for (batch in generations.chunked(batchSize)) {
+                    // Await the entire batch before scheduling more reads. Never apply a partial listing.
+                    val listings = coroutineScope {
+                        batch.map { generation ->
+                            async { listGeneration(transport, device, generation, nextSequence) }
+                        }.awaitAll()
+                    }
+                    listings.forEach { addAll(it) }
                 }
             }
         }
+    }
+
+    private suspend fun listGeneration(
+        transport: MdbxRemoteTransport,
+        device: MdbxRemoteObject,
+        generation: MdbxRemoteObject,
+        nextSequence: Map<String, Long>
+    ): List<RemoteSegmentDescriptor> {
+        // Retain the last applied segment to detect a changed digest, plus every unseen segment.
+        val streamKey = device.path.substringAfterLast('/') + "/" + generation.path.substringAfterLast('/')
+        val firstRelevant = (nextSequence[streamKey] ?: 0L).coerceAtLeast(1L) - 1
+        return transport.list("${generation.path}/$SEGMENTS_DIRECTORY")
+            .asSequence()
+            .filterNot(MdbxRemoteObject::isDirectory)
+            .mapNotNull { remote -> parseSegmentDescriptor(device, generation, remote) }
+            .filter { it.sequence >= firstRelevant }
+            .toList()
     }
 
     private fun parseSegmentDescriptor(

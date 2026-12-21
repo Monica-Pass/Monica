@@ -501,6 +501,9 @@ class MdbxViewModel(
         val snapshotId: String
     )
 
+    internal suspend fun isVaultAvailable(databaseId: Long): Boolean =
+        databaseDao.getDatabaseById(databaseId)?.isUsable == true
+
     fun activateMdbxDatabase(databaseId: Long) {
         viewModelScope.launch {
             val database = withContext(Dispatchers.IO) { databaseDao.getDatabaseById(databaseId) }
@@ -3678,6 +3681,20 @@ class MdbxViewModel(
         val reconcileMs = measureTimeMillis {
         }
         val importMs = measureTimeMillis {
+            val pendingUpdates = mutableListOf<PasswordEntry>()
+            suspend fun flushPasswordUpdates() {
+                if (pendingUpdates.isEmpty()) return
+                // Decryption and comparison run outside Room. Recheck the original rows in
+                // the write transaction so a concurrent save cannot be overwritten.
+                passwordEntryDao.commitLocalPasswordSave {
+                    val current = passwordEntryDao.getPasswordsByIds(pendingUpdates.map { it.id }).associateBy { it.id }
+                    check(pendingUpdates.all { current[it.id] == existingPasswordsByEntryId.getValue(requireNotNull(it.replicaGroupId)) }) {
+                        strings.get(R.string.mdbx_native_failed)
+                    }
+                    passwordEntryDao.updatePasswordEntries(pendingUpdates)
+                }
+                pendingUpdates.clear()
+            }
             entries.filter { stored -> !stored.deleted || runCatching { JSONObject(stored.payloadJson).let {
                 !it.optBoolean("device_sync_staging") && it.optLong("deleted_at", -1) != 0L
             } }.getOrDefault(false) }.forEach { stored ->
@@ -3700,13 +3717,16 @@ class MdbxViewModel(
                         stored = stored,
                         payload = payload,
                         existing = existingPasswordsByEntryId[stored.entryId],
-                        nativeFolderIds = nativeFolderIds
+                        nativeFolderIds = nativeFolderIds,
+                        pendingUpdates = pendingUpdates
                     )
+                    if (pendingUpdates.size >= 100) flushPasswordUpdates()
                     importedPasswordIds[stored.entryId] = passwordId
                     importedPasswordIds[nativeKey(stored)] = passwordId
                 }
             }
 
+            flushPasswordUpdates()
             entries.filter { it.entryId in payloadByEntryId }.forEach { stored ->
                 val payload = payloadByEntryId[stored.entryId] ?: return@forEach
                 when (stored.entryType) {
@@ -4097,7 +4117,8 @@ class MdbxViewModel(
         stored: MdbxStoredVaultEntry,
         payload: JSONObject,
         existing: PasswordEntry?,
-        nativeFolderIds: Set<String>?
+        nativeFolderIds: Set<String>?,
+        pendingUpdates: MutableList<PasswordEntry>
     ): Long {
         val plainPassword = if (payload.has("password_plain") && !payload.isNull("password_plain")) {
             payload.getString("password_plain")
@@ -4154,7 +4175,14 @@ class MdbxViewModel(
             .copy(isDeleted = stored.deleted, deletedAt = if(stored.deleted) existing?.deletedAt ?: Date() else null)
         val localPasswordId = if (existing != null) {
             if (!existing.matchesMdbxImport(entry, plainPassword)) {
-                passwordEntryDao.updatePasswordEntry(entry.copy(password = securityManager.encryptData(plainPassword)))
+                val updated = entry.copy(password = securityManager.encryptData(plainPassword))
+                // Rows with child writes must be published before those writes, as on insert.
+                if (payload.optJSONArray("custom_fields") != null || payload.optJSONArray("customFields") != null ||
+                    payload.optJSONArray("password_history") != null) {
+                    passwordEntryDao.updatePasswordEntry(updated)
+                } else {
+                    pendingUpdates += updated
+                }
             }
             existing.id
         } else {
@@ -4479,7 +4507,17 @@ class MdbxViewModel(
             }
             .groupBy(keySelector = { it.first }, valueTransform = { it.second })
 
-        ownerByEntryId.values.toSet().forEach { owner ->
+        // Include local-only owners so remote deletions still reconcile. Re-read each
+        // candidate below before checking pending operations or replacing its rows.
+        val ownersToCheck = activeAttachmentsByOwner.keys.toMutableSet()
+        for (ids in importedPasswordIds.values.distinct().chunked(800)) {
+            attachmentDao.parentsWithActiveAttachments(ids).mapTo(ownersToCheck) { AttachmentOwner.password(it) }
+        }
+        val secureItemBatches = importedSecureItemIds.values.distinct().chunked(800)
+        for (ids in secureItemBatches) {
+            attachmentDao.secureItemsWithActiveAttachments(ids).mapTo(ownersToCheck) { AttachmentOwner.secureItem(it) }
+        }
+        ownersToCheck.forEach { owner ->
             val remoteAttachments = activeAttachmentsByOwner[owner].orEmpty()
             val localAttachments = when (owner.kind) {
                 AttachmentOwner.Kind.PASSWORD -> attachmentDao.getActiveByParent(owner.id)
@@ -4532,9 +4570,10 @@ class MdbxViewModel(
                 )
             }
         }
+        if (secureItemBatches.isEmpty()) return
         val imageSupport = takagi.ru.monica.attachments.LegacyImageAttachmentSupport(context)
         val attachmentFacade = takagi.ru.monica.attachments.AttachmentContainer.facade(context)
-        for (ids in importedSecureItemIds.values.distinct().chunked(800)) {
+        for (ids in secureItemBatches) {
             for (item in secureItemDao.getItemsByIds(ids)) {
                 if (item.imagePaths.isNotBlank()) imageSupport.restoreMissing(item, attachmentFacade)
             }

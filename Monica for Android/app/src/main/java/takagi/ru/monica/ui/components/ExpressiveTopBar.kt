@@ -86,6 +86,7 @@ fun ExpressiveTopBar(
     collapsedTitleEndPadding: Dp = 180.dp,
     searchBackEnabled: Boolean = true,
     searchTransitionMillis: Int? = null,
+    searchAction: @Composable (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val startupSearchRequest = LocalStartupSearchRequest.current
@@ -319,6 +320,7 @@ fun ExpressiveTopBar(
                                     }
                                 }
 
+                                searchAction?.invoke()
                                 IconButton(onClick = { closeSearch() }) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowForward, // 使用向右的箭头，表示收回方向

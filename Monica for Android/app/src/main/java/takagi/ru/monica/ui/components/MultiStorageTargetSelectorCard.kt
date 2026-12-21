@@ -62,7 +62,9 @@ fun MultiStorageTargetSelectorCard(
     onRemoveTarget: (StorageTarget) -> Unit,
     compact: Boolean = false
 ) {
-    val vaultRemarks = rememberBitwardenVaultRemarks()
+    val vaultRemarks = if (selectedTargets.any { it is StorageTarget.Bitwarden }) {
+        rememberBitwardenVaultRemarks()
+    } else emptyMap()
     val primaryTarget = selectedTargets.firstOrNull() ?: StorageTarget.MonicaLocal(null)
     val folderNameFlow = remember(primaryTarget, bitwardenFolderDao, getMdbxFolders) {
         when (primaryTarget) {
@@ -74,10 +76,9 @@ fun MultiStorageTargetSelectorCard(
                 }
             }
             is StorageTarget.Mdbx -> {
-                getMdbxFolders(primaryTarget.databaseId).map { folders ->
-                    primaryTarget.folderId?.let { folderId ->
-                        folders.firstOrNull { it.folderId == folderId }?.name
-                    }
+                val folderId = primaryTarget.folderId
+                if (folderId == null) flowOf(null) else getMdbxFolders(primaryTarget.databaseId).map { folders ->
+                    folders.firstOrNull { it.folderId == folderId }?.name
                 }
             }
 

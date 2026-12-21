@@ -5,7 +5,9 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -569,6 +571,54 @@ class Mdbx2RemoteSyncCoordinatorTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun parallelListingIsBoundedAndDoesNotApplyIncompleteResults() = runBlocking {
+        val root = tempDirectory("mdbx2-parallel-list")
+        try {
+            val memory = MemoryTransport()
+            val engine = FakeEngine("vault-a", "receiver")
+            val dao = FakeStateDao()
+            val sync = coordinator(root, engine, dao)
+            val remote = "vaults/main.mdbx"
+            sync.registerDownloadedBootstrap(1, remote)
+            val before = MdbxSyncStateStore(dao).read(1)
+            publishFixtureSegment(root, memory, remote, "source", "c0", "c1")
+            repeat(9) { index ->
+                memory.ensureDirectory(MdbxRemoteSyncPaths.streamRoot(remote, "source", "z$index") + "/segments")
+            }
+            var active = 0
+            var peak = 0
+            var failure: Exception? = null
+            val transport = object : MdbxRemoteTransport by memory {
+                override val parallelDirectoryReads = true
+                override suspend fun list(path: String?): List<MdbxRemoteObject> {
+                    if (path == null || !path.endsWith("/segments")) return memory.list(path)
+                    active++
+                    peak = maxOf(peak, active)
+                    try {
+                        yield()
+                        if (path.endsWith("/z5/segments")) failure?.let { throw it }
+                        return memory.list(path)
+                    } finally { active-- }
+                }
+            }
+            for (error in listOf(IOException("interrupted"), CancellationException("cancelled"))) {
+                failure = error
+                val thrown = runCatching { sync.synchronize(1, remote, transport) }.exceptionOrNull()
+                assertTrue(error.javaClass.isInstance(thrown))
+                assertEquals(0, active)
+                assertEquals(before, MdbxSyncStateStore(dao).read(1))
+                assertTrue(memory.segmentReads.isEmpty())
+            }
+            failure = null
+            memory.listPaths.clear()
+            assertEquals(1, sync.synchronize(1, remote, transport).appliedCommits)
+            assertEquals(4, peak)
+            assertEquals(10, memory.listPaths.filter { it.endsWith("/segments") }.distinct().size)
+            assertEquals("c1", engine.checkpoint().commitInventory)
+        } finally { root.deleteRecursively() }
     }
 
     @Test

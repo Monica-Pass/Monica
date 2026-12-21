@@ -545,11 +545,14 @@ fun PasswordListContent(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(selectedMdbxDatabaseId, mdbxDatabasesLoaded, mdbxDatabases.map { it.id }) {
+    LaunchedEffect(selectedMdbxDatabaseId, mdbxDatabasesLoaded, mdbxDatabases.map { it.id }, mdbxViewModel) {
         val selectedId = selectedMdbxDatabaseId ?: return@LaunchedEffect
         if (!mdbxDatabasesLoaded) return@LaunchedEffect
         if (mdbxDatabases.none { it.id == selectedId }) {
-            viewModel.setCategoryFilter(CategoryFilter.All)
+            // The loaded flag can arrive before the parent's filtered list. Only reset a
+            // selection after confirming removal, and never overwrite a later navigation.
+            if (mdbxViewModel?.isVaultAvailable(selectedId) == true) return@LaunchedEffect
+            if (viewModel.categoryFilter.value == currentFilter) viewModel.setCategoryFilter(CategoryFilter.All)
         } else {
             viewModel.refreshMdbxFolders(selectedId)
             mdbxViewModel?.autoSyncVisibleVault(selectedId)

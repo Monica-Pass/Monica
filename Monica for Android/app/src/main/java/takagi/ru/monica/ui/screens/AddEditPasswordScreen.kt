@@ -622,10 +622,13 @@ private fun PasswordEntryEditor(
     
     // 常用账号信息
     val commonAccountPreferences = remember(context, securityManager) { takagi.ru.monica.data.CommonAccountPreferences(context, securityManager) }
-    val commonAccountInfo by commonAccountPreferences.commonAccountInfo.collectAsState(
-        initial = takagi.ru.monica.data.CommonAccountInfo()
-    )
-    val commonAccountTemplates by commonAccountPreferences.templatesFlow.collectAsState(initial = emptyList())
+    // Decrypt and decode saved suggestions off the editor's initial UI frame.
+    val commonAccountInfo by remember(commonAccountPreferences) {
+        commonAccountPreferences.commonAccountInfo.flowOn(Dispatchers.IO)
+    }.collectAsState(initial = takagi.ru.monica.data.CommonAccountInfo())
+    val commonAccountTemplates by remember(commonAccountPreferences) {
+        commonAccountPreferences.templatesFlow.flowOn(Dispatchers.IO)
+    }.collectAsState(initial = emptyList())
     
     // 是否显示常用账号选择器
     var showCommonAccountSelector by remember { mutableStateOf(false) }
@@ -831,7 +834,9 @@ private fun PasswordEntryEditor(
     var bitwardenFolderId by rememberSaveable {
         mutableStateOf(entry?.bitwardenFolderId ?: (creationTarget as? StorageTarget.Bitwarden)?.folderId)
     }
-    val passwordAttachmentEdits = remember(context) { takagi.ru.monica.attachments.ui.PasswordAttachmentEdits(context) }
+    val passwordAttachmentEdits by remember(context) {
+        lazy { takagi.ru.monica.attachments.ui.PasswordAttachmentEdits(context) }
+    }
     var originalAttachmentVaultId by remember(passwordId) { mutableStateOf<Long?>(entry?.bitwardenVaultId) }
     val bitwardenVaults by remember(database) { database.bitwardenVaultDao().getAllVaultsFlow() }
         .collectAsState(initial = emptyList())
@@ -991,34 +996,6 @@ private fun PasswordEntryEditor(
         )
     }
     val authenticatorPreviewVisible = authenticatorPreviewTotpData != null
-    val authenticatorPreviewCurrentSeconds by produceState(
-        initialValue = System.currentTimeMillis() / 1000,
-        key1 = authenticatorPreviewTotpData?.otpType
-    ) {
-        value = System.currentTimeMillis() / 1000
-        while (true) {
-            value = System.currentTimeMillis() / 1000
-            kotlinx.coroutines.delay(1000)
-        }
-    }
-    val authenticatorPreviewProgressTimeMillis by produceState(
-        initialValue = System.currentTimeMillis(),
-        key1 = authenticatorPreviewTotpData?.otpType,
-        key2 = settings.validatorSmoothProgress
-    ) {
-        value = System.currentTimeMillis()
-        while (true) {
-            val now = System.currentTimeMillis()
-            value = now
-            val waitMillis = if (settings.validatorSmoothProgress) {
-                50L
-            } else {
-                (1000L - (now % 1000L)).coerceAtLeast(16L)
-            }
-            kotlinx.coroutines.delay(waitMillis)
-        }
-    }
-
     // 自定义图标状态
     var customIconType by rememberSaveable(passwordId) { mutableStateOf(entry?.customIconType ?: PASSWORD_ICON_TYPE_NONE) }
     var customIconValue by rememberSaveable(passwordId) { mutableStateOf<String?>(entry?.customIconValue?.takeIf(String::isNotBlank)?.let { File(it).name }) }
@@ -1039,14 +1016,12 @@ private fun PasswordEntryEditor(
     var addressInfoExpanded by remember { mutableStateOf(false) }
     var paymentInfoExpanded by remember { mutableStateOf(false) }
 
-    val selectedSimpleIconBitmap = rememberSimpleIconBitmap(
-        slug = if (customIconType == PASSWORD_ICON_TYPE_SIMPLE) customIconValue else null,
-        tintColor = MaterialTheme.colorScheme.primary,
-        enabled = settings.iconCardsEnabled
-    )
-    val selectedUploadedIconBitmap = rememberUploadedPasswordIcon(
-        value = if (customIconType == PASSWORD_ICON_TYPE_UPLOADED) customIconValue else null
-    )
+    val selectedSimpleIconBitmap = if (settings.iconCardsEnabled && customIconType == PASSWORD_ICON_TYPE_SIMPLE) {
+        rememberSimpleIconBitmap(customIconValue, MaterialTheme.colorScheme.primary)
+    } else null
+    val selectedUploadedIconBitmap = if (customIconType == PASSWORD_ICON_TYPE_UPLOADED) {
+        rememberUploadedPasswordIcon(customIconValue)
+    } else null
     val selectedEmojiIcon = customIconValue.takeIf { customIconType == PASSWORD_ICON_TYPE_EMOJI }
     val keePassIcon = takagi.ru.monica.ui.icons.rememberKeePassCustomIcon(
         keepassDatabaseId, editingKeePassEntryUuid,
@@ -1056,22 +1031,14 @@ private fun PasswordEntryEditor(
     }
     var showAppSelectorFromWebsite by remember { mutableStateOf(false) }
     val primaryAppPackageName = linkedAppBindings.firstOrNull()?.packageName.orEmpty()
-    val autoMatchedSimpleIcon = rememberAutoMatchedSimpleIcon(
-        website = website,
-        title = title,
-        appPackageName = primaryAppPackageName,
-        tintColor = MaterialTheme.colorScheme.primary,
-        enabled = settings.iconCardsEnabled && customIconType == PASSWORD_ICON_TYPE_NONE && keePassIcon == null
-    )
-    val fallbackWebsiteFavicon = rememberFavicon(
-        url = website,
-        enabled = settings.iconCardsEnabled &&
-            keePassIcon == null &&
-            customIconType == PASSWORD_ICON_TYPE_NONE &&
-            autoMatchedSimpleIcon.resolved &&
-            autoMatchedSimpleIcon.slug == null
-    )
-    
+    val matchIcon = settings.iconCardsEnabled && customIconType == PASSWORD_ICON_TYPE_NONE && keePassIcon == null
+    val autoMatchedSimpleIcon = if (matchIcon && (website.isNotBlank() || title.isNotBlank() || primaryAppPackageName.isNotBlank())) {
+        rememberAutoMatchedSimpleIcon(website, title, primaryAppPackageName, MaterialTheme.colorScheme.primary)
+    } else null
+    val fallbackWebsiteFavicon = if (website.isNotBlank() && autoMatchedSimpleIcon?.resolved == true && autoMatchedSimpleIcon.slug == null) {
+        rememberFavicon(url = website, enabled = true)
+    } else null
+
     // 字段可见性设置
     val fieldVisibility = settings.passwordFieldVisibility
     val commonAccountTypeEmail = stringResource(R.string.common_account_type_email)
@@ -1954,10 +1921,10 @@ private fun PasswordEntryEditor(
             current == original
     }
     
-    val contentAttachmentFacade = remember(context) { takagi.ru.monica.attachments.AttachmentContainer.facade(context) }
-    val existingContentAttachments by remember(passwordId, contentAttachmentFacade) {
-        passwordId?.takeIf { it > 0 }?.let(contentAttachmentFacade::observeByPassword)
-            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    val existingContentAttachments by remember(context, passwordId) {
+        passwordId?.takeIf { it > 0 }?.let {
+            takagi.ru.monica.attachments.AttachmentContainer.facade(context).observeByPassword(it)
+        } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList())
     val walletDrafts = remember { EmbeddedWalletDraftStore(context) }
     DisposableEffect(walletDrafts) { onDispose { walletDrafts.close() } }
@@ -2337,14 +2304,16 @@ private fun PasswordEntryEditor(
 
     // 旧版默认账号信息迁移到模板，避免新页面出现“默认XXX”遗留项
     LaunchedEffect(commonAccountTypeAccount, commonAccountTypeEmail, commonAccountTypePhone, fieldAccountLabel, fieldEmailLabel, fieldPhoneLabel) {
-        commonAccountPreferences.migrateLegacyDefaultsToTemplatesIfNeeded(
-            accountType = commonAccountTypeAccount,
-            emailType = commonAccountTypeEmail,
-            phoneType = commonAccountTypePhone,
-            accountTitle = fieldAccountLabel,
-            emailTitle = fieldEmailLabel,
-            phoneTitle = fieldPhoneLabel
-        )
+        withContext(Dispatchers.IO) {
+            commonAccountPreferences.migrateLegacyDefaultsToTemplatesIfNeeded(
+                accountType = commonAccountTypeAccount,
+                emailType = commonAccountTypeEmail,
+                phoneType = commonAccountTypePhone,
+                accountTitle = fieldAccountLabel,
+                emailTitle = fieldEmailLabel,
+                phoneTitle = fieldPhoneLabel
+            )
+        }
     }
     
     // 新建条目时自动填充常用账号信息
@@ -3391,9 +3360,10 @@ private fun PasswordEntryEditor(
                                 expanded = authenticatorPreviewVisible
                             ) {
                                 authenticatorPreviewTotpData?.let { previewData ->
+                                    val authenticatorPreviewProgressTimeMillis = rememberPreviewTimeMillis(settings.validatorSmoothProgress)
                                     InlineTotpPreviewCard(
                                         totpData = previewData,
-                                        currentSeconds = authenticatorPreviewCurrentSeconds,
+                                        currentSeconds = authenticatorPreviewProgressTimeMillis / 1000L,
                                         progressTimeMillis = authenticatorPreviewProgressTimeMillis,
                                         timeOffset = settings.totpTimeOffset,
                                         smoothProgress = settings.validatorSmoothProgress,
@@ -3568,7 +3538,7 @@ private fun PasswordEntryEditor(
                                         keePassIcon != null -> {
                                             takagi.ru.monica.ui.icons.KeePassCustomIconImage(keePassIcon, Modifier.size(24.dp))
                                         }
-                                        autoMatchedSimpleIcon.bitmap != null -> {
+                                        autoMatchedSimpleIcon?.bitmap != null -> {
                                             Image(
                                                 bitmap = autoMatchedSimpleIcon.bitmap,
                                                 contentDescription = stringResource(R.string.custom_icon_button),
@@ -5529,6 +5499,19 @@ private fun InlinePrimarySuggestionCard(
             )
         }
     }
+}
+
+@Composable
+private fun rememberPreviewTimeMillis(smoothProgress: Boolean): Long {
+    val time by produceState(initialValue = System.currentTimeMillis(), key1 = smoothProgress) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            value = now
+            val waitMillis = if (smoothProgress) 50L else (1000L - now % 1000L).coerceAtLeast(16L)
+            kotlinx.coroutines.delay(waitMillis)
+        }
+    }
+    return time
 }
 
 private fun buildPasswordScreenInlinePreviewTotpData(
