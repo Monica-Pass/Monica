@@ -49,6 +49,7 @@ import takagi.ru.monica.data.resolvedActiveStorageLocation
 import takagi.ru.monica.data.PasswordOwnership
 import takagi.ru.monica.data.PasswordArchiveSyncMeta
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.data.PasswordHistoryEntry
 import takagi.ru.monica.data.PasswordHistoryManager
 import takagi.ru.monica.data.SecureItem
@@ -6870,6 +6871,19 @@ class PasswordViewModel internal constructor(
             repository.updatePasswordUpdatedAt(entryId, updatedAt)
         }
     }
+
+    internal fun indexedKeePassPasskeyUuids(
+        passwords: List<PasswordEntry>,
+        passkeys: List<PasskeyEntry>,
+    ): Flow<Map<Long, String>> = customFieldRepository?.let { fields ->
+        SessionManager.isUnlocked.flatMapLatest { unlocked ->
+            if (unlocked) fields.indexedKeePassPasskeyUuids(passwords, passkeys) else flowOf(emptyMap())
+        }.catch { error ->
+            if (error is CancellationException) throw error
+            Log.w("PasswordViewModel", "KeePass passkey index unavailable: ${error.javaClass.simpleName}")
+            emit(emptyMap())
+        }.flowOn(Dispatchers.Default)
+    } ?: flowOf(emptyMap())
 
     /** Search only the supplied visible rows. Native KeePass fields come from its open snapshot. */
     internal suspend fun vaultAccountRemarks(ids: List<Long>): Map<Long, String> {

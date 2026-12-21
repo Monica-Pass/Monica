@@ -407,6 +407,15 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         snapshot.secureItems.firstOrNull { it.id == id }?.also { if (forEdit) secureDrafts.putIfAbsent(id, snapshot) }
     }
     fun secureFlow(id: Long): Flow<SecureItem?> = combine(snapshots, SessionManager.isUnlocked) { _, _ -> getSecure(id) }
+    // Read-only provenance for vault rows. Never persist a synthetic password binding.
+    fun passkeyEntryUuid(row: PasskeyEntry): String? = synchronized(this) {
+        val identity = passkeyIdentities[row.id] ?: return null
+        if (identity.databaseId != row.keepassDatabaseId || !SessionManager.isUnlocked.value) return null
+        val snapshot = snapshots.value[identity.databaseId] ?: return null
+        if (snapshot.lockVersion != (KeePassKdbxService.nativeLockVersions.value[identity.databaseId] ?: 0L)) return null
+        identity.entryUuid.toString()
+    }
+
     fun getPasskey(id: Long, forEdit: Boolean = false): PasskeyEntry? = synchronized(this) {
         val identity = passkeyIdentities[id] ?: return null
         val snapshot = snapshots.value[identity.databaseId] ?: return null

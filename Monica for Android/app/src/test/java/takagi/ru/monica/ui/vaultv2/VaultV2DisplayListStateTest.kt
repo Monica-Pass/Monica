@@ -84,6 +84,69 @@ class VaultV2DisplayListStateTest {
         assertEquals(listOf(otherVault), buildVaultV2BatchMovePlan(selected).aggregateSelection.passkeys)
     }
 
+    private val uuid = "ddc84e7c-8395-44d2-b154-e31518aace98"
+    private val login = password(9, "Same title").copy(keepassDatabaseId = 7, keepassEntryUuid = uuid)
+    private val nativeKey = firstPasskey.copy(keepassDatabaseId = 7, categoryId = null)
+    private val code = item("totp:1", VaultV2ItemType.AUTHENTICATOR, "Issuer").copy(
+        totpItem = takagi.ru.monica.data.SecureItem(
+            id = 1, itemType = takagi.ru.monica.data.ItemType.TOTP, title = "Issuer",
+            itemData = "private payload", keepassDatabaseId = 7, keepassEntryUuid = uuid.uppercase(),
+        ),
+        searchableValues = listOf("Issuer", "private payload"),
+    )
+
+    @Test
+    fun `same KDBX entry stays searchable under all its types but is selected once`() {
+        val parts = buildVaultV2PasskeyItems(listOf(nativeKey)) { uuid } + code
+        val rows = mergeVaultV2ImmediatePasswordItems(parts, buildVaultV2PasswordItems(listOf(login)))
+        assertEquals(login, rows.single().passwordEntry)
+        assertEquals(1, buildVaultV2BatchMovePlan(rows).totalCount)
+        assertFalse("private payload" in rows.single().searchableValues)
+        val filter = config(setOf(PasswordPageContentType.PASSKEY), "telegram.org")
+            .copy(quickFilterPasskey = true, quickFilter2fa = true, overviewItemType = VaultV2ItemType.PASSKEY)
+        assertEquals(rows, buildVaultV2VisibleListState(rows, filter).filteredItems)
+        val otp = filter.copy(displayedContentTypes = setOf(PasswordPageContentType.AUTHENTICATOR),
+            overviewItemType = VaultV2ItemType.AUTHENTICATOR, normalizedQuery = "issuer")
+        assertEquals(rows, buildVaultV2VisibleListState(rows, otp).filteredItems)
+        val refreshed = mergeVaultV2ImmediatePasswordItems(rows, buildVaultV2PasswordItems(listOf(login.copy(title = "New"))))
+        assertEquals("New", refreshed.single().title)
+        assertEquals(2, refreshed.single().keepassParts.size)
+        val noLogin = mergeVaultV2ImmediatePasswordItems(refreshed, emptyList())
+        assertEquals(code.totpItem, noLogin.single().totpItem)
+        assertEquals(nativeKey, noLogin.single().keepassParts.single { it.passkeyEntry != null }.passkeyEntry)
+        assertEquals(rows, mergeVaultV2ImmediatePasswordItems(noLogin, buildVaultV2PasswordItems(listOf(login))))
+    }
+
+    @Test
+    fun `same names across entries and files and missing or ambiguous identities stay separate`() {
+        val passwordRows = buildVaultV2PasswordItems(listOf(login))
+        val other = login.copy(id = 10, keepassEntryUuid = "f360eaf2-4b82-4c9f-bc87-efcdf9d9febb")
+        val key = buildVaultV2PasskeyItems(listOf(nativeKey)) { uuid }
+        assertEquals(2, combineKeePassVaultRows(passwordRows + buildVaultV2PasswordItems(listOf(other)) + key + code).size)
+        assertEquals(2, combineKeePassVaultRows(buildVaultV2PasswordItems(listOf(login.copy(keepassDatabaseId = 8))) + code).size)
+        assertEquals(2, combineKeePassVaultRows(passwordRows + buildVaultV2PasskeyItems(listOf(nativeKey))).size)
+        assertEquals(2, combineKeePassVaultRows(passwordRows + key.single().copy(passkeyEntryUuid = "bad")).size)
+        assertEquals(3, combineKeePassVaultRows(passwordRows + buildVaultV2PasswordItems(listOf(login.copy(id = 12))) + code).size)
+        assertEquals(1, mergeVaultV2ImmediatePasswordItems(key, emptyList()).size)
+        assertEquals(1, mergeVaultV2ImmediatePasswordItems(listOf(code), emptyList()).size)
+    }
+
+    @Test
+    fun `overview finds the merged site once and excludes secrets and locked sources`() {
+        val key = buildVaultV2PasskeyItems(listOf(nativeKey)) { uuid }
+        val rows = prepareVaultV2Rows(buildVaultV2PasswordItems(listOf(login)) + code + key)
+        val source = VaultOverviewSource("keepass:7", "Test", "KeePass")
+        prepareOverviewPicker(rows, listOf(source), null, openNative = { null }).use { picker ->
+            assertEquals(rows, picker.filter("telegram.org", "all").map { it.item })
+            assertEquals(rows, picker.filter("demo", source.key).map { it.item })
+            assertEquals(0, picker.filter("private payload", "all").size)
+            assertFalse(picker.rows.single().searchText.contains(nativeKey.credentialId))
+        }
+        prepareOverviewPicker(rows, listOf(source.copy(locked = true)), null, openNative = { null }).use { picker ->
+            assertEquals(0, picker.rows.size)
+        }
+    }
+
     private fun visiblePasskeys(
         entries: List<PasskeyEntry>,
         selection: UnifiedCategoryFilterSelection,

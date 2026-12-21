@@ -293,6 +293,8 @@ internal data class VaultV2Item(
 	val boundPasswordId: Long? = null,
 	val nativeToken: takagi.ru.monica.data.NativeApiTokenSummary? = null,
 	val stackedItems: List<VaultV2Item> = emptyList(),
+	val passkeyEntryUuid: String? = null,
+	val keepassParts: List<VaultV2Item> = emptyList(),
 )
 
 internal fun buildVaultV2PasswordItems(entries: List<PasswordEntry>): List<VaultV2Item> {
@@ -318,7 +320,10 @@ internal fun buildVaultV2PasswordItems(entries: List<PasswordEntry>): List<Vault
 	}
 }
 
-internal fun buildVaultV2PasskeyItems(entries: List<PasskeyEntry>): List<VaultV2Item> {
+internal fun buildVaultV2PasskeyItems(
+	entries: List<PasskeyEntry>,
+	entryUuid: (PasskeyEntry) -> String? = { null },
+): List<VaultV2Item> {
 	return entries.map { passkey ->
 		val displayTitle = passkey.rpName.ifBlank { passkey.rpId }.ifBlank { "(Untitled)" }
 		val subtitle = listOf(
@@ -347,6 +352,7 @@ internal fun buildVaultV2PasskeyItems(entries: List<PasskeyEntry>): List<VaultV2
 				passkey.notes,
 			).filter { it.isNotBlank() },
 			passkeyEntry = passkey,
+			passkeyEntryUuid = passkey.keepassDatabaseId?.let { entryUuid(passkey) },
 			boundPasswordId = passkey.boundPasswordId,
 		)
 	}
@@ -358,16 +364,58 @@ internal fun mergeVaultV2ImmediatePasswordItems(
 ): List<VaultV2Item> {
 	val currentPasswordIds = currentPasswordItems
 		.mapNotNullTo(hashSetOf()) { it.passwordEntry?.id }
-	val retainedSecondaryItems = computedItems.filter { item ->
-		item.type != VaultV2ItemType.PASSWORD &&
-			!(item.type == VaultV2ItemType.AUTHENTICATOR && item.boundPasswordId in currentPasswordIds)
+	// Unpack only the secondary projections. A refreshed password may have changed or disappeared.
+	val retainedSecondaryItems = buildList {
+		for (item in computedItems) {
+			when {
+				item.keepassParts.isNotEmpty() -> addAll(item.keepassParts)
+				item.type == VaultV2ItemType.PASSWORD -> continue
+				item.type == VaultV2ItemType.AUTHENTICATOR && item.totpItem?.keepassEntryUuid.isNullOrBlank() &&
+					item.boundPasswordId in currentPasswordIds -> continue
+				else -> add(item)
+			}
+		}
 	}
-	return dedupeExactVaultItems(currentPasswordItems + retainedSecondaryItems)
+	return prepareVaultV2Rows(currentPasswordItems + retainedSecondaryItems)
+}
+
+internal fun prepareVaultV2Rows(items: List<VaultV2Item>): List<VaultV2Item> {
+	return combineKeePassVaultRows(dedupeExactVaultItems(items))
 		.sortedWith(
 			compareBy<VaultV2Item> { it.sortKey.lowercase(Locale.ROOT) }
 				.thenBy { it.type.ordinal }
 				.thenBy { it.key }
 		)
+}
+
+internal fun buildVaultV2TotpItem(
+	item: SecureItem,
+	securityManager: SecurityManager?,
+	visiblePasswordIds: Set<Long>,
+): VaultV2Item? {
+	val data = parseVaultV2TotpItemData(item, securityManager)
+	val boundPasswordId = data?.boundPasswordId
+	if (item.keepassEntryUuid.isNullOrBlank() && boundPasswordId != null && boundPasswordId in visiblePasswordIds) return null
+	val subtitle = listOf(data?.issuer, data?.accountName)
+		.filterNotNull()
+		.map { it.trim() }
+		.filter { it.isNotEmpty() }
+		.joinToString(" · ")
+		.ifBlank { item.notes.ifBlank { "-" } }
+
+	val displayTitle = item.title.ifBlank { data?.issuer ?: "(Untitled)" }
+	return VaultV2Item(
+		key = "totp:${item.id}",
+		type = VaultV2ItemType.AUTHENTICATOR,
+		title = displayTitle,
+		subtitle = subtitle,
+		isFavorite = item.isFavorite,
+		sortKey = normalizedVaultV2SortKey(displayTitle),
+		searchableValues = listOf(displayTitle, subtitle, item.notes, item.itemData)
+			.filter { it.isNotBlank() },
+		totpItem = item,
+		boundPasswordId = data?.boundPasswordId,
+	)
 }
 
 private fun parseVaultV2TotpItemData(
@@ -457,6 +505,7 @@ internal data class VaultV2ComputedSources(
 	val noteItems: List<SecureItem>,
 	val passkeyItems: List<PasskeyEntry>,
 	val billingAddressItems: List<SecureItem> = emptyList(),
+	val indexedPasskeyUuids: Map<Long, String> = emptyMap(),
 )
 
 internal data class VaultV2VisibleSnapshotKey(
@@ -1342,6 +1391,7 @@ private fun VaultV2Item.matchesDisplayedTypes(
 	contentBlockTypes: Map<Long, Set<PasswordPageContentType>>
 ): Boolean {
 	return toPasswordPageContentType() in displayedTypes ||
+		keepassParts.any { it.toPasswordPageContentType() in displayedTypes } ||
         passwordEntry?.let { takagi.ru.monica.data.model.matchesCredentialContentTypes(it, displayedTypes, contentBlockTypes[it.id].orEmpty()) } == true
 }
 
@@ -1369,7 +1419,7 @@ private fun VaultV2Item.matchesPasswordQuickFilters(
 	if (
 		quickFilter2fa &&
 		PasswordListQuickFilterItem.TWO_FA in configuredQuickFilterItems &&
-		type != VaultV2ItemType.AUTHENTICATOR &&
+		!hasVaultType(VaultV2ItemType.AUTHENTICATOR) &&
 		passwordEntry?.authenticatorKey.isNullOrBlank()
 	) {
 		return false
@@ -1384,7 +1434,7 @@ private fun VaultV2Item.matchesPasswordQuickFilters(
 	if (
 		quickFilterPasskey &&
 		PasswordListQuickFilterItem.PASSKEY in configuredQuickFilterItems &&
-		type != VaultV2ItemType.PASSKEY &&
+		!hasVaultType(VaultV2ItemType.PASSKEY) &&
 		PasskeyBindingCodec.decodeList(passwordEntry?.passkeyBindings.orEmpty()).isEmpty()
 	) {
 		return false
@@ -1467,7 +1517,7 @@ internal fun buildVaultV2VisibleListState(
 		)
 	}.filter { item ->
 		if (!item.matchesDisplayedTypes(config.displayedContentTypes, config.contentBlockTypes)) return@filter false
-		if (!config.isArchiveView && config.overviewItemType != null && item.type != config.overviewItemType) return@filter false
+		if (!config.isArchiveView && config.overviewItemType != null && !item.hasVaultType(config.overviewItemType)) return@filter false
 		if (
 			!config.isArchiveView &&
 			!item.matchesPasswordQuickFilters(
@@ -2578,7 +2628,17 @@ fun VaultV2Pane(
 			showOnlyLocalData = showOnlyLocalData,
 		)
 	}
+	val hasIndexedPasskeys = remember(visiblePasskeyItems) {
+		visiblePasskeyItems.any { it.keepassDatabaseId != null && it.isKeePassCompatible() }
+	}
+	val indexedPasskeyUuids: Map<Long, String>? = if (useNativeList || !hasIndexedPasskeys) emptyMap() else {
+		val owners = remember(passwordViewModel, visiblePasswordEntries, visiblePasskeyItems) {
+			passwordViewModel.indexedKeePassPasskeyUuids(visiblePasswordEntries, visiblePasskeyItems)
+		}
+		key(owners) { owners.collectAsStateWithLifecycle(initialValue = null).value }
+	}
 	val computedSources = remember(
+		indexedPasskeyUuids,
 		nativePasswordCards,
 		sourcePasswordEntries,
 		totpItems,
@@ -2596,6 +2656,7 @@ fun VaultV2Pane(
 			billingAddressItems = billingAddressItems,
 			noteItems = noteItems,
 			passkeyItems = passkeyItems,
+			indexedPasskeyUuids = indexedPasskeyUuids.orEmpty(),
 		)
 	}
 	val currentPasswordItems = remember(visiblePasswordEntries, nativeTokens.entries, nativeTypeLabel) {
@@ -2615,6 +2676,7 @@ fun VaultV2Pane(
 		lazy(LazyThreadSafetyMode.SYNCHRONIZED) { visiblePasswordEntries.associateBy { it.id } }
 	}
 	val computedListStateAsync = rememberVaultV2AsyncComputedValue(
+		enabled = indexedPasskeyUuids != null,
 		computationKey = computedSnapshotKey to computedSources,
 		initialValue = computedSnapshotSeed.value,
 		initialHasComputed = computedSnapshotSeed.hasSnapshot,
@@ -2624,29 +2686,7 @@ fun VaultV2Pane(
 		val secondaryLists = coroutineScope {
 			val totpDeferred = async(Dispatchers.Default) {
 				visibleTotpItems.mapNotNull { item ->
-			val data = parseVaultV2TotpItemData(item, securityManager)
-			val boundPasswordId = data?.boundPasswordId
-			if (boundPasswordId != null && boundPasswordId in visiblePasswordIds) return@mapNotNull null
-			val subtitle = listOf(data?.issuer, data?.accountName)
-				.filterNotNull()
-				.map { it.trim() }
-				.filter { it.isNotEmpty() }
-				.joinToString(" · ")
-				.ifBlank { item.notes.ifBlank { "-" } }
-
-			val displayTitle = item.title.ifBlank { data?.issuer ?: "(Untitled)" }
-			VaultV2Item(
-				key = "totp:${item.id}",
-				type = VaultV2ItemType.AUTHENTICATOR,
-				title = displayTitle,
-				subtitle = subtitle,
-				isFavorite = item.isFavorite,
-				sortKey = normalizedVaultV2SortKey(displayTitle),
-				searchableValues = listOf(displayTitle, subtitle, item.notes, item.itemData)
-					.filter { it.isNotBlank() },
-				totpItem = item,
-				boundPasswordId = data?.boundPasswordId,
-			)
+					buildVaultV2TotpItem(item, securityManager, visiblePasswordIds)
 				}
 			}
 
@@ -2676,7 +2716,9 @@ fun VaultV2Pane(
 			}
 
 			val passkeyDeferred = async(Dispatchers.Default) {
-				buildVaultV2PasskeyItems(visiblePasskeyItems)
+				buildVaultV2PasskeyItems(visiblePasskeyItems) { passkey ->
+					computedSources.indexedPasskeyUuids[passkey.id] ?: passwordViewModel.monicaKeePassStore?.passkeyEntryUuid(passkey)
+				}
 			}
 
 			val bankCardDeferred = async(Dispatchers.Default) {
@@ -2747,18 +2789,14 @@ fun VaultV2Pane(
 			)
 		}
 
-		val allItemsRaw = dedupeExactVaultItems(
+		val allItemsRaw = prepareVaultV2Rows(
 			currentPasswordItems.value +
 				secondaryLists.totp +
 				secondaryLists.notes +
 				secondaryLists.passkeys +
 				secondaryLists.bankCards +
 				secondaryLists.documents + secondaryLists.billingAddresses
-		).sortedWith(
-				compareBy<VaultV2Item> { it.sortKey.lowercase(Locale.ROOT) }
-					.thenBy { it.type.ordinal }
-					.thenBy { it.key }
-			)
+		)
 		VaultV2ComputedListState(
 			allItemsRaw = allItemsRaw,
 		)
@@ -4990,16 +5028,17 @@ internal fun VaultV2List(
 
 				val selected = item.key in displayedSelectedKeys
 				val cardShape = GroupedItemDefaults.shape(index, itemsInSection.size)
+				fun toggleSelection() {
+					if (!canInteract()) return
+					if (item.key in selectedKeys) selectedKeys.remove(item.key) else selectedKeys.add(item.key)
+				}
+				fun open(target: VaultV2Item) {
+					if (!canInteract()) return
+					if (selectedKeys.isEmpty()) onOpenItem(target) else toggleSelection()
+				}
 				SwipeActions(
 					onSwipeLeft = { if (canInteract()) onRequestDeleteItems(listOf(item)) },
-					onSwipeRight = callback@ {
-                            if (!canInteract()) return@callback
-						if (selected) {
-							selectedKeys.remove(item.key)
-						} else {
-							selectedKeys.add(item.key)
-						}
-					},
+					onSwipeRight = ::toggleSelection,
 					isSwiped = false,
 					cardShape = cardShape,
 				) {
@@ -5014,26 +5053,9 @@ internal fun VaultV2List(
 						securityManager = securityManager,
 						selected = selected,
 						cardShape = cardShape,
-						onClick = callback@ {
-                            if (!canInteract()) return@callback
-							if (selectedKeys.isNotEmpty()) {
-								if (selected) {
-									selectedKeys.remove(item.key)
-								} else {
-									selectedKeys.add(item.key)
-								}
-							} else {
-								onOpenItem(item)
-							}
-						},
-						onLongClick = callback@ {
-                            if (!canInteract()) return@callback
-							if (selected) {
-								selectedKeys.remove(item.key)
-							} else {
-								selectedKeys.add(item.key)
-							}
-						}
+						onOpenPart = ::open,
+						onClick = { open(item) },
+						onLongClick = ::toggleSelection,
 					)
 				}
 			}
@@ -5187,6 +5209,7 @@ internal fun VaultV2ItemCard(
 	cardShape: Shape,
 	onClick: () -> Unit,
 	onLongClick: () -> Unit,
+	onOpenPart: (VaultV2Item) -> Unit = {},
 ) {
 	val icon = when (item.type) {
 		VaultV2ItemType.PASSWORD -> Icons.Default.Lock
@@ -5198,8 +5221,11 @@ internal fun VaultV2ItemCard(
 		VaultV2ItemType.BILLING_ADDRESS -> Icons.Default.Badge
 	}
 	val passwordIconSource = item.passwordEntry ?: boundPassword
-	val totpData = remember(item.totpItem?.itemData, item.totpItem?.title, securityManager) {
-		item.totpItem?.let { totpItem ->
+	val otp = item.totpItem ?: if (item.passwordEntry?.authenticatorKey.isNullOrBlank()) {
+		item.keepassParts.firstNotNullOfOrNull { it.totpItem }
+	} else null
+	val totpData = remember(otp?.itemData, otp?.title, securityManager) {
+		otp?.let { totpItem ->
 			parseVaultV2TotpItemData(totpItem, securityManager)
 		}
 	}
@@ -5244,7 +5270,9 @@ internal fun VaultV2ItemCard(
 				item.passwordEntry?.title.orEmpty()
 			}
 			if (authenticatorKey.isBlank()) {
-				null
+				if (totpData == null) null else rememberVaultV2TotpDisplayState(
+					totpData, appSettings.totpTimeOffset, appSettings.validatorSmoothProgress
+				)
 			} else {
 				rememberPasswordAuthenticatorDisplayState(
 					authenticatorKey = authenticatorKey,
@@ -5320,13 +5348,27 @@ internal fun VaultV2ItemCard(
 					overflow = TextOverflow.Ellipsis,
 				)
 				authenticatorState?.let { state ->
+					val authenticator = item.keepassParts.firstOrNull {
+						item.type == VaultV2ItemType.PASSWORD && (it.totpItem?.id ?: 0L) > 0L
+					}
 					VaultV2AuthenticatorInlineRow(
+						authenticator = authenticator,
+						onOpenPart = onOpenPart,
 						state = state,
 						smoothProgress = appSettings.validatorSmoothProgress,
 					)
 				}
 			}
 
+			item.keepassParts.firstOrNull { it.type == VaultV2ItemType.PASSKEY }?.let { passkey ->
+				IconButton(onClick = { onOpenPart(passkey) }, modifier = Modifier.testTag("vault_passkey_${item.key}")) {
+					Icon(
+						imageVector = Icons.Default.VpnKey,
+						contentDescription = stringResource(R.string.passkey_title),
+						tint = MaterialTheme.colorScheme.primary,
+					)
+				}
+			}
 			if (item.isFavorite) {
 				Icon(
 					imageVector = Icons.Outlined.Favorite,
@@ -5351,6 +5393,8 @@ internal fun VaultV2ItemCard(
 private fun VaultV2AuthenticatorInlineRow(
 	state: PasswordAuthenticatorDisplayState,
 	smoothProgress: Boolean,
+	authenticator: VaultV2Item?,
+	onOpenPart: (VaultV2Item) -> Unit,
 ) {
 	val progressColor = when {
 		(state.remainingSeconds ?: Int.MAX_VALUE) <= 5 -> MaterialTheme.colorScheme.error
@@ -5368,8 +5412,11 @@ private fun VaultV2AuthenticatorInlineRow(
 		) {
 			Icon(
 				imageVector = Icons.Default.Security,
-				contentDescription = null,
-				modifier = Modifier.size(14.dp),
+				contentDescription = authenticator?.let { stringResource(R.string.edit_totp_title) },
+				modifier = if (authenticator == null) Modifier.size(14.dp) else Modifier
+					.testTag("vault_otp_${authenticator.key}")
+					.clickable { onOpenPart(authenticator) }
+					.size(20.dp),
 				tint = progressColor,
 			)
 			Text(

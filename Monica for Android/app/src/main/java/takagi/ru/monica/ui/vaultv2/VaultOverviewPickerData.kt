@@ -129,9 +129,23 @@ internal fun prepareOverviewPicker(
             }
             // Deliberately exclude searchableValues: it can contain password notes,
             // full document/card numbers and other fields unnecessary for a picker.
-            val text = listOf(item.title, source.name, bank?.bankName.orEmpty(), last4,
-                password?.username.orEmpty(), password?.website.orEmpty(), password?.appName.orEmpty())
-                .joinToString("\u0000").lowercase(Locale.ROOT)
+            val text = buildList {
+                add(item.title)
+                add(source.name)
+                add(bank?.bankName.orEmpty())
+                add(last4)
+                add(password?.username.orEmpty())
+                add(password?.website.orEmpty())
+                add(password?.appName.orEmpty())
+                for (part in item.keepassParts) {
+                    add(part.title)
+                    part.passkeyEntry?.let { passkey ->
+                        add(passkey.rpId)
+                        add(passkey.userName)
+                        add(passkey.userDisplayName)
+                    }
+                }
+            }.joinToString("\u0000").lowercase(Locale.ROOT)
             val row = OverviewPickerEntry(item, identity, sourceKey, sourceIndices.getValue(sourceKey), detail, last4, brand, text)
             if (identity in priorities) priorityRows[identity] = row else add(row)
         }

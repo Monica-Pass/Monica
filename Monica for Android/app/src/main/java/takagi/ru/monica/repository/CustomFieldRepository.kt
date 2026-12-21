@@ -8,6 +8,12 @@ import takagi.ru.monica.data.SearchFieldRow
 import takagi.ru.monica.data.CustomField
 import takagi.ru.monica.data.CustomFieldDao
 import takagi.ru.monica.data.CustomFieldDraft
+import takagi.ru.monica.data.PasskeyEntry
+import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.keepass.KeePassMonicaPasswordStore
+import takagi.ru.monica.keepass.KeePassDxPasskeyCodec
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames
+import takagi.ru.monica.passkey.PasskeyCredentialIdCodec
 
 /**
  * 自定义字段仓库
@@ -23,6 +29,46 @@ class CustomFieldRepository(
             val fields = customFieldDao.getFieldsByTitle(chunk, ProjectCredentialGroup.FIELD)
             fields.groupBy { it.entryId }.forEach { (id, copies) ->
                 ProjectCredentialGroup.searchRemark(copies)?.let { put(id, it) }
+            }
+        }
+    }
+
+    /** Legacy Room passkeys have no entry UUID. Match only IDs recorded on one login in that file. */
+    internal fun indexedKeePassPasskeyUuids(
+        passwords: List<PasswordEntry>,
+        passkeys: List<PasskeyEntry>,
+    ): Flow<Map<Long, String>> {
+        val indexed = passkeys.filter {
+            it.isKeePassCompatible() && it.keepassDatabaseId != null && !KeePassMonicaPasswordStore.isUiId(it.id)
+        }
+        if (indexed.isEmpty()) return flowOf(emptyMap())
+        val databases = indexed.mapTo(hashSetOf()) { it.keepassDatabaseId }
+        val candidates = passwords.filter {
+            it.keepassDatabaseId in databases && !KeePassMonicaPasswordStore.isUiId(it.id)
+        }.associateBy { it.id }
+        if (candidates.isEmpty()) return flowOf(emptyMap())
+        val titles = listOf(
+            KeePassDxPasskeyCodec.FIELD_CREDENTIAL_ID,
+            KeePassCompatibilityFieldNames.FIELD_MONICA_PASSKEY_CREDENTIAL_ID,
+        )
+        return customFieldDao.observeSearchChanges().map {
+            val owners = mutableMapOf<Pair<Long, String>, String?>()
+            for ((id, values) in getFieldsByEntryIds(candidates.keys.toList(), titles)) {
+                val entry = candidates[id] ?: continue
+                val database = entry.keepassDatabaseId ?: continue
+                val credentials = values.mapNotNull { PasskeyCredentialIdCodec.normalize(it.value) }.distinct()
+                for (credential in credentials) {
+                    val key = database to credential
+                    // Ambiguous IDs stay ambiguous even if a third entry has the same credential.
+                    owners[key] = entry.keepassEntryUuid.takeIf { credentials.size == 1 && key !in owners }
+                }
+            }
+            buildMap {
+                for (passkey in indexed) {
+                    val database = passkey.keepassDatabaseId ?: continue
+                    val credential = PasskeyCredentialIdCodec.normalize(passkey.credentialId) ?: continue
+                    owners[database to credential]?.let { put(passkey.id, it) }
+                }
             }
         }
     }

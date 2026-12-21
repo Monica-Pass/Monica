@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 密码库将同一 KDBX 条目中的密码、验证码和通行密钥显示在同一张卡片上。点按盾牌可打开验证器，点按钥匙可查看通行密钥详情。
 - 改善 Android 自动填充对内嵌网页的识别。系统提供具体网页输入框时按该字段选择表单，跳过可识别的 Cloudflare Turnstile 验证控件和隐藏响应字段。无障碍填充在网页写入失败后不再模拟点击，并减少对浏览器页面的重复扫描。
 ### 启动与多库列表
 
@@ -60,6 +61,7 @@
 
 ## English
 
+- The vault now shows the password, verification code and passkey from one KDBX entry on a single card. Tap the shield to open the authenticator or the key to view passkey details.
 - Improved Android autofill in embedded web pages. Monica uses the field identified by Android to select the form and skips recognized Cloudflare Turnstile widgets and hidden response fields. Accessibility fill no longer simulates a click after a failed web input write, and browser scans do less repeated work.
 ### Startup and multi-vault lists
 

@@ -302,7 +302,7 @@ internal fun projectVaultOverview(
         recentItems = recentVaultOverviewItems(result.visible.rows()),
         cards = result.cards.rows(), frequentItems = collapseVaultV2PasswordProjects(result.items.rows()),
         favorites = collapseVaultV2PasswordProjects(result.favorites.rows()),
-        typeCounts = VaultV2ItemType.entries.associateWith { type -> visibleProjects.count { it.type == type } },
+        typeCounts = VaultV2ItemType.entries.associateWith { type -> visibleProjects.count { it.hasVaultType(type) } },
         sourceCounts = prepared.sources.mapIndexed { index, source ->
             source.key to (prepared.projectCounts?.sources ?: result.sourceCounts)[index]
         }.toMap(),
