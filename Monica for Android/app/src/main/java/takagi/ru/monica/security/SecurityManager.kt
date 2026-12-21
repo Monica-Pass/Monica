@@ -1696,6 +1696,40 @@ class SecurityManager private constructor(
         }
     }
 
+    // Compare only, without exposing key material or caching any decrypted values. Bound the
+    // work between store checks and discard the entire result if the session changes.
+    internal fun matchesStoredPasswords(values: List<Pair<String, String>>, generation: Long): BooleanArray {
+        require(values.size <= 100)
+        if (values.isEmpty()) return BooleanArray(0)
+        check(isDataReadCurrent(generation)) { "Vault changed before password comparison" }
+        val mdk = if (values.any { LocalCipherEnvelope.format(it.first) == LocalCipherEnvelope.Format.MDK }) {
+            checkNotNull(getMdkForCrypto()) { "Vault key required for password comparison" }
+        } else null
+        val matches = BooleanArray(values.size) { index ->
+            check(runtimeKeyGeneration.get() == generation) { "Vault changed during password comparison" }
+            val (stored, expected) = values[index]
+            if (mdk != null && LocalCipherEnvelope.format(stored) == LocalCipherEnvelope.Format.MDK) {
+                decryptMdkValue(stored.trim(), mdk) == expected
+            } else {
+                decryptDataIfMonicaCiphertext(stored) == expected
+            }
+        }
+        check(isDataReadCurrent(generation)) { "Vault changed during password comparison" }
+        return matches
+    }
+
+    private fun decryptMdkValue(encryptedData: String, mdk: ByteArray): String {
+        val combined = android.util.Base64.decode(encryptedData.substring(DATA_PREFIX_MDK.length), android.util.Base64.NO_WRAP)
+        val iv = combined.copyOfRange(0, 12)
+        val enc = combined.copyOfRange(12, combined.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val spec = GCMParameterSpec(128, iv)
+        val key = SecretKeySpec(mdk, "AES")
+        cipher.init(Cipher.DECRYPT_MODE, key, spec)
+        val dec = cipher.doFinal(enc)
+        return String(dec, kotlin.text.Charsets.UTF_8)
+    }
+
     private fun decryptDataWithoutDiagnostic(encryptedData: String): String {
         if (encryptedData.isEmpty()) {
             return ""
@@ -1704,15 +1738,7 @@ class SecurityManager private constructor(
         if (encryptedData.startsWith(DATA_PREFIX_MDK)) {
             val mdk = getMdkForCrypto()
             if (mdk == null || mdk.isEmpty()) throw Exception("MDK not available")
-            val combined = android.util.Base64.decode(encryptedData.substring(DATA_PREFIX_MDK.length), android.util.Base64.NO_WRAP)
-            val iv = combined.copyOfRange(0, 12)
-            val enc = combined.copyOfRange(12, combined.size)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            val spec = GCMParameterSpec(128, iv)
-            val key = SecretKeySpec(mdk, "AES")
-            cipher.init(Cipher.DECRYPT_MODE, key, spec)
-            val dec = cipher.doFinal(enc)
-            return String(dec, kotlin.text.Charsets.UTF_8)
+            return decryptMdkValue(encryptedData, mdk)
         }
 
         if (encryptedData.startsWith(DATA_PREFIX_V2)) {

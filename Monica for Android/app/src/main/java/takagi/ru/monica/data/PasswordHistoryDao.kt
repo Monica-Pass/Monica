@@ -8,6 +8,17 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PasswordHistoryDao {
+    @androidx.room.Transaction
+    suspend fun replaceProjectedHistory(
+        entryId: Long,
+        expected: List<PasswordHistoryEntry>,
+        replacements: List<PasswordHistoryEntry>
+    ) {
+        check(getHistoryByEntryIdSync(entryId) == expected) { "Password history changed during projection" }
+        deleteByEntryId(entryId)
+        replacements.forEach { insert(it) }
+    }
+
     @Query("SELECT * FROM password_entries WHERE id = :entryId")
     fun observeOwningEntry(entryId: Long): Flow<PasswordEntry?>
 
@@ -39,6 +50,9 @@ interface PasswordHistoryDao {
         """
     )
     suspend fun getHistoryByEntryIdSync(entryId: Long): List<PasswordHistoryEntry>
+
+    @Query("SELECT * FROM password_history_entries WHERE entry_id IN (:ids) ORDER BY entry_id, last_used_at DESC, id DESC")
+    suspend fun getHistoryByEntryIdsSync(ids: List<Long>): List<PasswordHistoryEntry>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: PasswordHistoryEntry): Long

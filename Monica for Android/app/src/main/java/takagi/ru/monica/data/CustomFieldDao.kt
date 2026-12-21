@@ -13,6 +13,12 @@ class SearchFieldRow(val entryId: Long, val title: String, val value: String)
  */
 @Dao
 interface CustomFieldDao {
+    @Transaction
+    suspend fun replaceProjectedFields(entryId: Long, expected: List<CustomField>, fields: List<CustomField>) {
+        check(getFieldsByEntryIdSync(entryId) == expected) { "Custom fields changed during projection" }
+        replaceFieldsForEntry(entryId, fields)
+    }
+
     @Query("SELECT * FROM custom_fields WHERE entry_id IN (:ids) AND title = :title")
     suspend fun getFieldsByTitle(ids: List<Long>, title: String): List<CustomField>
 
@@ -67,7 +73,7 @@ interface CustomFieldDao {
     /**
      * 获取指定多个条目的所有自定义字段（批量查询，用于列表显示优化）
      */
-    @Query("SELECT * FROM custom_fields WHERE entry_id IN (:entryIds) ORDER BY entry_id, sort_order ASC")
+    @Query("SELECT * FROM custom_fields WHERE entry_id IN (:entryIds) ORDER BY entry_id, sort_order ASC, id ASC")
     suspend fun getFieldsByEntryIds(entryIds: List<Long>): List<CustomField>
 
     @Query("SELECT * FROM custom_fields WHERE entry_id IN (:entryIds) AND title IN (:titles) ORDER BY entry_id, sort_order, id")

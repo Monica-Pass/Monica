@@ -574,6 +574,41 @@ class Mdbx2RemoteSyncCoordinatorTest {
     }
 
     @Test
+    fun parallelListingSharesTheLimitAcrossDevices() = runBlocking {
+        val root = tempDirectory("mdbx2-parallel-devices")
+        try {
+            val memory = MemoryTransport()
+            val sync = coordinator(root, FakeEngine("vault-a", "receiver"), FakeStateDao())
+            val remote = "vaults/main.mdbx"
+            sync.registerDownloadedBootstrap(1, remote)
+            val streams = MdbxRemoteSyncPaths.streamsRoot(remote)
+            repeat(9) { index ->
+                memory.ensureDirectory(MdbxRemoteSyncPaths.streamRoot(remote, "device-$index", "g") + "/segments")
+            }
+            var active = 0
+            var devicePeak = 0
+            var segmentPeak = 0
+            val transport = object : MdbxRemoteTransport by memory {
+                override val parallelDirectoryReads = true
+                override suspend fun list(path: String?): List<MdbxRemoteObject> {
+                    if (path == null || path == streams) return memory.list(path)
+                    active++
+                    try {
+                        if (path.endsWith("/segments")) segmentPeak = maxOf(segmentPeak, active)
+                        else devicePeak = maxOf(devicePeak, active)
+                        kotlinx.coroutines.yield()
+                        return memory.list(path)
+                    } finally { active-- }
+                }
+            }
+            sync.synchronize(1, remote, transport)
+            assertEquals(4, devicePeak)
+            assertEquals(4, segmentPeak)
+            assertEquals(9, memory.listPaths.filter { it.endsWith("/segments") }.distinct().size)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun parallelListingIsBoundedAndDoesNotApplyIncompleteResults() = runBlocking {
         val root = tempDirectory("mdbx2-parallel-list")
         try {

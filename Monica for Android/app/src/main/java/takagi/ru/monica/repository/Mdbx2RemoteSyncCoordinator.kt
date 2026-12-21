@@ -743,13 +743,22 @@ internal class Mdbx2RemoteSyncCoordinator(
     ): List<RemoteSegmentDescriptor> {
         val streamsRoot = MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath)
         val batchSize = if (transport.parallelDirectoryReads) 4 else 1
+        val devices = transport.list(streamsRoot).filter(MdbxRemoteObject::isDirectory)
         return buildList {
-            for (device in transport.list(streamsRoot).filter(MdbxRemoteObject::isDirectory)) {
-                val generations = transport.list(device.path).filter(MdbxRemoteObject::isDirectory)
+            // Share the limit across devices. A vault with many one-generation devices
+            // otherwise performs two sequential round trips for every device.
+            for (group in devices.chunked(batchSize)) {
+                val generations = coroutineScope {
+                    group.map { device ->
+                        async {
+                            transport.list(device.path).filter(MdbxRemoteObject::isDirectory)
+                                .map { generation -> device to generation }
+                        }
+                    }.awaitAll().flatten()
+                }
                 for (batch in generations.chunked(batchSize)) {
-                    // Await the entire batch before scheduling more reads. Never apply a partial listing.
                     val listings = coroutineScope {
-                        batch.map { generation ->
+                        batch.map { (device, generation) ->
                             async { listGeneration(transport, device, generation, nextSequence) }
                         }.awaitAll()
                     }

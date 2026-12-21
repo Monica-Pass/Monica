@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import takagi.ru.monica.R
@@ -484,6 +486,8 @@ class MdbxViewModel(
         ConcurrentHashMap<SnapshotStructureCacheKey, MdbxStructurePreview>()
 
     private companion object {
+        // Page preload and the sync worker use different ViewModels for the same Room rows.
+        private val projectionLocks = ConcurrentHashMap<Long, Mutex>()
         const val ACTIVE_VAULT_PREFS_NAME = "mdbx_active_vault"
         const val ACTIVE_VAULT_ID_KEY = "last_active_mdbx_database_id"
         const val NO_ACTIVE_VAULT_ID = -1L
@@ -3594,12 +3598,26 @@ class MdbxViewModel(
     private suspend fun importEntriesFromVault(
         databaseId: Long
     ) = withContext(Dispatchers.IO) {
+        val generation = SecurityManager.dataReadGeneration.value
+        val lockGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
+        projectionLocks.getOrPut(databaseId) { Mutex() }.withLock {
+            fun checkSession() {
+                coroutineContext.ensureActive()
+                check(lockGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value &&
+                    generation == SecurityManager.dataReadGeneration.value) { "Vault changed during projection" }
+            }
+            checkSession()
+            importLockedProjection(databaseId, generation, ::checkSession)
+        }
+    }
+
+    private suspend fun importLockedProjection(databaseId: Long, generation: Long, checkSession: () -> Unit) {
         invalidateMdbxViewCaches(databaseId)
         val database = databaseDao.getDatabaseById(databaseId)
             ?: throw IllegalStateException("Vault not found")
         // Unsupported prerelease vaults must not create ordinary app replicas.
         if (database.tigaModeEnum == MdbxTigaMode.GLITTER ||
-            MdbxClientModePolicy.isEnvelope(database.encryptedPassword)) return@withContext
+            MdbxClientModePolicy.isEnvelope(database.encryptedPassword)) return
         var entries: List<MdbxStoredVaultEntry> = emptyList()
         val readMs = measureTimeMillis {
             if (database.engineTypeEnum == MdbxEngineType.RUST_MDBX2 &&
@@ -3678,10 +3696,12 @@ class MdbxViewModel(
         MdbxDiagLogger.append(
             "[MDBX][import-scan] databaseId=$databaseId entries=${entries.size} activePasswords=${vaultActivePasswordEntryIds.size} deletedPasswords=${deletedPasswordEntryIds.size} activeSecureItems=${vaultActiveSecureItemEntryIds.size} deletedSecureItems=${deletedSecureItemEntryIds.size} existingPasswordRows=${existingPasswordsByEntryId.size} existingSecureItemRows=${existingSecureItemsByEntryId.size} activePasswordEntryIds=${summarizeDiagValues(vaultActivePasswordEntryIds)} deletedPasswordEntryIds=${summarizeDiagValues(deletedPasswordEntryIds)} existingPasswordEntryIds=${summarizeDiagValues(existingPasswordsByEntryId.keys)} lastSyncedAt=${database.lastSyncedAt ?: "-"}"
         )
-        val reconcileMs = measureTimeMillis {
-        }
+        var compared = 0
+        var updated = 0
+        var compareMs = 0L
         val importMs = measureTimeMillis {
             val pendingUpdates = mutableListOf<PasswordEntry>()
+            val logins = mutableListOf<Pair<MdbxStoredVaultEntry, JSONObject>>()
             suspend fun flushPasswordUpdates() {
                 if (pendingUpdates.isEmpty()) return
                 // Decryption and comparison run outside Room. Recheck the original rows in
@@ -3691,7 +3711,9 @@ class MdbxViewModel(
                     check(pendingUpdates.all { current[it.id] == existingPasswordsByEntryId.getValue(requireNotNull(it.replicaGroupId)) }) {
                         strings.get(R.string.mdbx_native_failed)
                     }
+                    checkSession()
                     passwordEntryDao.updatePasswordEntries(pendingUpdates)
+                    updated += pendingUpdates.size
                 }
                 pendingUpdates.clear()
             }
@@ -3712,21 +3734,43 @@ class MdbxViewModel(
                 payloadByEntryId[stored.entryId] = payload
                 if (stored.entryType == "login") {
                     activePasswordEntryIds += stored.entryId
+                    logins += stored to payload
+                }
+            }
+
+            for (batch in logins.chunked(100)) {
+                checkSession()
+                val passwords = batch.map { (_, payload) -> readImportPassword(payload) }
+                val comparisons = batch.mapIndexedNotNull { index, (stored, _) ->
+                    existingPasswordsByEntryId[stored.entryId]?.let { it.password to passwords[index] }
+                }
+                val compareStart = android.os.SystemClock.elapsedRealtime()
+                val matches = securityManager.matchesStoredPasswords(comparisons, generation)
+                compareMs += android.os.SystemClock.elapsedRealtime() - compareStart
+                compared += matches.size
+                var cursor = 0
+                checkSession()
+                val children = batch.mapIndexed { index, (stored, payload) ->
+                    val existing = existingPasswordsByEntryId[stored.entryId]
                     val passwordId = importPasswordEntry(
                         databaseId = databaseId,
                         stored = stored,
                         payload = payload,
-                        existing = existingPasswordsByEntryId[stored.entryId],
+                        existing = existing,
+                        plainPassword = passwords[index],
+                        passwordMatches = existing != null && matches[cursor++],
                         nativeFolderIds = nativeFolderIds,
                         pendingUpdates = pendingUpdates
                     )
-                    if (pendingUpdates.size >= 100) flushPasswordUpdates()
                     importedPasswordIds[stored.entryId] = passwordId
                     importedPasswordIds[nativeKey(stored)] = passwordId
+                    passwordId to payload
                 }
+                flushPasswordUpdates()
+                checkSession()
+                restorePasswordChildren(children)
             }
-
-            flushPasswordUpdates()
+            checkSession()
             entries.filter { it.entryId in payloadByEntryId }.forEach { stored ->
                 val payload = payloadByEntryId[stored.entryId] ?: return@forEach
                 when (stored.entryType) {
@@ -3816,6 +3860,7 @@ class MdbxViewModel(
                     applyRemoteStateToOrphanedMdbxPasskeys(database, remoteDeletedPasskeys, "native_tombstone")
                 }
         }
+        checkSession()
         val attachmentMs = measureTimeMillis {
             importAttachmentsFromVault(
                 databaseId = databaseId,
@@ -3823,8 +3868,9 @@ class MdbxViewModel(
                 importedSecureItemIds = importedSecureItemIds
             )
         }
+        checkSession()
         MdbxDiagLogger.append(
-            "[MDBX][perf][importEntriesFromVault] databaseId=$databaseId entries=${entries.size} active=${entries.count { !it.deleted }} passwords=${importedPasswordIds.size} secureItems=${importedSecureItemIds.size} readMs=$readMs reconcileMs=$reconcileMs importMs=$importMs attachmentMs=$attachmentMs"
+            "[MDBX][perf][importEntriesFromVault] databaseId=$databaseId entries=${entries.size} active=${entries.count { !it.deleted }} passwords=${importedPasswordIds.values.distinct().size} secureItems=${importedSecureItemIds.size} readMs=$readMs compared=$compared updated=$updated compareMs=$compareMs importMs=$importMs attachmentMs=$attachmentMs"
         )
     }
 
@@ -4112,21 +4158,26 @@ class MdbxViewModel(
         }.getOrDefault(false)
     }
 
-    private suspend fun importPasswordEntry(
-        databaseId: Long,
-        stored: MdbxStoredVaultEntry,
-        payload: JSONObject,
-        existing: PasswordEntry?,
-        nativeFolderIds: Set<String>?,
-        pendingUpdates: MutableList<PasswordEntry>
-    ): Long {
-        val plainPassword = if (payload.has("password_plain") && !payload.isNull("password_plain")) {
+    private fun readImportPassword(payload: JSONObject): String {
+        return if (payload.has("password_plain") && !payload.isNull("password_plain")) {
             payload.getString("password_plain")
         } else {
             payload.optString("password").takeIf { it.isNotEmpty() }?.let { value ->
                 runCatching { securityManager.decryptData(value) }.getOrDefault(value)
             }.orEmpty()
         }
+    }
+
+    private suspend fun importPasswordEntry(
+        databaseId: Long,
+        stored: MdbxStoredVaultEntry,
+        payload: JSONObject,
+        existing: PasswordEntry?,
+        plainPassword: String,
+        passwordMatches: Boolean,
+        nativeFolderIds: Set<String>?,
+        pendingUpdates: MutableList<PasswordEntry>
+    ): Long {
         val entry = PasswordEntry(
             id = existing?.id ?: 0L,
             title = stored.title,
@@ -4173,53 +4224,64 @@ class MdbxViewModel(
             isGroupCover = existing?.isGroupCover ?: false
         ).let { takagi.ru.monica.repository.MdbxPasswordContentFields.readInto(payload, it, existing) }
             .copy(isDeleted = stored.deleted, deletedAt = if(stored.deleted) existing?.deletedAt ?: Date() else null)
-        val localPasswordId = if (existing != null) {
-            if (!existing.matchesMdbxImport(entry, plainPassword)) {
-                val updated = entry.copy(password = securityManager.encryptData(plainPassword))
-                // Rows with child writes must be published before those writes, as on insert.
-                if (payload.optJSONArray("custom_fields") != null || payload.optJSONArray("customFields") != null ||
-                    payload.optJSONArray("password_history") != null) {
-                    passwordEntryDao.updatePasswordEntry(updated)
-                } else {
-                    pendingUpdates += updated
-                }
+        if (existing == null) return passwordEntryDao.insertPasswordEntry(entry)
+        if (!passwordMatches || !existing.matchesMdbxMetadata(entry)) {
+            // A fresh process/lock reference is metadata, not a password change.
+            pendingUpdates += if (passwordMatches && takagi.ru.monica.security.LocalCipherEnvelope.format(existing.password) ==
+                takagi.ru.monica.security.LocalCipherEnvelope.Format.MDK) {
+                entry
+            } else {
+                entry.copy(password = securityManager.encryptData(plainPassword))
             }
-            existing.id
-        } else {
-            passwordEntryDao.insertPasswordEntry(entry)
         }
-
-        restoreCustomFields(localPasswordId, payload)
-        restoreDeviceSyncHistory(localPasswordId,payload)
-        return localPasswordId
+        return existing.id
     }
 
-    private suspend fun restoreDeviceSyncHistory(entryId: Long, payload: JSONObject) {
+    private suspend fun restorePasswordChildren(children: List<Pair<Long, JSONObject>>) {
+        val fieldIds = children.mapNotNull { (id, payload) ->
+            id.takeIf { payload.optJSONArray("custom_fields") != null || payload.optJSONArray("customFields") != null }
+        }
+        val historyIds = children.mapNotNull { (id, payload) -> id.takeIf { payload.optJSONArray("password_history") != null } }
+        if (fieldIds.isEmpty() && historyIds.isEmpty()) return
+        val fields = if (fieldIds.isEmpty()) emptyMap() else
+            customFieldDao.getFieldsByEntryIds(fieldIds).groupBy { it.entryId }
+        val historyDao = if (historyIds.isEmpty()) null else roomDatabase.passwordHistoryDao()
+        val histories = historyDao?.getHistoryByEntryIdsSync(historyIds)?.groupBy { it.entryId }.orEmpty()
+        for ((id, payload) in children) {
+            restoreCustomFields(id, payload, fields[id].orEmpty())
+            if (historyDao != null) restoreDeviceSyncHistory(id, payload, historyDao, histories[id].orEmpty())
+        }
+    }
+
+    private suspend fun restoreDeviceSyncHistory(
+        entryId: Long,
+        payload: JSONObject,
+        dao: takagi.ru.monica.data.PasswordHistoryDao,
+        rows: List<takagi.ru.monica.data.PasswordHistoryEntry>
+    ) {
         val history = payload.optJSONArray("password_history") ?: return
-        val dao = takagi.ru.monica.data.PasswordDatabase.getDatabase(context).passwordHistoryDao()
         val incoming = (0 until history.length()).map { index ->
             val value = history.getJSONObject(index)
             val timestamp = value.opt("lastUsedAt") ?: value.opt("last_used_at")
             val millis = when(timestamp) { is Number -> timestamp.toLong(); is String -> java.time.OffsetDateTime.parse(timestamp).toInstant().toEpochMilli(); else -> 0 }
             value.getString("password") to millis
         }
-        val existing = dao.getHistoryByEntryIdSync(entryId).map { decryptMonicaCiphertextOrRaw(it.password) to it.lastUsedAt.time }
+        val existing = rows.map { securityManager.decryptDataIfMonicaCiphertext(it.password) to it.lastUsedAt.time }
         if(existing.toSet() == incoming.toSet()) return
-        dao.deleteByEntryId(entryId)
-        incoming.forEach { (password, millis) -> dao.insert(takagi.ru.monica.data.PasswordHistoryEntry(entryId = entryId,
-            password = securityManager.encryptDataLegacyCompat(password), lastUsedAt = Date(millis))) }
+        val replacements = incoming.map { (password, millis) ->
+            takagi.ru.monica.data.PasswordHistoryEntry(entryId = entryId,
+                password = securityManager.encryptDataLegacyCompat(password), lastUsedAt = Date(millis))
+        }
+        dao.replaceProjectedHistory(entryId, rows, replacements)
     }
 
-    private fun PasswordEntry.matchesMdbxImport(
-        imported: PasswordEntry,
-        importedPlainPassword: String
+    private fun PasswordEntry.matchesMdbxMetadata(
+        imported: PasswordEntry
     ): Boolean {
-        val existingPlainPassword = decryptMonicaCiphertextOrRaw(password)
         val existingAuthenticatorKey = decryptMonicaCiphertextOrRaw(authenticatorKey)
         val importedAuthenticatorKey = decryptMonicaCiphertextOrRaw(imported.authenticatorKey)
         return copy(password = "", authenticatorKey = "") ==
             imported.copy(password = "", authenticatorKey = "") &&
-            existingPlainPassword == importedPlainPassword &&
             existingAuthenticatorKey == importedAuthenticatorKey
     }
 
@@ -4235,7 +4297,7 @@ class MdbxViewModel(
         }
     }
 
-    private suspend fun restoreCustomFields(entryId: Long, payload: JSONObject) {
+    private suspend fun restoreCustomFields(entryId: Long, payload: JSONObject, rows: List<CustomField>) {
         val fields = payload.optJSONArray("custom_fields")
             ?: payload.optJSONArray("customFields")
             ?: return
@@ -4262,8 +4324,8 @@ class MdbxViewModel(
                 )
             }
         }
-        if (!customFieldDao.getFieldsByEntryIdSync(entryId).matchesImportedCustomFields(restored)) {
-            customFieldDao.replaceFieldsForEntry(entryId, restored)
+        if (!rows.matchesImportedCustomFields(restored)) {
+            customFieldDao.replaceProjectedFields(entryId, rows, restored)
         }
     }
 
@@ -4720,14 +4782,21 @@ class MdbxViewModel(
         require(state.vaultId != null && state.bootstrapCheckpoint != null) {
             "MDBX2 remote sync is not initialized; reconnect the vault to register its bootstrap"
         }
-        mdbx2Repository.repairReadablePasswordCiphertexts(database.id)
+        val repairMs = measureTimeMillis { mdbx2Repository.repairReadablePasswordCiphertexts(database.id) }
+        val started = android.os.SystemClock.elapsedRealtime()
         val report = mdbx2RemoteSyncCoordinator.synchronize(
             databaseId = database.id,
             remoteVaultPath = remotePath,
             transport = transport
         )
-        importEntriesFromVault(database.id)
-        mdbx2Repository.completeRemoteSync(database.id, report)
+        val syncMs = android.os.SystemClock.elapsedRealtime() - started
+        val projectionMs = measureTimeMillis { importEntriesFromVault(database.id) }
+        val completionMs = measureTimeMillis { mdbx2Repository.completeRemoteSync(database.id, report) }
+        MdbxDiagLogger.append(
+            "[MDBX][perf][remoteSync] databaseId=${database.id} repairMs=$repairMs syncMs=$syncMs " +
+                "projectionMs=$projectionMs completionMs=$completionMs uploaded=${report.uploadedSegments} " +
+                "downloaded=${report.downloadedSegments} applied=${report.appliedCommits}"
+        )
     }
 
     private suspend fun createMdbx2Transport(
