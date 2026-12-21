@@ -1,6 +1,7 @@
 package takagi.ru.monica.webdav
 
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
@@ -43,6 +44,32 @@ object WebDavGateway {
             .addInterceptor(PreemptiveBasicAuthInterceptor(credentials))
             .addInterceptor(RateLimitInterceptor())
             .addInterceptor(UserAgentInterceptor())
+        val configuredOrigin = serverUrl
+            ?.let(WebDavUrlBuilder::normalizeServer)
+            ?.toHttpUrlOrNull()
+        if (credentials.hasValue && configuredOrigin != null && configuredOrigin.scheme == "https") {
+            // OkHttp removes Authorization when a redirect changes scheme, host, or port.
+            // Retry a challenge only at the original HTTPS origin, never at another target.
+            builder.authenticator { _, response ->
+                val request = response.request
+                val sameTrustedOrigin = request.url.scheme == "https" &&
+                    request.url.host == configuredOrigin.host &&
+                    request.url.port == configuredOrigin.port
+                if (response.code != 401 ||
+                    request.header(PreemptiveBasicAuthInterceptor.HEADER_AUTHORIZATION) != null ||
+                    !sameTrustedOrigin
+                ) {
+                    null
+                } else {
+                    request.newBuilder()
+                        .header(
+                            PreemptiveBasicAuthInterceptor.HEADER_AUTHORIZATION,
+                            PreemptiveBasicAuthInterceptor.buildHeaderValue(credentials),
+                        )
+                        .build()
+                }
+            }
+        }
         val host = serverUrl?.let(WebDavUrlBuilder::authorityOf)?.takeIf { it.isNotBlank() }
         if (host != null) {
             val trustManager = webDavTrustManager(host)
