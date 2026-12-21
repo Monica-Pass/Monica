@@ -42,6 +42,7 @@ import takagi.ru.monica.attachments.model.AttachmentSource
 import takagi.ru.monica.attachments.storage.AttachmentStorage
 import takagi.ru.monica.data.CustomField
 import takagi.ru.monica.data.CustomFieldDao
+import takagi.ru.monica.data.MdbxPasswordReferenceUpdate
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.LocalMdbxDatabaseDao
@@ -2006,7 +2007,7 @@ class MdbxViewModel(
             }
             if (database?.isUsable != true) return@launch
             if (database.supports(MdbxCapability.REMOTE_SYNC) && database.isRemoteSource()) {
-                takagi.ru.monica.workers.MdbxAutoSyncWorker.enqueue(context, databaseId, pull = true, visible = true)
+                takagi.ru.monica.workers.MdbxAutoSyncWorker.recover(context, database, visible = true)
                 return@launch
             }
             if (_operationState.value is OperationState.Loading) return@launch
@@ -2534,29 +2535,16 @@ class MdbxViewModel(
                 mode = SyncMode.FOREGROUND
             )
             if (result is SyncTaskAwaitResult.Completed) {
-                try {
-                    val refreshedDiagnostic = withContext(Dispatchers.IO) {
-                        vaultStore.getVaultDiagnostics(databaseId)
-                    }
-                    applyVaultDiagnostic(databaseId, refreshedDiagnostic)
-                    val latest = _advancedDialogState.value as? MdbxAdvancedDialogState.Visible
-                    if (latest?.databaseId == databaseId) {
-                        _advancedDialogState.value = latest.copy(
-                            diagnostics = refreshedDiagnostic,
-                            isLoading = false,
-                            message = "Pending MDBX upload flushed"
-                        )
-                    }
-                    _operationState.value = OperationState.Success("Pending MDBX upload flushed")
-                } catch (e: Exception) {
-                    val latest = _advancedDialogState.value as? MdbxAdvancedDialogState.Visible
-                    if (latest?.databaseId == databaseId) {
-                        _advancedDialogState.value = latest.copy(isLoading = false)
-                    }
-                    _operationState.value = OperationState.Error(
-                        "Failed to refresh MDBX diagnostics: ${e.message ?: "unknown error"}"
+                // The coordinator has already refreshed diagnostics under the per-vault lock.
+                val latest = _advancedDialogState.value as? MdbxAdvancedDialogState.Visible
+                if (latest?.databaseId == databaseId) {
+                    _advancedDialogState.value = latest.copy(
+                        diagnostics = _vaultDiagnostics.value[databaseId] ?: latest.diagnostics,
+                        isLoading = false,
+                        message = "Pending MDBX upload flushed"
                     )
                 }
+                _operationState.value = OperationState.Success("Pending MDBX upload flushed")
             } else {
                 val latest = _advancedDialogState.value as? MdbxAdvancedDialogState.Visible
                 if (latest?.databaseId == databaseId) {
@@ -3719,7 +3707,17 @@ class MdbxViewModel(
                         strings.get(R.string.mdbx_native_failed)
                     }
                     checkSession()
-                    passwordEntryDao.updatePasswordEntries(pendingUpdates)
+                    // A cold process refreshes native references for the whole vault. Avoid
+                    // rewriting password ciphertext, notes and indices for unchanged entries.
+                    val (references, changed) = pendingUpdates.partition { entry ->
+                        current.getValue(entry.id).copy(mdbxNativeRef = entry.mdbxNativeRef) == entry
+                    }
+                    if (references.isNotEmpty()) {
+                        passwordEntryDao.updateMdbxPasswordReferences(references.map {
+                            MdbxPasswordReferenceUpdate(it.id, it.mdbxNativeRef)
+                        })
+                    }
+                    if (changed.isNotEmpty()) passwordEntryDao.updatePasswordEntries(changed)
                     updated += pendingUpdates.size
                 }
                 pendingUpdates.clear()

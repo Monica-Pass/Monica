@@ -8,9 +8,15 @@ class MdbxAutoSyncPreferences(context: Context) {
 
     fun isEnabled(id: Long): Boolean = prefs.getBoolean("enabled_$id", false)
 
-    fun setEnabled(id: Long, enabled: Boolean) {
-        prefs.edit().putBoolean("enabled_$id", enabled)
-            .remove("next_$id").remove("idle_$id").apply()
+    /** Only acknowledge an opt-in/out once it survives process replacement. */
+    @androidx.annotation.WorkerThread
+    fun setEnabled(id: Long, enabled: Boolean): Boolean {
+        val previous = isEnabled(id)
+        val saved = prefs.edit().putBoolean("enabled_$id", enabled)
+            .remove("next_$id").remove("idle_$id").commit()
+        // SharedPreferences changes its in-memory map even when the disk write fails.
+        if (!saved) prefs.edit().putBoolean("enabled_$id", previous).apply()
+        return saved
     }
 
     fun resetIdle(id: Long) {

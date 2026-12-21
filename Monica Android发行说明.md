@@ -46,6 +46,9 @@
 
 ### MDBX 密码库
 
+- 从密码列表打开提交历史后，返回时直接过渡到列表，消除中途闪现的管理首页。
+- 更可靠地保存自动同步开关。已开启自动同步的库在更新或重启后，解锁并回到前台就会继续上传待同步的改动。
+- 减少首次同步时重复开库、检查和写入列表的开销。WebDAV 递归目录查询长时间无响应时，提前改用逐层查询。
 - WebDAV 同步分批并行读取历史目录，缩短历史记录较多时的等待。同步后分批更新密码列表、核对附件，减少大库反复刷新的次数。
 - 加快 MDBX 新建后的自动同步和手动同步。进库预加载与同步不再同时写入同一份列表，密码未变时可复用原密文，并分批核对自定义字段和密码历史。
 - 支持递归列目录的 WebDAV 服务可以一次返回 MDBX 同步目录树，减少历史目录较多时的网络往返。加快前台保存后同步，远端目录不完整时回退到逐层检查。
@@ -103,6 +106,9 @@
 
 ### MDBX vaults
 
+- Returning from commit history to the password list no longer flashes the database manager.
+- Monica now saves the automatic sync setting before confirming the change. Vaults with automatic sync enabled resume pending uploads when you unlock the app in the foreground after an update or restart.
+- The first sync avoids redundant vault opens, health checks and list updates. If a recursive WebDAV listing stalls, Monica switches to per-directory checks sooner.
 - WebDAV sync reads history folders in small parallel batches to reduce delays on vaults with long histories. Monica batches password updates and attachment checks to reduce repeated list refreshes in large vaults.
 - Faster automatic and manual MDBX sync after saving. Preloading and sync no longer write to the same list concurrently. Monica can reuse unchanged password ciphertext and checks custom fields and password history in batches.
 - MDBX now fetches the sync tree in one request on WebDAV servers that support recursive listings. Foreground saves start syncing sooner, and incomplete listings fall back to per-directory checks.

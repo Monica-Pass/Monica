@@ -8,6 +8,8 @@ import java.nio.file.attribute.FileTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.security.SessionManager
 import uniffi.mdbx_ffi.MdbxTigaScope
@@ -21,9 +23,9 @@ internal object Mdbx2NativeReadSessions {
         revocationListeners += listener
         return AutoCloseable { revocationListeners -= listener }
     }
-    @Volatile
-    var isForeground = false
-        private set
+    private val activeForeground = MutableStateFlow<Long?>(null)
+    val foregroundSession = activeForeground.asStateFlow()
+    val isForeground: Boolean get() = activeForeground.value != null
     @Volatile var foregroundGeneration = 0L
         private set
 
@@ -32,7 +34,9 @@ internal object Mdbx2NativeReadSessions {
         val path: String,
         val file: FileStamp,
         val wal: FileStamp?,
-        val syncedAt: Long?,
+        val sourceType: String,
+        val sourceId: Long?,
+        val sourcePath: String,
         val credential: String?,
         val unlockMethod: String,
         val keyFileUri: String?,
@@ -57,10 +61,9 @@ internal object Mdbx2NativeReadSessions {
             FileStamp(attributes.fileKey()?.toString(), attributes.size(), attributes.lastModifiedTime())
         }
         fun key() = Key(file.canonicalPath, checkNotNull(stamp(file)), stamp(File("${file.absolutePath}-wal")),
-            // A local publication updates transport timestamps without replacing the working
-            // file. Its identity/WAL revision and credentials still validate this connection.
-            database.lastSyncedAt.takeIf { database.sourceTypeEnum !in setOf(
-                takagi.ru.monica.data.MdbxSourceType.LOCAL_INTERNAL, takagi.ru.monica.data.MdbxSourceType.LOCAL_EXTERNAL) },
+            // Confirming a remote checkpoint changes the sync time, not the working file.
+            // Rebinding the source must still discard the handle even at the same path.
+            database.sourceType, database.sourceId, database.filePath,
             database.encryptedPassword, database.unlockMethod,
             database.keyFileUri, database.keyFileFingerprint)
 
@@ -85,8 +88,13 @@ internal object Mdbx2NativeReadSessions {
     }
 
     fun updateForeground(foreground: Boolean) {
-        isForeground = foreground
-        if (!foreground) { foregroundGeneration++; clear() }
+        if (foreground) {
+            activeForeground.value = foregroundGeneration
+        } else {
+            activeForeground.value = null
+            foregroundGeneration++
+            clear()
+        }
     }
 
     fun clear() {

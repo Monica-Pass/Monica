@@ -101,6 +101,11 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
         internal fun eligible(row: LocalMdbxDatabase) = row.isUsable &&
             row.supports(MdbxCapability.REMOTE_SYNC) && row.isRemoteSource()
 
+        internal fun recover(context: Context, row: LocalMdbxDatabase, visible: Boolean) {
+            val pending = row.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name
+            enqueue(context, row.id, pull = !pending, visible = visible)
+        }
+
         private data class VisiblePull(val generation: Long, val scheduledAt: Long, val retry: Boolean)
         private val visiblePulls = mutableMapOf<Long, VisiblePull>() // guarded by schedulerMutex
         private const val VISIBLE_INTERVAL_MS = 10_000L

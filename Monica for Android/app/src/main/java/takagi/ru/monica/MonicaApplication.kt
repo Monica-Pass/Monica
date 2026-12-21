@@ -2,6 +2,8 @@ package takagi.ru.monica
 
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import android.app.Application
 import android.content.Context
 import android.os.PowerManager
@@ -16,7 +18,11 @@ import kotlinx.coroutines.withContext
 import takagi.ru.monica.attachments.AttachmentContainer
 import takagi.ru.monica.data.AppLauncherIcon
 import takagi.ru.monica.data.AppLauncherLabel
+import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.mdbx.MdbxDiagLogger
+import takagi.ru.monica.repository.Mdbx2NativeReadSessions
+import takagi.ru.monica.workers.MdbxAutoSyncWorker
+import takagi.ru.monica.workers.MdbxExternalPublishWorker
 import takagi.ru.monica.perf.MainThreadStallMonitor
 import takagi.ru.monica.security.AppUpdateSecurityGuard
 import takagi.ru.monica.security.SessionManager
@@ -83,6 +89,7 @@ class MonicaApplication : Application() {
         WebDavBackoffState.attachPersistence(this)
         WebDavCertificateTrustStore.attach(this)
 
+        startMdbxAutoSyncRecovery()
         schedulePostLaunchMaintenance()
         takagi.ru.monica.security.RuntimeDiagnostics.applicationReady()
     }
@@ -98,7 +105,6 @@ class MonicaApplication : Application() {
             MainThreadStallMonitor.start()
             takagi.ru.monica.security.SecureStorageStartup.awaitReadyForMaintenance(this@MonicaApplication)
             scheduleKeePassRemoteUploadRecovery()
-            startMdbxAutoSyncRecovery()
             syncLauncherEntryPointsWithSettings()
             startChangeTriggeredBackupObserver()
             takagi.ru.monica.backup.FolderBackupScheduler.start(this@MonicaApplication)
@@ -129,23 +135,37 @@ class MonicaApplication : Application() {
     private fun startMdbxAutoSyncRecovery() {
         startupScope.launch(Dispatchers.Main) {
             androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-                SessionManager.isUnlocked.collectLatest { unlocked ->
+                // Process STARTED may precede MainActivity.onStart, or stay active across
+                // a short stop. Replay pending edits once both the UI and unlock are ready.
+                combine(
+                    SessionManager.isUnlocked, SessionManager.lockGeneration, Mdbx2NativeReadSessions.foregroundSession
+                ) { unlocked, lock, foreground ->
+                    if (unlocked && foreground != null) lock to foreground else null
+                }.distinctUntilChanged().collectLatest { session ->
+                    if (session == null) return@collectLatest
+                    takagi.ru.monica.security.SecureStorageStartup.awaitReadyForMaintenance(this@MonicaApplication)
                     var firstPass = true
-                    if (unlocked) while (true) {
-                        withContext(Dispatchers.IO) {
-                            runCatching {
-                                val dao = takagi.ru.monica.data.PasswordDatabase.getDatabase(this@MonicaApplication).localMdbxDatabaseDao()
-                                val rows = dao.getAvailableDatabasesSnapshot()
-                                rows.filter(takagi.ru.monica.workers.MdbxExternalPublishWorker::eligible)
-                                    .forEach { row -> takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(this@MonicaApplication, row.id) }
-                                rows.filter(takagi.ru.monica.workers.MdbxAutoSyncWorker::eligible).forEach { row ->
-                                    val pending = row.lastSyncStatus == takagi.ru.monica.data.MdbxSyncStatus.PENDING_UPLOAD.name
-                                    takagi.ru.monica.workers.MdbxAutoSyncWorker.enqueue(
-                                        this@MonicaApplication, row.id, pull = !pending, visible = firstPass
-                                    )
+                    while (true) {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val dao = PasswordDatabase.getDatabase(this@MonicaApplication).localMdbxDatabaseDao()
+                                for (row in dao.getAvailableDatabasesSnapshot()) {
+                                    if (!SessionManager.isUnlocked.value ||
+                                        SessionManager.lockGeneration.value != session.first ||
+                                        Mdbx2NativeReadSessions.foregroundSession.value != session.second
+                                    ) break
+                                    if (MdbxAutoSyncWorker.eligible(row)) {
+                                        MdbxAutoSyncWorker.recover(this@MonicaApplication, row, visible = firstPass)
+                                    } else if (MdbxExternalPublishWorker.eligible(row)) {
+                                        MdbxExternalPublishWorker.enqueue(this@MonicaApplication, row.id)
+                                    }
                                 }
-                                firstPass = false
                             }
+                            firstPass = false
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Log.w(TAG, "MDBX recovery deferred: " + error.javaClass.simpleName)
                         }
                         delay(60_000L)
                     }

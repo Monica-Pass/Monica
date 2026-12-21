@@ -3,6 +3,11 @@ package takagi.ru.monica.data
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
+data class MdbxPasswordReferenceUpdate(
+    val id: Long,
+    @ColumnInfo(name = "mdbx_native_ref") val nativeRef: String?
+)
+
 data class MdbxPasswordIdentity(val id: Long, val replicaGroupId: String?, val mdbxNativeRef: String?)
 
 /**
@@ -199,6 +204,9 @@ interface PasswordEntryDao {
 
     @Update
     suspend fun updatePasswordEntries(entries: List<PasswordEntry>)
+
+    @Update(entity = PasswordEntry::class)
+    suspend fun updateMdbxPasswordReferences(references: List<MdbxPasswordReferenceUpdate>)
 
     /** Commit local password rows and fields together; never wrap native/provider writes here. */
     @Transaction

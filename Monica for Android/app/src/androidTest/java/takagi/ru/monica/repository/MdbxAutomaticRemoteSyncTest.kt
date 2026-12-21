@@ -53,8 +53,26 @@ class MdbxAutomaticRemoteSyncTest : MdbxAutofillFixture() {
             sender.publishBootstrap(local.databaseId, path, transport)
             sender.downloadBootstrapTo(path, transport, peer.file)
             receiver.registerDownloadedBootstrap(peer.databaseId, path)
-            preferences.setEnabled(local.databaseId, true)
-            val expected = mutableSetOf(local.objectId)
+            // A previous process left a committed edit. A delayed durable job must not
+            // prevent the foreground recovery from delivering it without another save.
+            val pending = repo.saveNativeObjectLocally(local.databaseId, null, "Before restart", "login", LOGIN,
+                targetCollectionId = local.folderId)
+            val row = requireNotNull(dao.getDatabaseById(local.databaseId))
+            assertEquals(MdbxSyncStatus.PENDING_UPLOAD.name, row.lastSyncStatus)
+            val delayed = androidx.work.OneTimeWorkRequestBuilder<takagi.ru.monica.workers.MdbxAutoSyncWorker>()
+                .setInitialDelay(2, java.util.concurrent.TimeUnit.MINUTES)
+                .setInputData(androidx.work.workDataOf("database" to row.id))
+                .build()
+            work.enqueueUniqueWork("mdbx-auto-${row.id}", androidx.work.ExistingWorkPolicy.KEEP, delayed).result.get()
+            assertTrue(preferences.setEnabled(row.id, true))
+            takagi.ru.monica.workers.MdbxAutoSyncWorker.recover(context, row, visible = true)
+            withTimeout(20_000) {
+                while (dao.getDatabaseById(row.id)?.lastSyncStatus != MdbxSyncStatus.IN_SYNC.name) delay(50)
+            }
+            assertEquals(androidx.work.WorkInfo.State.ENQUEUED, work.getWorkInfoById(delayed.id).get()?.state)
+            receiver.synchronize(peer.databaseId, path, transport)
+            assertTrue(pending in repo.nativeBrowser(peer.databaseId).objects)
+            val expected = mutableSetOf(local.objectId, pending)
             repeat(3) { index ->
                 // The second create overlaps an existing manual task. A mutation
                 // must replay after it, rather than being merged away as a poll.

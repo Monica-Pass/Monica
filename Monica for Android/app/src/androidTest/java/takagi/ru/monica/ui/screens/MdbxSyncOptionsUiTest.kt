@@ -21,13 +21,17 @@ class MdbxSyncOptionsUiTest {
         val preferences = MdbxAutoSyncPreferences(context)
         try {
             val toggle = compose.onNode(isToggleable())
-            toggle.assertIsOff().performClick().assertIsOn()
+            toggle.assertIsOff().performClick()
+            compose.waitUntil(5_000) { preferences.isEnabled(id) }
+            toggle.assertIsOn()
             assertTrue(preferences.isEnabled(id))
             compose.activityRule.scenario.recreate()
             compose.onNode(isToggleable()).assertIsOn()
             assertEquals(id, compose.activity.databaseId)
             capture(context, "mdbx-sync-options-enabled.png")
-            toggle.performClick().assertIsOff()
+            toggle.performClick()
+            compose.waitUntil(5_000) { !preferences.isEnabled(id) }
+            toggle.assertIsOff()
             assertFalse(preferences.isEnabled(id))
             compose.onNodeWithText(context.getString(R.string.mdbx_sync_status_label)).performClick()
             assertEquals(1, compose.activity.manualCalls)

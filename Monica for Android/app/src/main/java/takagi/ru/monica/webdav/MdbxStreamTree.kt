@@ -1,6 +1,8 @@
 package takagi.ru.monica.webdav
 
 import android.util.Xml
+import java.io.InterruptedIOException
+import java.util.concurrent.TimeUnit
 import com.thegrizzlylabs.sardineandroid.impl.SardineException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -28,24 +30,36 @@ internal data class MdbxStreamTree(val directories: Set<String>, val files: List
         suspend fun read(client: OkHttpClient, url: String): MdbxStreamTree? = coroutineScope {
             val request = Request.Builder().url(url.trimEnd('/') + "/").method("PROPFIND", body)
                 .header("Depth", "infinity").build()
+            // Depth: infinity is optional. Some servers stall instead of rejecting it.
+            // Bound this probe only; the ordinary directory walk retains its full timeout.
             val call = client.newCall(request)
+            val probeTimeout = TimeUnit.SECONDS.toNanos(2)
+            val clientTimeout = call.timeout().timeoutNanos()
+            if (clientTimeout == 0L || clientTimeout > probeTimeout) {
+                call.timeout().timeout(probeTimeout, TimeUnit.NANOSECONDS)
+            }
             val task = async(Dispatchers.IO) {
-                call.execute().use { response ->
-                    when (response.code) {
-                        400, 403, 404, 405, 409, 413, 501, 507 -> return@use null
-                        207 -> Unit
-                        else -> throw SardineException("MDBX stream discovery failed", response.code, response.message)
+                try {
+                    call.execute().use { response ->
+                        when (response.code) {
+                            400, 403, 404, 405, 409, 413, 501, 507 -> return@use null
+                            207 -> Unit
+                            else -> throw SardineException("MDBX stream discovery failed", response.code, response.message)
+                        }
+                        val source = response.body?.source() ?: return@use null
+                        if (source.request(MAX_BYTES + 1)) return@use null
+                        currentCoroutineContext().ensureActive()
+                        try {
+                            parse(request.url, source.readUtf8())
+                        } catch (_: XmlPullParserException) {
+                            null
+                        } catch (_: IllegalArgumentException) {
+                            null
+                        }
                     }
-                    val source = response.body?.source() ?: return@use null
-                    if (source.request(MAX_BYTES + 1)) return@use null
+                } catch (_: InterruptedIOException) {
                     currentCoroutineContext().ensureActive()
-                    try {
-                        parse(request.url, source.readUtf8())
-                    } catch (_: XmlPullParserException) {
-                        null
-                    } catch (_: IllegalArgumentException) {
-                        null
-                    }
+                    null
                 }
             }
             try {

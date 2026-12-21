@@ -10,6 +10,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MdbxWebDavRetryTest {
+    @Test fun slowRecursiveProbeFallsBackWithoutRetryingOrMaskingThrottling() = runBlocking<Unit> {
+        var attempts = 0
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            attempts++
+            assertEquals("infinity", chain.request().header("Depth"))
+            assertEquals(2_000_000_000L, chain.call().timeout().timeoutNanos())
+            throw java.io.InterruptedIOException("probe timeout")
+        }.build()
+        val root = "https://example.invalid/streams"
+        assertNull(MdbxStreamTree.read(client, root))
+        assertEquals(1, attempts)
+
+        val limited = okhttp3.OkHttpClient.Builder().addInterceptor {
+            throw RateLimitedIOException("backoff", 60_000L)
+        }.build()
+        val failure = runCatching { MdbxStreamTree.read(limited, root) }.exceptionOrNull()
+        assertTrue(failure is RateLimitedIOException)
+    }
+
     @Test fun repeatedRateLimitsCannotOverflowOrClearAnOutstandingWait() {
         val state = WebDavBackoffState
         val host = "backoff-test.invalid"
