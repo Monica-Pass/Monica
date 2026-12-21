@@ -7,4 +7,5 @@
     <string name="transport_verify">Verificar certificado</string>
     <string name="transport_verify_hint">Comprueba la huella con el administrador. Solo se confiará en este certificado para este servidor. Si cambia, se volverá a pedir confirmación.</string>
     <string name="transport_enable">Activar y continuar</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

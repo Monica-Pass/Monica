@@ -7,4 +7,5 @@
     <string name="transport_verify">Xác minh chứng chỉ</string>
     <string name="transport_verify_hint">Đối chiếu dấu vân tay với quản trị viên. Chỉ tin cậy chứng chỉ này cho máy chủ này. Khi chứng chỉ thay đổi, bạn sẽ được hỏi lại.</string>
     <string name="transport_enable">Bật và tiếp tục</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

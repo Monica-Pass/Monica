@@ -8,6 +8,7 @@ import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
 import android.content.Context
+import com.thegrizzlylabs.sardineandroid.impl.SardineException
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -176,7 +177,11 @@ private class WebDavBackupScreenState(
                     }
                     // 提供更友好的错误信息
                     val message = e.message.orEmpty()
+                    val status = (e.cause as? SardineException)?.statusCode
                     val userFriendlyMessage = when {
+                        status == 401 || status == 403 ->
+                            context.getString(R.string.webdav_status_error, status.toString(),
+                                context.getString(R.string.webdav_auth_failed))
                         matchesAnyKeyword(message, "network is unreachable", "unreachable") ->
                             context.getString(R.string.webdav_network_unreachable)
                         matchesAnyKeyword(message, "timeout", "timed out") ->

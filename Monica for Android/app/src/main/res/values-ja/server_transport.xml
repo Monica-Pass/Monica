@@ -7,4 +7,5 @@
     <string name="transport_verify">証明書の確認</string>
     <string name="transport_verify_hint">サーバー管理者とフィンガープリントを照合してください。このサーバーの現在の証明書だけを信頼し、変更時には再確認します。</string>
     <string name="transport_enable">有効にして続行</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

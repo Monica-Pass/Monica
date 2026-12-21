@@ -7,4 +7,5 @@
     <string name="transport_verify">Zertifikat prüfen</string>
     <string name="transport_verify_hint">Gleiche den Fingerabdruck mit der Serververwaltung ab. Nur dieses Zertifikat für diesen Server wird akzeptiert. Bei einem Wechsel wirst du erneut gefragt.</string>
     <string name="transport_enable">Aktivieren und fortfahren</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

@@ -7,4 +7,5 @@
     <string name="transport_verify">Vérifier le certificat</string>
     <string name="transport_verify_hint">Vérifiez l’empreinte auprès de l’administrateur. Seul ce certificat sera accepté pour ce serveur. Tout changement nécessitera une nouvelle confirmation.</string>
     <string name="transport_enable">Activer et continuer</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

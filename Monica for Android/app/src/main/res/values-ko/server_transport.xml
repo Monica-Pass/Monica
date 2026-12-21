@@ -7,4 +7,5 @@
     <string name="transport_verify">인증서 확인</string>
     <string name="transport_verify_hint">서버 관리자와 지문을 대조하세요. 이 서버의 현재 인증서만 신뢰하며, 인증서가 바뀌면 다시 묻습니다.</string>
     <string name="transport_enable">사용 설정하고 계속</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

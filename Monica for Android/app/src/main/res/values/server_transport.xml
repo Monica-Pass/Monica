@@ -7,4 +7,5 @@
     <string name="transport_verify">Verify certificate</string>
     <string name="transport_verify_hint">Check the fingerprint with your server administrator. Trust only this certificate for this server. A replacement requires confirmation.</string>
     <string name="transport_enable">Enable and continue</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

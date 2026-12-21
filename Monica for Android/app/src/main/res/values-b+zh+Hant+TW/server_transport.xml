@@ -7,4 +7,5 @@
     <string name="transport_verify">核對伺服器憑證</string>
     <string name="transport_verify_hint">請與伺服器管理員核對指紋。確認後只信任此伺服器目前的憑證，憑證變更時會再次詢問。</string>
     <string name="transport_enable">開啟並繼續</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

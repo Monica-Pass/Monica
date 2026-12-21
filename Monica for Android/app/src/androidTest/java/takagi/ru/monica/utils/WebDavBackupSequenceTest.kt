@@ -39,11 +39,15 @@ class WebDavBackupSequenceTest {
     }
 
     @After fun restoreGateway() {
+        WebDavGateway.attach(base)
         WebDavBackoffState.resetForTest()
     }
 
-    private fun helper(context: Context, server: MockWebServer): WebDavHelper {
+    private fun helper(context: IsolatedContext, server: MockWebServer): WebDavHelper {
         WebDavBackoffState.resetForTest()
+        // Allow only the loopback fixture's isolated preferences to opt into HTTP.
+        takagi.ru.monica.security.ServerTransport.setHttp(context, true)
+        WebDavGateway.attach(context)
         return WebDavHelper(context).also { helper ->
             fun set(name: String, value: Any) {
                 WebDavHelper::class.java.getDeclaredField(name).apply { isAccessible = true }.set(helper, value)
@@ -108,6 +112,37 @@ class WebDavBackupSequenceTest {
                 assertEquals("synthetic-new", current.getCurrentPasswordForEdit())
             }
             assertEquals(listOf("/denied", "/slow", "/", "/dav"), List(server.requestCount) { server.takeRequest().path })
+        } }
+    }
+
+    @Test fun explicitCollectionSlashSurvivesProbeReloadListAndUpload() = runBlocking {
+        IsolatedContext(base).use { context -> MockWebServer().use { server ->
+            val path = "/seafdav/team%23one/"
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = when {
+                    request.method == "PROPFIND" && request.path == path -> directory(path)
+                    request.method == "PUT" -> MockResponse().setResponseCode(201)
+                    else -> MockResponse().setResponseCode(401)
+                }
+            }
+            server.start()
+            val url = server.url(path).toString()
+            helper(context, server).testAndConfigure(url, "fixture", "synthetic", false, "").getOrThrow()
+            val reloaded = WebDavHelper(context)
+            assertEquals(url, reloaded.getCurrentConfig()?.serverUrl)
+            assertTrue(reloaded.listBackups().getOrThrow().isEmpty())
+            val archive = File.createTempFile("collection-", ".zip", base.cacheDir).apply { writeText("fixture") }
+            val name = try { reloaded.uploadBackup(archive).getOrThrow() } finally { archive.delete() }
+            assertEquals(4, server.requestCount)
+            repeat(3) {
+                val probe = server.takeRequest()
+                assertEquals("PROPFIND", probe.method)
+                assertEquals(path, probe.path)
+                assertNotNull(probe.getHeader("Authorization"))
+            }
+            val upload = server.takeRequest()
+            assertEquals("PUT", upload.method)
+            assertEquals("$path$name", upload.path)
         } }
     }
 

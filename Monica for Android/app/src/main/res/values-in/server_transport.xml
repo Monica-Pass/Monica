@@ -7,4 +7,5 @@
     <string name="transport_verify">Verifikasi sertifikat</string>
     <string name="transport_verify_hint">Cocokkan sidik jari dengan administrator server. Hanya sertifikat ini yang dipercaya untuk server ini. Jika berubah, Anda akan diminta mengonfirmasi lagi.</string>
     <string name="transport_enable">Aktifkan dan lanjutkan</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

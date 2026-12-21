@@ -4,13 +4,15 @@ import takagi.ru.monica.security.ServerCertificateGuard
 import takagi.ru.monica.security.ServerTransport
 import android.content.Context
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 import java.util.concurrent.TimeUnit
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * WebDAV 客户端工厂。
@@ -49,11 +51,34 @@ object WebDavGateway {
             .addInterceptor(PreemptiveBasicAuthInterceptor(credentials))
             .addInterceptor(RateLimitInterceptor())
             .addInterceptor(UserAgentInterceptor())
-        return secureBuilder(builder, serverUrl).build()
+            .addNetworkInterceptor { chain -> chain.proceed(chain.request()).secureCollectionRedirect() }
+        return secureBuilder(builder, serverUrl, credentials).build()
     }
 
+    private fun HttpUrl.sameOrigin(other: HttpUrl) =
+        scheme == other.scheme && host == other.host && port == other.port
+
+    // Some reverse proxies advertise the collection slash over HTTP. Only repair that
+    // exact path change, using the original HTTPS authority and never visiting HTTP.
+    private fun Response.secureCollectionRedirect(): Response {
+        val source = request.url
+        if (request.method != "PROPFIND" || !source.isHttps || source.encodedPath.endsWith('/') ||
+            code !in collectionRedirectCodes) return this
+        val target = header("Location")?.let(source::resolve) ?: return this
+        if (target.isHttps || (target.port != 80 && target.port != source.port)) return this
+        val collection = source.newBuilder().addPathSegment("").build()
+        if (target.newBuilder().scheme("https").port(source.port).build() != collection) return this
+        return newBuilder().header("Location", collection.toString()).build()
+    }
+
+    private val collectionRedirectCodes = setOf(301, 302, 307, 308)
+
     /** KeePass retains its challenge-based authentication and conditional write headers. */
-    internal fun secureBuilder(builder: OkHttpClient.Builder, serverUrl: String?): OkHttpClient.Builder {
+    internal fun secureBuilder(
+        builder: OkHttpClient.Builder,
+        serverUrl: String?,
+        credentials: WebDavCredentials = WebDavCredentials.EMPTY,
+    ): OkHttpClient.Builder {
         val origin = serverUrl?.let(WebDavUrlBuilder::normalizeServer)?.toHttpUrlOrNull()
         val guard = ServerCertificateGuard(bitwarden = false)
         builder.followSslRedirects(false).addInterceptor { chain ->
@@ -61,10 +86,30 @@ object WebDavGateway {
             chain.proceed(chain.request())
         }.addNetworkInterceptor { chain ->
             val url = chain.request().url
-            if (origin != null && (origin.host != url.host || origin.port != url.port || origin.scheme != url.scheme)) {
+            if (origin != null && !origin.sameOrigin(url)) {
                 throw java.io.IOException("WebDAV destination changed")
             }
             guard.intercept(chain)
+        }
+        if (origin?.isHttps == true && credentials.hasValue) {
+            // Only recover a missing Basic header after a redirect. Never replay a
+            // rejected credential, a write, or a challenge from a different origin.
+            builder.authenticator { _, response ->
+                val request = response.request
+                val header = PreemptiveBasicAuthInterceptor.HEADER_AUTHORIZATION
+                if (response.code != 401 || request.method != "PROPFIND" ||
+                    !origin.sameOrigin(request.url) || request.header(header) != null ||
+                    response.priorResponse?.isRedirect != true ||
+                    response.challenges().none { it.scheme.equals("Basic", ignoreCase = true) } ||
+                    generateSequence(response.priorResponse) { it.priorResponse }.any { it.code == 401 }
+                ) {
+                    null
+                } else {
+                    request.newBuilder()
+                        .header(header, PreemptiveBasicAuthInterceptor.buildHeaderValue(credentials))
+                        .build()
+                }
+            }
         }
         if (origin?.isHttps == true) {
             val authority = takagi.ru.monica.security.serverAuthority(origin.host, origin.port)

@@ -1715,7 +1715,6 @@ class WebDavHelper(
 
             val candidateUrls = buildConnectionCandidates(serverUrl)
             val normalizedServer = takagi.ru.monica.webdav.WebDavUrlBuilder.normalizeServer(serverUrl)
-            android.util.Log.d("WebDavHelper", "Testing connection to: ${candidateUrls.joinToString(", ")}")
 
             var resolvedUrl: String? = null
             var lastClassified: takagi.ru.monica.webdav.WebDavErrorClassifier.ClassifiedError? = null
@@ -1736,10 +1735,7 @@ class WebDavHelper(
                         break
                     } catch (e: Exception) {
                         val classified = takagi.ru.monica.webdav.WebDavErrorClassifier.classify(e)
-                        android.util.Log.w(
-                            "WebDavHelper",
-                            "Probe $candidateUrl failed: kind=${classified.kind}, msg=${e.message}"
-                        )
+                        android.util.Log.w("WebDavHelper", "Directory probe failed: ${classified.kind}")
                         lastClassified = classified
                         // 终止条件：被速率限制、鉴权失败、方法不被支持时立即 fail-fast
                         if (classified.kind == takagi.ru.monica.webdav.WebDavErrorKind.CertificateUntrusted ||
@@ -5924,7 +5920,8 @@ class WebDavHelper(
         } else {
             "https://$trimmed"
         }
-        return withScheme.trimEnd('/')
+        // A trailing slash is significant for WebDAV collections behind reverse proxies.
+        return if (withScheme.endsWith('/')) withScheme.trimEnd('/') + "/" else withScheme
     }
 
     private fun buildConnectionCandidates(rawUrl: String): List<String> {
@@ -5966,12 +5963,15 @@ class WebDavHelper(
         )
     }
 
+    private fun collectionUrl(directory: String): String =
+        if (serverUrl.endsWith('/')) directory.trimEnd('/') + "/" else directory
+
     private fun getBackupFilePath(fileName: String): String {
         return "${getBackupDirectoryPath()}/$fileName"
     }
 
     private fun joinWebDavUrl(baseUrl: String, childPath: String): String {
-        val normalizedBase = normalizeServerUrl(baseUrl)
+        val normalizedBase = normalizeServerUrl(baseUrl).trimEnd('/')
         val normalizedChild = childPath
             .trim()
             .replace('\\', '/')
@@ -5984,7 +5984,7 @@ class WebDavHelper(
         // Only a confirmed 404 means the directory is absent. An uncertain read
         // must stop uploadBackup before it sends MKCOL or PUT.
         try {
-            return client.exists(url)
+            return client.exists(collectionUrl(url))
         } catch (e: Exception) {
             val classified = takagi.ru.monica.webdav.WebDavErrorClassifier.classify(e)
             when (classified.kind) {
@@ -6089,7 +6089,7 @@ class WebDavHelper(
             // A listing already establishes whether the directory exists. Avoid a second
             // PROPFIND; backup cleanup and the visible list share the server's request budget.
             val resources = try {
-                sardine!!.list(backupDir)
+                sardine!!.list(collectionUrl(backupDir))
             } catch (error: Exception) {
                 if (takagi.ru.monica.webdav.WebDavErrorClassifier.classify(error).kind ==
                     takagi.ru.monica.webdav.WebDavErrorKind.NotFound) {

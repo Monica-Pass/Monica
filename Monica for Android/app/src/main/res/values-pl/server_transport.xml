@@ -7,4 +7,5 @@
     <string name="transport_verify">Sprawdź certyfikat</string>
     <string name="transport_verify_hint">Porównaj odcisk z administratorem. Zaufanie dotyczy tylko tego certyfikatu na tym serwerze. Zmiana wymaga ponownego potwierdzenia.</string>
     <string name="transport_enable">Włącz i kontynuuj</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

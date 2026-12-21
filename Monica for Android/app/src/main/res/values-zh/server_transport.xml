@@ -7,4 +7,5 @@
     <string name="transport_verify">核对服务器证书</string>
     <string name="transport_verify_hint">请与服务器管理员核对指纹。确认后仅信任这台服务器的当前证书，更换证书时会再次询问。</string>
     <string name="transport_enable">开启并继续</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

@@ -7,4 +7,5 @@
     <string name="transport_verify">Verificar certificado</string>
     <string name="transport_verify_hint">Confirme a impressão digital com o administrador. Só será aceite este certificado neste servidor. Se mudar, terá de confirmar novamente.</string>
     <string name="transport_enable">Ativar e continuar</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

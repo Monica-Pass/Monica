@@ -7,4 +7,5 @@
     <string name="transport_verify">Проверка сертификата</string>
     <string name="transport_verify_hint">Сверьте отпечаток с администратором. Доверие действует только для этого сертификата на этом сервере. При замене потребуется новое подтверждение.</string>
     <string name="transport_enable">Включить и продолжить</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

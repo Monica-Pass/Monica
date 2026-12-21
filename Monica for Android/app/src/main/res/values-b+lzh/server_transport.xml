@@ -7,4 +7,5 @@
     <string name="transport_verify">核驗憑證</string>
     <string name="transport_verify_hint">請與管者核其指紋。惟信此伺服器今用之憑證，易之則復問。</string>
     <string name="transport_enable">啟用並續行</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

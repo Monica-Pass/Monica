@@ -7,4 +7,5 @@
     <string name="transport_verify">Sertifikayı doğrula</string>
     <string name="transport_verify_hint">Parmak izini sunucu yöneticisiyle doğrulayın. Bu sunucuda yalnızca bu sertifikaya güvenilir. Değişirse yeniden onay istenir.</string>
     <string name="transport_enable">Etkinleştir ve devam et</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>

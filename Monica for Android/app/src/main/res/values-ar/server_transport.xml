@@ -7,4 +7,5 @@
     <string name="transport_verify">التحقق من الشهادة</string>
     <string name="transport_verify_hint">تحقق من البصمة مع مسؤول الخادم. ستُعتمد هذه الشهادة فقط لهذا الخادم وسيُطلب تأكيدك عند تغييرها.</string>
     <string name="transport_enable">تفعيل ومتابعة</string>
+    <string name="webdav_status_error">HTTP %1$s · %2$s</string>
 </resources>
