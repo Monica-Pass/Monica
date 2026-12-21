@@ -197,6 +197,59 @@ class AccessibilityCredentialFillTest {
         assertEquals(mapOf("first" to "test-account","second" to "test-secret"),writes)
     }
 
+    @Test fun webPasteFallbackDoesNotSimulateAClick() {
+        root.className = "android.webkit.WebView"
+        val user = field("username","Username",InputType.TYPE_CLASS_TEXT,focused=true)
+        val actions = mutableListOf<Int>()
+        shadowOf(user).setOnPerformActionListener { action, _ ->
+            actions += action
+            action == AccessibilityNodeInfo.ACTION_PASTE
+        }
+        assertTrue(fill(password = ""))
+        assertFalse(AccessibilityNodeInfo.ACTION_CLICK in actions)
+        assertFalse(AccessibilityNodeInfo.ACTION_FOCUS in actions)
+    }
+
+    @Test fun focusedVerificationResponseDoesNotReceiveCredentialsOrTriggerSiblingWrites() {
+        root.className = "android.webkit.WebView"
+        field("cf-turnstile-response","",InputType.TYPE_CLASS_TEXT,focused=true)
+        field("password","Password",InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,top=220)
+        assertFalse(fill())
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun unfocusedWebFieldRejectsFallbackWithoutClickFocusOrPaste() {
+        root.className = "android.webkit.WebView"
+        val user = field("username","Username",InputType.TYPE_CLASS_TEXT)
+        val actions = mutableListOf<Int>()
+        shadowOf(user).setOnPerformActionListener { action, _ -> actions += action; false }
+        assertFalse(fill(password = ""))
+        assertEquals(listOf(AccessibilityNodeInfo.ACTION_SET_TEXT), actions)
+    }
+
+    @Test fun browserToolbarScanIgnoresPageContentAndThrottlesMissingToolbar() {
+        val browser = "com.android.chrome"
+        val page = field("url_bar", "", InputType.TYPE_CLASS_TEXT)
+        root.className = "android.webkit.WebView"
+        root.packageName = browser
+        page.text = "page.example.test"
+        BrowserAutofillContextStore.update(browser, "")
+        fun event(type: Int) {
+            service.onAccessibilityEvent(android.view.accessibility.AccessibilityEvent.obtain(type).apply {
+                packageName = browser
+            })
+        }
+        event(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        assertNull(BrowserAutofillContextStore.getRecentDomain(browser))
+        root.className = "android.widget.FrameLayout"
+        page.text = "toolbar.example.test"
+        event(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        assertNull(BrowserAutofillContextStore.getRecentDomain(browser))
+        event(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        assertEquals("toolbar.example.test", BrowserAutofillContextStore.getRecentDomain(browser))
+        BrowserAutofillContextStore.update(browser, "")
+    }
+
     @Test fun aRejectedPasswordWriteDoesNotReportCompleteSuccess() {
         field("first","账号",InputType.TYPE_CLASS_TEXT,focused=true)
         val rejected = field("second","密码",InputType.TYPE_CLASS_TEXT,top=220)

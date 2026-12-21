@@ -22,3 +22,26 @@ internal fun AssistStructure.ViewNode.isReadOnlyOrDisabledAutofillTarget(): Bool
         name.equals("readonly", true) || name.equals("disabled", true) ||
             ((name.equals("aria-readonly", true) || name.equals("aria-disabled", true)) && value.equals("true", true))
     }
+
+/** Match widget metadata only. Never inspect a form value or exclude the surrounding site. */
+internal object AutofillVerificationWidget {
+    fun identifier(value: String?): Boolean {
+        val id = value?.trim()?.lowercase(java.util.Locale.ROOT) ?: return false
+        return id == "cf-turnstile" || id.startsWith("cf-turnstile-") ||
+            id == "g-recaptcha-response" || id == "h-captcha-response" || id == "cf-chl-widget" ||
+            id.startsWith("cf-chl-widget-")
+    }
+
+    fun matches(host: String?, tag: String?, attributes: List<Pair<String, String>>): Boolean {
+        if (host == "challenges.cloudflare.com") return true
+        return attributes.any { (key, value) ->
+            when {
+                key.equals("id", true) || key.equals("name", true) -> identifier(value)
+                key.equals("class", true) -> value.split(' ', '\t', '\n').any { it == "cf-turnstile" }
+                tag.equals("iframe", true) && key.equals("src", true) ->
+                    AutofillHostPolicy.host(value) == "challenges.cloudflare.com"
+                else -> false
+            }
+        }
+    }
+}

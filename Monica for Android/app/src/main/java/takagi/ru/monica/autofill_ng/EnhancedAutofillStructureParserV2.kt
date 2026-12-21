@@ -34,6 +34,7 @@ class EnhancedAutofillStructureParserV2(
         // Compatibility fallbacks must not re-add nodes from another form scope.
         val scopeAutofillIds: Set<AutofillId> = emptySet(),
         val formPurpose: AutofillFormPurpose = AutofillFormPurpose.UNKNOWN,
+        val verificationFocused: Boolean = false,
     )
 
     data class ParsedItem(
@@ -121,6 +122,7 @@ class EnhancedAutofillStructureParserV2(
         val webView: Boolean = false,
         val items: List<RawParsedItem>,
         val hasFocus: Boolean = false,
+        val verificationFocused: Boolean = false,
         val focusedWebViewNodeId: Int? = null,
         val focusedAutofillId: AutofillId? = null,
         val nodeIds: Set<AutofillId> = emptySet(),
@@ -178,6 +180,7 @@ class EnhancedAutofillStructureParserV2(
         val nativeAppCodeIds: MutableSet<AutofillId> = mutableSetOf(),
         val explicitCurrentIds: MutableSet<AutofillId> = mutableSetOf(),
         val allowFocusedUnknown: Boolean = false,
+        val requestedId: AutofillId? = null,
         val checkCancelled: () -> Unit = {},
     )
 
@@ -585,13 +588,19 @@ class EnhancedAutofillStructureParserV2(
         respectAutofillOff: Boolean = true,
         allowWeakTargets: Boolean = false,
         requireExplicitWeakLoginSignal: Boolean = false,
+        requestedId: AutofillId? = null,
         checkCancelled: () -> Unit = {},
     ): ParsedStructure {
         var applicationId: String? = structure.activityComponent?.packageName
         var rawStructure: RawParsedStructure? = null
         val browserPackage = applicationId?.takeIf(AutofillRequestContextPolicy::isKnownBrowser)
         var selectedToolbar: AutofillBrowserToolbar? = null
-        val parseContext = ParseContext(respectAutofillOff = respectAutofillOff, allowFocusedUnknown = allowWeakTargets && !requireExplicitWeakLoginSignal, checkCancelled = checkCancelled)
+        val parseContext = ParseContext(
+            respectAutofillOff = respectAutofillOff,
+            allowFocusedUnknown = allowWeakTargets && !requireExplicitWeakLoginSignal,
+            requestedId = requestedId,
+            checkCancelled = checkCancelled,
+        )
 
         // The last window is the topmost one. Prefer its focused field over
         // a login form left behind a dialog; do not combine different windows.
@@ -613,6 +622,9 @@ class EnhancedAutofillStructureParserV2(
                 node = windowNode.rootViewNode,
                 context = parseContext,
             )
+            if (nodeStructure.verificationFocused) {
+                return ParsedStructure(applicationId = applicationId, items = emptyList(), verificationFocused = true)
+            }
             val hasItems = nodeStructure.items.any { it.hint != InternalHint.OFF }
             if (rawStructure == null || nodeStructure.hasFocus || (hasItems && rawStructure.items.none { it.hint != InternalHint.OFF })) {
                 rawStructure = nodeStructure
@@ -980,6 +992,15 @@ class EnhancedAutofillStructureParserV2(
         return PACKAGE_NAME_REGEX.matches(value)
     }
 
+    // A verification frame can contain arbitrary nested inputs. Only look for focus
+    // inside it, without registering fields, form owners, labels or origins.
+    private fun verificationHasFocus(node: AssistStructure.ViewNode, context: ParseContext): Boolean {
+        context.checkCancelled()
+        if (node.visibility != View.VISIBLE) return false
+        if (node.isFocused || (context.requestedId != null && node.autofillId == context.requestedId)) return true
+        return (0 until node.childCount).any { verificationHasFocus(node.getChildAt(it), context) }
+    }
+
     private fun parseViewNode(
         node: AssistStructure.ViewNode,
         parentWebViewNodeId: Int? = null,
@@ -1012,6 +1033,14 @@ class EnhancedAutofillStructureParserV2(
         webView = node.className == "android.webkit.WebView"
         val html = node.htmlInfo
         val attributes = html.validAttributes()
+        if (AutofillVerificationWidget.matches(webDomain, html?.tag, attributes) ||
+            AutofillVerificationWidget.identifier(node.idEntry)) {
+            val focused = visible && verificationHasFocus(node, context)
+            return RawParsedStructure(items = emptyList(), hasFocus = focused, verificationFocused = focused)
+        }
+        if (html?.tag.equals("input", true) && attributes.any {
+                it.first.equals("type", true) && it.second.equals("hidden", true)
+            }) return RawParsedStructure(items = emptyList())
         val hints = node.validAutofillHints()
         // Some providers reuse the WebView class name for virtual HTML controls.
         // Those controls belong to their ancestor's scope; they are not new documents.
@@ -1043,7 +1072,11 @@ class EnhancedAutofillStructureParserV2(
             }
             parentWebViewNodeId
         }
-        var hasFocus = node.isFocused && visible
+        // Some WebView providers mark only the host as focused. The framework's
+        // requested virtual ID can still identify the exact control and its form.
+        val fieldFocused = visible && (node.isFocused || (webViewNodeId != null && isHtmlControl &&
+            context.requestedId != null && node.autofillId == context.requestedId))
+        var hasFocus = fieldFocused
         var focusedWebViewNodeId = webViewNodeId.takeIf { hasFocus }
         var focusedAutofillId = node.autofillId.takeIf { hasFocus }
         var htmlFormId = parentHtmlFormId.takeIf { webViewNodeId == parentWebViewNodeId }
@@ -1144,7 +1177,7 @@ class EnhancedAutofillStructureParserV2(
 
             // An explicit system "Autofill" request can open the picker for
             // an unlabelled account field. Automatic reparsing stays conservative.
-            if (outBuilders.isEmpty() && context.allowFocusedUnknown && node.isFocused && node.isEnabled &&
+            if (outBuilders.isEmpty() && context.allowFocusedUnknown && fieldFocused && node.isEnabled &&
                 node.autofillType == View.AUTOFILL_TYPE_TEXT &&
                 node.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
                 node.inputType and InputType.TYPE_MASK_VARIATION in setOf(
@@ -1211,7 +1244,7 @@ class EnhancedAutofillStructureParserV2(
                         ),
                         reason = builder.reason,
                         parentWebViewNodeId = webViewNodeId,
-                        isFocused = node.isFocused && visible,
+                        isFocused = fieldFocused,
                         isVisible = visible,
                         traversalIndex = context.traversalIndex,
                         hasPasswordTerm = nodeHasPasswordTerm,
@@ -1230,6 +1263,7 @@ class EnhancedAutofillStructureParserV2(
                 parentAutofillExcluded = excludesChildren,
                 context = context,
             )
+            if (childStructure.verificationFocused) return childStructure
             if (childStructure.webView) {
                 webView = true
             }

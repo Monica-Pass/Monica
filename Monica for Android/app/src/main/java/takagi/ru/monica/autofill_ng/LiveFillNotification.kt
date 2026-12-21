@@ -125,11 +125,12 @@ internal object LiveFillNotification {
         return refreshed.fields.toSet() == form.fields.toSet() && refreshed.webOrigins == form.webOrigins
     }
 
-    fun observeForeground(context: Context, root: android.view.accessibility.AccessibilityNodeInfo?) {
+    fun observeForeground(context: Context, activeRoot: () -> android.view.accessibility.AccessibilityNodeInfo?) {
         val form = request ?: return
+        val root = activeRoot() ?: return
         // Android's autofill dropdown and the notification shade are system windows,
         // not a switch to another application's form.
-        if (root == null || root.window?.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) return
+        if (root.window?.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) return
         when (root.packageName?.toString()) {
             context.packageName, "com.android.systemui", "android" -> Unit
             // The shade and picker temporarily hide the original nodes. Check their identity

@@ -26,6 +26,7 @@ import takagi.ru.monica.autofill_ng.protection.AutofillProtection
 import takagi.ru.monica.autofill_ng.ActiveFillPromptThrottle
 import takagi.ru.monica.autofill_ng.AutofillPreferences
 import takagi.ru.monica.autofill_ng.AutofillDetectionPolicy
+import takagi.ru.monica.autofill_ng.AutofillVerificationWidget
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.isLinkedToApp
 import takagi.ru.monica.data.linkedAppBindings
@@ -51,6 +52,7 @@ class MonicaAccessibilityService : AccessibilityService() {
     private var lastPackageName: String = ""
     private var lastUrl: String = ""
     private var lastScanTime = 0L
+    private var lastScannedPackage = ""
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val passwordRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         PasswordRepository(PasswordDatabase.getDatabase(applicationContext).passwordEntryDao())
@@ -252,13 +254,17 @@ class MonicaAccessibilityService : AccessibilityService() {
         runCatching {
             event ?: return
             if (event.eventType !in trackedEventTypes) return
-            takagi.ru.monica.autofill_ng.LiveFillNotification.observeForeground(this, rootInActiveWindow)
+            takagi.ru.monica.autofill_ng.LiveFillNotification.observeForeground(this) { rootInActiveWindow }
 
             val packageName = event.packageName?.toString().orEmpty()
             val browserSpec = browserSpecsByPackage[packageName]
             if (browserSpec != null) {
-                val now = System.currentTimeMillis()
-                if (packageName == lastPackageName && now - lastScanTime < SCAN_THROTTLE_MS) return
+                // Throttle failed scans too (e.g. a hidden toolbar during page updates).
+                // Let a new input focus refresh the origin immediately.
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
+                    packageName == lastScannedPackage && now - lastScanTime < SCAN_THROTTLE_MS) return
+                lastScannedPackage = packageName
                 lastScanTime = now
 
                 val root = rootInActiveWindow ?: event.source ?: return
@@ -544,13 +550,17 @@ class MonicaAccessibilityService : AccessibilityService() {
             visited += 1
 
             runCatching {
+                // The browser toolbar is outside web content. Do not walk virtual
+                // page controls or accept a page-provided field as the address bar.
+                if (node.className?.toString()?.endsWith("WebView") == true) return@runCatching
                 val viewId = node.viewIdResourceName.orEmpty()
                 if (browserSpec.urlFieldIds.any { viewId.endsWith(it) }) {
                     extractNodeText(node)?.let { return it }
                 }
 
                 if (depth < MAX_SCAN_DEPTH) {
-                    for (index in 0 until node.childCount) {
+                    val remaining = MAX_SCAN_NODES - visited - queue.size
+                    for (index in 0 until minOf(node.childCount, remaining)) {
                         node.getChild(index)?.let { child ->
                             queue.add(child to (depth + 1))
                         }
@@ -579,6 +589,8 @@ class MonicaAccessibilityService : AccessibilityService() {
         root: AccessibilityNodeInfo,
         focusedNode: AccessibilityNodeInfo?
     ): List<FillCandidate> {
+        if (focusedNode != null && generateSequence(focusedNode) { it.parent }
+                .take(32).any(::isVerificationWidget)) return emptyList()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         val candidates = mutableListOf<FillCandidate>()
         queue.add(root)
@@ -588,6 +600,11 @@ class MonicaAccessibilityService : AccessibilityService() {
             val node = queue.removeFirst()
             visited += 1
 
+            if (AutofillVerificationWidget.identifier(node.viewIdResourceName?.substringAfterLast('/')) ||
+                (node.isFocused && isVerificationWidget(node))) {
+                if (node.isFocused) return emptyList()
+                continue
+            }
             runCatching {
                 if (node.isVisibleToUser && node.isEnabled && supportsSetText(node)) {
                     candidates += classifyFillCandidate(node)
@@ -622,6 +639,11 @@ class MonicaAccessibilityService : AccessibilityService() {
         }.getOrDefault(candidates)
     }
 
+    private fun isVerificationWidget(node: AccessibilityNodeInfo): Boolean =
+        AutofillVerificationWidget.identifier(node.viewIdResourceName?.substringAfterLast('/')) ||
+            AutofillVerificationWidget.identifier(node.hintText?.toString()) ||
+            AutofillVerificationWidget.identifier(node.contentDescription?.toString())
+
     private fun supportsSetText(node: AccessibilityNodeInfo): Boolean {
         if (node.isEditable) return true
         return runCatching {
@@ -648,7 +670,8 @@ class MonicaAccessibilityService : AccessibilityService() {
         // This path fills existing credentials only. Share the system parser's
         // new/confirmation semantics, including camelCase IDs, before scoring
         // masked controls or falling back to an unknown focused field.
-        if (signalParts.any(takagi.ru.monica.autofill_ng.AutofillFormPurposePolicy::isNewPasswordLabel) ||
+        if (isVerificationWidget(node) ||
+            signalParts.any(takagi.ru.monica.autofill_ng.AutofillFormPurposePolicy::isNewPasswordLabel) ||
             AutofillDetectionPolicy.matchesOtpField(signals) ||
             AutofillDetectionPolicy.matchesSearchField(signals) ||
             signals.contains("url_bar") || signals.contains("location_bar") ||
@@ -798,10 +821,12 @@ class MonicaAccessibilityService : AccessibilityService() {
             }.getOrDefault(false)
         ) return true
 
-        if (!node.isFocused) {
-            node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        if (!isWebInput(node)) {
+            if (!node.isFocused) node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
-        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        // Never synthesize a click or move focus on a web page. A paste is
+        // permitted only if the user already focused this exact field.
         // A consumed focus action is not proof that the destination changed.
         // Let the caller retry after the page settles instead of pasting elsewhere.
         if (!node.refresh() || !node.isFocused || !node.isVisibleToUser || !node.isEnabled) return false

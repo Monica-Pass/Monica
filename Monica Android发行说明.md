@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 改善 Android 自动填充对内嵌网页的识别。系统提供具体网页输入框时按该字段选择表单，跳过可识别的 Cloudflare Turnstile 验证控件和隐藏响应字段。无障碍填充在网页写入失败后不再模拟点击，并减少对浏览器页面的重复扫描。
 ### 启动与多库列表
 
 - 简化登录页布局计算，提前生成内置图标索引，减少解锁时的资源争用。
@@ -59,6 +60,7 @@
 
 ## English
 
+- Improved Android autofill in embedded web pages. Monica uses the field identified by Android to select the form and skips recognized Cloudflare Turnstile widgets and hidden response fields. Accessibility fill no longer simulates a click after a failed web input write, and browser scans do less repeated work.
 ### Startup and multi-vault lists
 
 - Simplified login screen layout and indexed bundled icons at build time to reduce resource contention when unlocking.

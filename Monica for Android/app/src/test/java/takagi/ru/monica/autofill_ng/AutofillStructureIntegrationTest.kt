@@ -607,6 +607,58 @@ class AutofillStructureIntegrationTest {
     private fun form(id: String, vararg fields: AssistStructure.ViewNode) =
         node(html=mapOf("id" to id), htmlTag="form", children=arrayOf(*fields))
 
+    @Test fun challengeResponseCannotBecomeALoginOrOtpTarget() {
+        val user = node(hints=arrayOf("username"), focused=true)
+        val password = node(html=mapOf("type" to "password"))
+        val response = node(html=mapOf("name" to "cf-turnstile-response", "type" to "hidden",
+            "computed-autofill-hints" to "username"))
+        val root = node(domain="example.test", children=arrayOf(form("login", user, response, password)))
+        for (manual in listOf(false, true)) {
+            val result = parser.parse(structure(root), respectAutofillOff=false, allowWeakTargets=manual)
+            assertEquals(setOf(user.autofillId, password.autofillId), result.items.map { it.id }.toSet())
+            assertFalse(response.autofillId in result.scopeAutofillIds)
+        }
+    }
+
+    @Test fun focusedVerificationWidgetNeverUsesTheSurroundingLogin() {
+        val challenge = node(focused=true, html=mapOf("type" to "checkbox", "id" to "cf-turnstile"))
+        val login = node(hints=arrayOf("username"))
+        val root = node(domain="example.test", children=arrayOf(form("login", login, challenge)))
+        assertTrue(parse(root).items.isEmpty())
+        val nested = node(domain="challenges.cloudflare.com", children=arrayOf(
+            node(focused=true, html=mapOf("autocomplete" to "one-time-code"))))
+        val manual = parser.parse(structure(node(domain="example.test", children=arrayOf(login, nested))),
+            respectAutofillOff=false, allowWeakTargets=true)
+        assertTrue(manual.items.isEmpty())
+        assertTrue(manual.scopeAutofillIds.isEmpty())
+    }
+
+    @Test fun frameworkVirtualFocusSelectsTheLoginFormWhenOnlyTheWebViewHasFocus() {
+        val other = node(html=mapOf("autocomplete" to "email"))
+        val user = node(html=mapOf("autocomplete" to "username"))
+        val password = node(html=mapOf("type" to "password"))
+        val root = node(domain="example.test", focused=true,
+            children=arrayOf(form("other", other), form("login", user, password)))
+        // The provider alone reports only the container. Never guess between two forms.
+        assertTrue(parser.parse(structure(root)).items.isEmpty())
+        val parsed = parser.parse(structure(root), requestedId=user.autofillId)
+        assertEquals(setOf(user.autofillId, password.autofillId), parsed.items.map { it.id }.toSet())
+        assertEquals(user.autofillId, parsed.items.single { it.isFocused }.id)
+        assertFalse(other.autofillId in parsed.scopeAutofillIds)
+    }
+
+    @Test fun onlyTheFocusedChallengeFrameSuppressesTheLoginAndCannotSupplyAnOrigin() {
+        val user = node(html=mapOf("autocomplete" to "username"))
+        val code = node(html=mapOf("autocomplete" to "one-time-code"))
+        val frame = node(htmlTag="iframe", html=mapOf("src" to "https://challenges.cloudflare.com/widget"),
+            children=arrayOf(code))
+        val root = node(domain="example.test", children=arrayOf(frame, user))
+        val login = parser.parse(structure(root), requestedId=user.autofillId)
+        assertEquals(listOf(user.autofillId), login.items.map { it.id })
+        assertEquals("example.test", login.webDomain)
+        assertTrue(parser.parse(structure(root), requestedId=code.autofillId).verificationFocused)
+    }
+
     @Test fun onlyTheFocusedHtmlFormContributesFillAndFallbackTargets() {
         val newsletter = node(hints=arrayOf(View.AUTOFILL_HINT_EMAIL_ADDRESS))
         val user = node(hints=arrayOf(View.AUTOFILL_HINT_USERNAME), focused=true)

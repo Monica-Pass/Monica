@@ -337,12 +337,15 @@ class MonicaAutofillServiceNg : AutofillService() {
         val respectAutofillOff = autofillPreferences.isV2RespectAutofillOffEnabled.first()
         val parsingContext = currentCoroutineContext()
         val isManualRequest = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0
+        val requestedId = if (Build.VERSION.SDK_INT >= 29) fillContext.focusedId else null
         var parsed = parser.parse(
             structure = structure,
             respectAutofillOff = respectAutofillOff,
             allowWeakTargets = isManualRequest,
+            requestedId = requestedId,
             checkCancelled = { parsingContext.ensureActive() },
         )
+        if (parsed.verificationFocused) return null
         // 兼容回退（Bitwarden 式）：部分 App（如影视类自定义登录框）的登录字段没有标准
         // autofill hint，首轮保守解析会丢弃全部字段导致不弹面板。此时二次解析开启弱目标，
         // 再由 selectFillableTargets / shouldKeepTarget / isSupportedFillableHint 过滤掉
@@ -367,6 +370,7 @@ class MonicaAutofillServiceNg : AutofillService() {
                     respectAutofillOff = respectAutofillOff,
                     allowWeakTargets = true,
                     requireExplicitWeakLoginSignal = true,
+                    requestedId = requestedId,
                     checkCancelled = { parsingContext.ensureActive() },
                 )
                 AutofillLogger.d(
