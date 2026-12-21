@@ -1,8 +1,10 @@
 package takagi.ru.monica.bitwarden.sync
 
+import takagi.ru.monica.security.ServerTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -70,7 +72,7 @@ internal suspend fun runBitwardenForegroundNotifications(
 ) {
     repository.getAllVaultsFlow().map { vaults ->
         vaults.filter { it.syncEnabled && !it.isLocked }.associate { it.id to notificationAccountFingerprint(it) }
-    }.distinctUntilChanged().collectLatest { accounts ->
+    }.distinctUntilChanged().combine(ServerTransport.changes) { accounts, _ -> accounts }.collectLatest { accounts ->
         coroutineScope {
             accounts.keys.forEach { vaultId ->
                 launch {

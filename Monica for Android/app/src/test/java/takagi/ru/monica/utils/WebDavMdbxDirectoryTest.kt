@@ -1,5 +1,6 @@
 package takagi.ru.monica.utils
 
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -19,6 +20,12 @@ import takagi.ru.monica.webdav.WebDavErrorKind
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class WebDavMdbxDirectoryTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     @After fun resetBackoff() { WebDavBackoffState.resetForTest() }
 
     @Test

@@ -75,15 +75,10 @@ class Mdbx2RealWebDavInstrumentedTest {
         } } finally { restoreHttpFixture() }
     }
 
-    /** F-Droid's HTTP opt-in uses isolated test preferences, never the user's setting. */
+    /** Scope loopback HTTP to temporary test preferences in both editions. */
     internal fun configureLoopbackHttpFixture(context: Context, url: String, runId: String): () -> Unit {
         val uri = java.net.URI(url)
         if (uri.scheme != "http" || uri.host != "127.0.0.1") return {}
-        // The ordinary edition has no context-backed HTTP gate. Keep this test
-        // source shared without adding a production bypass to either edition.
-        val attach = WebDavGateway::class.java.methods.firstOrNull {
-            it.name == "attach" && it.parameterTypes.contentEquals(arrayOf(Context::class.java))
-        } ?: return {}
         val preferenceNames = mutableSetOf<String>()
         val isolated = object : ContextWrapper(context) {
             override fun getApplicationContext(): Context = this
@@ -95,9 +90,9 @@ class Mdbx2RealWebDavInstrumentedTest {
                 }
             }
         }
-        attach.invoke(WebDavGateway, isolated)
+        WebDavGateway.attach(isolated)
         return {
-            attach.invoke(WebDavGateway, context)
+            WebDavGateway.attach(context)
             preferenceNames.forEach(context::deleteSharedPreferences)
         }
     }

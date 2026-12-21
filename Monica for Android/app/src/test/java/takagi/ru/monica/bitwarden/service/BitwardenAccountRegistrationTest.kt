@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import java.security.KeyFactory
 import java.security.Signature
@@ -23,6 +24,12 @@ import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class BitwardenAccountRegistrationTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     @org.junit.Before fun unlockMainSession() { takagi.ru.monica.security.SessionManager.markUnlocked() }
     @org.junit.After fun lockMainSession() { takagi.ru.monica.security.SessionManager.markLocked() }
     private val json = Json { ignoreUnknownKeys = true }

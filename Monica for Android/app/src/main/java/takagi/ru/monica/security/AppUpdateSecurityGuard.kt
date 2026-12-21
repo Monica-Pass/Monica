@@ -34,6 +34,7 @@ object AppUpdateSecurityGuard {
         val versionChanged = !isFirstObservation &&
             (lastVersionCode != currentVersionCode || lastVersionName != currentVersionName)
 
+        if (isFirstObservation) ServerTransport.firstInstall(appContext)
         if (versionChanged) {
             Log.w(
                 TAG,

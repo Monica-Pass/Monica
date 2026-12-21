@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">اتصالات الخادم</string>
+    <string name="transport_http">السماح باتصالات HTTP</string>
+    <string name="transport_http_description">يمكن لـ WebDAV وBitwarden المستضاف ذاتيًا إرسال بيانات الدخول والبيانات دون تشفير. قد يقرأها الآخرون على الشبكة أو يغيّرونها.</string>
+    <string name="transport_self_signed">السماح بشهادات HTTPS الموقعة ذاتيًا</string>
+    <string name="transport_self_signed_description">يتطلب WebDAV وBitwarden المستضاف ذاتيًا التحقق من شهادة كل خادم.</string>
+    <string name="transport_verify">التحقق من الشهادة</string>
+    <string name="transport_verify_hint">تحقق من البصمة مع مسؤول الخادم. ستُعتمد هذه الشهادة فقط لهذا الخادم وسيُطلب تأكيدك عند تغييرها.</string>
+    <string name="transport_enable">تفعيل ومتابعة</string>
+</resources>

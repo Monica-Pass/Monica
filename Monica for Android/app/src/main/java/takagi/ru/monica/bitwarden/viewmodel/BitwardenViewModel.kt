@@ -1,5 +1,8 @@
 package takagi.ru.monica.bitwarden.viewmodel
 
+import takagi.ru.monica.bitwarden.api.BitwardenHostTrustManager
+import takagi.ru.monica.security.ServerTransport
+import takagi.ru.monica.security.ServerApproval
 import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import takagi.ru.monica.bitwarden.sync.SyncBlockReason
 
@@ -594,6 +597,7 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         authenticationJob = viewModelScope.launch {
             _loginState.value = LoginState.Loading
             val environment = withContext(Dispatchers.IO) {
+                ServerTransport.migrate(getApplication())
                 val revision = java.util.UUID.randomUUID().toString()
                 if (retryDraft != null) BitwardenEnvironmentResolver.resolve(retryDraft, revision).value
                 else BitwardenEnvironmentResolver.resolveLegacy(BitwardenLegacyEnvironmentSnapshot(
@@ -608,6 +612,14 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
             }
             if (environment == null) {
                 _loginState.value = LoginState.Error(strings.get(R.string.bitwarden_account_operation_failed))
+                return@launch
+            }
+            val plain = listOf(environment.base, environment.identity, environment.api, environment.notifications)
+                .filterNot { it.isHttps }
+            val official = plain.any { BitwardenHostTrustManager.isOfficialHost(it.host) }
+            if (official || (plain.isNotEmpty() && !ServerTransport.httpAllowed(getApplication()))) {
+                val approval = if (official) null else ServerApproval.http(plain.first())
+                _loginState.value = LoginState.Error(strings.get(R.string.bitwarden_error_cleartext), approval)
                 return@launch
             }
             pendingEnvironment = environment
@@ -684,8 +696,8 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 
                 is BitwardenRepository.RepositoryLoginResult.Error -> {
-                    _loginState.value = LoginState.Error(result.message)
-                    _events.emit(BitwardenEvent.ShowError(result.message))
+                    _loginState.value = LoginState.Error(result.message, result.approval)
+                    if (result.approval == null) _events.emit(BitwardenEvent.ShowError(result.message))
                 }
             }
         }
@@ -790,8 +802,8 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 
                 is BitwardenRepository.RepositoryLoginResult.Error -> {
-                    _loginState.value = LoginState.Error(result.message)
-                    _events.emit(BitwardenEvent.ShowError(result.message))
+                    _loginState.value = LoginState.Error(result.message, result.approval)
+                    if (result.approval == null) _events.emit(BitwardenEvent.ShowError(result.message))
                 }
             }
         }
@@ -2138,7 +2150,7 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         object Loading : LoginState()
         data class Success(val vault: BitwardenVault) : LoginState()
         data class TwoFactorRequired(val methods: List<Int>) : LoginState()
-        data class Error(val message: String) : LoginState()
+        data class Error(val message: String, val approval: ServerApproval? = null) : LoginState()
     }
     
     sealed class UnlockState {

@@ -318,6 +318,8 @@ internal fun SettingsSearchEntry.searchResultIcon(): ImageVector = when (setting
     Setting.HIDE_FAB_ON_SCROLL_TITLE,
     Setting.BITWARDEN_BOTTOM_STATUS_BAR_TITLE -> Icons.Rounded.Science
     Setting.DEVELOPER_SETTINGS,
+    Setting.DEVELOPER_HTTP,
+    Setting.DEVELOPER_SELF_SIGNED,
     Setting.DEVELOPER_VIEW_LOGS,
     Setting.DEVELOPER_DISABLE_PASSWORD_VERIFICATION,
     Setting.DEVELOPER_BITWARDEN_FORENSICS_TOGGLE,

@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Sunucu bağlantıları</string>
+    <string name="transport_http">HTTP bağlantılarına izin ver</string>
+    <string name="transport_http_description">WebDAV ve kendi sunucunuzdaki Bitwarden, oturum bilgilerini ve verileri şifrelemeden gönderebilir. Ağdaki diğer kişiler bunları okuyabilir veya değiştirebilir.</string>
+    <string name="transport_self_signed">Kendinden imzalı HTTPS sertifikalarına izin ver</string>
+    <string name="transport_self_signed_description">WebDAV ve kendi sunucunuzdaki Bitwarden her sunucunun sertifikasını doğrulamanızı ister.</string>
+    <string name="transport_verify">Sertifikayı doğrula</string>
+    <string name="transport_verify_hint">Parmak izini sunucu yöneticisiyle doğrulayın. Bu sunucuda yalnızca bu sertifikaya güvenilir. Değişirse yeniden onay istenir.</string>
+    <string name="transport_enable">Etkinleştir ve devam et</string>
+</resources>

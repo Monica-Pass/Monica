@@ -14,6 +14,7 @@
 
 ### Bitwarden 与 Vaultwarden 安全
 
+- 开发者设置新增 HTTP 明文连接和 HTTPS 自签名证书两个开关，默认关闭。连接 WebDAV 或登录自部署 Bitwarden 时可按提示开启，首次信任或更换证书时需核对指纹。升级时会为已使用 HTTP 的用户保留连接能力。
 - 使用 AES-GCM 加密保存在本机的账号密钥、访问令牌和刷新令牌。升级后解锁 Monica 时会自动迁移旧记录。恢复加密备份时，会在当前设备上重新加密这些数据。
 
 ### 云备份
@@ -74,6 +75,7 @@
 
 ### Bitwarden and Vaultwarden security
 
+- Developer settings now have separate HTTP and self-signed HTTPS switches, both off by default. WebDAV and self-hosted Bitwarden prompt when needed. Verify the fingerprint before trusting a new or changed certificate. Upgrades preserve existing HTTP connections.
 - Monica now encrypts account keys, access tokens and refresh tokens on this device with AES-GCM. Unlock Monica after updating to migrate existing records. Restoring an encrypted backup re-encrypts these credentials on the destination device.
 
 ### Cloud backups

@@ -38,6 +38,15 @@ import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 /** Real browser, ViewModel and HTTP transport; synthetic loopback servers only. */
 @RunWith(AndroidJUnit4::class)
 class WebDavBrowserConnectionTest {
+    private var restoreHttp: () -> Unit = {}
+
+    @org.junit.Before fun enableLoopbackFixture() {
+        restoreHttp = takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
+            .configureLoopbackHttpFixture(context, "http://127.0.0.1/", java.util.UUID.randomUUID().toString())
+    }
+
+    @org.junit.After fun restoreTransport() = restoreHttp()
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun label(id: Int) = compose.activity.getString(id)

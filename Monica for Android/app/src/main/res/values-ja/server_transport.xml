@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">サーバー接続</string>
+    <string name="transport_http">HTTP 接続を許可</string>
+    <string name="transport_http_description">WebDAV とセルフホスト版 Bitwarden で認証情報やデータを暗号化せずに送信できます。通信経路で第三者に読み取られたり改ざんされたりするおそれがあります。</string>
+    <string name="transport_self_signed">HTTPS の自己署名証明書を許可</string>
+    <string name="transport_self_signed_description">WebDAV とセルフホスト版 Bitwarden でサーバーごとに証明書の確認が必要です。</string>
+    <string name="transport_verify">証明書の確認</string>
+    <string name="transport_verify_hint">サーバー管理者とフィンガープリントを照合してください。このサーバーの現在の証明書だけを信頼し、変更時には再確認します。</string>
+    <string name="transport_enable">有効にして続行</string>
+</resources>

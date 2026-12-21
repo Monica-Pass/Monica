@@ -1,5 +1,9 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.security.certificateApproval
+import takagi.ru.monica.security.ServerTransport
+import takagi.ru.monica.security.ServerApproval
 import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
@@ -41,7 +45,6 @@ import takagi.ru.monica.utils.BackupContentScope
 import takagi.ru.monica.utils.BackupRestoreApplier
 import takagi.ru.monica.utils.RestoreResult
 import takagi.ru.monica.utils.WebDavHelper
-import takagi.ru.monica.webdav.WebDavUntrustedCertificateException
 import takagi.ru.monica.utils.AutoBackupManager
 import takagi.ru.monica.sync.SyncBackupProvider
 import takagi.ru.monica.sync.SyncDiagnostics
@@ -87,7 +90,7 @@ private class WebDavBackupScreenState(
     var backupList by mutableStateOf<List<BackupFile>>(emptyList())
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf("")
-    var pendingUntrustedCertificate by mutableStateOf<WebDavUntrustedCertificateException?>(null)
+    var pendingApproval by mutableStateOf<ServerApproval?>(null)
     var autoBackupEnabled by mutableStateOf(false)
     var lastBackupTime by mutableStateOf(0L)
     var showSyncSettings by mutableStateOf(false)
@@ -137,8 +140,21 @@ private class WebDavBackupScreenState(
 
         isTesting = true
         errorMessage = ""
-        connectionJob = coroutineScope.launch {
-            webDavHelper.testAndConfigure(serverUrl, username, password, useSubfolder, subfolderName).fold(
+        val generation = SessionManager.lockGeneration.value
+        val target = serverUrl
+        connectionJob = coroutineScope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
+            val approval = ServerTransport.webDavApproval(target)
+            if (generation != SessionManager.lockGeneration.value || target != serverUrl || approval != null) {
+                isTesting = false
+                if (generation == SessionManager.lockGeneration.value && target == serverUrl) pendingApproval = approval
+                return@launch
+            }
+            val result = webDavHelper.testAndConfigure(target, username, password, useSubfolder, subfolderName)
+            if (generation != SessionManager.lockGeneration.value || target != serverUrl) {
+                isTesting = false
+                return@launch
+            }
+            result.fold(
                 onSuccess = {
                     isConfigured = true
                     isEditingConnection = false
@@ -153,9 +169,9 @@ private class WebDavBackupScreenState(
                 },
                 onFailure = { e ->
                     isTesting = false
-                    val certificateError = e.findWebDavCertificateError()
+                    val certificateError = e.certificateApproval()
                     if (certificateError != null) {
-                        pendingUntrustedCertificate = certificateError
+                        pendingApproval = certificateError
                         return@fold
                     }
                     // 提供更友好的错误信息
@@ -292,7 +308,7 @@ private class WebDavBackupScreenState(
     fun cancelConnectionEdit() {
         connectionJob?.cancel()
         isTesting = false
-        pendingUntrustedCertificate = null
+        pendingApproval = null
         isEditingConnection = false
         isConfigured = webDavHelper.isConfigured()
         passwordVisible = false
@@ -846,12 +862,12 @@ fun WebDavBackupScreen(
                 onSkipPasskeys = { createBackup(it) },
             )
         }
-        pendingUntrustedCertificate?.let { certificate ->
-            WebDavCertificateDialog(
-                certificate = certificate,
-                onDismiss = { pendingUntrustedCertificate = null },
+        pendingApproval?.let { certificate ->
+            ServerApprovalDialog(
+                approval = certificate,
+                onDismiss = { pendingApproval = null },
                 onContinue = {
-                    pendingUntrustedCertificate = null
+                    pendingApproval = null
                     connectWebDav()
                 }
             )

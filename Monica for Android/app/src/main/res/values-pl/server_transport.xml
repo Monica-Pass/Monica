@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Połączenia z serwerem</string>
+    <string name="transport_http">Zezwalaj na HTTP</string>
+    <string name="transport_http_description">WebDAV i Bitwarden na własnym serwerze mogą wysyłać dane logowania i inne dane bez szyfrowania. Inni użytkownicy sieci mogą je odczytać lub zmienić.</string>
+    <string name="transport_self_signed">Zezwalaj na samopodpisane certyfikaty HTTPS</string>
+    <string name="transport_self_signed_description">WebDAV i Bitwarden na własnym serwerze wymagają sprawdzenia certyfikatu każdego serwera.</string>
+    <string name="transport_verify">Sprawdź certyfikat</string>
+    <string name="transport_verify_hint">Porównaj odcisk z administratorem. Zaufanie dotyczy tylko tego certyfikatu na tym serwerze. Zmiana wymaga ponownego potwierdzenia.</string>
+    <string name="transport_enable">Włącz i kontynuuj</string>
+</resources>

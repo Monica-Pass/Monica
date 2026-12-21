@@ -1,5 +1,7 @@
 package takagi.ru.monica.utils
 
+import takagi.ru.monica.security.certificateApproval
+import takagi.ru.monica.webdav.WebDavGateway
 import takagi.ru.monica.R
 import takagi.ru.monica.webdav.WebDavUrlBuilder
 
@@ -37,7 +39,7 @@ class WebDavKeePassFileSource internal constructor(
     private val normalizedServerUrl = serverUrl.trim().trimEnd('/')
     private val normalizedRemotePath = normalizeOptionalRemotePath(remotePath)
     private val remoteUrl = buildRemoteUrl(normalizedServerUrl, normalizedRemotePath)
-    private val httpClient by lazy { OkHttpClient.Builder().build() }
+    private val httpClient by lazy { WebDavGateway.secureBuilder(OkHttpClient.Builder(), normalizedServerUrl).build() }
     private val sardine by lazy { authenticatedSardine(httpClient) }
 
     private fun authenticatedSardine(client: OkHttpClient): OkHttpSardine =
@@ -283,10 +285,11 @@ class WebDavKeePassFileSource internal constructor(
 
     private fun webDavPathExists(targetUrl: String): Boolean {
         runCatching { sardine.exists(targetUrl) }
+            .onFailure { if (it.certificateApproval() != null) throw it }
             .onSuccess { return it }
         return runCatching { sardine.list(targetUrl) }
             .map { true }
-            .getOrElse { false }
+            .getOrElse { if (it.certificateApproval() != null) throw it else false }
     }
 
     private fun requireRemotePath() {

@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Подключение к серверу</string>
+    <string name="transport_http">Разрешить HTTP</string>
+    <string name="transport_http_description">WebDAV и Bitwarden на своём сервере смогут передавать учётные данные и другую информацию без шифрования. Другие участники сети могут прочитать или изменить их.</string>
+    <string name="transport_self_signed">Разрешить самоподписанные сертификаты HTTPS</string>
+    <string name="transport_self_signed_description">В WebDAV и Bitwarden на своём сервере нужно подтвердить сертификат каждого сервера.</string>
+    <string name="transport_verify">Проверка сертификата</string>
+    <string name="transport_verify_hint">Сверьте отпечаток с администратором. Доверие действует только для этого сертификата на этом сервере. При замене потребуется новое подтверждение.</string>
+    <string name="transport_enable">Включить и продолжить</string>
+</resources>

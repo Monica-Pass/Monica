@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.security.ServerTransport
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -243,6 +244,7 @@ fun DeveloperSettingsScreen(
                     onClick = { showDefaultManager = true }
                 )
             }
+            ServerTransportSettings()
             SettingsPanelGroup(stringResource(R.string.developer_forensics_group)) {
                 SettingsPanelRow(
                     icon = Icons.Default.BugReport,
@@ -726,4 +728,21 @@ internal fun buildDeveloperLogShareFallback(
         append(marker)
         append(normalized.takeLast(tailLength))
     }.take(maxChars)
+}
+
+@Composable
+internal fun ServerTransportSettings() {
+    val context = LocalContext.current
+    val revision by ServerTransport.changes.collectAsState()
+    val http = remember(revision) { ServerTransport.httpAllowed(context) }
+    val selfSigned = remember(revision) { ServerTransport.selfSignedAllowed }
+    LaunchedEffect(context) { ServerTransport.migrate(context) }
+    SettingsPanelGroup(stringResource(R.string.transport_group)) {
+        SettingsPanelRow(Icons.Default.Lock, Setting.DEVELOPER_SELF_SIGNED,
+            checked = selfSigned, onCheckedChange = { ServerTransport.setSelfSigned(context, it) },
+            modifier = Modifier.testTag("developer_self_signed"))
+        SettingsPanelRow(Icons.Default.LockOpen, Setting.DEVELOPER_HTTP,
+            checked = http, onCheckedChange = { ServerTransport.setHttp(context, it) },
+            modifier = Modifier.testTag("developer_http"))
+    }
 }

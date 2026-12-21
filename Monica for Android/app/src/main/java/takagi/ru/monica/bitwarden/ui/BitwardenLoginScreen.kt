@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.ui
 
+import takagi.ru.monica.ui.screens.ServerApprovalDialog
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.DialogProperties
@@ -211,6 +212,13 @@ fun BitwardenLoginScreen(
         )
     }
     
+    val approval = (loginState as? BitwardenViewModel.LoginState.Error)?.approval
+    if (approval != null && authenticationInProgress && appLockGeneration == authenticationAppGeneration) {
+        ServerApprovalDialog(approval, onDismiss = { resetPendingAuthentication() }, onContinue = {
+            if (showTwoFactorDialog) submitTwoFactorLogin() else submitPrimaryLogin()
+        })
+    }
+
     // 监听事件
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -366,7 +374,7 @@ fun BitwardenLoginScreen(
                                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                         }
                         Column(Modifier.fillMaxWidth().animateMonicaContentSize()) {
-                            if (loginState is BitwardenViewModel.LoginState.Error) {
+                            if (loginState is BitwardenViewModel.LoginState.Error && approval == null) {
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Card(
                                     colors = CardDefaults.cardColors(

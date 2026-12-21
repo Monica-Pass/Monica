@@ -1,5 +1,9 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.security.certificateApproval
+import takagi.ru.monica.security.ServerTransport
+import takagi.ru.monica.security.ServerApproval
 import takagi.ru.monica.utils.AppLocaleStringResolver
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,7 +47,6 @@ import takagi.ru.monica.viewmodel.MdbxKeyFileSelection
 import takagi.ru.monica.viewmodel.MdbxViewModel
 import takagi.ru.monica.webdav.WebDavErrorClassifier
 import takagi.ru.monica.webdav.WebDavErrorKind
-import takagi.ru.monica.webdav.WebDavUntrustedCertificateException
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -62,7 +65,7 @@ fun MdbxWebDavOpenScreen(
     var connectionAttempt by remember { mutableIntStateOf(0) }
     var showWebDavPassword by remember { mutableStateOf(false) }
     var connectionState by remember { mutableStateOf<ConnectionState>(ConnectionState.NotTested) }
-    var pendingCertificate by remember { mutableStateOf<WebDavUntrustedCertificateException?>(null) }
+    var pendingApproval by remember { mutableStateOf<ServerApproval?>(null) }
 
     var webDavCurrentPath by remember(serverUrl, username, webDavPassword) { mutableStateOf("") }
     var webDavEntries by remember { mutableStateOf<List<FileSourceEntry>>(emptyList()) }
@@ -150,15 +153,31 @@ fun MdbxWebDavOpenScreen(
     }
 
     fun testConnection() {
+        val generation = SessionManager.lockGeneration.value
         val attempt = ++connectionAttempt
         connectionState = ConnectionState.Testing
         scope.launch {
+            val approval = ServerTransport.webDavApproval(serverUrl)
+            if (connectionAttempt != attempt) return@launch
+            if (generation != SessionManager.lockGeneration.value) {
+                connectionState = ConnectionState.NotTested
+                return@launch
+            }
+            if (approval != null) {
+                pendingApproval = approval
+                connectionState = ConnectionState.NotTested
+                return@launch
+            }
             val result = viewModel.testWebDavConnection(serverUrl, username, webDavPassword)
             if (connectionAttempt != attempt) return@launch
+            if (generation != SessionManager.lockGeneration.value) {
+                connectionState = ConnectionState.NotTested
+                return@launch
+            }
             val error = result.exceptionOrNull()
-            val certificateError = error?.findWebDavCertificateError()
+            val certificateError = error?.certificateApproval()
             if (certificateError != null) {
-                pendingCertificate = certificateError
+                pendingApproval = certificateError
                 connectionState = ConnectionState.NotTested
                 return@launch
             }
@@ -272,7 +291,7 @@ fun MdbxWebDavOpenScreen(
                                 onServerUrlChange = {
                                     serverUrl = it
                                     connectionAttempt++
-                                    pendingCertificate = null
+                                    pendingApproval = null
                                     connectionState = ConnectionState.NotTested
                                     selectedWebDavFile = null
                                     webDavEntries = emptyList()
@@ -281,7 +300,7 @@ fun MdbxWebDavOpenScreen(
                                 onUsernameChange = {
                                     username = it
                                     connectionAttempt++
-                                    pendingCertificate = null
+                                    pendingApproval = null
                                     connectionState = ConnectionState.NotTested
                                     selectedWebDavFile = null
                                     webDavEntries = emptyList()
@@ -290,7 +309,7 @@ fun MdbxWebDavOpenScreen(
                                 onPasswordChange = {
                                     webDavPassword = it
                                     connectionAttempt++
-                                    pendingCertificate = null
+                                    pendingApproval = null
                                     connectionState = ConnectionState.NotTested
                                     selectedWebDavFile = null
                                     webDavEntries = emptyList()
@@ -558,12 +577,12 @@ fun MdbxWebDavOpenScreen(
         }
         }
     }
-    pendingCertificate?.let { certificate ->
-        WebDavCertificateDialog(
-            certificate = certificate,
-            onDismiss = { pendingCertificate = null },
+    pendingApproval?.let { certificate ->
+        ServerApprovalDialog(
+            approval = certificate,
+            onDismiss = { pendingApproval = null },
             onContinue = {
-                pendingCertificate = null
+                pendingApproval = null
                 testConnection()
             },
         )

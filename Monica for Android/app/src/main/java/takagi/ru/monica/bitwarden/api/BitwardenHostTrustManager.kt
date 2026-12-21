@@ -1,5 +1,7 @@
 package takagi.ru.monica.bitwarden.api
 
+import takagi.ru.monica.security.serverAuthority
+import takagi.ru.monica.security.ServerCertificateGuard
 import android.net.http.X509TrustManagerExtensions
 import androidx.annotation.Keep
 import java.net.Socket
@@ -20,11 +22,12 @@ internal class BitwardenHostTrustManager(
     private val system: X509TrustManager,
     accountHosts: Set<String>,
     private val custom: X509TrustManager?,
+    private val certificateGuard: ServerCertificateGuard,
     private val userTrust: () -> X509TrustManager? = ::androidUserCaTrustManager,
 ) : X509ExtendedTrustManager() {
     private val extraTrustHosts = accountHosts.map(::canonicalHost).filterNot(::isOfficialHost).toSet()
 
-    private fun verify(chain: Array<X509Certificate>, authType: String, host: String?): List<X509Certificate> {
+    private fun verify(chain: Array<X509Certificate>, authType: String, host: String?, port: Int? = null): List<X509Certificate> {
         val systemFailure = try {
             return verifyWith(system, chain, authType, host)
         } catch (error: CertificateException) { error }
@@ -35,8 +38,20 @@ internal class BitwardenHostTrustManager(
         }
         // Read the current store at each new handshake: never persist a second copy of its CAs.
         val installed = try { userTrust() } catch (_: Exception) { null }
-        if (installed != null) return verifyWith(installed, chain, authType, host)
-        throw systemFailure
+        if (installed != null) {
+            try { return verifyWith(installed, chain, authType, host) }
+            catch (_: CertificateException) { /* An installed CA did not sign this leaf. */ }
+        }
+        val leaf = chain.firstOrNull() ?: throw systemFailure
+        if (port == null) {
+            // OkHttp may clean a chain again by hostname after a verified socket handshake.
+            if (certificateGuard.acceptedDuringHandshake(host, leaf)) return chain.toList()
+            throw systemFailure
+        }
+        if (leaf.subjectX500Principal != leaf.issuerX500Principal) throw systemFailure
+        try { leaf.verify(leaf.publicKey) } catch (_: java.security.GeneralSecurityException) { throw systemFailure }
+        certificateGuard.verify(serverAuthority(host, port), leaf)
+        return chain.toList()
     }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
@@ -45,11 +60,12 @@ internal class BitwardenHostTrustManager(
     }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, socket: Socket) {
-        verify(chain, authType, (socket as? SSLSocket)?.handshakeSession?.peerHost)
+        val session = (socket as? SSLSocket)?.handshakeSession
+        verify(chain, authType, session?.peerHost, session?.peerPort?.takeIf { it > 0 } ?: socket.port.takeIf { it > 0 })
     }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, engine: SSLEngine) {
-        verify(chain, authType, engine.handshakeSession?.peerHost)
+        verify(chain, authType, engine.handshakeSession?.peerHost, engine.peerPort.takeIf { it > 0 })
     }
 
     /** Android/OkHttp discovers this host-aware chain-cleaning API by reflection. */

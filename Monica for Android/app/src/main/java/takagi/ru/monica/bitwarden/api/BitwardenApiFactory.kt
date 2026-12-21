@@ -1,5 +1,7 @@
 package takagi.ru.monica.bitwarden.api
 
+import takagi.ru.monica.security.ServerCertificateGuard
+import takagi.ru.monica.security.ServerTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,7 +88,14 @@ object BitwardenApiFactory {
         accountHosts: Set<String> = emptySet(),
     ): OkHttpClient {
         val headerSpec = getHeaderSpec(headerProfile)
+        val certificateGuard = ServerCertificateGuard(bitwarden = true)
         val builder = OkHttpClient.Builder()
+            .followSslRedirects(false)
+            .addInterceptor { chain ->
+                ServerTransport.checkHttp(chain.request().url, bitwarden = true)
+                chain.proceed(chain.request())
+            }
+            .addNetworkInterceptor(certificateGuard)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
@@ -119,7 +128,7 @@ object BitwardenApiFactory {
                 }
             }
 
-        configureTls(builder, tlsConfig, accountHosts)
+        configureTls(builder, tlsConfig, accountHosts, certificateGuard)
         return builder.build()
     }
 
@@ -326,12 +335,13 @@ object BitwardenApiFactory {
         builder: OkHttpClient.Builder,
         tlsConfig: BitwardenTlsConfig?,
         accountHosts: Set<String>,
+        certificateGuard: ServerCertificateGuard,
     ) {
         if ((tlsConfig == null || tlsConfig.isEmpty()) && accountHosts.isEmpty()) return
 
         val trustManager = if (accountHosts.isEmpty()) buildTrustManager(tlsConfig?.caCertificatePem) else
             BitwardenHostTrustManager(systemDefaultTrustManager(), accountHosts,
-                tlsConfig?.caCertificatePem?.takeIf { it.isNotBlank() }?.let(::customCaTrustManager))
+                tlsConfig?.caCertificatePem?.takeIf { it.isNotBlank() }?.let(::customCaTrustManager), certificateGuard)
         val keyManagers = buildClientKeyManagers(
             enabled = tlsConfig?.mtlsEnabled == true,
             pkcs12Base64 = tlsConfig?.clientCertPkcs12Base64,

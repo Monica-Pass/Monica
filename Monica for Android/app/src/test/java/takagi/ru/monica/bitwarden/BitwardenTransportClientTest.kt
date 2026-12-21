@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden
 
+import takagi.ru.monica.security.ServerTransport
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
@@ -12,7 +13,15 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [28], application = android.app.Application::class)
 class BitwardenTransportClientTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     private fun environment(base: String, api: String? = null, identity: String? = null,
         web: String? = null, notifications: String? = null) = requireNotNull(BitwardenEnvironmentResolver.resolve(
         BitwardenEnvironmentDraft(BitwardenEnvironmentPreset.CUSTOM, base, web, api, identity, notifications,
@@ -22,6 +31,32 @@ class BitwardenTransportClientTest {
 
     private fun rejects(action: () -> Unit) {
         try { action(); fail("Destination was accepted") } catch (_: IOException) { }
+    }
+
+    @Test fun bothClientsEnforceTheCurrentDecisionBeforeSendingAnything() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        MockWebServer().use { server ->
+            val url = server.url("/")
+            val account = BitwardenApiFactory.createAccountClient(environment(url.toString()))
+            val dav = takagi.ru.monica.webdav.WebDavGateway.buildHttpClient(
+                takagi.ru.monica.webdav.WebDavCredentials("synthetic", "fixture"), url.toString())
+            val request = Request.Builder().url(url).build()
+            for (client in listOf(account, dav)) {
+                ServerTransport.setHttp(context, false)
+                val count = server.requestCount
+                rejects { client.newCall(request).execute().close() }
+                assertEquals(count, server.requestCount)
+                ServerTransport.setHttp(context, true)
+                server.enqueue(MockResponse().setBody("ok"))
+                client.newCall(request).execute().use { assertEquals(200, it.code) }
+                ServerTransport.setHttp(context, false)
+                rejects { client.newCall(request).execute().close() }
+                assertEquals(count + 1, server.requestCount)
+                client.connectionPool.evictAll()
+            }
+            ServerTransport.setHttp(context, true)
+            rejects { ServerTransport.checkHttp(server.url("/").newBuilder().host("vault.bitwarden.com").build(), true) }
+        }
     }
 
     @Test fun independentIdentityAndApiUseLiteralServiceBasesAndProxyHeaders(): Unit = runBlocking {

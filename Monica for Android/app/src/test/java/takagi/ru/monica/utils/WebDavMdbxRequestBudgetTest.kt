@@ -1,5 +1,6 @@
 package takagi.ru.monica.utils
 
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -18,6 +19,12 @@ import takagi.ru.monica.webdav.WebDavBackoffState
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class WebDavMdbxRequestBudgetTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     @After fun resetBackoff() = WebDavBackoffState.resetForTest()
 
     @Test fun successfulUploadKeepsPreflightAndUsesPutEtagWithoutPostflight() = runBlocking {

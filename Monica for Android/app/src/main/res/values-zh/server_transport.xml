@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">服务器连接</string>
+    <string name="transport_http">允许 HTTP 明文连接</string>
+    <string name="transport_http_description">WebDAV 和自部署 Bitwarden 可以通过 HTTP 传输登录凭据和数据。网络中的其他人可能读取或篡改这些内容。</string>
+    <string name="transport_self_signed">允许 HTTPS 自签名证书</string>
+    <string name="transport_self_signed_description">WebDAV 和自部署 Bitwarden 首次使用自签名证书时，仍需逐个核对服务器证书。</string>
+    <string name="transport_verify">核对服务器证书</string>
+    <string name="transport_verify_hint">请与服务器管理员核对指纹。确认后仅信任这台服务器的当前证书，更换证书时会再次询问。</string>
+    <string name="transport_enable">开启并继续</string>
+</resources>

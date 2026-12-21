@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,12 @@ import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class BitwardenNewDeviceOtpResendTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     private val email = "new-device-synthetic@example.test"
     private val proof = "synthetic-new-device-master-password-hash"
     private fun service() = BitwardenAuthService(RuntimeEnvironment.getApplication())

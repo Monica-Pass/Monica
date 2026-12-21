@@ -1,5 +1,6 @@
 package takagi.ru.monica
 
+import takagi.ru.monica.webdav.WebDavGateway
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -88,6 +89,7 @@ class MonicaApplication : Application() {
         MdbxDiagLogger.initialize(this)
         WebDavBackoffState.attachPersistence(this)
         WebDavCertificateTrustStore.attach(this)
+        WebDavGateway.attach(this)
 
         startMdbxAutoSyncRecovery()
         schedulePostLaunchMaintenance()
@@ -104,6 +106,7 @@ class MonicaApplication : Application() {
             delay(POST_LAUNCH_DELAY_MS)
             MainThreadStallMonitor.start()
             takagi.ru.monica.security.SecureStorageStartup.awaitReadyForMaintenance(this@MonicaApplication)
+            takagi.ru.monica.security.ServerTransport.migrate(this@MonicaApplication)
             scheduleKeePassRemoteUploadRecovery()
             syncLauncherEntryPointsWithSettings()
             startChangeTriggeredBackupObserver()

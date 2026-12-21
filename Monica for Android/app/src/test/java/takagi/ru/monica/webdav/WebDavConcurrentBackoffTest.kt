@@ -1,5 +1,6 @@
 package takagi.ru.monica.webdav
 
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import okhttp3.Request
 import okhttp3.mockwebserver.Dispatcher
@@ -22,6 +23,12 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class WebDavConcurrentBackoffTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     @Before fun prepare() = WebDavBackoffState.resetForTest()
     @After fun cleanup() = WebDavBackoffState.resetForTest()
 

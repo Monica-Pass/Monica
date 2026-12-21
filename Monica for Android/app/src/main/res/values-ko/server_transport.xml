@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">서버 연결</string>
+    <string name="transport_http">HTTP 연결 허용</string>
+    <string name="transport_http_description">WebDAV와 자체 호스팅 Bitwarden에서 인증 정보와 데이터를 암호화 없이 전송할 수 있습니다. 다른 사람이 네트워크에서 내용을 읽거나 변경할 수 있습니다.</string>
+    <string name="transport_self_signed">HTTPS 자체 서명 인증서 허용</string>
+    <string name="transport_self_signed_description">WebDAV와 자체 호스팅 Bitwarden에서 서버별로 인증서를 확인해야 합니다.</string>
+    <string name="transport_verify">인증서 확인</string>
+    <string name="transport_verify_hint">서버 관리자와 지문을 대조하세요. 이 서버의 현재 인증서만 신뢰하며, 인증서가 바뀌면 다시 묻습니다.</string>
+    <string name="transport_enable">사용 설정하고 계속</string>
+</resources>

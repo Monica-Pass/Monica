@@ -1,5 +1,6 @@
 package takagi.ru.monica.utils
 
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
 import java.io.File
@@ -30,6 +31,12 @@ import takagi.ru.monica.webdav.WebDavGateway
     DeviceVaultProviderTest.SecureStoreShadow::class, DeviceVaultProviderTest.PreparedStoreShadow::class
 ])
 class WebDavBackupDirectoryFailureTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     private val server = MockWebServer()
     private val file = File.createTempFile("backup-directory-", ".enc.zip")
     private val bytes = byteArrayOf(1, 5, 9, 13)

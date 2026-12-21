@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Connessioni al server</string>
+    <string name="transport_http">Consenti HTTP</string>
+    <string name="transport_http_description">WebDAV e Bitwarden self-hosted possono inviare credenziali e dati in chiaro. Altri utenti della rete potrebbero leggerli o modificarli.</string>
+    <string name="transport_self_signed">Consenti certificati HTTPS autofirmati</string>
+    <string name="transport_self_signed_description">WebDAV e Bitwarden self-hosted richiedono la verifica del certificato di ogni server.</string>
+    <string name="transport_verify">Verifica certificato</string>
+    <string name="transport_verify_hint">Verifica l’impronta con l’amministratore. Solo questo certificato sarà considerato attendibile per questo server. In caso di modifica verrà chiesta una nuova conferma.</string>
+    <string name="transport_enable">Attiva e continua</string>
+</resources>

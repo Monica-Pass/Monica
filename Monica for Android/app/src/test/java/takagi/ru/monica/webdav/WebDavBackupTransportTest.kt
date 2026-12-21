@@ -1,5 +1,6 @@
 package takagi.ru.monica.webdav
 
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -15,6 +16,12 @@ import takagi.ru.monica.transfer.*
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class WebDavBackupTransportTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     private val server = MockWebServer()
     private val file = File.createTempFile("backup-transport-", ".zip")
     @Before fun prepare() { WebDavBackoffState.resetForTest(); server.start() }

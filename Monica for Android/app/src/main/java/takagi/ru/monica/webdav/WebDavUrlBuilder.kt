@@ -49,7 +49,7 @@ object WebDavUrlBuilder {
                 }
                 append('@')
             }
-            append(parsed.host)
+            append(if (':' in parsed.host) "[${parsed.host}]" else parsed.host)
             val defaultPort = HttpUrl.defaultPort(parsed.scheme)
             if (parsed.port != defaultPort) {
                 append(':').append(parsed.port)
@@ -122,8 +122,7 @@ object WebDavUrlBuilder {
     fun authorityOf(url: String): String {
         val normalized = normalizeServer(url).ifEmpty { return "" }
         return normalized.toHttpUrlOrNull()?.let { parsed ->
-            if (parsed.port == HttpUrl.defaultPort(parsed.scheme)) parsed.host
-            else "${parsed.host}:${parsed.port}"
+            takagi.ru.monica.security.serverAuthority(parsed.host, parsed.port, HttpUrl.defaultPort(parsed.scheme))
         }.orEmpty()
     }
 

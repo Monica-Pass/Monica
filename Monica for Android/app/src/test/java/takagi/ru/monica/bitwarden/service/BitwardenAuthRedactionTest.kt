@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import java.io.IOException
 import java.net.ConnectException
@@ -35,6 +36,12 @@ import takagi.ru.monica.R
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class BitwardenAuthRedactionTest {
+    @org.junit.Before fun allowLoopbackHttp() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        ServerTransport.setHttp(context, true)
+    }
+
     private val secret = "synthetic-private-header-value"
 
     @Test fun transportClassificationSurvivesWithoutRawCausesOrMessages() {

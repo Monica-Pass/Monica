@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Serververbindungen</string>
+    <string name="transport_http">HTTP zulassen</string>
+    <string name="transport_http_description">WebDAV und selbst gehostetes Bitwarden können Zugangsdaten und Daten unverschlüsselt senden. Andere im Netzwerk können sie lesen oder verändern.</string>
+    <string name="transport_self_signed">Selbstsignierte HTTPS-Zertifikate zulassen</string>
+    <string name="transport_self_signed_description">WebDAV und selbst gehostetes Bitwarden fragen für jeden Server nach einer Bestätigung des Zertifikats.</string>
+    <string name="transport_verify">Zertifikat prüfen</string>
+    <string name="transport_verify_hint">Gleiche den Fingerabdruck mit der Serververwaltung ab. Nur dieses Zertifikat für diesen Server wird akzeptiert. Bei einem Wechsel wirst du erneut gefragt.</string>
+    <string name="transport_enable">Aktivieren und fortfahren</string>
+</resources>

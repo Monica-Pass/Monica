@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Ligações ao servidor</string>
+    <string name="transport_http">Permitir HTTP</string>
+    <string name="transport_http_description">O WebDAV e o Bitwarden alojado localmente podem enviar credenciais e dados sem encriptação. Outros utilizadores da rede podem lê-los ou alterá-los.</string>
+    <string name="transport_self_signed">Permitir certificados HTTPS autoassinados</string>
+    <string name="transport_self_signed_description">O WebDAV e o Bitwarden alojado localmente pedem a verificação do certificado de cada servidor.</string>
+    <string name="transport_verify">Verificar certificado</string>
+    <string name="transport_verify_hint">Confirme a impressão digital com o administrador. Só será aceite este certificado neste servidor. Se mudar, terá de confirmar novamente.</string>
+    <string name="transport_enable">Ativar e continuar</string>
+</resources>

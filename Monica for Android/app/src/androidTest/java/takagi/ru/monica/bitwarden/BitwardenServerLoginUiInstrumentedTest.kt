@@ -55,6 +55,15 @@ import takagi.ru.monica.utils.LocaleHelper
 /** Real form -> ViewModel -> repository/account service -> separate local native service paths. */
 @RunWith(AndroidJUnit4::class)
 class BitwardenServerLoginUiInstrumentedTest {
+    private var restoreHttp: () -> Unit = {}
+
+    @org.junit.Before fun enableLoopbackFixture() {
+        restoreHttp = takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
+            .configureLoopbackHttpFixture(context, "http://127.0.0.1/", java.util.UUID.randomUUID().toString())
+    }
+
+    @org.junit.After fun restoreTransport() = restoreHttp()
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext

@@ -1,5 +1,7 @@
 package takagi.ru.monica.bitwarden.repository
 
+import takagi.ru.monica.security.certificateApproval
+import takagi.ru.monica.security.ServerApproval
 import takagi.ru.monica.bitwarden.crypto.BitwardenAccountKeys
 import takagi.ru.monica.bitwarden.BitwardenWireTime
 import takagi.ru.monica.bitwarden.service.pruneMissingBitwardenCiphers
@@ -1476,15 +1478,15 @@ class BitwardenRepository(
                 },
                 onFailure = { error ->
                     Log.e(TAG, "登录失败")
-                    RepositoryLoginResult.Error(describeLoginError(error))
+                    RepositoryLoginResult.Error(describeLoginError(error), error.certificateApproval())
                 }
             )
         } catch (e: BitwardenKdfMemoryException) {
             Log.e(TAG, "登录 KDF 内存不足")
-            RepositoryLoginResult.Error(describeLoginError(e))
+            RepositoryLoginResult.Error(describeLoginError(e), e.certificateApproval())
         } catch (e: Exception) {
             Log.e(TAG, "登录异常")
-            RepositoryLoginResult.Error(describeLoginError(e))
+            RepositoryLoginResult.Error(describeLoginError(e), e.certificateApproval())
         }
     }
     
@@ -1547,15 +1549,15 @@ class BitwardenRepository(
                 },
                 onFailure = { error ->
                     Log.e(TAG, "两步验证登录失败")
-                    RepositoryLoginResult.Error(describeLoginError(error))
+                    RepositoryLoginResult.Error(describeLoginError(error), error.certificateApproval())
                 }
             )
         } catch (e: BitwardenKdfMemoryException) {
             Log.e(TAG, "两步验证 KDF 内存不足")
-            RepositoryLoginResult.Error(describeLoginError(e))
+            RepositoryLoginResult.Error(describeLoginError(e), e.certificateApproval())
         } catch (e: Exception) {
             Log.e(TAG, "两步验证异常")
-            RepositoryLoginResult.Error(describeLoginError(e))
+            RepositoryLoginResult.Error(describeLoginError(e), e.certificateApproval())
         }
     }
 
@@ -3693,7 +3695,7 @@ class BitwardenRepository(
             val message: String,
             val siteKey: String? = null
         ) : RepositoryLoginResult()
-        data class Error(val message: String) : RepositoryLoginResult()
+        data class Error(val message: String, val approval: ServerApproval? = null) : RepositoryLoginResult()
     }
     
     sealed class UnlockResult {

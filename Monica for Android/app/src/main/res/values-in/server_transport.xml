@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Koneksi server</string>
+    <string name="transport_http">Izinkan HTTP</string>
+    <string name="transport_http_description">WebDAV dan Bitwarden yang dihosting sendiri dapat mengirim kredensial dan data tanpa enkripsi. Orang lain di jaringan dapat membaca atau mengubahnya.</string>
+    <string name="transport_self_signed">Izinkan sertifikat HTTPS yang ditandatangani sendiri</string>
+    <string name="transport_self_signed_description">WebDAV dan Bitwarden yang dihosting sendiri tetap meminta verifikasi sertifikat setiap server.</string>
+    <string name="transport_verify">Verifikasi sertifikat</string>
+    <string name="transport_verify_hint">Cocokkan sidik jari dengan administrator server. Hanya sertifikat ini yang dipercaya untuk server ini. Jika berubah, Anda akan diminta mengonfirmasi lagi.</string>
+    <string name="transport_enable">Aktifkan dan lanjutkan</string>
+</resources>

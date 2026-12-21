@@ -1,5 +1,9 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.security.certificateApproval
+import takagi.ru.monica.security.ServerTransport
+import takagi.ru.monica.security.ServerApproval
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -153,7 +157,9 @@ fun KeepassWebDavBrowserBottomSheet(
     var activeConnection by remember { mutableStateOf<KeepassWebDavConnection?>(null) }
     var requestJob by remember { mutableStateOf<Job?>(null) }
 
+    var pendingApproval by remember { mutableStateOf<ServerApproval?>(null) }
     fun revokeConnection() {
+        pendingApproval = null
         activeConnection = null
         requestJob?.cancel()
         requestJob = null
@@ -216,25 +222,44 @@ fun KeepassWebDavBrowserBottomSheet(
     fun testAndConnect() {
         if (serverUrl.isBlank() || isConnecting || isLoadingEntries) return
         revokeConnection()
+        val generation = SessionManager.lockGeneration.value
         val connection = KeepassWebDavConnection(serverUrl, username, webDavPassword)
         activeConnection = connection
         connectionState = KeepassWebDavConnectionState.Connecting
         isConnecting = true
         requestJob = coroutineScope.launch {
+            val approval = ServerTransport.webDavApproval(connection.serverUrl)
+            if (activeConnection !== connection) return@launch
+            if (generation != SessionManager.lockGeneration.value) return@launch revokeConnection()
+            if (approval != null) {
+                revokeConnection()
+                pendingApproval = approval
+                return@launch
+            }
             val result = viewModel.testWebDavConnection(connection.serverUrl, connection.username, connection.password)
             if (activeConnection !== connection) return@launch
+            if (generation != SessionManager.lockGeneration.value) return@launch revokeConnection()
             result.fold(
                 onSuccess = {
                     isLoadingEntries = true
                     readDirectory(connection, "")
                 },
                 onFailure = { error ->
+                    error.certificateApproval()?.let {
+                        revokeConnection()
+                        pendingApproval = it
+                        return@launch
+                    }
                     isConnecting = false
                     connectionState = KeepassWebDavConnectionState.Failed
                     browserError = error.message ?: screenStrings.get(R.string.keepass_webdav_connection_test_failed)
                 }
             )
         }
+    }
+
+    pendingApproval?.let { approval ->
+        ServerApprovalDialog(approval, onDismiss = { pendingApproval = null }, onContinue = ::testAndConnect)
     }
 
     // Callbacks from an exiting animation/dialog retain the connection and path they displayed.

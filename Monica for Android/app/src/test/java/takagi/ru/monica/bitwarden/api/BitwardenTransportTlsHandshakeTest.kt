@@ -1,5 +1,10 @@
 package takagi.ru.monica.bitwarden.api
 
+import takagi.ru.monica.webdav.WebDavGateway
+import takagi.ru.monica.webdav.WebDavCredentials
+import takagi.ru.monica.webdav.WebDavCertificateTrustStore
+import takagi.ru.monica.security.certificateApproval
+import takagi.ru.monica.security.ServerTransport
 import android.app.Application
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -68,6 +73,48 @@ import javax.net.ssl.TrustManagerFactory
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class BitwardenTransportTlsHandshakeTest {
+    @Test fun selfSignedTrustRequiresSeparateConsentPerServiceAndPortAndCanBeRevoked() = withSystemTrust {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        ServerTransport.attach(context)
+        WebDavCertificateTrustStore.attach(context)
+        ServerTransport.setSelfSigned(context, false)
+        val leaf = certificate("localhost", dnsNames = listOf("localhost"))
+        TlsServer(leaf).use { server ->
+            val url = server.url("/Vault/")
+            val request = Request.Builder().url(url).build()
+            val clients = listOf(BitwardenApiFactory.createAccountClient(environment(url)),
+                WebDavGateway.buildHttpClient(WebDavCredentials("synthetic", "fixture"), url.toString()))
+            clients.forEach { client ->
+                withClient(client) {
+                    val failure = expectIoFailure { client.newCall(request).execute().close() }
+                    val approval = requireNotNull(failure.certificateApproval()) { failure.stackTraceToString() }
+                    assertEquals("localhost:" + url.port, approval.authority)
+                    assertEquals(WebDavCertificateTrustStore.fingerprint(leaf.certificate), approval.fingerprint)
+                    assertFalse(approval.isTrusted())
+                    approval.accept(context)
+                    server.server.enqueue(MockResponse().setBody("trusted"))
+                    client.newCall(request).execute().use { assertEquals("trusted", it.body!!.string()) }
+                    ServerTransport.setSelfSigned(context, false)
+                    expectIoFailure { client.newCall(request).execute().close() }
+                    ServerTransport.setSelfSigned(context, true)
+                    val changed = certificate("replacement", dnsNames = listOf("localhost"))
+                    val replacement = approval.copy(fingerprint = WebDavCertificateTrustStore.fingerprint(changed.certificate))
+                    assertFalse(replacement.isTrusted())
+                    replacement.accept(context)
+                    assertFalse(approval.isTrusted())
+                    expectIoFailure { client.newCall(request).execute().close() }
+                }
+            }
+            TlsServer(leaf).use { other ->
+                val target = other.url("/Vault/")
+                withClient(BitwardenApiFactory.createAccountClient(environment(target))) { client ->
+                    val failure = expectIoFailure { client.newCall(Request.Builder().url(target).build()).execute().close() }
+                    assertEquals("localhost:" + target.port, failure.certificateApproval()?.authority)
+                }
+            }
+        }
+    }
+
     @Test fun customCaAugmentsTheDefaultTrustBranchWithActualRequestsToBothServers() = withSystemTrust {
         TlsServer(systemServer).use { system -> TlsServer(customServer).use { custom ->
             val environment = environment(system.url("/Vault/"), api = custom.url("/Api/"))
@@ -296,7 +343,7 @@ class BitwardenTransportTlsHandshakeTest {
             val keyStore = KeyStore.getInstance("JKS").apply {
                 load(null)
                 setKeyEntry("server", identity.keyPair.private, KEY_PASSWORD.toCharArray(),
-                    arrayOf<Certificate>(identity.certificate, requireNotNull(identity.issuer).certificate))
+                    listOfNotNull<Certificate>(identity.certificate, identity.issuer?.certificate).toTypedArray())
             }
             val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keyStore, KEY_PASSWORD.toCharArray()) }
             val clientTrust = KeyStore.getInstance("JKS").apply { load(null); setCertificateEntry("client-ca", customCa.certificate) }

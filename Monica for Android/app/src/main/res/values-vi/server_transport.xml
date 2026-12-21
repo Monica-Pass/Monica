@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Kết nối máy chủ</string>
+    <string name="transport_http">Cho phép HTTP</string>
+    <string name="transport_http_description">WebDAV và Bitwarden tự lưu trữ có thể gửi thông tin đăng nhập và dữ liệu mà không mã hóa. Người khác trên mạng có thể đọc hoặc sửa đổi chúng.</string>
+    <string name="transport_self_signed">Cho phép chứng chỉ HTTPS tự ký</string>
+    <string name="transport_self_signed_description">WebDAV và Bitwarden tự lưu trữ vẫn yêu cầu xác minh chứng chỉ của từng máy chủ.</string>
+    <string name="transport_verify">Xác minh chứng chỉ</string>
+    <string name="transport_verify_hint">Đối chiếu dấu vân tay với quản trị viên. Chỉ tin cậy chứng chỉ này cho máy chủ này. Khi chứng chỉ thay đổi, bạn sẽ được hỏi lại.</string>
+    <string name="transport_enable">Bật và tiếp tục</string>
+</resources>

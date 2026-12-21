@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">Server connections</string>
+    <string name="transport_http">Allow HTTP</string>
+    <string name="transport_http_description">WebDAV and self-hosted Bitwarden can send credentials and data without encryption. Anyone on the network could read or change them.</string>
+    <string name="transport_self_signed">Allow self-signed HTTPS certificates</string>
+    <string name="transport_self_signed_description">WebDAV and self-hosted Bitwarden still ask you to verify each server certificate.</string>
+    <string name="transport_verify">Verify certificate</string>
+    <string name="transport_verify_hint">Check the fingerprint with your server administrator. Trust only this certificate for this server. A replacement requires confirmation.</string>
+    <string name="transport_enable">Enable and continue</string>
+</resources>

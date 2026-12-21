@@ -1,5 +1,7 @@
 package takagi.ru.monica.bitwarden.service
 
+import takagi.ru.monica.security.CertificateApprovalRequired
+import takagi.ru.monica.security.certificateApproval
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -54,6 +56,7 @@ internal fun redactedBitwardenAuthResponse(status: Int, raw: String? = null): Ex
 /** Rebuild typed transport failures without retaining the server text, URL, cause or suppressed data. */
 internal fun redactedBitwardenAuthException(error: Exception): Exception {
     if (error is CancellationException) throw error
+    error.certificateApproval()?.let { return CertificateApprovalRequired(it) }
     return when (classifyBitwardenLoginError(error)) {
         BitwardenLoginError.CertificateExpired -> CertificateExpiredException("Certificate expired")
         BitwardenLoginError.CertificateNotYetValid -> CertificateNotYetValidException("Certificate not yet valid")

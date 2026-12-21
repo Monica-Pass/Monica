@@ -733,6 +733,10 @@ class WebDavHelper(
         private const val KEY_BACKUP_SUBFOLDER_NAME = "backup_subfolder_name"
         private const val STEAM_MAFILE_BACKUP_DIR = "steam/mafiles"
         private const val STEAM_MAFILE_BACKUP_TYPE = "Steam maFile"
+
+        internal fun savedServerAddress(context: Context): String? =
+            SecurityManager(context).getProtectedString(SECURE_KEY_SERVER_URL)?.takeIf { it.isNotBlank() }
+                ?: context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_SERVER_URL, null)
     }
     
     // 
@@ -1738,7 +1742,8 @@ class WebDavHelper(
                         )
                         lastClassified = classified
                         // 终止条件：被速率限制、鉴权失败、方法不被支持时立即 fail-fast
-                        if (classified.kind == takagi.ru.monica.webdav.WebDavErrorKind.RateLimited ||
+                        if (classified.kind == takagi.ru.monica.webdav.WebDavErrorKind.CertificateUntrusted ||
+                            classified.kind == takagi.ru.monica.webdav.WebDavErrorKind.RateLimited ||
                             classified.kind == takagi.ru.monica.webdav.WebDavErrorKind.AuthFailed ||
                             classified.kind == takagi.ru.monica.webdav.WebDavErrorKind.MethodNotAllowed
                         ) {

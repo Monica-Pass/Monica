@@ -1,0 +1,10 @@
+<resources>
+    <string name="transport_group">連於伺服器</string>
+    <string name="transport_http">許 HTTP 明文傳輸</string>
+    <string name="transport_http_description">WebDAV 與自設之 Bitwarden 可用 HTTP 明傳憑據及資料，旁人或能窺改。</string>
+    <string name="transport_self_signed">許 HTTPS 自署憑證</string>
+    <string name="transport_self_signed_description">WebDAV 與自設之 Bitwarden 初用自署憑證，仍須逐一核之。</string>
+    <string name="transport_verify">核驗憑證</string>
+    <string name="transport_verify_hint">請與管者核其指紋。惟信此伺服器今用之憑證，易之則復問。</string>
+    <string name="transport_enable">啟用並續行</string>
+</resources>

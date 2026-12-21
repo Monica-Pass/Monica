@@ -40,7 +40,7 @@ object WebDavErrorClassifier {
         if (error == null) return ClassifiedError(WebDavErrorKind.Ok)
 
         return when (val unwrapped = unwrap(error)) {
-            is WebDavUntrustedCertificateException -> ClassifiedError(
+            is takagi.ru.monica.security.CertificateApprovalRequired -> ClassifiedError(
                 kind = WebDavErrorKind.CertificateUntrusted,
                 cause = unwrapped,
             )
@@ -98,7 +98,7 @@ object WebDavErrorClassifier {
             val cause = current.cause ?: return current
             if (cause === current) return current
             if (current is RateLimitedIOException || current is SardineException ||
-                current is WebDavUntrustedCertificateException || current is SocketTimeoutException ||
+                current is takagi.ru.monica.security.CertificateApprovalRequired || current is SocketTimeoutException ||
                 current is TimeoutCancellationException || current is TimeoutException ||
                 (current is java.io.InterruptedIOException &&
                     current.message.orEmpty().contains("timeout", ignoreCase = true))) return current
