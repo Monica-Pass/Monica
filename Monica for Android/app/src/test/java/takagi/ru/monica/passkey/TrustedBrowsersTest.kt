@@ -62,6 +62,12 @@ class TrustedBrowsersTest {
         }.toSet()
     }
 
+    @Test fun libreCaBLEPackageRenameKeepsOnlyTheOriginalReleaseCertificate() {
+        val release = setOf("86:44:E2:17:76:07:C7:5C:BC:B7:E3:DE:0E:AB:3E:BB:E6:3B:0B:59:56:BC:1C:A0:DB:EC:53:3E:49:31:1F:E1")
+        assertEquals(release, customFingerprints("com.dev.fido.bridge"))
+        assertEquals(release, customFingerprints("io.github.gn998.librecable"))
+    }
+
     @Test fun revocationIsObservedAfterAnEarlierOriginLookup() {
         install(); record(); assertEquals(setOf(fingerprint(first)), customFingerprints())
         context.getSharedPreferences("trusted_browsers", 0).edit().remove("records").commit()
