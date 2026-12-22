@@ -2,7 +2,10 @@ package design.monica.details.sheetlab
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -55,11 +58,29 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
     var order by rememberSaveable { mutableStateOf(listOf(1, samples.size, samples.size + 1)) }
     var selected by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     val choosing = selected.isNotEmpty()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    fun dismissSearch() { searching = false; query = "" }
+    BackHandler(searching && !choosing) { dismissSearch() }
     BackHandler(choosing) { selected = emptyList() }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(if (choosing) stringResource(R.string.pc_selected, selected.size) else stringResource(R.string.pc_title)) },
-            navigationIcon = { IconButton({ if (choosing) selected = emptyList() else onBack() }) { Icon(if (choosing) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.df_back)) } },
+            title = {
+                if (searching && !choosing) {
+                    val focus = remember { FocusRequester() }
+                    BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                        singleLine = true, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        decorationBox = { field ->
+                            Box {
+                                if (query.isEmpty()) Text(stringResource(R.string.df_search), style = MaterialTheme.typography.titleMedium)
+                                field()
+                            }
+                        })
+                    LaunchedEffect(focus) { focus.requestFocus() }
+                } else Text(if (choosing) stringResource(R.string.pc_selected, selected.size) else stringResource(R.string.pc_title))
+            },
+            navigationIcon = { IconButton({ if (choosing) selected = emptyList() else if (searching) dismissSearch() else onBack() }) { Icon(if (choosing) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.df_back)) } },
             actions = {
                 if (!choosing) IconToggleButton(onlyFavorites, { onlyFavorites = it }, enabled = favorites.isNotEmpty()) {
                     Icon(if (onlyFavorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -68,9 +89,10 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
             },
         )
     }) { inset ->
-        LazyColumn(Modifier.fillMaxSize().padding(inset), contentPadding = PaddingValues(12.dp, 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val visible = if (onlyFavorites) favorites.sorted() else samples.indices.toList()
+        ElasticPullList(Modifier.fillMaxSize().padding(inset), enabled = !choosing && !searching,
+            onSearch = { searching = true }) {
+            val visible = (if (onlyFavorites) favorites.sorted() else if (query.isBlank()) samples.indices.toList() else entries.indices.toList())
+                .filter { entries[it].run { (name + " " + account.orEmpty()).contains(query.trim(), ignoreCase = true) } }
             items(visible, key = { it }) { index ->
                 @Composable
                 fun EntryCard(id: Int, inner: Boolean = false, modifier: Modifier = Modifier) {
@@ -91,7 +113,7 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
                         modifier = modifier, selecting = choosing, checked = id in selected,
                         onLongClick = if (choosing) null else ({ selected = listOf(id) }), inGroup = inner)
                 }
-                if (index != 1 || onlyFavorites) {
+                if (index != 1 || onlyFavorites || query.isNotBlank()) {
                     EntryCard(index)
                 } else {
                     PasswordPreviewStack(order, stackOpen, choosing, { stackOpen = !stackOpen }, { order = it }) { id, handle ->
