@@ -85,7 +85,8 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
         job?.cancel()
         if (!motion) { update(to); job = null; return }
         job = scope.launch {
-            animate(from, to, speed, spring(1f, 195f, 0.001f)) { v, _ -> update(v) }
+            val spec = if (layered) spring(0.88f, 248f, 0.001f) else spring(1f, 195f, 0.001f)
+            animate(from, to, speed, spec) { v, _ -> update(v) }
             update(to)
             job = null
         }
@@ -143,8 +144,16 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
             val step = ch*0.9f
             var candidate by remember { mutableIntStateOf(-1) }
             var extracting by remember { mutableStateOf(false) }
+            var paging by remember { mutableStateOf(false) }
+            var fromCard by remember { mutableStateOf(false) }
+            val pageTravel = max(ch, h - top)
             var travel by remember { mutableFloatStateOf(1f) }
             val drag = rememberDraggableState { dy ->
+                // Pulling the active face down dismisses it. Swipe the space below to go back.
+                if (layered && open && reveal >= 0.999f && !extracting &&
+                    ((dy < 0 && index < last) || (!fromCard && dy > 0 && index > 0))) {
+                    paging = true
+                }
                 if (candidate >= 0 && dy < 0f) {
                     index = candidate
                     position = index.toFloat()
@@ -153,6 +162,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                 }
                 when {
                     !layered -> position = (position-dy/step*WALLET_STACK_DRAG_RESISTANCE).coerceIn(0f,last.toFloat())
+                    paging -> position = (position-dy/pageTravel).coerceIn(max(0,index-1).toFloat(),min(last,index+1).toFloat())
                     extracting || open || reveal > 0f -> reveal = (reveal-dy/travel).coerceIn(0f,1f)
                     else -> shift = (shift+dy).coerceIn(-overflow,0f)
                 }
@@ -163,6 +173,8 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                     job = null
                     dragging = true
                     extracting = false
+                    fromCard = touch.y <= top + ch
+                    paging = layered && open && abs(position-index) > 0.001f
                     // A scrollable deck keeps its scroll gesture until a card is tapped.
                     candidate = if (layered && !open && reveal == 0f && overflow == 0f &&
                         touch.y >= start && abs(touch.x - constraints.maxWidth / 2f) <= cw / 2f
@@ -175,6 +187,11 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                     if (!layered) {
                         val v = walletStackReleaseVelocity(speed,step)
                         focus(walletStackSettleTarget(position,v,last).toInt(),v)
+                    } else if (paging) {
+                        val v = (-speed/pageTravel).coerceIn(-5f,5f)
+                        val projected = position-index + v*0.15f
+                        val direction = if (abs(projected) > 0.23f) projected.sign.toInt() else 0
+                        focus((index+direction).coerceIn(0,last),v)
                     } else if (extracting || open || reveal > 0f) {
                         val v = (-speed/travel).coerceIn(-4f,4f)
                         val threshold = if (extracting) 0.35f else 0.62f
@@ -185,20 +202,23 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                 passes.forEachIndexed { i, pass ->
                     val faceShape = RoundedCornerShape(18.dp)
                     WalletFace(pass, Modifier.align(Alignment.TopCenter).size(w,height)
-                        .zIndex(if (layered) i.toFloat() else -abs(i-focused).toFloat())
+                        .zIndex(if (layered) i+1f else -abs(i-focused).toFloat())
                         .graphicsLayer {
                             val pose = walletStackPose(i,position,cw,ch,cw,h*0.47f)
                             val p = blend.value
-                            scaleX = pose.scale + (1f-pose.scale)*p
+                            val offset = i - position
+                            val behind = (-offset).coerceIn(0f,1f)
+                            val depth = behind * reveal
+                            scaleX = pose.scale + (1f-0.055f*depth-pose.scale)*p
                             scaleY = scaleX
                             val y = start + shift.coerceIn(-overflow,0f) + i*gap
-                            val target = when {
-                                i < index -> -ch-top-(index-i)*gap*0.2f
-                                i > index -> h+top+(i-index)*gap*0.4f
-                                else -> top
-                            }
-                            translationY = (pose.y-ch*(1f-pose.scale)/2f)*(1f-p) + (y+(target-y)*reveal)*p
-                            alpha = pose.alpha + (1f-pose.alpha)*p
+                            // The outgoing face stays under its successor. Lower cards travel
+                            // as a fan, crossing the bottom edge one after another.
+                            val below = offset.coerceIn(0f,1f)
+                            val target = top + below*pageTravel + max(0f,offset-1f)*gap - behind*top
+                            val fan = reveal * (1f + (1f-reveal)*below*0.64f)
+                            translationY = (pose.y-ch*(1f-pose.scale)/2f)*(1f-p) + (y+(target-y)*fan)*p
+                            alpha = pose.alpha + (1f-depth*depth-pose.alpha)*p
                             shadowElevation = 6.dp.toPx()
                             shape = faceShape
                             clip = true
@@ -210,13 +230,15 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                             }
                         })
                 }
-                val details by remember { derivedStateOf { reveal > 0.6f } }
+                val details by remember { derivedStateOf { reveal > 0.48f } }
                 if (details) {
-                    val pass = passes[index]
+                    val pass = passes[focused]
                     Column(Modifier.align(Alignment.TopCenter).padding(top = height+28.dp).width(w)
                         .graphicsLayer {
-                            alpha = ((reveal-0.6f)/0.4f).coerceIn(0f,1f)
-                            translationY = (1f-reveal)*ch
+                            val visible = ((reveal-0.48f)/0.52f).coerceIn(0f,1f) *
+                                (1f-abs(position-focused)*3f).coerceIn(0f,1f)
+                            alpha = visible * blend.value
+                            translationY = (1f-visible)*ch*0.55f
                         }.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         listOf(str(R.string.ws_name) to str(pass.title), str(R.string.ws_number) to "••••  " + pass.code).forEachIndexed { n, pair ->
                             Surface(shape = groupShape(n == 0,n == 1), color = MaterialTheme.colorScheme.surfaceContainer) {
