@@ -19,6 +19,8 @@
 
 ### 云备份
 
+- 修复部分 maFile 使用占位 SteamID 时不同账号被识别为同一账号的问题。导入前检查标识与令牌冲突，避免覆盖原账号或丢失会话。
+- [#215](https://github.com/Monica-Pass/Monica/issues/215#issuecomment-7813324659) 在 Steam 账号详情的登录批准区点击刷新，可验证当前账号的登录状态。区分网络故障和登录过期，防止并发刷新覆盖新会话。库存刷新失败时标明旧数据，并显示 Steam 提供的物品磨损等级。
 - [#221](https://github.com/Monica-Pass/Monica/issues/221) · [PR #222](https://github.com/Monica-Pass/Monica/pull/222) 修复部分 Seafile 服务器为目录补斜杠时导致的 WebDAV 云备份连接失败。保留目录末尾的斜杠，在原 HTTPS 站点完成目录探测，鉴权失败时显示 HTTP 状态码。
 - Google Drive 和 OneDrive 手动备份失败时可查看具体项目和原因。若只有部分通行密钥无法导出，可重试或确认跳过这些密钥，另存一份加密的部分备份。部分备份仅支持合并恢复，保留云端旧备份。
 - Google Drive 自动备份遇到数据不完整时会提示手动重试。相同数据会等到下个备份周期再检查，启用「改动后备份」时，修改相关数据也会触发检查。
@@ -82,6 +84,8 @@
 
 ### Cloud backups
 
+- Fixed maFile imports that could treat different accounts as one when a placeholder SteamID was present. Import checks for conflicting identities and tokens before replacing an account or losing its session.
+- [#215](https://github.com/Monica-Pass/Monica/issues/215#issuecomment-7813324659) Refresh Login Approvals in Steam account details to verify the current session. Network failures are distinguished from expired sessions, and concurrent refreshes cannot overwrite newer local credentials. Inventory now flags stale data after a failed refresh and displays exterior grades supplied by Steam.
 - [#221](https://github.com/Monica-Pass/Monica/issues/221) · [PR #222](https://github.com/Monica-Pass/Monica/pull/222) Fixed WebDAV backup connection failures when a Seafile proxy redirects a directory to add a trailing slash. Directory requests preserve the slash and stay on the original HTTPS site. Authentication errors now show the HTTP status code.
 - Manual Google Drive and OneDrive backups now show which items failed and why. If only some passkeys cannot be exported, retry or confirm that you want to skip them for this backup. The encrypted partial copy supports merge restore only and keeps older cloud backups.
 - If an automatic Google Drive backup is incomplete, you can retry manually. Google Drive checks again at the next scheduled interval or when selected data changes with backup after changes enabled.

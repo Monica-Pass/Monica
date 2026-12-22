@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Steam-Anmeldung fehlgeschlagen (EResult=%1$d)</string>
     <string name="steam_message_token_code_invalid">Der Steam-Guard-Code ist ungültig oder abgelaufen</string>
     <string name="steam_message_sms_email_code_invalid">Der SMS- oder E-Mail-Bestätigungscode ist ungültig oder abgelaufen</string>
+    <string name="steam_import_conflict">Konflikt bei Steam-Konto oder Token. Bitte maFile prüfen. Konten blieben unverändert.</string>
+    <string name="steam_session_verified">Steam-Sitzung bestätigt.</string>
+    <string name="steam_network_unverified">Netzwerkfehler. Steam-Sitzung konnte nicht geprüft werden.</string>
+    <string name="steam_inventory_refresh_failed">Steam-Inventar konnte nicht aktualisiert werden.</string>
+    <string name="steam_inventory_stale">Vorheriges Inventar wird angezeigt. %1$s</string>
 </resources>

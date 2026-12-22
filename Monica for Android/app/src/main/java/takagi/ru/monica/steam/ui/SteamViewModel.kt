@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -41,6 +43,7 @@ import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.steam.core.SteamTotp
 import takagi.ru.monica.steam.data.SteamAccount
 import takagi.ru.monica.steam.data.SteamAccountRepository
+import takagi.ru.monica.steam.data.requireSafeMaFileImport
 import takagi.ru.monica.steam.data.SteamBitwardenAccountRecord
 import takagi.ru.monica.steam.data.SteamBitwardenAccountStore
 import takagi.ru.monica.steam.data.SteamDatabase
@@ -153,7 +156,8 @@ data class SteamAccountLogins(
     val accountId: Long,
     val steamId: String,
     val requests: List<SteamPendingLogin>,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    @StringRes val failureMessage: Int? = null
 )
 
 internal fun SteamUiState.loginsFor(account: SteamAccount) = pendingLogins.firstOrNull {
@@ -256,9 +260,11 @@ class SteamViewModel(
     private val responding = mutableSetOf<Pair<Long, Long>>()
     private val refreshAfterRead = mutableSetOf<Long>()
     private val loginSlots = Semaphore(2)
-    private var loginEpoch = 0L
+    private val refreshLocks = java.util.concurrent.ConcurrentHashMap<Pair<SteamStorageSource, Long>, Mutex>()
+    @Volatile private var loginEpoch = 0L
 
     private fun invalidateLoginReads() {
+        inventoryLoadGeneration++
         cancelSteamLoginChallenge()
         loginEpoch++
         refreshAfterRead.clear()
@@ -551,6 +557,8 @@ class SteamViewModel(
         _uiState.value = _uiState.value.copy(pendingMaFileSteamIdRequest = null)
     }
 
+    private var fileImportJob: Job? = null
+
     fun importMaFile(
         maFileUri: Uri,
         manifestUri: Uri?,
@@ -559,7 +567,10 @@ class SteamViewModel(
         steamId: String,
         allowMissingSteamId: Boolean = false
     ) {
-        viewModelScope.launch {
+        if (fileImportJob?.isActive == true) return
+        val destination = _uiState.value.storageSource
+        val generation = SessionManager.lockGeneration.value
+        fileImportJob = viewModelScope.launch {
             setLoading(true)
             runCatching {
                 val maFileText = readText(maFileUri)
@@ -571,9 +582,17 @@ class SteamViewModel(
                     password = password.takeIf { it.isNotEmpty() },
                     displayNameOverride = displayName,
                     steamIdOverride = steamId.takeIf { it.isNotBlank() },
-                    allowMissingSteamId = allowMissingSteamId
+                    allowMissingSteamId = allowMissingSteamId,
+                    validateImportIdentity = true
                 )
-                saveMaFilePayload(payload)
+                check(destination == _uiState.value.storageSource && generation == SessionManager.lockGeneration.value) {
+                    appContext.getString(R.string.steam_message_session_expired)
+                }
+                // A file import must not silently replace another token or erase a working session.
+                _uiState.value.accounts.filter { it.steamId == payload.steamId }.forEach {
+                    it.requireSafeMaFileImport(payload)
+                }
+                saveMaFilePayload(payload, protectImport = true)
             }.onSuccess {
                 _uiState.value = _uiState.value.copy(pendingMaFileSteamIdRequest = null)
                 setMessage(
@@ -635,6 +654,7 @@ class SteamViewModel(
 
     private fun steamImportErrorMessage(error: Throwable): String {
         return when (error.message) {
+            "Conflicting maFile SteamIDs" -> appContext.getString(R.string.steam_import_conflict)
             "maFile missing steamid" -> appContext.getString(R.string.steam_mafile_missing_steamid_message)
             "Invalid SteamID" -> appContext.getString(R.string.steam_mafile_invalid_steamid_message)
             else -> error.message ?: appContext.getString(R.string.steam_import_failed)
@@ -1007,8 +1027,26 @@ class SteamViewModel(
         }
     }
 
+    private val SteamApiException.sessionRejected: Boolean
+        get() = httpStatus == 401 || eResult == 21 || eResult == 27
+
+    @StringRes private fun steamReadFailure(error: Throwable, @StringRes fallback: Int): Int = when {
+        error is SteamApiException && error.sessionRejected -> R.string.steam_message_session_expired
+        error is SteamApiException && (error.httpStatus == 429 || error.eResult == 84) -> R.string.steam_message_rate_limited
+        error is SteamApiException && (error.httpStatus == 403 || error.eResult == 15) -> R.string.steam_message_access_denied
+        error is java.io.IOException -> R.string.steam_network_unverified
+        else -> fallback
+    }
+
+    private fun inventoryReadCurrent(account: SteamAccount, source: SteamStorageSource, lock: Long, generation: Long) =
+        generation == inventoryLoadGeneration && source == _uiState.value.storageSource &&
+            SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == lock &&
+            selectedAccount()?.let { it.id == account.id && it.steamId == account.steamId } == true
+
     fun refreshInventory(language: String) {
         val account = selectedAccount() ?: return
+        val source = _uiState.value.storageSource
+        val lock = SessionManager.lockGeneration.value
         val generation = ++inventoryLoadGeneration
         updateInventoryMarket {
             it.copy(
@@ -1020,7 +1058,7 @@ class SteamViewModel(
         }
         viewModelScope.launch {
             runCatching {
-                val freshAccount = ensureSteamSession(account)
+                val freshAccount = ensureSteamSession(account, verifySession = true)
                     ?: throw IllegalStateException("Steam community session unavailable")
                 withContext(Dispatchers.IO) {
                     val overview = inventoryService.fetchOverview(freshAccount)
@@ -1039,7 +1077,7 @@ class SteamViewModel(
                     Triple(overview, selectedGame, page)
                 }
             }.onSuccess { (overview, selectedGame, page) ->
-                if (generation != inventoryLoadGeneration) return@onSuccess
+                if (!inventoryReadCurrent(account, source, lock, generation)) return@onSuccess
                 updateInventoryMarket {
                     it.copy(
                         language = language,
@@ -1056,12 +1094,12 @@ class SteamViewModel(
                     )
                 }
             }.onFailure { error ->
-                if (generation != inventoryLoadGeneration) return@onFailure
+                if (!inventoryReadCurrent(account, source, lock, generation)) return@onFailure
                 updateInventoryMarket {
                     it.copy(
                         inventoryLoading = false,
                         inventoryLoadingMore = false,
-                        inventoryError = error.message
+                        inventoryError = appContext.getString(steamReadFailure(error, R.string.steam_inventory_refresh_failed))
                     )
                 }
             }
@@ -1070,6 +1108,8 @@ class SteamViewModel(
 
     fun selectInventoryGame(game: SteamInventoryGame, language: String) {
         val account = selectedAccount() ?: return
+        val source = _uiState.value.storageSource
+        val lock = SessionManager.lockGeneration.value
         val generation = ++inventoryLoadGeneration
         updateInventoryMarket {
             it.copy(
@@ -1085,7 +1125,7 @@ class SteamViewModel(
         }
         viewModelScope.launch {
             runCatching {
-                val freshAccount = ensureSteamSession(account)
+                val freshAccount = ensureSteamSession(account, verifySession = true)
                     ?: throw IllegalStateException("Steam community session unavailable")
                 withContext(Dispatchers.IO) {
                     inventoryService.fetchItems(
@@ -1096,7 +1136,7 @@ class SteamViewModel(
                     )
                 }
             }.onSuccess { page ->
-                if (generation != inventoryLoadGeneration) return@onSuccess
+                if (!inventoryReadCurrent(account, source, lock, generation)) return@onSuccess
                 updateInventoryMarket {
                     it.copy(
                         inventoryStacks = mergeSteamInventoryStacks(emptyList(), page.items),
@@ -1107,9 +1147,9 @@ class SteamViewModel(
                     )
                 }
             }.onFailure { error ->
-                if (generation != inventoryLoadGeneration) return@onFailure
+                if (!inventoryReadCurrent(account, source, lock, generation)) return@onFailure
                 updateInventoryMarket {
-                    it.copy(inventoryLoading = false, inventoryError = error.message)
+                    it.copy(inventoryLoading = false, inventoryError = appContext.getString(steamReadFailure(error, R.string.steam_inventory_refresh_failed)))
                 }
             }
         }
@@ -1118,13 +1158,15 @@ class SteamViewModel(
     fun loadMoreInventory() {
         val state = _uiState.value.inventoryMarket
         val account = selectedAccount() ?: return
+        val source = _uiState.value.storageSource
+        val lock = SessionManager.lockGeneration.value
         val game = state.selectedGame ?: return
-        if (!state.inventoryHasMore || state.inventoryLoading || state.inventoryLoadingMore) return
+        if (state.inventoryError != null || !state.inventoryHasMore || state.inventoryLoading || state.inventoryLoadingMore) return
         val generation = inventoryLoadGeneration
         updateInventoryMarket { it.copy(inventoryLoadingMore = true, inventoryError = null) }
         viewModelScope.launch {
             runCatching {
-                val freshAccount = ensureSteamSession(account)
+                val freshAccount = ensureSteamSession(account, verifySession = true)
                     ?: throw IllegalStateException("Steam community session unavailable")
                 withContext(Dispatchers.IO) {
                     inventoryService.fetchItems(
@@ -1136,7 +1178,7 @@ class SteamViewModel(
                     )
                 }
             }.onSuccess { page ->
-                if (generation != inventoryLoadGeneration) return@onSuccess
+                if (!inventoryReadCurrent(account, source, lock, generation)) return@onSuccess
                 updateInventoryMarket {
                     it.copy(
                         inventoryStacks = mergeSteamInventoryStacks(it.inventoryStacks, page.items),
@@ -1147,9 +1189,9 @@ class SteamViewModel(
                     )
                 }
             }.onFailure { error ->
-                if (generation != inventoryLoadGeneration) return@onFailure
+                if (!inventoryReadCurrent(account, source, lock, generation)) return@onFailure
                 updateInventoryMarket {
-                    it.copy(inventoryLoadingMore = false, inventoryError = error.message)
+                    it.copy(inventoryLoadingMore = false, inventoryError = appContext.getString(steamReadFailure(error, R.string.steam_inventory_refresh_failed)))
                 }
             }
         }
@@ -1182,7 +1224,7 @@ class SteamViewModel(
         }
         marketListingsJob = viewModelScope.launch {
             val result = runCatching {
-                val freshAccount = ensureSteamSession(account)
+                val freshAccount = ensureSteamSession(account, verifySession = true)
                     ?: throw SteamApiException("Steam community session unavailable", eResult = 21)
                 withContext(Dispatchers.IO) {
                     val overview = state.overview ?: inventoryService.fetchOverview(freshAccount)
@@ -1199,7 +1241,8 @@ class SteamViewModel(
             }.onFailure { error ->
                 val failure = error as? SteamApiException
                 val message = when {
-                    failure?.httpStatus == 401 || failure?.eResult == 21 -> R.string.steam_market_session_required
+                    failure?.sessionRejected == true -> R.string.steam_market_session_required
+                    error is java.io.IOException -> R.string.steam_network_unverified
                     failure?.httpStatus == 429 || failure?.eResult == 84 -> R.string.steam_message_rate_limited
                     failure?.httpStatus == 403 || failure?.eResult == 15 -> R.string.steam_message_access_denied
                     else -> R.string.steam_market_listings_load_failed
@@ -1606,19 +1649,30 @@ class SteamViewModel(
             epoch == loginEpoch && source == _uiState.value.storageSource && _uiState.value.accounts.any {
                 it.id == account.id && it.steamId == account.steamId && it.canApproveLogins
             }
-        fun publish(requests: List<SteamPendingLogin>, failed: Boolean) {
+        fun publish(requests: List<SteamPendingLogin>, failure: Int? = null) {
             val state = _uiState.value
-            val result = SteamAccountLogins(account.id, account.steamId, requests, failed)
+            val result = SteamAccountLogins(account.id, account.steamId, requests, failure != null, failure)
             _uiState.value = state.copy(pendingLogins = state.pendingLogins.filterNot { it.accountId == account.id } + result)
         }
         val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val pending = loginSlots.withPermit {
                     if (!current()) return@launch
-                    val freshAccount = ensureSteamSession(account)
+                    val freshAccount = ensureSteamSession(account, verifySession = true)
                         ?: throw IllegalStateException(account.loginApprovalUnavailableMessage())
                     if (!current()) return@launch
-                    withContext(Dispatchers.IO) { loginApprovalService.pendingLogins(freshAccount) }
+                    try {
+                        withContext(Dispatchers.IO) { loginApprovalService.pendingLogins(freshAccount) }
+                    } catch (error: SteamApiException) {
+                        // Retry a rejected read once. Never retry an approval, sale or other write.
+                        if (!error.sessionRejected || freshAccount.refreshToken.isNullOrBlank() ||
+                            freshAccount.accessToken != account.accessToken || !current()) throw error
+                        val renewed = ensureSteamSession(
+                            freshAccount, rejectedToken = freshAccount.accessToken, verifySession = true
+                        ) ?: throw error
+                        if (!current()) return@launch
+                        withContext(Dispatchers.IO) { loginApprovalService.pendingLogins(renewed) }
+                    }
                 }
                 if (!current()) return@launch
                 val previousSeenTimes = _uiState.value.loginsFor(account)?.requests.orEmpty().associate {
@@ -1627,13 +1681,15 @@ class SteamViewModel(
                 val now = System.currentTimeMillis()
                 publish(pending.map { login ->
                     login.copy(detectedAtMillis = previousSeenTimes[login.clientId to login.version] ?: now)
-                }, failed = false)
+                })
+                if (!silent) setMessage(R.string.steam_session_verified)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 if (current()) {
-                    publish(emptyList(), failed = true)
-                    if (!silent) setMessage(R.string.steam_cannot_refresh_logins)
+                    val message = steamReadFailure(error, R.string.steam_cannot_refresh_logins)
+                    publish(emptyList(), message)
+                    if (!silent) setMessage(message)
                 }
             } finally {
                 if (loginReads[account.id] === coroutineContext[Job]) {
@@ -2132,6 +2188,7 @@ class SteamViewModel(
 
     private fun selectRuntimeAccount(id: Long) {
         val state = _uiState.value
+        inventoryLoadGeneration++
         val accounts = state.accounts.map { account ->
             account.copy(selected = account.id == id)
         }
@@ -2180,10 +2237,10 @@ class SteamViewModel(
         )
     }
 
-    private suspend fun saveMaFilePayload(payload: SteamMaFilePayload) {
+    private suspend fun saveMaFilePayload(payload: SteamMaFilePayload, protectImport: Boolean = false) {
         when (val source = _uiState.value.storageSource) {
             SteamStorageSource.Local -> withContext(Dispatchers.IO) {
-                repository.upsertFromMaFile(payload)
+                repository.upsertFromMaFile(payload, protectImport)
             }
             is SteamStorageSource.Mdbx -> {
                 val store = mdbxAccountStore
@@ -2399,17 +2456,15 @@ class SteamViewModel(
     }
 
     private suspend fun persistRefreshedSession(
+        source: SteamStorageSource,
         originalAccount: SteamAccount,
         refreshedAccount: SteamAccount
     ) {
-        when (val source = _uiState.value.storageSource) {
+        when (source) {
             SteamStorageSource.Local -> {
-                repository.updateSessionTokens(
-                    id = originalAccount.id,
-                    accessToken = refreshedAccount.accessToken.orEmpty(),
-                    refreshToken = refreshedAccount.refreshToken,
-                    steamLoginSecure = refreshedAccount.steamLoginSecure
-                )
+                if (!repository.persistRefresh(originalAccount, refreshedAccount)) {
+                    throw kotlinx.coroutines.CancellationException("Steam account changed during refresh")
+                }
             }
             is SteamStorageSource.Mdbx -> {
                 val store = mdbxAccountStore ?: return
@@ -2467,43 +2522,64 @@ class SteamViewModel(
             ?: state.accounts.firstOrNull()
     }
 
-    private suspend fun ensureSteamSession(account: SteamAccount): SteamAccount? = withContext(Dispatchers.IO) {
+    private suspend fun ensureSteamSession(
+        account: SteamAccount,
+        rejectedToken: String? = null,
+        verifySession: Boolean = false
+    ): SteamAccount? {
+        if (!account.hasRealSteamId || (account.accessToken.isNullOrBlank() && account.refreshToken.isNullOrBlank())) {
+            return null
+        }
         val source = _uiState.value.storageSource
-        val authorize = if (account.mdbxBaseline != null) mdbxAttachmentAuthorization() else ({})
-        if (!account.hasRealSteamId) {
-            SteamDiagLogger.append("session_refresh skipped missing_steamid")
-            return@withContext null
+        val generation = SessionManager.lockGeneration.value
+        val epoch = loginEpoch
+        fun current(): SteamAccount {
+            val state = _uiState.value
+            return state.accounts.firstOrNull {
+                state.storageSource == source && SessionManager.lockGeneration.value == generation &&
+                    SessionManager.isUnlocked.value && loginEpoch == epoch &&
+                    it.id == account.id && it.steamId == account.steamId && it.sharedSecret == account.sharedSecret
+            } ?: throw kotlinx.coroutines.CancellationException("Steam account no longer active")
         }
-        if (account.accessToken.isNullOrBlank() && account.refreshToken.isNullOrBlank()) {
-            SteamDiagLogger.append("session_refresh skipped no_tokens")
-            return@withContext null
-        }
-        if (!sessionRefreshService.shouldRefresh(account)) {
-            return@withContext account
-        }
-        val refreshResult = sessionRefreshService.refreshIfNeeded(account)
-        kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
-        if (refreshResult == null) {
-            SteamDiagLogger.append("session_refresh failed refresh_token_present=${!account.refreshToken.isNullOrBlank()}")
-            if (account.accessToken.isNullOrBlank()) null else account
-        } else {
-            val refreshedAccount = account.copy(
-                accessToken = refreshResult.accessToken,
-                refreshToken = refreshResult.refreshToken ?: account.refreshToken,
-                steamLoginSecure = "${account.steamId}||${refreshResult.accessToken}"
+        val mutex = refreshLocks.computeIfAbsent(source to account.id) { Mutex() }
+        return mutex.withLock {
+            // Other reads for this account may have rotated both tokens while we waited.
+            val latest = current()
+            if (rejectedToken != null && rejectedToken != latest.accessToken) return@withLock latest
+            val refresh = latest.refreshToken?.takeIf { it.isNotBlank() }
+            if (refresh == null || (rejectedToken == null && !sessionRefreshService.shouldRefresh(latest))) {
+                return@withLock latest
+            }
+            val authorize = if (latest.mdbxBaseline != null) mdbxAttachmentAuthorization() else ({})
+            val result = withContext(Dispatchers.IO) {
+                sessionRefreshService.refresh(latest.steamId, refresh, reportFailure = verifySession)
+            }
+            authorize()
+            val active = current()
+            if (active.accessToken != latest.accessToken || active.refreshToken != latest.refreshToken) return@withLock active
+            if (result == null) return@withLock latest.takeUnless { it.accessToken.isNullOrBlank() || rejectedToken != null }
+            val refreshed = active.copy(
+                accessToken = result.accessToken,
+                refreshToken = result.refreshToken ?: refresh,
+                steamLoginSecure = "${active.steamId}||${result.accessToken}"
             )
-            persistRefreshedSession(account, refreshedAccount)
-            kotlinx.coroutines.currentCoroutineContext().ensureActive(); authorize()
+            withContext(Dispatchers.IO) {
+                current()
+                authorize()
+                persistRefreshedSession(source, active, refreshed)
+            }
+            authorize()
+            val after = current()
+            if (after.accessToken != active.accessToken || after.refreshToken != active.refreshToken) return@withLock after
             _uiState.update { state ->
                 if (state.storageSource != source) state else state.copy(accounts = state.accounts.map { existing ->
-                    if (existing.id == account.id && existing.steamId == account.steamId) existing.copy(
-                        accessToken = refreshedAccount.accessToken, refreshToken = refreshedAccount.refreshToken,
-                        steamLoginSecure = refreshedAccount.steamLoginSecure
+                    if (existing.id == active.id && existing.steamId == active.steamId) existing.copy(
+                        accessToken = refreshed.accessToken, refreshToken = refreshed.refreshToken,
+                        steamLoginSecure = refreshed.steamLoginSecure
                     ) else existing
                 })
             }
-            SteamDiagLogger.append("session_refresh success refresh_rotated=${!refreshResult.refreshToken.isNullOrBlank()}")
-            refreshedAccount
+            refreshed
         }
     }
 
@@ -2519,6 +2595,7 @@ class SteamViewModel(
             ?: accounts.firstOrNull { it.selected }
             ?: accounts.firstOrNull()
         val selectedChanged = previous.selectedAccountId != selected?.id
+        if (selectedChanged || clearAccountScopedState) inventoryLoadGeneration++
         val nowSeconds = nowMillis / 1000L
         _uiState.value = previous.copy(
             storageSource = storageSource,

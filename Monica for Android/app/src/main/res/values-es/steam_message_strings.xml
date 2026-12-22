@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Error de inicio de sesión en Steam (EResult=%1$d)</string>
     <string name="steam_message_token_code_invalid">El código de Steam Guard no es válido o caducó</string>
     <string name="steam_message_sms_email_code_invalid">El código de verificación por SMS o correo no es válido o caducó</string>
+    <string name="steam_import_conflict">Conflicto de cuenta o token de Steam. Revisa el maFile. No se modificó ninguna cuenta.</string>
+    <string name="steam_session_verified">Sesión de Steam verificada.</string>
+    <string name="steam_network_unverified">Error de red. No se pudo verificar la sesión de Steam.</string>
+    <string name="steam_inventory_refresh_failed">No se pudo actualizar el inventario de Steam.</string>
+    <string name="steam_inventory_stale">Se muestra el inventario anterior. %1$s</string>
 </resources>

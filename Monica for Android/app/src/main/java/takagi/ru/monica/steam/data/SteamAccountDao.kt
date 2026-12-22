@@ -40,6 +40,16 @@ interface SteamAccountDao {
     @Update
     suspend fun update(account: SteamAccountEntity)
 
+    // Match the exact encrypted values read before the network request. An import,
+    // rebind or a newer refresh invalidates the update without touching other columns.
+    @Query("""UPDATE steam_accounts SET accessToken = :access, refreshToken = :refresh,
+        steamLoginSecure = :cookie, updatedAt = :now
+        WHERE id = :id AND steam_id = :owner AND accessToken IS :oldAccess AND refreshToken IS :oldRefresh""")
+    suspend fun updateSessionIfCurrent(
+        id: Long, owner: String, oldAccess: String?, oldRefresh: String?,
+        access: String, refresh: String?, cookie: String?, now: Long
+    ): Int
+
     @Query("DELETE FROM steam_accounts WHERE id = :id")
     suspend fun deleteById(id: Long)
 

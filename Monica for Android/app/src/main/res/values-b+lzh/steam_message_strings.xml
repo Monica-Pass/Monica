@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Steam 登录未成（EResult=%1$d）</string>
     <string name="steam_message_token_code_invalid">Steam Guard 验码无效或逾期</string>
     <string name="steam_message_sms_email_code_invalid">短信或电邮验码无效或逾期</string>
+    <string name="steam_import_conflict">Steam 帳號或令牌相牴，請核 maFile。舊帳號未改。</string>
+    <string name="steam_session_verified">Steam 登入尚有效。</string>
+    <string name="steam_network_unverified">網路不通，未能驗 Steam 登入。</string>
+    <string name="steam_inventory_refresh_failed">未能更新 Steam 庫存。</string>
+    <string name="steam_inventory_stale">所示乃前次庫存。%1$s</string>
 </resources>

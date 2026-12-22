@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">"O login Steam falhou (EResult=%1$d)"</string>
     <string name="steam_message_token_code_invalid">"O código Steam Guard é inválido ou expirou"</string>
     <string name="steam_message_sms_email_code_invalid">"O código de verificação por SMS ou email é inválido ou expirou"</string>
+    <string name="steam_import_conflict">Conflito de conta ou token Steam. Verifique o maFile. Nenhuma conta foi alterada.</string>
+    <string name="steam_session_verified">Sessão Steam verificada.</string>
+    <string name="steam_network_unverified">Erro de rede. Não foi possível verificar a sessão Steam.</string>
+    <string name="steam_inventory_refresh_failed">Não foi possível atualizar o inventário Steam.</string>
+    <string name="steam_inventory_stale">A mostrar o inventário anterior. %1$s</string>
 </resources>

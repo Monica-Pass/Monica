@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Steam へのログインに失敗しました（EResult=%1$d）</string>
     <string name="steam_message_token_code_invalid">Steam Guard コードが無効か、有効期限が切れています</string>
     <string name="steam_message_sms_email_code_invalid">SMS またはメールの認証コードが無効か、有効期限が切れています</string>
+    <string name="steam_import_conflict">Steam アカウントまたはトークンが一致しません。maFile を確認してください。既存のアカウントは変更されていません。</string>
+    <string name="steam_session_verified">Steam のログイン状態を確認しました。</string>
+    <string name="steam_network_unverified">ネットワークエラーのため Steam のログイン状態を確認できません。</string>
+    <string name="steam_inventory_refresh_failed">Steam インベントリを更新できません。</string>
+    <string name="steam_inventory_stale">前回のインベントリを表示しています。%1$s</string>
 </resources>

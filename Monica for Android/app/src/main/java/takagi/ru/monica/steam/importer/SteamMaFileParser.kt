@@ -88,7 +88,8 @@ class SteamMaFileParser(
         password: String? = null,
         displayNameOverride: String? = null,
         steamIdOverride: String? = null,
-        allowMissingSteamId: Boolean = false
+        allowMissingSteamId: Boolean = false,
+        validateImportIdentity: Boolean = false
     ): SteamMaFilePayload {
         val trimmed = maFileContent.trim()
         val plainJson = if (trimmed.startsWith("{")) {
@@ -99,13 +100,26 @@ class SteamMaFileParser(
 
         val root = json.parseToJsonElement(plainJson).jsonObject
         val session = root.objectAny("Session", "session")
-        val embeddedSteamId = root.steamIdAny()
-            ?: session?.steamIdAny()
-            ?: root.stringAny("steamLoginSecure", "steam_login_secure")
-                ?.steamIdFromSteamLoginSecure()
-            ?: session?.stringAny("SteamLoginSecure", "steamLoginSecure")
-                ?.steamIdFromSteamLoginSecure()
-            ?: fileName?.steamIdFromFileName()
+        val overrideId = steamIdOverride.normalizedSteamIdOverride()
+        // Imported files can contain multiple spellings and a zero-account placeholder.
+        // Do not let a stale field, session or cookie redirect an import to another account.
+        val objects = listOfNotNull(root, session)
+        val ids = objects.flatMap { it.steamIds() }
+        val cookieIds = objects.flatMap { obj ->
+            LOGIN_KEYS.mapNotNull { obj[it].stringOrNull()?.steamIdFromSteamLoginSecure() }
+        }
+        val identities = (ids + cookieIds).distinct()
+        if (validateImportIdentity) {
+            require(identities.size <= 1 && (overrideId == null || identities.isEmpty() || overrideId == identities.single())) {
+                "Conflicting maFile SteamIDs"
+            }
+        }
+        val embeddedSteamId = identities.firstOrNull()
+            ?: fileName?.steamIdFromFileName()?.takeUnless { it == STEAM_ID64_BASE.toString() }
+            // Keep legacy records with only a placeholder readable, but never key a new import by it.
+            ?: if (!validateImportIdentity && objects.any { obj ->
+                STEAM_ID_KEYS.any { obj[it].stringOrNull() == STEAM_ID64_BASE.toString() }
+            }) STEAM_ID64_BASE.toString() else null
         val accountName = root.stringAny("account_name", "accountName", "AccountName")
             ?: session?.stringAny("AccountName", "account_name")
             ?: embeddedSteamId
@@ -115,7 +129,7 @@ class SteamMaFileParser(
         val (rawSharedSecret, sharedSecretSource) = root.preferredSharedSecret()
             ?: error("maFile missing shared_secret")
         val sharedSecret = normalizeSteamSharedSecret(rawSharedSecret, sharedSecretSource)
-        val steamId = steamIdOverride.normalizedSteamIdOverride()
+        val steamId = overrideId
             ?: embeddedSteamId
             ?: root.localSteamIdAny()
             ?: if (allowMissingSteamId || root.boolAny("monica_missing_steamid", "monicaMissingSteamId") == true) {
@@ -132,8 +146,8 @@ class SteamMaFileParser(
         val deviceId = root.stringAny("device_id", "deviceId")
             ?: session?.stringAny("DeviceID", "device_id", "deviceId")
             ?: ""
-        val steamLoginSecure = session?.stringAny("SteamLoginSecure", "steamLoginSecure")
-            ?: root.stringAny("steamLoginSecure", "steam_login_secure")
+        val steamLoginSecure = (session?.stringAny(*LOGIN_KEYS)
+            ?: root.stringAny(*LOGIN_KEYS))?.replace("%7C%7C", "||", ignoreCase = true)
         val accessToken = root.stringAny("access_token", "accessToken", "oauth_token", "OAuthToken")
             ?: session?.stringAny("AccessToken", "access_token", "OAuthToken", "oauth_token")
             ?: steamLoginSecure?.substringAfter("||", missingDelimiterValue = "")?.takeIf { it.isNotBlank() }
@@ -225,17 +239,8 @@ class SteamMaFileParser(
         return (this as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
     }
 
-    private fun JsonObject.steamIdAny(): String? {
-        return stringAny(
-            "steamid",
-            "steam_id",
-            "SteamID",
-            "steam64",
-            "steam_id64",
-            "steamID64",
-            "SteamID64",
-            "sbeamid"
-        )?.takeIf { it.isSteamId64() }
+    private fun JsonObject.steamIds(): List<String> = STEAM_ID_KEYS.mapNotNull { key ->
+        this[key].stringOrNull()?.trim()?.takeIf { it.isSteamId64() && it != STEAM_ID64_BASE.toString() }
     }
 
     private fun JsonObject.localSteamIdAny(): String? {
@@ -370,8 +375,8 @@ class SteamMaFileParser(
     }
 
     private fun String.steamIdFromSteamLoginSecure(): String? {
-        return substringBefore("||", "")
-            .takeIf { it.isSteamId64() }
+        return replace("%7C%7C", "||", ignoreCase = true).substringBefore("||", "")
+            .takeIf { it.isSteamId64() && it != STEAM_ID64_BASE.toString() }
     }
 
     private fun String.isSteamId64(): Boolean {
@@ -396,7 +401,7 @@ class SteamMaFileParser(
 
     private fun JsonObject.rawJsonForSteamId(originalJson: String, steamId: String): String {
         val hasRealSteamId = steamId.isSteamId64()
-        val alreadyHasRealSteamId = steamIdAny() != null
+        val alreadyHasRealSteamId = steamId in steamIds()
         val hasMonicaMissingMarker =
             containsKey("monica_missing_steamid") || containsKey("monicaMissingSteamId") ||
                 containsKey("monica_local_steamid") || containsKey("monicaLocalSteamId")
@@ -467,6 +472,7 @@ class SteamMaFileParser(
         private const val STEAM_ID64_BASE = 76561197960265728L
         private const val STEAM_ACCOUNT_ID32_MAX = 4_294_967_295L
         private const val MONICA_LOCAL_STEAM_ID_PREFIX = "monica-missing-steamid-"
+        private val LOGIN_KEYS = arrayOf("SteamLoginSecure", "steamLoginSecure", "steam_login_secure")
         private val STEAM_ID_KEYS = listOf(
             "steamid",
             "steam_id",
@@ -475,7 +481,11 @@ class SteamMaFileParser(
             "steam_id64",
             "steamID64",
             "SteamID64",
-            "sbeamid"
+            "sbeamid",
+            "steamId",
+            "steamID",
+            "steamId64",
+            "steamid64"
         )
     }
 }

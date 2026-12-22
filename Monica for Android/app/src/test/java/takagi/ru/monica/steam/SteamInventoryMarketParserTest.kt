@@ -52,7 +52,7 @@ class SteamInventoryMarketParserTest {
             """
             {
               "assets":[{"appid":"730","contextid":"2","assetid":"100","classid":"10","instanceid":"0","amount":"2"}],
-              "descriptions":[{"classid":"10","instanceid":"0","market_hash_name":"AK-47 | Redline","name":"AK-47","type":"Rifle","icon_url":"icon-path","marketable":1,"tradable":1,"commodity":0,"market_fee":"0.12"}],
+              "descriptions":[{"classid":"10","instanceid":"0","market_hash_name":"AK-47 | Redline","name":"AK-47","type":"Rifle","tags":[{"category":"Exterior","localized_tag_name":"Field-Tested"}],"icon_url":"icon-path","marketable":1,"tradable":1,"commodity":0,"market_fee":"0.12"}],
               "more_items":1,
               "last_assetid":"100",
               "total_inventory_count":80,
@@ -65,6 +65,7 @@ class SteamInventoryMarketParserTest {
 
         assertEquals(1, page.items.size)
         assertEquals(2, page.items.first().amount)
+        assertEquals("Field-Tested", page.items.first().exterior)
         assertEquals("AK-47 | Redline", page.items.first().marketHashName)
         assertEquals(0.12, page.items.first().publisherFeePercent ?: 0.0, 0.0001)
         assertTrue(page.items.first().marketable)

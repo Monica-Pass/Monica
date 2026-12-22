@@ -133,7 +133,8 @@ internal fun SteamInventoryContent(
         )
     }
 
-    LaunchedEffect(gridState, state.inventoryHasMore, state.inventoryLoadingMore) {
+    LaunchedEffect(gridState, state.inventoryHasMore, state.inventoryLoadingMore, state.inventoryError) {
+        if (state.inventoryError != null) return@LaunchedEffect
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .distinctUntilChanged()
             .collect { lastVisible ->
@@ -160,6 +161,14 @@ internal fun SteamInventoryContent(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
         )
 
+        if (state.inventoryError != null && state.inventoryStacks.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.steam_inventory_stale, state.inventoryError),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
         val games = state.overview?.games.orEmpty()
         if (games.isNotEmpty()) {
             LazyRow(
@@ -556,7 +565,7 @@ internal fun SteamSellItemSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = stack.item.type,
+                        text = listOfNotNull(stack.item.exterior, stack.item.type).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -809,11 +818,10 @@ private fun SteamInventoryItemCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (stack.item.marketable) {
-                        stack.item.type
-                    } else {
-                        stringResource(R.string.steam_inventory_not_marketable)
-                    },
+                    text = listOfNotNull(
+                        stack.item.exterior,
+                        if (stack.item.marketable) stack.item.type else stringResource(R.string.steam_inventory_not_marketable)
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

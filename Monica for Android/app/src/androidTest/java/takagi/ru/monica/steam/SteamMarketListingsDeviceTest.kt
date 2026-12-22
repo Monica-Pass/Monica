@@ -33,6 +33,29 @@ import takagi.ru.monica.ui.theme.MonicaTheme
 class SteamMarketListingsDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun cachedInventoryShowsRefreshFailureAndExteriorWithoutRetryLoop() {
+        val item = takagi.ru.monica.steam.market.SteamInventoryItem(
+            730, "2", "5", "7", "0", 1, "fixture", "Synthetic", "Rifle", "",
+            true, true, false, null, "Field-Tested"
+        )
+        val stacks = listOf(takagi.ru.monica.steam.market.SteamInventoryItemStack(item, listOf("5")))
+        val error = compose.activity.getString(R.string.steam_network_unverified)
+        val state = SteamInventoryMarketUiState(inventoryStacks = stacks, inventoryError = error, inventoryHasMore = true)
+        var loads = 0
+        compose.setContent {
+            MonicaTheme {
+                takagi.ru.monica.steam.ui.SteamInventoryContent(
+                    account, listOf(account), state, stacks, false,
+                    rememberPullToSearchState(false, 100f, 200f) {}, emptySet(),
+                    {}, {}, { loads++ }, {}, {}, {}, {}
+                )
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(R.string.steam_inventory_stale, error)).assertIsDisplayed()
+        compose.onNodeWithText("Field-Tested", substring = true).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, loads) }
+    }
+
     private val account = SteamAccount(
         id = 1, steamId = "76561198000000001", accountName = "market_demo", displayName = "Monica Demo",
         deviceId = "", sharedSecret = "", identitySecret = null, revocationCode = null, tokenGid = null,

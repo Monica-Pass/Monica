@@ -41,7 +41,8 @@ data class SteamInventoryItem(
     val marketable: Boolean,
     val tradable: Boolean,
     val commodity: Boolean,
-    val publisherFeePercent: Double?
+    val publisherFeePercent: Double?,
+    val exterior: String? = null
 ) {
     val stackKey: String
         get() = "${classId}_${instanceId}"

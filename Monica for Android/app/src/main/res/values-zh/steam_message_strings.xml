@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Steam 登录失败（EResult=%1$d）</string>
     <string name="steam_message_token_code_invalid">Steam Guard 验证码无效或已过期</string>
     <string name="steam_message_sms_email_code_invalid">短信或邮箱验证码无效或已过期</string>
+    <string name="steam_import_conflict">Steam 账号或令牌信息冲突，请检查 maFile。未更改已有账号。</string>
+    <string name="steam_session_verified">Steam 登录状态正常。</string>
+    <string name="steam_network_unverified">网络请求失败，暂时无法确认 Steam 登录状态。</string>
+    <string name="steam_inventory_refresh_failed">无法刷新 Steam 库存。</string>
+    <string name="steam_inventory_stale">当前显示上次的库存。%1$s</string>
 </resources>

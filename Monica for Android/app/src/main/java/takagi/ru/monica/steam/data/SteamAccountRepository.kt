@@ -26,9 +26,10 @@ class SteamAccountRepository(
             ?: dao.getAccounts().firstOrNull()?.let(::decryptEntity)
     }
 
-    suspend fun upsertFromMaFile(payload: SteamMaFilePayload): Long {
+    suspend fun upsertFromMaFile(payload: SteamMaFilePayload, protectImport: Boolean = false): Long {
         val now = System.currentTimeMillis()
         val existing = findExistingBySteamId(payload.steamId)
+        if (protectImport && existing != null) decryptEntity(existing).requireSafeMaFileImport(payload)
         val shouldSelect = existing?.selected ?: (dao.count() == 0)
         val entity = SteamAccountEntity(
             id = existing?.id ?: 0L,
@@ -130,6 +131,19 @@ class SteamAccountRepository(
         dao.updateSortOrders(items)
     }
 
+    internal suspend fun persistRefresh(expected: SteamAccount, refreshed: SteamAccount): Boolean {
+        val row = dao.getById(expected.id) ?: return false
+        if (refreshed.id != expected.id || refreshed.steamId != expected.steamId ||
+            decrypt(row.steamId) != expected.steamId || decrypt(row.sharedSecret) != expected.sharedSecret ||
+            decrypt(row.accessToken) != expected.accessToken || decrypt(row.refreshToken) != expected.refreshToken
+        ) return false
+        return dao.updateSessionIfCurrent(
+            row.id, row.steamId, row.accessToken, row.refreshToken,
+            encrypt(requireNotNull(refreshed.accessToken)), refreshed.refreshToken?.let(::encrypt),
+            refreshed.steamLoginSecure?.let(::encrypt), System.currentTimeMillis()
+        ) == 1
+    }
+
     suspend fun updateSessionTokens(
         id: Long,
         accessToken: String,
@@ -194,4 +208,12 @@ class SteamAccountRepository(
             categoryId = entity.categoryId
         )
     }
+}
+
+internal fun SteamAccount.requireSafeMaFileImport(payload: SteamMaFilePayload) {
+    require(steamId == payload.steamId && sharedSecret == payload.sharedSecret &&
+        (refreshToken.isNullOrBlank() || !payload.refreshToken.isNullOrBlank()) &&
+        (accessToken.isNullOrBlank() || !payload.accessToken.isNullOrBlank()) &&
+        (identitySecret.isNullOrBlank() || identitySecret == payload.identitySecret)
+    ) { "Conflicting maFile SteamIDs" }
 }

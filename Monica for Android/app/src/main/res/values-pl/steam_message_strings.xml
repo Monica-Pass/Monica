@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Logowanie Steam nie powiodło się (EResult=%1$d)</string>
     <string name="steam_message_token_code_invalid">Kod Steam Guard jest nieprawidłowy lub wygasł</string>
     <string name="steam_message_sms_email_code_invalid">Kod z SMS-a lub e-maila jest nieprawidłowy lub wygasł</string>
+    <string name="steam_import_conflict">Konflikt konta lub tokena Steam. Sprawdź maFile. Nie zmieniono kont.</string>
+    <string name="steam_session_verified">Potwierdzono sesję Steam.</string>
+    <string name="steam_network_unverified">Błąd sieci. Nie można zweryfikować sesji Steam.</string>
+    <string name="steam_inventory_refresh_failed">Nie można odświeżyć ekwipunku Steam.</string>
+    <string name="steam_inventory_stale">Wyświetlono poprzedni ekwipunek. %1$s</string>
 </resources>

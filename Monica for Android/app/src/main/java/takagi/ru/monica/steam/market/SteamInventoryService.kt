@@ -24,6 +24,7 @@ class SteamInventoryService(
             query = emptyMap(),
             cookies = marketCookies(account, newSessionId())
         )
+        if ("g_rgAppContextData" !in html) throw takagi.ru.monica.steam.network.SteamApiException("Missing inventory data")
         return parseOverviewHtml(html)
     }
 
@@ -46,6 +47,8 @@ class SteamInventoryService(
             query = query,
             cookies = marketCookies(account, newSessionId())
         )
+        // A login page or an unsuccessful JSON response is not an empty inventory.
+        if (!payload.boolValue("success")) throw takagi.ru.monica.steam.network.SteamApiException("Inventory request failed")
         return parseInventoryPage(payload)
     }
 
@@ -103,6 +106,11 @@ class SteamInventoryService(
                         description.stringValue("market_name")
                     },
                     type = description.stringValue("type"),
+                    exterior = (description["tags"] as? JsonArray).orEmpty()
+                        .filterIsInstance<JsonObject>()
+                        .firstOrNull { it.stringValue("category") == "Exterior" }
+                        ?.let { it.stringValue("localized_tag_name").ifBlank { it.stringValue("name") } }
+                        ?.takeIf { it.isNotBlank() },
                     iconUrl = itemImageUrl(description.stringValue("icon_url")),
                     marketable = description.boolValue("marketable"),
                     tradable = description.boolValue("tradable"),

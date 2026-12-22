@@ -41,7 +41,8 @@ class SteamSessionRefreshService(
 
     fun refresh(
         steamId: String,
-        refreshToken: String
+        refreshToken: String,
+        reportFailure: Boolean = false
     ): SteamSessionRefreshResult? {
         val steamIdLong = steamId.toLongOrNull() ?: return null
         val request = SteamProtoWriter().apply {
@@ -61,7 +62,8 @@ class SteamSessionRefreshService(
                 accessToken = accessToken,
                 refreshToken = fields[2]?.asString?.takeIf { it.isNotBlank() }
             )
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (reportFailure || error is kotlinx.coroutines.CancellationException) throw error
             null
         }
     }

@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Ошибка входа в Steam (EResult=%1$d)</string>
     <string name="steam_message_token_code_invalid">Код Steam Guard неверен или истёк</string>
     <string name="steam_message_sms_email_code_invalid">Код подтверждения из SMS или письма неверен или истёк</string>
+    <string name="steam_import_conflict">Конфликт аккаунта или токена Steam. Проверьте maFile. Аккаунты не изменены.</string>
+    <string name="steam_session_verified">Сессия Steam подтверждена.</string>
+    <string name="steam_network_unverified">Ошибка сети. Не удалось проверить сессию Steam.</string>
+    <string name="steam_inventory_refresh_failed">Не удалось обновить инвентарь Steam.</string>
+    <string name="steam_inventory_stale">Показан предыдущий инвентарь. %1$s</string>
 </resources>

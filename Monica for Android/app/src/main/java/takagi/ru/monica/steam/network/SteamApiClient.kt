@@ -71,7 +71,7 @@ class SteamApiClient(
             if (!response.isSuccessful || eResult != 1) {
                 val message = response.header("x-error_message")
                     ?: "Steam API failed: $iface/$method (${response.code}, eresult=$eResult)"
-                throw SteamApiException(message, eResult)
+                throw SteamApiException(message, eResult, httpStatus = response.code)
             }
             return response.body?.bytes() ?: ByteArray(0)
         }
@@ -203,6 +203,9 @@ class SteamApiClient(
                     ?: throw SteamApiException("Steam community redirect missing target")
                 if (!isAllowedCommunityUrl(target)) {
                     throw SteamApiException("Steam community redirect blocked: $target")
+                }
+                if (target.encodedPath == "/login" || target.encodedPath.startsWith("/login/")) {
+                    throw SteamApiException("Steam community session expired", eResult = 21, httpStatus = response.code)
                 }
                 currentReferer = response.request.url.toString()
                 currentUrl = target

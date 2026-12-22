@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Steam 登入失敗（EResult=%1$d）</string>
     <string name="steam_message_token_code_invalid">Steam Guard 驗證碼無效或已過期</string>
     <string name="steam_message_sms_email_code_invalid">短信或電郵驗證碼無效或已過期</string>
+    <string name="steam_import_conflict">Steam 帳號或權杖資訊衝突，請檢查 maFile。未變更現有帳號。</string>
+    <string name="steam_session_verified">Steam 登入狀態正常。</string>
+    <string name="steam_network_unverified">網路請求失敗，暫時無法確認 Steam 登入狀態。</string>
+    <string name="steam_inventory_refresh_failed">無法重新整理 Steam 庫存。</string>
+    <string name="steam_inventory_stale">目前顯示上次的庫存。%1$s</string>
 </resources>

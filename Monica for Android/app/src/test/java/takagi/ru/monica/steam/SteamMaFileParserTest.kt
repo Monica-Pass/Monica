@@ -12,6 +12,27 @@ import takagi.ru.monica.steam.importer.SteamMaFileCrypto
 import takagi.ru.monica.steam.importer.SteamMaFileParser
 
 class SteamMaFileParserTest {
+    @Test fun importUsesExactNonPlaceholderIdsAndRejectsConflicts() {
+        fun parse(fields: String) = SteamMaFileParser().parse(
+            """{$fields,"shared_secret":"MTIzNDU2Nzg5MDEyMzQ1Njc4OTA="}""",
+            fileName = "76561198000000003.maFile",
+            validateImportIdentity = true
+        )
+        val a = "76561198000000001"
+        val b = "76561198000000002"
+        assertEquals(a, parse(""""steamid":76561197960265728,"Session":{"SteamID":$a}""").steamId)
+        assertEquals(b, parse(""""steamid":0,"steam64":"$b"""").steamId)
+        assertEquals(b, parse(""""steamId":"$b","Session":{"steamID":$b}""").steamId)
+        assertEquals(b, parse(""""SteamLoginSecure":"$b%7C%7Cfixture"""").steamId)
+        for (fields in listOf(
+            """"steamid":"$a","Session":{"SteamID":$b}""",
+            """"steamId":"$b","steamLoginSecure":"$a||fixture"""",
+            """"steamid":0,"steam64":"$b","steamID64":"$a""""
+        )) {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { parse(fields) }
+        }
+    }
+
     private val plainMaFile = """
         {
           "shared_secret": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",

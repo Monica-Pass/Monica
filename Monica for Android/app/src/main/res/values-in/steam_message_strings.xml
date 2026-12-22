@@ -63,4 +63,9 @@
     <string name="steam_message_login_result">Login Steam gagal (EResult=%1$d)</string>
     <string name="steam_message_token_code_invalid">Kode Steam Guard tidak valid atau kedaluwarsa</string>
     <string name="steam_message_sms_email_code_invalid">Kode verifikasi SMS atau email tidak valid atau kedaluwarsa</string>
+    <string name="steam_import_conflict">Akun atau token Steam bertentangan. Periksa maFile. Tidak ada akun yang diubah.</string>
+    <string name="steam_session_verified">Sesi Steam terverifikasi.</string>
+    <string name="steam_network_unverified">Kesalahan jaringan. Sesi Steam tidak dapat diverifikasi.</string>
+    <string name="steam_inventory_refresh_failed">Inventaris Steam tidak dapat diperbarui.</string>
+    <string name="steam_inventory_stale">Menampilkan inventaris sebelumnya. %1$s</string>
 </resources>
