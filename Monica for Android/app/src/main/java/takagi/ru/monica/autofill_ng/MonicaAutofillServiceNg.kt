@@ -526,7 +526,8 @@ class MonicaAutofillServiceNg : AutofillService() {
         }
         val parsedWebDomain = parsed.webDomain?.takeIf { it.isNotBlank() }
         val parseElapsed = android.os.SystemClock.elapsedRealtime() - parseStarted
-        val browserFallbackDomain = if (parsedWebDomain == null) {
+        // A past tab's host must not be combined with the current document's scheme.
+        val browserFallbackDomain = if (parsedWebDomain == null && !AutofillRequestContextPolicy.isKnownBrowser(packageName)) {
             val fallback = BrowserAutofillContextStore.getRecentDomain(packageName)
             AutofillLogger.i(
                 "AF",
@@ -702,7 +703,10 @@ class MonicaAutofillServiceNg : AutofillService() {
             val allPasswords = (if (canReadNative) nativeSource.loadForFill(defaultScope, hint)
                 else AutofillPasswordSource.loadRoomEntries(PasswordDatabase.getDatabase(applicationContext), defaultScope, hint))
                 .filterNot { it.isKeyCredential() }
-            val scopedPasswords = allPasswords.filter { it.matchesAutofillScope(defaultScope) }
+            val scopedPasswords = allPasswords.filter {
+                it.matchesAutofillScope(defaultScope) &&
+                    AutofillHostPolicy.allowsBrowserSuggestion(packageName, webDomain, parsed.webScheme, it.website)
+            }
             candidatePasswordCount = scopedPasswords.size
             currentCandidates = scopedPasswords
             val allowSubdomainToggle = autofillPreferences.isBitwardenSubdomainMatchEnabled.first()

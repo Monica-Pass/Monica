@@ -1,5 +1,6 @@
 package takagi.ru.monica.autofill_ng
 
+import takagi.ru.monica.utils.PasswordWebsiteCodec
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -23,6 +24,32 @@ internal object AutofillHostPolicy {
         if (host.all { it.isDigit() || it == '.' } && !isIpv4(host)) return null
         return if (host == parsed.host) parsed else runCatching { parsed.newBuilder().host(host).build() }.getOrNull()
     }
+
+    // Parsing a bare authority with an HTTPS default is useful for host normalization
+    // but cannot establish that the browser used an encrypted connection.
+    fun explicitAddress(value: String?): HttpUrl? {
+        val raw = value?.trim() ?: return null
+        if (!raw.startsWith("https://", true) && !raw.startsWith("http://", true)) return null
+        return address(raw)
+    }
+
+    fun allowsBrowserSuggestion(packageName: String, domain: String?, scheme: String?, website: String): Boolean {
+        if (!AutofillRequestContextPolicy.isKnownBrowser(packageName)) return true
+        if (domain.isNullOrBlank()) return false
+        if (scheme.equals("https", true)) return true
+        if (!scheme.equals("http", true)) return false
+        val target = host(domain) ?: return false
+        return PasswordWebsiteCodec.parse(website).any {
+            val saved = explicitAddress(it)
+            saved?.scheme == "http" && saved.host == target
+        }
+    }
+
+    fun matchesBrowserCredential(url: HttpUrl, website: String): Boolean =
+        PasswordWebsiteCodec.parse(website).any {
+            val saved = address(it)
+            saved != null && saved.host == url.host && saved.port == url.port && saved.scheme == url.scheme
+        }
 
     fun host(value: String?): String? = address(value)?.host
 

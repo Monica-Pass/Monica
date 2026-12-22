@@ -404,7 +404,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             val targetPackage = supplied.applicationId
                 ?: intent.getStringExtra(EXTRA_MANUAL_TARGET_PACKAGE)?.trim()?.takeIf { it.isNotEmpty() }
             supplied.copy(applicationId = targetPackage,
-                webDomain = supplied.webDomain ?: targetPackage?.let {
+                webDomain = supplied.webDomain ?: targetPackage?.takeUnless(AutofillRequestContextPolicy::isKnownBrowser)?.let {
                     takagi.ru.monica.service.BrowserAutofillContextStore.getRecentDomain(it)
                 })
         }
@@ -945,6 +945,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 if (scheduleManualAccessibilityFill(credentials.first, credentials.second.orEmpty(),
                         expectedTargetPackage = manualTargetPackage ?: args.applicationId,
                         allowClipboardFallback = false,
+                        credentialWebsite = password.website,
                         nativeSelection = source.selection(password),
                         nativeCredential = AutofillPasswordSource.isNative(password))) {
                     finish()
@@ -975,6 +976,12 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                         R.string.keepass_native_load_failed, android.widget.Toast.LENGTH_SHORT).show()
                     return@launch
                 }
+                if (!args.autofillIds.isNullOrEmpty() && !AutofillHostPolicy.allowsBrowserSuggestion(
+                        args.applicationId.orEmpty(), args.webDomain, args.webScheme, password.website)) {
+                    android.widget.Toast.makeText(this@AutofillPickerActivityV2,
+                        R.string.autofill_active_fill_target_unavailable, android.widget.Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
                 val preparation = preparePasswordAutofill(password, generation)
                 if (preparation !is PasswordAutofillPreparation.Cancel && forceAddUri &&
                     !source.saveUriBinding(password, args.applicationId, args.webDomain)) {
@@ -1000,6 +1007,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     }
                     is PasswordAutofillPreparation.Manual -> {
                         if (scheduleManualAccessibilityFill(preparation.accountValue, preparation.passwordValue,
+                                credentialWebsite = password.website,
                                 nativeSelection = source.selection(password),
                                 nativeCredential = AutofillPasswordSource.isNative(password))) {
                             finish()
@@ -1376,7 +1384,8 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         username: String,
         password: String,
         preferPasswordField: Boolean = false,
-        expectedTargetPackage: String? = manualTargetPackage,
+        credentialWebsite: String? = null,
+        expectedTargetPackage: String? = manualTargetPackage ?: args.applicationId,
         allowClipboardFallback: Boolean = true,
         nativeSelection: NativeAutofillSelection? = null,
         nativeCredential: Boolean = false,
@@ -1412,6 +1421,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 allowClipboardFallback = allowClipboardFallback,
                 nativeAction = nativeAction,
                 expectedWebDomain = expectedDomain,
+                credentialWebsite = credentialWebsite,
             )
         }
 
@@ -1444,6 +1454,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         allowClipboardFallback: Boolean = true,
         nativeAction: NativeAutofillAction? = null,
         expectedWebDomain: String? = null,
+        credentialWebsite: String? = null,
     ) {
         // Rotation and task transitions can expose our own or a system window for
         // several seconds. These are not failed writes and must not spend the eight
@@ -1452,6 +1463,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         val continuation = ManualFillContinuation.create(timeout)
         fun isCurrent() = continuation.isCurrent(appContext) && nativeAction?.isCurrent(appContext) != false
         try {
+            var browserTarget = false
             val filled = withTimeoutOrNull(timeout) {
                 var fillAttempt = attempt
                 while (isCurrent()) {
@@ -1466,7 +1478,9 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     if (!isCurrent()) return@withTimeoutOrNull false
                     val currentUsername = nativeEntry?.username ?: username
                     val currentPassword = nativeEntry?.password ?: password
+                    browserTarget = AutofillRequestContextPolicy.isKnownBrowser(target)
                     val accepted = MonicaAccessibilityService.requestCredentialFill(
+                        credentialWebsite = nativeEntry?.website ?: credentialWebsite,
                         targetPackageName = target,
                         username = currentUsername,
                         password = currentPassword,
@@ -1482,14 +1496,15 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     AutofillLogger.i("PICKER",
                         "Manual accessibility fill attempt: attempt=$fillAttempt, filled=$accepted, " +
                             "activePackage=$activePackage, expectedPackage=${expectedTargetPackage.orEmpty().ifBlank { "any" }}")
-                    if (accepted) return@withTimeoutOrNull true
+                    // A retry must never pick a different browser form after a partial write.
+                    if (accepted || browserTarget) return@withTimeoutOrNull accepted
                     if (fillAttempt++ >= MANUAL_ACCESSIBILITY_MAX_ATTEMPTS) return@withTimeoutOrNull false
                     delay(MANUAL_ACCESSIBILITY_RETRY_DELAY_MS)
                 }
                 false
             } == true
             if (filled || !continuation.isAuthorized(appContext)) return
-            if (nativeAction != null || !allowClipboardFallback || !expectedTargetPackage.isNullOrBlank()) {
+            if (browserTarget || nativeAction != null || !allowClipboardFallback || !expectedTargetPackage.isNullOrBlank()) {
                 android.widget.Toast.makeText(appContext, R.string.autofill_active_fill_target_unavailable,
                     android.widget.Toast.LENGTH_SHORT).show()
             } else if (preferPasswordField && username.isBlank()) {

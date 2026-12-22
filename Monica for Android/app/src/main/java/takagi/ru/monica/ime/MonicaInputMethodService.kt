@@ -1,5 +1,6 @@
 package takagi.ru.monica.ime
 
+import takagi.ru.monica.service.MonicaAccessibilityService
 import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.bitwarden.BitwardenVaultLabels
 import androidx.compose.runtime.CompositionLocalProvider
@@ -471,8 +472,11 @@ open class MonicaInputMethodService : InputMethodService() {
         val activePackageName = uiState.value.activePackageName.takeIf { it.isNotBlank() }
         uiState.update { it.copy(isSearchEditing = false) }
         runCatching {
+            val address = activePackageName?.let(MonicaAccessibilityService::currentBrowserAddress)
             val pickerArgs = AutofillPickerActivityV2.Args(
                 applicationId = activePackageName,
+                webDomain = address?.host,
+                webScheme = address?.scheme,
                 isSaveMode = false,
                 rememberLastFilled = false
             )

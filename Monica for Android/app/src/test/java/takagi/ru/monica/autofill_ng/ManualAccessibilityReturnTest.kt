@@ -54,7 +54,13 @@ class ManualAccessibilityReturnTest {
             packageName = pkg
             viewIdResourceName = "$pkg:id/url_bar"
             text = url
+            isVisibleToUser = true
         })
+        val form = if (url == null) root else {
+            val page = AccessibilityNodeInfo.obtain(View(context)).apply { className = "android.webkit.WebView" }
+            shadowOf(root).addChild(page)
+            AccessibilityNodeInfo.obtain(View(context)).also { shadowOf(page).addChild(it) }
+        }
         if (editable) listOf("username", "password").forEachIndexed { index, id ->
             val node = AccessibilityNodeInfo.obtain(View(context)).apply {
                 packageName = pkg
@@ -75,7 +81,7 @@ class ManualAccessibilityReturnTest {
                     true
                 } else false
             }
-            shadowOf(root).addChild(node)
+            shadowOf(form).addChild(node)
         }
         AccessibilityNodeInfo::class.java.getDeclaredMethod("setSealed", Boolean::class.javaPrimitiveType).invoke(root, true)
         shadowOf(service).setRootInActiveWindow(root)
@@ -86,7 +92,7 @@ class ManualAccessibilityReturnTest {
         val picker = Robolectric.buildActivity(AutofillPickerActivityV2::class.java).get()
         val method = AutofillPickerActivityV2::class.java.declaredMethods.single { it.name == "requestManualAccessibilityFillWithRetry" }
         method.isAccessible = true
-        method.invoke(picker, context, context.packageName, target, "synthetic-user", "Synthetic-secret!", false, 1, false, null, domain, continuation)
+        method.invoke(picker, context, context.packageName, target, "synthetic-user", "Synthetic-secret!", false, 1, false, null, domain, "https://login.example.test", continuation)
     }
 
     @Test fun targetReturningAfterRotationStillReceivesCredentials() = runBlocking {
@@ -152,6 +158,23 @@ class ManualAccessibilityReturnTest {
     @Test fun neverReturningTargetEndsWithoutWritingToSystemControls() = runBlocking {
         showWindow("android", editable = true)
         returnAndFill()
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun keyboardReadsOnlyTheActiveBrowsersExplicitScheme() {
+        val browser = "com.android.chrome"
+        showWindow(browser, url = "https://login.example.test")
+        assertEquals("https", MonicaAccessibilityService.currentBrowserAddress(browser)?.scheme)
+        assertEquals(null, MonicaAccessibilityService.currentBrowserAddress("org.mozilla.firefox"))
+        showWindow(browser, url = "login.example.test:8080")
+        assertEquals(null, MonicaAccessibilityService.currentBrowserAddress(browser))
+        showWindow(browser, url = "http://login.example.test:8080")
+        assertEquals("http", MonicaAccessibilityService.currentBrowserAddress(browser)?.scheme)
+    }
+
+    @Test fun tileWithoutDomainStillRequiresTheSelectedWebsite() = runBlocking {
+        showWindow("com.android.chrome", editable = true, url = "https://other.example.test")
+        returnAndFill("com.android.chrome")
         assertTrue(writes.isEmpty())
     }
 

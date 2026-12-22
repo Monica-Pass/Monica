@@ -2394,7 +2394,7 @@ class AutofillFlowInstrumentedTest {
                 it.name == "scheduleManualAccessibilityFill"
             }.apply { isAccessible = true }
             assertEquals(true, schedule.invoke(picker, AutofillFormFixtureActivity.USERNAME,
-                AutofillFormFixtureActivity.PASSWORD, false, fixturePackage, false, null, false))
+                AutofillFormFixtureActivity.PASSWORD, false, null, fixturePackage, false, null, false))
         }
         SystemClock.sleep(3_000)
         assertEquals(context.packageName, MonicaAccessibilityService.getActiveWindowPackageName())

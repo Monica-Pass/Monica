@@ -20,7 +20,7 @@ class AutofillPickerSuggestionsTest {
     private val preferences get() = AutofillPreferences(RuntimeEnvironment.getApplication())
     private val target = "com.example.native"
     private val native = AutofillPickerActivityV2.Args(applicationId = target)
-    private val web = AutofillPickerActivityV2.Args(applicationId = "com.android.chrome", webDomain = "accounts.example.test")
+    private val web = AutofillPickerActivityV2.Args(applicationId = "com.android.chrome", webDomain = "accounts.example.test", webScheme = "https")
     private val entries = listOf(
         entry(1, "https://accounts.example.test/login"),
         entry(2, "", "com.other.native|androidapp://$target"),
@@ -32,6 +32,17 @@ class AutofillPickerSuggestionsTest {
         preferences.setBitwardenSubdomainMatchEnabled(true)
         preferences.setDomainMatchStrategy(DomainMatchStrategy.BASE_DOMAIN)
         preferences.setV2DefaultSourceFilter(AutofillPreferences.AutofillDefaultSourceFilter.ALL)
+    }
+
+    @Test fun browserSuggestionsRequireTransportEvidenceEvenAfterUnlock(): Unit = runBlocking {
+        for (scheme in listOf(null, "http")) {
+            val request = web.copy(webScheme = scheme)
+            assertTrue(suggestions(entries, request).isEmpty())
+            assertTrue(suggestions(entries, request.copy(suggestedPasswordIds = longArrayOf(1))).isEmpty())
+            assertTrue(suggestions(entries, request.copy(refreshLoginSuggestions = true)).isEmpty())
+        }
+        val http = entry(9, "http://accounts.example.test")
+        assertEquals(listOf(9L), suggestions(entries + http, web.copy(webScheme = "http")))
     }
 
     @Test fun campusPickerAndPostUnlockRefreshKeepUniversitiesSeparate(): Unit = runBlocking {

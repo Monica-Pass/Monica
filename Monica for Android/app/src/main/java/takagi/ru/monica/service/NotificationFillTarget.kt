@@ -1,5 +1,6 @@
 package takagi.ru.monica.service
 
+import takagi.ru.monica.autofill_ng.AutofillRequestContextPolicy
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -88,8 +89,17 @@ internal class NotificationFillTarget private constructor(
             }
             val address = browserAddress(root)
             // Known browsers must supply a current, matching address; an empty address fails closed.
-            if (address != null && (AutofillHostPolicy.host(address) == null ||
-                    AutofillHostPolicy.host(address) != AutofillHostPolicy.host(request.args.webDomain))) return null
+            if (AutofillRequestContextPolicy.isKnownBrowser(request.args.applicationId.orEmpty())) {
+                val url = AutofillHostPolicy.explicitAddress(address) ?: return null
+                if (url.host != AutofillHostPolicy.host(request.args.webDomain) ||
+                    !url.scheme.equals(request.args.webScheme, true)) return null
+                if (documents.isEmpty() || nodes.values.any { field ->
+                        generateSequence(field.parent) { it.parent }.take(32).none { it in documents }
+                    }) return null
+                val parent = nodes.values.firstOrNull()?.parent ?: return null
+                if (nodes.values.any { it.parent != parent }) return null
+                if (nodes.size > 1 && parent.className?.toString()?.endsWith("WebView") == true) return null
+            }
             return Snapshot(root, documents, nodes, address)
         }
     }

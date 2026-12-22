@@ -1,5 +1,7 @@
 package takagi.ru.monica.service
 
+import takagi.ru.monica.autofill_ng.AutofillRequestContextPolicy
+import takagi.ru.monica.autofill_ng.AutofillHostPolicy
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
@@ -157,6 +159,7 @@ class MonicaAccessibilityService : AccessibilityService() {
             beforeWrite: suspend () -> Boolean = { true },
             isAuthorizationCurrent: () -> Boolean = { true },
             expectedWebDomain: String? = null,
+            credentialWebsite: String? = null,
         ): Boolean {
             return activeInstance?.fillCredentialsInActiveWindow(
                 targetPackageName = targetPackageName,
@@ -166,7 +169,16 @@ class MonicaAccessibilityService : AccessibilityService() {
                 beforeWrite = beforeWrite,
                 isAuthorizationCurrent = isAuthorizationCurrent,
                 expectedWebDomain = expectedWebDomain,
+                credentialWebsite = credentialWebsite,
             ) ?: false
+        }
+
+        internal fun currentBrowserAddress(packageName: String): okhttp3.HttpUrl? {
+            val service = activeInstance ?: return null
+            val spec = browserSpecsByPackage[packageName] ?: return null
+            val root = service.rootInActiveWindow ?: return null
+            if (root.packageName?.toString() != packageName) return null
+            return AutofillHostPolicy.explicitAddress(service.findBrowserUrl(root, spec))
         }
 
         fun getActiveWindowPackageName(): String? {
@@ -268,13 +280,12 @@ class MonicaAccessibilityService : AccessibilityService() {
                 lastScanTime = now
 
                 val root = rootInActiveWindow ?: event.source ?: return
-                val url = findBrowserUrl(root, browserSpec) ?: return
-
-                if (packageName == lastPackageName && url == lastUrl) return
+                val url = findBrowserUrl(root, browserSpec)
+                BrowserAutofillContextStore.update(packageName, url.orEmpty())
+                if (url == null || (packageName == lastPackageName && url == lastUrl)) return
 
                 lastPackageName = packageName
                 lastUrl = url
-                BrowserAutofillContextStore.update(packageName, url)
                 ValidatorContextManager.updateContext(packageName, url)
                 Log.d(TAG, "Updated browser context: pkg=$packageName, hasUrl=${url.isNotBlank()}")
                 return
@@ -324,6 +335,7 @@ class MonicaAccessibilityService : AccessibilityService() {
         beforeWrite: suspend () -> Boolean = { true },
         isAuthorizationCurrent: () -> Boolean = { true },
         expectedWebDomain: String? = null,
+        credentialWebsite: String? = null,
     ): Boolean = runCatching {
         if (!isAuthorizationCurrent()) return@runCatching false
         val root = rootInActiveWindow ?: return@runCatching false
@@ -337,9 +349,37 @@ class MonicaAccessibilityService : AccessibilityService() {
             return@runCatching false
         }
 
+        val browserSpec = browserSpecsByPackage[activePackageName]
+        val browser = AutofillRequestContextPolicy.isKnownBrowser(activePackageName)
+        val originalUrl = browserSpec?.let { findBrowserUrl(root, it) }
+        if (browser) {
+            val url = AutofillHostPolicy.explicitAddress(originalUrl) ?: return@runCatching false
+            if (credentialWebsite != null && !AutofillHostPolicy.matchesBrowserCredential(url, credentialWebsite)) {
+                return@runCatching false
+            }
+            if (credentialWebsite == null && (expectedWebDomain == null || !url.isHttps)) return@runCatching false
+        }
+        if (expectedWebDomain != null && AutofillHostPolicy.host(originalUrl) != expectedWebDomain) {
+            return@runCatching false
+        }
         val focusedNode = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
             ?: root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
-        val candidates = collectFillCandidates(root, focusedNode)
+        val initial = collectFillCandidates(root, focusedNode)
+        val anchor = initial.singleOrNull { it.isFocused }?.node
+        val web = browser || initial.any { isWebInput(it.node) }
+        if (web && initial.any { it.isFocused && it.type == FillFieldType.EXCLUDED }) return@runCatching false
+        if (web && (anchor == null || !isWebInput(anchor))) return@runCatching false
+        val container = if (web) anchor?.parent ?: return@runCatching false else null
+        fun scoped(fields: List<FillCandidate>): List<FillCandidate> {
+            if (container == null) return fields
+            if (fields.singleOrNull { it.isFocused }?.node != anchor) return emptyList()
+            // A flattened document root provides no form boundary. Only fill the focused control.
+            if (container.className?.toString()?.endsWith("WebView") == true) {
+                return fields.filter { it.node == anchor }
+            }
+            return fields.filter { it.node.parent == container }
+        }
+        val candidates = scoped(initial)
         if (candidates.isEmpty()) {
             Log.d(TAG, "Skip accessibility fill: no editable candidates")
             return@runCatching false
@@ -376,22 +416,21 @@ class MonicaAccessibilityService : AccessibilityService() {
 
         var usernameFilled = false
         var passwordFilled = false
-        val browserSpec = browserSpecsByPackage[activePackageName]
-        val originalUrl = browserSpec?.let { findBrowserUrl(root, it) }
-        if (expectedWebDomain != null &&
-            takagi.ru.monica.autofill_ng.AutofillHostPolicy.host(originalUrl) != expectedWebDomain) return@runCatching false
-        fun targetIsCurrent(): Boolean {
+        fun targetIsCurrent(target: AccessibilityNodeInfo?): Boolean {
+            if (container != null && (anchor == null || !anchor.refresh() || !anchor.isFocused ||
+                    anchor.parent != container || target == null || !target.refresh() ||
+                    !target.isVisibleToUser || !target.isEnabled || target.parent != container)) return false
             val current = rootInActiveWindow ?: return false
             return isAuthorizationCurrent() && current.windowId == activeWindowId &&
                 current.packageName?.toString() == activePackageName &&
                 (browserSpec == null || findBrowserUrl(current, browserSpec) == originalUrl)
         }
 
-        if (username.isNotBlank()) {
-            if (!beforeWrite() || !targetIsCurrent()) return@runCatching false
+        if (username.isNotBlank() && usernameCandidate != null) {
+            if (!beforeWrite() || !targetIsCurrent(usernameCandidate.node)) return@runCatching false
             // Do not retrigger username input handlers during a bounded retry.
-            usernameFilled = usernameCandidate?.node?.text?.toString() == username ||
-                setNodeText(usernameCandidate?.node, username, ::targetIsCurrent)
+            usernameFilled = usernameCandidate.node.text?.toString() == username ||
+                setNodeText(usernameCandidate.node, username) { targetIsCurrent(usernameCandidate.node) }
         }
         if (password.isNotBlank() && passwordCandidate != null) {
             if (usernameFilled && usernameCandidate != null && isWebInput(usernameCandidate.node)) {
@@ -404,10 +443,10 @@ class MonicaAccessibilityService : AccessibilityService() {
                 currentRoot.packageName?.toString() != activePackageName ||
                 (browserSpec != null && findBrowserUrl(currentRoot, browserSpec) != originalUrl)
             ) return@runCatching false
-            val currentCandidates = collectFillCandidates(
+            val currentCandidates = scoped(collectFillCandidates(
                 currentRoot,
                 currentRoot.findFocus(AccessibilityNodeInfo.FOCUS_INPUT),
-            )
+            ))
             val currentPassword = selectBestCandidate(
                 candidates = currentCandidates,
                 preferredType = FillFieldType.PASSWORD,
@@ -416,8 +455,9 @@ class MonicaAccessibilityService : AccessibilityService() {
                     preferPasswordField && it.isFocused && it.type == FillFieldType.UNKNOWN
                 }?.node,
             ) ?: return@runCatching false
-            if (!beforeWrite() || !targetIsCurrent()) return@runCatching false
-            passwordFilled = setNodeText(currentPassword.node, password, ::targetIsCurrent)
+            if (web && currentPassword.node != passwordCandidate.node) return@runCatching false
+            if (!beforeWrite() || !targetIsCurrent(currentPassword.node)) return@runCatching false
+            passwordFilled = setNodeText(currentPassword.node, password) { targetIsCurrent(currentPassword.node) }
             if (passwordFilled && isWebInput(currentPassword.node)) {
                 // A renderer may acknowledge SET_TEXT before a pending input
                 // handler replaces the control. Do not stop the caller's bounded
@@ -554,8 +594,10 @@ class MonicaAccessibilityService : AccessibilityService() {
                 // page controls or accept a page-provided field as the address bar.
                 if (node.className?.toString()?.endsWith("WebView") == true) return@runCatching
                 val viewId = node.viewIdResourceName.orEmpty()
-                if (browserSpec.urlFieldIds.any { viewId.endsWith(it) }) {
-                    extractNodeText(node)?.let { return it }
+                if (viewId.startsWith("${browserSpec.packageName}:id/") &&
+                    viewId.substringAfterLast('/') in browserSpec.urlFieldIds) {
+                    if (node.isFocused || !node.isVisibleToUser) return null
+                    return node.text?.toString()?.trim()?.takeIf { AutofillHostPolicy.host(it) != null }
                 }
 
                 if (depth < MAX_SCAN_DEPTH) {
@@ -570,19 +612,6 @@ class MonicaAccessibilityService : AccessibilityService() {
         }
 
         return null
-    }
-
-    private fun extractNodeText(node: AccessibilityNodeInfo): String? {
-        return sequenceOf(
-            node.text?.toString(),
-            node.contentDescription?.toString(),
-            node.hintText?.toString(),
-        ).mapNotNull { it?.trim() }
-            .firstOrNull { candidate ->
-                candidate.isNotBlank() &&
-                    candidate.any { it == '.' || it == ':' || it == '/' } &&
-                    !candidate.startsWith("Search", ignoreCase = true)
-            }
     }
 
     private fun collectFillCandidates(

@@ -15,7 +15,10 @@ internal object AutofillPickerSuggestions {
     ): List<PasswordEntry> {
         val scope = activeScope ?: if (args.suggestedPasswordIds == null || args.refreshLoginSuggestions)
             preferences.v2DefaultScope.first() else null
-        val scoped = if (scope == null) entries else entries.filter { it.matchesAutofillScope(scope) }
+        val scoped = entries.filter {
+            (scope == null || it.matchesAutofillScope(scope)) &&
+                AutofillHostPolicy.allowsBrowserSuggestion(args.applicationId.orEmpty(), args.webDomain, args.webScheme, it.website)
+        }
         val supplied = args.suggestedPasswordIds?.let { ids ->
             val byId = scoped.associateBy { it.id }
             ids.distinct().mapNotNull(byId::get)

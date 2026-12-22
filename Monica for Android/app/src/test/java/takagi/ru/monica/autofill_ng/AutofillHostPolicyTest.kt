@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AutofillHostPolicyTest {
+    @Test fun browserCredentialRequiresMatchingHostSchemeAndPort() {
+        val website = "https://accounts.example.test"
+        assertNull(AutofillHostPolicy.explicitAddress("accounts.example.test"))
+        for (url in listOf("http://accounts.example.test", "https://accounts.example.test:8080",
+                "https://other.example.test", "https://accounts.example.test.evil.test")) {
+            assertFalse(AutofillHostPolicy.matchesBrowserCredential(
+                requireNotNull(AutofillHostPolicy.explicitAddress(url)), website))
+        }
+        val secure = requireNotNull(AutofillHostPolicy.explicitAddress("https://ACCOUNTS.example.test:443/login"))
+        assertTrue(AutofillHostPolicy.matchesBrowserCredential(secure, "https://other.test，$website"))
+        assertFalse(AutofillHostPolicy.matchesBrowserCredential(secure, ""))
+    }
+
     @Test fun ipv4HostRecoveryPreservesTheWholeAddress() {
         for (value in listOf("192.168.1.1", "192.168.1.1:8080", "http://192.168.1.1:8080/login?q=1")) {
             assertEquals(value, "192.168.1.1", AutofillHostPolicy.host(value))

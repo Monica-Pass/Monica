@@ -40,7 +40,7 @@ class AccessibilityCredentialFillTest {
 
     @After fun tearDown() { controller.destroy() }
 
-    private fun field(id: String, hint: String, inputType: Int, focused: Boolean = false, top: Int = 100): AccessibilityNodeInfo {
+    private fun field(id: String, hint: String, inputType: Int, focused: Boolean = false, top: Int = 100, parent: AccessibilityNodeInfo = root): AccessibilityNodeInfo {
         val node = AccessibilityNodeInfo.obtain(View(RuntimeEnvironment.getApplication()))
         node.packageName = "audit.login"
         node.viewIdResourceName = "audit.login:id/$id"
@@ -58,7 +58,7 @@ class AccessibilityCredentialFillTest {
                 true
             } else action != AccessibilityNodeInfo.ACTION_PASTE
         }
-        shadowOf(root).addChild(node)
+        shadowOf(parent).addChild(node)
         return node
     }
 
@@ -68,6 +68,79 @@ class AccessibilityCredentialFillTest {
         return runBlocking {
             service.fillCredentialsInActiveWindow("audit.login",username,password,preferPassword)
         }
+    }
+
+    private fun container(parent: AccessibilityNodeInfo, name: String): AccessibilityNodeInfo {
+        val node = AccessibilityNodeInfo.obtain(View(RuntimeEnvironment.getApplication()))
+        node.className = name
+        shadowOf(parent).addChild(node)
+        return node
+    }
+
+    private fun browserFill(
+        address: String,
+        website: String = "https://accounts.example.test",
+        beforeWrite: (AccessibilityNodeInfo) -> Unit = {},
+    ): Boolean {
+        root.packageName = "com.android.chrome"
+        val toolbar = field("url_bar", "", InputType.TYPE_CLASS_TEXT, top = 0)
+        toolbar.viewIdResourceName = "com.android.chrome:id/url_bar"
+        toolbar.text = address
+        toolbar.isEditable = false
+        AccessibilityNodeInfo::class.java.getDeclaredMethod("setSealed", Boolean::class.javaPrimitiveType)
+            .invoke(root, true)
+        return runBlocking {
+            service.fillCredentialsInActiveWindow("com.android.chrome", "account", "secret", false,
+                credentialWebsite = website, beforeWrite = {
+                    beforeWrite(toolbar)
+                    true
+                })
+        }
+    }
+
+    @Test fun manualBrowserReturnChecksSavedWebsiteWithoutAnInitialDomain() {
+        val page = container(root, "android.webkit.WebView")
+        field("username", "Username", InputType.TYPE_CLASS_TEXT, focused = true, parent = page)
+        assertFalse(browserFill("https://other.example.test"))
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun missingSchemeCannotAuthorizeAnHttpsCredential() {
+        val page = container(root, "android.webkit.WebView")
+        field("username", "Username", InputType.TYPE_CLASS_TEXT, focused = true, parent = page)
+        assertFalse(browserFill("accounts.example.test:8080"))
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun addressChangeBetweenFieldsCancelsThePasswordWrite() {
+        val form = container(container(root, "android.webkit.WebView"), "android.view.ViewGroup")
+        field("username", "Username", InputType.TYPE_CLASS_TEXT, focused = true, parent = form)
+        field("password", "Password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            top = 220, parent = form).text = "••••"
+        assertFalse(browserFill("https://accounts.example.test") { toolbar ->
+            if (writes.isNotEmpty()) toolbar.text = "https://other.example.test"
+        })
+        assertEquals(mapOf("username" to "account"), writes)
+    }
+
+    @Test fun separateWebContainersNeverShareCredentials() {
+        val page = container(root, "android.webkit.WebView")
+        val form = container(page, "android.view.ViewGroup")
+        val other = container(page, "android.view.ViewGroup")
+        field("username", "Username", InputType.TYPE_CLASS_TEXT, focused = true, parent = form)
+        field("password", "Password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            top = 220, parent = other)
+        assertTrue(browserFill("https://accounts.example.test/login"))
+        assertEquals(mapOf("username" to "account"), writes)
+    }
+
+    @Test fun sameFormAllowsBothFieldsWithAnExplicitMatchingOrigin() {
+        val form = container(container(root, "android.webkit.WebView"), "android.view.ViewGroup")
+        field("username", "Username", InputType.TYPE_CLASS_TEXT, focused = true, parent = form)
+        field("password", "Password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            top = 220, parent = form).text = "••••"
+        assertTrue(browserFill("https://accounts.example.test/login", "https://other.test, accounts.example.test"))
+        assertEquals(mapOf("username" to "account", "password" to "secret"), writes)
     }
 
     @Test fun usernameOnlyStepReceivesUsernameAndNeverPassword() {
@@ -224,7 +297,7 @@ class AccessibilityCredentialFillTest {
         val actions = mutableListOf<Int>()
         shadowOf(user).setOnPerformActionListener { action, _ -> actions += action; false }
         assertFalse(fill(password = ""))
-        assertEquals(listOf(AccessibilityNodeInfo.ACTION_SET_TEXT), actions)
+        assertTrue(actions.isEmpty())
     }
 
     @Test fun browserToolbarScanIgnoresPageContentAndThrottlesMissingToolbar() {
@@ -232,6 +305,7 @@ class AccessibilityCredentialFillTest {
         val page = field("url_bar", "", InputType.TYPE_CLASS_TEXT)
         root.className = "android.webkit.WebView"
         root.packageName = browser
+        page.viewIdResourceName = "$browser:id/url_bar"
         page.text = "page.example.test"
         BrowserAutofillContextStore.update(browser, "")
         fun event(type: Int) {
