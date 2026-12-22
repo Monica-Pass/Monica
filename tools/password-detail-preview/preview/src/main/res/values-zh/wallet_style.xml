@@ -1,0 +1,15 @@
+<resources>
+    <string name="ws_title">卡叠</string>
+    <string name="ws_classic">经典</string>
+    <string name="ws_flat">层叠</string>
+    <string name="ws_transit">城市交通卡</string>
+    <string name="ws_bank">储蓄卡</string>
+    <string name="ws_cafe">咖啡卡</string>
+    <string name="ws_member">会员卡</string>
+    <string name="ws_library">借阅证</string>
+    <string name="ws_gym">健身卡</string>
+    <string name="ws_cinema">电影卡</string>
+    <string name="ws_travel">旅行卡</string>
+    <string name="ws_name">名称</string>
+    <string name="ws_number">卡号尾数</string>
+</resources>

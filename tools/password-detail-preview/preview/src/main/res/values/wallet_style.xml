@@ -1,0 +1,15 @@
+<resources>
+    <string name="ws_title">Card stack</string>
+    <string name="ws_classic">Classic</string>
+    <string name="ws_flat">Stack</string>
+    <string name="ws_transit">Transit pass</string>
+    <string name="ws_bank">Debit card</string>
+    <string name="ws_cafe">Coffee club</string>
+    <string name="ws_member">Member card</string>
+    <string name="ws_library">Library pass</string>
+    <string name="ws_gym">Gym pass</string>
+    <string name="ws_cinema">Cinema club</string>
+    <string name="ws_travel">Travel pass</string>
+    <string name="ws_name">Name</string>
+    <string name="ws_number">Ending in</string>
+</resources>

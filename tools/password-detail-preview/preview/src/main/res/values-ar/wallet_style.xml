@@ -1,0 +1,15 @@
+<resources>
+    <string name="ws_title">البطاقات</string>
+    <string name="ws_classic">كلاسيكي</string>
+    <string name="ws_flat">مكدس</string>
+    <string name="ws_transit">بطاقة النقل</string>
+    <string name="ws_bank">بطاقة الخصم</string>
+    <string name="ws_cafe">بطاقة القهوة</string>
+    <string name="ws_member">بطاقة العضوية</string>
+    <string name="ws_library">بطاقة المكتبة</string>
+    <string name="ws_gym">بطاقة النادي</string>
+    <string name="ws_cinema">بطاقة السينما</string>
+    <string name="ws_travel">بطاقة السفر</string>
+    <string name="ws_name">الاسم</string>
+    <string name="ws_number">آخر الأرقام</string>
+</resources>

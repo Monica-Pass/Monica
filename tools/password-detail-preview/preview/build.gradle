@@ -18,6 +18,7 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/bitwarden/ui/BitwardenVaultMotion.kt',
             'takagi/ru/monica/ui/animation/AnimationUtils.kt',
             'takagi/ru/monica/ui/animation/MotionRefreshRate.kt',
+            'takagi/ru/monica/ui/cardwallet/WalletStackMotion.kt',
             'takagi/ru/monica/ui/components/ExpressiveLazyListScrollbar.kt',
             'takagi/ru/monica/ui/components/ExpressiveScrollbarAxis.kt',
             'takagi/ru/monica/ui/components/MonicaExpansion.kt',
