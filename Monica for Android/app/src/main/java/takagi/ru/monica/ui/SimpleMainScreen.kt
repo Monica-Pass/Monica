@@ -55,6 +55,7 @@ import takagi.ru.monica.ui.screens.key
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.screens.toTrashScopeFilter
 import takagi.ru.monica.ui.cardwallet.WalletStackOverlayHost
+import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.DockEntry
 import takagi.ru.monica.ui.dockfab.DockActionGroup
 import takagi.ru.monica.ui.dockfab.DockSearchProvider
@@ -112,6 +113,9 @@ import takagi.ru.monica.ui.screens.AddEditBillingAddressScreen
 import takagi.ru.monica.ui.cardwallet.toCreateStorageTargetOrNull
 import takagi.ru.monica.utils.SettingsManager
 import takagi.ru.monica.ui.screens.AddEditDocumentScreen
+
+internal val AppSettings.cardWalletTab: CardWalletTab
+    get() = CardWalletTab.entries.firstOrNull { it.name == lastCardWalletTab } ?: CardWalletTab.ALL
 
 // Keep this file as orchestration layer: state wiring + tab routing + pane transitions.
 // Feature-specific rendering should stay in dedicated composables/files.
@@ -725,7 +729,7 @@ fun SimpleMainScreen(
     var onStackWalletCards by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     // CardWallet state
-    var cardWalletSubTab by rememberSaveable { mutableStateOf(CardWalletTab.ALL) }
+    val cardWalletSubTab = appSettings.cardWalletTab
     var walletTrashOpen by rememberSaveable { mutableStateOf(false) }
     var cardWalletBitwardenVaultId by rememberSaveable { mutableStateOf<Long?>(null) }
     var noteBitwardenVaultId by remember { mutableStateOf<Long?>(null) }
@@ -1607,7 +1611,7 @@ fun SimpleMainScreen(
 
     val cardWalletContentState = CardWalletContentState(
         currentTab = cardWalletSubTab,
-        onTabSelected = { cardWalletSubTab = it },
+        onTabSelected = { settingsViewModel.updateLastCardWalletTab(it.name) },
         showTrash = walletTrashOpen,
         onOpenTrash = {
             isDocumentSelectionMode = false

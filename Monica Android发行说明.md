@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 卡包会记住上次选择的快速筛选。重新打开应用时，会继续显示所选的银行卡、证件等类型，手动切回“全部”也会保留。
 - 修复导入缺少名称列的浏览器 CSV 时，密码可能出现在用户名栏的问题。现在按表头匹配网址、用户名和密码，缺少名称时用网址作标题，跳过列数与表头不符的行。
 - 密码库将同一 KDBX 条目中的密码、验证码和通行密钥显示在同一张卡片上。点按盾牌可打开验证器，点按钥匙可查看通行密钥详情。
 - 浏览器无障碍填充会核对所选账号的网址，并限制在当前焦点所在的表单容器内。无法确认连接协议时，Monica 会暂停推荐和无障碍填充。
@@ -73,6 +74,7 @@
 
 ## English
 
+- The wallet now remembers your last quick filter across app restarts, including bank cards, documents, and All.
 - Fixed a browser CSV import issue that could put passwords in the username field when the name column was missing. Monica now matches fields by header, uses the URL as the title when needed, and skips rows whose column count differs from the header.
 - The vault now shows the password, verification code and passkey from one KDBX entry on a single card. Tap the shield to open the authenticator or the key to view passkey details.
 - Browser accessibility fill checks the selected account’s website and stays within the focused form container. Monica withholds suggestions and accessibility fill when it cannot verify the connection scheme.

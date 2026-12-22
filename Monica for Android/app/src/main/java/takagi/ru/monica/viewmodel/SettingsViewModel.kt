@@ -610,6 +610,12 @@ class SettingsViewModel(
         }
     }
 
+    fun updateLastCardWalletTab(tab: String) {
+        viewModelScope.launch {
+            settingsManager.updateLastCardWalletTab(tab)
+        }
+    }
+
     fun categoryFilterStateFlow(scope: String): Flow<SavedCategoryFilterState> {
         return settingsManager.categoryFilterStateFlow(scope)
     }

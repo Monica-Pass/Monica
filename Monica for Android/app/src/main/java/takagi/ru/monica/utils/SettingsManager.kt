@@ -310,6 +310,7 @@ class SettingsManager(private val context: Context) {
         private val PASSWORD_CONTENT_EDITOR_ENABLED_KEY = booleanPreferencesKey("password_content_editor_enabled")
         private val SEPARATE_USERNAME_ACCOUNT_ENABLED_KEY = booleanPreferencesKey("separate_username_account_enabled")
         private val KEEPASS_DX_LIKE_MUTATION_ENABLED_KEY = booleanPreferencesKey("keepass_dx_like_mutation_enabled")
+        private val LAST_CARD_WALLET_TAB_KEY = stringPreferencesKey("last_card_wallet_tab")
         private val LAST_PASSWORD_CATEGORY_FILTER_TYPE_KEY = stringPreferencesKey("last_password_category_filter_type")
         private val LAST_PASSWORD_CATEGORY_FILTER_PRIMARY_ID_KEY = longPreferencesKey("last_password_category_filter_primary_id")
         private val LAST_PASSWORD_CATEGORY_FILTER_SECONDARY_ID_KEY = longPreferencesKey("last_password_category_filter_secondary_id")
@@ -801,6 +802,7 @@ class SettingsManager(private val context: Context) {
             passwordContentEditorEnabled = preferences[PASSWORD_CONTENT_EDITOR_ENABLED_KEY] ?: false,
             separateUsernameAccountEnabled = preferences[SEPARATE_USERNAME_ACCOUNT_ENABLED_KEY] ?: false,
             keepassDxLikeMutationEnabled = preferences[KEEPASS_DX_LIKE_MUTATION_ENABLED_KEY] ?: false,
+            lastCardWalletTab = preferences[LAST_CARD_WALLET_TAB_KEY],
             lastPasswordCategoryFilterType = preferences[LAST_PASSWORD_CATEGORY_FILTER_TYPE_KEY] ?: "all",
             lastPasswordCategoryFilterPrimaryId = preferences[LAST_PASSWORD_CATEGORY_FILTER_PRIMARY_ID_KEY],
             lastPasswordCategoryFilterSecondaryId = preferences[LAST_PASSWORD_CATEGORY_FILTER_SECONDARY_ID_KEY],
@@ -1888,6 +1890,16 @@ class SettingsManager(private val context: Context) {
     suspend fun updateKeepassDxLikeMutationEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[KEEPASS_DX_LIKE_MUTATION_ENABLED_KEY] = enabled
+        }
+    }
+
+    suspend fun updateLastCardWalletTab(tab: String?) {
+        dataStore.edit { preferences ->
+            if (tab == null) {
+                preferences.remove(LAST_CARD_WALLET_TAB_KEY)
+            } else {
+                preferences[LAST_CARD_WALLET_TAB_KEY] = tab
+            }
         }
     }
 
