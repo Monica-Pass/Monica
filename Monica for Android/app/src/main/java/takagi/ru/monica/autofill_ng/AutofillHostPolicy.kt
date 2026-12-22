@@ -26,6 +26,10 @@ internal object AutofillHostPolicy {
 
     fun host(value: String?): String? = address(value)?.host
 
+    // OkHttp ships the Public Suffix List (including private suffixes) in the APK.
+    // IP addresses and suffixes themselves have no registrable domain: match them only as hosts.
+    fun baseDomain(address: HttpUrl): String = address.topPrivateDomain() ?: address.host
+
     fun origin(scheme: String, host: String): String =
         "$scheme://${if (':' in host) "[$host]" else host}"
 

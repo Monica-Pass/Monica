@@ -14,7 +14,11 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
     private val useNativeIndex: Boolean = true,
     private val cacheMetadata: Boolean = true,
 ) {
-    private class Metadata(entry: PasswordEntry, val row: RustAutofillCore.Row) {
+    private class Metadata(
+        entry: PasswordEntry,
+        val domains: Map<String, String>,
+        val row: RustAutofillCore.Row,
+    ) {
         val id = entry.id
         val title = entry.title
         val appName = entry.appName
@@ -49,11 +53,11 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
             addAll(extractNormalizedPackages(entry.appPackageName))
             extractWebsiteTokens(entry.website).mapNotNull(::extractAndroidAppPackage).forEach(::add)
         }
-        val hosts = extractNormalizedHosts(entry.website)
+        val domains = domainsByHost(entry.website)
         return Metadata(
-            entry,
+            entry, domains,
             RustAutofillCore.Row(
-                packages, hosts, hosts.map(::extractBaseDomain).toSet(),
+                packages, domains.keys, domains.values.toSet(),
                 setOf(normalizeLabel(entry.title), normalizeLabel(entry.appName)),
             ),
         )
@@ -149,10 +153,11 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
             ?.filter { it !in PACKAGE_TOKEN_STOPWORDS }
             ?.distinct()
             ?: emptyList()
-        val targetHost = normalizeHost(webDomain)
+        val target = normalizedDomain(webDomain)
+        val targetHost = target?.first
         if (!webDomain.isNullOrBlank() && targetHost == null) return emptyList()
         val preferDomainSignals = !targetHost.isNullOrBlank()
-        val targetRoot = targetHost?.let(::extractBaseDomain)
+        val targetRoot = target?.second
         val targetAppDisplayName = normalizeLabel(appDisplayName)
 
         // Strict matching always requires a domain, package or exact label signal.
@@ -187,7 +192,7 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
             if (config.defaultUriMatchDisabled) return@mapNotNull null
             scoreEntry(
                 entry = entry,
-                prepared = prepared?.metadata?.get(index)?.row,
+                prepared = prepared?.metadata?.get(index),
                 targetPackage = targetPackage,
                 targetPackageTokens = targetPackageTokens,
                 targetHost = targetHost,
@@ -221,7 +226,7 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
 
     private fun scoreEntry(
         entry: PasswordEntry,
-        prepared: RustAutofillCore.Row?,
+        prepared: Metadata?,
         targetPackage: String?,
         targetPackageTokens: List<String>,
         targetHost: String?,
@@ -233,14 +238,14 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
         val reasons = linkedSetOf<Reason>()
         var score = 0
 
-        val entryPackages = prepared?.packages ?: linkedSetOf<String>().apply {
+        val entryPackages = prepared?.row?.packages ?: linkedSetOf<String>().apply {
             extractNormalizedPackages(entry.appPackageName).forEach(::add)
             extractWebsiteTokens(entry.website)
                 .mapNotNull(::extractAndroidAppPackage)
                 .forEach(::add)
         }
-        val entryHosts = prepared?.hosts ?: extractNormalizedHosts(entry.website)
-        val entryRoots = prepared?.roots ?: entryHosts.map(::extractBaseDomain).toSet()
+        val domains = prepared?.domains ?: domainsByHost(entry.website)
+        val entryHosts = domains.keys
         // IP credentials are tied to a complete address, even with loose
         // matching enabled. A numeric title/token is never an IP identity.
         if (targetHost != null && targetHost !in entryHosts &&
@@ -256,7 +261,7 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
             reasons += Reason.EXACT_PACKAGE
         }
 
-        val entryLabels = prepared?.labels
+        val entryLabels = prepared?.row?.labels
             ?: setOf(normalizeLabel(entry.title), normalizeLabel(entry.appName))
         if (!preferDomainSignals &&
             config.allowPackageMatch &&
@@ -279,7 +284,10 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
 
         if (!targetHost.isNullOrBlank() && entryHosts.isNotEmpty()) {
             val hasExactDomain = entryHosts.any { it == targetHost }
-            val hasSubdomainRelation = entryHosts.any { isSubdomainRelation(it, targetHost) }
+            // Check the boundary for this particular URL, even on entries with multiple sites.
+            val hasSubdomainRelation = domains.any { (host, root) ->
+                root == targetRoot && isSubdomainRelation(host, targetHost)
+            }
             when {
                 hasExactDomain -> {
                     score += 140
@@ -296,11 +304,11 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
                     // to base-domain scoring for strict parent/child host pairs.
                 }
 
-                entryRoots.isNotEmpty() &&
+                domains.isNotEmpty() &&
                     !targetRoot.isNullOrBlank() &&
                     !config.exactDomainOnly &&
                     config.allowBaseDomainMatch &&
-                    targetRoot in entryRoots -> {
+                    targetRoot in domains.values -> {
                     score += 100
                     reasons += Reason.BASE_DOMAIN
                 }
@@ -318,7 +326,8 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
             reasons += Reason.PACKAGE_DOMAIN_COMBO
         }
 
-        if (!config.strictOnly && score == 0) {
+        // Loose title hints must not override a saved website (e.g. two unrelated "cas" hosts).
+        if (!config.strictOnly && score == 0 && (targetHost == null || entryHosts.isEmpty())) {
             score = heuristicFallbackScore(
                 entry = entry,
                 targetPackage = if (preferDomainSignals || !config.allowPackageMatch) null else targetPackage,
@@ -422,29 +431,15 @@ class BitwardenLikeAutofillMatcherNg internal constructor(
         return raw
     }
 
-    private fun extractNormalizedHosts(value: String?): Set<String> =
-        extractWebsiteTokens(value)
-            .mapNotNull(::normalizeHost)
-            .toCollection(linkedSetOf())
+    private fun domainsByHost(value: String?): Map<String, String> =
+        extractWebsiteTokens(value).mapNotNull(::normalizedDomain).toMap()
 
-    private fun normalizeHost(value: String?): String? =
-        AutofillHostPolicy.host(value)?.removePrefix("www.")
-
-    private fun extractBaseDomain(host: String): String {
-        if (AutofillHostPolicy.isIp(host)) return host
-        val parts = host.split(".").filter { it.isNotBlank() }
-        if (parts.size < 2) return host
-
-        val twoPartTlds = setOf(
-            "co.uk", "com.cn", "net.cn", "org.cn", "gov.cn", "ac.uk",
-            "co.jp", "ne.jp", "or.jp", "com.au", "net.au", "org.au",
-        )
-        val lastTwo = parts.takeLast(2).joinToString(".")
-        return if (parts.size >= 3 && lastTwo in twoPartTlds) {
-            parts.takeLast(3).joinToString(".")
-        } else {
-            lastTwo
-        }
+    private fun normalizedDomain(value: String?): Pair<String, String>? {
+        val address = AutofillHostPolicy.address(value) ?: return null
+        val root = AutofillHostPolicy.baseDomain(address)
+        // "www" may itself be the registered label, e.g. www.github.io.
+        val host = if (address.host == root) root else address.host.removePrefix("www.")
+        return host to root
     }
 
     private fun isSubdomainRelation(left: String, right: String): Boolean {

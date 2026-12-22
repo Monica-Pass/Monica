@@ -34,6 +34,21 @@ class AutofillPickerSuggestionsTest {
         preferences.setV2DefaultSourceFilter(AutofillPreferences.AutofillDefaultSourceFilter.ALL)
     }
 
+    @Test fun campusPickerAndPostUnlockRefreshKeepUniversitiesSeparate(): Unit = runBlocking {
+        val candidates = listOf(
+            entry(1, "https://cas.yangtzeu.edu.cn/login"),
+            entry(2, "https://passport.neea.edu.cn/Home"),
+            entry(3, "mail.yangtzeu.edu.cn"),
+        )
+        val request = web.copy(webDomain = "cas.yangtzeu.edu.cn")
+        assertEquals(listOf(1L, 3L), suggestions(candidates, request))
+        assertEquals(listOf(1L, 3L), suggestions(candidates, request.copy(
+            suggestedPasswordIds = longArrayOf(1), refreshLoginSuggestions = true,
+        )))
+        preferences.setDomainMatchStrategy(DomainMatchStrategy.EXACT_MATCH)
+        assertEquals(listOf(1L), suggestions(candidates, request))
+    }
+
     @Test fun manualPickerUsesBoundPackageAndWebsite(): Unit = runBlocking {
         assertEquals(listOf(2L), suggestions(entries, native))
         assertEquals(listOf(1L), suggestions(entries, web))

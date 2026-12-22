@@ -9,6 +9,52 @@ import java.util.Date
 class BitwardenLikeAutofillMatcherNgTest {
     private val matcher = BitwardenLikeAutofillMatcherNg()
 
+    @Test fun campusAccountsRespectPublicSuffixesAndMatchingPreferences() {
+        val entries = listOf(
+            entry(1, "CAS", "https://cas.yangtzeu.edu.cn/login"),
+            entry(2, "Exam", "https://passport.neea.edu.cn/Home"),
+            entry(3, "Mail", "mail.yangtzeu.edu.cn"),
+            entry(4, "CAS", "cas.other.edu.cn"),
+            entry(5, "Suffix", "edu.cn"),
+            entry(6, "Campus", "yangtzeu.edu.cn"),
+            entry(7, "Lookalike", "cas.yangtzeu.edu.cn.example.org"),
+        )
+        for (cached in listOf(true, false)) {
+            val local = BitwardenLikeAutofillMatcherNg(useNativeIndex = false, cacheMetadata = cached)
+            for (strict in listOf(true, false)) {
+                val config = BitwardenLikeAutofillMatcherNg.Config(strictOnly = strict)
+                fun ids(policy: BitwardenLikeAutofillMatcherNg.Config, host: String = "CAS.YANGTZEU.EDU.CN.") =
+                    local.match(entries, "com.android.chrome", host, config = policy).map { it.id }
+                assertEquals(listOf(1L, 6L, 3L), ids(config))
+                assertEquals(listOf(1L, 6L), ids(config.copy(allowBaseDomainMatch = false)))
+                assertEquals(listOf(1L, 3L), ids(config.copy(allowSubdomainMatch = false)))
+                assertEquals(listOf(1L), ids(config.copy(exactDomainOnly = true)))
+                assertEquals(listOf(2L), ids(config, "passport.neea.edu.cn"))
+            }
+        }
+    }
+
+    @Test fun eachSavedHostUsesItsOwnRegistrableDomain() {
+        val entries = listOf(
+            entry(1, "Multiple", "edu.cn, mail.yangtzeu.edu.cn"),
+            entry(2, "Alice", "alice.github.io"),
+            entry(3, "Public suffix", "github.io"),
+            entry(4, "WWW tenant", "www.github.io"),
+            entry(5, "IDN", "mail.例子.edu.cn"),
+            entry(6, "University", "accounts.example.ac.uk"),
+        )
+        fun ids(host: String, base: Boolean = true) = matcher.match(entries, "com.android.chrome", host,
+            config = BitwardenLikeAutofillMatcherNg.Config(allowBaseDomainMatch = base)).map { it.id }
+        assertTrue(ids("cas.yangtzeu.edu.cn", base = false).isEmpty())
+        assertEquals(listOf(1L), ids("cas.yangtzeu.edu.cn"))
+        assertTrue(ids("bob.github.io").isEmpty())
+        assertEquals(listOf(2L), ids("alice.github.io"))
+        assertEquals(listOf(4L), ids("www.github.io"))
+        assertEquals(listOf(5L), ids("cas.xn--fsqu00a.edu.cn"))
+        assertEquals(listOf(6L), ids("mail.example.ac.uk"))
+        assertTrue(ids("accounts.other.ac.uk").isEmpty())
+    }
+
     @Test fun `IP defaults never match other IPs or numeric title heuristics`() {
         val entries = listOf(
             entry(id = 901, title = "Correct router", website = "http://192.168.1.1:8080/login"),

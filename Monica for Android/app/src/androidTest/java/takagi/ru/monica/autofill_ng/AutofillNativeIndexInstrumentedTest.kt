@@ -19,6 +19,35 @@ import takagi.ru.monica.rustcore.RustAutofillCore
 @RunWith(AndroidJUnit4::class)
 class AutofillNativeIndexInstrumentedTest {
     @Test
+    fun campusIndexRespectsPublicSuffixesAndReindexesMovedAccounts() {
+        val native = BitwardenLikeAutofillMatcherNg()
+        val baseline = BitwardenLikeAutofillMatcherNg(useNativeIndex = false, cacheMetadata = false)
+        val entries = rows(300) + listOf(
+            entry(1001, "https://cas.yangtzeu.edu.cn", ""),
+            entry(1002, "https://passport.neea.edu.cn/Home", ""),
+            entry(1003, "mail.yangtzeu.edu.cn", ""),
+            entry(1004, "cas.other.edu.cn", ""),
+            entry(1005, "edu.cn", ""),
+        )
+        fun checkMatches(items: List<PasswordEntry>, expected: List<Long>) {
+            val host = "cas.yangtzeu.edu.cn"
+            val actual = native.match(items, "com.android.chrome", host)
+            assertEquals(expected, actual.map { it.id })
+            assertEquals(baseline.match(items, "com.android.chrome", host), actual)
+        }
+        try {
+            checkMatches(entries, listOf(1001L, 1003L))
+            checkMatches(entries.map {
+                if (it.id == 1003L) it.copy(website = "mail.other.edu.cn") else it
+            }, listOf(1001L))
+            assertTrue(native.nativeQueryCount >= 2)
+        } finally {
+            native.clear()
+            baseline.clear()
+        }
+    }
+
+    @Test
     fun urlOverridesSurviveNativePruningAndMetadataChanges() {
         val entries = rows(300) + listOf(entry(1001, "https://unrelated.invalid", ""),
             entry(1002, "https://login.example.com", ""), entry(1003, "https://prod.example.com", ""))

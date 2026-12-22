@@ -9,7 +9,6 @@ import takagi.ru.monica.data.model.PasswordUrlRules.Rule
 /** Never invent an unavailable scheme, path or query from a browser's hostname. */
 internal object PasswordUrlRuleMatcher {
     private fun http(value: String): HttpUrl? = value.trim().toHttpUrlOrNull()
-    private fun host(value: String): String? = AutofillHostPolicy.host(value)
 
     fun validRegex(pattern: String): Boolean = pattern.length <= 2048 &&
         runCatching { Pattern.compile(pattern) }.isSuccess
@@ -18,17 +17,17 @@ internal object PasswordUrlRuleMatcher {
         val value = rule.url.trim()
         if (value.isEmpty() || target.isBlank()) return 0
         val targetUrl = http(target)
-        val targetHost = host(target) ?: return 0
-        val savedHost = host(value)
+        val targetAddress = AutofillHostPolicy.address(target) ?: return 0
+        val savedAddress = AutofillHostPolicy.address(value)
+        val targetHost = targetAddress.host
+        val savedHost = savedAddress?.host
         return when (rule.mode) {
             Mode.DEFAULT, Mode.NEVER -> 0 // DEFAULT is handled by the existing global policy.
             Mode.HOST -> if (savedHost == targetHost) 140 else 0
             Mode.BASE_DOMAIN -> {
-                val saved = AutofillHostPolicy.address(value)
-                val actual = targetUrl ?: AutofillHostPolicy.address(targetHost)
-                val a = saved?.topPrivateDomain() ?: saved?.host
-                val b = actual?.topPrivateDomain() ?: actual?.host
-                if (a != null && a == b) 100 else 0
+                if (savedAddress != null &&
+                    AutofillHostPolicy.baseDomain(savedAddress) == AutofillHostPolicy.baseDomain(targetAddress)
+                ) 100 else 0
             }
             Mode.EXACT -> {
                 if (targetUrl != null && http(value) == targetUrl) 160
