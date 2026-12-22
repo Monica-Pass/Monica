@@ -145,6 +145,30 @@ fun ReviewChooserScreen(
                     }
                 }
             }
+            item("autofill_rules") {
+                val context = LocalContext.current
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val pages = design.monica.details.sheetlab.rulePages
+                    pages.forEachIndexed { index, page ->
+                        Surface(
+                            onClick = {
+                                context.startActivity(android.content.Intent(context, SheetLabActivity::class.java)
+                                    .putExtra("view", page.id).putExtra("dark", darkTheme)
+                                    .putExtra("fontScale", fontScale).putExtra("reduceMotion", reduceMotion)
+                                    .putExtra("lang", if (rtl) "ar" else "zh"))
+                            },
+                            shape = design.monica.details.sheetlab.groupShape(index == 0, index == pages.lastIndex),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(page.icon, null)
+                                Text(stringResource(page.label), style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                }
+            }
             item("password_history") {
                 val context = LocalContext.current
                 Surface(

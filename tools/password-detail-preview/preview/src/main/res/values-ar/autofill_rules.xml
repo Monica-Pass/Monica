@@ -1,0 +1,25 @@
+<resources>
+    <string name="rules_fields">حقول مستثناة</string>
+    <string name="rules_blocked">التطبيقات المحظورة</string>
+    <string name="rules_save">عدم الحفظ</string>
+    <string name="rules_apps">التطبيقات</string>
+    <string name="rules_web">المواقع</string>
+    <string name="rules_search">بحث عن تطبيق أو حزمة أو موقع</string>
+    <string name="rules_find">بحث عن تطبيق أو حزمة</string>
+    <string name="rules_clear">مسح القائمة</string>
+    <string name="rules_confirm">إزالة كل السجلات (%1$d)؟</string>
+    <string name="rules_cancel">إلغاء</string>
+    <string name="rules_remove">إزالة %1$s</string>
+    <string name="rules_share">مشاركة الحقول</string>
+    <string name="rules_email">البريد الإلكتروني</string>
+    <string name="rules_name">اسم المستخدم</string>
+    <string name="rules_phone">رقم الهاتف</string>
+    <string name="rules_empty_save">لا توجد تطبيقات أو مواقع مستثناة من الحفظ</string>
+    <string name="rules_empty_fields">لا توجد حقول مستثناة</string>
+    <string name="rules_none">لا توجد نتائج</string>
+    <string name="rules_selected">محظورة</string>
+    <string name="rules_other">تطبيقات أخرى</string>
+    <string name="rules_undo">تراجع</string>
+    <string name="rules_removed">تمت الإزالة</string>
+    <string name="rules_field">حقل إدخال</string>
+</resources>

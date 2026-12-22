@@ -1,0 +1,25 @@
+<resources>
+    <string name="rules_fields">非自动填充字段</string>
+    <string name="rules_blocked">黑名单管理</string>
+    <string name="rules_save">不保存名单</string>
+    <string name="rules_apps">应用</string>
+    <string name="rules_web">网站</string>
+    <string name="rules_search">搜索应用、包名或网站</string>
+    <string name="rules_find">搜索应用或包名</string>
+    <string name="rules_clear">清空名单</string>
+    <string name="rules_confirm">移除全部 %1$d 条记录？</string>
+    <string name="rules_cancel">取消</string>
+    <string name="rules_remove">移除 %1$s</string>
+    <string name="rules_share">分享字段</string>
+    <string name="rules_email">电子邮箱</string>
+    <string name="rules_name">用户名</string>
+    <string name="rules_phone">电话号码</string>
+    <string name="rules_empty_save">暂无不保存的应用或网站</string>
+    <string name="rules_empty_fields">暂无排除的字段</string>
+    <string name="rules_none">没有匹配结果</string>
+    <string name="rules_selected">已加入黑名单</string>
+    <string name="rules_other">其他应用</string>
+    <string name="rules_undo">撤销</string>
+    <string name="rules_removed">已移除</string>
+    <string name="rules_field">输入框</string>
+</resources>

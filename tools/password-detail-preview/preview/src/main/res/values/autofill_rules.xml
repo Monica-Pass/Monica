@@ -1,0 +1,25 @@
+<resources>
+    <string name="rules_fields">Excluded fields</string>
+    <string name="rules_blocked">Blocked apps</string>
+    <string name="rules_save">Never save</string>
+    <string name="rules_apps">Apps</string>
+    <string name="rules_web">Websites</string>
+    <string name="rules_search">Search apps, packages or sites</string>
+    <string name="rules_find">Search apps or packages</string>
+    <string name="rules_clear">Clear list</string>
+    <string name="rules_confirm">Remove all %1$d entries?</string>
+    <string name="rules_cancel">Cancel</string>
+    <string name="rules_remove">Remove %1$s</string>
+    <string name="rules_share">Share fields</string>
+    <string name="rules_email">Email address</string>
+    <string name="rules_name">Username</string>
+    <string name="rules_phone">Phone number</string>
+    <string name="rules_empty_save">No apps or sites excluded from saving</string>
+    <string name="rules_empty_fields">No excluded fields</string>
+    <string name="rules_none">No matches</string>
+    <string name="rules_selected">Blocked</string>
+    <string name="rules_other">Other apps</string>
+    <string name="rules_undo">Undo</string>
+    <string name="rules_removed">Removed</string>
+    <string name="rules_field">Input field</string>
+</resources>

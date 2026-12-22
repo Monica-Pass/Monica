@@ -60,6 +60,7 @@ internal fun LabHeader(title: String, icon: ImageVector, active: Boolean, onDism
 internal data class PanelAction(val id: String, val label: Int, val icon: ImageVector)
 
 private val demos = listOf(
+    *rulePages.toTypedArray(),
     PanelAction("history", R.string.hist_title, Icons.Rounded.History),
     PanelAction("picker", R.string.lab_pick_authenticator_title, Icons.Rounded.VerifiedUser),
     PanelAction("password", R.string.lab_pick_password_title, Icons.Rounded.Key),
@@ -79,6 +80,14 @@ private val addActions = listOf(
 
 @Composable
 internal fun SheetLab(view: String?, onBack: () -> Unit) {
+    var rules by rememberSaveable { mutableStateOf(rulePages.find { it.id == view }?.id) }
+    val page = rulePages.find { it.id == rules }
+    if (page != null) {
+        val back: () -> Unit = if (view == page.id) onBack else { { rules = null } }
+        BackHandler(onBack = back)
+        RuleScreen(page, back)
+        return
+    }
     var history by rememberSaveable { mutableStateOf(view == "history") }
     var passkeys by rememberSaveable { mutableStateOf(view == "passkeys") }
     var panel by rememberSaveable { mutableStateOf(demos.firstOrNull { it.id == view && !passkeys && !history }?.id) }
@@ -103,6 +112,7 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
                 val title = stringResource(demo.label)
                 Surface(onClick = {
                     when (demo.id) {
+                        in rulePages.map { it.id } -> rules = demo.id
                         "history" -> history = true
                         "passkeys" -> passkeys = true
                         else -> panel = demo.id
