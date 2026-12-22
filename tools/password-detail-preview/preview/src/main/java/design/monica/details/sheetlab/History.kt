@@ -625,20 +625,12 @@ private fun HistoryVersionCard(
     val colorSpec = if (motionOn) motion.fastEffectsSpec<Color>() else snap()
 
     val topRadius by animateDpAsState(
-        targetValue = when {
-            isFirst -> 22.dp
-            revealed -> 16.dp
-            else -> 6.dp
-        },
+        targetValue = if (isFirst) 22.dp else 6.dp,
         animationSpec = cornerSpec,
         label = "histTopR",
     )
     val bottomRadius by animateDpAsState(
-        targetValue = when {
-            isLast -> 22.dp
-            revealed -> 16.dp
-            else -> 6.dp
-        },
+        targetValue = if (isLast) 22.dp else 6.dp,
         animationSpec = cornerSpec,
         label = "histBotR",
     )
