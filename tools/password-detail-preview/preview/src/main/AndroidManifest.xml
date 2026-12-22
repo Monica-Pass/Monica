@@ -22,5 +22,6 @@
         <activity android:name=".dockfab.DockFabPreviewActivity" android:exported="true" />
         <activity android:name=".bitwardendesign.BitwardenPreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
         <activity android:name=".sheetlab.SheetLabActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name=".timeline.TimelinePreviewActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize" />
     </application>
 </manifest>

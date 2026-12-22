@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
@@ -50,11 +51,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import design.monica.details.R
+import design.monica.details.timeline.TimelinePreviewActivity
 import design.monica.details.components.scenarioIcon
 import design.monica.details.expansion.DatabaseExpansionKind
 import design.monica.details.model.AtelierRefinement
@@ -135,6 +140,25 @@ fun ReviewChooserScreen(
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("原版详情 · 密码展开动效", style = MaterialTheme.typography.titleMedium)
                         Text("保留原版布局，仅让密码显隐平滑展开与收起。", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            item("timeline") {
+                val context = LocalContext.current
+                Surface(
+                    onClick = {
+                        context.startActivity(android.content.Intent(context, TimelinePreviewActivity::class.java)
+                            .putExtra("view", "calendar")
+                            .putExtra("dark", darkTheme).putExtra("fontScale", fontScale)
+                            .putExtra("reduceMotion", reduceMotion).putExtra("lang", if (rtl) "ar" else "zh"))
+                    },
+                    shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth().testTag("open_timeline"),
+                ) {
+                    Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
+                        Text(stringResource(R.string.tl_preview), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
