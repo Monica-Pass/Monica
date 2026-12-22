@@ -88,6 +88,10 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
         RuleScreen(page, back)
         return
     }
+    if (view == "cards") {
+        PasswordCardsDemo(onBack)
+        return
+    }
     var history by rememberSaveable { mutableStateOf(view == "history") }
     var passkeys by rememberSaveable { mutableStateOf(view == "passkeys") }
     var panel by rememberSaveable { mutableStateOf(demos.firstOrNull { it.id == view && !passkeys && !history }?.id) }

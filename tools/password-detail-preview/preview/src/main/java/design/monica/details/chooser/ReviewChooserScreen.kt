@@ -169,22 +169,23 @@ fun ReviewChooserScreen(
                     }
                 }
             }
-            item("password_history") {
+            items(2, key = { if (it == 0) "password_cards" else "password_history" }) { index ->
+                val cards = index == 0
                 val context = LocalContext.current
                 Surface(
                     onClick = {
                         context.startActivity(android.content.Intent(context, SheetLabActivity::class.java)
-                            .putExtra("view", "history")
+                            .putExtra("view", if (cards) "cards" else "history")
                             .putExtra("dark", darkTheme).putExtra("fontScale", fontScale)
                             .putExtra("reduceMotion", reduceMotion).putExtra("lang", if (rtl) "ar" else "zh"))
                     },
                     shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth().testTag("open_password_history"),
+                    modifier = Modifier.fillMaxWidth().testTag(if (cards) "open_password_cards" else "open_password_history"),
                 ) {
                     Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.History, contentDescription = null)
-                        Text(stringResource(R.string.hist_title), style = MaterialTheme.typography.titleMedium)
+                        Icon(if (cards) Icons.Rounded.Password else Icons.Rounded.History, contentDescription = null)
+                        Text(stringResource(if (cards) R.string.pc_preview else R.string.hist_title), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
