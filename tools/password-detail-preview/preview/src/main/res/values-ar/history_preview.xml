@@ -1,0 +1,17 @@
+<resources>
+    <string name="hist_title">سجل كلمات المرور</string>
+    <string name="hist_latest">الأحدث</string>
+    <string name="hist_copy">نسخ كلمة المرور</string>
+    <string name="hist_copied">تم نسخ كلمة المرور</string>
+    <string name="hist_show">إظهار كلمة المرور</string>
+    <string name="hist_hide">إخفاء كلمة المرور</string>
+    <string name="hist_delete">حذف</string>
+    <string name="hist_clear">مسح السجل</string>
+    <string name="hist_cancel">إلغاء</string>
+    <string name="hist_more">المزيد من الخيارات</string>
+    <string name="hist_back">رجوع</string>
+    <string name="hist_empty">لا توجد كلمات مرور سابقة</string>
+    <string name="hist_last_modified">آخر تعديل</string>
+    <string name="hist_delete_confirm">هل تريد حذف كلمة المرور هذه من السجل؟</string>
+    <string name="hist_clear_confirm">هل تريد مسح كل كلمات المرور السابقة؟</string>
+</resources>

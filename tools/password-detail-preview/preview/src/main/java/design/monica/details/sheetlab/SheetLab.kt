@@ -60,6 +60,7 @@ internal fun LabHeader(title: String, icon: ImageVector, active: Boolean, onDism
 internal data class PanelAction(val id: String, val label: Int, val icon: ImageVector)
 
 private val demos = listOf(
+    PanelAction("history", R.string.hist_title, Icons.Rounded.History),
     PanelAction("picker", R.string.lab_pick_authenticator_title, Icons.Rounded.VerifiedUser),
     PanelAction("password", R.string.lab_pick_password_title, Icons.Rounded.Key),
     PanelAction("actions", R.string.lab_add, Icons.Rounded.AddCircle),
@@ -78,11 +79,16 @@ private val addActions = listOf(
 
 @Composable
 internal fun SheetLab(view: String?, onBack: () -> Unit) {
+    var history by rememberSaveable { mutableStateOf(view == "history") }
     var passkeys by rememberSaveable { mutableStateOf(view == "passkeys") }
-    var panel by rememberSaveable { mutableStateOf(demos.firstOrNull { it.id == view && !passkeys }?.id) }
+    var panel by rememberSaveable { mutableStateOf(demos.firstOrNull { it.id == view && !passkeys && !history }?.id) }
     val results = remember { mutableStateMapOf<String, String>() }
     val resources = androidx.compose.ui.platform.LocalResources.current
-    if (passkeys) {
+    if (history) {
+        val back: () -> Unit = if (view == "history") onBack else { { history = false } }
+        BackHandler(onBack = back)
+        HistoryDemo(back)
+    } else if (passkeys) {
         val back = { passkeys = false }
         BackHandler(onBack = back)
         PasskeyDemo(back)
@@ -95,7 +101,13 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             demos.forEachIndexed { index, demo ->
                 val title = stringResource(demo.label)
-                Surface(onClick = { if (demo.id == "passkeys") passkeys = true else panel = demo.id },
+                Surface(onClick = {
+                    when (demo.id) {
+                        "history" -> history = true
+                        "passkeys" -> passkeys = true
+                        else -> panel = demo.id
+                    }
+                },
                     modifier = Modifier.padding(bottom = 2.dp).testTag(demo.id), color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = groupShape(index == 0, index == demos.lastIndex)) {
                     Row(Modifier.fillMaxWidth().animateMonicaContentSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically,

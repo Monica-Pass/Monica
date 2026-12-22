@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Password
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import design.monica.details.R
+import design.monica.details.sheetlab.SheetLabActivity
 import design.monica.details.timeline.TimelinePreviewActivity
 import design.monica.details.components.scenarioIcon
 import design.monica.details.expansion.DatabaseExpansionKind
@@ -140,6 +142,25 @@ fun ReviewChooserScreen(
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("原版详情 · 密码展开动效", style = MaterialTheme.typography.titleMedium)
                         Text("保留原版布局，仅让密码显隐平滑展开与收起。", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            item("password_history") {
+                val context = LocalContext.current
+                Surface(
+                    onClick = {
+                        context.startActivity(android.content.Intent(context, SheetLabActivity::class.java)
+                            .putExtra("view", "history")
+                            .putExtra("dark", darkTheme).putExtra("fontScale", fontScale)
+                            .putExtra("reduceMotion", reduceMotion).putExtra("lang", if (rtl) "ar" else "zh"))
+                    },
+                    shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth().testTag("open_password_history"),
+                ) {
+                    Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.History, contentDescription = null)
+                        Text(stringResource(R.string.hist_title), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }

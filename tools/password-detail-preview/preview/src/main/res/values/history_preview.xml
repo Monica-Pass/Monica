@@ -1,0 +1,17 @@
+<resources>
+    <string name="hist_title">Password history</string>
+    <string name="hist_latest">Latest</string>
+    <string name="hist_copy">Copy password</string>
+    <string name="hist_copied">Password copied</string>
+    <string name="hist_show">Show password</string>
+    <string name="hist_hide">Hide password</string>
+    <string name="hist_delete">Delete</string>
+    <string name="hist_clear">Clear history</string>
+    <string name="hist_cancel">Cancel</string>
+    <string name="hist_more">More options</string>
+    <string name="hist_back">Back</string>
+    <string name="hist_empty">No previous passwords</string>
+    <string name="hist_last_modified">Last modified</string>
+    <string name="hist_delete_confirm">Delete this password version?</string>
+    <string name="hist_clear_confirm">Clear all previous passwords?</string>
+</resources>

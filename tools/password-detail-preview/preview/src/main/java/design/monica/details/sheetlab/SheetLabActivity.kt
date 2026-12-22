@@ -27,6 +27,9 @@ import java.util.Locale
 class SheetLabActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.getBooleanExtra("portraitPreview", false)) {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         val configuration = Configuration(resources.configuration).apply {
             intent.getStringExtra("lang")?.let { setLocale(Locale.forLanguageTag(it)) }
         }

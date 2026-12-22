@@ -1,0 +1,17 @@
+<resources>
+    <string name="hist_title">历史密码</string>
+    <string name="hist_latest">最近一次</string>
+    <string name="hist_copy">复制密码</string>
+    <string name="hist_copied">密码已复制</string>
+    <string name="hist_show">显示密码</string>
+    <string name="hist_hide">隐藏密码</string>
+    <string name="hist_delete">删除</string>
+    <string name="hist_clear">清空历史密码</string>
+    <string name="hist_cancel">取消</string>
+    <string name="hist_more">更多选项</string>
+    <string name="hist_back">返回</string>
+    <string name="hist_empty">暂无历史密码</string>
+    <string name="hist_last_modified">最后修改</string>
+    <string name="hist_delete_confirm">删除这条历史密码？</string>
+    <string name="hist_clear_confirm">清空所有历史密码？</string>
+</resources>
