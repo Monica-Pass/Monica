@@ -1,10 +1,10 @@
 # Monica Android 降低 Keystore 依赖：实施清单与首轮审计
 
-2026-12-22 · 第一阶段已完成静态排查，尚未做故障注入。本文集中维护普通版与 F-Droid 的共同计划。所有未勾选项均为待办，不代表已具备的能力。
+2026-12-22 · **暂停降低 Keystore 依赖的架构迁移和 APK 签名轮换。** 普通版隔离测试中，主动移除设备绑定 Passkey 的不可导出私钥后，正确主密码能打开密码存储，但无法让该凭据再次签名。见[故障注入记录](../verification/keystore-recovery-20261222.zh-CN.md)。本次未测试换签，无法据此判断升级或换签是否会导致密钥丢失。
+
+普通版与 F-Droid 已完成第一阶段静态排查。以下保留原计划，未勾选项均未完成验收。
 
 **验收目标**：在设备安全存储不可用时，已经设置主密码且恢复材料完整的用户，经过明确认证仍能离线读写可恢复数据。不可导出、材料缺失、不可读、撤销或版本未知时保留原件，准确说明受影响的功能。卸载、清数据或丢失设备后，单靠主密码无法恢复不存在的文件。
-
-**优先做什么**：先查清旧设备密文还剩多少，以及每个 Passkey 能否用原私钥完成认证。先证明能读，再讨论写入和迁移。签名轮换单独立项。
 
 ## 1. 第一阶段 · 已查证的依赖
 
@@ -67,7 +67,7 @@
 - [ ] **P1 · 外层格式与文件。** 核对 BitwardenConflictStore 的 sealed 快照、MdbxImportResumeStore 的导入进度、附件队列、独立密钥文件和未同步草稿。用新旧格式分别读写，区分专用迁移、只能重新授权和无法替代的本地记录。
 - [ ] **P1 · 版本差异与边界。** 复核索引中全部 16 个差异文件及 3 个单版命中项，追踪封装、依赖注入、第三方 SDK 和非主包调用。两版分别执行适用用例，不向 F-Droid 引入专属云服务。
 
-初始测试入口位于 `app/src/androidTest/java/takagi/ru/monica/security/`。优先复用 LocalVaultRecoveryInstrumentedTest、LocalPasswordRecoveryProtocolInstrumentedTest、PortableCipherMigrationCoverageTest、BiometricWrapperRecoveryInstrumentedTest、SensitiveMigrationConcurrentEditTest 和 SecureStorageRecoveryUiTest。已有模拟私钥字符串的读回用例不能证明实际签名成功。此次仅检查测试源码。
+初始测试入口位于 `app/src/androidTest/java/takagi/ru/monica/security/`。优先复用 LocalVaultRecoveryInstrumentedTest、LocalPasswordRecoveryProtocolInstrumentedTest、PortableCipherMigrationCoverageTest、BiometricWrapperRecoveryInstrumentedTest、SensitiveMigrationConcurrentEditTest 和 SecureStorageRecoveryUiTest。已有模拟私钥字符串的读回用例不能证明实际签名成功。上述用例仅检查了源码。本次另用隔离夹具验证两类 ES256 凭据，完整的 Passkey 登录流程仍待验证。
 
 ## 2. 主密码独立解锁
 
