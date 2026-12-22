@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import design.monica.details.R
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.cardwallet.*
@@ -76,6 +77,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     var position by remember { mutableFloatStateOf(index.toFloat()) }
     var reveal by remember { mutableFloatStateOf(if (open) 1f else 0f) }
+    var trail by remember { mutableFloatStateOf(reveal) }
     var shift by remember { mutableFloatStateOf(0f) }
     var job by remember { mutableStateOf<Job?>(null) }
     var dragging by remember { mutableStateOf(false) }
@@ -85,15 +87,37 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
         job?.cancel()
         if (!motion) { update(to); job = null; return }
         job = scope.launch {
-            val spec = if (layered) spring(0.88f, 248f, 0.001f) else spring(1f, 195f, 0.001f)
+            val spec = if (layered) spring(0.86f, 310f, 0.001f) else spring(1f, 195f, 0.001f)
             animate(from, to, speed, spec) { v, _ -> update(v) }
             update(to)
             job = null
         }
     }
     fun expand(show: Boolean, speed: Float = 0f) {
+        job?.cancel()
         open = show
-        settle(reveal, if (show) 1f else 0f, speed) { reveal = it.coerceIn(0f,1f) }
+        val end = if (show) 1f else 0f
+        if (!motion || (reveal == end && trail == end && speed == 0f)) {
+            reveal = end
+            trail = end
+            job = null
+            return
+        }
+        job = scope.launch {
+            coroutineScope {
+                launch {
+                    // On return the lower fan follows the face instead of moving in lockstep.
+                    val lag = if (show) 0 else (165 * trail).toInt()
+                    val curve = if (show) CubicBezierEasing(.35f, 0f, .68f, 1f)
+                        else CubicBezierEasing(.22f, .72f, .29f, 1f)
+                    animate(trail, end, animationSpec = tween(if (show) 245 else 485, lag, curve)) { v, _ -> trail = v }
+                }
+                val spec = if (show) spring(.76f, 198f, .0005f) else spring(.67f, 211f, .0005f)
+                animate(reveal, end, speed, spec) { v, _ -> reveal = v.coerceIn(-.4f, 1.06f) }
+                reveal = end
+            }
+            job = null
+        }
     }
     fun focus(i: Int, velocity: Float = 0f) {
         index = i
@@ -148,6 +172,9 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
             var fromCard by remember { mutableStateOf(false) }
             val pageTravel = max(ch, h - top)
             var travel by remember { mutableFloatStateOf(1f) }
+            var raw by remember { mutableFloatStateOf(0f) }
+            var initialTrail by remember { mutableFloatStateOf(0f) }
+            var initialReveal by remember { mutableFloatStateOf(0f) }
             val drag = rememberDraggableState { dy ->
                 // Pulling the active face down dismisses it. Swipe the space below to go back.
                 if (layered && open && reveal >= 0.999f && !extracting &&
@@ -163,7 +190,15 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                 when {
                     !layered -> position = (position-dy/step*WALLET_STACK_DRAG_RESISTANCE).coerceIn(0f,last.toFloat())
                     paging -> position = (position-dy/pageTravel).coerceIn(max(0,index-1).toFloat(),min(last,index+1).toFloat())
-                    extracting || open || reveal > 0f -> reveal = (reveal-dy/travel).coerceIn(0f,1f)
+                    extracting || open || reveal != 0f || trail > 0f -> {
+                        raw -= dy / travel
+                        val edge = raw.coerceIn(0f,1f)
+                        val extra = raw-edge
+                        val limit = if (raw < 0f) min(.4f, ch*.48f/travel) else .045f
+                        reveal = edge + extra / (1f + abs(extra)/limit)
+                        val delta = reveal - initialReveal
+                        trail = (initialTrail + delta * if (open) .08f else 1f).coerceIn(0f,1f)
+                    }
                     else -> shift = (shift+dy).coerceIn(-overflow,0f)
                 }
             }
@@ -176,11 +211,14 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                     fromCard = touch.y <= top + ch
                     paging = layered && open && abs(position-index) > 0.001f
                     // A scrollable deck keeps its scroll gesture until a card is tapped.
-                    candidate = if (layered && !open && reveal == 0f && overflow == 0f &&
+                    candidate = if (layered && !open && reveal == 0f && trail == 0f && overflow == 0f &&
                         touch.y >= start && abs(touch.x - constraints.maxWidth / 2f) <= cw / 2f
                     ) ((touch.y-start)/gap).toInt().coerceIn(0,last) else -1
                     val slot = if (candidate >= 0) candidate else index
-                    travel = max(ch * 0.65f, start + shift + slot*gap - top)
+                    travel = max(ch * 0.35f, start + shift + slot*gap - top)
+                    initialReveal = reveal
+                    initialTrail = trail
+                    raw = reveal
                 },
                 onDragStopped = { speed ->
                     dragging = false
@@ -188,14 +226,18 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                         val v = walletStackReleaseVelocity(speed,step)
                         focus(walletStackSettleTarget(position,v,last).toInt(),v)
                     } else if (paging) {
+                        reveal = 1f
+                        trail = 1f
                         val v = (-speed/pageTravel).coerceIn(-5f,5f)
-                        val projected = position-index + v*0.15f
-                        val direction = if (abs(projected) > 0.23f) projected.sign.toInt() else 0
+                        val projected = position-index + v*0.19f
+                        val direction = if (abs(projected) > 0.28f) projected.sign.toInt() else 0
                         focus((index+direction).coerceIn(0,last),v)
-                    } else if (extracting || open || reveal > 0f) {
-                        val v = (-speed/travel).coerceIn(-4f,4f)
-                        val threshold = if (extracting) 0.35f else 0.62f
-                        expand(reveal + v*0.12f > threshold,v)
+                    } else if (extracting || open || reveal != 0f || trail > 0f) {
+                        val v = (-speed/travel).coerceIn(-6f,6f)
+                        val threshold = if (extracting) .40f else .58f
+                        val show = reveal + v*.145f > threshold
+                        val cap = abs((if (show) 1f else 0f) - reveal)*14f
+                        expand(show, v.coerceIn(-cap,cap))
                     } else settle(shift,(shift+speed*0.12f).coerceIn(-overflow,0f),0f) { shift = it }
                 })) {
                 val focused by remember { derivedStateOf { position.roundToInt() } }
@@ -208,7 +250,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                             val p = blend.value
                             val offset = i - position
                             val behind = (-offset).coerceIn(0f,1f)
-                            val depth = behind * reveal
+                            val depth = behind * reveal.coerceIn(0f,1f)
                             scaleX = pose.scale + (1f-0.055f*depth-pose.scale)*p
                             scaleY = scaleX
                             val y = start + shift.coerceIn(-overflow,0f) + i*gap
@@ -216,7 +258,8 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                             // as a fan, crossing the bottom edge one after another.
                             val below = offset.coerceIn(0f,1f)
                             val target = top + below*pageTravel + max(0f,offset-1f)*gap - behind*top
-                            val fan = reveal * (1f + (1f-reveal)*below*0.64f)
+                            val lead = if (offset == 0f) reveal else reveal.coerceIn(0f,1f)
+                            val fan = lead + (trail-lead)*below
                             translationY = (pose.y-ch*(1f-pose.scale)/2f)*(1f-p) + (y+(target-y)*fan)*p
                             alpha = pose.alpha + (1f-depth*depth-pose.alpha)*p
                             shadowElevation = 6.dp.toPx()
@@ -224,7 +267,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                             clip = true
                         }.clickable {
                             when {
-                                open || reveal > 0f -> expand(false)
+                                open || reveal != 0f || trail > 0f -> expand(false)
                                 layered -> { index = i; position = i.toFloat(); expand(true) }
                                 else -> focus(i)
                             }
