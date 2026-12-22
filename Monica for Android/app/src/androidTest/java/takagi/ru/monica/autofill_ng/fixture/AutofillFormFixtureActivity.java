@@ -91,6 +91,27 @@ public class AutofillFormFixtureActivity extends Activity {
         layout.addView(status);
         setContentView(layout);
         switch (scenario) {
+            case "blocked_email": {
+                int emailType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS;
+                field("user", "Email", emailType, View.AUTOFILL_HINT_EMAIL_ADDRESS);
+                EditText original = fields.get("user");
+                button("Leave field", () -> layout.requestFocus());
+                button("Change form", () -> {
+                    layout.requestFocus();
+                    if (!fields.containsKey("prefix")) {
+                        field("prefix", "Username", InputType.TYPE_CLASS_TEXT, View.AUTOFILL_HINT_USERNAME);
+                        EditText prefix = fields.get("prefix");
+                        layout.removeView(prefix);
+                        layout.addView(prefix, layout.indexOfChild(original));
+                        field("other", "Email", emailType, View.AUTOFILL_HINT_EMAIL_ADDRESS);
+                    }
+                });
+                button("Request original", () -> {
+                    original.requestFocus();
+                    getSystemService(AutofillManager.class).requestAutofill(original);
+                });
+                break;
+            }
             case "identity_name":
                 field("identityName", "", InputType.TYPE_CLASS_TEXT, View.AUTOFILL_HINT_NAME); break;
             case "identity_zip":

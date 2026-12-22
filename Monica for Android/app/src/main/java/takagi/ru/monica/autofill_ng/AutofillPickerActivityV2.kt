@@ -193,6 +193,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     
     companion object {
         private const val EXTRA_ARGS = "extra_args"
+        internal const val EXTRA_EDITOR_INDEX = "monica_editor_index"
         private const val EXTRA_ARGS_BUNDLE = "extra_args_bundle"
         const val EXTRA_MANUAL_MODE = "extra_manual_mode"
         const val EXTRA_MANUAL_TARGET_PACKAGE = "extra_manual_target_package"
@@ -707,6 +708,8 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
     }
 
     private fun markCurrentFieldAsNonAutofill() {
+        val editor = intent.getIntExtra(EXTRA_EDITOR_INDEX, -1)
+        val editorId = args.autofillIds?.getOrNull(editor)
         val signatureKey = args.fieldSignatureKey?.trim()?.lowercase().orEmpty()
         if (signatureKey.isBlank()) {
             setResult(Activity.RESULT_CANCELED)
@@ -719,13 +722,14 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                     signatureKey = signatureKey,
                     packageName = args.applicationId,
                     webDomain = args.webDomain,
-                    hints = args.autofillHints?.toList().orEmpty(),
+                    hints = args.autofillHints?.getOrNull(editor)?.let(::listOf) ?: args.autofillHints.orEmpty(),
                 )
             }.onFailure { error ->
                 AutofillLogger.e("PICKER", "Failed to block field signature", error)
             }
             if (marked.isSuccess) {
-                finishBlockedAutofillRequest(args.autofillIds.orEmpty())
+                LiveFillNotification.clearForField(applicationContext, signatureKey)
+                finishBlockedAutofillRequest(editorId?.let(::listOf) ?: args.autofillIds.orEmpty())
             } else {
                 setResult(Activity.RESULT_CANCELED)
                 finish()

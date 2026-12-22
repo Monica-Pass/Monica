@@ -13,10 +13,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.Accuracy
+import takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.FieldHint
+import takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.ParsedItem
 import takagi.ru.monica.autofill_ng.auth.AutofillGrantContext
 import takagi.ru.monica.autofill_ng.auth.AutofillUnlockRequests
 import takagi.ru.monica.autofill_ng.auth.PendingAutofillUnlockRequest
@@ -28,6 +32,60 @@ import takagi.ru.monica.autofill_ng.model.AutofillView
 class AutofillBlockedRequestInstrumentedTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val preferences = AutofillPreferences(context)
+
+    @Test fun exclusionSurvivesFormChangesButLeavesOtherEmailEditorsAvailable() = runBlocking {
+        val app = "test.blocked." + UUID.randomUUID()
+        val email = ParsedItem(EditText(context).autofillId, FieldHint.EMAIL_ADDRESS, Accuracy.HIGH, isFocused = true)
+        val original = resolveFieldExclusions(preferences, app, "Compose", mapOf(email.id to "0:id:email"),
+            listOf(email), email.id, "first-$app", native = true)
+        val key = requireNotNull(original.signatureKey)
+        try {
+            preferences.markFieldSignatureBlocked(key, app, hints = listOf("EMAIL_ADDRESS"))
+            assertTrue(original.newlyBlocked(preferences.blockedSignatures()))
+            val rebuilt = email.copy(id = EditText(context).autofillId, traversalIndex = 7, isVisible = false)
+            val other = email.copy(id = EditText(context).autofillId, traversalIndex = 2, isFocused = false)
+            val editors = mapOf(rebuilt.id to "0:id:email", other.id to "1:id:email")
+            suspend fun request(id: AutofillId, page: String = "Compose", native: Boolean = true) =
+                resolveFieldExclusions(preferences, app, page, editors, listOf(other, rebuilt), id, "changed-$app", native)
+            val repeated = request(rebuilt.id)
+            assertTrue(repeated.rejectRequest)
+            assertEquals(key, repeated.signatureKey)
+            preferences.markFieldSignatureBlocked(requireNotNull(repeated.signatureKey), app)
+            val saved = preferences.blockedFieldSignatureRecords.first().single { it.packageName == app }
+            assertEquals(listOf("EMAIL_ADDRESS"), saved.hints)
+            val sibling = request(other.id)
+            assertFalse(sibling.rejectRequest)
+            assertEquals(listOf(rebuilt.id), sibling.ignoredIds)
+            assertEquals(sibling.signatureKey, repeated.editorSignatures[other.id])
+            assertNotEquals(key, sibling.signatureKey)
+            assertTrue(request(rebuilt.id, page = "Login").ignoredIds.isEmpty())
+            assertEquals("changed-$app", request(rebuilt.id, native = false).signatureKey)
+            preferences.removeBlockedFieldSignature(key)
+            assertFalse(request(rebuilt.id).rejectRequest)
+        } finally {
+            preferences.removeBlockedFieldSignature(key)
+        }
+    }
+
+    @Test fun exactLegacyMatchUpgradesOnceAndKeepsTheOriginalRecord() = runBlocking {
+        val legacy = UUID.randomUUID().toString()
+        val email = ParsedItem(EditText(context).autofillId, FieldHint.EMAIL_ADDRESS, Accuracy.HIGH)
+        suspend fun request(form: String) = resolveFieldExclusions(preferences, legacy, "Compose",
+            mapOf(email.id to "0:id:email"), listOf(email), email.id, form, native = true)
+        val stable = requireNotNull(request(legacy).signatureKey)
+        try {
+            preferences.markFieldSignatureBlocked(legacy, legacy)
+            val saved = preferences.blockedFieldSignatureRecords.first().single { it.signatureKey == legacy }
+            assertTrue(request(legacy).rejectRequest)
+            assertFalse(preferences.isFieldSignatureBlocked(legacy))
+            assertTrue(request("changed-$legacy").rejectRequest)
+            assertEquals(saved.copy(signatureKey = stable),
+                preferences.blockedFieldSignatureRecords.first().single { it.packageName == legacy })
+        } finally {
+            preferences.removeBlockedFieldSignature(legacy)
+            preferences.removeBlockedFieldSignature(stable)
+        }
+    }
 
     @Test fun markingAFieldReturnsAReplacementInsteadOfCancelingAuthentication() {
         val signature = UUID.randomUUID().toString()

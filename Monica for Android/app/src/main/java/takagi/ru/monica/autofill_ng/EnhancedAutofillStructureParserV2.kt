@@ -35,6 +35,7 @@ class EnhancedAutofillStructureParserV2(
         val scopeAutofillIds: Set<AutofillId> = emptySet(),
         val formPurpose: AutofillFormPurpose = AutofillFormPurpose.UNKNOWN,
         val verificationFocused: Boolean = false,
+        val nativeFieldKeys: Map<AutofillId, String> = emptyMap(),
     )
 
     data class ParsedItem(
@@ -177,6 +178,8 @@ class EnhancedAutofillStructureParserV2(
         val controls: MutableMap<AutofillId, AutofillWebControl> = mutableMapOf(),
         val textLimits: MutableMap<AutofillId, Int> = mutableMapOf(),
         val excludedIds: MutableSet<AutofillId> = mutableSetOf(),
+        val nativeFieldKeys: MutableMap<AutofillId, String> = mutableMapOf(),
+        val nativeFieldCounts: MutableMap<String, Int> = mutableMapOf(),
         val nativeAppCodeIds: MutableSet<AutofillId> = mutableSetOf(),
         val explicitCurrentIds: MutableSet<AutofillId> = mutableSetOf(),
         val allowFocusedUnknown: Boolean = false,
@@ -983,6 +986,7 @@ class EnhancedAutofillStructureParserV2(
             items = form.items,
             scopeAutofillIds = scopeAutofillIds,
             formPurpose = form.purpose,
+            nativeFieldKeys = parseContext.nativeFieldKeys,
         )
     }
 
@@ -1095,6 +1099,20 @@ class EnhancedAutofillStructureParserV2(
             }
             if (node.autofillType == View.AUTOFILL_TYPE_TEXT || isHtmlControl) {
                 AutofillTextRule.limit(node, attributes).takeIf { limit -> limit >= 0 }?.let { limit -> context.textLimits[it] = limit }
+            }
+            // Count controls, not classifier matches. A single editor can produce several
+            // hints and change their order when the keyboard or a validation label appears.
+            val textEditor = node.autofillType == View.AUTOFILL_TYPE_TEXT || node.inputType != InputType.TYPE_NULL
+            if (webViewNodeId == null && !isHtmlControl && textEditor) {
+                val input = node.inputType and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)
+                val key = if (!node.idEntry.isNullOrBlank()) {
+                    "id:${node.idEntry}"
+                } else {
+                    "editor:$input:${node.hint.orEmpty()}"
+                }
+                val occurrence = context.nativeFieldCounts[key] ?: 0
+                context.nativeFieldCounts[key] = occurrence + 1
+                context.nativeFieldKeys[it] = "$occurrence:$key"
             }
             context.nodeScopes[it] = webViewNodeId
             if (htmlFormScopesEnabled && webViewNodeId != null) {

@@ -53,6 +53,7 @@ class FillResponseBuilderNg(
         postFillOtpPasswordIds: Set<Long> = emptySet(),
         identityClientState: android.os.Bundle? = null,
         targetAppIconRes: Int = 0,
+        editorSignatures: Map<AutofillId, String> = emptyMap(),
     ): FillResponse? {
         val fillableAutofillIds = filledData.fillableAutofillIds
         if (fillableAutofillIds.isEmpty()) {
@@ -128,14 +129,19 @@ class FillResponseBuilderNg(
             responseBuilder.addDataset(strongPasswordDataset)
         }
 
-        responseBuilder.addDataset(
-            buildVaultItemDataset(
-                request = request,
-                filledData = filledData,
-                fillableAutofillIds = fillableAutofillIds,
-                dropdownOrder = dropdownOrder,
+        // Android reuses a dataset when focus moves. Give each native editor its own
+        // action while keeping the complete ordered login pair for actual filling.
+        val pickerTargets = fillableAutofillIds.groupBy { editorSignatures[it] ?: request.fieldSignatureKey }
+        pickerTargets.forEach { (signature, ids) ->
+            responseBuilder.addDataset(
+                buildVaultItemDataset(
+                    request = request.copy(fieldSignatureKey = signature),
+                    filledData = filledData,
+                    fillableAutofillIds = ids,
+                    dropdownOrder = dropdownOrder,
+                )
             )
-        )
+        }
 
         if (filledData.ignoreAutofillIds.isNotEmpty()) {
             responseBuilder.setIgnoredIds(*filledData.ignoreAutofillIds.toTypedArray())
@@ -445,7 +451,8 @@ class FillResponseBuilderNg(
         val manualEntry = buildManualEntryArtifacts(
             request = request,
             filledData = filledData,
-            fillableAutofillIds = targetIds,
+            fillableAutofillIds = filledData.fillableAutofillIds,
+            editorIndex = if (targetIds.size == 1) filledData.fillableAutofillIds.indexOf(targetIds.first()) else -1,
         )
         // The picker is an action, not an account whose value Android should prefix-match.
         val presentations = mutableMapOf<AutofillDropdownPosition, android.widget.RemoteViews>()
@@ -475,6 +482,7 @@ class FillResponseBuilderNg(
         request: AutofillRequest.Fillable,
         filledData: FilledData,
         fillableAutofillIds: List<AutofillId>,
+        editorIndex: Int,
     ): ManualEntryArtifacts {
         val webDomain = extractWebDomain(request.uri)
         val autofillHints = buildAutofillHintNames(request.partition.views)
@@ -506,6 +514,7 @@ class FillResponseBuilderNg(
             rememberLastFilled = true,
         )
         val pickerIntent = AutofillPickerActivityV2.getIntent(context, args)
+            .putExtra(AutofillPickerActivityV2.EXTRA_EDITOR_INDEX, editorIndex)
         val pendingIntent = PendingIntent.getActivity(
             context,
             Random.nextInt(),

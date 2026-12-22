@@ -386,71 +386,7 @@ class MonicaAutofillServiceNg : AutofillService() {
                 usedWeakReparse = true
             }
         }
-        // 兼容回退（Bitwarden 式）：仅当屏幕已进入登录上下文（已识别到账号类字段
-        // 或密码字段）时，才把当前聚焦的字段纳入可填充目标，用于补全被漏识别的
-        // 登录字段（如影视类 App 的账号框/使用 VISIBLE_PASSWORD 变体的密码框）。
-        // 非登录屏幕（搜索框/备注/昵称等，且无密码框）不会触发此逻辑，避免误弹密码建议。
-        val hasAccountTarget = parsed.items.any {
-            it.hint == FieldHint.USERNAME ||
-                it.hint == FieldHint.EMAIL_ADDRESS ||
-                it.hint == FieldHint.PHONE_NUMBER
-        }
-        val hasPasswordTarget = parsed.items.any {
-            it.hint == FieldHint.PASSWORD || it.hint == FieldHint.NEW_PASSWORD
-        }
-        val focusedSyntheticItems = if (hasAccountTarget || hasPasswordTarget) {
-            buildFocusedSyntheticItems(structure, parsed.items, hasPasswordTarget, parsed.scopeAutofillIds)
-        } else {
-            emptyList()
-        }
-        if (focusedSyntheticItems.isNotEmpty()) {
-            parsed = parsed.copy(items = parsed.items + focusedSyntheticItems)
-        }
-        // 跨请求登录字段记忆与回补：电影猎手等 App 的密码框在部分 FillRequest 中因
-        // 布局/动画时序而不可见、被解析器连同账号一起丢弃，导致登录目标「时有时无」。
-        // 识别到登录字段时缓存（账号+密码）；后续同包请求若缺失密码、且缓存的所有登录
-        // 字段 id 仍存在于当前结构（可见或不可见均可）时，整体回补，保证面板稳定出现。
-        val pkgKey = listOf(parsed.applicationId ?: fallbackPackage, parsed.webScheme, parsed.webDomain)
-            .joinToString("|")
-        val currentPasswordItems = parsed.items.filter {
-            it.hint == FieldHint.PASSWORD || it.hint == FieldHint.NEW_PASSWORD
-        }
-        val currentHasLoginContext = parsed.items.any { isLoginHint(it.hint) }
-        synchronized(passwordMemoryByPackage) {
-            if (!parsed.webView && currentPasswordItems.isNotEmpty()) {
-                passwordMemoryByPackage.put(pkgKey, parsed.items.filter { isLoginHint(it.hint) }, requestId)
-            } else if (!parsed.webView && currentHasLoginContext) {
-                val cached = passwordMemoryByPackage.get(pkgKey, parsed.scopeAutofillIds)
-                if (cached != null && cached.isNotEmpty() &&
-                    cached.all { it.id in parsed.scopeAutofillIds }
-                ) {
-                    val baseIndex = parsed.items.maxOfOrNull { it.traversalIndex } ?: 0
-                    val recovered = cached
-                        .filter { c -> parsed.items.none { it.id == c.id } }
-                        .mapIndexed { index, c ->
-                            c.copy(
-                                isVisible = findNodeVisibility(structure, c.id) ?: c.isVisible,
-                                isFocused = false,
-                                accuracy = EnhancedAutofillStructureParserV2.Accuracy.MEDIUM,
-                                traversalIndex = baseIndex + index + 1,
-                            )
-                        }
-                    if (recovered.isNotEmpty()) {
-                        parsed = parsed.copy(items = parsed.items + recovered)
-                        AutofillLogger.d(
-                            "AF",
-                            "Login targets recovered from memory",
-                            metadata = mapOf(
-                                "requestId" to requestId,
-                                "packageName" to pkgKey,
-                                "recoveredCount" to recovered.size,
-                                "recoveredHints" to recovered.joinToString { it.hint.name },
-                            )
-                        )
-                    }
-                }
-            }
-        }
+        parsed = recoverLoginFields(parsed, structure, fallbackPackage, requestId)
         val packageName = resolveEffectivePackageName(
             parsedApplicationId = parsed.applicationId,
             fallbackPackage = fallbackPackage,
@@ -495,10 +431,41 @@ class MonicaAutofillServiceNg : AutofillService() {
 
         // 自动兼容重解析仍使用自动请求的选择门槛。解析器只会把带明确登录术语的
         // 弱账号字段提升到 MEDIUM，不能借用手动请求的全放行权限。
-        val fillableTargets = selectFillableTargets(
+        val candidates = selectFillableTargets(
             items = AutofillFormTargets.forFill(parsed, isManualRequest),
             manualRequest = isManualRequest,
         )
+        val parsedWebDomain = parsed.webDomain?.takeIf { it.isNotBlank() }
+        val parseElapsed = android.os.SystemClock.elapsedRealtime() - parseStarted
+        // A past tab's host must not be combined with the current document's scheme.
+        val browserFallbackDomain = if (parsedWebDomain == null && !AutofillRequestContextPolicy.isKnownBrowser(packageName)) {
+            val fallback = BrowserAutofillContextStore.getRecentDomain(packageName)
+            AutofillLogger.i(
+                "AF",
+                "webDomain is null from AssistStructure, accessibility fallback=${fallback ?: "none"}",
+                metadata = mapOf(
+                    "requestId" to requestId,
+                    "packageName" to packageName,
+                    "parsedWebScheme" to (parsed.webScheme ?: "none"),
+                    "fallbackDomain" to (fallback ?: "none"),
+                ),
+            )
+            fallback
+        } else {
+            null
+        }
+        val webDomain = parsedWebDomain ?: browserFallbackDomain
+        val legacyKey = buildFieldSignatureKey(packageName, webDomain, candidates)
+        val exclusions = resolveFieldExclusions(
+            autofillPreferences, packageName, structure.activityComponent?.className,
+            parsed.nativeFieldKeys, candidates, requestedId, legacyKey,
+            native = webDomain == null && !parsed.webView,
+        )
+        val fillableTargets = candidates.filterNot { it.id in exclusions.ignoredIds }
+        if (fillableTargets.isEmpty() && exclusions.ignoredIds.isNotEmpty()) {
+            return blockedAutofillResponse(exclusions.ignoredIds)
+        }
+        val fieldSignatureKey = exclusions.signatureKey
         AutofillLogger.d(
             "AF",
             "DIAG fillableTargets",
@@ -524,26 +491,6 @@ class MonicaAutofillServiceNg : AutofillService() {
             )
             return null
         }
-        val parsedWebDomain = parsed.webDomain?.takeIf { it.isNotBlank() }
-        val parseElapsed = android.os.SystemClock.elapsedRealtime() - parseStarted
-        // A past tab's host must not be combined with the current document's scheme.
-        val browserFallbackDomain = if (parsedWebDomain == null && !AutofillRequestContextPolicy.isKnownBrowser(packageName)) {
-            val fallback = BrowserAutofillContextStore.getRecentDomain(packageName)
-            AutofillLogger.i(
-                "AF",
-                "webDomain is null from AssistStructure, accessibility fallback=${fallback ?: "none"}",
-                metadata = mapOf(
-                    "requestId" to requestId,
-                    "packageName" to packageName,
-                    "parsedWebScheme" to (parsed.webScheme ?: "none"),
-                    "fallbackDomain" to (fallback ?: "none"),
-                ),
-            )
-            fallback
-        } else {
-            null
-        }
-        val webDomain = parsedWebDomain ?: browserFallbackDomain
         val allowPackageMatch = AutofillRequestContextPolicy.allowPackageMatching(
             packageName = packageName,
             webDomain = webDomain,
@@ -577,11 +524,25 @@ class MonicaAutofillServiceNg : AutofillService() {
             )
             return null
         }
-        val fieldSignatureKey = buildFieldSignatureKey(
-            packageName = packageName,
-            webDomain = webDomain,
-            credentialTargets = fillableTargets,
-        )
+        if (exclusions.rejectRequest) {
+            // Android 15 can finish the session for every visible editor on an empty
+            // response. Offer only the picker on unblocked siblings, without a vault lookup.
+            val inlineEnabled = autofillPreferences.isInlineSuggestionsEnabled.first()
+            val saveEnabled = autofillPreferences.isRequestSaveDataEnabled.first()
+            if (exclusions.newlyBlocked(autofillPreferences.blockedSignatures())) return null
+            return bwCompatProcessor.process(
+                packageName = packageName,
+                uri = null,
+                fillableTargets = fillableTargets,
+                inlineRequest = if (inlineEnabled) getInlineRequest(request) else null,
+                isCompatMode = isCompatMode,
+                passwords = emptyList(),
+                passwordSuggestionEnabled = false,
+                saveEnabled = saveEnabled,
+                ignoredIds = exclusions.ignoredIds,
+                editorSignatures = exclusions.editorSignatures,
+            )
+        }
         AutofillLogger.i(
             "AF",
             "Autofill target diagnostics",
@@ -619,21 +580,6 @@ class MonicaAutofillServiceNg : AutofillService() {
                 }.joinToString(separator = ","),
             )
         )
-        if (!fieldSignatureKey.isNullOrBlank() &&
-            autofillPreferences.isFieldSignatureBlocked(fieldSignatureKey)
-        ) {
-            AutofillLogger.i(
-                "AF",
-                "Skip autofill request: blocked field signature",
-                metadata = mapOf(
-                    "requestId" to requestId,
-                    "packageName" to packageName,
-                    "webDomain" to (webDomain ?: "none"),
-                    "targetCount" to fillableTargets.size,
-                ),
-            )
-            return blockedAutofillResponse(fillableTargets.map { it.id })
-        }
         val effectiveScheme = parsed.webScheme?.takeIf { it.isNotBlank() } ?: "https"
         val requestUri = webDomain?.let { AutofillHostPolicy.origin(effectiveScheme, it) } ?: "androidapp://$packageName"
         // Reuse the package lookup already needed for matching; never load a drawable on the suggestion path.
@@ -774,7 +720,7 @@ class MonicaAutofillServiceNg : AutofillService() {
         val responseStabilityKey = buildResponseStabilityKey(
             packageName = packageName,
             webDomain = webDomain,
-            fieldSignatureKey = fieldSignatureKey,
+            fieldSignatureKey = legacyKey,
             fillableTargets = fillableTargets,
         )
         val rankedForResponse = stabilizeMatchedPasswords(
@@ -827,6 +773,8 @@ class MonicaAutofillServiceNg : AutofillService() {
         val saveEnabled = autofillPreferences.isRequestSaveDataEnabled.first()
         val liveFill = autofillPreferences.liveNotificationFill.first() &&
             (if (Build.VERSION.SDK_INT >= 29) fillableTargets.any { it.id == fillContext.focusedId || it.isFocused } else fillableTargets.any { it.isFocused })
+        // A picker from an earlier response can mark a field during credential lookup.
+        if (exclusions.newlyBlocked(autofillPreferences.blockedSignatures())) return null
         val requestContext = currentCoroutineContext()
         requestContext.ensureActive()
         val inlineRequest = if (inlineSuggestionsEnabled) getInlineRequest(request) else null
@@ -841,6 +789,8 @@ class MonicaAutofillServiceNg : AutofillService() {
             fillableTargets = fillableTargets,
             inlineRequest = inlineRequest,
             isCompatMode = isCompatMode,
+            ignoredIds = exclusions.ignoredIds,
+            editorSignatures = exclusions.editorSignatures,
             passwords = passwordsForResponse,
             fieldSignatureKey = fieldSignatureKey,
             preferDirectAutoFill = isPasswordOnlyLogin && passwordsForResponse.size == 1,
@@ -909,6 +859,81 @@ class MonicaAutofillServiceNg : AutofillService() {
             fieldSignatureKey = fieldSignatureKey, saveEnabled = saveEnabled, saveCompatMode = isCompatMode,
         )))
         return response
+    }
+
+    private fun recoverLoginFields(
+        form: EnhancedAutofillStructureParserV2.ParsedStructure,
+        structure: AssistStructure,
+        fallbackPackage: String,
+        requestId: Long,
+    ): EnhancedAutofillStructureParserV2.ParsedStructure {
+        var parsed = form
+        // 兼容回退（Bitwarden 式）：仅当屏幕已进入登录上下文（已识别到账号类字段
+        // 或密码字段）时，才把当前聚焦的字段纳入可填充目标，用于补全被漏识别的
+        // 登录字段（如影视类 App 的账号框/使用 VISIBLE_PASSWORD 变体的密码框）。
+        // 非登录屏幕（搜索框/备注/昵称等，且无密码框）不会触发此逻辑，避免误弹密码建议。
+        val hasAccountTarget = parsed.items.any {
+            it.hint == FieldHint.USERNAME ||
+                it.hint == FieldHint.EMAIL_ADDRESS ||
+                it.hint == FieldHint.PHONE_NUMBER
+        }
+        val hasPasswordTarget = parsed.items.any {
+            it.hint == FieldHint.PASSWORD || it.hint == FieldHint.NEW_PASSWORD
+        }
+        val focusedSyntheticItems = if (hasAccountTarget || hasPasswordTarget) {
+            buildFocusedSyntheticItems(structure, parsed.items, hasPasswordTarget, parsed.scopeAutofillIds)
+        } else {
+            emptyList()
+        }
+        if (focusedSyntheticItems.isNotEmpty()) {
+            parsed = parsed.copy(items = parsed.items + focusedSyntheticItems)
+        }
+        // 跨请求登录字段记忆与回补：电影猎手等 App 的密码框在部分 FillRequest 中因
+        // 布局/动画时序而不可见、被解析器连同账号一起丢弃，导致登录目标「时有时无」。
+        // 识别到登录字段时缓存（账号+密码）；后续同包请求若缺失密码、且缓存的所有登录
+        // 字段 id 仍存在于当前结构（可见或不可见均可）时，整体回补，保证面板稳定出现。
+        val pkgKey = listOf(parsed.applicationId ?: fallbackPackage, parsed.webScheme, parsed.webDomain)
+            .joinToString("|")
+        val currentPasswordItems = parsed.items.filter {
+            it.hint == FieldHint.PASSWORD || it.hint == FieldHint.NEW_PASSWORD
+        }
+        val currentHasLoginContext = parsed.items.any { isLoginHint(it.hint) }
+        synchronized(passwordMemoryByPackage) {
+            if (!parsed.webView && currentPasswordItems.isNotEmpty()) {
+                passwordMemoryByPackage.put(pkgKey, parsed.items.filter { isLoginHint(it.hint) }, requestId)
+            } else if (!parsed.webView && currentHasLoginContext) {
+                val cached = passwordMemoryByPackage.get(pkgKey, parsed.scopeAutofillIds)
+                if (cached != null && cached.isNotEmpty() &&
+                    cached.all { it.id in parsed.scopeAutofillIds }
+                ) {
+                    val baseIndex = parsed.items.maxOfOrNull { it.traversalIndex } ?: 0
+                    val recovered = cached
+                        .filter { c -> parsed.items.none { it.id == c.id } }
+                        .mapIndexed { index, c ->
+                            c.copy(
+                                isVisible = findNodeVisibility(structure, c.id) ?: c.isVisible,
+                                isFocused = false,
+                                accuracy = EnhancedAutofillStructureParserV2.Accuracy.MEDIUM,
+                                traversalIndex = baseIndex + index + 1,
+                            )
+                        }
+                    if (recovered.isNotEmpty()) {
+                        parsed = parsed.copy(items = parsed.items + recovered)
+                        AutofillLogger.d(
+                            "AF",
+                            "Login targets recovered from memory",
+                            metadata = mapOf(
+                                "requestId" to requestId,
+                                "packageName" to pkgKey,
+                                "recoveredCount" to recovered.size,
+                                "recoveredHints" to recovered.joinToString { it.hint.name },
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return parsed
     }
 
     private fun isFillRequestCurrent(epoch: Long, generation: Long): Boolean {

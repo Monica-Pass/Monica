@@ -76,6 +76,10 @@ internal object LiveFillNotification {
     }
 
     // Main looper, including when the service is unbound between two requests.
+    fun clearForField(context: Context, signature: String) {
+        if (request?.args?.fieldSignatureKey == signature) clear(context)
+    }
+
     fun clear(context: Context) {
         val app = context.applicationContext
         if (activeToken == null && pendingTap == null) return

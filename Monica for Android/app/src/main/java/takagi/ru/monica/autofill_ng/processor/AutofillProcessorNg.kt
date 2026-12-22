@@ -2,6 +2,7 @@ package takagi.ru.monica.autofill_ng.processor
 
 import android.content.Context
 import android.service.autofill.FillResponse
+import android.view.autofill.AutofillId
 import android.view.inputmethod.InlineSuggestionsRequest
 import takagi.ru.monica.autofill_ng.EnhancedAutofillStructureParserV2.ParsedItem
 import takagi.ru.monica.autofill_ng.builder.FillResponseBuilderNg
@@ -44,6 +45,8 @@ class AutofillProcessorNg(
         identityClientState: android.os.Bundle? = null,
         saveForm: List<ParsedItem>? = null,
         targetAppIconRes: Int = 0,
+        ignoredIds: List<AutofillId> = emptyList(),
+        editorSignatures: Map<AutofillId, String> = emptyMap(),
     ): FillResponse? {
         val parsedRequest = parser.parse(
             packageName = packageName,
@@ -58,6 +61,7 @@ class AutofillProcessorNg(
 
         if (parsedRequest !is AutofillRequest.Fillable) return null
         val request = parsedRequest.copy(isWebView = isWebView, webScheme = webScheme,
+            ignoreAutofillIds = ignoredIds,
             saveFields = saveForm?.map { it.id to it.hint })
 
         val filledData = filledDataBuilder.build(
@@ -77,6 +81,7 @@ class AutofillProcessorNg(
             postFillOtpPasswordIds = postFillOtpPasswordIds,
             identityClientState = identityClientState,
             targetAppIconRes = targetAppIconRes,
+            editorSignatures = editorSignatures,
         )
     }
 }

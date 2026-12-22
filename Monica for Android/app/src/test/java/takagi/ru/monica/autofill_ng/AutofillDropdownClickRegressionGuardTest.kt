@@ -31,8 +31,7 @@ class AutofillDropdownClickRegressionGuardTest {
         )
         assertTrue(
             "Manual picker fallback should remain available even when direct autofill has a single match.",
-            buildBody.contains("responseBuilder.addDataset(\r\n            buildVaultItemDataset") ||
-                buildBody.contains("responseBuilder.addDataset(\n            buildVaultItemDataset")
+            Regex("""responseBuilder\.addDataset\(\s*buildVaultItemDataset\(""").containsMatchIn(buildBody)
         )
         assertFalse(
             "Manual picker fallback must not be hidden behind preferDirectAutoFill; it is the safety path when device-specific direct suggestions misbehave.",

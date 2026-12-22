@@ -1007,6 +1007,28 @@ class AutofillPreferences(private val context: Context) {
             .sortedByDescending { it.blockedAt }
     }
 
+    internal suspend fun blockedSignatures(): Set<String> =
+        context.dataStore.data.first()[KEY_BLOCKED_FIELD_SIGNATURES].orEmpty()
+
+    // A v1 digest cannot be reversed. Only upgrade an exact match on a single editor.
+    // Re-read inside the edit so a concurrent removal cannot resurrect a block.
+    internal suspend fun upgradeBlockedSignature(legacy: String, stable: String): Set<String> {
+        val result = context.dataStore.edit { preferences ->
+            val keys = preferences[KEY_BLOCKED_FIELD_SIGNATURES].orEmpty()
+            if (legacy !in keys) return@edit
+            val records = preferences[KEY_BLOCKED_FIELD_SIGNATURE_RECORDS].orEmpty()
+            val matches = records.mapNotNull(::decodeBlockedFieldSignatureRecord)
+                .filter { it.signatureKey == legacy || it.signatureKey == stable }
+            val latest = matches.maxByOrNull { it.blockedAt } ?: return@edit
+            preferences[KEY_BLOCKED_FIELD_SIGNATURES] = keys - legacy + stable
+            preferences[KEY_BLOCKED_FIELD_SIGNATURE_RECORDS] = records.filterNot { stored ->
+                val key = decodeBlockedFieldSignatureRecord(stored)?.signatureKey
+                key == legacy || key == stable
+            }.toSet() + encodeBlockedFieldSignatureRecord(latest.copy(signatureKey = stable))
+        }
+        return result[KEY_BLOCKED_FIELD_SIGNATURES].orEmpty()
+    }
+
     suspend fun markFieldSignatureBlocked(
         signatureKey: String,
         packageName: String? = null,
@@ -1030,27 +1052,26 @@ class AutofillPreferences(private val context: Context) {
         )
         context.dataStore.edit { preferences ->
             val current = preferences[KEY_BLOCKED_FIELD_SIGNATURES] ?: emptySet()
-            val updated = if (!current.contains(normalized) && current.size >= 256) {
-                (current - current.first()) + normalized
-            } else {
-                current + normalized
-            }
+            val currentRecords = preferences[KEY_BLOCKED_FIELD_SIGNATURE_RECORDS].orEmpty()
+            val records = currentRecords.mapNotNull(::decodeBlockedFieldSignatureRecord)
+                .filter { it.signatureKey in current }
+            if (records.any { it.signatureKey == normalized }) return@edit
+            val oldest = if (normalized !in current && current.size >= 256) {
+                records.minByOrNull { it.blockedAt }?.signatureKey ?: current.first()
+            } else null
+            val updated = current.filterTo(mutableSetOf()) { it != oldest } + normalized
             preferences[KEY_BLOCKED_FIELD_SIGNATURES] = updated
-            val currentRecords = preferences[KEY_BLOCKED_FIELD_SIGNATURE_RECORDS] ?: emptySet()
-            val filteredRecords = currentRecords.filterNot { stored ->
-                decodeBlockedFieldSignatureRecord(stored)?.signatureKey == normalized
-            }.toMutableSet()
-            filteredRecords += encodeBlockedFieldSignatureRecord(record)
-            preferences[KEY_BLOCKED_FIELD_SIGNATURE_RECORDS] = filteredRecords
+            preferences[KEY_BLOCKED_FIELD_SIGNATURE_RECORDS] = currentRecords.filterNot { stored ->
+                val key = decodeBlockedFieldSignatureRecord(stored)?.signatureKey
+                key != null && (key == normalized || key !in updated)
+            }.toSet() + encodeBlockedFieldSignatureRecord(record)
         }
     }
 
     suspend fun isFieldSignatureBlocked(signatureKey: String): Boolean {
         val normalized = normalizeFieldSignatureKey(signatureKey)
         if (normalized.isBlank()) return false
-        val preferences = context.dataStore.data.first()
-        val signatures = preferences[KEY_BLOCKED_FIELD_SIGNATURES] ?: emptySet()
-        return signatures.contains(normalized)
+        return normalized in blockedSignatures()
     }
 
     suspend fun removeBlockedFieldSignature(signatureKey: String) {
