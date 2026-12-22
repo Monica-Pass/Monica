@@ -1,13 +1,22 @@
 <resources>
     <string name="tl_ui_title">الخط الزمني</string>
     <string name="tl_ui_back">رجوع</string>
-    <string name="tl_ui_date_filter">تصفية حسب التاريخ</string>
-    <string name="tl_ui_date_filtered">تمت تصفية التاريخ</string>
-    <string name="tl_ui_date_range_label">الفترة</string>
+    <string name="tl_date_time">التاريخ والوقت</string>
+    <string name="tl_single_day">يوم واحد</string>
+    <string name="tl_date_range">نطاق التاريخ</string>
+    <string name="tl_all_day">طوال اليوم</string>
+    <string name="tl_exact_time">وقت محدد</string>
+    <string name="tl_time_range">فترة زمنية</string>
+    <string name="tl_invalid_time">يجب ألا يسبق وقت النهاية وقت البداية</string>
+    <string name="tl_start_label">وقت البداية</string>
+    <string name="tl_end_label">وقت النهاية</string>
+    <string name="tl_done">تم</string>
     <string name="tl_ui_clear_date">مسح</string>
     <string name="tl_ui_clear_date_action">مسح تصفية التاريخ</string>
     <string name="tl_ui_filters">تصفية</string>
     <string name="tl_ui_filters_active">التصفية نشطة</string>
+    <string name="tl_list_label">القائمة</string>
+    <string name="tl_calendar_label">التقويم</string>
     <string name="tl_ui_view_list">عرض القائمة</string>
     <string name="tl_ui_view_calendar">عرض التقويم</string>
     <string name="tl_ui_prev_month">الشهر السابق</string>
@@ -37,7 +46,6 @@
     <string name="tl_preview">الخط الزمني والتقويم</string>
     <string name="tl_week">آخر ٧ أيام</string>
     <string name="tl_month">آخر ٣٠ يومًا</string>
-    <string name="tl_custom">اختيار يوم أو فترة</string>
     <string name="tl_apply">تطبيق</string>
     <string name="tl_reset">إعادة ضبط</string>
     <string name="tl_cancel">إلغاء</string>

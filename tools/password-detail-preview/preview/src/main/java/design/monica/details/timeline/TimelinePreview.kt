@@ -3,7 +3,6 @@
 package design.monica.details.timeline
 
 import android.content.res.Resources
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
@@ -17,12 +16,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import design.monica.details.R
 import design.monica.details.approvaldesign.*
@@ -42,7 +43,7 @@ internal enum class EventKind(val filter: Int, val description: Int) {
     SYNC(R.string.tl_ui_kind_sync, R.string.tl_synced),
 }
 
-private val vaults = listOf(R.string.tl_personal, R.string.tl_work, R.string.tl_cloud)
+internal val vaults = listOf(R.string.tl_personal, R.string.tl_work, R.string.tl_cloud)
 
 internal data class TimelineEvent(
     val id: String,
@@ -89,7 +90,7 @@ private fun sampleEvents(today: LocalDate, res: Resources): List<TimelineEvent> 
     )
 }
 
-private enum class Panel { DATES, FILTERS, EVENT, HISTORY, CONFIRM }
+private enum class Panel { FILTERS, EVENT, HISTORY, CONFIRM }
 
 @Composable
 internal fun TimelinePreview(startInCalendar: Boolean, motion: Boolean, onBack: () -> Unit) {
@@ -97,58 +98,29 @@ internal fun TimelinePreview(startInCalendar: Boolean, motion: Boolean, onBack: 
     val today = rememberSaveable { LocalDate.now() }
     val locale = res.configuration.locales[0]
     val dates = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
-    val shortDates = remember(locale) {
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)
-    }
     var records by rememberSaveable { mutableStateOf(sampleEvents(today, res)) }
     var selected by rememberSaveable { mutableStateOf(today) }
     var calendar by rememberSaveable { mutableStateOf(startInCalendar) }
-    var start by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    var end by rememberSaveable { mutableStateOf(today) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var vault by rememberSaveable { mutableStateOf<Int?>(null) }
-    var kind by rememberSaveable { mutableStateOf<EventKind?>(null) }
-    var panel by remember { mutableStateOf<Panel?>(null) }
-    var event by remember { mutableStateOf(records.first()) }
-    var picking by rememberSaveable { mutableStateOf(false) }
-    val first = start.takeUnless { calendar }
-    val matches = records.filter {
-        (first == null || it.day in first..end) && (vault == null || it.vault == vault) &&
-            (kind == null || it.kind == kind || (kind == EventKind.EDIT && it.after != null)) &&
-            it.title.contains(query, ignoreCase = true)
-    }
-    fun applyDates(from: LocalDate, to: LocalDate) {
-        selected = to
-        calendar = from == to
-        start = from.takeUnless { calendar }
-        end = to
-    }
+    var filters by rememberSaveable { mutableStateOf(TimelineFilters()) }
+    var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
+    var event by rememberSaveable { mutableStateOf(records.first()) }
+    val matches = remember(records, filters) { records.filter(filters::matches) }
     TimelineScreen(
         today, selected, calendar,
-        rangeLabel = first?.let {
-            val formatter = if (it.year == today.year && end.year == today.year) shortDates else dates
-            stringResource(R.string.tl_span, formatter.format(it), formatter.format(end))
-        },
+        rangeLabel = filters.period?.label(),
         events = matches, motion = motion, onBack = onBack,
-        onCalendar = { calendar = it }, onDay = { selected = it; start = null },
-        onDateFilter = { panel = Panel.DATES }, onClearDate = { start = null },
+        onCalendar = { calendar = it }, onDay = { selected = it },
+        onClearDate = { filters = filters.copy(period = null) },
         onFilters = { panel = Panel.FILTERS },
-        filtersActive = query.isNotEmpty() || vault != null || kind != null,
+        filtersActive = filters.hasContentFilters,
         onEvent = { event = it; panel = Panel.EVENT },
     )
-    if (picking) {
-        CustomDates(today, first ?: selected, first?.let { end }, onDismiss = { picking = false }) { from, to ->
-            applyDates(from, to)
-            picking = false
-        }
-    }
     val currentPanel = panel ?: return
     val sheet = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     val scope = rememberCoroutineScope()
-    val scheme = LocalApprovalMotion.current
     fun dismiss(action: () -> Unit = {}) {
         scope.launch {
             sheet.hide()
@@ -160,30 +132,22 @@ internal fun TimelinePreview(startInCalendar: Boolean, motion: Boolean, onBack: 
     }
     val history = records.filter { it.itemId == event.itemId && it.vault == event.vault }
     val currentNote = history.firstNotNullOfOrNull { it.after }
+    val previewDensity = LocalDensity.current
     ModalBottomSheet(onDismissRequest = { panel = null }, sheetState = sheet,
         containerColor = approvalSheetContainerColor()) {
         BackHandler(currentPanel == Panel.HISTORY || currentPanel == Panel.CONFIRM) { panel = Panel.EVENT }
-        AnimatedContent(
-            targetState = currentPanel,
-            modifier = Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true },
-            transitionSpec = {
-                if (motion) {
-                    (fadeIn(scheme.defaultEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()))
-                        .using(SizeTransform { _, _ -> scheme.defaultSpatialSpec() })
-                } else (EnterTransition.None togetherWith ExitTransition.None).using(null)
-            }, label = "timelinePanel",
-        ) { page ->
+        TimelinePanel(currentPanel, motion, previewDensity) { page ->
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
                 .padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val close = { dismiss() }
                 when (page) {
-                    Panel.DATES -> {
-                        LabHeader(stringResource(R.string.tl_ui_date_filter), Icons.Rounded.DateRange, first != null, close)
-                        DateOptions(today, onPick = { from, to -> dismiss { applyDates(from, to) } },
-                            onCustom = { dismiss { picking = true } })
-                    }
-                    Panel.FILTERS -> Filters(query, vault, kind, close) { text, source, type ->
-                        dismiss { query = text.trim(); vault = source; kind = type }
+                    Panel.FILTERS -> Filters(today, selected, filters, close) { draft ->
+                        dismiss {
+                            filters = draft
+                            draft.period?.let { period ->
+                                selected = records.firstOrNull(draft::matches)?.day ?: period.to
+                            }
+                        }
                     }
                     Panel.EVENT -> {
                         LabHeader(event.title, Icons.Rounded.History, true, close)
@@ -247,6 +211,23 @@ internal fun TimelinePreview(startInCalendar: Boolean, motion: Boolean, onBack: 
 }
 
 @Composable
+private fun TimelinePanel(currentPanel: Panel, motion: Boolean, density: Density, content: @Composable (Panel) -> Unit) {
+    val scheme = LocalApprovalMotion.current
+    AnimatedContent(
+        targetState = currentPanel,
+        modifier = Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true },
+        transitionSpec = {
+            if (motion) {
+                (fadeIn(scheme.defaultEffectsSpec()) togetherWith fadeOut(scheme.fastEffectsSpec()))
+                    .using(SizeTransform { _, _ -> scheme.defaultSpatialSpec() })
+            } else (EnterTransition.None togetherWith ExitTransition.None).using(null)
+        }, label = "timelinePanel",
+    ) { page ->
+        CompositionLocalProvider(LocalDensity provides density) { content(page) }
+    }
+}
+
+@Composable
 private fun NotePair(first: Int, before: Int, second: Int, after: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         listOf(first to before, second to after).forEachIndexed { index, (title, text) ->
@@ -274,96 +255,5 @@ private fun ChoiceRow(title: String, subtitle: String?, index: Int, count: Int, 
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary)
         }
-    }
-}
-
-@Composable
-private fun DateOptions(today: LocalDate, onPick: (LocalDate, LocalDate) -> Unit, onCustom: () -> Unit) {
-    val choices = listOf(R.string.tl_ui_today to 0L, R.string.tl_ui_yesterday to 1L,
-        R.string.tl_week to 6L, R.string.tl_month to 29L)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        choices.forEachIndexed { index, (title, offset) ->
-            ChoiceRow(stringResource(title), null, index, choices.size + 1, "tl_date_$offset") {
-                val from = today.minusDays(offset)
-                onPick(from, if (offset == 1L) from else today)
-            }
-        }
-        ChoiceRow(stringResource(R.string.tl_custom), null, choices.size, choices.size + 1, "tl_custom", onCustom)
-    }
-}
-
-// Material date pickers encode calendar days as UTC midnights regardless of the device time zone.
-private const val DAY_MS = 86_400_000L
-
-@Composable
-private fun CustomDates(today: LocalDate, initial: LocalDate, end: LocalDate?, onDismiss: () -> Unit,
-    onPick: (LocalDate, LocalDate) -> Unit) {
-    val allowed = remember(today) {
-        object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= today.toEpochDay() * DAY_MS
-            override fun isSelectableYear(year: Int) = year <= today.year
-        }
-    }
-    val locale = LocalResources.current.configuration.locales[0]
-    val state = remember(locale, initial, end, allowed) {
-        DateRangePickerState(
-            locale = locale,
-            initialSelectedStartDateMillis = end?.let { initial.toEpochDay() * DAY_MS },
-            initialSelectedEndDateMillis = end?.toEpochDay()?.times(DAY_MS),
-            initialDisplayedMonthMillis = initial.toEpochDay() * DAY_MS,
-            yearRange = DatePickerDefaults.YearRange.first..today.year,
-            selectableDates = allowed,
-        )
-    }
-    DatePickerDialog(onDismissRequest = onDismiss, confirmButton = {
-        TextButton({
-            val start = state.selectedStartDateMillis ?: return@TextButton
-            onPick(LocalDate.ofEpochDay(start / DAY_MS), LocalDate.ofEpochDay((state.selectedEndDateMillis ?: start) / DAY_MS))
-        }, Modifier.testTag("tl_apply_dates"), enabled = state.selectedStartDateMillis != null) {
-            Text(stringResource(R.string.tl_apply))
-        }
-    }, dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.tl_cancel)) } }) {
-        DateRangePicker(state, Modifier.weight(1f).semantics { testTagsAsResourceId = true }, title = null,
-            headline = {
-                val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
-                val from = state.selectedStartDateMillis?.let { formatter.format(LocalDate.ofEpochDay(it / DAY_MS)) }
-                val to = state.selectedEndDateMillis?.let { formatter.format(LocalDate.ofEpochDay(it / DAY_MS)) }
-                val label = when {
-                    from == null -> stringResource(R.string.tl_custom)
-                    to == null -> from
-                    else -> stringResource(R.string.tl_span, from, to)
-                }
-                Text(label, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
-            }, showModeToggle = false)
-    }
-}
-
-@Composable
-private fun Filters(query: String, vault: Int?, kind: EventKind?, close: () -> Unit,
-    apply: (String, Int?, EventKind?) -> Unit) {
-    var text by remember { mutableStateOf(query) }
-    var source by remember { mutableStateOf(vault) }
-    var type by remember { mutableStateOf(kind) }
-    LabHeader(stringResource(R.string.tl_ui_filters), Icons.Rounded.FilterList, true, close)
-    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("tl_search"), singleLine = true,
-        shape = MaterialTheme.shapes.large, leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        label = { Text(stringResource(R.string.tl_search)) })
-    Text(stringResource(R.string.tl_source), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        (listOf(null) + vaults.indices).forEach { index ->
-            FilterChip(source == index, { source = index },
-                { Text(stringResource(index?.let { vaults[it] } ?: R.string.tl_all)) }, Modifier.testTag("tl_source_$index"))
-        }
-    }
-    Text(stringResource(R.string.tl_type), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        (listOf(null) + EventKind.entries).forEach { option ->
-            FilterChip(type == option, { type = option }, { Text(stringResource(option?.filter ?: R.string.tl_all)) },
-                Modifier.testTag("tl_kind_$option"))
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton({ apply("", null, null) }, Modifier.testTag("tl_reset")) { Text(stringResource(R.string.tl_reset)) }
-        Button({ apply(text, source, type) }, Modifier.weight(1f).testTag("tl_apply")) { Text(stringResource(R.string.tl_apply)) }
     }
 }

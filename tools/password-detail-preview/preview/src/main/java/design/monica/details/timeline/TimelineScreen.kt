@@ -23,7 +23,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -55,24 +54,24 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventBusy
-import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -83,29 +82,29 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -122,13 +121,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -148,6 +145,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters.previousOrSame
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -155,9 +153,12 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.components.ExpressiveLazyListScrollbar
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
 private const val TimelineSpatialStiffness = 410f
+private const val FirstTimelineDayIndex = 2 // Date range banner and calendar are always the first two slots.
+private val DockClearance = 90.dp
 
 @Composable
 internal fun TimelineScreen(
@@ -170,7 +171,6 @@ internal fun TimelineScreen(
     onBack: () -> Unit,
     onCalendar: (Boolean) -> Unit,
     onDay: (LocalDate) -> Unit,
-    onDateFilter: () -> Unit,
     onClearDate: () -> Unit,
     onFilters: () -> Unit,
     filtersActive: Boolean,
@@ -193,14 +193,7 @@ internal fun TimelineScreen(
         val groupedDays = remember(eventsByDay) { eventsByDay.entries.toList() }
         val selectedDayEvents = remember(eventsByDay, selected) { eventsByDay[selected].orEmpty() }
 
-        val currentMonth = remember(today) { YearMonth.from(today) }
-        val displayedMonth = YearMonth.from(selected)
         var weekView by rememberSaveable { mutableStateOf(false) }
-        fun openMonth(month: YearMonth) {
-            val latest = eventsByDay.keys.firstOrNull { YearMonth.from(it) == month }
-            val sameDay = month.atDay(minOf(selected.dayOfMonth, month.lengthOfMonth()))
-            onDay(latest ?: minOf(sameDay, today))
-        }
 
         // Preserve the outgoing range label while the active-range banner collapses.
         var lastRangeLabel by remember { mutableStateOf(rangeLabel.orEmpty()) }
@@ -210,7 +203,7 @@ internal fun TimelineScreen(
         val scope = rememberCoroutineScope()
         // Reserve space for the date heading and one readable event below the calendar.
         val minimumDaySpace = with(LocalDensity.current) {
-            (148.dp * maxOf(1f, fontScale)).roundToPx()
+            (112.dp * maxOf(1f, fontScale)).roundToPx()
         }
         fun selectDay(day: LocalDate) {
             onDay(day)
@@ -220,8 +213,8 @@ internal fun TimelineScreen(
             if (visibleSpace >= minimumDaySpace) return
 
             scope.launch {
-                // The date banner and calendar occupy the first two list slots.
-                if (motion) listState.animateScrollToItem(2) else listState.scrollToItem(2)
+                if (motion) listState.animateScrollToItem(FirstTimelineDayIndex)
+                else listState.scrollToItem(FirstTimelineDayIndex)
             }
         }
         LaunchedEffect(calendar, rangeLabel, events) {
@@ -270,30 +263,18 @@ internal fun TimelineScreen(
                 TimelineHeader(
                     surfaceColor = headerSurface,
                     topInsets = topInsets,
-                    calendar = calendar,
-                    rangeLabel = rangeLabel,
-                    filtersActive = filtersActive,
+                    filtersActive = filtersActive || rangeLabel != null,
                     eventCount = if (calendar) selectedDayEvents.size else events.size,
                     motion = motion,
-                    largeText = largeText,
-                    onBack = onBack,
-                    onCalendar = onCalendar,
-                    onDateFilter = onDateFilter,
                     onFilters = onFilters,
                 )
 
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .windowInsetsPadding(horizontalCutout),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 6.dp,
-                        bottom = navBottom + 24.dp,
-                    ),
+                TimelineList(
+                    listState = listState,
+                    groups = if (calendar) emptyList() else groupedDays,
+                    today = today,
+                    locale = locale,
+                    modifier = Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(horizontalCutout),
                 ) {
                     item(key = "range_banner") {
                         TimelineHeightReveal(
@@ -303,7 +284,7 @@ internal fun TimelineScreen(
                             ActiveRangeBanner(
                                 label = lastRangeLabel,
                                 largeText = largeText,
-                                onEdit = onDateFilter,
+                                onEdit = onFilters,
                                 onClear = onClearDate,
                                 modifier = Modifier.padding(bottom = 12.dp),
                             )
@@ -320,21 +301,12 @@ internal fun TimelineScreen(
                                 selected = selected,
                                 weekView = weekView,
                                 onWeekView = { weekView = it },
-                                displayedMonth = displayedMonth,
-                                currentMonth = currentMonth,
                                 eventsByDay = eventsByDay,
                                 locale = locale,
                                 motion = motion,
                                 rtl = rtl,
                                 largeText = largeText,
-                                onPrevious = {
-                                    if (weekView) onDay(selected.minusWeeks(1))
-                                    else openMonth(displayedMonth.minusMonths(1))
-                                },
-                                onNext = {
-                                    if (weekView) onDay(minOf(selected.plusWeeks(1), today))
-                                    else openMonth(displayedMonth.plusMonths(1))
-                                },
+                                onPageSelected = onDay,
                                 onToday = { selectDay(today) },
                                 onSelectDay = ::selectDay,
                                 modifier = Modifier.padding(bottom = 14.dp),
@@ -439,6 +411,61 @@ internal fun TimelineScreen(
                     }
                 }
             }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                Spacer(
+                    Modifier.fillMaxWidth().height(navBottom + DockClearance).background(
+                        Brush.verticalGradient(0f to Color.Transparent, 0.45f to cs.surface.copy(alpha = 0.9f), 1f to cs.surface),
+                    ),
+                )
+                TimelineDock(
+                    calendar = calendar,
+                    motion = motion,
+                    onCalendar = onCalendar,
+                    onBack = onBack,
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.navigationBars.union(horizontalCutout))
+                        .padding(start = 12.dp, end = 10.dp, bottom = 14.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineList(
+    listState: LazyListState,
+    groups: List<Map.Entry<LocalDate, List<TimelineEvent>>>,
+    today: LocalDate,
+    locale: Locale,
+    modifier: Modifier,
+    content: LazyListScope.() -> Unit,
+) {
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + DockClearance
+    Box(modifier) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottom),
+            content = content,
+        )
+        if (groups.size > 1) {
+            val labels = remember(groups, locale, today) {
+                val short = safeDateFormatter(locale, "MMMd", "MMM d")
+                val full = safeDateFormatter(locale, "yMMMd", "MMM d, yyyy")
+                buildList {
+                    groups.forEach { (date, events) ->
+                        val label = date.format(if (date.year == today.year) short else full)
+                        add(label) // Day header
+                        repeat(events.size) { add(label) }
+                    }
+                }
+            }
+            ExpressiveLazyListScrollbar(
+                listState = listState,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(top = 8.dp, bottom = bottom)
+                    .testTag("tl_date_scrollbar"),
+                labelForIndex = { index -> labels[(index - FirstTimelineDayIndex).coerceIn(labels.indices)] },
+            )
         }
     }
 }
@@ -447,245 +474,54 @@ internal fun TimelineScreen(
 private fun TimelineHeader(
     surfaceColor: Color,
     topInsets: WindowInsets,
-    calendar: Boolean,
-    rangeLabel: String?,
     filtersActive: Boolean,
     eventCount: Int,
     motion: Boolean,
-    largeText: Boolean,
-    onBack: () -> Unit,
-    onCalendar: (Boolean) -> Unit,
-    onDateFilter: () -> Unit,
     onFilters: () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val inlineFilters = LocalConfiguration.current.screenWidthDp >= 680
-    Surface(color = surfaceColor, contentColor = cs.onSurface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(topInsets)
-                .padding(bottom = 10.dp),
+    Surface(color = surfaceColor) {
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(topInsets)
+                .padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.tl_ui_back),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.tl_ui_title),
-                        style = if (largeText) {
-                            MaterialTheme.typography.titleMedium
-                        } else {
-                            MaterialTheme.typography.titleLarge
-                        },
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = pluralStringResource(R.plurals.tl_ui_event_count, eventCount, eventCount),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = cs.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (inlineFilters) {
-                    DateFilterHeroButton(rangeLabel, motion, onDateFilter, Modifier.width(224.dp))
-                    FiltersActionButton(filtersActive, motion, onFilters, compact = largeText)
-                }
-                ModeTogglePill(
-                    calendar = calendar,
-                    motion = motion,
-                    onToggle = onCalendar,
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.tl_ui_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    pluralStringResource(R.plurals.tl_ui_event_count, eventCount, eventCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-
-            if (!inlineFilters) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DateFilterHeroButton(
-                        rangeLabel = rangeLabel,
-                        motion = motion,
-                        onClick = onDateFilter,
-                        modifier = Modifier.weight(1f),
-                    )
-                    FiltersActionButton(
-                        active = filtersActive,
-                        motion = motion,
-                        onClick = onFilters,
-                        compact = largeText,
-                    )
-                }
-            }
+            TimelineFilterButton(filtersActive, motion, onFilters)
         }
     }
 }
 
 @Composable
-private fun ModeTogglePill(
-    calendar: Boolean,
-    motion: Boolean,
-    onToggle: (Boolean) -> Unit,
-) {
-    val cs = MaterialTheme.colorScheme
-    val motionScheme = LocalApprovalMotion.current
-    val slide by animateFloatAsState(
-        targetValue = if (calendar) 1f else 0f,
-        animationSpec = if (motion) motionScheme.fastSpatialSpec() else snap(),
-        label = "tlModeSlide",
-    )
-    val listTint by animateColorAsState(
-        targetValue = if (!calendar) cs.onPrimaryContainer else cs.onSurfaceVariant,
-        animationSpec = if (motion) motionScheme.fastEffectsSpec() else snap(),
-        label = "tlListTint",
-    )
-    val calTint by animateColorAsState(
-        targetValue = if (calendar) cs.onPrimaryContainer else cs.onSurfaceVariant,
-        animationSpec = if (motion) motionScheme.fastEffectsSpec() else snap(),
-        label = "tlCalTint",
-    )
-    Box(
-        modifier = Modifier.width(96.dp).height(48.dp).clip(CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.fillMaxWidth().height(42.dp).clip(CircleShape)
-                .background(cs.surfaceContainerHigh).padding(3.dp),
-        ) {
-            Box(
-                Modifier.align(BiasAlignment(-1f + 2f * slide, 0f))
-                    .width(45.dp).height(36.dp).clip(CircleShape).background(cs.primaryContainer),
-            )
-        }
-        Row(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.size(48.dp).testTag("tl_list")
-                    .selectable(!calendar, role = Role.Tab) { onToggle(false) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.tl_ui_view_list),
-                    Modifier.size(20.dp), tint = listTint)
-            }
-            Box(
-                Modifier.size(48.dp).testTag("tl_calendar")
-                    .selectable(calendar, role = Role.Tab) { onToggle(true) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.CalendarMonth, stringResource(R.string.tl_ui_view_calendar),
-                    Modifier.size(20.dp), tint = calTint)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DateFilterHeroButton(
-    rangeLabel: String?,
+private fun TimelineFilterButton(
+    active: Boolean,
     motion: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val motionScheme = LocalApprovalMotion.current
-    val active = rangeLabel != null
+    val compact = LocalDensity.current.fontScale >= 1.35f || LocalConfiguration.current.screenWidthDp < 340
     val colorSpec = if (motion) motionScheme.fastEffectsSpec<Color>() else snap()
     val container by animateColorAsState(
         targetValue = if (active) cs.primaryContainer else cs.secondaryContainer,
         animationSpec = colorSpec,
-        label = "tlDateBtnBg",
-    )
-    val content by animateColorAsState(
-        targetValue = if (active) cs.onPrimaryContainer else cs.onSecondaryContainer,
-        animationSpec = colorSpec,
-        label = "tlDateBtnFg",
-    )
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val radius by animateDpAsState(
-        targetValue = if (pressed) 13.dp else 20.dp,
-        animationSpec = if (motion) motionScheme.fastSpatialSpec() else snap(),
-        label = "tlDateBtnRadius",
-    )
-
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .heightIn(min = 50.dp)
-            .testTag("tl_date"),
-        shape = RoundedCornerShape(radius),
-        color = container,
-        contentColor = content,
-        interactionSource = interactionSource,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(content.copy(alpha = 0.13f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DateRange,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Text(
-                text = stringResource(if (active) R.string.tl_ui_date_filtered else R.string.tl_ui_date_filter),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun FiltersActionButton(
-    active: Boolean,
-    motion: Boolean,
-    onClick: () -> Unit,
-    compact: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val cs = MaterialTheme.colorScheme
-    val motionScheme = LocalApprovalMotion.current
-    val colorSpec = if (motion) motionScheme.fastEffectsSpec<Color>() else snap()
-    val container by animateColorAsState(
-        targetValue = if (active) cs.tertiaryContainer else cs.surfaceContainerHigh,
-        animationSpec = colorSpec,
         label = "tlFilterBtnBg",
     )
     val content by animateColorAsState(
-        targetValue = if (active) cs.onTertiaryContainer else cs.onSurfaceVariant,
+        targetValue = if (active) cs.onPrimaryContainer else cs.onSecondaryContainer,
         animationSpec = colorSpec,
         label = "tlFilterBtnFg",
     )
@@ -696,16 +532,12 @@ private fun FiltersActionButton(
         animationSpec = if (motion) motionScheme.fastSpatialSpec() else snap(),
         label = "tlFilterBtnRadius",
     )
-    val activeDesc = if (active) stringResource(R.string.tl_ui_filters_active) else null
 
     Surface(
         onClick = onClick,
         modifier = modifier
             .heightIn(min = 50.dp)
-            .testTag("tl_filters")
-            .semantics {
-                if (activeDesc != null) stateDescription = activeDesc
-            },
+            .testTag("tl_filters"),
         shape = RoundedCornerShape(radius),
         color = container,
         contentColor = content,
@@ -714,27 +546,13 @@ private fun FiltersActionButton(
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.FilterList,
-                contentDescription = if (compact) stringResource(R.string.tl_ui_filters) else null,
-                modifier = Modifier.size(19.dp),
-            )
-            if (!compact) Text(
-                text = stringResource(R.string.tl_ui_filters),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (active) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(cs.tertiary),
-                )
+            val label = stringResource(if (active) R.string.tl_ui_filters_active else R.string.tl_ui_filters)
+            Icon(Icons.Rounded.FilterList, if (compact) label else null, Modifier.size(20.dp))
+            if (!compact) {
+                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp))
             }
         }
     }
@@ -773,7 +591,7 @@ private fun ActiveRangeBanner(
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = stringResource(R.string.tl_ui_date_range_label),
+                        text = stringResource(R.string.tl_date_time),
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
@@ -807,7 +625,7 @@ private fun ActiveRangeBanner(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.tl_ui_date_range_label),
+                        text = stringResource(R.string.tl_date_time),
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onPrimaryContainer.copy(alpha = 0.78f),
                     )
@@ -838,21 +656,18 @@ private fun TimelineCalendarCard(
     selected: LocalDate,
     weekView: Boolean,
     onWeekView: (Boolean) -> Unit,
-    displayedMonth: YearMonth,
-    currentMonth: YearMonth,
     eventsByDay: Map<LocalDate, List<TimelineEvent>>,
     locale: Locale,
     motion: Boolean,
     rtl: Boolean,
     largeText: Boolean,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
+    onPageSelected: (LocalDate) -> Unit,
     onToday: () -> Unit,
     onSelectDay: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    val motionScheme = LocalApprovalMotion.current
+    val displayedMonth = YearMonth.from(selected)
     val firstDayOfWeek = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
     val weekdays = remember(firstDayOfWeek) {
         List(7) { offset -> firstDayOfWeek.plus(offset.toLong()) }
@@ -874,8 +689,42 @@ private fun TimelineCalendarCard(
         monthEventCount == 0 -> stringResource(R.string.tl_ui_month_empty)
         else -> pluralStringResource(R.plurals.tl_ui_month_events, monthEventCount, monthEventCount)
     }
-    val canGoNext = if (weekView) weekEnd < today else displayedMonth.isBefore(currentMonth)
-    val onTodayAlready = selected == today && displayedMonth == currentMonth
+    // Anchor every page to its calendar period, independent of the selected day.
+    val origin = LocalDate.of(1, 1, 1)
+    val lastPage: Int
+    val selectedPage: Int
+    if (weekView) {
+        val firstWeek = origin.with(previousOrSame(firstDayOfWeek))
+        lastPage = ChronoUnit.WEEKS.between(firstWeek, today).toInt()
+        selectedPage = ChronoUnit.WEEKS.between(firstWeek, weekStart).toInt()
+    } else {
+        lastPage = ChronoUnit.MONTHS.between(origin, today).toInt()
+        selectedPage = ChronoUnit.MONTHS.between(origin, selected).toInt()
+    }
+    val pager = remember(weekView, firstDayOfWeek, today) {
+        PagerState(currentPage = selectedPage) { lastPage + 1 }
+    }
+    fun dateForPage(page: Int): LocalDate {
+        val shift = (page - selectedPage).toLong()
+        if (shift == 0L) return selected
+        if (weekView) return minOf(selected.plusWeeks(shift), today)
+        val month = displayedMonth.plusMonths(shift)
+        return eventsByDay.keys.firstOrNull { YearMonth.from(it) == month }
+            ?: minOf(selected.plusMonths(shift), today)
+    }
+    val scope = rememberCoroutineScope()
+    val pageSpec = LocalApprovalMotion.current.defaultSpatialSpec<Float>()
+    suspend fun goToPage(page: Int) {
+        if (motion) pager.animateScrollToPage(page, animationSpec = pageSpec)
+        else pager.scrollToPage(page)
+    }
+    // A cancelled swipe must not change the date or the events below the calendar.
+    LaunchedEffect(pager, pager.settledPage) {
+        if (pager.settledPage != selectedPage) onPageSelected(dateForPage(pager.settledPage))
+    }
+    LaunchedEffect(pager, selectedPage) {
+        if (pager.currentPage != selectedPage) goToPage(selectedPage)
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -893,13 +742,13 @@ private fun TimelineCalendarCard(
                 monthTitle = displayedMonth.atDay(1).format(monthFormatter),
                 subtitle = subtitle,
                 weekView = weekView,
-                canGoNext = canGoNext,
-                onTodayAlready = onTodayAlready,
+                canGoNext = selectedPage < lastPage,
+                onTodayAlready = selected == today,
                 motion = motion,
                 rtl = rtl,
                 largeText = largeText,
-                onPrevious = onPrevious,
-                onNext = onNext,
+                onPrevious = { scope.launch { goToPage((pager.currentPage - 1).coerceAtLeast(0)) } },
+                onNext = { scope.launch { goToPage((pager.currentPage + 1).coerceAtMost(lastPage)) } },
                 onToday = onToday,
             )
 
@@ -933,41 +782,29 @@ private fun TimelineCalendarCard(
 
             Spacer(Modifier.height(6.dp))
 
-            // Single height animation owner for 4/5/6-week month transitions inside the calendar card.
-            AnimatedContent(
-                targetState = selected,
-                contentKey = { date ->
-                    if (weekView) date.with(previousOrSame(firstDayOfWeek)) else date.withDayOfMonth(1)
-                },
-                transitionSpec = {
-                    if (!motion) {
-                        (EnterTransition.None togetherWith ExitTransition.None).using(null)
-                    } else {
-                        val forward = targetState.isAfter(initialState)
-                        val sign = if (forward xor rtl) 1 else -1
-                        (slideInHorizontally(motionScheme.defaultSpatialSpec()) { it * sign } +
-                            fadeIn(motionScheme.fastEffectsSpec()))
-                            .togetherWith(
-                                slideOutHorizontally(motionScheme.defaultSpatialSpec()) { -it * sign } +
-                                    fadeOut(motionScheme.fastEffectsSpec()),
-                            )
-                            .using(
-                                SizeTransform(clip = true) { _, _ ->
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = TimelineSpatialStiffness,
-                                        visibilityThreshold = IntSize.VisibilityThreshold,
-                                    )
-                                },
-                            )
-                    }
-                },
-                label = "tlCalendarGrid",
-            ) { date ->
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxWidth().testTag("tl_pages"),
+                verticalAlignment = Alignment.Top,
+                pageSpacing = 8.dp,
+            ) { page ->
                 CalendarGrid(
                     fold = fold,
+                    weekView = weekView,
+                    visibleWeeks = {
+                        // Both pages share the same interpolated height while swiping a 4/5/6-row month.
+                        if (weekView) return@CalendarGrid displayedMonth.weekRows(firstDayOfWeek).toFloat()
+                        val position = pager.currentPage
+                        val offset = pager.currentPageOffsetFraction
+                        val month = displayedMonth.plusMonths((position - selectedPage).toLong())
+                        val rows = month.weekRows(firstDayOfWeek)
+                        if (offset == 0f) rows.toFloat() else {
+                            val adjacent = month.plusMonths(if (offset < 0f) -1L else 1L)
+                            rows + (adjacent.weekRows(firstDayOfWeek) - rows) * kotlin.math.abs(offset)
+                        }
+                    },
                     today = today,
-                    selected = date,
+                    selected = dateForPage(page),
                     firstDayOfWeek = firstDayOfWeek,
                     eventsByDay = eventsByDay,
                     locale = locale,
@@ -1100,7 +937,7 @@ private fun CalendarBar(
                     containerColor = cs.surfaceContainerHigh,
                     contentColor = cs.onSurface,
                     disabledContainerColor = cs.surfaceContainer,
-                    disabledContentColor = cs.onSurface.copy(alpha = 0.28f),
+                    disabledContentColor = cs.onSurface.copy(alpha = 0.46f),
                 ),
             ) {
                 Icon(
@@ -1193,13 +1030,20 @@ private fun CalendarHandle(fold: CalendarFold, weekView: Boolean, motion: Boolea
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.width(handleWidth).height(4.dp).background(
-            if (dragging) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.48f), CircleShape))
+            if (dragging) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.66f), CircleShape))
     }
+}
+
+private fun YearMonth.weekRows(firstDay: DayOfWeek): Int {
+    val gridStart = atDay(1).with(previousOrSame(firstDay))
+    return (atEndOfMonth().toEpochDay() - gridStart.toEpochDay()).toInt() / 7 + 1
 }
 
 @Composable
 private fun CalendarGrid(
     fold: CalendarFold,
+    weekView: Boolean,
+    visibleWeeks: () -> Float,
     today: LocalDate,
     selected: LocalDate,
     firstDayOfWeek: DayOfWeek,
@@ -1211,7 +1055,7 @@ private fun CalendarGrid(
     val month = YearMonth.from(selected)
     val gridStart = month.atDay(1).with(previousOrSame(firstDayOfWeek))
     val selectedRow = (selected.toEpochDay() - gridStart.toEpochDay()).toInt() / 7
-    val weekCount = (month.atEndOfMonth().toEpochDay() - gridStart.toEpochDay()).toInt() / 7 + 1
+    val weekCount = month.weekRows(firstDayOfWeek)
     val fullDateFormatter = remember(locale) {
         safeDateFormatter(locale, "yMMMMd", "MMMM d, yyyy")
     }
@@ -1224,27 +1068,21 @@ private fun CalendarGrid(
             ) {
                 for (col in 0 until 7) {
                     val date = gridStart.plusDays(week * 7L + col)
-                    val adjacentMonth = YearMonth.from(date) != month
-                    if (adjacentMonth && (week != selectedRow || fold.fraction == 0f)) {
-                        Spacer(Modifier.weight(1f))
-                    } else {
-                        val dayNumber = date.dayOfMonth
-                        val dayRecords = eventsByDay[date].orEmpty()
-                        CalendarDayCell(
-                            date = date,
-                            dayLabel = remember(dayNumber, locale) { String.format(locale, "%d", dayNumber) },
-                            fullDateLabel = remember(date, fullDateFormatter) { date.format(fullDateFormatter) },
-                            isSelected = date == selected,
-                            isToday = date == today,
-                            isFuture = date.isAfter(today),
-                            dayRecords = dayRecords,
-                            motion = motion,
-                            onClick = { onSelectDay(date) },
-                            modifier = Modifier.weight(1f).then(
-                                if (adjacentMonth) Modifier.graphicsLayer { alpha = fold.fraction } else Modifier,
-                            ),
-                        )
-                    }
+                    val dayNumber = date.dayOfMonth
+                    CalendarDayCell(
+                        date = date,
+                        dayLabel = remember(dayNumber, locale) { String.format(locale, "%d", dayNumber) },
+                        fullDateLabel = remember(date, fullDateFormatter) { date.format(fullDateFormatter) },
+                        isSelected = date == selected,
+                        isToday = date == today,
+                        isFuture = date.isAfter(today),
+                        adjacentMonth = YearMonth.from(date) != month,
+                        weekView = weekView,
+                        dayRecords = eventsByDay[date].orEmpty(),
+                        motion = motion,
+                        onClick = { onSelectDay(date) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -1252,8 +1090,8 @@ private fun CalendarGrid(
         val rows = children.map { it.measure(constraints.copy(minHeight = 0)) }
         val rowHeight = rows.maxOf { it.height }
         val stride = rowHeight + 4.dp.roundToPx()
-        val travel = stride * (weekCount - 1)
-        fold.travelPx = travel.toFloat()
+        val travel = stride * (visibleWeeks() - 1f)
+        fold.travelPx = travel
         // Clip above and below the selected week in proportion to its position in the month.
         val height = rowHeight + (travel * (1f - fold.fraction)).roundToInt()
         val offset = (selectedRow * stride * fold.fraction).roundToInt()
@@ -1274,6 +1112,8 @@ private fun CalendarDayCell(
     isSelected: Boolean,
     isToday: Boolean,
     isFuture: Boolean,
+    adjacentMonth: Boolean,
+    weekView: Boolean,
     dayRecords: List<TimelineEvent>,
     motion: Boolean,
     onClick: () -> Unit,
@@ -1283,34 +1123,22 @@ private fun CalendarDayCell(
     val motionScheme = LocalApprovalMotion.current
     val hasEvents = dayRecords.isNotEmpty()
     val colorSpec = if (motion) motionScheme.fastEffectsSpec<Color>() else snap()
-    val dpSpec = if (motion) motionScheme.fastSpatialSpec<Dp>() else snap()
-
-    val container by animateColorAsState(
-        targetValue = when {
-            isSelected -> cs.primary
-            isToday -> cs.primaryContainer.copy(alpha = 0.55f)
-            hasEvents && !isFuture -> cs.surfaceContainerHigh
-            else -> Color.Transparent
-        },
-        animationSpec = colorSpec,
-        label = "tlDayBg",
+    val emphasis by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = if (motion) motionScheme.fastSpatialSpec() else snap(),
+        label = "tlDaySelection",
     )
     val content by animateColorAsState(
         targetValue = when {
             isSelected -> cs.onPrimary
-            isFuture -> cs.onSurface.copy(alpha = 0.28f)
-            isToday -> cs.onPrimaryContainer
+            adjacentMonth && !weekView -> cs.onSurface.copy(alpha = if (isFuture) 0.51f else 0.65f)
+            isFuture -> cs.onSurface.copy(alpha = 0.56f)
+            isToday -> cs.primary
             else -> cs.onSurface
         },
         animationSpec = colorSpec,
         label = "tlDayFg",
     )
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isSelected) 14.dp else 22.dp,
-        animationSpec = dpSpec,
-        label = "tlDayCorner",
-    )
-
     val countDesc = if (hasEvents) {
         pluralStringResource(R.plurals.tl_ui_event_count, dayRecords.size, dayRecords.size)
     } else {
@@ -1326,54 +1154,65 @@ private fun CalendarDayCell(
         onClick = { if (!isFuture) onClick() },
         enabled = !isFuture,
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .testTag("tl_day_$date")
             .semantics {
                 selected = isSelected
                 contentDescription = a11yDescription
             },
-        shape = RoundedCornerShape(cornerRadius),
-        color = container,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
         contentColor = content,
-        border = if (isToday && !isSelected) BorderStroke(1.5.dp, cs.primary) else null,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 5.dp, horizontal = 2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = dayLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = when {
-                    isSelected || isToday -> FontWeight.Bold
-                    hasEvents && !isFuture -> FontWeight.SemiBold
-                    else -> FontWeight.Normal
-                },
-                maxLines = 1,
-                softWrap = false,
-            )
-            Spacer(Modifier.height(3.dp))
-            Box(
-                modifier = Modifier.height(5.dp),
-                contentAlignment = Alignment.Center,
+        Box(contentAlignment = Alignment.Center) {
+            if (emphasis > 0f) {
+                Box(
+                    Modifier.size(48.dp).graphicsLayer {
+                        alpha = emphasis.coerceIn(0f, 1f)
+                        scaleX = 0.65f + 0.35f * emphasis
+                        scaleY = scaleX
+                        rotationZ = (1f - emphasis) * -24f
+                    }.background(cs.primary, MaterialShapes.Cookie9Sided.toShape()),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp, horizontal = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                if (hasEvents && !isFuture) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        dotKinds.forEach { kind ->
-                            val dotColor = if (isSelected) {
-                                cs.onPrimary.copy(alpha = 0.92f)
-                            } else {
-                                eventDotColor(kind)
+                Text(
+                    text = dayLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = when {
+                        isSelected || isToday -> FontWeight.Bold
+                        adjacentMonth -> FontWeight.Normal
+                        else -> FontWeight.SemiBold
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Spacer(Modifier.height(3.dp))
+                Box(
+                    modifier = Modifier.height(5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (hasEvents && !isFuture) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            dotKinds.forEach { kind ->
+                                val dotColor = if (isSelected) {
+                                    cs.onPrimary.copy(alpha = 0.92f)
+                                } else {
+                                    eventDotColor(kind)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (dotKinds.size == 1) 5.dp else 4.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor),
+                                )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(if (dotKinds.size == 1) 5.dp else 4.dp)
-                                    .clip(CircleShape)
-                                    .background(dotColor),
-                            )
                         }
                     }
                 }
@@ -1889,7 +1728,7 @@ private fun eventKindVisual(kind: EventKind): EventKindVisual {
             labelRes = R.string.tl_ui_kind_password,
         )
         EventKind.DELETE -> EventKindVisual(
-            icon = Icons.Rounded.DeleteOutline,
+            icon = Icons.Rounded.Delete,
             polygon = MaterialShapes.SoftBurst,
             container = cs.errorContainer,
             content = cs.onErrorContainer,

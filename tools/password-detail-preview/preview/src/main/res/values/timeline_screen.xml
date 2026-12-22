@@ -1,13 +1,22 @@
 <resources>
     <string name="tl_ui_title">Timeline</string>
     <string name="tl_ui_back">Back</string>
-    <string name="tl_ui_date_filter">Filter by date</string>
-    <string name="tl_ui_date_filtered">Date filtered</string>
-    <string name="tl_ui_date_range_label">Date range</string>
+    <string name="tl_date_time">Date and time</string>
+    <string name="tl_single_day">Single day</string>
+    <string name="tl_date_range">Date range</string>
+    <string name="tl_all_day">All day</string>
+    <string name="tl_exact_time">Exact time</string>
+    <string name="tl_time_range">Time range</string>
+    <string name="tl_invalid_time">End time must be at or after start time.</string>
+    <string name="tl_start_label">Start time</string>
+    <string name="tl_end_label">End time</string>
+    <string name="tl_done">Done</string>
     <string name="tl_ui_clear_date">Clear</string>
     <string name="tl_ui_clear_date_action">Clear date filter</string>
     <string name="tl_ui_filters">Filters</string>
     <string name="tl_ui_filters_active">Filters active</string>
+    <string name="tl_list_label">List</string>
+    <string name="tl_calendar_label">Calendar</string>
     <string name="tl_ui_view_list">List view</string>
     <string name="tl_ui_view_calendar">Calendar view</string>
     <string name="tl_ui_prev_month">Previous month</string>
@@ -37,7 +46,6 @@
     <string name="tl_preview">Timeline &amp; calendar</string>
     <string name="tl_week">Last 7 days</string>
     <string name="tl_month">Last 30 days</string>
-    <string name="tl_custom">Choose a day or range</string>
     <string name="tl_apply">Apply</string>
     <string name="tl_reset">Reset</string>
     <string name="tl_cancel">Cancel</string>
