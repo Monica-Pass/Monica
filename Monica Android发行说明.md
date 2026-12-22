@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复导入缺少名称列的浏览器 CSV 时，密码可能出现在用户名栏的问题。现在按表头匹配网址、用户名和密码，缺少名称时用网址作标题，跳过列数与表头不符的行。
 - 密码库将同一 KDBX 条目中的密码、验证码和通行密钥显示在同一张卡片上。点按盾牌可打开验证器，点按钥匙可查看通行密钥详情。
 - 浏览器无障碍填充会核对所选账号的网址，并限制在当前焦点所在的表单容器内。无法确认连接协议时，Monica 会暂停推荐和无障碍填充。
 - 改善 Android 自动填充对内嵌网页的识别。系统提供具体网页输入框时按该字段选择表单，跳过可识别的 Cloudflare Turnstile 验证控件和隐藏响应字段。无障碍填充在网页写入失败后不再模拟点击，并减少对浏览器页面的重复扫描。
@@ -72,6 +73,7 @@
 
 ## English
 
+- Fixed a browser CSV import issue that could put passwords in the username field when the name column was missing. Monica now matches fields by header, uses the URL as the title when needed, and skips rows whose column count differs from the header.
 - The vault now shows the password, verification code and passkey from one KDBX entry on a single card. Tap the shield to open the authenticator or the key to view passkey details.
 - Browser accessibility fill checks the selected account’s website and stays within the focused form container. Monica withholds suggestions and accessibility fill when it cannot verify the connection scheme.
 - Improved Android autofill in embedded web pages. Monica uses the field identified by Android to select the form and skips recognized Cloudflare Turnstile widgets and hidden response fields. Accessibility fill no longer simulates a click after a failed web input write, and browser scans do less repeated work.

@@ -18,6 +18,52 @@ class DataExportImportManagerCsvFormatTest {
     }
 
     @Test
+    fun browserHeadersWithoutName_mapOnlyDeclaredColumns() {
+        val cases = listOf(
+            "url,username,password" to "https://example.test,alice,synthetic",
+            "url,username,password,httpRealm,formActionOrigin" to "https://example.test,alice,synthetic,,other",
+            "url,username,password,httpRealm,formActionOrigin,guid,timeCreated,timeLastUsed,timePasswordChanged" to
+                "https://example.test,alice,synthetic,realm,other,id,1,2,3",
+            " Password ,USERNAME,\"URL\"" to "synthetic,alice,https://example.test"
+        )
+        for ((header, row) in cases) {
+            val format = detectCsvFormat(header)
+            assertEquals(DataExportImportManager.CsvFormat.CHROME_PASSWORD, format)
+            val item = requireNotNull(createExportItemFromFormat(
+                parseCsvLine(row), format, buildHeaderIndexMap(parseCsvLine(header))
+            ))
+            val data = CsvPasswordData.decode(item.itemData)
+            assertEquals("https://example.test", item.title)
+            assertEquals("https://example.test", data["website"])
+            assertEquals("alice", data["username"])
+            assertEquals("synthetic", data["password"])
+            assertEquals("", item.notes)
+        }
+    }
+
+    @Test
+    fun browserRowsWithMissingOrExtraColumns_areRejected() {
+        val header = "name,url,username,password,note"
+        val columns = buildHeaderIndexMap(parseCsvLine(header))
+        for (row in listOf("https://example.test,alice,synthetic,", "Site,https://example.test,alice,synthetic,,extra")) {
+            assertEquals(null, createExportItemFromFormat(parseCsvLine(row), detectCsvFormat(header), columns))
+        }
+    }
+
+    @Test
+    fun headerlessChromeRows_requireTheWebsiteInTheSecondColumn() {
+        val format = DataExportImportManager.CsvFormat.CHROME_PASSWORD
+        val item = requireNotNull(createExportItemFromFormat(
+            parseCsvLine("Site,https://example.test,alice,synthetic,notes"), format, null
+        ))
+        assertEquals("synthetic", CsvPasswordData.decode(item.itemData)["password"])
+        assertEquals("notes", item.notes)
+        assertEquals(null, createExportItemFromFormat(
+            parseCsvLine("https://example.test,alice,synthetic,,"), format, null
+        ))
+    }
+
+    @Test
     fun passwordKeyboardHeader_stillDetectedAsPasswordKeyboard() {
         val format = detectCsvFormat("username,password,title,remarks,url,tag,custom")
 
@@ -125,7 +171,7 @@ class DataExportImportManagerCsvFormatTest {
     private fun createExportItemFromFormat(
         fields: List<String>,
         format: DataExportImportManager.CsvFormat,
-        headerIndexMap: Map<String, Int>
+        headerIndexMap: Map<String, Int>?
     ): DataExportImportManager.ExportItem? {
         val method = DataExportImportManager::class.java.getDeclaredMethod(
             "createExportItemFromFormat",

@@ -130,17 +130,15 @@ class DataExportImportManager(private val context: Context) {
                 }
                 
                 reader.use { 
-                    var firstLine = readCsvRecord(reader)
+                    var firstLine = readCsvRecord(reader)?.removePrefix("\uFEFF")
+                    while (firstLine != null && firstLine.isBlank()) {
+                        require(++lineCount < 50_000) { "Too many CSV records" }
+                        firstLine = readCsvRecord(reader)
+                    }
                     if (firstLine == null) {
                         return@withContext Result.failure(Exception(strings.get(R.string.import_csv_file_empty)))
                     }
-                    
-                    // 跳过BOM标记（如果存在）
-                    if (firstLine.startsWith("\uFEFF")) {
-                        firstLine = firstLine.substring(1)
-                        android.util.Log.d("DataImport", "Skipped UTF-8 BOM in first CSV record")
-                    }
-                    
+
                     // 检测CSV格式
                     csvFormat = formatHint ?: detectCsvFormat(firstLine)
                     android.util.Log.d("DataImport", "检测到格式: $csvFormat")
@@ -157,7 +155,13 @@ class DataExportImportManager(private val context: Context) {
                             CsvFormat.BITWARDEN_PASSWORD,
                             CsvFormat.PROTON_PASS_PASSWORD -> {
                                 val headers = parseCsvLine(firstLine)
-                                headerIndexMap = buildHeaderIndexMap(headers)
+                                val columns = buildHeaderIndexMap(headers)
+                                if (csvFormat == CsvFormat.CHROME_PASSWORD &&
+                                    (columns.size != headers.size || ("url" in columns && "website" in columns))
+                                ) {
+                                    return@withContext Result.failure(Exception(strings.get(R.string.import_csv_invalid_format)))
+                                }
+                                headerIndexMap = columns
                             }
 
                             CsvFormat.PASSWORD_KEYBOARD -> {
@@ -174,11 +178,14 @@ class DataExportImportManager(private val context: Context) {
                         }
                     }
                     
-                    if (!isHeader && firstLine.isNotBlank()) {
-                        // 第一行就是数据，处理它
+                    if (!isHeader) {
                         lineCount++
                         try {
                             val fields = parseCsvLine(firstLine)
+                            // Never let an unrecognized header enable positional parsing for the entire file.
+                            if (csvFormat == CsvFormat.CHROME_PASSWORD && !isHeaderlessChromeRow(fields)) {
+                                return@withContext Result.failure(Exception(strings.get(R.string.import_csv_invalid_format)))
+                            }
                             android.util.Log.d("DataImport", "第一行字段数: ${fields.size}")
                             val item = createExportItemFromFormat(
                                 fields = fields,
@@ -284,7 +291,7 @@ class DataExportImportManager(private val context: Context) {
      */
     enum class CsvFormat {
         APP_EXPORT,        // 应用导出格式 (9个字段)
-        CHROME_PASSWORD,   // Chrome密码格式 (name,url,username,password,note)
+        CHROME_PASSWORD,   // 浏览器密码 CSV（Chrome、Edge、Firefox 等）
         KEEPASS_PASSWORD,  // KeePass CSV 格式
         BITWARDEN_PASSWORD, // Bitwarden CSV 格式
         PROTON_PASS_PASSWORD, // Proton Pass CSV 格式
@@ -338,12 +345,8 @@ class DataExportImportManager(private val context: Context) {
             headerSet.contains("totp") ->
                 CsvFormat.PROTON_PASS_PASSWORD
 
-            // Chrome 标准导出头：name,url,username,password,note
-            // 需要在密码键盘表头检测之前判断，避免被误识别为 password_keyboard
-            headerSet.contains("name") &&
-            headerSet.contains("url") &&
-            headerSet.contains("username") &&
-            headerSet.contains("password") ->
+            // Firefox omits name. Preserve title-based KeePass and Password Keyboard detection below.
+            isBrowserPasswordHeader(headerSet) && ("name" in headerSet || "title" !in headerSet) ->
                 CsvFormat.CHROME_PASSWORD
 
             // 密码键盘软件格式（表头行）
@@ -410,37 +413,8 @@ class DataExportImportManager(private val context: Context) {
                     } else null
                 }
                 
-                CsvFormat.CHROME_PASSWORD -> {
-                    if (fields.size >= 4) {
-                        // Chrome格式: name,url,username,password,note
-                        val name = getFieldValue(fields, headerIndexMap, listOf("name", "title")) ?: fields.getOrNull(0).orEmpty()
-                        val url = getFieldValue(fields, headerIndexMap, listOf("url", "website")) ?: fields.getOrNull(1).orEmpty()
-                        val username = getFieldValue(fields, headerIndexMap, listOf("username")) ?: fields.getOrNull(2).orEmpty()
-                        val password = getFieldValue(fields, headerIndexMap, listOf("password")) ?: fields.getOrNull(3).orEmpty()
-                        val note = getFieldValue(fields, headerIndexMap, listOf("note", "notes")) ?: fields.getOrNull(4).orEmpty()
-                        
-                        // 跳过空记录
-                        if (name.isBlank() && username.isBlank() && password.isBlank()) {
-                            return null
-                        }
-                        
-                        // 转换为密码条目格式 (使用应用的格式: username:xxx;password:xxx;website:xxx)
-                        val passwordData = CsvPasswordData.encode(username, password, url)
-                        
-                        ExportItem(
-                            id = 0,
-                            itemType = "PASSWORD",
-                            title = name.ifBlank { url.ifBlank { username } },
-                            itemData = passwordData,
-                            notes = note,
-                            isFavorite = false,
-                            imagePaths = "",
-                            createdAt = System.currentTimeMillis(),
-                            updatedAt = System.currentTimeMillis()
-                        )
-                    } else null
-                }
-                
+                CsvFormat.CHROME_PASSWORD -> createBrowserPasswordItem(fields, headerIndexMap)
+
                 CsvFormat.KEEPASS_PASSWORD -> {
                     if (fields.size >= 3) {
                         val title = getFieldValue(fields, headerIndexMap, listOf("title", "标题", "account", "账户", "name", "名称")) 
@@ -723,6 +697,54 @@ class DataExportImportManager(private val context: Context) {
         }
     }
     
+    private fun isBrowserPasswordHeader(headers: Set<String>): Boolean =
+        ("url" in headers || "website" in headers) && "username" in headers && "password" in headers
+
+    private fun isHeaderlessChromeRow(fields: List<String>): Boolean {
+        if (fields.size !in 4..5) return false
+        val website = fields[1].trim()
+        // Reject URL-first rows where a login would occupy Chrome's website column.
+        if (website.contains("://")) return true
+        if (fields[0].contains("://")) return false
+        return website.isEmpty() || ('.' in website && '@' !in website && website.none { it.isWhitespace() })
+    }
+
+    private fun createBrowserPasswordItem(fields: List<String>, columns: Map<String, Int>?): ExportItem? {
+        val name: String
+        val url: String
+        val username: String
+        val password: String
+        val note: String
+        if (columns == null) {
+            if (!isHeaderlessChromeRow(fields)) return null
+            name = fields[0]
+            url = fields[1]
+            username = fields[2]
+            password = fields[3]
+            note = fields.getOrNull(4).orEmpty()
+        } else {
+            if (fields.size != columns.size) return null
+            name = getFieldValue(fields, columns, listOf("name", "title")).orEmpty()
+            url = getFieldValue(fields, columns, listOf("url", "website")) ?: return null
+            username = getFieldValue(fields, columns, listOf("username")) ?: return null
+            password = getFieldValue(fields, columns, listOf("password")) ?: return null
+            note = getFieldValue(fields, columns, listOf("note", "notes")).orEmpty()
+        }
+        if (name.isBlank() && username.isBlank() && password.isBlank()) return null
+        val now = System.currentTimeMillis()
+        return ExportItem(
+            id = 0,
+            itemType = "PASSWORD",
+            title = name.ifBlank { url.ifBlank { username } },
+            itemData = CsvPasswordData.encode(username, password, url),
+            notes = note,
+            isFavorite = false,
+            imagePaths = "",
+            createdAt = now,
+            updatedAt = now
+        )
+    }
+
     private fun buildHeaderIndexMap(headers: List<String>): Map<String, Int> {
         return headers.mapIndexedNotNull { index, header ->
             val normalized = header.trim().lowercase()
@@ -750,13 +772,7 @@ class DataExportImportManager(private val context: Context) {
                     headers.contains("title") &&
                     headers.contains("data")
             }
-            CsvFormat.CHROME_PASSWORD -> {
-                val headers = parseCsvLine(firstLine).map { it.trim().lowercase() }.toSet()
-                headers.contains("name") &&
-                    headers.contains("url") &&
-                    headers.contains("username") &&
-                    headers.contains("password")
-            }
+            CsvFormat.CHROME_PASSWORD -> isBrowserPasswordHeader(buildHeaderIndexMap(parseCsvLine(firstLine)).keys)
             CsvFormat.KEEPASS_PASSWORD -> {
                 val headers = parseCsvLine(firstLine).map { it.trim().lowercase() }.toSet()
                 val knownHeaders = setOf("title", "user name", "username", "password", "url", "notes", "name", "account")

@@ -191,6 +191,31 @@ class CredentialImportInstrumentedTest {
         }
     }
 
+    @Test fun browserCsvWithoutNameKeepsCredentialsInTheirOwnColumns() = runBlocking {
+        scenario {
+            val file = File(root, "browser.csv")
+            val uri = Uri.fromFile(file)
+            val site = "$prefix.example.invalid"
+            val header = "url,username,password,httpRealm,formActionOrigin,guid,timeCreated,timeLastUsed,timePasswordChanged"
+            file.writeText("\uFEFF\r\n$header\r\n$site,alice,\"a,b\",realm,origin,id,1,2,3\r\n")
+            assertEquals(1, model.importChromeCsv(uri, ImportDestination.Local).getOrThrow())
+            val stored = importedPasswords(ImportDestination.Local).single()
+            assertEquals(site, stored.title)
+            assertEquals(site, stored.website)
+            assertEquals("alice", stored.username)
+            assertEquals("a,b", security.decryptDataIfMonicaCiphertext(stored.password))
+            assertEquals("", stored.notes)
+            assertEquals(0, model.importData(uri, destination = ImportDestination.Local).getOrThrow())
+            assertEquals(1, model.lastImportSummary.value!!.skipped)
+
+            file.writeText("url,username,password,password\n$site,alice,first,second\n")
+            assertTrue(model.importChromeCsv(uri, ImportDestination.Local).isFailure)
+            file.writeText("name,url,password,note\n$prefix,https://example.invalid,synthetic,note\n")
+            assertTrue(model.importChromeCsv(uri, ImportDestination.Local).isFailure)
+            assertEquals(1, importedPasswords(ImportDestination.Local).size)
+        }
+    }
+
     @Test fun malformedCsvRowsAreReportedAndUnterminatedPasswordWritesNothing() = runBlocking {
         scenario {
             val file = File(root, "partial.csv").apply {
