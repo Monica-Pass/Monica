@@ -12,6 +12,10 @@
     <string name="tl_ui_view_calendar">عرض التقويم</string>
     <string name="tl_ui_prev_month">الشهر السابق</string>
     <string name="tl_ui_next_month">الشهر التالي</string>
+    <string name="tl_prev_week">الأسبوع السابق</string>
+    <string name="tl_next_week">الأسبوع التالي</string>
+    <string name="tl_collapse_week">طي التقويم لإظهار الأسبوع المحدد</string>
+    <string name="tl_expand_month">عرض الشهر كاملاً</string>
     <string name="tl_ui_today">اليوم</string>
     <string name="tl_ui_yesterday">أمس</string>
     <string name="tl_ui_future_day">تاريخ مستقبلي</string>

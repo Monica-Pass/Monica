@@ -12,6 +12,10 @@
     <string name="tl_ui_view_calendar">Calendar view</string>
     <string name="tl_ui_prev_month">Previous month</string>
     <string name="tl_ui_next_month">Next month</string>
+    <string name="tl_prev_week">Previous week</string>
+    <string name="tl_next_week">Next week</string>
+    <string name="tl_collapse_week">Collapse to selected week</string>
+    <string name="tl_expand_month">Expand month</string>
     <string name="tl_ui_today">Today</string>
     <string name="tl_ui_yesterday">Yesterday</string>
     <string name="tl_ui_future_day">Future date</string>

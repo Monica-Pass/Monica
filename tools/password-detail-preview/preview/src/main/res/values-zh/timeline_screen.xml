@@ -12,6 +12,10 @@
     <string name="tl_ui_view_calendar">日历视图</string>
     <string name="tl_ui_prev_month">上个月</string>
     <string name="tl_ui_next_month">下个月</string>
+    <string name="tl_prev_week">上一周</string>
+    <string name="tl_next_week">下一周</string>
+    <string name="tl_collapse_week">收起至选中周</string>
+    <string name="tl_expand_month">展开月历</string>
     <string name="tl_ui_today">今天</string>
     <string name="tl_ui_yesterday">昨天</string>
     <string name="tl_ui_future_day">未来日期</string>

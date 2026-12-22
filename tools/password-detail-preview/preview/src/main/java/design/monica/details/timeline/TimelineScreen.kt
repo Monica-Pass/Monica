@@ -11,6 +11,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,6 +25,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +97,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -101,6 +108,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -140,9 +148,11 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters.previousOrSame
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
@@ -185,6 +195,7 @@ internal fun TimelineScreen(
 
         val currentMonth = remember(today) { YearMonth.from(today) }
         val displayedMonth = YearMonth.from(selected)
+        var weekView by rememberSaveable { mutableStateOf(false) }
         fun openMonth(month: YearMonth) {
             val latest = eventsByDay.keys.firstOrNull { YearMonth.from(it) == month }
             val sameDay = month.atDay(minOf(selected.dayOfMonth, month.lengthOfMonth()))
@@ -307,6 +318,8 @@ internal fun TimelineScreen(
                             TimelineCalendarCard(
                                 today = today,
                                 selected = selected,
+                                weekView = weekView,
+                                onWeekView = { weekView = it },
                                 displayedMonth = displayedMonth,
                                 currentMonth = currentMonth,
                                 eventsByDay = eventsByDay,
@@ -314,11 +327,13 @@ internal fun TimelineScreen(
                                 motion = motion,
                                 rtl = rtl,
                                 largeText = largeText,
-                                onPrevMonth = { openMonth(displayedMonth.minusMonths(1)) },
-                                onNextMonth = {
-                                    if (displayedMonth.isBefore(currentMonth)) {
-                                        openMonth(displayedMonth.plusMonths(1))
-                                    }
+                                onPrevious = {
+                                    if (weekView) onDay(selected.minusWeeks(1))
+                                    else openMonth(displayedMonth.minusMonths(1))
+                                },
+                                onNext = {
+                                    if (weekView) onDay(minOf(selected.plusWeeks(1), today))
+                                    else openMonth(displayedMonth.plusMonths(1))
                                 },
                                 onToday = { selectDay(today) },
                                 onSelectDay = ::selectDay,
@@ -821,6 +836,8 @@ private fun ActiveRangeBanner(
 private fun TimelineCalendarCard(
     today: LocalDate,
     selected: LocalDate,
+    weekView: Boolean,
+    onWeekView: (Boolean) -> Unit,
     displayedMonth: YearMonth,
     currentMonth: YearMonth,
     eventsByDay: Map<LocalDate, List<TimelineEvent>>,
@@ -828,8 +845,8 @@ private fun TimelineCalendarCard(
     motion: Boolean,
     rtl: Boolean,
     largeText: Boolean,
-    onPrevMonth: () -> Unit,
-    onNextMonth: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onToday: () -> Unit,
     onSelectDay: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
@@ -848,7 +865,16 @@ private fun TimelineCalendarCard(
             .filter { YearMonth.from(it.key) == displayedMonth }
             .sumOf { it.value.size }
     }
-    val canGoNext = displayedMonth.isBefore(currentMonth)
+    val fold = remember { CalendarFold(weekView) }
+    val weekStart = selected.with(previousOrSame(firstDayOfWeek))
+    val weekEnd = weekStart.plusDays(6)
+    val dayFormatter = remember(locale) { safeDateFormatter(locale, "MMMd", "MMM d") }
+    val subtitle = when {
+        weekView -> stringResource(R.string.tl_span, weekStart.format(dayFormatter), weekEnd.format(dayFormatter))
+        monthEventCount == 0 -> stringResource(R.string.tl_ui_month_empty)
+        else -> pluralStringResource(R.plurals.tl_ui_month_events, monthEventCount, monthEventCount)
+    }
+    val canGoNext = if (weekView) weekEnd < today else displayedMonth.isBefore(currentMonth)
     val onTodayAlready = selected == today && displayedMonth == currentMonth
 
     Surface(
@@ -860,19 +886,20 @@ private fun TimelineCalendarCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 14.dp),
         ) {
-            CalendarMonthBar(
+            CalendarBar(
                 displayedMonth = displayedMonth,
                 monthTitle = displayedMonth.atDay(1).format(monthFormatter),
-                monthEventCount = monthEventCount,
+                subtitle = subtitle,
+                weekView = weekView,
                 canGoNext = canGoNext,
                 onTodayAlready = onTodayAlready,
                 motion = motion,
                 rtl = rtl,
                 largeText = largeText,
-                onPrevMonth = onPrevMonth,
-                onNextMonth = onNextMonth,
+                onPrevious = onPrevious,
+                onNext = onNext,
                 onToday = onToday,
             )
 
@@ -908,7 +935,10 @@ private fun TimelineCalendarCard(
 
             // Single height animation owner for 4/5/6-week month transitions inside the calendar card.
             AnimatedContent(
-                targetState = displayedMonth,
+                targetState = selected,
+                contentKey = { date ->
+                    if (weekView) date.with(previousOrSame(firstDayOfWeek)) else date.withDayOfMonth(1)
+                },
                 transitionSpec = {
                     if (!motion) {
                         (EnterTransition.None togetherWith ExitTransition.None).using(null)
@@ -932,12 +962,12 @@ private fun TimelineCalendarCard(
                             )
                     }
                 },
-                label = "tlMonthGrid",
-            ) { month ->
-                CalendarMonthGrid(
-                    month = month,
+                label = "tlCalendarGrid",
+            ) { date ->
+                CalendarGrid(
+                    fold = fold,
                     today = today,
-                    selected = selected,
+                    selected = date,
                     firstDayOfWeek = firstDayOfWeek,
                     eventsByDay = eventsByDay,
                     locale = locale,
@@ -945,22 +975,24 @@ private fun TimelineCalendarCard(
                     onSelectDay = onSelectDay,
                 )
             }
+            CalendarHandle(fold, weekView, motion, onWeekView)
         }
     }
 }
 
 @Composable
-private fun CalendarMonthBar(
+private fun CalendarBar(
     displayedMonth: YearMonth,
     monthTitle: String,
-    monthEventCount: Int,
+    subtitle: String,
+    weekView: Boolean,
     canGoNext: Boolean,
     onTodayAlready: Boolean,
     motion: Boolean,
     rtl: Boolean,
     largeText: Boolean,
-    onPrevMonth: () -> Unit,
-    onNextMonth: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onToday: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -1006,17 +1038,14 @@ private fun CalendarMonthBar(
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            Text(
-                text = if (monthEventCount == 0) {
-                    stringResource(R.string.tl_ui_month_empty)
-                } else {
-                    pluralStringResource(R.plurals.tl_ui_month_events, monthEventCount, monthEventCount)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            AnimatedContent(subtitle, transitionSpec = {
+                if (motion) (fadeIn(motionScheme.fastEffectsSpec()) togetherWith
+                    fadeOut(motionScheme.fastEffectsSpec())).using(null)
+                else (EnterTransition.None togetherWith ExitTransition.None).using(null)
+            }, label = "tlPeriodSummary") { summary ->
+                Text(summary, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 
@@ -1047,7 +1076,7 @@ private fun CalendarMonthBar(
                 }
             }
             FilledTonalIconButton(
-                onClick = onPrevMonth,
+                onClick = onPrevious,
                 modifier = Modifier
                     .size(40.dp)
                     .testTag("tl_prev"),
@@ -1058,11 +1087,11 @@ private fun CalendarMonthBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = stringResource(R.string.tl_ui_prev_month),
+                    contentDescription = stringResource(if (weekView) R.string.tl_prev_week else R.string.tl_ui_prev_month),
                 )
             }
             FilledTonalIconButton(
-                onClick = onNextMonth,
+                onClick = onNext,
                 enabled = canGoNext,
                 modifier = Modifier
                     .size(40.dp)
@@ -1076,7 +1105,7 @@ private fun CalendarMonthBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.tl_ui_next_month),
+                    contentDescription = stringResource(if (weekView) R.string.tl_next_week else R.string.tl_ui_next_month),
                 )
             }
         }
@@ -1107,9 +1136,70 @@ private fun CalendarMonthBar(
     }
 }
 
+private class CalendarFold(weekView: Boolean) {
+    var fraction by mutableFloatStateOf(if (weekView) 1f else 0f)
+    var travelPx = 1f
+    var settling: Job? = null
+}
+
 @Composable
-private fun CalendarMonthGrid(
-    month: YearMonth,
+private fun CalendarHandle(fold: CalendarFold, weekView: Boolean, motion: Boolean, onWeekView: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val flingSpeed = with(LocalDensity.current) { 480.dp.toPx() }
+    val description = stringResource(if (weekView) R.string.tl_expand_month else R.string.tl_collapse_week)
+    var dragging by remember { mutableStateOf(false) }
+    fun settle(toWeek: Boolean, velocity: Float = 0f) {
+        dragging = false
+        fold.settling?.cancel()
+        onWeekView(toWeek)
+        val target = if (toWeek) 1f else 0f
+        if (!motion) {
+            fold.fraction = target
+            return
+        }
+        fold.settling = scope.launch {
+            animate(fold.fraction, target, initialVelocity = -velocity / fold.travelPx,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = TimelineSpatialStiffness, visibilityThreshold = 0.001f)) { value, _ ->
+                fold.fraction = value.coerceIn(0f, 1f)
+            }
+        }
+    }
+    val handleWidth by animateDpAsState(if (dragging) 56.dp else 38.dp,
+        if (motion) LocalApprovalMotion.current.fastSpatialSpec() else snap(), label = "tlHandleWidth")
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxWidth().height(40.dp).testTag("tl_calendar_handle")
+            .semantics { contentDescription = description }
+            .draggable(
+                orientation = Orientation.Vertical,
+                state = rememberDraggableState { delta ->
+                    fold.fraction = (fold.fraction - delta / fold.travelPx).coerceIn(0f, 1f)
+                },
+                onDragStarted = {
+                    fold.settling?.cancel()
+                    dragging = true
+                },
+                onDragStopped = { velocity ->
+                    val toWeek = when {
+                        velocity < -flingSpeed -> true
+                        velocity > flingSpeed -> false
+                        else -> fold.fraction >= 0.5f
+                    }
+                    settle(toWeek, velocity)
+                },
+            )
+            .clickable(role = Role.Button, interactionSource = null, indication = null) { settle(!weekView) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.width(handleWidth).height(4.dp).background(
+            if (dragging) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.48f), CircleShape))
+    }
+}
+
+@Composable
+private fun CalendarGrid(
+    fold: CalendarFold,
     today: LocalDate,
     selected: LocalDate,
     firstDayOfWeek: DayOfWeek,
@@ -1118,30 +1208,27 @@ private fun CalendarMonthGrid(
     motion: Boolean,
     onSelectDay: (LocalDate) -> Unit,
 ) {
-    val firstDay = month.atDay(1)
-    val leadingBlanks = (firstDay.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
-    val daysInMonth = month.lengthOfMonth()
-    val totalSlots = leadingBlanks + daysInMonth
-    val weekCount = (totalSlots + 6) / 7
+    val month = YearMonth.from(selected)
+    val gridStart = month.atDay(1).with(previousOrSame(firstDayOfWeek))
+    val selectedRow = (selected.toEpochDay() - gridStart.toEpochDay()).toInt() / 7
+    val weekCount = (month.atEndOfMonth().toEpochDay() - gridStart.toEpochDay()).toInt() / 7 + 1
     val fullDateFormatter = remember(locale) {
         safeDateFormatter(locale, "yMMMMd", "MMMM d, yyyy")
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    Layout(modifier = Modifier.fillMaxWidth().clipToBounds(), content = {
         for (week in 0 until weekCount) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 for (col in 0 until 7) {
-                    val dayNumber = week * 7 + col - leadingBlanks + 1
-                    if (dayNumber !in 1..daysInMonth) {
+                    val date = gridStart.plusDays(week * 7L + col)
+                    val adjacentMonth = YearMonth.from(date) != month
+                    if (adjacentMonth && (week != selectedRow || fold.fraction == 0f)) {
                         Spacer(Modifier.weight(1f))
                     } else {
-                        val date = month.atDay(dayNumber)
+                        val dayNumber = date.dayOfMonth
                         val dayRecords = eventsByDay[date].orEmpty()
                         CalendarDayCell(
                             date = date,
@@ -1153,10 +1240,27 @@ private fun CalendarMonthGrid(
                             dayRecords = dayRecords,
                             motion = motion,
                             onClick = { onSelectDay(date) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).then(
+                                if (adjacentMonth) Modifier.graphicsLayer { alpha = fold.fraction } else Modifier,
+                            ),
                         )
                     }
                 }
+            }
+        }
+    }) { children, constraints ->
+        val rows = children.map { it.measure(constraints.copy(minHeight = 0)) }
+        val rowHeight = rows.maxOf { it.height }
+        val stride = rowHeight + 4.dp.roundToPx()
+        val travel = stride * (weekCount - 1)
+        fold.travelPx = travel.toFloat()
+        // Clip above and below the selected week in proportion to its position in the month.
+        val height = rowHeight + (travel * (1f - fold.fraction)).roundToInt()
+        val offset = (selectedRow * stride * fold.fraction).roundToInt()
+        layout(constraints.maxWidth, height) {
+            rows.forEachIndexed { index, row ->
+                val top = index * stride - offset
+                if (top < height && top + row.height > 0) row.placeRelative(0, top)
             }
         }
     }
