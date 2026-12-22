@@ -1,0 +1,76 @@
+<resources>
+    <string name="sr_queue_title_pending">تأكيدات معلّقة</string>
+    <string name="sr_queue_title_clear">لا توجد تأكيدات معلّقة</string>
+    <string name="sr_queue_subtitle_pending">انقر للمراجعة · اضغط مطولًا أو اسحب للتحديد</string>
+    <string name="sr_queue_subtitle_clear">جلسة Steam Guard نشطة</string>
+    <string name="sr_queue_checked_now">تم الفحص للتو</string>
+
+    <string name="sr_action_refresh">تحديث</string>
+    <string name="sr_action_select">تحديد</string>
+    <string name="sr_action_approve">موافقة</string>
+    <string name="sr_action_reject">رفض</string>
+    <string name="sr_action_cancel">إلغاء</string>
+    <string name="sr_action_undo">تراجع</string>
+    <string name="sr_action_restore_demo">استعادة قائمة العرض</string>
+    <string name="sr_action_show_all">عرض الكل</string>
+    <string name="sr_action_select_all">تحديد الكل</string>
+    <string name="sr_action_deselect_all">إلغاء تحديد الكل</string>
+    <string name="sr_action_exit_select">إنهاء التحديد</string>
+
+    <string name="sr_filter_all">الكل</string>
+    <string name="sr_filter_trade">التداول</string>
+    <string name="sr_filter_market">السوق</string>
+    <string name="sr_filter_security">الحساب</string>
+
+    <string name="sr_type_trade">عرض تداول</string>
+    <string name="sr_type_market">عرض في السوق</string>
+    <string name="sr_type_security">تأكيد الحساب</string>
+
+    <string name="sr_selected_count">تم تحديد %1$d</string>
+    <string name="sr_dialog_single_title">مراجعة التأكيد</string>
+    <string name="sr_dialog_approve_title">الموافقة على التأكيدات</string>
+    <string name="sr_dialog_reject_title">رفض التأكيدات</string>
+    <string name="sr_dialog_count">سيتم تنفيذ %1$d تأكيدات:</string>
+    <string name="sr_dialog_more_items">+%1$d عناصر إضافية</string>
+    <string name="sr_dialog_safety_hint">لا توافق إلا على التداولات أو العروض أو التغييرات التي بدأتها بنفسك.</string>
+    <string name="sr_dialog_ref_label">معرّف التأكيد</string>
+    <string name="sr_dialog_approve_count">موافقة (%1$d)</string>
+    <string name="sr_dialog_reject_count">رفض (%1$d)</string>
+
+    <string name="sr_feedback_approved">تمت الموافقة على %1$d تأكيدات</string>
+    <string name="sr_feedback_rejected">تم رفض %1$d تأكيدات</string>
+    <string name="sr_footer_safety">تحقق بعناية من أسماء العناصر والطرف الآخر والأسعار قبل التأكيد.</string>
+
+    <string name="sr_empty_title">لا توجد تأكيدات معلّقة</string>
+    <string name="sr_empty_body">ستظهر هنا عروض التداول الجديدة وعروض سوق المجتمع وتأكيدات الحساب.</string>
+    <string name="sr_filter_empty_title">لا توجد تأكيدات مطابقة</string>
+    <string name="sr_filter_empty_body">ارجع إلى «الكل» لمراجعة بقية التأكيدات في القائمة.</string>
+
+    <string name="sr_unavailable_title">التأكيدات غير متاحة</string>
+    <string name="sr_unavailable_body">يحتوي هذا الحساب على مفتاح الرموز المحلي فقط ويفتقر إلى identity_secret أو جلسة Steam نشطة.</string>
+    <string name="sr_unavailable_cap_codes_title">رموز Steam Guard المحلية</string>
+    <string name="sr_unavailable_cap_codes_body">تستمر الرموز المحلية المكوّنة من 5 أحرف بالعمل بشكل طبيعي.</string>
+    <string name="sr_unavailable_cap_conf_title">تأكيدات التداول والسوق</string>
+    <string name="sr_unavailable_cap_conf_body">تتطلب تسجيل الدخول بجلسة نشطة ووجود identity_secret.</string>
+    <string name="sr_unavailable_cap_keep_title">تم الاحتفاظ بالمفاتيح الحالية</string>
+    <string name="sr_unavailable_cap_keep_body">لا يتم مسح أو خفض أمان أي مفاتيح أو سجلات محلية تلقائيًا.</string>
+
+    <string name="sr_swipe_select_cd">اسحب للتحديد</string>
+    <string name="sr_dismiss_cd">إغلاق</string>
+
+    <string name="sr_item_1_headline">عرض تداول مع Kestrel</string>
+    <string name="sr_item_1_summary">تقديم 1× AWP | Redline (Minimal Wear) · استلام 2× صندوق شتوي</string>
+    <string name="sr_item_1_time">منذ دقيقتين</string>
+    <string name="sr_item_2_headline">عرض في السوق · $18.40</string>
+    <string name="sr_item_2_summary">AK-47 | Slate (Field-Tested) · يدفع المشتري $21.16</string>
+    <string name="sr_item_2_time">منذ 7 دقائق</string>
+    <string name="sr_item_3_headline">عرض في السوق · $2.10</string>
+    <string name="sr_item_3_summary">ملصق | Holo Crest 2026 · سوق المجتمع</string>
+    <string name="sr_item_3_time">منذ 18 دقيقة</string>
+    <string name="sr_item_4_headline">عرض تداول مع Mira_V</string>
+    <string name="sr_item_4_summary">تقديم 3× بطاقات تداول لامعة · استلام 1× حزمة ملف الخريف</string>
+    <string name="sr_item_4_time">منذ 41 دقيقة</string>
+    <string name="sr_item_5_headline">مفتاح Steam Web API</string>
+    <string name="sr_item_5_summary">تأكيد تسجيل مفتاح نطاق لأدوات تسعير المخزون</string>
+    <string name="sr_item_5_time">منذ ساعة</string>
+</resources>

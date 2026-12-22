@@ -1,0 +1,76 @@
+<resources>
+    <string name="sr_queue_title_pending">Pending confirmations</string>
+    <string name="sr_queue_title_clear">All caught up</string>
+    <string name="sr_queue_subtitle_pending">Tap to review · Long-press or swipe to select</string>
+    <string name="sr_queue_subtitle_clear">Steam Guard session active</string>
+    <string name="sr_queue_checked_now">Checked just now</string>
+
+    <string name="sr_action_refresh">Refresh</string>
+    <string name="sr_action_select">Select</string>
+    <string name="sr_action_approve">Approve</string>
+    <string name="sr_action_reject">Reject</string>
+    <string name="sr_action_cancel">Cancel</string>
+    <string name="sr_action_undo">Undo</string>
+    <string name="sr_action_restore_demo">Restore demo queue</string>
+    <string name="sr_action_show_all">Show all</string>
+    <string name="sr_action_select_all">Select all</string>
+    <string name="sr_action_deselect_all">Deselect all</string>
+    <string name="sr_action_exit_select">Exit selection</string>
+
+    <string name="sr_filter_all">All</string>
+    <string name="sr_filter_trade">Trades</string>
+    <string name="sr_filter_market">Market</string>
+    <string name="sr_filter_security">Account</string>
+
+    <string name="sr_type_trade">Trade offer</string>
+    <string name="sr_type_market">Market listing</string>
+    <string name="sr_type_security">Account confirmation</string>
+
+    <string name="sr_selected_count">%1$d selected</string>
+    <string name="sr_dialog_single_title">Review confirmation</string>
+    <string name="sr_dialog_approve_title">Approve confirmations</string>
+    <string name="sr_dialog_reject_title">Reject confirmations</string>
+    <string name="sr_dialog_count">%1$d confirmations will be processed:</string>
+    <string name="sr_dialog_more_items">+%1$d more items</string>
+    <string name="sr_dialog_safety_hint">Only confirm trades, listings, or changes you initiated yourself.</string>
+    <string name="sr_dialog_ref_label">Confirmation ID</string>
+    <string name="sr_dialog_approve_count">Approve (%1$d)</string>
+    <string name="sr_dialog_reject_count">Reject (%1$d)</string>
+
+    <string name="sr_feedback_approved">Approved %1$d confirmation(s)</string>
+    <string name="sr_feedback_rejected">Rejected %1$d confirmation(s)</string>
+    <string name="sr_footer_safety">Review item names, partners, and prices carefully before confirming.</string>
+
+    <string name="sr_empty_title">No pending confirmations</string>
+    <string name="sr_empty_body">New trade offers, Community Market listings, and account confirmations will appear here.</string>
+    <string name="sr_filter_empty_title">No matching confirmations</string>
+    <string name="sr_filter_empty_body">Switch back to All to inspect the remaining confirmations in your queue.</string>
+
+    <string name="sr_unavailable_title">Confirmations unavailable</string>
+    <string name="sr_unavailable_body">This account only has a local code key and lacks an identity_secret or active Steam session.</string>
+    <string name="sr_unavailable_cap_codes_title">Local Steam Guard codes</string>
+    <string name="sr_unavailable_cap_codes_body">Offline 5-character codes continue working normally.</string>
+    <string name="sr_unavailable_cap_conf_title">Trades &amp; Market confirmations</string>
+    <string name="sr_unavailable_cap_conf_body">Requires signing in with an active session and identity_secret.</string>
+    <string name="sr_unavailable_cap_keep_title">Existing keys preserved</string>
+    <string name="sr_unavailable_cap_keep_body">No secrets or local records are cleared or downgraded automatically.</string>
+
+    <string name="sr_swipe_select_cd">Swipe to select</string>
+    <string name="sr_dismiss_cd">Dismiss</string>
+
+    <string name="sr_item_1_headline">Trade offer with Kestrel</string>
+    <string name="sr_item_1_summary">Give 1× AWP | Redline (Minimal Wear) · Receive 2× Winter Case</string>
+    <string name="sr_item_1_time">2m ago</string>
+    <string name="sr_item_2_headline">Market listing · $18.40</string>
+    <string name="sr_item_2_summary">AK-47 | Slate (Field-Tested) · Buyer pays $21.16</string>
+    <string name="sr_item_2_time">7m ago</string>
+    <string name="sr_item_3_headline">Market listing · $2.10</string>
+    <string name="sr_item_3_summary">Sticker | Holo Crest 2026 · Community Market</string>
+    <string name="sr_item_3_time">18m ago</string>
+    <string name="sr_item_4_headline">Trade offer with Mira_V</string>
+    <string name="sr_item_4_summary">Give 3× Foil Trading Cards · Receive 1× Autumn Profile Bundle</string>
+    <string name="sr_item_4_time">41m ago</string>
+    <string name="sr_item_5_headline">Steam Web API key</string>
+    <string name="sr_item_5_summary">Confirm registering a domain key for inventory pricing tools</string>
+    <string name="sr_item_5_time">1h ago</string>
+</resources>

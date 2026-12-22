@@ -1,0 +1,32 @@
+<resources>
+    <string name="sm_confirm">Steam confirmations</string>
+    <string name="sm_inventory">Steam inventory</string>
+    <string name="sm_market">Steam market</string>
+    <string name="sm_account">Switch account</string>
+    <string name="sm_search">Search</string>
+    <string name="sm_cancel">Cancel</string>
+    <string name="sm_all">Select all</string>
+    <string name="sm_clear">Clear</string>
+    <string name="sm_sell">Sell</string>
+    <string name="sm_withdraw">Remove listing</string>
+    <string name="sm_listed">Active listings</string>
+    <string name="sm_receive">You receive</string>
+    <string name="sm_buyer">Buyer pays</string>
+    <string name="sm_unavailable">Not marketable</string>
+    <string name="sm_none">No items</string>
+    <string name="sm_selected">Selected: %1$d</string>
+    <string name="sm_case">Kilowatt Case</string>
+    <string name="sm_sticker">Holo sticker</string>
+    <string name="sm_medal">Service medal</string>
+    <string name="sm_pack">Booster pack</string>
+    <string name="sm_card">Trading card</string>
+    <string name="sm_star">Star badge</string>
+    <string name="sm_foil">Foil card</string>
+    <string name="sm_gem">Gems</string>
+    <string name="sm_chest">Treasure chest</string>
+    <string name="sm_shield">Shield</string>
+    <string name="sm_key">Case key</string>
+    <string name="sm_token">Event token</string>
+    <string name="sm_preview">Preview only · No transaction</string>
+    <string name="sm_close">Close</string>
+</resources>

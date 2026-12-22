@@ -1,0 +1,76 @@
+<resources>
+    <string name="sr_queue_title_pending">待确认请求</string>
+    <string name="sr_queue_title_clear">已全部处理</string>
+    <string name="sr_queue_subtitle_pending">点按核对详情 · 长按或右滑多选</string>
+    <string name="sr_queue_subtitle_clear">Steam Guard 会话正常</string>
+    <string name="sr_queue_checked_now">刚刚已检查</string>
+
+    <string name="sr_action_refresh">刷新</string>
+    <string name="sr_action_select">多选</string>
+    <string name="sr_action_approve">批准</string>
+    <string name="sr_action_reject">拒绝</string>
+    <string name="sr_action_cancel">取消</string>
+    <string name="sr_action_undo">撤销</string>
+    <string name="sr_action_restore_demo">恢复演示队列</string>
+    <string name="sr_action_show_all">查看全部</string>
+    <string name="sr_action_select_all">全选</string>
+    <string name="sr_action_deselect_all">取消全选</string>
+    <string name="sr_action_exit_select">退出多选</string>
+
+    <string name="sr_filter_all">全部</string>
+    <string name="sr_filter_trade">交易</string>
+    <string name="sr_filter_market">市场</string>
+    <string name="sr_filter_security">账号安全</string>
+
+    <string name="sr_type_trade">交易报价</string>
+    <string name="sr_type_market">社区市场上架</string>
+    <string name="sr_type_security">账号安全确认</string>
+
+    <string name="sr_selected_count">已选 %1$d 项</string>
+    <string name="sr_dialog_single_title">核对确认请求</string>
+    <string name="sr_dialog_approve_title">批准所选确认</string>
+    <string name="sr_dialog_reject_title">拒绝所选确认</string>
+    <string name="sr_dialog_count">将处理以下 %1$d 项确认：</string>
+    <string name="sr_dialog_more_items">另外还有 %1$d 项</string>
+    <string name="sr_dialog_safety_hint">仅批准你本人发起的交易、市场上架或安全变更。</string>
+    <string name="sr_dialog_ref_label">确认编号</string>
+    <string name="sr_dialog_approve_count">批准 (%1$d)</string>
+    <string name="sr_dialog_reject_count">拒绝 (%1$d)</string>
+
+    <string name="sr_feedback_approved">已批准 %1$d 项确认</string>
+    <string name="sr_feedback_rejected">已拒绝 %1$d 项确认</string>
+    <string name="sr_footer_safety">确认前请核对物品名称、交易对象与价格。</string>
+
+    <string name="sr_empty_title">暂无待确认事项</string>
+    <string name="sr_empty_body">新的交易报价、社区市场上架和账号安全确认会显示在这里。</string>
+    <string name="sr_filter_empty_title">该分类下暂无确认</string>
+    <string name="sr_filter_empty_body">切换回“全部”即可查看队列中其他待确认请求。</string>
+
+    <string name="sr_unavailable_title">当前账号不可用确认功能</string>
+    <string name="sr_unavailable_body">该账号仅包含本地动态码密钥，缺少 identity_secret 或有效的 Steam 登录会话。</string>
+    <string name="sr_unavailable_cap_codes_title">本地 Steam Guard 动态码</string>
+    <string name="sr_unavailable_cap_codes_body">离线 5 位动态验证码仍可正常生成与使用。</string>
+    <string name="sr_unavailable_cap_conf_title">交易与社区市场确认</string>
+    <string name="sr_unavailable_cap_conf_body">需要通过完整会话登录并具备 identity_secret 后才能启用。</string>
+    <string name="sr_unavailable_cap_keep_title">原密钥与配置已保留</string>
+    <string name="sr_unavailable_cap_keep_body">不会自动清除或降级你的本地密钥与配置。</string>
+
+    <string name="sr_swipe_select_cd">右滑选择</string>
+    <string name="sr_dismiss_cd">关闭提示</string>
+
+    <string name="sr_item_1_headline">与 Kestrel 的交易报价</string>
+    <string name="sr_item_1_summary">送出 1× AWP | 红线 (略有磨损) · 获得 2× 冬季武器箱</string>
+    <string name="sr_item_1_time">2 分钟前</string>
+    <string name="sr_item_2_headline">市场上架 · ¥ 128.50</string>
+    <string name="sr_item_2_summary">AK-47 | 墨岩 (久经沙场) · 买家实付 ¥ 147.78</string>
+    <string name="sr_item_2_time">7 分钟前</string>
+    <string name="sr_item_3_headline">市场上架 · ¥ 14.20</string>
+    <string name="sr_item_3_summary">印花 | 全息徽章 2026 · Steam 社区市场</string>
+    <string name="sr_item_3_time">18 分钟前</string>
+    <string name="sr_item_4_headline">与 Mira_V 的交易报价</string>
+    <string name="sr_item_4_summary">送出 3× 闪亮集换式卡牌 · 获得 1× 秋季个人资料组合</string>
+    <string name="sr_item_4_time">41 分钟前</string>
+    <string name="sr_item_5_headline">Steam Web API 密钥</string>
+    <string name="sr_item_5_summary">确认绑定用于库存估价工具的域名密钥</string>
+    <string name="sr_item_5_time">1 小时前</string>
+</resources>

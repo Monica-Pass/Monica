@@ -1,0 +1,32 @@
+<resources>
+    <string name="sm_confirm">تأكيدات Steam</string>
+    <string name="sm_inventory">مخزون Steam</string>
+    <string name="sm_market">سوق Steam</string>
+    <string name="sm_account">تبديل الحساب</string>
+    <string name="sm_search">بحث</string>
+    <string name="sm_cancel">إلغاء</string>
+    <string name="sm_all">تحديد الكل</string>
+    <string name="sm_clear">مسح</string>
+    <string name="sm_sell">بيع</string>
+    <string name="sm_withdraw">سحب</string>
+    <string name="sm_listed">معروض للبيع</string>
+    <string name="sm_receive">ستتلقى</string>
+    <string name="sm_buyer">يدفع المشتري</string>
+    <string name="sm_unavailable">غير قابل للبيع</string>
+    <string name="sm_none">لا توجد عناصر</string>
+    <string name="sm_selected">المحدد: %1$d</string>
+    <string name="sm_case">صندوق كيلوواط</string>
+    <string name="sm_sticker">ملصق هولو</string>
+    <string name="sm_medal">ميدالية الخدمة</string>
+    <string name="sm_pack">حزمة معززة</string>
+    <string name="sm_card">بطاقة تداول</string>
+    <string name="sm_star">شارة النجمة</string>
+    <string name="sm_foil">بطاقة لامعة</string>
+    <string name="sm_gem">جواهر</string>
+    <string name="sm_chest">صندوق كنز</string>
+    <string name="sm_shield">درع</string>
+    <string name="sm_key">مفتاح الصندوق</string>
+    <string name="sm_token">رمز الحدث</string>
+    <string name="sm_preview">معاينة فقط · لن تتم المعاملة</string>
+    <string name="sm_close">إغلاق</string>
+</resources>

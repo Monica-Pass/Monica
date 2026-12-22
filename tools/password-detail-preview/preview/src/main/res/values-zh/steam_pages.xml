@@ -1,0 +1,32 @@
+<resources>
+    <string name="sm_confirm">Steam 确认</string>
+    <string name="sm_inventory">Steam 库存</string>
+    <string name="sm_market">Steam 市场</string>
+    <string name="sm_account">切换账号</string>
+    <string name="sm_search">搜索</string>
+    <string name="sm_cancel">取消</string>
+    <string name="sm_all">全选</string>
+    <string name="sm_clear">清空</string>
+    <string name="sm_sell">出售</string>
+    <string name="sm_withdraw">撤下</string>
+    <string name="sm_listed">在售物品</string>
+    <string name="sm_receive">你将收到</string>
+    <string name="sm_buyer">买家支付</string>
+    <string name="sm_unavailable">不可出售</string>
+    <string name="sm_none">暂无物品</string>
+    <string name="sm_selected">已选 %1$d 项</string>
+    <string name="sm_case">千瓦武器箱</string>
+    <string name="sm_sticker">全息印花</string>
+    <string name="sm_medal">服役勋章</string>
+    <string name="sm_pack">补充包</string>
+    <string name="sm_card">集换式卡牌</string>
+    <string name="sm_star">星光徽章</string>
+    <string name="sm_foil">闪亮卡牌</string>
+    <string name="sm_gem">宝石</string>
+    <string name="sm_chest">珍藏宝箱</string>
+    <string name="sm_shield">守护之盾</string>
+    <string name="sm_key">武器箱钥匙</string>
+    <string name="sm_token">活动代币</string>
+    <string name="sm_preview">仅预览，不会提交交易</string>
+    <string name="sm_close">关闭</string>
+</resources>
