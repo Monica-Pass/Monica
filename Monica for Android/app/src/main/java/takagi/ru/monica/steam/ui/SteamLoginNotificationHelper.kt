@@ -59,9 +59,9 @@ internal fun SteamLoginPrompt(owner: NavBackStackEntry, autoOpen: Boolean) {
                         busy = busy,
                         onRefresh = { if (isCurrent()) model.refreshPendingLogins(accountId = account.id) },
                         dismiss = dismiss,
-                    ) { approve ->
+                    ) { approve, rememberDevice ->
                         dismiss()
-                        if (isCurrent()) model.respondPendingLogin(account.id, login, approve)
+                        if (isCurrent()) model.respondPendingLogin(account.id, login, approve, rememberDevice)
                     }
                 }
             }

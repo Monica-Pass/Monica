@@ -93,6 +93,14 @@ class SteamApprovalDeviceTest {
     }
 
     @Test
+    fun rememberDeviceRequiresOptIn() {
+        showReview()
+        compose.onNodeWithTag("steam_remember_device").performScrollTo().performClick()
+        compose.onNodeWithTag("approval_steam_approve").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("remember"), events) }
+    }
+
+    @Test
     fun denyOnlyRejects() {
         showReview()
         compose.onNodeWithTag("approval_steam_deny").performScrollTo().performClick()
@@ -136,7 +144,7 @@ class SteamApprovalDeviceTest {
                                     accountName = "monica_guard_demo",
                                     steamId = "76561198000012345",
                                     busy = busy,
-                                    onApprove = { events += "approve" },
+                                    onApprove = { events += if (it) "remember" else "approve" },
                                     onDeny = { events += "deny" },
                                 )
                             }

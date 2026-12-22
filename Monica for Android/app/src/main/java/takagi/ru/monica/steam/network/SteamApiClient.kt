@@ -117,7 +117,8 @@ class SteamApiClient(
         path: String,
         query: Map<String, String> = emptyMap(),
         cookies: Map<String, String> = emptyMap(),
-        referer: String? = null
+        referer: String? = null,
+        followRedirects: Boolean = true
     ): String {
         val url = "https://steamcommunity.com$path".toHttpUrl().newBuilder()
             .apply { query.forEach { (key, value) -> addQueryParameter(key, value) } }
@@ -125,7 +126,8 @@ class SteamApiClient(
         return executeTextWithRedirects(
             initialUrl = url,
             initialCookies = cookies,
-            initialReferer = referer
+            initialReferer = referer,
+            followRedirects = followRedirects
         )
     }
 
@@ -164,7 +166,8 @@ class SteamApiClient(
     private fun executeTextWithRedirects(
         initialUrl: HttpUrl,
         initialCookies: Map<String, String>,
-        initialReferer: String?
+        initialReferer: String?,
+        followRedirects: Boolean
     ): String {
         val cookieJar = LinkedHashMap(initialCookies)
         var currentUrl = initialUrl
@@ -192,7 +195,7 @@ class SteamApiClient(
                 if (response.isSuccessful) {
                     return response.body?.string().orEmpty()
                 }
-                if (!response.isRedirect) {
+                if (!followRedirects || !response.isRedirect) {
                     throw communityFailure(response)
                 }
                 if (redirectCount >= MAX_COMMUNITY_TEXT_REDIRECTS) {

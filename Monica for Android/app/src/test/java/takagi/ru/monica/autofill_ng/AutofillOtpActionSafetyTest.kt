@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import takagi.ru.monica.autofill_ng.service.AutofillOtpNotificationService
+import takagi.ru.monica.util.TotpGenerator
 import takagi.ru.monica.data.model.OtpType
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.data.PasswordEntry
@@ -64,6 +65,12 @@ class AutofillOtpActionSafetyTest {
             assertTrue(AutofillOtpActions.hasUsableSecret(TotpData(secret = "JBSWY3DPEHPK3PXP", otpType = type)))
         }
         assertTrue(AutofillOtpActions.hasUsableSecret(TotpData(secret = "0123456789abcdef", otpType = OtpType.MOTP)))
+    }
+
+    @Test fun steamAutofillKeepsTheFiveCharacterGuardCode() {
+        val data = requireNotNull(AutofillOtpActions.nativeCodeData("steam://74AQEAYEAUDAOCAJBIFQYDIOB4IBCEQT"))
+        assertEquals(OtpType.STEAM, data.otpType)
+        assertEquals("PMRRM", TotpGenerator.generateOtp(data, currentSeconds = 1_700_000_000L))
     }
 
     @Test fun nativeAutoCopyReadsOnlyTimeBasedUsableSecrets() {

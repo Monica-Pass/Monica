@@ -1,5 +1,6 @@
 package takagi.ru.monica.steam.network
 
+import androidx.core.text.HtmlCompat
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -18,7 +19,8 @@ data class SteamConfirmation(
     val headline: String,
     val summary: String,
     val imageUrl: String,
-    val creationTime: Long
+    val creationTime: Long,
+    val typeName: String = ""
 )
 
 data class SteamBatchResult(
@@ -42,6 +44,22 @@ class SteamConfirmationService(
         }
         val confs = payload["conf"] as? JsonArray ?: return emptyList()
         return confs.mapNotNull { (it as? JsonObject)?.toConfirmation() }
+    }
+
+    internal fun details(account: SteamAccount, confirmation: SteamConfirmation): String? {
+        require(account.canUseConfirmations && confirmation.id.matches(Regex("[0-9]{1,20}")))
+        val query = baseQuery(account, System.currentTimeMillis() / 1000L, "detail") + ("tag" to "detail")
+        val page = api.communityGetText(
+            path = "/mobileconf/detailspage/${confirmation.id}",
+            query = query,
+            cookies = cookies(account),
+            followRedirects = false
+        )
+        // Display text only. Never execute Steam page scripts or load remote images.
+        if (page.length > 512_000 || '<' !in page) return null
+        val body = page.replace(Regex("""(?is)<(head|script|style)\b[^>]*>.*?</\1\s*>"""), "")
+        return HtmlCompat.fromHtml(body, HtmlCompat.FROM_HTML_MODE_COMPACT).toString()
+            .replace("\uFFFC", "").trim().takeIf { it.isNotEmpty() && it.length <= 32_000 }
     }
 
     fun respond(
@@ -140,7 +158,8 @@ class SteamConfirmationService(
             headline = stringAny("headline", "creator") ?: "",
             summary = summaryText,
             imageUrl = imageUrl(),
-            creationTime = longAny("creation_time", "time") ?: 0L
+            creationTime = longAny("creation_time", "time") ?: 0L,
+            typeName = stringAny("type_name").orEmpty()
         )
     }
 

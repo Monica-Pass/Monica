@@ -204,6 +204,10 @@ import takagi.ru.monica.steam.market.SteamWalletInfo
 import takagi.ru.monica.steam.network.SteamAuthorizedDevice
 import takagi.ru.monica.steam.network.SteamConfirmation
 import takagi.ru.monica.steam.network.SteamPendingLogin
+import takagi.ru.monica.steam.network.SteamQrChallenge
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import takagi.ru.monica.steam.token.identity.ui.SteamIdentityInfoCard
 import takagi.ru.monica.ui.common.selection.SelectionActionBar
 import takagi.ru.monica.ui.common.state.rememberSaveableLazyListState
@@ -249,32 +253,27 @@ private data class LegacySteamAuthenticatorCodeSource(
 private enum class SteamSection(
     @StringRes val labelRes: Int,
     val icon: ImageVector,
-    @StringRes val searchHintRes: Int,
-    val supportsRefresh: Boolean
+    @StringRes val searchHintRes: Int
 ) {
     CODE(
         labelRes = R.string.steam_section_code,
         icon = Icons.Default.Key,
-        searchHintRes = R.string.steam_search_tokens_hint,
-        supportsRefresh = false
+        searchHintRes = R.string.steam_search_tokens_hint
     ),
     CONFIRMATIONS(
         labelRes = R.string.steam_section_confirmations,
         icon = Icons.Default.VerifiedUser,
-        searchHintRes = R.string.steam_search_confirmations_hint,
-        supportsRefresh = true
+        searchHintRes = R.string.steam_search_confirmations_hint
     ),
     INVENTORY(
         labelRes = R.string.steam_section_inventory,
         icon = Icons.Default.Inventory2,
-        searchHintRes = R.string.steam_search_inventory_hint,
-        supportsRefresh = true
+        searchHintRes = R.string.steam_search_inventory_hint
     ),
     MARKET(
         labelRes = R.string.steam_section_market,
         icon = Icons.Default.Storefront,
-        searchHintRes = R.string.steam_search_market_hint,
-        supportsRefresh = true
+        searchHintRes = R.string.steam_search_market_hint
     )
 }
 
@@ -322,7 +321,7 @@ fun SteamScreen(
     pendingSteamQrAccountId: Long? = null,
     onConsumePendingSteamQrResult: () -> Unit = {},
     onScanSteamQrCode: ((Long?) -> Unit)? = null,
-    dockActions: @Composable (@Composable () -> Unit) -> Unit = { it() },
+    dockActions: @Composable (() -> Unit, @Composable () -> Unit) -> Unit = { _, primary -> primary() },
 ) {
     val context = LocalContext.current
     val screenStrings = rememberScreenStrings()
@@ -411,11 +410,12 @@ fun SteamScreen(
     val filteredSteamConfirmations = remember(uiState.confirmations, steamSearchQuery) {
         filterSteamConfirmations(uiState.confirmations, steamSearchQuery)
     }
+    var tradableOnly by rememberSaveable { mutableStateOf(false) }
+    var marketableOnly by rememberSaveable { mutableStateOf(false) }
     val filteredInventoryStacks = remember(
-        uiState.inventoryMarket.inventoryStacks,
-        steamSearchQuery
+        uiState.inventoryMarket.inventoryStacks, steamSearchQuery, tradableOnly, marketableOnly
     ) {
-        filterSteamInventoryStacks(uiState.inventoryMarket.inventoryStacks, steamSearchQuery)
+        filterSteamInventoryStacks(uiState.inventoryMarket.inventoryStacks, steamSearchQuery, tradableOnly, marketableOnly)
     }
     val filteredMarketListings = remember(uiState.inventoryMarket.listings, steamSearchQuery) {
         filterSteamMarketListings(uiState.inventoryMarket.listings, steamSearchQuery)
@@ -454,6 +454,33 @@ fun SteamScreen(
     fun rememberLastSteamQrAccount(accountId: Long?) {
         lastSteamQrAccountId = accountId
         saveLastSteamQrAccountId(context, accountId)
+    }
+
+    var pickRefreshAccount by remember(uiState.storageSource, selectedSection) { mutableStateOf(false) }
+    fun refreshCurrentSection() {
+        showTopActionsMenu = false
+        when (selectedSection) {
+            SteamSection.CODE -> {
+                if (filteredSteamAccounts.size > 1) pickRefreshAccount = true
+                else viewModel.verifyLogin(filteredSteamAccounts.singleOrNull())
+            }
+            SteamSection.CONFIRMATIONS -> viewModel.refreshConfirmations()
+            SteamSection.INVENTORY -> viewModel.refreshInventory(steamLanguage)
+            SteamSection.MARKET -> viewModel.refreshMarketListings(steamLanguage)
+        }
+    }
+    if (pickRefreshAccount) {
+        SteamConfirmationAccountPickerSheet(
+            accounts = filteredSteamAccounts,
+            selectedAccountId = null,
+            showConfirmationStatus = false,
+            title = stringResource(R.string.refresh),
+            onSelectAccount = {
+                pickRefreshAccount = false
+                viewModel.verifyLogin(it)
+            },
+            onDismissRequest = { pickRefreshAccount = false }
+        )
     }
 
     fun clearSteamSearch() {
@@ -581,8 +608,11 @@ fun SteamScreen(
         }
     }
 
-    LaunchedEffect(selectedAccount?.id, selectedAccount?.canUseConfirmations) {
-        if (selectedAccount?.canUseConfirmations == true) {
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    val lockGeneration by SessionManager.lockGeneration.collectAsState()
+    LaunchedEffect(uiState.storageSource, selectedAccount?.id, selectedAccount?.steamId,
+        selectedAccount?.canUseConfirmations, unlocked, lockGeneration) {
+        if (unlocked && selectedAccount?.canUseConfirmations == true) {
             viewModel.refreshConfirmations(silent = true)
         }
     }
@@ -1284,15 +1314,7 @@ fun SteamScreen(
                         scannedQrPayload = null
                         if (selectedSection != section) selectedSection = section
                     },
-                    onRefreshCurrent = {
-                        showTopActionsMenu = false
-                        when (selectedSection) {
-                            SteamSection.CODE -> Unit
-                            SteamSection.CONFIRMATIONS -> viewModel.refreshConfirmations()
-                            SteamSection.INVENTORY -> viewModel.refreshInventory(steamLanguage)
-                            SteamSection.MARKET -> viewModel.refreshMarketListings(steamLanguage)
-                        }
-                    },
+                    onRefreshCurrent = ::refreshCurrentSection,
                     onAddAccount = {
                         showTopActionsMenu = false
                         clearSteamSearch()
@@ -1340,15 +1362,16 @@ fun SteamScreen(
             onRevokeAuthorizedDevice = { device, userName, password ->
                 viewModel.revokeAuthorizedDevice(account.id, device, userName, password)
             },
-            onRespondPending = { login, approve ->
+            onRespondPending = { login, approve, rememberDevice ->
                 val current = viewModel.uiState.value
                 if (current.storageSource == uiState.storageSource &&
                     !current.loading && login in current.loginsFor(account)?.requests.orEmpty()) {
-                    viewModel.respondPendingLogin(account.id, login, approve)
+                    viewModel.respondPendingLogin(account.id, login, approve, rememberDevice)
                 }
             },
-            onRespondQr = { raw, approve ->
-                if (viewModel.uiState.value.storageSource == uiState.storageSource) viewModel.respondQr(account, raw, approve)
+            loadQrLogin = { viewModel.qrLoginInfo(account, it) },
+            onRespondQr = { raw, approve, rememberDevice ->
+                if (viewModel.uiState.value.storageSource == uiState.storageSource) viewModel.respondQr(account, raw, approve, rememberDevice)
             }
         )
     }
@@ -1477,7 +1500,7 @@ fun SteamScreen(
                     }
                 }
             }
-            if (detailAccount == null) dockActions(scanAction) else scanAction()
+            if (detailAccount == null) dockActions(::refreshCurrentSection, scanAction) else scanAction()
         }
     ) { contentPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
@@ -1532,30 +1555,42 @@ fun SteamScreen(
                         when (selectedSection) {
                             SteamSection.CODE -> RenderSteamCodeList()
                             SteamSection.CONFIRMATIONS -> SteamReadableSectionFrame(isCompactWidth) {
-                                SteamConfirmationsContent(
-                                account = selectedAccount,
-                                accounts = uiState.accounts,
-                                confirmations = filteredSteamConfirmations,
-                                hasSearchQuery = steamSearchQuery.isNotBlank(),
-                                pullToSearch = pullToSearch,
-                                selectedIds = uiState.selectedConfirmationIds,
-                                onSelectAccount = viewModel::selectAccount,
-                                onToggle = viewModel::toggleConfirmation,
-                                onSelectAll = {
-                                    viewModel.selectConfirmations(
-                                        filteredSteamConfirmations.map { it.id }.toSet()
+                                androidx.compose.runtime.key(uiState.storageSource, selectedAccount?.id, selectedAccount?.steamId, lockGeneration) {
+                                    SteamConfirmationsContent(
+                                        account = selectedAccount,
+                                        accounts = uiState.accounts,
+                                        confirmations = filteredSteamConfirmations,
+                                        hasSearchQuery = steamSearchQuery.isNotBlank(),
+                                        pullToSearch = pullToSearch,
+                                        selectedIds = uiState.selectedConfirmationIds,
+                                        onSelectAccount = viewModel::selectAccount,
+                                        onToggle = viewModel::toggleConfirmation,
+                                        onSelectAll = {
+                                            viewModel.selectConfirmations(
+                                                filteredSteamConfirmations.map { it.id }.toSet()
+                                            )
+                                        },
+                                        onClearSelection = viewModel::clearSelectedConfirmations,
+                                        loadDetails = viewModel::confirmationDetails,
+                                        onRespond = viewModel::respondConfirmations
                                     )
-                                },
-                                onClearSelection = viewModel::clearSelectedConfirmations,
-                                onRespond = viewModel::respondConfirmation,
-                                    onRespondSelected = viewModel::respondSelectedConfirmations
-                                )
+                                }
                             }
                             SteamSection.INVENTORY -> SteamInventoryContent(
                                 account = selectedAccount,
                                 accounts = uiState.accounts,
                                 state = uiState.inventoryMarket,
                                 visibleStacks = filteredInventoryStacks,
+                                tradableOnly = tradableOnly,
+                                marketableOnly = marketableOnly,
+                                onTradableChange = {
+                                    selectedInventoryStackKeys = emptyList()
+                                    tradableOnly = it
+                                },
+                                onMarketableChange = {
+                                    selectedInventoryStackKeys = emptyList()
+                                    marketableOnly = it
+                                },
                                 hasSearchQuery = steamSearchQuery.isNotBlank(),
                                 pullToSearch = pullToSearch,
                                 selectedStackKeys = selectedInventoryStackKeys.toSet(),
@@ -1580,7 +1615,7 @@ fun SteamScreen(
                                 },
                                 onClearSelection = { selectedInventoryStackKeys = emptyList() },
                                 onOpenBatchSell = {
-                                    batchSellStacks = uiState.inventoryMarket.inventoryStacks
+                                    batchSellStacks = filteredInventoryStacks
                                         .filter { it.item.stackKey in selectedInventoryStackKeys }
                                         .filter { it.item.marketable }
                                 },
@@ -1922,7 +1957,7 @@ private fun SteamTopActionsMenu(
         expanded = expanded,
         showNearbySync = storageSource is SteamStorageSource.Local,
         quickActions = buildList {
-                            if (selectedSection.supportsRefresh) add(TopMenuQuickAction(stringResource(R.string.refresh), Icons.Default.Refresh, onRefreshCurrent))
+                            add(TopMenuQuickAction(stringResource(R.string.refresh), Icons.Default.Refresh, onRefreshCurrent))
                             add(TopMenuQuickAction(stringResource(R.string.steam_add_account_button), Icons.Default.Add, onAddAccount))
                             if (showStandaloneSettingsEntry) add(TopMenuQuickAction(stringResource(R.string.nav_settings), Icons.Default.Settings, onOpenStandaloneSettings))
                         },
@@ -2277,8 +2312,9 @@ private fun SteamAccountDetailContent(
     onRefreshLogins: () -> Unit,
     onRefreshAuthorizedDevices: () -> Unit,
     onRevokeAuthorizedDevice: (SteamAuthorizedDevice, String, String) -> Unit,
-    onRespondPending: (SteamPendingLogin, Boolean) -> Unit,
-    onRespondQr: (String, Boolean) -> Unit
+    onRespondPending: (SteamPendingLogin, Boolean, Boolean) -> Unit,
+    loadQrLogin: suspend (SteamQrChallenge) -> SteamPendingLogin?,
+    onRespondQr: (String, Boolean, Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val screenStrings = rememberScreenStrings()
@@ -2307,6 +2343,8 @@ private fun SteamAccountDetailContent(
         SteamScannedQrActionDialog(
             account = account,
             rawQr = rawQr,
+            busy = loginBusy,
+            loadQrLogin = loadQrLogin,
             onDismiss = { scannedQrAction = null },
             onRespondQr = onRespondQr
         )
@@ -2384,6 +2422,7 @@ private fun SteamAccountDetailContent(
                     loginBusy = loginBusy,
                     onRefresh = onRefreshLogins,
                     onRespondPending = onRespondPending,
+                    loadQrLogin = loadQrLogin,
                     onRespondQr = onRespondQr
                 )
             }
@@ -3052,11 +3091,16 @@ private fun SteamConfirmationsContent(
     onToggle: (String) -> Unit,
     onSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
-    onRespond: (SteamConfirmation, Boolean) -> Unit,
-    onRespondSelected: (Boolean) -> Unit
+    loadDetails: suspend (SteamConfirmation) -> String?,
+    onRespond: (List<SteamConfirmation>, Boolean) -> Unit
 ) {
-    var pendingAction by remember { mutableStateOf<ConfirmationActionRequest?>(null) }
-    var showBulkActionDialog by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    val active = unlocked && lifecycleState == Lifecycle.State.RESUMED
+    var reviewing by remember(active) { mutableStateOf<SteamConfirmation?>(null) }
+    var pendingAction by remember(active) { mutableStateOf<ConfirmationActionRequest?>(null) }
+    var showBulkActionDialog by remember(active) { mutableStateOf(false) }
     var showAccountPicker by remember { mutableStateOf(false) }
     var pendingAccountSwitchId by remember { mutableStateOf<Long?>(null) }
     val selectedConfirmations = confirmations.filter { it.id in selectedIds }
@@ -3082,7 +3126,27 @@ private fun SteamConfirmationsContent(
         )
     }
 
+    val accountLabel = account?.let { it.displayName.ifBlank { it.accountName } + " · " + it.visibleSteamId }.orEmpty()
+    reviewing?.let { confirmation ->
+        if (confirmation in confirmations && active) {
+            SteamConfirmationDetailsDialog(
+                accountLabel = accountLabel,
+                confirmation = confirmation,
+                loadDetails = loadDetails,
+                onDismiss = { reviewing = null },
+                onDecision = { accept ->
+                    reviewing = null
+                    pendingAction = ConfirmationActionRequest(confirmations = listOf(confirmation), accept = accept)
+                }
+            )
+        } else LaunchedEffect(confirmation) { reviewing = null }
+    }
+
     pendingAction?.let { request ->
+        if (!active || request.confirmations.isEmpty() || !confirmations.containsAll(request.confirmations)) {
+            LaunchedEffect(request) { pendingAction = null }
+            return@let
+        }
         AlertDialog(
             onDismissRequest = { pendingAction = null },
             title = {
@@ -3097,36 +3161,20 @@ private fun SteamConfirmationsContent(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(accountLabel)
                     Text(stringResource(R.string.steam_confirmation_count, request.confirmations.size))
-                    request.confirmations.take(8).forEach { confirmation ->
-                        Text(
-                            text = confirmation.headline.ifBlank {
-                                confirmation.summary.ifBlank { confirmation.id }
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (request.confirmations.size > 8) {
-                        Text(
-                            text = stringResource(
-                                R.string.steam_more_items,
-                                request.confirmations.size - 8
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    request.confirmations.forEach { confirmation ->
+                        Text(confirmation.headline.ifBlank { confirmation.id }, style = MaterialTheme.typography.titleSmall)
+                        if (confirmation.summary.isNotBlank()) Text(confirmation.summary)
                     }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (request.confirmations.size == 1) {
-                            onRespond(request.confirmations.first(), request.accept)
-                        } else {
-                            onRespondSelected(request.accept)
+                        if (pendingAction == request && lifecycle.currentState == Lifecycle.State.RESUMED) {
+                            onRespond(request.confirmations, request.accept)
                         }
                         pendingAction = null
                     }
@@ -3256,10 +3304,7 @@ private fun SteamConfirmationsContent(
                                     if (selectionMode) {
                                         onToggle(confirmation.id)
                                     } else {
-                                        pendingAction = ConfirmationActionRequest(
-                                            confirmations = listOf(confirmation),
-                                            accept = true
-                                        )
+                                        reviewing = confirmation
                                     }
                                 },
                                 onLongClick = { onToggle(confirmation.id) }
@@ -3685,7 +3730,8 @@ internal fun SteamConfirmationAccountPickerSheet(
     selectedAccountId: Long?,
     onSelectAccount: (SteamAccount) -> Unit,
     onDismissRequest: () -> Unit,
-    showConfirmationStatus: Boolean = true
+    showConfirmationStatus: Boolean = true,
+    title: String = stringResource(R.string.steam_switch_account)
 ) {
     MonicaModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -3699,7 +3745,7 @@ internal fun SteamConfirmationAccountPickerSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = stringResource(R.string.steam_switch_account),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -3899,57 +3945,60 @@ private fun SteamConfirmationItemImage(confirmation: SteamConfirmation) {
 private fun SteamScannedQrActionDialog(
     account: SteamAccount,
     rawQr: String,
+    busy: Boolean,
+    loadQrLogin: suspend (SteamQrChallenge) -> SteamPendingLogin?,
     onDismiss: () -> Unit,
-    onRespondQr: (String, Boolean) -> Unit
+    onRespondQr: (String, Boolean, Boolean) -> Unit
 ) {
-    val unavailableReason = if (account.canApproveLogins) {
-        null
-    } else {
-        steamLoginApprovalUnavailableText(account)
+    val challenge = remember(rawQr) { SteamQrChallenge.parse(rawQr) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val state by lifecycle.currentStateAsState()
+    val unlocked by SessionManager.isUnlocked.collectAsState()
+    val lock by SessionManager.lockGeneration.collectAsState()
+    val generation = remember { lock }
+    if (!unlocked || generation != lock || !state.isAtLeast(Lifecycle.State.STARTED)) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.steam_qr_login_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(rawQr, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                unavailableReason?.let { reason ->
-                    Text(
-                        text = reason,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    onClick = {
-                        onRespondQr(rawQr, false)
-                        onDismiss()
-                    },
-                    enabled = unavailableReason == null
-                ) {
-                    Text(stringResource(R.string.steam_reject))
-                }
-                TextButton(
-                    onClick = {
-                        onRespondQr(rawQr, true)
-                        onDismiss()
-                    },
-                    enabled = unavailableReason == null
-                ) {
-                    Text(stringResource(R.string.steam_approve))
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
+    if (state != Lifecycle.State.RESUMED) return
+    var attempt by remember(account.id, rawQr) { mutableStateOf(0) }
+    var login by remember(account.id, rawQr, attempt) { mutableStateOf<SteamPendingLogin?>(null) }
+    var failed by remember(account.id, rawQr, attempt) { mutableStateOf(false) }
+    val unavailable = when {
+        !account.canApproveLogins -> steamLoginApprovalUnavailableText(account)
+        challenge == null -> stringResource(R.string.steam_invalid_qr_link)
+        else -> null
+    }
+    LaunchedEffect(account.id, challenge, attempt, unavailable) {
+        if (challenge == null || unavailable != null) return@LaunchedEffect
+        try {
+            login = loadQrLogin(challenge)
+            failed = login == null
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
         }
-    )
+    }
+    val request = login
+    if (request != null && unavailable == null) {
+        SteamApprovalSheet(account, request, busy, onRefresh = { attempt++ }, dismiss = onDismiss) { approve, rememberDevice ->
+            onRespondQr(rawQr, approve, rememberDevice)
+            onDismiss()
+        }
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.steam_qr_login_title)) },
+            text = { Text(unavailable ?: stringResource(if (failed) R.string.steam_cannot_refresh_logins else R.string.loading)) },
+            confirmButton = {
+                if (failed && unavailable == null) {
+                    TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
+                }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
 }
 
 @Composable
@@ -3959,17 +4008,14 @@ private fun SteamLoginApprovalSection(
     loginReadFailure: Int?,
     loginBusy: Boolean,
     onRefresh: () -> Unit,
-    onRespondPending: (SteamPendingLogin, Boolean) -> Unit,
-    onRespondQr: (String, Boolean) -> Unit
+    onRespondPending: (SteamPendingLogin, Boolean, Boolean) -> Unit,
+    loadQrLogin: suspend (SteamQrChallenge) -> SteamPendingLogin?,
+    onRespondQr: (String, Boolean, Boolean) -> Unit
 ) {
-    var qrText by remember { mutableStateOf("") }
+    var qrText by remember(account.id) { mutableStateOf("") }
     var pendingAction by remember(account.id) { mutableStateOf<LoginActionRequest?>(null) }
-    var pendingQrAction by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val loginApprovalUnavailableReason = if (account.canApproveLogins) {
-        null
-    } else {
-        steamLoginApprovalUnavailableText(account)
-    }
+    var pendingQrAction by remember(account.id) { mutableStateOf<String?>(null) }
+    val loginApprovalUnavailableReason = if (account.canApproveLogins) null else steamLoginApprovalUnavailableText(account)
 
     pendingAction?.let { request ->
         if (request.login in pendingLogins && account.canApproveLogins) {
@@ -3979,57 +4025,20 @@ private fun SteamLoginApprovalSection(
                 busy = loginBusy,
                 onRefresh = onRefresh,
                 dismiss = { pendingAction = null },
-            ) { approve ->
+            ) { approve, rememberDevice ->
                 if (pendingAction == request) {
                     pendingAction = null
-                    onRespondPending(request.login, approve)
+                    onRespondPending(request.login, approve, rememberDevice)
                 }
             }
         } else LaunchedEffect(request) { pendingAction = null }
     }
 
-    pendingQrAction?.let { (rawQr, approve) ->
-        AlertDialog(
-            onDismissRequest = { pendingQrAction = null },
-            title = {
-                Text(
-                    stringResource(
-                        if (approve) {
-                            R.string.steam_approve_qr_login_title
-                        } else {
-                            R.string.steam_reject_qr_login_title
-                        }
-                    )
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(rawQr, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    loginApprovalUnavailableReason?.let { reason ->
-                        Text(
-                            text = reason,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onRespondQr(rawQr, approve)
-                        pendingQrAction = null
-                    },
-                    enabled = loginApprovalUnavailableReason == null
-                ) {
-                    Text(stringResource(if (approve) R.string.steam_approve else R.string.steam_reject))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingQrAction = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+    pendingQrAction?.let { rawQr ->
+        SteamScannedQrActionDialog(
+            account, rawQr, loginBusy, loadQrLogin,
+            onDismiss = { pendingQrAction = null },
+            onRespondQr = onRespondQr
         )
     }
 
@@ -4059,10 +4068,8 @@ private fun SteamLoginApprovalSection(
                 }
             }
 
-            if (!account.canApproveLogins) {
-                EmptyState(
-                    steamLoginApprovalUnavailableText(account)
-                )
+            if (loginApprovalUnavailableReason != null) {
+                EmptyState(loginApprovalUnavailableReason)
             } else if (loginReadFailure != null) {
                 EmptyState(stringResource(loginReadFailure))
             } else if (pendingLogins.isEmpty()) {
@@ -4090,19 +4097,11 @@ private fun SteamLoginApprovalSection(
                     leadingIcon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
                     singleLine = true
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { pendingQrAction = qrText to true },
-                        enabled = account.canApproveLogins && qrText.isNotBlank()
-                    ) {
-                        Text(stringResource(R.string.steam_approve))
-                    }
-                    OutlinedButton(
-                        onClick = { pendingQrAction = qrText to false },
-                        enabled = account.canApproveLogins && qrText.isNotBlank()
-                    ) {
-                        Text(stringResource(R.string.steam_reject))
-                    }
+                Button(
+                    onClick = { pendingQrAction = qrText },
+                    enabled = loginApprovalUnavailableReason == null && qrText.isNotBlank() && !loginBusy
+                ) {
+                    Text(stringResource(R.string.steam_qr_login_title))
                 }
             }
         }
@@ -4116,7 +4115,7 @@ internal fun SteamApprovalSheet(
     busy: Boolean,
     onRefresh: () -> Unit,
     dismiss: () -> Unit,
-    respond: (Boolean) -> Unit,
+    respond: (Boolean, Boolean) -> Unit,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateAsState()
@@ -4135,10 +4134,10 @@ internal fun SteamApprovalSheet(
         onRefresh = { if (canAct()) onRefresh() },
         onDismiss = dismiss,
     ) { closing ->
-        fun confirm(approve: Boolean) {
+        fun confirm(approve: Boolean, rememberDevice: Boolean) {
             if (!closing && canAct()) {
                 submitted = true
-                respond(approve)
+                respond(approve, rememberDevice)
             }
         }
         SteamReviewStage(
@@ -4147,8 +4146,8 @@ internal fun SteamApprovalSheet(
             accountName = account.accountName,
             steamId = account.visibleSteamId,
             busy = busy || submitted,
-            onApprove = { confirm(true) },
-            onDeny = { confirm(false) },
+            onApprove = { confirm(true, it) },
+            onDeny = { confirm(false, false) },
         )
     }
 }
@@ -4161,7 +4160,7 @@ internal fun SteamReviewStage(
     accountName: String,
     steamId: String,
     busy: Boolean,
-    onApprove: () -> Unit,
+    onApprove: (Boolean) -> Unit,
     onDeny: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -4255,6 +4254,18 @@ internal fun SteamReviewStage(
             ),
         )
 
+        var rememberDevice by remember(steamId, login.clientId, login.version) { mutableStateOf(false) }
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .testTag("steam_remember_device")
+                .toggleable(rememberDevice, enabled = canAct, role = Role.Checkbox) { rememberDevice = it }
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = rememberDevice, onCheckedChange = null, enabled = canAct)
+            Text(stringResource(R.string.legacy_ui_two_factor_remember_device))
+        }
         ApprovalDecisionButtonBar(
             busy = busy,
             approveLabel = stringResource(R.string.steam_approval_approve),
@@ -4263,7 +4274,7 @@ internal fun SteamReviewStage(
             canDeny = canAct,
             approveTag = "approval_steam_approve",
             denyTag = "approval_steam_deny",
-            onApprove = onApprove,
+            onApprove = { onApprove(rememberDevice) },
             onDeny = onDeny,
         )
 

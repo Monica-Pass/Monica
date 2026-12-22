@@ -36,7 +36,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
@@ -107,6 +112,10 @@ internal fun SteamInventoryContent(
     accounts: List<SteamAccount>,
     state: SteamInventoryMarketUiState,
     visibleStacks: List<SteamInventoryItemStack>,
+    tradableOnly: Boolean,
+    marketableOnly: Boolean,
+    onTradableChange: (Boolean) -> Unit,
+    onMarketableChange: (Boolean) -> Unit,
     hasSearchQuery: Boolean,
     pullToSearch: PullToSearchStateHandle,
     selectedStackKeys: Set<String>,
@@ -120,6 +129,16 @@ internal fun SteamInventoryContent(
 ) {
     var showAccountPicker by remember { mutableStateOf(false) }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var details by remember(account?.id, state.selectedGame) { mutableStateOf<SteamInventoryItemStack?>(null) }
+    details?.let { stack ->
+        AlertDialog(
+            onDismissRequest = { details = null },
+            title = { Text(stack.item.name) },
+            text = { SteamItemDetails(stack) },
+            confirmButton = { TextButton(onClick = { details = null }) { Text(stringResource(R.string.close)) } }
+        )
+    }
+    LaunchedEffect(tradableOnly, marketableOnly) { gridState.scrollToItem(0) }
 
     if (showAccountPicker) {
         SteamConfirmationAccountPickerSheet(
@@ -133,7 +152,7 @@ internal fun SteamInventoryContent(
         )
     }
 
-    LaunchedEffect(gridState, state.inventoryHasMore, state.inventoryLoadingMore, state.inventoryError) {
+    LaunchedEffect(gridState, visibleStacks.size, state.inventoryHasMore, state.inventoryLoadingMore, state.inventoryError) {
         if (state.inventoryError != null) return@LaunchedEffect
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .distinctUntilChanged()
@@ -196,6 +215,9 @@ internal fun SteamInventoryContent(
             }
         }
 
+        if (state.inventoryStacks.isNotEmpty()) {
+            SteamInventoryFilters(tradableOnly, marketableOnly, onTradableChange, onMarketableChange)
+        }
         when {
             account == null || !account.hasSteamCommunitySession -> {
                 SteamMarketEmptyGestureState(
@@ -203,7 +225,7 @@ internal fun SteamInventoryContent(
                     pullToSearch = pullToSearch
                 )
             }
-            state.inventoryLoading && state.inventoryStacks.isEmpty() -> {
+            (state.inventoryLoading || state.inventoryLoadingMore) && visibleStacks.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
@@ -217,7 +239,7 @@ internal fun SteamInventoryContent(
             visibleStacks.isEmpty() -> {
                 SteamMarketEmptyGestureState(
                     text = stringResource(
-                        if (hasSearchQuery) R.string.no_results else R.string.steam_inventory_empty
+                        if (hasSearchQuery || tradableOnly || marketableOnly) R.string.no_results else R.string.steam_inventory_empty
                     ),
                     pullToSearch = pullToSearch
                 )
@@ -244,10 +266,13 @@ internal fun SteamInventoryContent(
                             selected = stack.item.stackKey in selectedStackKeys,
                             selectionMode = selectedStackKeys.isNotEmpty(),
                             onClick = {
-                                if (selectedStackKeys.isEmpty()) onOpenSell(stack)
-                                else onToggleSelection(stack)
+                                when {
+                                    !stack.item.marketable -> details = stack
+                                    selectedStackKeys.isEmpty() -> onOpenSell(stack)
+                                    else -> onToggleSelection(stack)
+                                }
                             },
-                            onLongClick = { onToggleSelection(stack) }
+                            onLongClick = if (stack.item.marketable) ({ onToggleSelection(stack) }) else null
                         )
                     }
                     if (state.inventoryLoadingMore) {
@@ -578,6 +603,7 @@ internal fun SteamSellItemSheet(
                 }
             }
 
+            SteamItemProperties(stack)
             if (marketState.quoteLoading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             } else {
@@ -767,12 +793,62 @@ internal fun SteamSellItemSheet(
 }
 
 @Composable
+internal fun SteamInventoryFilters(
+    tradable: Boolean,
+    marketable: Boolean,
+    onTradableChange: (Boolean) -> Unit,
+    onMarketableChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        FilterChip(
+            selected = tradable,
+            onClick = { onTradableChange(!tradable) },
+            shape = RoundedCornerShape(20.dp, 6.dp, 6.dp, 20.dp),
+            label = { Text(stringResource(R.string.steam_inventory_tradable)) },
+            leadingIcon = { Icon(if (tradable) Icons.Rounded.Check else Icons.Rounded.SwapHoriz, null) }
+        )
+        FilterChip(
+            selected = marketable,
+            onClick = { onMarketableChange(!marketable) },
+            shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 6.dp),
+            label = { Text(stringResource(R.string.steam_inventory_marketable)) },
+            leadingIcon = { Icon(if (marketable) Icons.Rounded.Check else Icons.Rounded.Storefront, null) }
+        )
+    }
+}
+
+@Composable
+private fun SteamItemDetails(stack: SteamInventoryItemStack) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(listOfNotNull(stack.item.exterior, stack.item.type).joinToString(" · "))
+        SteamItemProperties(stack)
+    }
+}
+
+@Composable
+private fun SteamItemProperties(stack: SteamInventoryItemStack) {
+    val item = stack.item
+    Text(
+        listOf(
+            stringResource(if (item.tradable) R.string.steam_inventory_tradable else R.string.steam_inventory_not_tradable),
+            stringResource(if (item.marketable) R.string.steam_inventory_marketable else R.string.steam_inventory_not_marketable)
+        ).joinToString(" · "),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    item.wear?.let { Text(stringResource(R.string.steam_inventory_wear, it), style = MaterialTheme.typography.bodySmall) }
+}
+
+@Composable
 private fun SteamInventoryItemCard(
     stack: SteamInventoryItemStack,
     selected: Boolean,
     selectionMode: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: (() -> Unit)?
 ) {
     val shape = RoundedCornerShape(20.dp)
     Card(
@@ -780,7 +856,7 @@ private fun SteamInventoryItemCard(
             .fillMaxWidth()
             .clip(shape)
             .combinedClickable(
-                enabled = stack.item.marketable,
+                enabled = !selectionMode || stack.item.marketable,
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
@@ -820,13 +896,14 @@ private fun SteamInventoryItemCard(
                 Text(
                     text = listOfNotNull(
                         stack.item.exterior,
-                        if (stack.item.marketable) stack.item.type else stringResource(R.string.steam_inventory_not_marketable)
+                        stack.item.type
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                SteamItemProperties(stack)
             }
             if (stack.count > 1) {
                 Badge(

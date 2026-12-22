@@ -2,11 +2,12 @@ package takagi.ru.monica.data
 
 enum class DockEntry {
     VAULT_V2, PASSWORDS, AUTHENTICATOR, CARD_WALLET, GENERATOR, NOTES, SEND, PASSKEY, STEAM,
-    TOP, RECENT, SEARCH;
+    TOP, RECENT, SEARCH, STEAM_REFRESH;
 
-    val action get() = this == TOP || this == RECENT || this == SEARCH
+    val action get() = this == TOP || this == RECENT || this == SEARCH || this == STEAM_REFRESH
     fun acceptsAction(item: DockEntry) = when (item) {
         TOP, RECENT -> this == PASSWORDS || this == VAULT_V2
+        STEAM_REFRESH -> this == STEAM
         SEARCH -> !action && this != GENERATOR
         else -> false
     }

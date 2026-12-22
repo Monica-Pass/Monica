@@ -872,7 +872,7 @@ private fun polygonFor(entry: Entry): RoundedPolygon = when (entry) {
     Entry.NOTES -> MaterialShapes.Gem
     Entry.SEND -> MaterialShapes.Cookie7Sided
     Entry.PASSKEY -> MaterialShapes.Cookie9Sided
-    Entry.STEAM, Entry.SEARCH -> MaterialShapes.Circle
+    Entry.STEAM, Entry.SEARCH, Entry.STEAM_REFRESH -> MaterialShapes.Circle
     Entry.TOP -> MaterialShapes.Pill
     Entry.RECENT -> MaterialShapes.Cookie4Sided
 }

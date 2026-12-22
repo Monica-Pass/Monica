@@ -42,10 +42,12 @@ data class SteamInventoryItem(
     val tradable: Boolean,
     val commodity: Boolean,
     val publisherFeePercent: Double?,
-    val exterior: String? = null
+    val exterior: String? = null,
+    val wear: String? = null
 ) {
+    // Wear belongs to an individual asset, even when class and instance are identical.
     val stackKey: String
-        get() = "${classId}_${instanceId}"
+        get() = if (wear == null) "${classId}_${instanceId}" else "${classId}_${instanceId}_$assetId"
 }
 
 data class SteamInventoryItemStack(

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -28,6 +29,7 @@ import takagi.ru.monica.ui.screens.rememberSearchImeBottom
 import kotlin.math.roundToInt
 
 internal val DockEntry.icon get() = when (this) {
+    DockEntry.STEAM_REFRESH -> Icons.Default.Refresh
     DockEntry.SEARCH -> Icons.Default.Search
     DockEntry.TOP -> Icons.Default.KeyboardArrowUp
     DockEntry.RECENT -> Icons.Default.History
@@ -35,6 +37,7 @@ internal val DockEntry.icon get() = when (this) {
 }
 
 internal val DockEntry.label get() = when (this) {
+    DockEntry.STEAM_REFRESH -> R.string.refresh
     DockEntry.SEARCH -> R.string.search
     DockEntry.TOP -> R.string.back_to_top
     DockEntry.RECENT -> R.string.password_quick_access_title

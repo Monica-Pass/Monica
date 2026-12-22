@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_inventory_tradable">거래 가능</string>
+    <string name="steam_inventory_not_tradable">거래 불가</string>
+    <string name="steam_inventory_marketable">장터 판매 가능</string>
+    <string name="steam_inventory_wear">마모도 %1$s</string>
+    <string name="steam_confirmation_details_unavailable">Steam에서 추가 정보를 불러올 수 없습니다.</string>
+</resources>

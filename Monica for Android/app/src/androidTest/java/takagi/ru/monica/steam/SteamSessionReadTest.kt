@@ -72,7 +72,7 @@ class SteamSessionReadTest {
             withTimeout(10000) { vm.uiState.first { it.accounts.size == 1 } }
             suspend fun checkLogin(nextMode: Int, message: Int) {
                 mode.set(nextMode)
-                withContext(Dispatchers.Main) { vm.refreshPendingLogins(accountId = id) }
+                withContext(Dispatchers.Main) { vm.verifyLogin(vm.uiState.value.accounts.single { it.id == id }) }
                 withTimeout(10000) { vm.uiState.first { it.message == context.getString(message) } }
             }
             checkLogin(0, R.string.steam_session_verified)

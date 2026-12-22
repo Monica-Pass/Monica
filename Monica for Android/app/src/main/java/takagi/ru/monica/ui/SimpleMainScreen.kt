@@ -2352,7 +2352,15 @@ fun SimpleMainScreen(
                 }
                 BottomNavItem.Steam -> {
                     SteamScreen(
-                        dockActions = { primary -> DockActionGroup(navigation.layout.slots(DockEntry.STEAM), navigation::openShortcut, primary) },
+                        dockActions = { refresh, primary ->
+                            DockActionGroup(
+                                slots = navigation.layout.slots(DockEntry.STEAM),
+                                onNavigate = { entry ->
+                                    if (entry == DockEntry.STEAM_REFRESH) refresh() else navigation.openShortcut(entry)
+                                },
+                                primary = primary,
+                            )
+                        },
                         showStandaloneSettingsEntry = shouldHideBottomNavigation,
                         onOpenStandaloneSettings = onNavigateToStandaloneSettings,
                         pendingSteamQrResult = pendingSteamQrResult,

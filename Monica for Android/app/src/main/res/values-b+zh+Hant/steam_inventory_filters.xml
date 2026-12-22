@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_inventory_tradable">可交易</string>
+    <string name="steam_inventory_not_tradable">不可交易</string>
+    <string name="steam_inventory_marketable">可上架</string>
+    <string name="steam_inventory_wear">磨損值 %1$s</string>
+    <string name="steam_confirmation_details_unavailable">無法從 Steam 載入更多詳情。</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steam_inventory_tradable">Échangeable</string>
+    <string name="steam_inventory_not_tradable">Non échangeable</string>
+    <string name="steam_inventory_marketable">Vendable sur le marché</string>
+    <string name="steam_inventory_wear">Usure %1$s</string>
+    <string name="steam_confirmation_details_unavailable">Impossible de charger les détails supplémentaires depuis Steam.</string>
+</resources>

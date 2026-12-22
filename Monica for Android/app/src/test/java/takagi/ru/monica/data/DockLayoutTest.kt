@@ -5,6 +5,18 @@ import org.junit.Test
 import takagi.ru.monica.data.DockEntry.*
 
 class DockLayoutTest {
+    @Test fun refreshIsOptionalAndOnlyRestoredOnSteam() {
+        val layout = DockLayout().add(STEAM)
+        assertEquals(listOf(null, null), layout.slots(STEAM))
+        val edited = layout.assign(STEAM, 0, SEARCH).assign(STEAM, 1, STEAM_REFRESH)
+        val encoded = edited.encodeSlots() + ";NOTES:STEAM_REFRESH,"
+        val restored = DockLayout.restore(edited.dock.map { it.tab }, encoded, false)
+        assertEquals(listOf(SEARCH, STEAM_REFRESH), restored.slots(STEAM))
+        assertNull(restored.slots(NOTES).first())
+        assertEquals(listOf(STEAM), DockEntry.pages.filter { it.acceptsAction(STEAM_REFRESH) })
+        assertFalse(STEAM_REFRESH in restored.unused)
+    }
+
     @Test fun oldAuthenticatorKeepsItsPasskeyButtonWhileNewLayoutsStartWithFourPages() {
         val layout = DockLayout()
         assertEquals(listOf(PASSWORDS, AUTHENTICATOR, CARD_WALLET, NOTES), layout.dock)

@@ -142,12 +142,13 @@ class SteamLoginApprovalService(
         )
     }
 
-    fun respondToQr(account: SteamAccount, challenge: SteamQrChallenge, approve: Boolean): Boolean {
+    fun respondToQr(account: SteamAccount, challenge: SteamQrChallenge, approve: Boolean, rememberDevice: Boolean): Boolean {
         return respondToSession(
             account = account,
             clientId = challenge.clientId,
             version = challenge.version,
-            approve = approve
+            approve = approve,
+            rememberDevice = rememberDevice
         )
     }
 
@@ -155,7 +156,8 @@ class SteamLoginApprovalService(
         account: SteamAccount,
         clientId: Long,
         version: Int,
-        approve: Boolean
+        approve: Boolean,
+        rememberDevice: Boolean
     ): Boolean {
         require(account.canApproveLogins) { "Steam account has no real SteamID or access token" }
         val token = requireNotNull(account.accessToken) { "access token required" }
@@ -170,8 +172,7 @@ class SteamLoginApprovalService(
             writeVarint(2, clientId)
             writeFixed64(3, account.steamId.toLong())
             writeBytes(4, signature)
-            writeBool(5, approve)
-            writeVarint(6, 1L)
+            writeLoginDecision(approve, rememberDevice)
         }
         val responseFields = SteamProtoReader(
             api.callProtobuf(
@@ -204,6 +205,12 @@ class SteamLoginApprovalService(
             }
         }
     }
+}
+
+internal fun SteamProtoWriter.writeLoginDecision(approve: Boolean, rememberDevice: Boolean) {
+    writeBool(5, approve)
+    // ESessionPersistence defaults to Persistent when omitted. Always send an explicit choice.
+    writeVarint(6, if (approve && rememberDevice) 1L else 0L)
 }
 
 internal fun loadPendingLoginDetails(

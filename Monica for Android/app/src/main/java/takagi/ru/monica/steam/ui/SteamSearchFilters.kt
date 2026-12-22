@@ -29,20 +29,27 @@ internal fun filterSteamConfirmations(
     return confirmations.filter { confirmation ->
         confirmation.headline.contains(normalizedQuery, ignoreCase = true) ||
             confirmation.summary.contains(normalizedQuery, ignoreCase = true) ||
+            confirmation.typeName.contains(normalizedQuery, ignoreCase = true) ||
             confirmation.type.contains(normalizedQuery, ignoreCase = true)
     }
 }
 
 internal fun filterSteamInventoryStacks(
     stacks: List<SteamInventoryItemStack>,
-    query: String
+    query: String,
+    tradableOnly: Boolean = false,
+    marketableOnly: Boolean = false
 ): List<SteamInventoryItemStack> {
     val normalizedQuery = query.trim()
-    if (normalizedQuery.isEmpty()) return stacks
+    if (normalizedQuery.isEmpty() && !tradableOnly && !marketableOnly) return stacks
     return stacks.filter { stack ->
-        stack.item.name.contains(normalizedQuery, ignoreCase = true) ||
-            stack.item.marketHashName.contains(normalizedQuery, ignoreCase = true) ||
-            stack.item.type.contains(normalizedQuery, ignoreCase = true)
+        val item = stack.item
+        if (tradableOnly && !item.tradable || marketableOnly && !item.marketable) return@filter false
+        normalizedQuery.isEmpty() || item.name.contains(normalizedQuery, ignoreCase = true) ||
+            item.marketHashName.contains(normalizedQuery, ignoreCase = true) ||
+            item.type.contains(normalizedQuery, ignoreCase = true) ||
+            item.exterior?.contains(normalizedQuery, ignoreCase = true) == true ||
+            item.wear?.contains(normalizedQuery) == true
     }
 }
 

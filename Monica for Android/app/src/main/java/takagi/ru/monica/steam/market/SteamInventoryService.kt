@@ -41,6 +41,7 @@ class SteamInventoryService(
             "l" to language,
             "count" to count.coerceIn(1, 2000).toString()
         )
+        if (appId == 730) query["get_asset_properties"] = "1"
         startAssetId?.takeIf { it.isNotBlank() }?.let { query["start_assetid"] = it }
         val payload = api.communityGetJson(
             path = "/inventory/${account.steamId}/$appId/$contextId",
@@ -87,6 +88,9 @@ class SteamInventoryService(
         }
 
         fun parseInventoryPage(payload: JsonObject): SteamInventoryPage {
+            val properties = (payload["asset_properties"] as? JsonArray).orEmpty()
+                .filterIsInstance<JsonObject>()
+                .associateBy { it.stringValue("assetid") }
             val descriptions = (payload["descriptions"] as? JsonArray).orEmpty()
                 .mapNotNull { it as? JsonObject }
                 .associateBy { "${it.stringValue("classid")}_${it.stringValue("instanceid")}" }
@@ -106,6 +110,7 @@ class SteamInventoryService(
                         description.stringValue("market_name")
                     },
                     type = description.stringValue("type"),
+                    wear = csWear(asset, properties[asset.stringValue("assetid")]),
                     exterior = (description["tags"] as? JsonArray).orEmpty()
                         .filterIsInstance<JsonObject>()
                         .firstOrNull { it.stringValue("category") == "Exterior" }
@@ -121,9 +126,19 @@ class SteamInventoryService(
             return SteamInventoryPage(
                 items = items,
                 lastAssetId = payload.stringValue("last_assetid").takeIf { it.isNotBlank() },
-                hasMore = payload.boolValue("more_items"),
+                hasMore = payload.boolValue("more_items") && payload.stringValue("last_assetid").isNotBlank(),
                 totalCount = payload.intValue("total_inventory_count")
             )
+        }
+
+        private fun csWear(asset: JsonObject, properties: JsonObject?): String? {
+            if (asset.intValue("appid") != 730 || asset.stringValue("assetid").isBlank()) return null
+            val values = (properties?.get("asset_properties") ?: properties?.get("properties")
+                ?: asset["asset_properties"]) as? JsonArray ?: return null
+            val rating = values.filterIsInstance<JsonObject>().firstOrNull { it.intValue("propertyid") == 2 }
+                ?.stringValue("float_value") ?: return null
+            // Keep Steam's decimal representation, including all significant digits.
+            return rating.takeIf { it.length <= 32 && it.toDoubleOrNull()?.let { value -> value in 0.0..1.0 } == true }
         }
 
         internal fun marketCookies(account: SteamAccount, sessionId: String): Map<String, String> {
