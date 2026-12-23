@@ -19,6 +19,9 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/animation/AnimationUtils.kt',
             'takagi/ru/monica/ui/animation/MotionRefreshRate.kt',
             'takagi/ru/monica/ui/cardwallet/WalletStackMotion.kt',
+            'takagi/ru/monica/ui/cardwallet/CardCropGeometry.kt',
+            'takagi/ru/monica/ui/cardwallet/CardFaceCropper.kt',
+            'takagi/ru/monica/ui/cardwallet/CardFaceImageProcessor.kt',
             'takagi/ru/monica/ui/components/ExpressiveLazyListScrollbar.kt',
             'takagi/ru/monica/ui/components/ExpressiveScrollbarAxis.kt',
             'takagi/ru/monica/ui/components/MonicaExpansion.kt',
@@ -41,7 +44,7 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/password/PasswordStackHeader.kt',
             'takagi/ru/monica/ui/password/PasswordStackContent.kt',
             'takagi/ru/monica/ui/password/PasswordStackToggleButton.kt'
-        filesMatching(['**/MonetPalette.kt', '**/BitwardenVaultMotion.kt', '**/PasswordStack*.kt']) {
+        filesMatching(['**/CardFaceCropper.kt', '**/MonetPalette.kt', '**/BitwardenVaultMotion.kt', '**/PasswordStack*.kt']) {
             filter { line ->
                 line == 'import takagi.ru.monica.R' ? 'import design.monica.details.R' :
                     line.replace('bitwardenMotionEnabled()', 'design.monica.details.approvaldesign.LocalApprovalMotionEnabled.current')

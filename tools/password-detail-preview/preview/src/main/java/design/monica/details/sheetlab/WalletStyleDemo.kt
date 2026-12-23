@@ -35,8 +35,8 @@ import takagi.ru.monica.ui.cardwallet.*
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import kotlin.math.*
 
-private data class Pass(val title: Int, val code: String, val icon: ImageVector, val tone: Color)
-private val passes = listOf(
+internal data class Pass(val title: Int, val code: String, val icon: ImageVector, val tone: Color)
+internal val walletPasses = listOf(
     Pass(R.string.ws_transit, "2086", Icons.Rounded.Train, Color(0xff3457d5)),
     Pass(R.string.ws_bank, "6931", Icons.Rounded.AccountBalance, Color(0xffbf3658)),
     Pass(R.string.ws_cafe, "4570", Icons.Rounded.LocalCafe, Color(0xff126859)),
@@ -46,28 +46,6 @@ private val passes = listOf(
     Pass(R.string.ws_cinema, "3017", Icons.Rounded.Movie, Color(0xff9d3375)),
     Pass(R.string.ws_travel, "8042", Icons.Rounded.Flight, Color(0xffc5dc81)),
 )
-
-@Composable
-private fun WalletFace(pass: Pass, modifier: Modifier) {
-    val ink = if (pass.tone.luminance() > 0.36f) Color(0xff1a181f) else Color.White
-    Box(modifier.background(pass.tone).drawBehind {
-        drawCircle(ink.copy(0.06f), size.height * 0.72f, Offset(size.width * 0.94f, size.height))
-        drawCircle(ink.copy(0.05f), size.height * 0.44f, Offset(size.width * 0.70f, size.height * 1.08f))
-    }) {
-        Icon(pass.icon, null, Modifier.align(Alignment.BottomEnd).offset(12.dp,14.dp).size(112.dp).rotate(-14f), ink.copy(0.12f))
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
-            Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).background(ink.copy(0.14f), RoundedCornerShape(10.dp)), Alignment.Center) {
-                Icon(pass.icon, null, Modifier.size(18.dp), ink)
-            }
-            Text(str(pass.title), Modifier.weight(1f), ink, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            Text("•• " + pass.code, color = ink, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
-        }
-        Text("Monica", Modifier.align(Alignment.BottomStart).padding(20.dp), ink, fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.headlineSmall)
-    }
-}
 
 @Composable
 internal fun WalletStyleDemo(onBack: () -> Unit) {
@@ -83,7 +61,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
     var job by remember { mutableStateOf<Job?>(null) }
     var dragging by remember { mutableStateOf(false) }
     val blend = animateFloatAsState(if (layered) 1f else 0f, if (motion) spring(1f, 155f) else snap(), label = "deck")
-    val last = passes.lastIndex
+    val last = walletPasses.lastIndex
     fun settle(from: Float, to: Float, speed: Float, update: (Float) -> Unit) {
         job?.cancel()
         if (!motion) { update(to); job = null; return }
@@ -126,6 +104,8 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
     }
     val inDetail by remember { derivedStateOf { open || reveal != 0f || trail > 0f } }
     val selected by remember { derivedStateOf { if (layered) position.roundToInt() else index } }
+    val styles = remember { mutableStateMapOf<Int, FaceStyle>() }
+    var editing by remember { mutableIntStateOf(-1) }
     val favorites = remember { mutableStateListOf<Int>() }
     fun back() {
         if (!inDetail) onBack() else if (open || dragging) expand(false)
@@ -166,12 +146,8 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                 if (inDetail) {
                     Row(Modifier.fillMaxSize().graphicsLayer { translationY = size.height * (1f-reveal.coerceIn(0f,1f)) },
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(str(passes[selected].title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                        Text(str(walletPasses[selected].title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-                        val starred = selected in favorites
-                        IconToggleButton(starred, { if (it) favorites.add(selected) else favorites.remove(selected) }) {
-                            Icon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, str(R.string.ws_favorite))
-                        }
                     }
                 }
             }
@@ -264,9 +240,9 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                     } else settle(shift,(shift+speed*0.12f).coerceIn(-overflow,0f),0f) { shift = it }
                 })) {
                 val focused by remember { derivedStateOf { position.roundToInt() } }
-                passes.forEachIndexed { i, pass ->
+                walletPasses.forEachIndexed { i, pass ->
                     val faceShape = RoundedCornerShape(18.dp)
-                    WalletFace(pass, Modifier.align(Alignment.TopCenter).size(w,height)
+                    WalletFace(pass, styles[i] ?: FaceStyle(), Modifier.align(Alignment.TopCenter).size(w,height)
                         .zIndex(if (layered) i+1f else -abs(i-focused).toFloat())
                         .graphicsLayer {
                             val pose = walletStackPose(i,position,cw,ch,cw,h*0.47f)
@@ -306,11 +282,16 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                                     expand(true)
                                 }
                             }
-                        })
+                        }, browsing = { 1f-reveal.coerceIn(0f,1f) }) {
+                        val covered = (walletPasses.lastIndex-i).coerceAtMost(1)
+                        val classic = (i-position).coerceIn(-1f,1f)
+                        val edge = blend.value * covered - (1f-blend.value) * classic
+                        edge * (1f-reveal.coerceIn(0f,1f))
+                    }
                 }
                 if (inDetail) {
                     key(selected) {
-                        WalletDetails(passes[selected], Modifier.align(Alignment.TopCenter).width(w)
+                        WalletDetails(walletPasses[selected], selected in favorites, { if (it) favorites.add(selected) else favorites.remove(selected) }, { if (open && !dragging) editing = selected }, Modifier.align(Alignment.TopCenter).width(w)
                             .padding(top = height+28.dp).graphicsLayer {
                                 val distance = if (layered) abs(position-selected) else 0f
                                 val progress = ((reveal-.24f)/.76f).coerceIn(0f,1f)
@@ -322,26 +303,120 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
             }
         }
     }
+    androidx.compose.animation.AnimatedVisibility(visible = editing >= 0,
+        enter = if (motion) androidx.compose.animation.slideInVertically { it } else androidx.compose.animation.EnterTransition.None,
+        exit = if (motion) androidx.compose.animation.slideOutVertically { it } else androidx.compose.animation.ExitTransition.None) {
+        val target = remember { editing }
+        val neighbors = (1..2).map { offset ->
+            val slot = (target + offset) % walletPasses.size
+            walletPasses[slot] to (styles[slot] ?: FaceStyle())
+        }
+        WalletFaceEditor(walletPasses[target], styles[target] ?: FaceStyle(), neighbors, { editing = -1 }) {
+            styles[target] = it
+            editing = -1
+        }
+    }
 }
 
 @Composable
-private fun WalletDetails(pass: Pass, modifier: Modifier) {
+private fun WalletDetails(pass: Pass, starred: Boolean, star: (Boolean) -> Unit, customize: () -> Unit, modifier: Modifier) {
     val bank = pass.title == R.string.ws_bank
+    val colors = MaterialTheme.colorScheme
     var visible by remember { mutableStateOf(false) }
-    val number = if (visible) "0000  0000  0000  " else "••••  ••••  ••••  "
-    Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        WalletField(str(R.string.ws_card_number), number + pass.code, Icons.Rounded.CreditCard, true, false) {
-            IconToggleButton(visible, { visible = it }) {
-                Icon(if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    str(if (visible) R.string.ws_hide else R.string.ws_show))
+    val number = "0000 0000 0000 " + pass.code
+    val expiry = "09/29"
+    val cvv = "000"
+    Box(modifier.fillMaxHeight()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 84.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom=8.dp), verticalAlignment=Alignment.CenterVertically) {
+                Surface(shape=CircleShape,color=colors.secondaryContainer) {
+                    Row(Modifier.padding(horizontal=10.dp,vertical=5.dp),Arrangement.spacedBy(5.dp),Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.CreditCard,null,Modifier.size(16.dp))
+                        Text(str(pass.title),style=MaterialTheme.typography.labelLarge)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                FilledTonalButton(customize, contentPadding=PaddingValues(horizontal=10.dp,vertical=4.dp)) {
+                    Icon(Icons.Rounded.Palette,null,Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp)); Text(str(R.string.ws_customize))
+                }
+            }
+            Surface(shape=groupShape(true,false),color=colors.surfaceContainerHigh) {
+                Column(Modifier.fillMaxWidth().padding(start=14.dp,end=8.dp,top=6.dp,bottom=14.dp)) {
+                    FieldHeading(Icons.Rounded.CreditCard,str(R.string.ws_card_number),number,true)
+                    Text(number,style=MaterialTheme.typography.titleLarge.copy(textDirection=TextDirection.Ltr),fontWeight=FontWeight.SemiBold)
+                }
+            }
+            if (bank) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Surface(Modifier.weight(1f).fillMaxHeight(),shape=RoundedCornerShape(5.dp,5.dp,5.dp,24.dp),color=colors.surfaceContainerHigh) {
+                        Column(Modifier.padding(start=12.dp,end=6.dp,top=6.dp,bottom=10.dp)) {
+                            FieldHeading(Icons.Rounded.CalendarToday,str(R.string.ws_expiry),expiry,false)
+                            Text(expiry,style=MaterialTheme.typography.titleLarge.copy(textDirection=TextDirection.Ltr))
+                            Spacer(Modifier.height(8.dp))
+                            Surface(shape=CircleShape,color=colors.secondaryContainer) {
+                                Text(str(R.string.ws_valid),Modifier.padding(horizontal=10.dp,vertical=3.dp),style=MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    Surface(Modifier.weight(1f).fillMaxHeight(),shape=RoundedCornerShape(5.dp,5.dp,24.dp,5.dp),color=colors.surfaceContainerHigh) {
+                        Column(Modifier.padding(start=10.dp,end=4.dp,top=6.dp,bottom=6.dp)) {
+                            Row(Modifier.height(40.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Lock,null,Modifier.size(16.dp)); Text("CVV",style=MaterialTheme.typography.labelLarge)
+                            }
+                            Text(if (visible) cvv else "••••••••",style=MaterialTheme.typography.titleMedium)
+                            Row(Modifier.align(Alignment.End)) {
+                                IconToggleButton(visible,{visible=it},Modifier.size(40.dp)) {
+                                    Icon(if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        str(if (visible) R.string.ws_hide else R.string.ws_show),Modifier.size(18.dp))
+                                }
+                                WalletActions(cvv,true)
+                            }
+                        }
+                    }
+                }
+            } else WalletField(str(R.string.ws_expiry),expiry,Icons.Rounded.CalendarToday,false,true)
+            Row(Modifier.padding(start=6.dp,top=12.dp,bottom=6.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
+                Icon(Icons.Rounded.CreditCard,null,Modifier.size(18.dp)); Text(str(R.string.ws_info),style=MaterialTheme.typography.titleSmall)
+            }
+            WalletField(str(R.string.ws_holder), str(R.string.ws_person), Icons.Rounded.Person, true, false) {
+                WalletActions(str(R.string.ws_person),true)
+            }
+            val issuer = str(if (bank) R.string.ws_issuer else pass.title)
+            WalletField(str(if (bank) R.string.ws_bank_name else R.string.ws_name),issuer,pass.icon,false,true) {
+                WalletActions(issuer,true)
             }
         }
-        WalletField(str(R.string.ws_expiry), "09 / 29", Icons.Rounded.CalendarToday, false, !bank)
-        if (bank) WalletField(str(R.string.ws_security), if (visible) "000" else "•••", Icons.Rounded.Lock, false, true)
-        Spacer(Modifier.height(6.dp))
-        WalletField(str(R.string.ws_holder), str(R.string.ws_person), Icons.Rounded.Person, true, false)
-        WalletField(str(R.string.ws_name), str(pass.title), pass.icon, false, true)
+        Surface(Modifier.align(Alignment.BottomEnd).padding(bottom=12.dp),shape=CircleShape,color=colors.tertiaryContainer,shadowElevation=4.dp) {
+            Row(Modifier.padding(horizontal=8.dp,vertical=3.dp)) {
+                IconToggleButton(starred,star) {
+                    Icon(if (starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,str(R.string.ws_favorite))
+                }
+                IconButton({},enabled=false) { Icon(Icons.Rounded.Edit,str(R.string.bwp_edit)) }
+                IconButton({},enabled=false) { Icon(Icons.Rounded.Delete,str(R.string.hist_delete),tint=colors.error) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FieldHeading(icon: ImageVector, title: String, value: String, more: Boolean) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Icon(icon,null,Modifier.size(16.dp))
+        Text(title,Modifier.weight(1f).padding(start=6.dp),style=MaterialTheme.typography.labelLarge)
+        WalletActions(value,more)
+    }
+}
+
+@Composable
+private fun WalletActions(value: String, more: Boolean) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    IconButton({ clipboard.setText(androidx.compose.ui.text.AnnotatedString(value)) },Modifier.size(40.dp)) {
+        Icon(Icons.Rounded.ContentCopy,str(R.string.autofill_dd_suggest_copy),Modifier.size(18.dp))
+    }
+    if (more) IconButton({},Modifier.size(40.dp),enabled=false) {
+        Icon(Icons.Rounded.MoreVert,str(R.string.hist_more),Modifier.size(18.dp))
     }
 }
 
