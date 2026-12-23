@@ -75,7 +75,41 @@ def verify(root: Path) -> None:
     provenance_path = root / "Monica for Android/mdbx-engine/MDBX3_RUNTIME_PROVENANCE.json"
     provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
     schema = provenance.get("schema")
-    if schema == "monica-mdbx3-runtime-provenance-v1":
+    expected_format = "MDBX-2"
+    if schema == "monica-android-mdbx3-runtime-v1":
+        expected_format = "MDBX-3"
+        engine = provenance_path.parent
+        if provenance.get("historical_validation_applies_to_current_binary", False) is not False:
+            raise ValueError("historical validation must not be attributed to the current runtime")
+        if provenance.get("source_manifest") != "MDBX3_SOURCE_MANIFEST.json":
+            raise ValueError("unexpected MDBX3 source manifest")
+        source = engine / provenance["source_manifest"]
+        if source_sha256(source) != provenance.get("source_manifest_sha256"):
+            raise ValueError("MDBX3 source manifest SHA-256 mismatch")
+        manifest = json.loads(source.read_text(encoding="utf-8"))
+        if (manifest.get("schema") != "monica-android-mdbx3-source-v1"
+                or manifest.get("normalization") != "LF for text, raw binary fixtures"
+                or manifest.get("source") != "https://github.com/Monica-Pass/Mdbx"
+                or not manifest.get("inputs")):
+            raise ValueError("unexpected MDBX3 source manifest contract")
+        for field in ("base_commit", "android_tree"):
+            if not manifest.get(field) or manifest[field] != provenance.get(field):
+                raise ValueError(f"MDBX3 source revision mismatch: {field}")
+        patch = engine / "patches/native-mdbx3.patch"
+        if (manifest.get("patch") != "patches/native-mdbx3.patch" or not patch.resolve().is_relative_to(engine)
+                or source_sha256(patch) != manifest.get("patch_sha256")):
+            raise ValueError("MDBX3 overlay SHA-256 mismatch")
+        binding = engine / "src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt"
+        metadata = provenance["binding"]
+        if metadata.get("normalization") != "LF" or source_sha256(binding) != metadata.get("sha256"):
+            raise ValueError("MDBX3 Kotlin binding SHA-256 mismatch")
+        runtime = provenance["runtime"]
+        if runtime.get("name") != "MDBX3" or runtime.get("schema_version") != 17 or metadata.get("uniffi_contract_version") != 30:
+            raise ValueError("unexpected MDBX3 runtime or binding version")
+        if runtime.get("android_profiles") != ["Sky", "Multi", "Power"]:
+            raise ValueError("unexpected MDBX3 Android profiles")
+        artifacts = provenance["main_native_artifacts"]
+    elif schema == "monica-mdbx3-runtime-provenance-v1":
         if provenance.get("status") != "preview":
             raise ValueError("bundled MDBX3 runtime must remain marked preview")
         if provenance.get("runtime", {}).get("native_library") != LIBRARY_NAME:
@@ -119,8 +153,8 @@ def verify(root: Path) -> None:
     else:
         raise ValueError("unexpected provenance schema")
     runtime = provenance.get("runtime", {})
-    if runtime.get("storage_format") != "MDBX-2":
-        raise ValueError("MDBX3 bundled runtime must keep the MDBX-2 storage format")
+    if runtime.get("storage_format") != expected_format:
+        raise ValueError(f"MDBX3 bundled runtime must keep the {expected_format} storage format")
     if set(artifacts) != set(EXPECTED_MACHINES):
         raise ValueError("provenance must contain exactly the three Android ABIs")
 
