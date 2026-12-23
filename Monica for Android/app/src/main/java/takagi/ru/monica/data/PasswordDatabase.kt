@@ -56,6 +56,7 @@ import takagi.ru.monica.keepass.KeePassPendingChangeDao
 @TypeConverters(Converters::class)
 abstract class PasswordDatabase : RoomDatabase() {
     
+    internal var loginTimeline: LoginTimeline? = null
     private val writeGuard by lazy { DatabaseWriteGuard(this) }
     private val guardedPasswords by lazy { SessionPasswordEntryDao(rawPasswordEntryDao(), writeGuard) }
     private val guardedItems by lazy { SessionSecureItemDao(rawSecureItemDao(), writeGuard) }
@@ -2580,6 +2581,10 @@ abstract class PasswordDatabase : RoomDatabase() {
                     // 感知 IME 进程对数据库的修改（例如最近填充时间戳等）。
                     .enableMultiInstanceInvalidation()
                     .build()
+                val application = context.applicationContext
+                instance.loginTimeline = LoginTimeline(instance) {
+                    takagi.ru.monica.security.SecurityManager(application)
+                }
                 INSTANCE = instance
                 instance
             }

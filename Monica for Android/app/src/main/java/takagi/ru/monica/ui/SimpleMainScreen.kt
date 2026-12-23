@@ -610,6 +610,7 @@ fun SimpleMainScreen(
     onNavigateToSupportAuthor: () -> Unit = {},
     onNavigateToMonicaPlus: () -> Unit = {},
     onNavigateToExtensions: () -> Unit = {},
+    onNavigateToTimeline: () -> Unit = {},
     onNavigateToCommonAccountTemplates: () -> Unit = {},
     onNavigateToPageCustomization: () -> Unit = {},
     onNavigateToStandaloneSettings: () -> Unit = {},
@@ -1809,6 +1810,7 @@ fun SimpleMainScreen(
                         passwordHistoryPageMode = PasswordHistoryPageMode.TRASH
                     },
                     onOpenArchivePage = vaultV2PaneState::openArchiveView,
+                    onOpenTimeline = onNavigateToTimeline,
                     onOpenCommonAccountTemplates = onNavigateToCommonAccountTemplates,
                     onScanFidoQr = onNavigateToFidoQrScan,
                     onOpenStandaloneSettings = onNavigateToStandaloneSettings,
@@ -2125,6 +2127,7 @@ fun SimpleMainScreen(
                         onNavigateToPasskeyDetail = onNavigateToPasskeyDetail,
                         onOpenMdbxCommitHistory = onNavigateToMdbxCommitHistory,
                         onOpenTrashPage = openTrashPage,
+                        onOpenTimelinePage = onNavigateToTimeline,
                         onOpenCommonAccountTemplatesPage = onNavigateToCommonAccountTemplates,
                         onScanFidoQr = onNavigateToFidoQrScan,
                         onCloseHistoryPage = closeHistoryPage,

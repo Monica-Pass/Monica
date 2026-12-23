@@ -130,6 +130,7 @@ internal fun CommonPasswordTopActionsMenuItems(
     onOpenSettings: (() -> Unit)? = null,
     onScanFidoQr: (() -> Unit)? = null,
     showTrashEntry: Boolean = true,
+    onOpenTimeline: () -> Unit = {},
 ) {
     if (showDisplayOptionsEntry) {
         TopActionsMenuItem(
@@ -150,6 +151,14 @@ internal fun CommonPasswordTopActionsMenuItems(
         onClick = {
             onDismissMenu()
             onOpenCommonAccountTemplates()
+        }
+    )
+    TopActionsMenuItem(
+        text = { Text(stringResource(R.string.tl_ui_title)) },
+        leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
+        onClick = {
+            onDismissMenu()
+            onOpenTimeline()
         }
     )
     if (showTrashEntry) TopActionsMenuItem(

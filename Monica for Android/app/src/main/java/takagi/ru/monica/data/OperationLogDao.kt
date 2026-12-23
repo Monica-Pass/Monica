@@ -8,6 +8,24 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface OperationLogDao {
+    @Query("""
+        SELECT id, title, createdAt, updatedAt, CASE WHEN isDeleted THEN deletedAt END AS deletedAt,
+               bitwarden_vault_id AS bitwardenId
+        FROM password_entries
+        WHERE loginType IN ('PASSWORD', 'SSO') AND keepassDatabaseId IS NULL AND keepass_entry_uuid IS NULL
+          AND mdbx_database_id IS NULL AND mdbx_native_ref IS NULL
+          AND ((bitwarden_vault_id IS NULL AND bitwarden_cipher_id IS NULL) OR bitwarden_vault_id IN (:unlockedVaults))
+    """)
+    fun timelineLogins(unlockedVaults: List<Long>): Flow<List<LoginTimelineRow>>
+
+    @Query("""
+        SELECT id, itemId, operationType AS operation, timestamp FROM operation_logs WHERE itemType = :type
+        UNION ALL
+        SELECT id, entry_id, 'PASSWORD', last_used_at FROM password_history_entries
+        ORDER BY timestamp DESC, id DESC
+    """)
+    fun timelineChanges(type: String = LOGIN_TIMELINE): Flow<List<LoginTimelineChange>>
+
     
     /**
      * 获取所有操作日志 (按时间倒序)

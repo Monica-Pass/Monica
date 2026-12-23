@@ -7,7 +7,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.security.SessionManager
 
-/** Keeps the existing transaction/lock boundary without recording activity or copying values. */
+/** Keeps the mutation and its optional login history in the same transaction and lock epoch. */
 internal class DatabaseWriteGuard(private val database: PasswordDatabase) {
     suspend fun <T> write(block: suspend () -> T): T {
         val generation = SessionManager.lockGeneration.value.takeIf { SessionManager.isUnlocked.value }
@@ -25,10 +25,35 @@ internal class DatabaseWriteGuard(private val database: PasswordDatabase) {
         }
     }
 
+    suspend fun <T> editLogins(ids: List<Long>, block: suspend () -> T): T = write {
+        val journal = database.loginTimeline
+        if (journal == null || !SessionManager.isUnlocked.value) return@write block()
+        val dao = database.rawPasswordEntryDao()
+        val chunks = ids.filter { it > 0 }.distinct().chunked(500)
+        if (chunks.isEmpty()) return@write block()
+        val before = chunks.flatMap { dao.getPasswordsByIds(it) }.associateBy { it.id }
+        val result = block()
+        if (before.isNotEmpty()) {
+            chunks.forEach { chunk ->
+                dao.getPasswordsByIds(chunk).forEach { row ->
+                    before[row.id]?.let { old ->
+                        if (old.createdAt != row.createdAt) {
+                            database.operationLogDao().deleteByItem(LOGIN_TIMELINE, row.id)
+                        } else if (old.isLocalOnlyEntry() && row.isLocalOnlyEntry()) {
+                            journal.record(old, row)
+                        }
+                    }
+                }
+            }
+        }
+        result
+    }
+
     suspend fun <T> delete(kind: String, ids: List<Long>, block: suspend () -> T): T = write {
         val existing = ids.distinct().filter { exists(kind, it) }
         val result = block()
         existing.filterNot { exists(kind, it) }.forEach { id ->
+            if (kind == "PASSWORD") database.operationLogDao().deleteByItem(LOGIN_TIMELINE, id)
             if (hasLegacyJournal()) database.openHelper.writableDatabase.execSQL(
                 "UPDATE timeline_events SET sealedDetails = NULL, recoveryCandidate = 0 WHERE id IN (SELECT eventId FROM timeline_targets WHERE kind = ? AND itemId = ?)",
                 arrayOf<Any?>(kind, id))

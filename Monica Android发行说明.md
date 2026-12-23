@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 密码页菜单重新加入时间线（[#217](https://github.com/Monica-Pass/Monica/issues/217)）。可按列表、月历或周历查看记录，用名称、数据库、变更类型和日期时间筛选。新版开始加密记录本地登录备注的变更，可核对前后内容并单独恢复备注。
+
 - 修复原生输入框标记为“非自动填充”后，在同一页面再次聚焦或表单变化时仍可能弹出建议、重复记录的问题。
 - Steam（[#224](https://github.com/Monica-Pass/Monica/issues/224)）支持从令牌页主动检查登录状态，也可在 Dock 自定义中给 Steam 添加刷新小按钮。扫码和待批准登录共用核对界面，“记住此设备”默认关闭。库存可组合筛选可交易、可上架物品，并在 Steam 提供时显示 CS2 磨损值。点开单条确认可查看交易或安全操作详情，再选择批准、拒绝或关闭。
 - 卡包会记住上次选择的快速筛选。重新打开应用时，会继续显示所选的银行卡、证件等类型，手动切回“全部”也会保留。
@@ -75,6 +77,8 @@
 - 从 Bitwarden CSV 等来源导入密码前，Monica 会检查当前设备能否读取目标库和文件夹中的密码，避免导入后只能看到列表、无法查看详情或自动填充。若已有条目受限，详情页会提示使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。
 
 ## English
+
+- Brought Timeline back to the password menu ([#217](https://github.com/Monica-Pass/Monica/issues/217)). Browse a list, month or week and filter by name, vault, event type and date or time. New local login note changes are encrypted in history. Compare versions and restore just the note.
 
 - Fixed repeated autofill suggestions and duplicate exclusions when a native field marked as non-autofill regains focus or the form changes on the same screen.
 - Steam ([#224](https://github.com/Monica-Pass/Monica/issues/224)) lets you check your session from the codes page and add an optional refresh shortcut in Dock settings. QR and pending logins share a review screen with “Remember this device” off by default. Combine tradable and marketable inventory filters and see CS2 wear values when Steam provides them. Open a trade or security confirmation to review its details, then approve, reject, or close it.

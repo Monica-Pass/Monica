@@ -8,19 +8,19 @@ internal class SessionPasswordEntryDao(private val raw: PasswordEntryDao, privat
         guard.write { raw.removeCategoryFromPasswords(categoryId) }
 
     override suspend fun insertPasswordEntry(entry: PasswordEntry) : Long =
-        guard.write { raw.insertPasswordEntry(entry) }
+        guard.editLogins(if (entry.isTimelineLogin()) listOf(entry.id) else emptyList()) { raw.insertPasswordEntry(entry) }
 
     override suspend fun insertPasswordEntries(entries: List<PasswordEntry>) : List<Long> =
-        guard.write { raw.insertPasswordEntries(entries) }
+        guard.editLogins(entries.filter { it.isTimelineLogin() }.map { it.id }) { raw.insertPasswordEntries(entries) }
 
     override suspend fun insert(entry: PasswordEntry) : Long =
-        guard.write { raw.insert(entry) }
+        guard.editLogins(if (entry.isTimelineLogin()) listOf(entry.id) else emptyList()) { raw.insert(entry) }
 
     override suspend fun updatePasswordEntry(entry: PasswordEntry) : Unit =
-        guard.write { raw.updatePasswordEntry(entry) }
+        guard.editLogins(if (entry.isTimelineLogin()) listOf(entry.id) else emptyList()) { raw.updatePasswordEntry(entry) }
 
     override suspend fun updatePasswordEntries(entries: List<PasswordEntry>) : Unit =
-        guard.write { raw.updatePasswordEntries(entries) }
+        guard.editLogins(entries.filter { it.isTimelineLogin() }.map { it.id }) { raw.updatePasswordEntries(entries) }
 
     override suspend fun commitLocalPasswordSave(block: suspend () -> Unit) : Unit =
         guard.write { super<PasswordEntryDao>.commitLocalPasswordSave(block) }
@@ -150,10 +150,10 @@ internal class SessionPasswordEntryDao(private val raw: PasswordEntryDao, privat
         guard.write { raw.unarchiveByIds(ids, updatedAt) }
 
     override suspend fun softDelete(id: Long, deletedAt: Long) : Unit =
-        guard.write { raw.softDelete(id, deletedAt) }
+        guard.editLogins(listOf(id)) { raw.softDelete(id, deletedAt) }
 
     override suspend fun restore(id: Long) : Unit =
-        guard.write { raw.restore(id) }
+        guard.editLogins(listOf(id)) { raw.restore(id) }
 
     override suspend fun permanentlyDeleteAll() : Unit =
         guard.deleteQuery("PASSWORD", """isDeleted = 1""", emptyMap()) { raw.permanentlyDeleteAll() }
@@ -162,10 +162,10 @@ internal class SessionPasswordEntryDao(private val raw: PasswordEntryDao, privat
         guard.deleteQuery("PASSWORD", """isDeleted = 1 AND deletedAt < :cutoffDate""", mapOf("cutoffDate" to cutoffDate)) { raw.deleteExpiredItems(cutoffDate) }
 
     override suspend fun update(entry: PasswordEntry) : Unit =
-        guard.write { raw.update(entry) }
+        guard.editLogins(if (entry.isTimelineLogin()) listOf(entry.id) else emptyList()) { raw.update(entry) }
 
     override suspend fun updateAll(entries: List<PasswordEntry>) : Unit =
-        guard.write { raw.updateAll(entries) }
+        guard.editLogins(entries.filter { it.isTimelineLogin() }.map { it.id }) { raw.updateAll(entries) }
 
     override suspend fun delete(entry: PasswordEntry) : Unit =
         guard.delete("PASSWORD", listOf(entry.id)) { raw.delete(entry) }

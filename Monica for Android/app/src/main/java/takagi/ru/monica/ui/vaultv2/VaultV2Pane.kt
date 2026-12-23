@@ -1646,6 +1646,40 @@ private fun VisibleDatabaseSyncEffects(
 	}
 }
 
+/** A null action means the embedded trash is currently occupying the pane. */
+@Composable
+private fun vaultTrashAction(
+	state: VaultV2PaneState,
+	useEmbeddedHistoryPages: Boolean,
+	onOpenScopedTrashPage: ((String) -> Unit)?,
+	onOpenTrashPage: () -> Unit,
+): (() -> Unit)? {
+	var vaultHistoryPageMode by rememberSaveable { mutableStateOf(0) }
+	var vaultHistoryTrashScope by rememberSaveable { mutableStateOf<String?>(null) }
+	BackHandler(enabled = vaultHistoryPageMode == 2) {
+		vaultHistoryPageMode = 0
+	}
+
+	// Recycle bin uses the entire pane; retired timeline saved-state value 1 is ignored.
+	if (useEmbeddedHistoryPages && vaultHistoryPageMode == 2) {
+		takagi.ru.monica.ui.screens.TrashScreen(
+			initialTrashScopeKey = vaultHistoryTrashScope,
+			showBackButton = true,
+			onNavigateBack = { vaultHistoryPageMode = 0 }
+		)
+		return null
+	}
+
+	return if (useEmbeddedHistoryPages) {
+		{
+			vaultHistoryTrashScope = state.toUnifiedCategoryFilterSelection().toTrashScopeFilter().key
+			vaultHistoryPageMode = 2
+		}
+	} else {
+		{ onOpenScopedTrashPage?.invoke(state.toUnifiedCategoryFilterSelection().toTrashScopeFilter().key) ?: onOpenTrashPage() }
+	}
+}
+
 @OptIn(
 	ExperimentalMaterial3Api::class,
 	ExperimentalFoundationApi::class,
@@ -1678,6 +1712,7 @@ fun VaultV2Pane(
 	onOpenTrashPage: () -> Unit,
 	onOpenScopedTrashPage: ((String) -> Unit)? = null,
 	onOpenArchivePage: () -> Unit,
+	onOpenTimeline: () -> Unit = {},
 	onOpenCommonAccountTemplates: () -> Unit,
 	onScanFidoQr: () -> Unit = {},
 	onOpenStandaloneSettings: () -> Unit = {},
@@ -1691,36 +1726,11 @@ fun VaultV2Pane(
 	modifier: Modifier = Modifier,
 ) {
 	val vaultRemarks = rememberBitwardenVaultRemarks()
-	// 内嵌历史/回收站页面状态（不切换底部 tab）
-	// 0 = closed, 2 = recycle bin (retain saved-state value).
 	val showOverview = appSettings.vaultOverviewEnabled && !state.overviewListOpen && !state.isArchiveView
 	val overviewListState = rememberLazyListState(state.overviewScrollIndex, state.overviewScrollOffset)
-	var vaultHistoryPageMode by rememberSaveable { mutableStateOf(0) }
-	var vaultHistoryTrashScope by rememberSaveable { mutableStateOf<String?>(null) }
-	BackHandler(enabled = vaultHistoryPageMode == 2) {
-		vaultHistoryPageMode = 0
-	}
-
-	// Recycle bin uses the entire pane; retired timeline saved-state value 1 is ignored.
-	if (useEmbeddedHistoryPages && vaultHistoryPageMode == 2) {
-		takagi.ru.monica.ui.screens.TrashScreen(
-			initialTrashScopeKey = vaultHistoryTrashScope,
-			showBackButton = true,
-			onNavigateBack = { vaultHistoryPageMode = 0 }
-		)
-		return
-	}
-
-	// 覆盖外部传入的导航回调，改为在 VaultV2 内部处理
-
-	val handleOpenTrashPage: () -> Unit = if (useEmbeddedHistoryPages) {
-		{
-			vaultHistoryTrashScope = state.toUnifiedCategoryFilterSelection().toTrashScopeFilter().key
-			vaultHistoryPageMode = 2
-		}
-	} else {
-		{ onOpenScopedTrashPage?.invoke(state.toUnifiedCategoryFilterSelection().toTrashScopeFilter().key) ?: onOpenTrashPage() }
-	}
+	val handleOpenTrashPage = vaultTrashAction(
+		state, useEmbeddedHistoryPages, onOpenScopedTrashPage, onOpenTrashPage
+	) ?: return
 	val handleOpenArchivePage: () -> Unit = { state.openArchiveView() }
 
 	var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -3873,6 +3883,7 @@ fun VaultV2Pane(
                             CommonPasswordTopActionsMenuItems(
 								onDismissMenu = { isTopActionsMenuExpanded = false },
 								onShowDisplayOptions = {},
+								onOpenTimeline = onOpenTimeline,
 								onOpenCommonAccountTemplates = onOpenCommonAccountTemplates,
 								onScanFidoQr = null,
 								onOpenTrash = handleOpenTrashPage,

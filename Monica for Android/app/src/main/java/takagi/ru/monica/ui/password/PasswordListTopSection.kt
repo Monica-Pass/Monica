@@ -165,6 +165,7 @@ internal fun PasswordListTopSection(
     onRenameCategory: (Category, String) -> Unit,
     onDeleteCategory: (Category) -> Unit,
     onTransferCategory: (Category, UnifiedMoveCategoryTarget, takagi.ru.monica.ui.components.UnifiedMoveAction) -> Unit,
+    onOpenTimeline: () -> Unit = {},
     onOpenCommonAccountTemplates: () -> Unit,
     onOpenMdbxCommitHistory: (Long) -> Unit,
     onOpenTrash: () -> Unit,
@@ -572,6 +573,7 @@ internal fun PasswordListTopSection(
                             CommonPasswordTopActionsMenuItems(
                                 onDismissMenu = { onTopActionsMenuExpandedChange(false) },
                                 onShowDisplayOptions = { onShowDisplayOptionsSheetChange(true) },
+                                onOpenTimeline = onOpenTimeline,
                                 onOpenCommonAccountTemplates = onOpenCommonAccountTemplates,
                                 onOpenTrash = onOpenTrash,
                                 onOpenArchive = viewModel::openArchiveView,
