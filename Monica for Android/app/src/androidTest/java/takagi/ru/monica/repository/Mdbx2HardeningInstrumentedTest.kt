@@ -226,7 +226,7 @@ class Mdbx2HardeningInstrumentedTest {
     }
 
     @Test
-    fun missingVaultRollsBackRoomMutationsAndAttachmentBlob() = runBlocking {
+    fun missingVaultRejectsChangesAndRetainsOneRetryableAttachment() = runMdbxForegroundTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val securityManager = SecurityManager(context)
@@ -325,10 +325,24 @@ class Mdbx2HardeningInstrumentedTest {
                     )
                 )
             }
-            assertTrue(room.attachmentDao().getAllByParent(passwordId).isEmpty())
-            assertEquals(blobsBefore, storage.listAllBlobs().toSet())
+            val pending = room.attachmentDao().getAllByParent(passwordId).single()
+            assertEquals(AttachmentDownloadState.FAILED, pending.downloadStateEnum)
+            assertEquals("upload", pending.mdbxPendingAction)
+            assertFalse(pending.mdbxOperationId.isNullOrBlank())
+            assertEquals(blobsBefore + requireNotNull(pending.localPath), storage.listAllBlobs().toSet())
+
+            assertTrue(parkedFile.renameTo(vaultFile))
+            val saved = AttachmentContainer.facade(context).retryFailed(pending.id)
+            assertNull(saved.mdbxPendingAction)
+            assertEquals(pending.id, room.attachmentDao().getAllByParent(passwordId).single().id)
+            assertEquals(1, mdbxRepository.readStoredAttachments(databaseId).size)
+            assertEquals(blobsBefore + requireNotNull(saved.localPath), storage.listAllBlobs().toSet())
         } finally {
             if (parkedFile.exists()) parkedFile.renameTo(vaultFile)
+            room.attachmentDao().getAllByParent(passwordId).forEach { attachment ->
+                attachment.localPath?.let { AttachmentStorage(context).delete(it) }
+                room.attachmentDao().deleteById(attachment.id)
+            }
             runCatching {
                 room.passwordEntryDao().getPasswordEntryById(passwordId)?.let {
                     passwordRepository.deletePasswordEntry(it)

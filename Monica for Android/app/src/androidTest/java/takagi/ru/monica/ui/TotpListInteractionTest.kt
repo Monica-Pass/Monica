@@ -36,7 +36,8 @@ import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.repository.SecureItemRepository
-import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.viewmodel.PasswordViewModel
 import takagi.ru.monica.viewmodel.TotpViewModel
@@ -62,11 +63,12 @@ class TotpListInteractionTest {
     }
 
     private fun verifyInteractions(layout: AuthenticatorLayoutMode) = runBlocking<Unit> {
+        val security = (SecureStorageStartup.prepareForEntry(context) as SecureStartupResult.Ready).manager
         val database = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java).build()
         val passwords = PasswordRepository(database.passwordEntryDao())
         val items = SecureItemRepository(database.secureItemDao())
         val model = TotpViewModel(items, passwords, strings = AppLocaleStringResolver(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext), sensitiveValueEncryptor = takagi.ru.monica.security.SensitiveValueEncryptor { it })
-        val passwordModel = PasswordViewModel(passwords, SecurityManager(context), items, strings = AppLocaleStringResolver(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext))
+        val passwordModel = PasswordViewModel(passwords, security, items, strings = AppLocaleStringResolver(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext))
         val visible = mutableStateOf(true)
         val selection = AtomicReference(Selection())
         val singleDeletes = mutableListOf<Long>()

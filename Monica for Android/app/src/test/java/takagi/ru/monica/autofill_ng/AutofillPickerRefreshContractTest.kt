@@ -33,10 +33,12 @@ class AutofillPickerRefreshContractTest {
         val filled = FilledData(emptyList(), emptyList(), partition, request.uri, null, true)
         val builder = FillResponseBuilderNg(context)
         val method = builder.javaClass.getDeclaredMethod("buildManualEntryArtifacts",
-            AutofillRequest.Fillable::class.java, FilledData::class.java, List::class.java).apply { isAccessible = true }
-        val artifacts = method.invoke(builder, request, filled, listOf(id))
+            AutofillRequest.Fillable::class.java, FilledData::class.java, List::class.java,
+            Int::class.javaPrimitiveType).apply { isAccessible = true }
+        val artifacts = method.invoke(builder, request, filled, listOf(id), 0)
         val field = artifacts.javaClass.getDeclaredField("pendingIntent").apply { isAccessible = true }
         val intent = shadowOf(field.get(artifacts) as PendingIntent).savedIntent
+        assertEquals(0, intent.getIntExtra(AutofillPickerActivityV2.EXTRA_EDITOR_INDEX, -1))
         return requireNotNull(AutofillPickerActivityV2.readArgs(intent))
     }
 
