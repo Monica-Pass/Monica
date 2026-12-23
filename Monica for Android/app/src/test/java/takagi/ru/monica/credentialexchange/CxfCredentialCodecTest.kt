@@ -308,10 +308,14 @@ class CxfCredentialCodecTest {
     @Test fun ed25519PrivateKeySurvivesExchangeAndSignsForTheOriginalPublicKey() = checkSignature(
         KeyPairGenerator.getInstance("Ed25519").generateKeyPair(), "Ed25519", "Ed25519", -8)
 
+    @Test fun p384PrivateKeySurvivesExchangeAndSignsForTheOriginalPublicKey() = checkSignature(
+        KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp384r1")) }.generateKeyPair(),
+        "EC", "SHA384withECDSA", -35)
+
     @Test fun unsupportedCurvesAndWeakRsaKeysAreRejected() {
-        val p384 = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp384r1")) }.generateKeyPair()
+        val p521 = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp521r1")) }.generateKeyPair()
         val rsa1024 = KeyPairGenerator.getInstance("RSA").apply { initialize(1024) }.generateKeyPair()
-        assertNull(CxfPasskeyMaterial.decode(p384.private.encoded))
+        assertNull(CxfPasskeyMaterial.decode(p521.private.encoded))
         assertNull(CxfPasskeyMaterial.decode(rsa1024.private.encoded))
     }
 

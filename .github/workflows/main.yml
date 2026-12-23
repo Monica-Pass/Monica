@@ -110,10 +110,10 @@ jobs:
           ./gradlew :app:buildMonicaRustJniFromSource --no-daemon --stacktrace
 
       - name: Verify nearby sync with real Room and host JNI
-        run: ./gradlew :app:testDebugUnitTest --tests 'takagi.ru.monica.lansync.*' --stacktrace --no-daemon
+        run: bash ../.github/scripts/android-unit-tests.sh --tests 'takagi.ru.monica.lansync.*'
 
       - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
+        run: bash ../.github/scripts/android-unit-tests.sh
 
       - name: Upload unit test reports
         if: always()

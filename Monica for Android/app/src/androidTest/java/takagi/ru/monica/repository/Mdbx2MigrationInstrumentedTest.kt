@@ -10,7 +10,6 @@ import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,7 +44,7 @@ class Mdbx2MigrationInstrumentedTest {
     @Test
     fun viewModelMigratesRemoteCopyWithoutUploadingOrChangingSource() = migrateFixture(MdbxSourceType.REMOTE_WEBDAV)
 
-    private fun migrateFixture(sourceType: MdbxSourceType) = runBlocking {
+    private fun migrateFixture(sourceType: MdbxSourceType) = runMdbxForegroundTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val application = context.applicationContext as Application
         val room = PasswordDatabase.getDatabase(context)
@@ -226,7 +225,7 @@ class Mdbx2MigrationInstrumentedTest {
     }
 
     @Test
-    fun attachmentVerificationFailureRemovesTargetArtifacts() = runBlocking {
+    fun attachmentVerificationFailureRemovesTargetArtifacts() = runMdbxForegroundTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val application = context.applicationContext as Application
         val room = PasswordDatabase.getDatabase(context)
