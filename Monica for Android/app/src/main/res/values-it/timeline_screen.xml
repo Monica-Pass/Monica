@@ -72,9 +72,11 @@
     <string name="tl_span">%1$s – %2$s</string>
     <string name="tl_conflict">Questa versione non è disponibile o la voce di accesso è cambiata. Riapri la cronologia e riprova.</string>
     <plurals name="tl_ui_event_count">
+        <item quantity="one">%1$d evento</item>
         <item quantity="other">Eventi: %1$d</item>
     </plurals>
     <plurals name="tl_ui_month_events">
+        <item quantity="one">Questo mese: %1$d</item>
         <item quantity="other">Questo mese: %1$d</item>
     </plurals>
 </resources>
