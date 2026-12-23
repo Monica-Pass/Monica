@@ -78,7 +78,8 @@ test('preflight, partial upload retry, idempotent rerun and metadata edits', asy
       const file = form.get('file');
       assert.equal(await file.text(), 'apk');
       writes.push(options.method);
-      if (writes.length === 2) return callback({ statusCode: 503, resume() {} });
+      if (writes.length === 2) return callback({ statusCode: 403, resume() {} });
+      if (writes.length === 3) return callback({ statusCode: 503, resume() {} });
       files.push({ name: file.name, size: file.size });
       // Gitee persisted the attachment but the connection dropped before the reply.
       req.emit('error', Object.assign(new Error('fake-token'), { code: 'ECONNRESET' }));
@@ -88,10 +89,10 @@ test('preflight, partial upload retry, idempotent rerun and metadata edits', asy
   await syncRelease(release, refs, '', '');
   assert.deepEqual(writes, []);
   const sync = data => syncRelease(data, refs, refs, 'fake-token');
-  await assert.rejects(sync(release), /503/);
+  await assert.rejects(sync(release), /403/);
   await sync(release);
   await sync(release);
-  assert.deepEqual(writes, ['POST', 'POST', 'POST']);
+  assert.deepEqual(writes, ['POST', 'POST', 'POST', 'POST']);
   await sync({ ...release, body: 'edited', prerelease: true });
   assert.equal(remote.prerelease, true);
   assert.equal(writes.at(-1), 'PATCH');

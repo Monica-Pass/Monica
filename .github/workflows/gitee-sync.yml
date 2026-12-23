@@ -50,6 +50,14 @@ jobs:
           node-version: 22
       - name: Test Gitee sync
         run: node --test .github/scripts/sync-gitee.test.js
+      - name: Use BBR for long-distance uploads when available
+        run: |
+          sudo modprobe tcp_bbr || true
+          if grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control; then
+            sudo sysctl -w net.ipv4.tcp_congestion_control=bbr
+          else
+            echo '::notice::BBR unavailable on this runner, using default TCP congestion control.'
+          fi
       - name: Sync branches, tags and releases
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

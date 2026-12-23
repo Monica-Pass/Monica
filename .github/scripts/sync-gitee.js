@@ -152,7 +152,7 @@ async function postAttachment(id, body, name) {
   const multipart = new Response(body);
   const bytes = Buffer.from(await multipart.arrayBuffer());
   const options = {
-    method: 'POST', agent: false, signal: AbortSignal.timeout(45 * 60 * 1000),
+    method: 'POST', agent: false, signal: AbortSignal.timeout(75 * 60 * 1000),
     headers: { 'Content-Type': multipart.headers.get('content-type'), 'Content-Length': bytes.length },
   };
   console.log(`Gitee upload started: ${name}`);
@@ -160,13 +160,17 @@ async function postAttachment(id, body, name) {
     const req = https.request(`${gitee}/${id}/attach_files`, options, response => {
       response.resume();
       if (response.statusCode >= 200 && response.statusCode < 300) resolve();
-      else reject(new Error(`Gitee upload ${name}: HTTP ${response.statusCode}`));
+      else reject(Object.assign(new Error(`Gitee upload ${name}: HTTP ${response.statusCode}`), {
+        retryable: response.statusCode === 429 || response.statusCode >= 500,
+      }));
     });
     const progress = setInterval(() => {
       console.log(`Gitee ${name}: ${req.socket?.bytesWritten || 0} bytes sent (multipart ${bytes.length})`);
     }, 30000);
     req.on('close', () => clearInterval(progress));
-    req.on('error', error => reject(new Error(`Gitee upload ${name}: ${error.code || error.name}`)));
+    req.on('error', error => reject(Object.assign(new Error(`Gitee upload ${name}: ${error.code || error.name}`), {
+      retryable: ['ETIMEDOUT', 'ECONNRESET', 'EPIPE', 'ABORT_ERR'].includes(error.code),
+    })));
     req.setTimeout(180000, () => req.destroy(Object.assign(new Error(), { code: 'ETIMEDOUT' })));
     // Respect backpressure so the progress counter follows the actual transfer.
     function* chunks() {
@@ -176,7 +180,7 @@ async function postAttachment(id, body, name) {
   });
 }
 
-async function upload(id, asset, token) {
+async function upload(id, asset, token, attachments) {
   const file = await request(`${github}/assets/${asset.id}`, { binary: true });
   if (file.size !== asset.size) throw new Error(`Incomplete download: ${asset.name}`);
   if (asset.digest) {
@@ -187,7 +191,14 @@ async function upload(id, asset, token) {
   const body = new FormData();
   body.set('access_token', token);
   body.set('file', file, asset.name);
-  await postAttachment(id, body, asset.name);
+  try {
+    await postAttachment(id, body, asset.name);
+  } catch (error) {
+    if (!error.retryable) throw error;
+    if (!missingAssets([asset], await attachments()).length) return;
+    console.warn(`${error.message}. Retrying missing attachment once.`);
+    await postAttachment(id, body, asset.name);
+  }
 }
 
 function releaseCommit(release, upstream) {
@@ -234,7 +245,7 @@ async function syncRelease(release, upstream, mirror, token, catalog) {
     const batch = missing.slice(i, i + 2);
     const results = await Promise.allSettled(batch.map(async asset => {
       console.log(`${tag}: upload ${asset.name} (${asset.size} bytes)`);
-      if (token) await upload(existing.id, asset, token);
+      if (token) await upload(existing.id, asset, token, attachments);
     }));
     const failed = results.filter(result => result.status === 'rejected');
     if (failed.length && missingAssets(batch, await attachments()).length) {
