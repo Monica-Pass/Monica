@@ -6,6 +6,8 @@
 
 - 密码页菜单重新加入时间线（[#217](https://github.com/Monica-Pass/Monica/issues/217)）。可按列表、月历或周历查看记录，用名称、数据库、变更类型和日期时间筛选。新版开始加密记录本地登录备注的变更，可核对前后内容并单独恢复备注。
 
+- 修复 Android 15 及以上版本中解锁和自动填充调用系统生物识别弹窗时，因设置需要系统权限的图标而可能闪退的问题。 [#226](https://github.com/Monica-Pass/Monica/pull/226)
+
 - 修复原生输入框标记为“非自动填充”后，在同一页面再次聚焦或表单变化时仍可能弹出建议、重复记录的问题。
 - Steam（[#224](https://github.com/Monica-Pass/Monica/issues/224)）支持从令牌页主动检查登录状态，也可在 Dock 自定义中给 Steam 添加刷新小按钮。扫码和待批准登录共用核对界面，“记住此设备”默认关闭。库存可组合筛选可交易、可上架物品，并在 Steam 提供时显示 CS2 磨损值。点开单条确认可查看交易或安全操作详情，再选择批准、拒绝或关闭。确认、库存和市场页面新增搜索和手动刷新，库存用等大磁贴显示，市场列表逐条显示在售物品。
 - 密码卡片改用紧凑布局，彩色标签可展开查看。展开密码堆叠并进入多选后，长按卡片可拖动排序。下拉搜索松手后平滑回弹，回弹途中可再次拖动。
@@ -83,6 +85,8 @@
 ## English
 
 - Brought Timeline back to the password menu ([#217](https://github.com/Monica-Pass/Monica/issues/217)). Browse a list, month or week and filter by name, vault, event type and date or time. New local login note changes are encrypted in history. Compare versions and restore just the note.
+
+- Fixed a crash on Android 15 and later when unlocking Monica or confirming autofill with biometrics. The prompt now uses the system-provided icon without requesting privileged branding. [#226](https://github.com/Monica-Pass/Monica/pull/226)
 
 - Fixed repeated autofill suggestions and duplicate exclusions when a native field marked as non-autofill regains focus or the form changes on the same screen.
 - Steam ([#224](https://github.com/Monica-Pass/Monica/issues/224)) lets you check your session from the codes page and add an optional refresh shortcut in Dock settings. QR and pending logins share a review screen with “Remember this device” off by default. Combine tradable and marketable inventory filters and see CS2 wear values when Steam provides them. Open a trade or security confirmation to review its details, then approve, reject, or close it. Search and refresh confirmations, inventory and market listings from their respective pages. Inventory uses equal-sized tiles and the market shows each listing on its own row.
