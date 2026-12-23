@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Considerato attendibile da Monica</string>
     <string name="hardware_key_trusted_browsers_signature_changed">La firma è diversa dalla build attendibile; conferma di nuovo.</string>
     <string name="hardware_key_trusted_browsers_refresh">Registra di nuovo questa build</string>
-    <string name="hardware_key_error_not_trusted">Questo browser non è nell\'elenco attendibile di Monica. Se ti fidi, apri Impostazioni → Compilazione automatica e passkey → Browser attendibili per aggiungerlo; altrimenti usa Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">Questo browser o questa app richiede il permesso di usare una chiave fisica. Se ritieni che sia affidabile, attiva il permesso in Impostazioni → Compilazione automatica e passkey → Browser e app attendibili.</string>
     <string name="hardware_key_error_origin">L\'origine del sito non corrisponde al dominio delle credenziali di questa richiesta.</string>
     <string name="hardware_key_error_app_link">L\'app chiamante non è associata a questo sito.</string>
     <string name="hardware_key_error_unsupported">La richiesta usa opzioni non supportate dal percorso della chiave fisica (estensioni o attestation).</string>

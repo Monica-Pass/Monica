@@ -54,6 +54,10 @@ import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import takagi.ru.monica.security.SessionManager
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -366,15 +370,41 @@ class PasskeyCreateActivity : FragmentActivity() {
             return
         }
 
+        val lockGeneration = SessionManager.lockGeneration.value
+        lifecycleScope.launch {
+            val verdict = try {
+                withTimeoutOrNull(15_000L) {
+                    withContext(Dispatchers.IO) {
+                        PasskeyRequestValidator.validate(this@PasskeyCreateActivity, requestJson, rpId, pendingCallingAppInfo)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            lifecycle.withResumed {
+                if (isFinishing || isDestroyed) return@withResumed
+                if (verdict == null || lockGeneration != SessionManager.lockGeneration.value) {
+                    return@withResumed cancelCreate()
+                }
+                showCreation(savedInstanceState, requestJson, rpId, userName, userDisplayName, verdict)
+            }
+        }
+    }
+
+    private fun showCreation(
+        savedInstanceState: Bundle?,
+        requestJson: String,
+        rpId: String,
+        userName: String,
+        userDisplayName: String,
+        verdict: PasskeyValidationVerdict,
+    ) {
         val shadowEnabled = PasskeyValidationFlags.isShadowValidationEnabled(this)
         val strictEnabled = PasskeyValidationFlags.isStrictValidationEnabled(this)
-        if (shadowEnabled || strictEnabled) {
-            val verdict = PasskeyRequestValidator.validate(
-                context = this,
-                requestJson = requestJson,
-                rpId = rpId,
-                callingAppInfo = pendingCallingAppInfo
-            )
+        val invalidOrigin = verdict.resolvedSource == PasskeyOriginResolver.Source.INVALID_FALLBACK
+        if (shadowEnabled || strictEnabled || invalidOrigin) {
             recordPasskeyEvent(
                 stage = "validation_done",
                 requestJson = requestJson,
@@ -398,7 +428,7 @@ class PasskeyCreateActivity : FragmentActivity() {
                 "PASSKEY_CREATE_VALIDATION",
                 "rpId=$rpId|source=${verdict.resolvedSource}|reasons=${verdict.reasons.joinToString(",")}"
             )
-            if (strictEnabled && verdict.strictBlock) {
+            if (invalidOrigin || (strictEnabled && verdict.strictBlock)) {
                 recordPasskeyEvent(
                     stage = "request_blocked",
                     requestJson = requestJson,
@@ -425,43 +455,7 @@ class PasskeyCreateActivity : FragmentActivity() {
         pendingRpId = rpId
         pendingUserName = userName
         pendingUserDisplayName = userDisplayName
-        val rawDelegated = PasskeyBrowserOrigin.resolve(
-            context = this,
-            caller = pendingCallingAppInfo,
-            scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
-        )
-        val delegatedOrigin = if (rawDelegated == null) {
-            null
-        } else if (!rawDelegated.userTrusted) {
-            rawDelegated.origin
-        } else {
-            val validated = PasskeyBrowserOrigin.validateUserTrustedOrigin(this, rawDelegated.origin, rpId)
-            if (validated == null) {
-                Log.w(TAG, "Rejected user-trusted delegated origin that does not match rpId=$rpId")
-                recordPasskeyEvent(
-                    stage = "request_rejected",
-                    requestJson = requestJson,
-                    rpId = rpId,
-                    errorType = "CreateCredentialUnknownException",
-                    errorMessage = "Delegated origin does not match RP ID",
-                )
-                val resultIntent = Intent()
-                PendingIntentHandler.setCreateCredentialException(
-                    resultIntent,
-                    CreateCredentialUnknownException("Delegated origin does not match RP ID")
-                )
-                setResult(Activity.RESULT_OK, resultIntent)
-                finish()
-                return
-            }
-            validated
-        }
-        pendingInitialDelegatedOrigin = delegatedOrigin
-        val callingAppDisplay = if (delegatedOrigin != null) {
-            PasskeyBrowserOrigin.formatCallingAppDisplay(this, pendingCallingAppInfo?.packageName)
-        } else {
-            null
-        }
+        pendingInitialDelegatedOrigin = verdict.delegatedOrigin
         val hardwareAllowed = HardwareRegistrationRequest.allowsHardware(intent)
         hardwareRequestReady = true
         updateHardwareDiscovery()
@@ -560,8 +554,8 @@ class PasskeyCreateActivity : FragmentActivity() {
                     rpName = parseRpName(requestJson, rpId),
                     userName = userName,
                     userDisplayName = userDisplayName,
-                    delegatedOrigin = delegatedOrigin,
-                    callingApp = callingAppDisplay,
+                    delegatedOrigin = verdict.delegatedOrigin,
+                    callingApp = verdict.callingAppDisplay,
                     keepassDatabases = keepassDatabases,
                     mdbxDatabases = mdbxDatabases,
                     selectedKeePassDatabaseId = selectedKeePassDatabaseId,
@@ -1191,25 +1185,9 @@ class PasskeyCreateActivity : FragmentActivity() {
         rpId: String,
         verifiedOrigin: String?,
     ): String {
-        if (pendingInitialDelegatedOrigin != null) {
-            val verifiedDelegated = PasskeyBrowserOrigin.readVerifiedForSoftware(
-                context = this,
-                caller = pendingCallingAppInfo,
-                rpId = rpId,
-            )
-            require(verifiedDelegated != null) { "Caller delegated origin trust was revoked or became invalid" }
-        }
-        val originMeta = PasskeyOriginResolver.resolveOriginWithMeta(
-            context = this,
-            requestJson = requestJson,
-            callingAppInfo = pendingCallingAppInfo,
-            rpIdFallback = rpId
+        val originMeta = PasskeyOriginResolver.resolveAfterConfirmation(
+            this, requestJson, pendingCallingAppInfo, rpId, pendingInitialDelegatedOrigin,
         )
-        if (verifiedOrigin == null) {
-            require(originMeta.source != PasskeyOriginResolver.Source.INVALID_FALLBACK) {
-                "Delegated origin does not match RP ID"
-            }
-        }
         val origin = verifiedOrigin ?: originMeta.origin
         val hasDelegatedOrigin = originMeta.isDelegatedOrigin ||
             (verifiedOrigin != null && pendingCallingAppInfo?.isOriginPopulated() == true)
@@ -1251,7 +1229,7 @@ class PasskeyCreateActivity : FragmentActivity() {
             rpId = rpId,
             callingPackage = pendingCallingAppInfo?.packageName,
             requestOrigin = extractRequestOrigin(requestJson),
-            callingOrigin = PasskeyBrowserOrigin.read(this, pendingCallingAppInfo, PasskeyBrowserOrigin.Scope.SOFTWARE),
+            callingOrigin = verdict?.delegatedOrigin ?: pendingInitialDelegatedOrigin,
             resolvedOrigin = verdict?.resolvedOrigin,
             resolvedSource = verdict?.resolvedSource?.name,
             reasons = verdict?.reasons ?: emptyList(),

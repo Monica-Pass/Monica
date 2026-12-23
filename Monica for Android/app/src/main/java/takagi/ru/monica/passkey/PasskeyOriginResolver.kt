@@ -63,6 +63,32 @@ object PasskeyOriginResolver {
             caller = callingAppInfo,
             scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
         )
+        return resolveWithCaller(context, requestJson, callingAppInfo, rpIdFallback, delegated)
+    }
+
+    /** Re-read consent after user verification and compare with the exact origin shown. */
+    internal fun resolveAfterConfirmation(
+        context: Context,
+        requestJson: String,
+        callingAppInfo: CallingAppInfo?,
+        rpId: String,
+        displayedOrigin: String?,
+    ): ResolvedOrigin {
+        val current = resolveOriginWithMeta(context, requestJson, callingAppInfo, rpId)
+        require(current.source != Source.INVALID_FALLBACK) { "Invalid passkey origin" }
+        require(current.origin.takeIf { current.isDelegatedOrigin } == displayedOrigin) {
+            "Delegated origin changed during confirmation"
+        }
+        return current
+    }
+
+    internal fun resolveWithCaller(
+        context: Context,
+        requestJson: String,
+        callingAppInfo: CallingAppInfo?,
+        rpIdFallback: String?,
+        delegated: PasskeyBrowserOrigin.ResolvedDelegatedOrigin?,
+    ): ResolvedOrigin {
         val requestOrigin = extractRequestOrigin(requestJson)
         if (!requestOrigin.isNullOrBlank()) {
             if (delegated?.userTrusted == true) {

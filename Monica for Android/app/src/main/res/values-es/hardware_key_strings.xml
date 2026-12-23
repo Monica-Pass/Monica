@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">De confianza para Monica</string>
     <string name="hardware_key_trusted_browsers_signature_changed">La firma difiere de la compilación de confianza; confirma de nuevo.</string>
     <string name="hardware_key_trusted_browsers_refresh">Registrar esta compilación de nuevo</string>
-    <string name="hardware_key_error_not_trusted">Este navegador no está en la lista de confianza de Monica. Si confías en él, abre Ajustes → Relleno automático y claves de acceso → Navegadores de confianza para añadirlo; si no, usa Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">Este navegador o aplicación necesita permiso para usar una llave física. Si confías en él, activa el permiso en Ajustes → Relleno automático y claves de acceso → Navegadores y apps de confianza.</string>
     <string name="hardware_key_error_origin">El origen del sitio no coincide con el dominio de credenciales de esta solicitud.</string>
     <string name="hardware_key_error_app_link">La aplicación que llama no está asociada a este sitio.</string>
     <string name="hardware_key_error_unsupported">Esta solicitud usa opciones que la ruta de llave física no admite (extensiones o attestation).</string>

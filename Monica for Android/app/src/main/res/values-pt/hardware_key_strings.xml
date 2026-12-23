@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Confiado pelo Monica</string>
     <string name="hardware_key_trusted_browsers_signature_changed">A assinatura difere da compilação de confiança; confirme novamente.</string>
     <string name="hardware_key_trusted_browsers_refresh">Registar novamente esta compilação</string>
-    <string name="hardware_key_error_not_trusted">Este navegador não está na lista de confiança do Monica. Se confia nele, abra Definições → Preenchimento automático e chaves de acesso → Navegadores de confiança para o adicionar; caso contrário, use Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">Este navegador ou aplicação precisa de autorização para utilizar uma chave física. Se confiar nele, ative a autorização em Definições → Preenchimento automático e chaves de acesso → Navegadores e apps de confiança.</string>
     <string name="hardware_key_error_origin">A origem do site não corresponde ao domínio de credenciais deste pedido.</string>
     <string name="hardware_key_error_app_link">A aplicação que fez o pedido não está associada a este site.</string>
     <string name="hardware_key_error_unsupported">Este pedido usa opções não suportadas pelo caminho da chave física (extensões ou attestation).</string>

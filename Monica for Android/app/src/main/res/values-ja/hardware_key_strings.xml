@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Monica が信頼</string>
     <string name="hardware_key_trusted_browsers_signature_changed">署名が信頼したビルドと異なります。再確認してください。</string>
     <string name="hardware_key_trusted_browsers_refresh">このビルドを記録し直す</string>
-    <string name="hardware_key_error_not_trusted">このブラウザは Monica の信頼リストにありません。信頼する場合は 設定 → 自動入力とパスキー → 信頼するブラウザ で追加してください。そうでなければ Chrome / Firefox を使用してください。</string>
+    <string name="hardware_key_error_not_trusted">このブラウザまたはアプリには物理キーの使用許可が必要です。信頼できる場合は、設定 → 自動入力とパスキー → 信頼するブラウザとアプリ で物理キーを許可してください。</string>
     <string name="hardware_key_error_origin">サイトのオリジンがこのリクエストの資格情報ドメインと一致しません。</string>
     <string name="hardware_key_error_app_link">呼び出し元アプリはこのサイトに関連付けられていません。</string>
     <string name="hardware_key_error_unsupported">このリクエストは物理キーの経路で未対応のオプション（拡張または attestation）を使用しています。</string>

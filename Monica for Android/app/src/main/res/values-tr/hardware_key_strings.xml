@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Monica tarafından güveniliyor</string>
     <string name="hardware_key_trusted_browsers_signature_changed">İmza güvenilen yapıdan farklı; yeniden onaylayın.</string>
     <string name="hardware_key_trusted_browsers_refresh">Bu yapıyı yeniden kaydet</string>
-    <string name="hardware_key_error_not_trusted">Bu tarayıcı Monica\'nın güvenilenler listesinde değil. Ona güveniyorsanız Ayarlar → Otomatik doldurma ve geçiş anahtarları → Güvenilen tarayıcılar bölümünden ekleyin; aksi halde Chrome / Firefox kullanın.</string>
+    <string name="hardware_key_error_not_trusted">Bu tarayıcı veya uygulama fiziksel anahtar kullanmak için izin gerektiriyor. Güveniyorsanız Ayarlar → Otomatik doldurma ve geçiş anahtarları → Güvenilen tarayıcılar ve uygulamalar bölümünde izni etkinleştirin.</string>
     <string name="hardware_key_error_origin">Site kaynağı bu isteğin kimlik bilgisi alan adıyla eşleşmiyor.</string>
     <string name="hardware_key_error_app_link">İsteği yapan uygulama bu siteyle ilişkilendirilmemiş.</string>
     <string name="hardware_key_error_unsupported">Bu istek fiziksel anahtar yolunun desteklemediği seçenekler (uzantılar veya attestation) kullanıyor.</string>

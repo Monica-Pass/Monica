@@ -56,22 +56,6 @@ object PasskeyBrowserOrigin {
         return ResolvedDelegatedOrigin(userOrigin, userTrusted = true)
     }
 
-    /**
-     * Reads a delegated origin for software passkey ceremonies.
-     * Built-in privileged callers retain existing behavior; user-trusted callers must
-     * pass strict HTTPS + PSL + RP ID validation via [HardwareRequestOrigin.requireWebOrigin].
-     */
-    fun readVerifiedForSoftware(
-        context: Context,
-        caller: CallingAppInfo?,
-        rpId: String?,
-    ): ResolvedDelegatedOrigin? {
-        val resolved = resolve(context, caller, Scope.SOFTWARE) ?: return null
-        if (!resolved.userTrusted) return resolved
-        val validated = validateUserTrustedOrigin(context, resolved.origin, rpId) ?: return null
-        return ResolvedDelegatedOrigin(validated, userTrusted = true)
-    }
-
     internal fun validateUserTrustedOrigin(
         context: Context,
         origin: String,

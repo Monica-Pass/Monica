@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Monica 所信</string>
     <string name="hardware_key_trusted_browsers_signature_changed">簽與所信者異，請復認。</string>
     <string name="hardware_key_trusted_browsers_refresh">復記此版</string>
-    <string name="hardware_key_error_not_trusted">此瀏覽器不在 Monica 所信之列。若信之，請啟 設置 → 自動填充與通行密鑰 → 可信瀏覽器 以加之；否則請用 Chrome / Firefox。</string>
+    <string name="hardware_key_error_not_trusted">此瀏覽器或程式未許用實體密鑰。若信之，可至設置 → 自動填充與通行密鑰 → 可信瀏覽器與應用許之。</string>
     <string name="hardware_key_error_origin">網站之源與此請求之憑證域不合。</string>
     <string name="hardware_key_error_app_link">所請之應用未與此網站相聯。</string>
     <string name="hardware_key_error_unsupported">此請求所用之項，實體密鑰之途不之支持（擴展或證明）。</string>

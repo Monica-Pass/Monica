@@ -212,15 +212,7 @@ class PasskeyAuthActivity : FragmentActivity() {
                 val selected = withTimeout(LOOKUP_TIMEOUT_MILLIS) {
                     withContext(Dispatchers.IO) { loadSelectedPasskey(recordId, credentialId) }
                 }
-                lifecycle.withResumed {
-                    if (!isLookupCurrent(lockGeneration)) {
-                        cancelAuthentication()
-                        return@withResumed
-                    }
-                    lookupPending = false
-                    passkey = selected
-                    showAuthentication(selected, requestJson, credentialId, providerRequest)
-                }
+                prepareAuthentication(selected, requestJson, credentialId, providerRequest, lockGeneration)
             } catch (_: TimeoutCancellationException) {
                 failLookup(lockGeneration)
             } catch (cancelled: CancellationException) {
@@ -284,12 +276,14 @@ class PasskeyAuthActivity : FragmentActivity() {
         return selected
     }
 
-    private fun showAuthentication(
+    private suspend fun prepareAuthentication(
         currentPasskey: PasskeyEntry?,
         initialRequestJson: String,
         credentialId: String,
         providerRequest: ProviderGetCredentialRequest?,
+        lockGeneration: Long,
     ) {
+        if (!isLookupCurrent(lockGeneration)) return cancelAuthentication()
         var requestJson = initialRequestJson
         if (currentPasskey == null) {
             Log.e(TAG, "Passkey not found")
@@ -335,15 +329,24 @@ class PasskeyAuthActivity : FragmentActivity() {
             return
         }
 
+        val verdict = withTimeout(LOOKUP_TIMEOUT_MILLIS) {
+            withContext(Dispatchers.IO) {
+                PasskeyRequestValidator.validate(this@PasskeyAuthActivity, requestJson, currentPasskey.rpId, pendingCallingAppInfo)
+            }
+        }
+        lifecycle.withResumed {
+            if (!isLookupCurrent(lockGeneration)) return@withResumed cancelAuthentication()
+            lookupPending = false
+            passkey = currentPasskey
+            showAuthentication(currentPasskey, requestJson, verdict)
+        }
+    }
+
+    private fun showAuthentication(currentPasskey: PasskeyEntry, requestJson: String, verdict: PasskeyValidationVerdict) {
         val shadowEnabled = PasskeyValidationFlags.isShadowValidationEnabled(this)
         val strictEnabled = PasskeyValidationFlags.isStrictValidationEnabled(this)
-        if (shadowEnabled || strictEnabled) {
-            val verdict = PasskeyRequestValidator.validate(
-                context = this,
-                requestJson = requestJson,
-                rpId = currentPasskey.rpId,
-                callingAppInfo = pendingCallingAppInfo
-            )
+        val invalidOrigin = verdict.resolvedSource == PasskeyOriginResolver.Source.INVALID_FALLBACK
+        if (shadowEnabled || strictEnabled || invalidOrigin) {
             recordPasskeyEvent(
                 stage = "validation_done",
                 requestJson = requestJson,
@@ -368,7 +371,7 @@ class PasskeyAuthActivity : FragmentActivity() {
                 "PASSKEY_AUTH_VALIDATION",
                 "rpId=${currentPasskey.rpId}|source=${verdict.resolvedSource}|reasons=${verdict.reasons.joinToString(",")}"
             )
-            if (strictEnabled && verdict.strictBlock) {
+            if (invalidOrigin || (strictEnabled && verdict.strictBlock)) {
                 recordPasskeyEvent(
                     stage = "request_blocked",
                     requestJson = requestJson,
@@ -391,46 +394,7 @@ class PasskeyAuthActivity : FragmentActivity() {
         
         // 保存请求数据用于生物识别验证后使用
         pendingRequestJson = requestJson
-        val rawDelegated = PasskeyBrowserOrigin.resolve(
-            context = this,
-            caller = pendingCallingAppInfo,
-            scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
-        )
-        val delegatedOrigin = if (rawDelegated == null) {
-            null
-        } else if (!rawDelegated.userTrusted) {
-            rawDelegated.origin
-        } else {
-            val validated = PasskeyBrowserOrigin.validateUserTrustedOrigin(this, rawDelegated.origin, currentPasskey.rpId)
-            if (validated == null) {
-                Log.w(TAG, "Rejected user-trusted delegated origin that does not match rpId=${currentPasskey.rpId}")
-                recordPasskeyEvent(
-                    stage = "request_rejected",
-                    requestJson = requestJson,
-                    rpId = currentPasskey.rpId,
-                    credentialId = currentPasskey.credentialId,
-                    errorType = "GetCredentialUnknownException",
-                    errorMessage = "Delegated origin does not match RP ID",
-                )
-                val resultIntent = Intent()
-                PendingIntentHandler.setGetCredentialException(
-                    resultIntent,
-                    GetCredentialUnknownException("Delegated origin does not match RP ID")
-                )
-                setResult(Activity.RESULT_OK, resultIntent)
-                resultFinished = true
-                finish()
-                return
-            }
-            validated
-        }
-        pendingInitialDelegatedOrigin = delegatedOrigin
-        val callingAppDisplay = if (delegatedOrigin != null) {
-            PasskeyBrowserOrigin.formatCallingAppDisplay(this, pendingCallingAppInfo?.packageName)
-        } else {
-            null
-        }
-
+        pendingInitialDelegatedOrigin = verdict.delegatedOrigin
         setContent {
             val settingsManager = remember { SettingsManager(this@PasskeyAuthActivity) }
             val settings by settingsManager.settingsFlow.collectAsState(
@@ -455,8 +419,8 @@ class PasskeyAuthActivity : FragmentActivity() {
             ) {
                 PasskeyAuthScreen(
                     passkey = currentPasskey,
-                    delegatedOrigin = delegatedOrigin,
-                    callingApp = callingAppDisplay,
+                    delegatedOrigin = verdict.delegatedOrigin,
+                    callingApp = verdict.callingAppDisplay,
                     reduceAnimations = settings.reduceAnimations,
                     phase = when {
                         signingStarted -> PasskeyAuthPhase.SigningIn
@@ -698,25 +662,11 @@ class PasskeyAuthActivity : FragmentActivity() {
             val authenticatorData = createAuthenticatorData(rpId, newSignCount.toInt(), passkey, assertion.signedExtensions)
 
             val originMeta = withContext(Dispatchers.IO) {
-                if (pendingInitialDelegatedOrigin != null) {
-                    val verifiedDelegated = PasskeyBrowserOrigin.readVerifiedForSoftware(
-                        context = this@PasskeyAuthActivity,
-                        caller = pendingCallingAppInfo,
-                        rpId = rpId,
-                    )
-                    require(verifiedDelegated != null) { "Caller delegated origin trust was revoked or became invalid" }
-                }
-                PasskeyOriginResolver.resolveOriginWithMeta(
-                    context = this@PasskeyAuthActivity,
-                    requestJson = requestJson,
-                    callingAppInfo = pendingCallingAppInfo,
-                    rpIdFallback = rpId
+                PasskeyOriginResolver.resolveAfterConfirmation(
+                    this@PasskeyAuthActivity, requestJson, pendingCallingAppInfo, rpId, pendingInitialDelegatedOrigin,
                 )
             }
             check(requestAllowed())
-            require(originMeta.source != PasskeyOriginResolver.Source.INVALID_FALLBACK) {
-                "Delegated origin does not match RP ID"
-            }
             val origin = originMeta.origin
             val isBrowserFlow = pendingClientDataHash != null
             val hasDelegatedOrigin = originMeta.isDelegatedOrigin
@@ -855,7 +805,7 @@ class PasskeyAuthActivity : FragmentActivity() {
             rpId = rpId,
             callingPackage = pendingCallingAppInfo?.packageName,
             requestOrigin = extractRequestOrigin(requestJson),
-            callingOrigin = PasskeyBrowserOrigin.read(this, pendingCallingAppInfo, PasskeyBrowserOrigin.Scope.SOFTWARE),
+            callingOrigin = verdict?.delegatedOrigin ?: pendingInitialDelegatedOrigin,
             resolvedOrigin = verdict?.resolvedOrigin,
             resolvedSource = verdict?.resolvedSource?.name,
             reasons = verdict?.reasons ?: emptyList(),

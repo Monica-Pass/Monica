@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Доверено Monica</string>
     <string name="hardware_key_trusted_browsers_signature_changed">Подпись отличается от доверенной сборки; подтвердите снова.</string>
     <string name="hardware_key_trusted_browsers_refresh">Записать эту сборку заново</string>
-    <string name="hardware_key_error_not_trusted">Этот браузер отсутствует в списке доверенных Monica. Если вы ему доверяете, откройте Настройки → Автозаполнение и ключи доступа → Доверенные браузеры, чтобы добавить его; иначе используйте Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">Этому браузеру или приложению нужно разрешение на использование физического ключа. Если вы ему доверяете, включите разрешение в разделе Настройки → Автозаполнение и ключи доступа → Доверенные браузеры и приложения.</string>
     <string name="hardware_key_error_origin">Источник сайта не совпадает с доменом учётных данных этого запроса.</string>
     <string name="hardware_key_error_app_link">Вызывающее приложение не связано с этим сайтом.</string>
     <string name="hardware_key_error_unsupported">Запрос использует параметры, не поддерживаемые путём физического ключа (расширения или attestation).</string>

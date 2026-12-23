@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Monica가 신뢰함</string>
     <string name="hardware_key_trusted_browsers_signature_changed">서명이 신뢰한 빌드와 다릅니다. 다시 확인하세요.</string>
     <string name="hardware_key_trusted_browsers_refresh">이 빌드 다시 기록</string>
-    <string name="hardware_key_error_not_trusted">이 브라우저는 Monica의 신뢰 목록에 없습니다. 신뢰한다면 설정 → 자동 완성 및 패스키 → 신뢰하는 브라우저에서 추가하세요. 그렇지 않으면 Chrome / Firefox를 사용하세요.</string>
+    <string name="hardware_key_error_not_trusted">이 브라우저 또는 앱에 물리적 보안 키 사용 권한이 필요합니다. 신뢰할 수 있다면 설정 → 자동 완성 및 패스키 → 신뢰할 수 있는 브라우저 및 앱에서 권한을 켜세요.</string>
     <string name="hardware_key_error_origin">웹사이트 출처가 이 요청의 자격 증명 도메인과 일치하지 않습니다.</string>
     <string name="hardware_key_error_app_link">요청한 앱이 이 웹사이트와 연결되어 있지 않습니다.</string>
     <string name="hardware_key_error_unsupported">이 요청은 물리 키 경로에서 지원하지 않는 옵션(확장 또는 attestation)을 사용합니다.</string>

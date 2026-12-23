@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Von Monica vertraut</string>
     <string name="hardware_key_trusted_browsers_signature_changed">Signatur weicht von der vertrauten Version ab; erneut bestätigen.</string>
     <string name="hardware_key_trusted_browsers_refresh">Diesen Build erneut erfassen</string>
-    <string name="hardware_key_error_not_trusted">Dieser Browser steht nicht auf der Vertrauensliste von Monica. Wenn du ihm vertraust, öffne Einstellungen → Autofill &amp; Passkeys → Vertrauenswürdige Browser, um ihn hinzuzufügen; andernfalls nutze Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">Dieser Browser oder diese App benötigt die Berechtigung für physische Sicherheitsschlüssel. Bei Vertrauen unter Einstellungen → Autofill &amp; Passkeys → Vertrauenswürdige Browser &amp; Apps aktivieren.</string>
     <string name="hardware_key_error_origin">Der Website-Ursprung passt nicht zur Anmeldedaten-Domain dieser Anfrage.</string>
     <string name="hardware_key_error_app_link">Die aufrufende App ist nicht mit dieser Website verknüpft.</string>
     <string name="hardware_key_error_unsupported">Diese Anfrage nutzt Optionen, die der Pfad für physische Schlüssel nicht unterstützt (Erweiterungen oder Attestation).</string>

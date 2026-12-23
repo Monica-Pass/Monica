@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Trusted by Monica</string>
     <string name="hardware_key_trusted_browsers_signature_changed">Signature differs from the trusted build; confirm again.</string>
     <string name="hardware_key_trusted_browsers_refresh">Record this build again</string>
-    <string name="hardware_key_error_not_trusted">This browser is not in Monica\'s trusted list. If you trust it, open Settings → Autofill &amp; passkeys → Trusted browsers to add it; otherwise use Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">This browser or app needs permission to use a physical key. If you trust it, enable physical keys in Settings → Autofill &amp; passkeys → Trusted browsers &amp; apps.</string>
     <string name="hardware_key_error_origin">The website origin does not match the credential domain of this request.</string>
     <string name="hardware_key_error_app_link">The calling app is not associated with this website.</string>
     <string name="hardware_key_error_unsupported">This request uses options the physical-key path does not support (extensions or attestation).</string>

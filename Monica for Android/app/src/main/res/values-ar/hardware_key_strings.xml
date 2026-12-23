@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">موثوق من Monica</string>
     <string name="hardware_key_trusted_browsers_signature_changed">يختلف التوقيع عن البناء الموثوق؛ أكّد مرة أخرى.</string>
     <string name="hardware_key_trusted_browsers_refresh">سجّل هذا البناء مرة أخرى</string>
-    <string name="hardware_key_error_not_trusted">هذا المتصفح ليس في قائمة الثقة لدى Monica. إذا كنت تثق به، افتح الإعدادات → التعبئة التلقائية ومفاتيح المرور → المتصفحات الموثوقة لإضافته؛ وإلا فاستخدم Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">يحتاج هذا المتصفح أو التطبيق إلى إذن لاستخدام مفتاح أمان فعلي. إذا كنت تثق به، فعّل الإذن في الإعدادات → التعبئة التلقائية ومفاتيح المرور → المتصفحات والتطبيقات الموثوقة.</string>
     <string name="hardware_key_error_origin">أصل موقع الويب لا يطابق نطاق بيانات الاعتماد لهذا الطلب.</string>
     <string name="hardware_key_error_app_link">التطبيق الطالب غير مرتبط بهذا الموقع.</string>
     <string name="hardware_key_error_unsupported">يستخدم هذا الطلب خيارات لا يدعمها مسار المفتاح الفيزيائي (الامتدادات أو الإثبات).</string>

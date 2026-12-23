@@ -174,8 +174,13 @@ private fun TrustedBrowsersScreen(onBack: () -> Unit) {
         onPauseOrDispose { }
     }
     LaunchedEffect(revision) {
-        snapshot = readSnapshot()
-        loaded = true
+        val startedAt = revision
+        if (saving) return@LaunchedEffect
+        val refreshed = readSnapshot()
+        if (revision == startedAt && !saving) {
+            snapshot = refreshed
+            loaded = true
+        }
     }
     LaunchedEffect(showAppPicker, revision) {
         if (showAppPicker) {
@@ -186,57 +191,28 @@ private fun TrustedBrowsersScreen(onBack: () -> Unit) {
         }
     }
 
-    fun saveHardwareSwitch(browser: TrustedBrowsers.Item, trusted: Boolean) {
+    fun save(update: () -> Boolean) {
         if (saving) return
         saving = true
+        revision++ // Invalidate any refresh started before the write.
         scope.launch {
-            var saved = false
-            try {
-                val (ok, refreshed) = withContext(Dispatchers.IO) {
-                    val result = TrustedBrowsers.setTrusted(context, browser, trusted)
-                    result to TrustedSnapshot(
-                        browsers = TrustedBrowsers.installedBrowsers(context),
-                        customApps = TrustedBrowsers.customTrustedApps(context),
-                        orphans = TrustedBrowsers.orphanTrusted(context),
-                    )
-                }
-                saved = ok
-                snapshot = refreshed
+            val saved = try {
+                val result = withContext(Dispatchers.IO) { update() }
+                snapshot = readSnapshot()
                 loaded = true
+                result
             } finally {
                 saving = false
             }
-            if (!saved) {
-                scope.launch { snackbar.showSnackbar(screenStrings.get(R.string.save_failed)) }
-            }
+            if (!saved) snackbar.showSnackbar(screenStrings.get(R.string.save_failed))
         }
     }
 
-    fun saveScopes(item: TrustedBrowsers.Item, hardware: Boolean, software: Boolean) {
-        if (saving) return
-        saving = true
-        scope.launch {
-            var saved = false
-            try {
-                val (ok, refreshed) = withContext(Dispatchers.IO) {
-                    val result = TrustedBrowsers.setTrustScopes(context, item, hardware = hardware, software = software)
-                    result to TrustedSnapshot(
-                        browsers = TrustedBrowsers.installedBrowsers(context),
-                        customApps = TrustedBrowsers.customTrustedApps(context),
-                        orphans = TrustedBrowsers.orphanTrusted(context),
-                    )
-                }
-                saved = ok
-                snapshot = refreshed
-                loaded = true
-            } finally {
-                saving = false
-            }
-            if (!saved) {
-                scope.launch { snackbar.showSnackbar(screenStrings.get(R.string.save_failed)) }
-            }
-        }
-    }
+    fun saveHardwareSwitch(browser: TrustedBrowsers.Item, trusted: Boolean) =
+        save { TrustedBrowsers.setTrusted(context, browser, trusted) }
+
+    fun saveScopes(item: TrustedBrowsers.Item, hardware: Boolean, software: Boolean) =
+        save { TrustedBrowsers.setTrustScopes(context, item, hardware, software) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,

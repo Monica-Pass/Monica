@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Approuvé par Monica</string>
     <string name="hardware_key_trusted_browsers_signature_changed">La signature diffère de la version approuvée ; confirmez à nouveau.</string>
     <string name="hardware_key_trusted_browsers_refresh">Enregistrer à nouveau cette version</string>
-    <string name="hardware_key_error_not_trusted">Ce navigateur n\'est pas dans la liste de confiance de Monica. Si vous lui faites confiance, ouvrez Paramètres → Remplissage automatique et clés d\'accès → Navigateurs de confiance pour l\'ajouter ; sinon utilisez Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">Ce navigateur ou cette application doit être autorisé à utiliser une clé physique. Si vous lui faites confiance, activez cette autorisation dans Paramètres → Remplissage automatique et clés d\'accès → Navigateurs et apps de confiance.</string>
     <string name="hardware_key_error_origin">L\'origine du site ne correspond pas au domaine d\'identification de cette demande.</string>
     <string name="hardware_key_error_app_link">L\'application appelante n\'est pas associée à ce site.</string>
     <string name="hardware_key_error_unsupported">Cette demande utilise des options non prises en charge par la voie de la clé physique (extensions ou attestation).</string>

@@ -50,6 +50,59 @@ class HardwareBrowserTrustDeviceTest {
             compose.waitUntil(5000) { PasskeyBrowserOrigin.read(context, caller, allowUserTrusted = true) == null }
         }
     }
+    @Test fun customAppPickerDefaultsToSoftwareOnlyAndRemovalPersists() {
+        val app = TrustedBrowsers.installedCustomAppCandidates(context).first {
+            !it.builtIn && it.certificateSha256 != null
+        }
+        val intent = Intent(context, TrustedBrowsersActivity::class.java)
+        ActivityScenario.launch<TrustedBrowsersActivity>(intent).use { scenario ->
+            compose.onNodeWithTag("trusted-custom-app-add").performScrollTo().performClick()
+            compose.onNode(hasSetTextAction()).performTextReplacement(app.packageName)
+            val pick = "trusted-custom-app-pick-${app.packageName}"
+            compose.waitUntil(10000) { compose.onAllNodesWithTag(pick).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(pick).performClick()
+            compose.onNodeWithTag("trusted-consent-software").assertIsOn()
+            compose.onNodeWithTag("trusted-consent-hardware").assertIsOff()
+            compose.onNodeWithTag("trusted-consent-confirm").performClick()
+            val row = "trusted-custom-app-row-${app.packageName}"
+            fun hasRow() = compose.onAllNodesWithTag(row).fetchSemanticsNodes().isNotEmpty()
+            compose.waitUntil(5000) { hasRow() }
+            assertTrue(app.packageName in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE))
+            assertFalse(app.packageName in TrustedBrowsers.trustedPackages(context))
+            scenario.recreate()
+            compose.waitUntil(5000) { hasRow() }
+            compose.onNodeWithTag("trusted-custom-app-remove-${app.packageName}").performScrollTo().performClick()
+            compose.waitUntil(5000) { !hasRow() }
+            assertFalse(app.packageName in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE))
+        }
+    }
+
+    @Test fun softwareConsentCanBeCancelledAndRevokedIndependently() {
+        val softwareTag = "trusted-browser-software-${browser.packageName}"
+        val hardwareTag = "trusted-browser-${browser.packageName}"
+        val intent = Intent(context, TrustedBrowsersActivity::class.java)
+        ActivityScenario.launch<TrustedBrowsersActivity>(intent).use { scenario ->
+            fun waitForRow() = compose.waitUntil(5000) {
+                compose.onAllNodesWithTag(softwareTag).fetchSemanticsNodes().isNotEmpty()
+            }
+            waitForRow()
+            compose.onNodeWithTag(softwareTag).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.cancel)).performClick()
+            compose.onNodeWithTag(softwareTag).assertIsNotSelected().performClick()
+            compose.onNodeWithTag("trusted-consent-confirm").performClick()
+            compose.waitUntil(5000) { browser.packageName in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE) }
+            scenario.recreate()
+            waitForRow()
+            compose.onNodeWithTag(softwareTag).assertIsSelected()
+            compose.onNodeWithTag(hardwareTag).assertIsOff().performScrollTo().performClick()
+            compose.waitUntil(5000) { browser.packageName in TrustedBrowsers.trustedPackages(context) }
+            compose.waitUntil(5000) { compose.onAllNodes(hasTestTag(softwareTag) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(softwareTag).performScrollTo().performClick()
+            compose.waitUntil(5000) { browser.packageName !in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE) }
+            assertTrue(browser.packageName in TrustedBrowsers.trustedPackages(context))
+        }
+    }
+
     @Test fun returningFromSettingsRevalidatesPreviouslyAcceptedProviderRequest() {
         assertTrue(TrustedBrowsers.setTrusted(context, browser, true))
         val signing = context.packageManager.getPackageInfo(browser.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!

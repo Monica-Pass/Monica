@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Zaufane przez Monica</string>
     <string name="hardware_key_trusted_browsers_signature_changed">Podpis różni się od zaufanej kompilacji; potwierdź ponownie.</string>
     <string name="hardware_key_trusted_browsers_refresh">Zapisz tę kompilację ponownie</string>
-    <string name="hardware_key_error_not_trusted">Ta przeglądarka nie jest na liście zaufanych Monica. Jeśli jej ufasz, otwórz Ustawienia → Autouzupełnianie i klucze dostępu → Zaufane przeglądarki, aby ją dodać; w przeciwnym razie użyj Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">Ta przeglądarka lub aplikacja wymaga uprawnienia do używania klucza fizycznego. Jeśli jej ufasz, włącz uprawnienie w Ustawienia → Autouzupełnianie i klucze dostępu → Zaufane przeglądarki i aplikacje.</string>
     <string name="hardware_key_error_origin">Pochodzenie witryny nie pasuje do domeny poświadczeń tego żądania.</string>
     <string name="hardware_key_error_app_link">Aplikacja wywołująca nie jest powiązana z tą witryną.</string>
     <string name="hardware_key_error_unsupported">To żądanie używa opcji nieobsługiwanych przez ścieżkę klucza fizycznego (rozszerzenia lub attestation).</string>

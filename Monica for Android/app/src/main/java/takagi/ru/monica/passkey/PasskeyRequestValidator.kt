@@ -11,7 +11,9 @@ data class PasskeyValidationVerdict(
     val resolvedOrigin: String,
     val resolvedSource: PasskeyOriginResolver.Source,
     val reasons: List<String>,
-    val strictBlock: Boolean
+    val strictBlock: Boolean,
+    val delegatedOrigin: String?,
+    val callingAppDisplay: String?,
 )
 
 object PasskeyRequestValidator {
@@ -24,13 +26,6 @@ object PasskeyRequestValidator {
         rpId: String?,
         callingAppInfo: CallingAppInfo?
     ): PasskeyValidationVerdict {
-        val originMeta = PasskeyOriginResolver.resolveOriginWithMeta(
-            context = context,
-            requestJson = requestJson,
-            callingAppInfo = callingAppInfo,
-            rpIdFallback = rpId
-        )
-
         val reasons = mutableListOf<String>()
         val normalizedRpId = PasskeyRpIdNormalizer.normalize(rpId)
         val requestOrigin = extractRequestOrigin(requestJson)
@@ -40,11 +35,12 @@ object PasskeyRequestValidator {
             caller = callingAppInfo,
             scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
         )
+        val originMeta = PasskeyOriginResolver.resolveWithCaller(context, requestJson, callingAppInfo, rpId, delegated)
         val callingOrigin = delegated?.origin
         val callingHost = extractHttpsHost(callingOrigin)
 
         if (delegated?.userTrusted == true &&
-            PasskeyBrowserOrigin.validateUserTrustedOrigin(context, delegated.origin, rpId) == null
+            originMeta.source == PasskeyOriginResolver.Source.INVALID_FALLBACK
         ) {
             reasons += "user_trusted_origin_rejected"
         }
@@ -84,7 +80,11 @@ object PasskeyRequestValidator {
             resolvedOrigin = originMeta.origin,
             resolvedSource = originMeta.source,
             reasons = reasons,
-            strictBlock = strictBlock
+            strictBlock = strictBlock,
+            delegatedOrigin = originMeta.origin.takeIf { originMeta.isDelegatedOrigin },
+            callingAppDisplay = if (originMeta.isDelegatedOrigin) {
+                PasskeyBrowserOrigin.formatCallingAppDisplay(context, callingAppInfo?.packageName)
+            } else null,
         )
     }
 

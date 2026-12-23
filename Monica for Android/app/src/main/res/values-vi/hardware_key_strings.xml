@@ -81,7 +81,7 @@
     <string name="hardware_key_trusted_browsers_builtin">Được Monica tin cậy</string>
     <string name="hardware_key_trusted_browsers_signature_changed">Chữ ký khác với bản đã tin cậy; hãy xác nhận lại.</string>
     <string name="hardware_key_trusted_browsers_refresh">Ghi lại bản này</string>
-    <string name="hardware_key_error_not_trusted">Trình duyệt này không có trong danh sách tin cậy của Monica. Nếu bạn tin tưởng, hãy mở Cài đặt → Tự động điền và passkey → Trình duyệt tin cậy để thêm; nếu không, hãy dùng Chrome / Firefox.</string>
+    <string name="hardware_key_error_not_trusted">Trình duyệt hoặc ứng dụng này cần quyền sử dụng khóa vật lý. Nếu bạn tin tưởng, hãy bật quyền trong Cài đặt → Tự động điền và passkey → Trình duyệt và ứng dụng tin cậy.</string>
     <string name="hardware_key_error_origin">Nguồn trang web không khớp với miền thông tin đăng nhập của yêu cầu này.</string>
     <string name="hardware_key_error_app_link">Ứng dụng gọi không được liên kết với trang web này.</string>
     <string name="hardware_key_error_unsupported">Yêu cầu này dùng tùy chọn mà đường dẫn khóa vật lý không hỗ trợ (tiện ích mở rộng hoặc attestation).</string>

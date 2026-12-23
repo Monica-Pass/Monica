@@ -232,6 +232,40 @@ class TrustedBrowsersTest {
         assertNull(PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.SOFTWARE))
     }
 
+    @Test fun confirmationRequiresTheSameSoftwareOriginEvenIfHardwareStaysEnabled() {
+        installCustomApp()
+        val app = TrustedBrowsers.installedCustomAppCandidates(context).single { it.packageName == "com.example.client" }
+        val signing = context.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val caller = androidx.credentials.provider.CallingAppInfo(app.packageName, signing, "https://auth.example.com")
+        assertTrue(TrustedBrowsers.setTrustScopes(context, app, hardware = true, software = true))
+        val verdict = PasskeyRequestValidator.validate(context, "{}", "example.com", caller)
+        assertEquals("https://auth.example.com", verdict.delegatedOrigin)
+        assertTrue(verdict.callingAppDisplay!!.contains(app.packageName))
+        fun confirm(origin: String?) = PasskeyOriginResolver.resolveAfterConfirmation(
+            context, "{}", caller, "example.com", origin,
+        )
+        assertEquals(verdict.delegatedOrigin, confirm(verdict.delegatedOrigin).origin)
+        assertThrows(IllegalArgumentException::class.java) { confirm(null) }
+        assertTrue(TrustedBrowsers.setTrustScopes(context, app, hardware = true, software = false))
+        assertThrows(IllegalArgumentException::class.java) { confirm(verdict.delegatedOrigin) }
+        assertEquals(verdict.delegatedOrigin, PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.HARDWARE))
+    }
+
+    @Test fun conflictingOriginsWithinOneRpAreRejectedBeforeShowingConfirmation() {
+        installCustomApp()
+        val app = TrustedBrowsers.installedCustomAppCandidates(context).single { it.packageName == "com.example.client" }
+        val signing = context.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val caller = androidx.credentials.provider.CallingAppInfo(app.packageName, signing, "https://auth.example.com")
+        assertTrue(TrustedBrowsers.setTrustScopes(context, app, hardware = false, software = true))
+        val request = """{"origin":"https://login.example.com"}"""
+        val verdict = PasskeyRequestValidator.validate(context, request, "example.com", caller)
+        assertTrue(verdict.strictBlock)
+        assertNull(verdict.delegatedOrigin)
+        assertThrows(IllegalArgumentException::class.java) {
+            PasskeyOriginResolver.resolveAfterConfirmation(context, request, caller, "example.com", null)
+        }
+    }
+
     @Test fun customPrivilegedAppRejectsMultiSignerAndSelfPackage() {
         val customPkg = "com.example.multisigner"
         installCustomApp(name = customPkg, signatures = arrayOf(first, second))
