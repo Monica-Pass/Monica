@@ -106,17 +106,15 @@ async function listAll(url) {
   }
 }
 
-async function releasesForRun(event, tag) {
-  if (event === 'workflow_dispatch' && tag === '*') {
-    const releases = await listAll(github);
-    return releases.filter(release => !release.draft).reverse();
-  }
-  if (event === 'workflow_run') tag = 'preview';
-  if (!tag) {
+async function releasesForRun(event, publishedTag) {
+  if (event === 'push') return [];
+  if (event !== 'release' && event !== 'workflow_run') {
     const latest = await request(`${github}/latest`);
     const rolling = await request(`${github}/tags/preview`, { optional: true });
     return rolling ? [latest, rolling] : [latest];
   }
+  const tag = event === 'workflow_run' ? 'preview' : publishedTag;
+  if (!tag) throw new Error('Missing published release tag');
   const url = `${github}/tags/${encodeURIComponent(tag)}`;
   let release = await request(url);
   if (event !== 'release') return [release];
@@ -214,7 +212,7 @@ function releaseCommit(release, upstream) {
   return commit;
 }
 
-async function syncRelease(release, upstream, mirror, token, catalog) {
+async function syncRelease(release, upstream, mirror, token) {
   const tag = release.tag_name;
   const commit = releaseCommit(release, upstream);
   if (token && tagFromRefs(mirror, `refs/tags/${tag}`)?.commit !== commit) {
@@ -226,7 +224,7 @@ async function syncRelease(release, upstream, mirror, token, catalog) {
   };
   const url = `${gitee}/tags/${encodeURIComponent(tag)}`;
   // Gitee returns HTTP 404 or a successful JSON null for a missing release.
-  let existing = catalog ? catalog.get(tag) : await request(url, { optional: true });
+  let existing = await request(url, { optional: true });
   if (existing && existing.tag_name !== tag) throw new Error(`Gitee returned a different release for ${tag}`);
   if (!matches(existing, metadata)) {
     console.log(`${tag}: ${existing ? 'update' : 'create'} release at ${commit}`);
@@ -265,7 +263,7 @@ async function main() {
   if (!process.env.GITEE_TOKEN) console.log('::warning::GITEE_TOKEN missing. Read-only preflight only.');
   const [upstream, before] = await Promise.all([readRefs(source), readRefs(target)]);
   const event = process.env.GITHUB_EVENT_NAME;
-  const releases = event === 'push' && token ? [] : await releasesForRun(event, process.env.RELEASE_TAG);
+  const releases = await releasesForRun(event, process.env.RELEASE_TAG);
   // Android Preview Build moves its tag before replacing the release and attachments.
   const rolling = releases.find(release => release.tag_name === 'preview');
   const changes = planPush(upstream, before).filter(({ ref }) => ref !== preview || rolling);
@@ -278,14 +276,10 @@ async function main() {
     const updated = refs(mirror);
     if (changes.some(({ ref, sha }) => updated.get(ref) !== sha)) throw new Error('Gitee refs incomplete after push');
   }
-  // A per-tag lookup for every historical release exhausts Gitee's anonymous quota.
-  const catalog = releases.length > 2
-    ? new Map((await listAll(gitee)).map(release => [release.tag_name, release]))
-    : null;
   const failures = [];
   for (const release of releases) {
     try {
-      await syncRelease(release, upstream, mirror, token, catalog);
+      await syncRelease(release, upstream, mirror, token);
     } catch (error) {
       console.error(`${release.tag_name}: ${error.message}`);
       failures.push(release.tag_name);

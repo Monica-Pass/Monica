@@ -125,19 +125,19 @@ test('a preview build uses its rolling tag and refuses release notes for a diffe
   await assert.rejects(syncRelease(current, rolling, rolling, 'fake-token'), /does not match/);
 });
 
-test('backfill uses the Gitee catalog even when every release is missing', async t => {
-  const fetch = t.mock.method(global, 'fetch', async () => assert.fail('unexpected per-tag lookup'));
-  await syncRelease(release, refs, '', '', new Map());
-  assert.equal(fetch.mock.callCount(), 0);
+test('pushes sync Git refs without reading releases', async t => {
+  t.mock.method(global, 'fetch', async () => assert.fail('unexpected release lookup'));
+  assert.deepEqual(await releasesForRun('push'), []);
 });
 
-test('manual backfill paginates, omits drafts and processes oldest first', async t => {
+test('manual and scheduled runs only check latest and preview, even with legacy inputs', async t => {
   t.mock.method(global, 'fetch', async url => {
-    if (url.endsWith('&page=1')) return Response.json(Array(100).fill(release));
-    assert.match(url, /&page=2$/);
-    return Response.json([{ draft: true }, { tag_name: 'oldest' }]);
+    if (url.endsWith('/releases/latest')) return Response.json(release);
+    assert.ok(url.endsWith('/releases/tags/preview'));
+    return Response.json({ tag_name: 'preview' });
   });
-  const all = await releasesForRun('workflow_dispatch', '*');
-  assert.equal(all.length, 101);
-  assert.equal(all[0].tag_name, 'oldest');
+  for (const event of ['workflow_dispatch', 'schedule']) {
+    const selected = await releasesForRun(event, '*');
+    assert.deepEqual(selected.map(item => item.tag_name), ['V1', 'preview']);
+  }
 });
