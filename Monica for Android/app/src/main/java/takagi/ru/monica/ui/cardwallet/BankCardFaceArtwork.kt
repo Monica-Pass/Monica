@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.cardwallet
 
+import takagi.ru.monica.data.model.CardFaceConfig
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,12 +60,15 @@ data class CardFacePreviewData(
     val identifierLabel: String = "",
     val maskIdentifier: Boolean = true,
     val brand: CardBrand? = null,
-    val icon: ImageVector = Icons.Default.CreditCard
+    val icon: ImageVector = Icons.Default.CreditCard,
+    val hasServiceNumber: Boolean = false,
+    val config: CardFaceConfig? = null
 )
 
 @Composable
 fun bankCardFacePreviewData(title: String, data: BankCardData) = CardFacePreviewData(
     title = title,
+    config = data.cardFace,
     subtitle = data.bankName,
     identifier = data.cardNumber,
     footerStart = data.cardholderName,
@@ -87,7 +91,9 @@ fun documentCardFacePreviewData(title: String, data: DocumentData) = CardFacePre
             DocumentType.OTHER -> R.string.other_document
         })
     },
+    config = data.cardFace,
     subtitle = data.issuedBy,
+    hasServiceNumber = !data.walletFields["serviceNumber"].isNullOrBlank(),
     identifier = data.documentNumber,
     footerStart = data.fullName,
     footerEnd = data.walletFields["serviceNumber"].orEmpty().ifBlank { data.expiryDate },
@@ -98,6 +104,7 @@ fun documentCardFacePreviewData(title: String, data: DocumentData) = CardFacePre
 @Composable
 fun billingAddressCardFacePreviewData(title: String, data: BillingAddressData) = CardFacePreviewData(
     title = title,
+    config = data.cardFace,
     subtitle = data.fullName,
     identifier = listOf(data.streetAddress, data.apartment).filter(String::isNotBlank).joinToString(" "),
     footerStart = listOf(data.city, data.stateProvince).filter(String::isNotBlank).joinToString(" "),
@@ -116,7 +123,12 @@ fun CardFaceArtwork(
     showBrandIcon: Boolean = true,
     reservedTopEndWidth: Dp = 0.dp
 ) {
-    val foreground = if (bitmap != null) Color.White else MaterialTheme.colorScheme.onSurface
+    val template = when (previewData.icon) {
+        Icons.Default.Badge -> WalletFaceTemplate.Membership
+        Icons.Default.Home -> WalletFaceTemplate.Dusk
+        else -> WalletFaceTemplate.Bank
+    }
+    val foreground = if (bitmap != null) Color.White else template.ink
     val textStyle = TextStyle(
         color = foreground,
         shadow = if (bitmap != null) Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1.5f), 4f) else null
@@ -129,6 +141,7 @@ fun CardFaceArtwork(
     ) {
         val compact = maxWidth < 300.dp
         val inset = if (compact) 14.dp else 20.dp
+        if (bitmap == null) template.Background(Modifier.fillMaxSize())
         bitmap?.let {
             Image(
                 bitmap = it.asImageBitmap(),
@@ -166,7 +179,7 @@ fun CardFaceArtwork(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (previewData.subtitle.isNotBlank()) {
+                    if (previewData.config?.hideSubtitle != true && previewData.subtitle.isNotBlank()) {
                         Text(
                             text = previewData.subtitle,
                             style = MaterialTheme.typography.bodySmall.merge(textStyle),
@@ -199,13 +212,13 @@ fun CardFaceArtwork(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
-                    text = previewData.footerStart,
+                    text = if (previewData.config?.hideFooterStart == true) "" else previewData.footerStart,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelMedium.merge(textStyle),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (previewData.footerEnd.isNotBlank()) {
+                if (previewData.config?.hideFooterEnd != true && previewData.footerEnd.isNotBlank()) {
                     Text(
                         text = previewData.footerEnd,
                         modifier = Modifier.weight(1f, fill = false),

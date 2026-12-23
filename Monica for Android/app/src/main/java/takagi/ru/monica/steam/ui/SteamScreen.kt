@@ -1,5 +1,12 @@
 package takagi.ru.monica.steam.ui
 
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.ExpandMore
+import takagi.ru.monica.ui.components.GroupedItemDefaults
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.ui.semantics.heading
@@ -407,8 +414,17 @@ fun SteamScreen(
     val filteredSteamAccounts = remember(folderAccounts, steamSearchQuery) {
         filterSteamAccounts(folderAccounts, steamSearchQuery)
     }
-    val filteredSteamConfirmations = remember(uiState.confirmations, steamSearchQuery) {
-        filterSteamConfirmations(uiState.confirmations, steamSearchQuery)
+    var confirmationType by remember(selectedAccount?.id, selectedSection, uiState.storageSource) {
+        mutableStateOf("")
+    }
+    val typeCounts = remember(uiState.confirmations) {
+        uiState.confirmations.groupingBy { it.typeName }.eachCount()
+    }
+    val activeType = confirmationType.takeIf { it in typeCounts }.orEmpty()
+    val filteredSteamConfirmations = remember(uiState.confirmations, steamSearchQuery, activeType) {
+        filterSteamConfirmations(uiState.confirmations, steamSearchQuery).filter {
+            activeType.isEmpty() || it.typeName == activeType
+        }
     }
     var tradableOnly by rememberSaveable { mutableStateOf(false) }
     var marketableOnly by rememberSaveable { mutableStateOf(false) }
@@ -488,6 +504,17 @@ fun SteamScreen(
         steamSearchQuery = ""
     }
 
+    fun leaveSection() {
+        when {
+            uiState.selectedConfirmationIds.isNotEmpty() -> viewModel.clearSelectedConfirmations()
+            selectedInventoryStackKeys.isNotEmpty() -> selectedInventoryStackKeys = emptyList()
+            selectedMarketListingIds.isNotEmpty() -> selectedMarketListingIds = emptyList()
+            else -> selectedSection = SteamSection.CODE
+        }
+    }
+    BackHandler(enabled = selectedSection != SteamSection.CODE && detailAccount == null && !isSteamSearchExpanded) {
+        leaveSection()
+    }
     BackHandler(enabled = isSteamSearchExpanded && detailAccount == null) {
         clearSteamSearch()
         focusManager.clearFocus()
@@ -1257,6 +1284,7 @@ fun SteamScreen(
 
     @Composable
     fun RenderSteamRootTopBar() {
+        if (selectedSection != SteamSection.CODE && !isSteamSearchExpanded) return
         SteamRootTopBar(
             title = stringResource(R.string.nav_steam),
             searchQuery = steamSearchQuery,
@@ -1419,6 +1447,17 @@ fun SteamScreen(
         )
     }
 
+    val sectionHeader: @Composable (@Composable () -> Unit) -> Unit = { accountPicker ->
+        if (!isSteamSearchExpanded) {
+            SteamSectionHeader(
+                title = stringResource(selectedSection.labelRes),
+                onBack = ::leaveSection,
+                onSearch = { isSteamSearchExpanded = true },
+                onRefresh = ::refreshCurrentSection,
+                accountPicker = accountPicker,
+            )
+        }
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -1557,9 +1596,16 @@ fun SteamScreen(
                             SteamSection.CONFIRMATIONS -> SteamReadableSectionFrame(isCompactWidth) {
                                 androidx.compose.runtime.key(uiState.storageSource, selectedAccount?.id, selectedAccount?.steamId, lockGeneration) {
                                     SteamConfirmationsContent(
+                                        sectionHeader = sectionHeader,
                                         account = selectedAccount,
                                         accounts = uiState.accounts,
                                         confirmations = filteredSteamConfirmations,
+                                    typeCounts = typeCounts,
+                                    activeType = activeType,
+                                    onTypeChange = {
+                                        viewModel.clearSelectedConfirmations()
+                                        confirmationType = it
+                                    },
                                         hasSearchQuery = steamSearchQuery.isNotBlank(),
                                         pullToSearch = pullToSearch,
                                         selectedIds = uiState.selectedConfirmationIds,
@@ -1577,6 +1623,7 @@ fun SteamScreen(
                                 }
                             }
                             SteamSection.INVENTORY -> SteamInventoryContent(
+                                sectionHeader = sectionHeader,
                                 account = selectedAccount,
                                 accounts = uiState.accounts,
                                 state = uiState.inventoryMarket,
@@ -1627,6 +1674,7 @@ fun SteamScreen(
                             )
                             SteamSection.MARKET -> SteamReadableSectionFrame(isCompactWidth) {
                                 SteamMarketListingsContent(
+                                sectionHeader = sectionHeader,
                                 account = selectedAccount,
                                 accounts = uiState.accounts,
                                 state = uiState.inventoryMarket,
@@ -3081,6 +3129,10 @@ private fun DetailLine(label: String, value: String) {
 
 @Composable
 private fun SteamConfirmationsContent(
+    sectionHeader: @Composable (@Composable () -> Unit) -> Unit,
+    typeCounts: Map<String, Int>,
+    activeType: String,
+    onTypeChange: (String) -> Unit,
     account: SteamAccount?,
     accounts: List<SteamAccount>,
     confirmations: List<SteamConfirmation>,
@@ -3245,11 +3297,30 @@ private fun SteamConfirmationsContent(
                 .fillMaxSize()
                 .offset { IntOffset(0, pullToSearch.currentOffset.toInt()) }
         ) {
-            SteamConfirmationAccountCard(
-                account = account,
-                onClick = { showAccountPicker = true },
-                modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)
-            )
+            sectionHeader {
+                SteamConfirmationAccountCard(
+                    account = account,
+                    onClick = { showAccountPicker = true },
+                )
+            }
+            if (typeCounts.size > 1 && typeCounts.keys.any { it.isNotBlank() }) {
+                LazyRow(
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(listOf("") + typeCounts.keys.filter { it.isNotBlank() }, key = { it }) { type ->
+                        val name = type.ifBlank { stringResource(R.string.filter_all) }
+                        val count = if (type.isEmpty()) typeCounts.values.sum() else typeCounts.getValue(type)
+                        FilterChip(
+                            selected = activeType == type,
+                            onClick = { onTypeChange(type) },
+                            label = { Text(name) },
+                            trailingIcon = { Badge { Text(count.toString()) } },
+                            shape = CircleShape,
+                        )
+                    }
+                }
+            }
             if (account == null || !account.canUseConfirmations || confirmations.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -3286,9 +3357,9 @@ private fun SteamConfirmationsContent(
                         end = 16.dp,
                         bottom = if (selectionMode) 144.dp else 88.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    items(confirmations, key = { it.id }) { confirmation ->
+                    itemsIndexed(confirmations, key = { _, item -> item.id }) { index, confirmation ->
                         SwipeActions(
                             onSwipeLeft = {},
                             onSwipeRight = { onToggle(confirmation.id) },
@@ -3297,6 +3368,7 @@ private fun SteamConfirmationsContent(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             ConfirmationRow(
+                                shape = GroupedItemDefaults.shape(index, confirmations.size),
                                 confirmation = confirmation,
                                 selected = confirmation.id in selectedIds,
                                 selectionMode = selectionMode,
@@ -3346,84 +3418,49 @@ private fun SteamConfirmationsContent(
 }
 
 @Composable
+internal fun SteamSectionHeader(
+    title: String,
+    onBack: () -> Unit,
+    onSearch: () -> Unit,
+    onRefresh: () -> Unit,
+    accountPicker: @Composable () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+        }
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+        IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+        accountPicker()
+    }
+}
+
+@Composable
 internal fun SteamConfirmationAccountCard(
     account: SteamAccount?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showConfirmationStatus: Boolean = true
 ) {
     val shape = RoundedCornerShape(12.dp)
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .clickable(onClick = onClick),
+    Surface(
+        modifier = modifier.widthIn(max = 124.dp).clip(shape).clickable(onClick = onClick),
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (account != null) {
-                SteamAvatarImage(account = account, size = 36.dp)
-            } else {
-                Surface(
-                    modifier = Modifier.size(36.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.VerifiedUser,
-                        contentDescription = null,
-                        modifier = Modifier.padding(8.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                SteamAvatarImage(account = account, size = 32.dp)
+                Text(account.displayName.ifBlank { account.accountName }.ifBlank { account.visibleSteamId },
+                    Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(
-                        if (showConfirmationStatus) R.string.steam_current_confirmation_account else R.string.steam_account_label
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = account?.displayName
-                        ?.ifBlank { account.accountName }
-                        ?.ifBlank { account.visibleSteamId }
-                        ?: stringResource(R.string.steam_empty_field),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (showConfirmationStatus) {
-                Text(
-                    text = stringResource(
-                        if (account?.canUseConfirmations == true) {
-                            R.string.steam_status_ready
-                        } else if (account != null && !account.hasRealSteamId) {
-                            R.string.steam_status_code_only
-                        } else {
-                            R.string.steam_status_missing_session
-                        }
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (account?.canUseConfirmations == true) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    }
-                )
-            }
+            Icon(Icons.Default.ExpandMore, stringResource(R.string.steam_switch_account), Modifier.size(20.dp))
         }
     }
 }
@@ -3843,6 +3880,7 @@ private fun SteamConfirmationAccountOptionRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConfirmationRow(
+    shape: androidx.compose.ui.graphics.Shape,
     confirmation: SteamConfirmation,
     selected: Boolean,
     selectionMode: Boolean,
@@ -3851,12 +3889,12 @@ private fun ConfirmationRow(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
+                MaterialTheme.colorScheme.secondaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                MaterialTheme.colorScheme.surfaceContainer
             }
         )
     ) {
@@ -3891,7 +3929,7 @@ private fun ConfirmationRow(
             if (selectionMode || selected) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                     contentDescription = stringResource(R.string.select_all),
                     tint = if (selected) {
                         MaterialTheme.colorScheme.primary

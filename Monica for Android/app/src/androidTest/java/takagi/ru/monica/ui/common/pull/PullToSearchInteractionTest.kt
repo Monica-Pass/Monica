@@ -114,12 +114,14 @@ class PullToSearchInteractionTest {
         compose.mainClock.autoAdvance = false
     }
 
-    private fun pullDown(distanceFraction: Float = 0.6f) {
+    private fun pullDown(distanceFraction: Float? = null) {
         compose.onNodeWithTag("search-list").performTouchInput {
+            // The threshold is in dp. A 60% pull on a short landscape list can stop below it.
+            val fraction = distanceFraction ?: maxOf(0.6f, (280.dp.toPx() / height).coerceAtMost(0.82f))
             down(Offset(centerX, height * 0.15f))
             repeat(12) { step ->
                 moveTo(
-                    Offset(centerX, height * (0.15f + distanceFraction * (step + 1) / 12f)),
+                    Offset(centerX, height * (0.15f + fraction * (step + 1) / 12f)),
                     delayMillis = 16,
                 )
             }

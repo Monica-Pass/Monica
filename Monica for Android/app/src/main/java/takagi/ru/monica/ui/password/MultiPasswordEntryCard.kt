@@ -54,22 +54,17 @@ fun MultiPasswordEntryCard(
 ) {
     val firstEntry = passwords.first()
     val firstEntryTitle = firstEntry.title.ifBlank { stringResource(R.string.untitled) }
-    val cardShape = RoundedCornerShape(if (isInExpandedGroup) 12.dp else 16.dp)
+    val cardShape = RoundedCornerShape(if (isInExpandedGroup) 12.dp else 14.dp)
 
     Card(
         modifier = Modifier
             .fillMaxWidth(),
         colors = if (passwords.any { selectedPasswords.contains(it.id) }) {
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
             )
         } else {
-            CardDefaults.cardColors()
-        },
-        elevation = if (isInExpandedGroup) {
-            CardDefaults.cardElevation(defaultElevation = 2.dp)
-        } else {
-            CardDefaults.cardElevation(defaultElevation = 3.dp, pressedElevation = 6.dp)
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         },
         shape = cardShape
     ) {

@@ -1,26 +1,17 @@
 package takagi.ru.monica.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.heightIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,13 +52,12 @@ fun AutofillSaveBlockedTargetsScreen(
                 .thenBy { it.webDomain ?: it.packageName.orEmpty() }
         )
     }
-    val appLabels = remember(context, sortedRecords) {
-        sortedRecords
-            .mapNotNull { record ->
-                val packageName = record.packageName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                packageName to resolveAutofillBlockedTargetAppLabel(context, packageName)
+    val appLabels by produceState<Map<String, String>>(emptyMap(), sortedRecords, context) {
+        value = withContext(Dispatchers.IO) {
+            sortedRecords.mapNotNull { it.packageName }.distinct().associateWith {
+                resolveAutofillBlockedTargetAppLabel(context, it) ?: it
             }
-            .toMap()
+        }
     }
     var showClearAllDialog by remember { mutableStateOf(false) }
 
@@ -97,94 +87,19 @@ fun AutofillSaveBlockedTargetsScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.12f),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Block,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(10.dp),
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = stringResource(R.string.autofill_save_blocked_targets_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.autofill_save_blocked_targets_manage_desc,
-                                        sortedRecords.size,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.9f),
-                                )
-                            }
-                        }
-                        Text(
-                            text = stringResource(R.string.autofill_save_blocked_targets_dialog_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.9f),
-                        )
-                    }
-                }
-            }
-
-            if (sortedRecords.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.autofill_save_blocked_targets_empty),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            } else {
-                items(
-                    items = sortedRecords,
-                    key = { it.key },
-                ) { record ->
-                    SaveBlockedTargetCard(
-                        record = record,
-                        appLabel = record.packageName?.let(appLabels::get),
-                        onRemove = {
-                            scope.launch { preferences.removeSaveBlockedTarget(record.key) }
-                        },
-                    )
+        AutofillRuleList(
+            padding, stringResource(R.string.autofill_save_blocked_targets_manage_desc, sortedRecords.size), sortedRecords,
+            key = { it.key },
+            searchText = { listOfNotNull(it.webDomain, it.packageName, appLabels[it.packageName]).joinToString(" ") },
+            emptyLabel = stringResource(R.string.autofill_save_blocked_targets_empty),
+        ) { index, total, record ->
+            Surface(Modifier.fillMaxWidth(), shape = settingsSectionItemShape(index, total),
+                color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.heightIn(min = 68.dp).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    val title = record.webDomain ?: appLabels[record.packageName] ?: record.packageName.orEmpty()
+                    RuleIdentity(title, record.packageName.takeIf { record.webDomain == null })
+                    RemoveRule { scope.launch { preferences.removeSaveBlockedTarget(record.key) } }
                 }
             }
         }
@@ -211,124 +126,6 @@ fun AutofillSaveBlockedTargetsScreen(
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun SaveBlockedTargetCard(
-    record: AutofillPreferences.SaveBlockedTargetRecord,
-    appLabel: String?,
-    onRemove: () -> Unit,
-) {
-    val isDomainTarget = !record.webDomain.isNullOrBlank()
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Icon(
-                        imageVector = if (isDomainTarget) Icons.Outlined.Language else Icons.Outlined.Apps,
-                        contentDescription = null,
-                        modifier = Modifier.padding(12.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        text = record.webDomain ?: appLabel ?: record.packageName.orEmpty(),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        text = if (isDomainTarget) {
-                            stringResource(R.string.autofill_save_blocked_targets_badge_domain)
-                        } else {
-                            stringResource(R.string.autofill_save_blocked_targets_badge_app)
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-                TextButton(onClick = onRemove) {
-                    Text(text = stringResource(R.string.autofill_blocked_fields_remove))
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-
-            SaveBlockedTargetSourceCard(
-                icon = if (isDomainTarget) Icons.Outlined.Language else Icons.Outlined.Apps,
-                title = record.webDomain ?: appLabel ?: record.packageName.orEmpty(),
-                subtitle = when {
-                    isDomainTarget -> stringResource(R.string.autofill_save_blocked_targets_domain_only)
-                    !record.packageName.isNullOrBlank() && !appLabel.isNullOrBlank() -> record.packageName
-                    else -> stringResource(R.string.autofill_save_blocked_targets_app_only)
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SaveBlockedTargetSourceCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String?,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.padding(9.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
     }
 }
 

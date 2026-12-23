@@ -70,6 +70,7 @@ class WalletStackBrowserTest {
         }
         val entry = WalletStackListEntry.Stack(WalletStack("test", cards.map { it.id }), cards)
         var visible by mutableStateOf(true)
+        val layered = mutableStateOf(false)
         var detailId by mutableStateOf<Long?>(null)
         var animateEntrance by mutableStateOf(enterAnimated)
         var coverId by mutableStateOf(focused.get())
@@ -96,6 +97,7 @@ class WalletStackBrowserTest {
                             entry = entry,
                             originBounds = origin,
                             initialCardId = focused.get(),
+                            layeredState = layered,
                             animateEntrance = animateEntrance,
                             onOpened = { animateEntrance = false },
                             onFocusedCardChanged = { focused.set(it) },
@@ -198,6 +200,20 @@ class WalletStackBrowserTest {
         compose.onNodeWithTag("wallet_stack_collapse").performClick()
         compose.waitUntil(10_000) { dismissals.get() == 1 }
         assertEquals(id, collapsedCover.get())
+    }
+
+    @Test fun layeredCardOpensItsOwnDetailAndRestoresTheSameDeck() {
+        showBrowser(count = 3)
+        compose.onNodeWithTag("wallet_stack_style").performClick()
+        compose.onNodeWithTag("wallet_stack_card_3").performClick()
+        compose.onNodeWithText("Return from card 3").performClick()
+        compose.waitForIdle()
+        assertEquals(3L, focused.get())
+        compose.onNodeWithTag("wallet_stack_card_3").assertIsDisplayed()
+        compose.onNodeWithTag("wallet_stack_style").performClick()
+        compose.onNodeWithTag("wallet_stack_collapse").performClick()
+        compose.waitUntil(10_000) { dismissals.get() == 1 }
+        assertEquals(3L, collapsedCover.get())
     }
 
     @Test fun aLargeStackOnlyComposesNearbyCardFaces() {
@@ -307,9 +323,11 @@ class WalletStackBrowserTest {
         var liftedTop = 0f
         compose.mainClock.autoAdvance = false
         try {
-            scroll.performTouchInput { down(Offset(centerX, height * 0.82f)) }
+            // On a short landscape display the bottom centre hits the collapse button.
+            val faceHeight = compose.onNodeWithTag("wallet_stack_card_1").fetchSemanticsNode().boundsInRoot.height
+            scroll.performTouchInput { down(Offset(width * 0.2f, height * 0.82f)) }
             for (step in 1..6) {
-                scroll.performTouchInput { moveBy(Offset(0f, -height * 0.06f), delayMillis = 64) }
+                scroll.performTouchInput { moveBy(Offset(0f, -faceHeight * 0.24f), delayMillis = 64) }
                 compose.mainClock.advanceTimeByFrame()
                 capture("drag-$step")
                 if (step == 3) {

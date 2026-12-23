@@ -15,26 +15,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Apps
@@ -60,16 +50,11 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -86,16 +71,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -114,17 +94,10 @@ import takagi.ru.monica.data.isUsable
 import takagi.ru.monica.passkey.MonicaCredentialProviderService
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.LocalReduceAnimations
-import takagi.ru.monica.ui.components.AppIcon
-import takagi.ru.monica.ui.components.AppInfo
 import takagi.ru.monica.ui.components.MonicaExpandableContent
-import takagi.ru.monica.ui.components.MonicaModalBottomSheet
-import takagi.ru.monica.ui.components.OutlinedTextField
-import takagi.ru.monica.ui.components.loadInstalledApps
-import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 import takagi.ru.monica.ui.navigation.MonicaPageContent
 import takagi.ru.monica.utils.DeviceUtils
 import takagi.ru.monica.utils.SettingsManager
-import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
 @Composable
 fun AutofillSettingsV2Screen(
@@ -224,7 +197,7 @@ private fun AutofillSettingsContent(
 
     var serviceStatus by remember { mutableStateOf<AutofillServiceChecker.ServiceStatus?>(null) }
     var showDomainStrategyDialog by remember { mutableStateOf(false) }
-    var showBlacklistDialog by remember { mutableStateOf(false) }
+    var showBlacklistPage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showOtpDurationDialog by remember { mutableStateOf(false) }
 
     fun refreshStatus() {
@@ -273,6 +246,23 @@ private fun AutofillSettingsContent(
     if (showDefaultManager) DefaultPasswordManagerSheet { showDefaultManager = false; refreshStatus() }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
+    if (showBlacklistPage) {
+        BlacklistScreen(
+            blacklistPackages = blacklistPackages,
+            onDismiss = { showBlacklistPage = false },
+            onPackageToggle = { packageName, shouldBlock ->
+                scope.launch {
+                    if (shouldBlock) {
+                        preferences.addToBlacklist(packageName)
+                    } else {
+                        preferences.removeFromBlacklist(packageName)
+                    }
+                }
+            },
+        )
+        return
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -803,7 +793,7 @@ private fun AutofillSettingsContent(
                         subtitle = stringResource(R.string.autofill_blacklist_manage_desc, blacklistPackages.size),
                         trailingCount = blacklistPackages.size,
                         tone = AutofillSectionTone.ERROR,
-                        onClick = { showBlacklistDialog = true },
+                        onClick = { showBlacklistPage = true },
                     )
                     AutofillActionRow(
                         icon = Icons.Outlined.Language,
@@ -847,21 +837,6 @@ private fun AutofillSettingsContent(
             )
         }
 
-        if (showBlacklistDialog) {
-            V2BlacklistManagementDialog(
-                blacklistPackages = blacklistPackages,
-                onDismiss = { showBlacklistDialog = false },
-                onPackageToggle = { packageName, shouldBlock ->
-                    scope.launch {
-                        if (shouldBlock) {
-                            preferences.addToBlacklist(packageName)
-                        } else {
-                            preferences.removeFromBlacklist(packageName)
-                        }
-                    }
-                },
-            )
-        }
 
         if (showOtpDurationDialog) {
             OtpDurationDialog(
@@ -930,233 +905,6 @@ private fun DomainStrategyDialog(
         },
         onDismiss = onDismiss,
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun V2BlacklistManagementDialog(
-    blacklistPackages: Set<String>,
-    onDismiss: () -> Unit,
-    onPackageToggle: (String, Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-
-    var searchQuery by remember { mutableStateOf("") }
-    var installedApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-
-    LaunchedEffect(Unit) {
-        installedApps = loadInstalledApps(context)
-        isLoading = false
-    }
-
-    val filteredApps = remember(installedApps, searchQuery) {
-        val matchingApps = if (searchQuery.isBlank()) installedApps else {
-            val query = searchQuery.trim().lowercase(java.util.Locale.getDefault())
-            installedApps.filter { app ->
-                app.appName.lowercase(java.util.Locale.getDefault()).contains(query) ||
-                    app.packageName.lowercase(java.util.Locale.getDefault()).contains(query)
-            }
-        }
-        // Blocked apps are the active items in this management view; keep them
-        // visible at the top while retaining alphabetical order within each group.
-        matchingApps.sortedWith(
-            compareByDescending<AppInfo> { blacklistPackages.contains(it.packageName) }
-                .thenBy { it.appName.lowercase(java.util.Locale.getDefault()) }
-                .thenBy { it.packageName.lowercase(java.util.Locale.getDefault()) },
-        )
-    }
-
-    MonicaModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 8.dp, top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.autofill_blacklist_dialog_title),
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (blacklistPackages.isNotEmpty()) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    contentColor = if (blacklistPackages.isNotEmpty()) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                ) {
-                    Text(
-                        text = blacklistPackages.size.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-                FilledTonalIconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(36.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.close),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.autofill_blacklist_dialog_desc),
-                modifier = Modifier.padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                placeholder = { Text(stringResource(R.string.search_apps)) },
-                leadingIcon = {
-                    Icon(Icons.Filled.Search, contentDescription = null)
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotBlank()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Clear, contentDescription = null)
-                        }
-                    }
-                },
-                singleLine = true,
-            )
-
-            val listMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.52f).coerceAtLeast(180f).dp
-
-            if (isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else if (filteredApps.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = if (searchQuery.isBlank()) {
-                            stringResource(R.string.autofill_blacklist_no_apps)
-                        } else {
-                            stringResource(R.string.autofill_blacklist_no_match, searchQuery)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .fillMaxWidth()
-                        .heightIn(max = listMaxHeight),
-                    contentPadding = PaddingValues(vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    // Keep rows tied to packages rather than their current
-                    // position so filtering cannot reuse a previous icon.
-                    itemsIndexed(
-                        items = filteredApps,
-                        key = { _, item -> item.packageName },
-                    ) { index, app ->
-                        val checked = blacklistPackages.contains(app.packageName)
-                        val rowBg by autofillSettingColor(
-                            targetValue = if (checked) {
-                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.42f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            },
-                            label = "blacklistRowBg",
-                        )
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = settingsSectionItemShape(index, filteredApps.size),
-                            color = rowBg,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .hapticSwitchToggleable(
-                                        value = checked,
-                                        role = Role.Switch,
-                                        onValueChange = { onPackageToggle(app.packageName, it) },
-                                    )
-                                    .heightIn(min = 60.dp)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AppIcon(app = app, modifier = Modifier.size(36.dp))
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = app.appName,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
-                                    )
-                                    Text(
-                                        text = app.packageName,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Switch(
-                                    checked = checked,
-                                    onCheckedChange = null,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                Button(onClick = onDismiss) {
-                    Text(text = stringResource(R.string.autofill_blacklist_dialog_done))
-                }
-            }
-        }
-    }
 }
 
 @Composable

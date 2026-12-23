@@ -1,5 +1,14 @@
 package takagi.ru.monica.steam.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,18 +59,27 @@ internal fun SteamConfirmationDetailsDialog(
         title = { Text(confirmation.typeName.ifBlank { stringResource(R.string.details) }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(accountLabel, style = MaterialTheme.typography.labelLarge)
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Rounded.VerifiedUser, null)
+                    Text(accountLabel, style = MaterialTheme.typography.labelLarge)
+                }
+            }
                 Text(confirmation.headline.ifBlank { confirmation.id }, style = MaterialTheme.typography.titleMedium)
                 if (confirmation.summary.isNotBlank()) Text(confirmation.summary)
                 if (confirmation.creationTime > 0) {
                     Text(DateFormat.getDateTimeInstance().format(Date(confirmation.creationTime * 1000L)))
                 }
                 if (loading) LinearProgressIndicator()
-                else Text(details ?: stringResource(R.string.steam_confirmation_details_unavailable))
+                else Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(details ?: stringResource(R.string.steam_confirmation_details_unavailable),
+                    Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+            }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onDecision(true) }, enabled = !loading) { Text(stringResource(R.string.steam_approve)) }
+            Button(onClick = { onDecision(true) }, enabled = !loading) { Text(stringResource(R.string.steam_approve)) }
         },
         dismissButton = {
             Row {

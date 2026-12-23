@@ -1,8 +1,8 @@
 package takagi.ru.monica.ui.common.pull
 
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import android.widget.Toast
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -86,7 +86,6 @@ fun rememberPullActionState(
     var currentOffset by remember { mutableFloatStateOf(0f) }
     val searchExpandedState by rememberUpdatedState(isSearchExpanded)
     val selectedVaultId by rememberUpdatedState(bitwardenVaultId)
-    var isSettlingBack by remember { mutableStateOf(false) }
     var hasSyncStageVibrated by remember { mutableStateOf(false) }
     var syncHintArmed by remember { mutableStateOf(false) }
     var isBitwardenSyncing by remember { mutableStateOf(false) }
@@ -95,7 +94,10 @@ fun rememberPullActionState(
     var showSyncFeedback by remember { mutableStateOf(false) }
     var syncFeedbackMessage by remember { mutableStateOf("") }
     var syncFeedbackIsSuccess by remember { mutableStateOf(false) }
-    val collapseAnimatable = remember { Animatable(0f) }
+    val returnMotion = remember { PullReturnMotion() }
+    val animateReturn by rememberUpdatedState(
+        LocalExpansionAnimationsEnabled.current && !LocalReduceAnimations.current
+    )
 
     val haptic = rememberHapticFeedback()
     val gesture = remember {
@@ -140,38 +142,11 @@ fun rememberPullActionState(
         }
     }
 
-    fun interruptCollapseAnimation() {
-        if (!collapseAnimatable.isRunning && !isSettlingBack) return
-        isSettlingBack = false
-        scope.launch {
-            collapseAnimatable.stop()
-            collapseAnimatable.snapTo(currentOffset)
-        }
-    }
+    fun interruptCollapseAnimation() = returnMotion.interrupt()
 
-    suspend fun collapsePullOffsetSmoothly() {
-        if (currentOffset <= 0.5f) {
-            currentOffset = 0f
-            isSettlingBack = false
-            return
-        }
-        if (collapseAnimatable.isRunning) return
-        isSettlingBack = true
-        collapseAnimatable.snapTo(currentOffset)
-        try {
-            collapseAnimatable.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = 140,
-                    easing = androidx.compose.animation.core.FastOutLinearInEasing
-                )
-            ) {
-                currentOffset = value
-            }
-        } finally {
-            currentOffset = 0f
-            collapseAnimatable.snapTo(0f)
-            isSettlingBack = false
+    fun collapsePullOffsetSmoothly(velocity: Float = 0f) {
+        returnMotion.start(scope, currentOffset, maxDragDistance, velocity, animateReturn) {
+            currentOffset = it
         }
     }
 
@@ -285,7 +260,7 @@ fun rememberPullActionState(
         gesture.cancelGesture()
         syncHintArmed = false
         if (!lockPullUntilSyncFinished) {
-            scope.launch { collapsePullOffsetSmoothly() }
+            collapsePullOffsetSmoothly()
         }
     }
 
@@ -333,7 +308,6 @@ fun rememberPullActionState(
             } else {
                 interruptCollapseAnimation()
                 currentOffset = 0f
-                isSettlingBack = false
             }
         }
     }
@@ -377,11 +351,12 @@ fun rememberPullActionState(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
+                val wasPulled = currentOffset > 0f
                 val syncStarted = onPullRelease()
                 if (!syncStarted && !lockPullUntilSyncFinished) {
-                    collapsePullOffsetSmoothly()
+                    collapsePullOffsetSmoothly(available.y)
                 }
-                return Velocity.Zero
+                return if (wasPulled) Velocity(0f, available.y) else Velocity.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
@@ -398,7 +373,7 @@ fun rememberPullActionState(
 
     return PullActionStateHandle(
         currentOffset = currentOffset,
-        isSettlingBack = isSettlingBack,
+        isSettlingBack = returnMotion.running,
         syncHintArmed = syncHintArmed,
         isBitwardenSyncing = isBitwardenSyncing,
         showSyncFeedback = showSyncFeedback,

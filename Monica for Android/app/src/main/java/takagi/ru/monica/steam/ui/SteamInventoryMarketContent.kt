@@ -1,5 +1,14 @@
 package takagi.ru.monica.steam.ui
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import takagi.ru.monica.ui.components.GroupedItemDefaults
 import takagi.ru.monica.ui.haptic.switchClick
 
 import androidx.compose.foundation.Canvas
@@ -36,11 +45,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Close
@@ -125,7 +131,8 @@ internal fun SteamInventoryContent(
     onToggleSelection: (SteamInventoryItemStack) -> Unit,
     onClearSelection: () -> Unit,
     onOpenBatchSell: () -> Unit,
-    onOpenSell: (SteamInventoryItemStack) -> Unit
+    onOpenSell: (SteamInventoryItemStack) -> Unit,
+    sectionHeader: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     var showAccountPicker by remember { mutableStateOf(false) }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -138,7 +145,7 @@ internal fun SteamInventoryContent(
             confirmButton = { TextButton(onClick = { details = null }) { Text(stringResource(R.string.close)) } }
         )
     }
-    LaunchedEffect(tradableOnly, marketableOnly) { gridState.scrollToItem(0) }
+    LaunchedEffect(account?.id, state.selectedGame, tradableOnly, marketableOnly, hasSearchQuery) { gridState.scrollToItem(0) }
 
     if (showAccountPicker) {
         SteamConfirmationAccountPickerSheet(
@@ -174,122 +181,122 @@ internal fun SteamInventoryContent(
                 .fillMaxSize()
                 .offset { IntOffset(0, pullToSearch.currentOffset.toInt()) }
         ) {
-        SteamConfirmationAccountCard(
-            account = account,
-            onClick = { showAccountPicker = true },
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
-        )
+            sectionHeader {
+                SteamConfirmationAccountCard(account = account, onClick = { showAccountPicker = true })
+            }
 
-        if (state.inventoryError != null && state.inventoryStacks.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.steam_inventory_stale, state.inventoryError),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-        }
-        val games = state.overview?.games.orEmpty()
-        if (games.isNotEmpty()) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(games, key = { "${it.appId}_${it.contextId}" }) { game ->
-                    FilterChip(
-                        selected = game.appId == state.selectedGame?.appId &&
-                            game.contextId == state.selectedGame.contextId,
-                        onClick = { onSelectGame(game) },
-                        label = {
-                            Text(
-                                text = game.name,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+            if (state.inventoryError != null && state.inventoryStacks.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.steam_inventory_stale, state.inventoryError),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            val games = state.overview?.games.orEmpty()
+            if (games.isNotEmpty() || state.inventoryStacks.isNotEmpty() || tradableOnly || marketableOnly) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        items(games, key = { "${it.appId}_${it.contextId}" }) { game ->
+                            FilterChip(
+                                selected = game.appId == state.selectedGame?.appId &&
+                                    game.contextId == state.selectedGame.contextId,
+                                onClick = { onSelectGame(game) },
+                                shape = CircleShape,
+                                border = null,
+                                colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                label = {
+                                    Text(
+                                        text = game.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                trailingIcon = {
+                                    Badge { Text(game.itemCount.toString()) }
+                                }
                             )
-                        },
-                        trailingIcon = {
-                            Badge { Text(game.itemCount.toString()) }
                         }
+                    }
+                    SteamInventoryFilters(tradableOnly, marketableOnly, onTradableChange, onMarketableChange)
+                }
+            }
+            when {
+                account == null || !account.hasSteamCommunitySession -> {
+                    SteamMarketEmptyGestureState(
+                        text = stringResource(R.string.steam_market_session_required),
+                        pullToSearch = pullToSearch
                     )
                 }
-            }
-        }
-
-        if (state.inventoryStacks.isNotEmpty()) {
-            SteamInventoryFilters(tradableOnly, marketableOnly, onTradableChange, onMarketableChange)
-        }
-        when {
-            account == null || !account.hasSteamCommunitySession -> {
-                SteamMarketEmptyGestureState(
-                    text = stringResource(R.string.steam_market_session_required),
-                    pullToSearch = pullToSearch
-                )
-            }
-            (state.inventoryLoading || state.inventoryLoadingMore) && visibleStacks.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
-            state.inventoryError != null && state.inventoryStacks.isEmpty() -> {
-                SteamMarketEmptyGestureState(
-                    text = state.inventoryError,
-                    pullToSearch = pullToSearch
-                )
-            }
-            visibleStacks.isEmpty() -> {
-                SteamMarketEmptyGestureState(
-                    text = stringResource(
-                        if (hasSearchQuery || tradableOnly || marketableOnly) R.string.no_results else R.string.steam_inventory_empty
-                    ),
-                    pullToSearch = pullToSearch
-                )
-            }
-            else -> {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 148.dp),
-                    state = gridState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(pullToSearch.gestureModifier),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 4.dp,
-                        end = 16.dp,
-                        bottom = if (selectedStackKeys.isEmpty()) 96.dp else 156.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(visibleStacks, key = { it.item.stackKey }) { stack ->
-                        SteamInventoryItemCard(
-                            stack = stack,
-                            selected = stack.item.stackKey in selectedStackKeys,
-                            selectionMode = selectedStackKeys.isNotEmpty(),
-                            onClick = {
-                                when {
-                                    !stack.item.marketable -> details = stack
-                                    selectedStackKeys.isEmpty() -> onOpenSell(stack)
-                                    else -> onToggleSelection(stack)
-                                }
-                            },
-                            onLongClick = if (stack.item.marketable) ({ onToggleSelection(stack) }) else null
-                        )
+                (state.inventoryLoading || state.inventoryLoadingMore) && visibleStacks.isEmpty() -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
-                    if (state.inventoryLoadingMore) {
-                        item(key = "inventory_loading_more") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(72.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                }
+                state.inventoryError != null && state.inventoryStacks.isEmpty() -> {
+                    SteamMarketEmptyGestureState(
+                        text = state.inventoryError,
+                        pullToSearch = pullToSearch
+                    )
+                }
+                visibleStacks.isEmpty() -> {
+                    SteamMarketEmptyGestureState(
+                        text = stringResource(
+                            if (hasSearchQuery || tradableOnly || marketableOnly) R.string.no_results else R.string.steam_inventory_empty
+                        ),
+                        pullToSearch = pullToSearch
+                    )
+                }
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 154.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                        state = gridState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(pullToSearch.gestureModifier),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            top = 4.dp,
+                            end = 12.dp,
+                            bottom = if (selectedStackKeys.isEmpty()) 96.dp else 156.dp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(visibleStacks, key = { it.item.stackKey }) { stack ->
+                            SteamInventoryItemCard(
+                                stack = stack,
+                                selected = stack.item.stackKey in selectedStackKeys,
+                                selectionMode = selectedStackKeys.isNotEmpty(),
+                                onClick = {
+                                    when {
+                                        !stack.item.marketable -> details = stack
+                                        selectedStackKeys.isEmpty() -> onOpenSell(stack)
+                                        else -> onToggleSelection(stack)
+                                    }
+                                },
+                                onLongClick = if (stack.item.marketable) ({ onToggleSelection(stack) }) else null
+                            )
+                        }
+                        if (state.inventoryLoadingMore) {
+                            item(key = "inventory_loading_more") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(72.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                }
                             }
                         }
                     }
                 }
             }
-        }
         }
 
         if (selectedStackKeys.isNotEmpty()) {
@@ -343,7 +350,8 @@ internal fun SteamMarketListingsContent(
     onToggleSelection: (SteamMarketListing) -> Unit,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
-    onRequestCancelListings: (List<SteamMarketListing>) -> Unit
+    onRequestCancelListings: (List<SteamMarketListing>) -> Unit,
+    sectionHeader: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     var showAccountPicker by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -383,85 +391,83 @@ internal fun SteamMarketListingsContent(
                 .fillMaxSize()
                 .offset { IntOffset(0, pullToSearch.currentOffset.toInt()) }
         ) {
-        SteamConfirmationAccountCard(
-            showConfirmationStatus = false,
-            account = account,
-            onClick = { showAccountPicker = true },
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
-        )
+            sectionHeader {
+                SteamConfirmationAccountCard(account = account, onClick = { showAccountPicker = true })
+            }
 
-        when {
-            account == null || !account.hasSteamCommunitySession -> {
-                SteamMarketEmptyGestureState(
-                    text = stringResource(R.string.steam_market_session_required),
-                    pullToSearch = pullToSearch
-                )
-            }
-            state.listingsLoading && state.listings.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+            when {
+                account == null || !account.hasSteamCommunitySession -> {
+                    SteamMarketEmptyGestureState(
+                        text = stringResource(R.string.steam_market_session_required),
+                        pullToSearch = pullToSearch
+                    )
                 }
-            }
-            state.listingsError != null && state.listings.isEmpty() -> {
-                SteamMarketEmptyGestureState(
-                    text = state.listingsError,
-                    pullToSearch = pullToSearch
-                )
-            }
-            visibleListings.isEmpty() -> {
-                SteamMarketEmptyGestureState(
-                    text = stringResource(
-                        if (hasSearchQuery) R.string.no_results else R.string.steam_market_no_listings
-                    ),
-                    pullToSearch = pullToSearch
-                )
-            }
-            else -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(pullToSearch.gestureModifier),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 12.dp,
-                        end = 16.dp,
-                        bottom = if (selectedListingIds.isEmpty()) 96.dp else 156.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(visibleListings, key = { it.listingId }) { listing ->
-                        SteamMarketListingCard(
-                            listing = listing,
-                            wallet = state.overview?.wallet ?: SteamWalletInfo.Fallback,
-                            actionLoading = state.actionLoading,
-                            selected = listing.listingId in selectedListingIds,
-                            selectionMode = selectedListingIds.isNotEmpty(),
-                            onToggleSelection = { onToggleSelection(listing) },
-                            onLongClick = { onToggleSelection(listing) },
-                            onCancel = { onRequestCancelListings(listOf(listing)) }
-                        )
+                state.listingsLoading && state.listings.isEmpty() -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
-                    state.listingsError?.let { message ->
-                        item(key = "market_listings_error") {
-                            Text(message, color = MaterialTheme.colorScheme.error)
+                }
+                state.listingsError != null && state.listings.isEmpty() -> {
+                    SteamMarketEmptyGestureState(
+                        text = state.listingsError,
+                        pullToSearch = pullToSearch
+                    )
+                }
+                visibleListings.isEmpty() -> {
+                    SteamMarketEmptyGestureState(
+                        text = stringResource(
+                            if (hasSearchQuery) R.string.no_results else R.string.steam_market_no_listings
+                        ),
+                        pullToSearch = pullToSearch
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(pullToSearch.gestureModifier),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 12.dp,
+                            end = 16.dp,
+                            bottom = if (selectedListingIds.isEmpty()) 96.dp else 156.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        itemsIndexed(visibleListings, key = { _, item -> item.listingId }) { index, listing ->
+                            SteamMarketListingCard(
+                                shape = GroupedItemDefaults.shape(index, visibleListings.size),
+                                listing = listing,
+                                wallet = state.overview?.wallet ?: SteamWalletInfo.Fallback,
+                                actionLoading = state.actionLoading,
+                                selected = listing.listingId in selectedListingIds,
+                                selectionMode = selectedListingIds.isNotEmpty(),
+                                onToggleSelection = { onToggleSelection(listing) },
+                                onLongClick = { onToggleSelection(listing) },
+                                onCancel = { onRequestCancelListings(listOf(listing)) }
+                            )
                         }
-                    }
-                    if (state.listingsLoadingMore) {
-                        item(key = "market_listings_loading_more") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(64.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                        state.listingsError?.let { message ->
+                            item(key = "market_listings_error") {
+                                Text(message, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        if (state.listingsLoadingMore) {
+                            item(key = "market_listings_loading_more") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(64.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                }
                             }
                         }
                     }
                 }
             }
-        }
         }
 
         if (selectedListingIds.isNotEmpty()) {
@@ -799,24 +805,9 @@ internal fun SteamInventoryFilters(
     onTradableChange: (Boolean) -> Unit,
     onMarketableChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        FilterChip(
-            selected = tradable,
-            onClick = { onTradableChange(!tradable) },
-            shape = RoundedCornerShape(20.dp, 6.dp, 6.dp, 20.dp),
-            label = { Text(stringResource(R.string.steam_inventory_tradable)) },
-            leadingIcon = { Icon(if (tradable) Icons.Rounded.Check else Icons.Rounded.SwapHoriz, null) }
-        )
-        FilterChip(
-            selected = marketable,
-            onClick = { onMarketableChange(!marketable) },
-            shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 6.dp),
-            label = { Text(stringResource(R.string.steam_inventory_marketable)) },
-            leadingIcon = { Icon(if (marketable) Icons.Rounded.Check else Icons.Rounded.Storefront, null) }
-        )
+    SteamFilterControl(tradable, marketable) { trade, sell ->
+        if (trade != tradable) onTradableChange(trade)
+        if (sell != marketable) onMarketableChange(sell)
     }
 }
 
@@ -850,7 +841,7 @@ private fun SteamInventoryItemCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(18.dp)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -867,43 +858,38 @@ private fun SteamInventoryItemCard(
             null
         },
         colors = CardDefaults.cardColors(
-            containerColor = if (stack.item.marketable) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.58f)
-            }
+            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
+        val item = stack.item
         Box {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 SteamMarketRemoteImage(
-                    imageUrl = stack.item.iconUrl,
-                    contentDescription = stack.item.name,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(96.dp)
+                    imageUrl = item.iconUrl,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxWidth().height(76.dp),
                 )
-                Text(
-                    text = stack.item.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = listOfNotNull(
-                        stack.item.exterior,
-                        stack.item.type
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                SteamItemProperties(stack)
+                Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                    minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(listOfNotNull(item.exterior, item.type).joinToString(" · "), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    item.wear?.let { wear ->
+                        Text(stringResource(R.string.steam_inventory_wear, wear),
+                            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                val trade = stringResource(if (item.tradable) R.string.steam_inventory_tradable else R.string.steam_inventory_not_tradable)
+                val listing = stringResource(if (item.marketable) R.string.steam_inventory_marketable else R.string.steam_inventory_not_marketable)
+                val listingColor = if (item.marketable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Text(buildAnnotatedString {
+                    append("$trade · ")
+                    withStyle(SpanStyle(color = listingColor)) { append(listing) }
+                }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (stack.count > 1) {
                 Badge(
@@ -947,6 +933,7 @@ private fun SteamInventoryItemCard(
 @Composable
 private fun SteamMarketListingCard(
     listing: SteamMarketListing,
+    shape: androidx.compose.ui.graphics.Shape,
     wallet: SteamWalletInfo,
     actionLoading: Boolean,
     selected: Boolean,
@@ -955,7 +942,6 @@ private fun SteamMarketListingCard(
     onLongClick: () -> Unit,
     onCancel: () -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -963,7 +949,7 @@ private fun SteamMarketListingCard(
             .combinedClickable(
                 enabled = !actionLoading,
                 onClick = {
-                    if (selectionMode) onToggleSelection()
+                    if (selectionMode) onToggleSelection() else onCancel()
                 },
                 onLongClick = onLongClick
             )
@@ -976,9 +962,9 @@ private fun SteamMarketListingCard(
         },
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
+                MaterialTheme.colorScheme.secondaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                MaterialTheme.colorScheme.surfaceContainer
             }
         )
     ) {
@@ -1013,7 +999,7 @@ private fun SteamMarketListingCard(
             SteamMarketRemoteImage(
                 imageUrl = listing.iconUrl,
                 contentDescription = listing.name,
-                modifier = Modifier.size(64.dp)
+                modifier = Modifier.size(48.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -1034,11 +1020,9 @@ private fun SteamMarketListingCard(
                 )
             }
             if (!selectionMode) {
-                TextButton(enabled = !actionLoading, onClick = onCancel) {
-                    Text(
-                        text = stringResource(R.string.steam_market_cancel_listing),
-                        color = MaterialTheme.colorScheme.error
-                    )
+                IconButton(enabled = !actionLoading, onClick = onCancel) {
+                    Icon(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.steam_market_cancel_listing),
+                        tint = MaterialTheme.colorScheme.error)
                 }
             }
         }

@@ -346,6 +346,7 @@ fun CardWalletScreen(
     var showCreateStackDialog by rememberSaveable { mutableStateOf(false) }
     var managedStackId by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedStackId by rememberSaveable { mutableStateOf<String?>(null) }
+    val layeredStack = rememberSaveable { mutableStateOf(false) }
     var focusedStackCardId by rememberSaveable { mutableStateOf<Long?>(null) }
     var animateStackEntrance by rememberSaveable { mutableStateOf(true) }
     var hasOpenedStackDetail by rememberSaveable { mutableStateOf(false) }
@@ -1527,6 +1528,7 @@ fun CardWalletScreen(
     if (expandedStack != null && !(isWalletDetailVisible && hasOpenedStackDetail)) {
         WalletStackBrowser(
             entry = expandedStack,
+            layeredState = layeredStack,
             originBounds = expandedStackPreview?.originBounds,
             initialCardId = focusedStackCardId ?: expandedStack.cover.id,
             animateEntrance = animateStackEntrance,

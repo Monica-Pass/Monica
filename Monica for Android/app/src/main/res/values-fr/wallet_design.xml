@@ -1,0 +1,7 @@
+<resources>
+    <string name="wallet_style_classic">Classique</string>
+    <string name="wallet_style_layered">Empilé</string>
+    <string name="card_face_templates">Modèles intégrés</string>
+    <string name="card_face_stack_preview">Aperçu de la pile</string>
+    <string name="card_face_template_number">Modèle %1$d</string>
+</resources>

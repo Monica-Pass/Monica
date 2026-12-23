@@ -1,11 +1,10 @@
 package takagi.ru.monica.ui.password
 
+import androidx.compose.runtime.remember
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.layout.Arrangement
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +26,7 @@ import takagi.ru.monica.ui.cardwallet.CardBrandIcon
 @Composable
 internal fun PasswordManualStackGroup(
     groupKey: String,
+    onReorder: (List<String>) -> Unit,
     cards: List<PasswordPageCardItemUi>,
     isSelectionMode: Boolean,
     selectedItemKeys: Set<String>,
@@ -66,7 +66,7 @@ internal fun PasswordManualStackGroup(
                             },
                         shape = RoundedCornerShape(14.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = (index * 1.5).dp),
-                        colors = CardDefaults.cardColors()
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                     ) {}
                 }
                 PasswordListSingleCardItem(
@@ -116,13 +116,19 @@ internal fun PasswordManualStackGroup(
                     }
                 )
             }
-        } else Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            cards.forEach { card ->
+        } else {
+            val byKey = remember(cards) { cards.associateBy { it.key } }
+            PasswordStackRows(
+                keys = byKey.keys.toList(),
+                choosing = isSelectionMode,
+                spacing = 8.dp,
+                modifier = Modifier.fillMaxWidth(),
+                onOrder = onReorder,
+            ) { id, handle ->
+                val card = byKey[id] ?: return@PasswordStackRows
                 PasswordListSingleCardItem(
                     entry = card.entry,
+                    rowModifier = handle,
                     onClick = {
                         if (isSelectionMode) {
                             onToggleCardSelection(card)
@@ -130,7 +136,7 @@ internal fun PasswordManualStackGroup(
                             onCardClick(card)
                         }
                     },
-                    onLongClick = { onToggleCardSelection(card) },
+                    onLongClick = if (isSelectionMode) null else ({ onToggleCardSelection(card) }),
                     onSwipeLeft = { onRequestDelete(listOf(card)) },
                     onSwipeRight = { onToggleCardSelection(card) },
                     isSwiped = false,

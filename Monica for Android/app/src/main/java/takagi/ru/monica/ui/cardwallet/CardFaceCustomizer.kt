@@ -1,5 +1,17 @@
 package takagi.ru.monica.ui.cardwallet
 
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 
 import android.graphics.Bitmap
@@ -135,6 +147,29 @@ fun CardFaceCustomizer(
         config = null
         imageError = null
     }
+    var showTemplates by remember { mutableStateOf(false) }
+    var stackPreview by remember { mutableStateOf(false) }
+
+    fun prepareImage(source: Bitmap, region: CardCropGeometry) {
+        if (isSaving || isProcessing || !imageSelectionAllowed) return
+        imageError = null
+        isProcessing = true
+        scope.launch {
+            try {
+                CardFaceImageProcessor.crop(source, region).onSuccess { prepared ->
+                    preparedBytes?.fill(0)
+                    preparedBytes = prepared.bytes
+                    preview = prepared.preview
+                    val fileName = CardFaceAttachment.newFileName()
+                    config = config?.copy(imageAttachmentName = fileName) ?: CardFaceConfig(fileName)
+                    cropSource = null
+                    showTemplates = false
+                }.onFailure { imageError = R.string.card_face_image_invalid }
+            } finally {
+                isProcessing = false
+            }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         isProcessing = true
@@ -173,23 +208,7 @@ fun CardFaceCustomizer(
             if (source != null) {
                 CardFaceCropper(source, isProcessing, imageError,
                     onCancel = { cropSource = null },
-                    onConfirm = { region ->
-                        imageError = null
-                        isProcessing = true
-                        scope.launch {
-                            try {
-                                val result = CardFaceImageProcessor.crop(source, region)
-                                result.onSuccess { prepared ->
-                                    preparedBytes?.fill(0)
-                                    preparedBytes = prepared.bytes
-                                    preview = prepared.preview
-                                    val fileName = CardFaceAttachment.newFileName()
-                                    config = config?.copy(imageAttachmentName = fileName) ?: CardFaceConfig(fileName)
-                                    cropSource = null
-                                }.onFailure { imageError = R.string.card_face_image_invalid }
-                            } finally { isProcessing = false }
-                        }
-                    })
+                    onConfirm = { region -> prepareImage(source, region) })
             } else Scaffold(
                 topBar = {
                     TopAppBar(
@@ -217,35 +236,36 @@ fun CardFaceCustomizer(
                             .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        if (config != null) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
+                            .clip(BankCardShape)) {
                             CardFaceArtwork(
-                                previewData = previewData.copy(title = title),
+                                previewData = previewData.copy(title = title, config = config),
                                 bitmap = preview,
-                                displayMode = config!!.displayMode,
-                                showBrandIcon = config!!.showBrandIcon,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
+                                displayMode = config?.displayMode ?: CardFaceDisplayMode.ALL,
+                                showBrandIcon = config?.showBrandIcon ?: true,
+                                modifier = Modifier.fillMaxSize(),
+                                reservedTopEndWidth = 44.dp,
                             )
-                        } else {
-                            Card(
-                                modifier = Modifier.fillMaxWidth().aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO),
-                                shape = BankCardShape,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                            ) {
-                                Column(
-                                    Modifier.fillMaxSize().padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(Icons.Default.Image, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(stringResource(R.string.card_face_empty_preview), style = MaterialTheme.typography.titleMedium)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        stringResource(R.string.card_face_crop_hint),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                            if (stackPreview) {
+                                WalletFaceTemplate.Transit.Background(
+                                    Modifier.fillMaxSize().offset(y = 52.dp).clip(BankCardShape)
+                                )
+                            }
+                            FilledTonalIconToggleButton(
+                                checked = stackPreview,
+                                onCheckedChange = { stackPreview = it },
+                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                            ) { Icon(Icons.Default.Layers, stringResource(R.string.card_face_stack_preview)) }
+                        }
+                        val canSelect = imageSelectionAllowed && !isProcessing && !isSaving
+                        FilledTonalButton(
+                            onClick = { showTemplates = !showTemplates },
+                            enabled = canSelect,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.card_face_templates)) }
+                        if (showTemplates) {
+                            TemplateGrid(canSelect) { bitmap ->
+                                prepareImage(bitmap, CardCropGeometry.centered(bitmap.width, bitmap.height))
                             }
                         }
                         FilledTonalButton(onClick = { showSubscriptions = true },
@@ -302,6 +322,43 @@ fun CardFaceCustomizer(
                                         stringResource(R.string.card_face_display_hidden_description),
                                         !isProcessing && !isSaving
                                     ) { config = current.copy(displayMode = CardFaceDisplayMode.HIDDEN) }
+                                }
+                            }
+                            if (current.displayMode == CardFaceDisplayMode.ALL) {
+                                val bank = previewData.icon == Icons.Default.CreditCard
+                                val address = previewData.icon == Icons.Default.Home
+                                val enabled = !isSaving && !isProcessing
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                                    if (previewData.subtitle.isNotBlank()) {
+                                        val label = when {
+                                            bank -> R.string.bank_name
+                                            address -> R.string.full_name
+                                            else -> R.string.issued_by
+                                        }
+                                        FaceFieldSwitch(label, !current.hideSubtitle, enabled) {
+                                            config = current.copy(hideSubtitle = !it)
+                                        }
+                                    }
+                                    if (previewData.footerStart.isNotBlank()) {
+                                        val label = when {
+                                            bank -> R.string.cardholder_name
+                                            address -> R.string.city
+                                            else -> R.string.full_name
+                                        }
+                                        FaceFieldSwitch(label, !current.hideFooterStart, enabled) {
+                                            config = current.copy(hideFooterStart = !it)
+                                        }
+                                    }
+                                    if (previewData.footerEnd.isNotBlank()) {
+                                        val label = when {
+                                            address -> R.string.postal_code
+                                            previewData.hasServiceNumber -> R.string.wallet_pass_service
+                                            else -> R.string.expiry_date
+                                        }
+                                        FaceFieldSwitch(label, !current.hideFooterEnd, enabled) {
+                                            config = current.copy(hideFooterEnd = !it)
+                                        }
+                                    }
                                 }
                             }
                             if (previewData.brand != null) {
@@ -375,4 +432,36 @@ private fun DisplayModeOption(
     }
 
 
+}
+
+@Composable
+private fun FaceFieldSwitch(label: Int, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().hapticSwitchToggleable(
+            value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange,
+        ).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(label), Modifier.weight(1f))
+        Switch(checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+@Composable
+private fun TemplateGrid(enabled: Boolean, onSelect: (Bitmap) -> Unit) {
+    val direction = LocalLayoutDirection.current
+    WalletFaceTemplate.entries.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            pair.forEach { template ->
+                val painter = template.icon?.let { rememberVectorPainter(it) }
+                val label = stringResource(R.string.card_face_template_number, template.ordinal + 1)
+                template.Background(
+                    Modifier.weight(1f).aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
+                        .clip(BankCardShape).semantics { contentDescription = label }
+                        .testTag("wallet_template_${template.ordinal}")
+                        .clickable(enabled = enabled) { onSelect(template.render(painter, direction)) }
+                )
+            }
+        }
+    }
 }

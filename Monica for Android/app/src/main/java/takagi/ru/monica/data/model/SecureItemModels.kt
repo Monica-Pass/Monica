@@ -105,7 +105,10 @@ enum class CardFaceDisplayMode {
 data class CardFaceConfig(
     val imageAttachmentName: String,
     val displayMode: CardFaceDisplayMode = CardFaceDisplayMode.ALL,
-    val showBrandIcon: Boolean = true
+    val showBrandIcon: Boolean = true,
+    val hideSubtitle: Boolean = false,
+    val hideFooterStart: Boolean = false,
+    val hideFooterEnd: Boolean = false
 )
 
 object CardFaceAttachment {

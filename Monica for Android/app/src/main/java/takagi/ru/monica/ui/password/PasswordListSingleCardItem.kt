@@ -26,7 +26,7 @@ internal data class PasswordListCardBadge(
 internal fun PasswordListSingleCardItem(
     entry: PasswordEntry,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit,
     isSwiped: Boolean,
@@ -44,16 +44,18 @@ internal fun PasswordListSingleCardItem(
     enableSharedBounds: Boolean,
     decryptAuthenticatorKey: ((String) -> String)? = null,
     leadingIconOverride: (@Composable () -> Unit)? = null,
-    badge: PasswordListCardBadge? = null
+    badge: PasswordListCardBadge? = null,
+    rowModifier: Modifier = Modifier,
 ) {
     SwipeActions(
         onSwipeLeft = onSwipeLeft,
         onSwipeRight = onSwipeRight,
         isSwiped = isSwiped,
-        enabled = true
+        enabled = onLongClick != null
     ) {
         PasswordEntryCard(
             entry = entry,
+            rowModifier = rowModifier,
             onClick = onClick,
             onLongClick = onLongClick,
             onToggleFavorite = onToggleFavorite,
