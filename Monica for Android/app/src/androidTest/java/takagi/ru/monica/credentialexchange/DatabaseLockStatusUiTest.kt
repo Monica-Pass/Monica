@@ -108,7 +108,9 @@ class DatabaseLockStatusUiTest {
     }
     private fun unlock(password: String) {
         compose.onNode(hasSetTextAction()).performTextReplacement(password)
-        compose.onAllNodesWithText(context.getString(R.string.unlock)).filter(hasClickAction()).onLast().performClick()
+        compose.onNodeWithTag("delete_confirm").assertTextContains(context.getString(R.string.unlock))
+            .apply { if (hasAnyAncestor(hasScrollAction()).matches(fetchSemanticsNode())) performScrollTo() }
+            .assertIsDisplayed().performClick()
     }
     private fun shot(name: String, dialog: Boolean = false) {
         compose.waitForIdle()

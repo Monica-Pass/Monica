@@ -36,8 +36,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -2282,36 +2281,40 @@ fun VaultV2Pane(
 		else selectedKeePassDatabaseId?.let(localKeePassViewModel::getGroups) ?: flowOf(emptyList())
 	}
 	val selectedKeePassGroups = key(selectedKeePassDatabaseId) { selectedKeePassGroupsFlow.collectAsState(initial = emptyList()).value }
-	val pathBreadcrumbs = rememberVaultV2AsyncComputed(
-		vaultRemarks,
-		breadcrumbCategoryFilter,
-		quickFolderCurrentPath,
-		quickFolderNodeByPath,
-		keepassDatabases,
-		selectedKeePassGroups,
-		bitwardenVaults,
-		selectedBitwardenFolders,
-		selectedMdbxFolders,
-		categories,
-		initialValue = emptyList<PasswordQuickFolderBreadcrumb>()
-	) {
-		val currentFilter = breadcrumbCategoryFilter ?: return@rememberVaultV2AsyncComputed emptyList()
-		buildQuickFolderBreadcrumbs(
-			vaultRemarks = vaultRemarks,
-			context = context,
-			quickFolderPathBannerEnabledForCurrentFilter = true,
-			currentFilter = currentFilter,
-			quickFolderCurrentPath = quickFolderCurrentPath,
-			quickFolderNodeByPath = quickFolderNodeByPath,
-			quickFolderRootFilter = breadcrumbRootFilter,
-			keepassDatabases = keepassDatabases,
-			keepassGroups = selectedKeePassGroups,
-			mdbxDatabases = mdbxDatabases,
-			selectedMdbxFolders = selectedMdbxFolders,
-			bitwardenVaults = bitwardenVaults,
-			selectedBitwardenFolders = selectedBitwardenFolders,
-			categories = categories,
-		)
+	val pathBreadcrumbs = key(selectedKeePassDatabaseId, selectedMdbxDatabaseId, selectedBitwardenVaultId,
+		nativeListRead.generation, nativeListRead.visible, nativeListRead.versions[selectedKeePassDatabaseId]) {
+		rememberVaultV2AsyncComputed(
+			vaultRemarks,
+			breadcrumbCategoryFilter,
+			quickFolderCurrentPath,
+			quickFolderNodeByPath,
+			keepassDatabases,
+			mdbxDatabases,
+			selectedKeePassGroups,
+			bitwardenVaults,
+			selectedBitwardenFolders,
+			selectedMdbxFolders,
+			categories,
+			initialValue = emptyList<PasswordQuickFolderBreadcrumb>()
+		) {
+			val currentFilter = breadcrumbCategoryFilter ?: return@rememberVaultV2AsyncComputed emptyList()
+			buildQuickFolderBreadcrumbs(
+				vaultRemarks = vaultRemarks,
+				context = context,
+				quickFolderPathBannerEnabledForCurrentFilter = true,
+				currentFilter = currentFilter,
+				quickFolderCurrentPath = quickFolderCurrentPath,
+				quickFolderNodeByPath = quickFolderNodeByPath,
+				quickFolderRootFilter = breadcrumbRootFilter,
+				keepassDatabases = keepassDatabases,
+				keepassGroups = selectedKeePassGroups,
+				mdbxDatabases = mdbxDatabases,
+				selectedMdbxFolders = selectedMdbxFolders,
+				bitwardenVaults = bitwardenVaults,
+				selectedBitwardenFolders = selectedBitwardenFolders,
+				categories = categories,
+			)
+		}
 	}
 	val storageFilterLabel = rememberVaultV2StorageFilterLabel(
 		selected = storageSelection,
@@ -3926,22 +3929,21 @@ fun VaultV2Pane(
 				}
 			)
 
-			if (!state.isArchiveView || databaseLockStatus != null) {
-				VaultV2QuickStatusBar(
-					databaseLockStatus = databaseLockStatus,
-					pathLabel = storageFilterLabel,
-					currentSectionLabel = currentSectionIndicatorLabel,
-					dateSort = !appSettings.vaultListSort.isAlphabetical,
-					breadcrumbs = pathBreadcrumbs,
-					currentFilter = categoryMenuFilter,
-					mdbxSyncState = mdbxQuickStatusSyncState,
-					transferState = quickStatusTransferState,
-					deleteState = quickStatusDeleteState,
-					onNavigateFilter = navigateCategoryFilter,
-					allVaultLoadingState = allVaultLoadingState,
-					keePassFileActions = keePassFileActions,
-				)
-			}
+			VaultV2QuickStatusBar(
+				visible = !state.isArchiveView || databaseLockStatus != null,
+				databaseLockStatus = databaseLockStatus,
+				pathLabel = storageFilterLabel,
+				currentSectionLabel = currentSectionIndicatorLabel,
+				dateSort = !appSettings.vaultListSort.isAlphabetical,
+				breadcrumbs = pathBreadcrumbs,
+				currentFilter = categoryMenuFilter,
+				mdbxSyncState = mdbxQuickStatusSyncState,
+				transferState = quickStatusTransferState,
+				deleteState = quickStatusDeleteState,
+				onNavigateFilter = navigateCategoryFilter,
+				allVaultLoadingState = allVaultLoadingState,
+				keePassFileActions = keePassFileActions,
+			)
 
 			val contentPullOffset = pullAction.currentOffset.toInt()
 			val listInteractionModifier = Modifier
@@ -5095,30 +5097,20 @@ internal fun VaultV2QuickStatusBar(
 	keePassFileActions: takagi.ru.monica.ui.password.KeePassFileActions?,
 	allVaultLoadingState: takagi.ru.monica.ui.password.AllVaultLoadingState? = null,
 	databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
+	visible: Boolean = true,
 ) {
-	if (databaseLockStatus != null) {
-		takagi.ru.monica.ui.password.DatabaseLockedStatusBar(databaseLockStatus,
-			Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-		return
-	}
-	if (keePassFileActions != null && !keePassFileActions.available && keePassFileActions.listTransition == null) return
-	Box(Modifier.fillMaxWidth().animateContentSize(
-		animationSpec = tween(260, easing = FastOutSlowInEasing),
-		alignment = Alignment.TopStart
-	)) {
-		if (allVaultLoadingState != null || transferState != null || deleteState != null || keePassFileActions?.showStatus == true || keePassFileActions?.listTransition != null) {
-			PasswordQuickFolderBreadcrumbBanner(
-				breadcrumbs = breadcrumbs,
-				currentFilter = currentFilter,
-				onNavigate = onNavigateFilter,
-				mdbxSyncState = mdbxSyncState,
-				transferState = transferState,
-				deleteState = deleteState,
-				allVaultLoadingState = allVaultLoadingState,
-				animateHeight = false,
-				keePassFileActions = keePassFileActions,
-			)
-		} else {
+	PasswordQuickFolderBreadcrumbBanner(
+		visible = visible,
+		breadcrumbs = breadcrumbs,
+		currentFilter = currentFilter,
+		onNavigate = onNavigateFilter,
+		mdbxSyncState = mdbxSyncState,
+		transferState = transferState,
+		deleteState = deleteState,
+		allVaultLoadingState = allVaultLoadingState,
+		keePassFileActions = keePassFileActions,
+		databaseLockStatus = databaseLockStatus,
+	) { path, slow ->
 		QuickStatusBar(
 			itemSpacing = 4.dp,
 			indicator = {
@@ -5127,7 +5119,8 @@ internal fun VaultV2QuickStatusBar(
 			breadcrumb = {
 				VaultV2BreadcrumbPath(
 					pathLabel = pathLabel,
-					breadcrumbs = breadcrumbs,
+					breadcrumbs = path,
+					slow = slow,
 					currentFilter = currentFilter,
 					onNavigateFilter = onNavigateFilter,
 					modifier = Modifier.weight(1f)
@@ -5139,7 +5132,6 @@ internal fun VaultV2QuickStatusBar(
 				}
 			}
 		)
-		}
 	}
 }
 
@@ -5170,6 +5162,7 @@ private fun VaultV2QuickStatusIndicator(
 
 @Composable
 private fun VaultV2BreadcrumbPath(
+	slow: Boolean,
 	pathLabel: String,
 	breadcrumbs: List<PasswordQuickFolderBreadcrumb>,
 	currentFilter: CategoryFilter,
@@ -5182,18 +5175,19 @@ private fun VaultV2BreadcrumbPath(
 			currentFilter = currentFilter,
 			onNavigate = onNavigateFilter,
 			modifier = modifier,
-			horizontalContentPadding = 6.dp,
+			slow = slow,
 		)
 	} else {
 		Box(
+			contentAlignment = Alignment.CenterStart,
 			modifier = modifier
-				.height(36.dp)
+				.heightIn(min = 42.dp)
 				.clip(RoundedCornerShape(14.dp))
 				.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
 		) {
 			Row(
 				modifier = Modifier
-					.fillMaxSize()
+					.fillMaxWidth()
 					.padding(horizontal = 6.dp, vertical = 6.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {

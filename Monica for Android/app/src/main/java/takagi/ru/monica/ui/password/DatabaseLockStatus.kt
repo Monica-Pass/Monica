@@ -4,13 +4,11 @@ import android.app.KeyguardManager
 import android.os.PowerManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -31,6 +29,8 @@ import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.components.FolderStatusBar
+import takagi.ru.monica.ui.components.FolderTone
 import takagi.ru.monica.ui.components.M3IdentityVerifyDialog
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
 import takagi.ru.monica.viewmodel.CategoryFilter
@@ -119,15 +119,15 @@ internal fun rememberDatabaseLockStatus(
 @Composable
 internal fun DatabaseLockedStatusBar(status: DatabaseLockStatus, modifier: Modifier = Modifier) {
     val unlock = stringResource(R.string.unlock)
-    Surface(modifier.fillMaxWidth().testTag("database-locked-status"),
-        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = unlock, onClick = status.onUnlock)
-            .testTag("database-unlock").heightIn(min = 36.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Default.Lock, null, Modifier.size(18.dp))
-            Text(stringResource(R.string.legacy_ui_database_locked), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            Text(unlock, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        }
+    FolderStatusBar(
+        label = stringResource(R.string.legacy_ui_database_locked),
+        icon = Icons.Default.Lock,
+        modifier = modifier.testTag("database-locked-status"),
+        tone = FolderTone.Locked,
+        action = Modifier.clickable(role = Role.Button, onClickLabel = unlock, onClick = status.onUnlock)
+            .testTag("database-unlock"),
+    ) {
+        Text(unlock, Modifier.padding(end = 6.dp), style = MaterialTheme.typography.labelMedium)
     }
 }
 

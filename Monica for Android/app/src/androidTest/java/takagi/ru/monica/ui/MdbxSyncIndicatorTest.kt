@@ -59,7 +59,10 @@ class MdbxSyncIndicatorTest {
             for (layout in androidx.compose.ui.unit.LayoutDirection.entries) for (fontScale in listOf(1f, 1.5f)) {
                 compose.runOnUiThread { direction.value = layout; scale.value = fontScale }
                 compose.mainClock.advanceTimeBy(400)
-                val original = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+                val emblem = compose.onNodeWithTag("mdbx-sync-emblem", useUnmergedTree = true)
+                val original = emblem.fetchSemanticsNode().boundsInRoot
+                val button = compose.onNodeWithContentDescription(label)
+                val idleWidth = button.fetchSemanticsNode().boundsInRoot.width
                 val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
                 assertTrue("Button belongs on the trailing side", if (layout == androidx.compose.ui.unit.LayoutDirection.Ltr)
                     original.center.x > root.center.x else original.center.x < root.center.x)
@@ -67,9 +70,13 @@ class MdbxSyncIndicatorTest {
                     compose.runOnUiThread { status.value = next; pending.value = if (next == MdbxSyncStatus.PENDING_UPLOAD) 2 else 0 }
                     repeat(20) {
                         compose.mainClock.advanceTimeBy(16)
-                        val current = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+                        val current = emblem.fetchSemanticsNode().boundsInRoot
                         assertEquals("Status animation must not move the action", original.center.x, current.center.x, 1f)
                     }
+                    compose.mainClock.advanceTimeBy(700)
+                    val width = button.fetchSemanticsNode().boundsInRoot.width
+                    if (next == MdbxSyncStatus.IN_SYNC) assertEquals(idleWidth, width, 1f)
+                    else assertTrue("The status should expand towards the path", width > idleWidth)
                     if (layout == androidx.compose.ui.unit.LayoutDirection.Ltr && fontScale == 1f) {
                         File(compose.activity.cacheDir, "mdbx-anchor-${next.name}.png").outputStream().use {
                             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -129,7 +136,8 @@ class MdbxSyncIndicatorTest {
                 try {
                     runBlocking { withTimeout(10_000) { started.await() } }
                     waitForState(runningLabel)
-                    compose.mainClock.advanceTimeBy(32)
+                    compose.onNodeWithContentDescription(syncLabel).assertIsNotEnabled()
+                    compose.mainClock.advanceTimeBy(900)
                     val first = compose.onNodeWithContentDescription(syncLabel).captureToImage().asAndroidBitmap()
                     compose.mainClock.advanceTimeBy(144)
                     val second = compose.onNodeWithContentDescription(syncLabel).captureToImage().asAndroidBitmap()
@@ -148,6 +156,8 @@ class MdbxSyncIndicatorTest {
                     runBlocking { withTimeout(10_000) { job.join() } }
                 }
                 waitForState("")
+                compose.onNodeWithContentDescription(syncLabel).assertIsEnabled()
+                compose.mainClock.advanceTimeBy(1000)
                 val first = compose.onNodeWithContentDescription(syncLabel).captureToImage().asAndroidBitmap()
                 compose.mainClock.advanceTimeBy(144)
                 val second = compose.onNodeWithContentDescription(syncLabel).captureToImage().asAndroidBitmap()
@@ -175,17 +185,20 @@ class MdbxSyncIndicatorTest {
                 }
             }
         }
+        fun statusLabel(label: String) = compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, label)
+        )
         for (language in listOf(Locale.SIMPLIFIED_CHINESE, Locale.ENGLISH)) {
             compose.runOnIdle { locale.value = language; count.value = 3; status.value = MdbxSyncStatus.PENDING_UPLOAD }
-            compose.onNodeWithText(context().getString(R.string.legacy_ui_unsynced_count, 3)).assertIsDisplayed()
+            statusLabel(context().getString(R.string.legacy_ui_unsynced_count, 3)).assertIsDisplayed()
             for ((state, textId) in listOf(
                 MdbxSyncStatus.FAILED to R.string.keepass_remote_sync_status_failed,
                 MdbxSyncStatus.REMOTE_CHANGED to R.string.keepass_remote_sync_status_remote_changed,
                 MdbxSyncStatus.CONFLICT to R.string.keepass_remote_sync_status_conflict,
             )) {
                 compose.runOnIdle { count.value = 0; status.value = state }
-                compose.onNodeWithText(context().getString(textId)).assertIsDisplayed()
-                compose.onNodeWithText(context().getString(R.string.legacy_ui_unsynced_count, 0)).assertDoesNotExist()
+                statusLabel(context().getString(textId)).assertIsDisplayed()
+                statusLabel(context().getString(R.string.legacy_ui_unsynced_count, 0)).assertDoesNotExist()
                 if (state == MdbxSyncStatus.FAILED) {
                     val image = compose.onRoot().captureToImage().asAndroidBitmap()
                     File(compose.activity.cacheDir, "mdbx-sync-status-${language.language}.png").outputStream().use {
@@ -195,7 +208,7 @@ class MdbxSyncIndicatorTest {
             }
             compose.onNodeWithContentDescription(context().getString(R.string.legacy_ui_sync_mdbx)).performClick()
             compose.runOnIdle { status.value = MdbxSyncStatus.IN_SYNC }
-            compose.onNodeWithText(context().getString(R.string.keepass_remote_sync_status_conflict)).assertDoesNotExist()
+            statusLabel(context().getString(R.string.keepass_remote_sync_status_conflict)).assertDoesNotExist()
         }
         compose.runOnIdle { assertEquals(2, retries) }
     }

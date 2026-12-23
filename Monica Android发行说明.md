@@ -23,6 +23,7 @@
 - 改善 Android 自动填充对内嵌网页的识别。系统提供具体网页输入框时按该字段选择表单，跳过可识别的 Cloudflare Turnstile 验证控件和隐藏响应字段。无障碍填充在网页写入失败后不再模拟点击，并减少对浏览器页面的重复扫描。
 ### 启动与多库列表
 
+- 更新密码列表和保险库的文件夹状态栏。路径可连续展开和收起，同库快速切换目录时保留原路径，等待较久时在末端显示加载提示。同步、批量操作和锁定状态使用统一样式，MDBX 同步按钮可展开显示进度或异常。
 - 简化登录页布局计算，提前生成内置图标索引，减少解锁时的资源争用。
 - 打开“全部”时，分批读取 MDBX 库中的 API 令牌，优先处理手动选择的库。独立的本地密码条目可以跳过重复项分组。
 - 减少密码列表刷新时重复查询附件和堆叠信息的次数。数据库较多时，提前在后台计算筛选菜单的换行位置，让展开更流畅。
@@ -105,6 +106,7 @@
 - Improved Android autofill in embedded web pages. Monica uses the field identified by Android to select the form and skips recognized Cloudflare Turnstile widgets and hidden response fields. Accessibility fill no longer simulates a click after a failed web input write, and browser scans do less repeated work.
 ### Startup and multi-vault lists
 
+- Updated the folder bar in the password and vault lists. Breadcrumbs expand and retract smoothly. Switching folders in the same database keeps the path visible and shows a loading indicator only for longer waits. Sync, batch operations and lock notices share a layout, and the MDBX sync button expands to show activity or errors.
 - Simplified login screen layout and indexed bundled icons at build time to reduce resource contention when unlocking.
 - The All view now reads API tokens from MDBX vaults in small batches, prioritizing the vault you select. Independent local passwords skip duplicate grouping.
 - Reduced repeated attachment and stack queries when refreshing the password list. With many databases, the filter menu now calculates row breaks in the background before you expand it.

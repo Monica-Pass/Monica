@@ -1472,6 +1472,9 @@ class MultiPasswordSaveRegressionGuardTest {
         val quickFolderSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/password/PasswordQuickFolderSupport.kt"
         ).readSourceText()
+        val capsuleSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/MdbxSyncCapsule.kt"
+        ).readSourceText()
         val quickFolderSectionsSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/password/PasswordQuickFolderSections.kt"
         ).readSourceText()
@@ -1552,10 +1555,9 @@ class MultiPasswordSaveRegressionGuardTest {
             quickFolderSectionsSource.contains("data class MdbxPathSyncState") &&
                 quickFolderSectionsSource.contains("fun MdbxPathSyncActions") &&
                 quickFolderSectionsSource.contains("mdbxPathPendingSyncCount") &&
-                quickFolderSectionsSource.contains("AnimatedVisibility") &&
-                quickFolderSectionsSource.contains("expandHorizontally") &&
-                quickFolderSectionsSource.contains("shrinkHorizontally") &&
-                quickFolderSectionsSource.contains("stringResource(R.string.legacy_ui_unsynced_count, state.pendingCount)")
+                quickFolderSectionsSource.contains("MdbxSyncCapsule(state, busy = state.isSyncing || backgroundSyncing)") &&
+                capsuleSource.contains("rememberBitwardenVaultMotion(expanded)") &&
+                capsuleSource.contains("stringResource(R.string.legacy_ui_unsynced_count, state.pendingCount)")
         )
         assertTrue(
             "The MDBX unsynced chip must use store diagnostics instead of a hard-coded status-only count.",
@@ -1567,20 +1569,21 @@ class MultiPasswordSaveRegressionGuardTest {
                 vaultV2Source.contains("val mdbxPendingSyncCounts")
         )
         assertTrue(
-            "The MDBX sync action must stay a circular icon-only button that is always available on MDBX pages.",
-            quickFolderSectionsSource.contains("shape = CircleShape") &&
-                quickFolderSectionsSource.contains("IconButton(") &&
-                quickFolderSectionsSource.contains("imageVector = Icons.Default.Sync") &&
-                quickFolderSectionsSource.contains("contentDescription = stringResource(R.string.legacy_ui_sync_mdbx)") &&
-                !quickFolderSectionsSource.contains("TextButton")
+            "The MDBX sync capsule must keep its icon, accessible status and retry action.",
+            capsuleSource.contains("SyncEmblem(status, motion, reveal, syncing)") &&
+                capsuleSource.contains("enabled = !busy") &&
+                capsuleSource.contains("onClick = state.onSync") &&
+                capsuleSource.contains("stringResource(R.string.legacy_ui_sync_mdbx)") &&
+                capsuleSource.contains("stateDescription = label")
         )
         assertTrue(
             "The quick status bar must let the breadcrumb path yield width to status actions when pending status appears.",
             vaultV2Source.contains("modifier = Modifier.weight(1f)") &&
-                quickFolderSectionsSource.contains(".height(36.dp)") &&
-                quickFolderSectionsSource.contains(".width(104.dp)") &&
+                quickFolderSectionsSource.contains(".heightIn(min = 42.dp)") &&
+                capsuleSource.contains("MaxStatusWidth = 104.dp") &&
                 quickFolderSectionsSource.contains("animateContentSize") &&
-                quickFolderSectionsSource.contains("expandFrom = Alignment.End")
+                !capsuleSource.contains("animateContentSize") &&
+                capsuleSource.contains("naturalWidth * open")
         )
         assertTrue(
             "Password list must pass the MDBX path sync state into its breadcrumb banner.",
@@ -2106,17 +2109,18 @@ class MultiPasswordSaveRegressionGuardTest {
             quickStatusTransferSource.contains("data class QuickStatusTransferState(") &&
                 quickStatusTransferSource.contains("enum class QuickStatusTransferPhase") &&
                 quickStatusTransferSource.contains("fun QuickStatusTransferBar(") &&
-                quickStatusTransferSource.contains("Icons.AutoMirrored.Filled.Send") &&
-                quickStatusTransferSource.contains("val sourceWeight") &&
-                quickStatusTransferSource.contains("val targetWeight") &&
-                quickStatusTransferSource.contains("QuickStatusTransferSuccessStatus") &&
+                quickStatusTransferSource.contains("Icons.AutoMirrored.Filled.DriveFileMove") &&
+                quickStatusTransferSource.contains("Icons.Rounded.ContentCopy") &&
+                quickStatusTransferSource.contains("state.sourceLabel") &&
+                quickStatusTransferSource.contains("state.targetLabel") &&
+                quickStatusTransferSource.contains("R.string.legacy_ui_transfer_success") &&
                 quickStatusTransferSource.contains("UnifiedMoveAction.MOVE -> stringResource(R.string.move)") &&
                 quickStatusTransferSource.contains("UnifiedMoveAction.COPY -> stringResource(R.string.copy)") &&
                 quickFolderSource.contains("QuickStatusTransferBar(") &&
                 quickFolderSource.contains("toQuickStatusTransferState(") &&
                 quickFolderSource.contains("targetState = statusMode") &&
                 quickFolderSource.contains("PasswordQuickStatusMode") &&
-                quickFolderSource.contains("Modifier.clickable(enabled = onTransferStatusClick != null)") &&
+                quickFolderSource.contains("onClick = onTransferStatusClick") &&
                 !quickFolderSource.contains("private fun PasswordQuickTransferStatusBar(") &&
                 !quickFolderSource.contains("private fun PasswordQuickTransferSuccessStatus(") &&
                 !quickFolderSource.contains("targetState = transferState")
@@ -2285,7 +2289,7 @@ class MultiPasswordSaveRegressionGuardTest {
             quickDeleteSource.contains("data class QuickStatusDeleteState(") &&
                 quickDeleteSource.contains("enum class QuickStatusDeletePhase") &&
                 quickDeleteSource.contains("fun QuickStatusDeleteBar(") &&
-                quickDeleteSource.contains("QuickStatusDeleteSuccessStatus") &&
+                quickDeleteSource.contains("R.string.batch_delete_notification_done_detail_partial") &&
                 quickDeleteSource.contains("stringResource(R.string.legacy_ui_deleting)") &&
                 quickDeleteSource.contains("stringResource(R.string.legacy_ui_deleted_count, count)") &&
                 quickFolderSource.contains("QuickStatusDeleteBar(") &&

@@ -80,6 +80,11 @@ class KeePassListPresentationUiTest {
         }
     }
 
+    private fun confirmUnlock() = compose.onNodeWithTag("delete_confirm")
+        .assertTextContains(context.getString(takagi.ru.monica.R.string.kp_list_unlock))
+        .apply { if (hasAnyAncestor(hasScrollAction()).matches(fetchSemanticsNode())) performScrollTo() }
+        .assertIsDisplayed()
+
     @Test fun lockRemovesPreviewAndAuthenticationReopensOriginalWithoutWrites() = runBlocking {
         fixture { model, local, id, uri ->
             val original = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
@@ -89,11 +94,11 @@ class KeePassListPresentationUiTest {
             compose.onNodeWithTag("live-list").assertDoesNotExist()
             compose.onNodeWithTag("keepass-list-unlock").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("incorrect synthetic password")
-            compose.onAllNodesWithText(context.getString(takagi.ru.monica.R.string.kp_list_unlock)).filter(hasClickAction()).onLast().performClick()
-            compose.waitUntil(20_000) { compose.onAllNodesWithText(context.getString(takagi.ru.monica.R.string.kp_list_auth_failed)).fetchSemanticsNodes().isNotEmpty() }
+            confirmUnlock().performClick()
+            compose.waitUntil(20_000) { compose.onAllNodesWithText(context.getString(takagi.ru.monica.R.string.current_password_incorrect)).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("live-list").assertDoesNotExist()
             compose.onNode(hasSetTextAction()).performTextReplacement(MASTER)
-            compose.onAllNodesWithText(context.getString(takagi.ru.monica.R.string.kp_list_unlock)).filter(hasClickAction()).onLast().performClick()
+            confirmUnlock().performClick()
             compose.waitUntil(30_000) { read?.snapshot != null && transition == null }
             compose.onNodeWithTag("live-list").performClick()
             assertEquals(1, clickCount)
@@ -226,11 +231,11 @@ class KeePassListPresentationUiTest {
             try {
                 compose.onNodeWithTag("keepass-list-unlock").performClick()
                 compose.onNode(hasSetTextAction()).performTextInput(MASTER)
-                fun confirm() = compose.onAllNodesWithText(context.getString(takagi.ru.monica.R.string.kp_list_unlock))
-                    .filter(hasClickAction()).onLast()
-                confirm().performClick()
-                confirm().assertIsNotEnabled()
-                compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.cancel)).performClick()
+                confirmUnlock().performClick()
+                confirmUnlock().assertIsNotEnabled()
+                compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.cancel))
+                    .apply { if (hasAnyAncestor(hasScrollAction()).matches(fetchSemanticsNode())) performScrollTo() }
+                    .assertIsDisplayed().performClick()
                 compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
                 compose.onNodeWithTag("keepass-list-unlock").performClick()
                 compose.onNode(hasSetTextAction()).assert(SemanticsMatcher.expectValue(
@@ -242,9 +247,9 @@ class KeePassListPresentationUiTest {
                 compose.waitForIdle()
                 assertTrue(model.monicaKeePassStore!!.isListAuthenticationRequired(id))
                 compose.onNodeWithTag("live-list").assertDoesNotExist()
-                confirm().assertIsEnabled()
+                confirmUnlock().assertIsEnabled()
                 compose.onNode(hasSetTextAction()).performTextReplacement(MASTER)
-                confirm().performClick()
+                confirmUnlock().performClick()
                 compose.waitUntil(30_000) { transition == null && read?.snapshot != null }
                 assertArrayEquals(original, context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
             } finally { if (held) permit.release() }

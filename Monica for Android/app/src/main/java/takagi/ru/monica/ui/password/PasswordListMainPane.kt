@@ -129,23 +129,22 @@ internal fun PasswordListMainPane(
         val contentPullOffset = pullAction.currentOffset.toInt()
 
         Column(modifier = Modifier.fillMaxSize()) {
-            if (showPinnedQuickFolderPathBanner) {
-                PasswordQuickFolderBreadcrumbBanner(
-                    breadcrumbs = quickFolderBreadcrumbs,
-                    currentFilter = currentFilter,
-                    onNavigate = onNavigateFilter,
-                    mdbxSyncState = mdbxPathSyncState,
-                    transferState = quickStatusTransferState,
-                    onTransferStatusClick = onQuickStatusTransferClick,
-                    deleteState = quickStatusDeleteState,
-                    onDeleteStatusClick = onQuickStatusDeleteClick,
-                    bitwardenSyncState = quickStatusBitwardenSyncState,
-                    keePassSyncState = quickStatusKeePassSyncState,
-                    allVaultLoadingState = allVaultLoadingState,
-                    keePassFileActions = keePassFileActions,
-                    databaseLockStatus = databaseLockStatus
-                )
-            }
+            PasswordQuickFolderBreadcrumbBanner(
+                visible = showPinnedQuickFolderPathBanner,
+                breadcrumbs = quickFolderBreadcrumbs,
+                currentFilter = currentFilter,
+                onNavigate = onNavigateFilter,
+                mdbxSyncState = mdbxPathSyncState,
+                transferState = quickStatusTransferState,
+                onTransferStatusClick = onQuickStatusTransferClick,
+                deleteState = quickStatusDeleteState,
+                onDeleteStatusClick = onQuickStatusDeleteClick,
+                bitwardenSyncState = quickStatusBitwardenSyncState,
+                keePassSyncState = quickStatusKeePassSyncState,
+                allVaultLoadingState = allVaultLoadingState,
+                keePassFileActions = keePassFileActions,
+                databaseLockStatus = databaseLockStatus
+            )
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val transition = keePassFileActions?.listTransition

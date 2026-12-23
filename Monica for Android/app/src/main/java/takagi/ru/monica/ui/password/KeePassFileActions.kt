@@ -2,12 +2,10 @@ package takagi.ru.monica.ui.password
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -23,6 +21,8 @@ import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.keepass.KeePassFileState
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.components.FolderStatusBar
+import takagi.ru.monica.ui.components.FolderTone
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.viewmodel.PasswordViewModel
 
@@ -130,16 +130,31 @@ internal fun KeePassFileStatus(actions: KeePassFileActions) {
         KeePassFileState.RELOAD_FAILED -> R.string.kp_file_reload_failed
         KeePassFileState.WRITE_FAILED -> R.string.kp_file_failed
     }
-    Surface(modifier = Modifier.fillMaxWidth().testTag("keepass-file-status"),
-        shape = RoundedCornerShape(16.dp), color = if (failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.heightIn(min = 36.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (actions.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Icon(if (failed) Icons.Default.ErrorOutline else Icons.Default.CheckCircle, null, Modifier.size(18.dp))
-            Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            if (failed) TextButton(onClick = actions.reload, enabled = actions.available) { Text(stringResource(R.string.kp_file_reload)) }
-            if (failed || actions.state == KeePassFileState.MERGED_CONFLICTS) {
-                IconButton(onClick = actions.dismissStatus) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+    val conflicts = actions.state == KeePassFileState.MERGED_CONFLICTS
+    FolderStatusBar(
+        label = stringResource(label),
+        icon = when {
+            failed -> Icons.Default.ErrorOutline
+            conflicts -> Icons.Default.Warning
+            actions.busy -> Icons.Default.HourglassEmpty
+            else -> Icons.Default.CheckCircle
+        },
+        modifier = Modifier.testTag("keepass-file-status"),
+        tone = when {
+            failed -> FolderTone.Error
+            conflicts -> FolderTone.Notice
+            else -> FolderTone.Normal
+        },
+        busy = actions.busy,
+    ) {
+        if (failed) {
+            IconButton(onClick = actions.reload, enabled = actions.available, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Refresh, stringResource(R.string.kp_file_reload), Modifier.size(20.dp))
+            }
+        }
+        if (failed || conflicts) {
+            IconButton(onClick = actions.dismissStatus, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Close, stringResource(R.string.close), Modifier.size(18.dp))
             }
         }
     }
@@ -165,22 +180,31 @@ private fun KeePassListStatus(transition: KeePassListTransition) {
     val actionModifier = if (action != null) Modifier
         .clickable(role = Role.Button, onClickLabel = actionLabel, onClick = action)
         .testTag(if (transition.locked) "keepass-list-unlock" else "keepass-list-retry") else Modifier
-    Surface(Modifier.fillMaxWidth().testTag("keepass-list-status"), shape = RoundedCornerShape(16.dp),
-        color = if (transition.failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.fillMaxWidth().then(actionModifier).heightIn(min = 36.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!transition.locked && !transition.failed) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Icon(if (transition.locked) Icons.Default.Lock else Icons.Default.ErrorOutline, null, Modifier.size(18.dp))
-            val title = when {
-                transition.locked -> stringResource(R.string.kp_list_locked)
-                transition.failed -> stringResource(R.string.kp_list_failed)
-                else -> stringResource(R.string.kp_list_loading)
-            }
-            val source = transition.previousSource
-            Text(title + (source?.let { " · " + stringResource(R.string.kp_list_preview, it.name) } ?: ""),
-                Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            if (actionLabel != null) Text(actionLabel, style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary)
+    val title = when {
+        transition.locked -> stringResource(R.string.kp_list_locked)
+        transition.failed -> stringResource(R.string.kp_list_failed)
+        else -> stringResource(R.string.kp_list_loading)
+    }
+    val source = transition.previousSource?.takeUnless { transition.locked }
+    // Revocation of a preview must discard even the outgoing label immediately.
+    key(source, transition.locked) {
+        FolderStatusBar(
+            label = title + (source?.let { " · " + stringResource(R.string.kp_list_preview, it.name) } ?: ""),
+            icon = when {
+                transition.locked -> Icons.Default.Lock
+                transition.failed -> Icons.Default.ErrorOutline
+                else -> Icons.Default.HourglassEmpty
+            },
+            modifier = Modifier.testTag("keepass-list-status"),
+            tone = when {
+                transition.locked -> FolderTone.Locked
+                transition.failed -> FolderTone.Error
+                else -> FolderTone.Normal
+            },
+            busy = !transition.locked && !transition.failed,
+            action = actionModifier,
+        ) {
+            if (actionLabel != null) Text(actionLabel, Modifier.padding(end = 6.dp), style = MaterialTheme.typography.labelMedium)
         }
     }
 }

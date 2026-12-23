@@ -1,6 +1,13 @@
 package takagi.ru.monica.keepass
 
+import takagi.ru.monica.R
+import takagi.ru.monica.ui.password.KeePassListRead
+import takagi.ru.monica.ui.password.KeePassListSource
+import takagi.ru.monica.ui.password.KeePassListTransition
+import takagi.ru.monica.ui.password.withListTransition
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,6 +25,9 @@ import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumb
 import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumbBanner
+import takagi.ru.monica.ui.components.UnifiedMoveAction
+import takagi.ru.monica.ui.password.PasswordBatchDeleteGlobalProgressState
+import takagi.ru.monica.ui.password.PasswordBatchTransferGlobalProgressState
 import takagi.ru.monica.ui.password.KeePassFileActions
 import takagi.ru.monica.ui.password.KeePassFileMenuItems
 import takagi.ru.monica.ui.password.rememberKeePassFileActions
@@ -51,6 +61,121 @@ class KeePassPathStatusUiTest {
         compose.runOnIdle { available.value = false }
         compose.onAllNodesWithText("Synthetic path").assertCountEquals(0)
         compose.onAllNodesWithTag("keepass-file-status").assertCountEquals(0)
+    }
+
+    private fun capture(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("captureKeePassPath") != "true") return
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        java.io.File(context.filesDir, "keepass-path-$name.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    @Test fun narrowBatchStatusRoutesOnlyTheVisibleAction() {
+        val source = "Source/" + "Long folder/".repeat(12)
+        val target = "Destination/Archive"
+        val path = listOf(breadcrumbs.single().copy(title = source))
+        val move = PasswordBatchTransferGlobalProgressState(1L, UnifiedMoveAction.MOVE, target, 2, 10)
+        val transfer = mutableStateOf<PasswordBatchTransferGlobalProgressState?>(move)
+        val deletion = mutableStateOf<PasswordBatchDeleteGlobalProgressState?>(null)
+        val available = mutableStateOf(true)
+        val clicks = mutableListOf<Long>()
+        compose.setContent { MonicaTheme {
+            Column(Modifier.width(320.dp)) {
+                PasswordQuickFolderBreadcrumbBanner(
+                    breadcrumbs = path,
+                    currentFilter = filter,
+                    onNavigate = {},
+                    transferState = transfer.value,
+                    onTransferStatusClick = { clicks.add(requireNotNull(transfer.value).operationId) },
+                    deleteState = deletion.value,
+                    onDeleteStatusClick = { clicks.add(requireNotNull(deletion.value).operationId) },
+                    keePassFileActions = KeePassFileActions(KeePassFileState.READY, true, available.value, {}, {}, {}),
+                )
+            }
+        } }
+        compose.onNodeWithText(target, substring = true, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action ->
+                val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                assertTrue(action(results))
+                val layout = results.single()
+                assertEquals(1, layout.lineCount)
+                assertTrue(layout.isLineEllipsized(0))
+                assertEquals(androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis, layout.layoutInput.overflow)
+            }
+        capture("transfer")
+        compose.onNodeWithText("2 / 10").assertHasClickAction().performClick()
+        compose.runOnIdle { transfer.value = move.copy(operationId = 2L, action = UnifiedMoveAction.COPY, processed = 3) }
+        compose.onNodeWithText("3 / 10").assertHasClickAction().performClick()
+        compose.runOnIdle {
+            transfer.value = null
+            deletion.value = PasswordBatchDeleteGlobalProgressState(3L, 4, 10)
+        }
+        compose.onNodeWithText(target, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("4 / 10").assertHasClickAction().performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(1L, 2L, 3L), clicks)
+            available.value = false
+        }
+        compose.onNodeWithText("4 / 10").assertDoesNotExist()
+    }
+
+    @Test fun passwordPathKeepsOnlyAuthorizedSameVaultTrail() = exerciseTrail(false)
+
+    @Test fun vaultPathKeepsOnlyAuthorizedSameVaultTrail() = exerciseTrail(true)
+
+    private fun exerciseTrail(vault: Boolean) {
+        val child = CategoryFilter.KeePassGroupFilter(42L, "Child")
+        val nested = listOf(breadcrumbs.single().copy(isCurrent = false),
+            PasswordQuickFolderBreadcrumb("child", "Child", child, true))
+        val destination = mutableStateOf<CategoryFilter>(filter)
+        val source = KeePassListSource(42L, "Fixture", 0L)
+        val loading = KeePassListTransition("Fixture", source, false, false, true, {}, {})
+        val transition = mutableStateOf<KeePassListTransition?>(null)
+        val read = mutableStateOf(KeePassListRead(42L, null, emptyMap(), 1L, true, false, false, {}, {}))
+        val loadingLabel = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.kp_list_loading)
+        var clicked: CategoryFilter? = null
+        compose.setContent { MonicaTheme {
+            val path = if (destination.value == child) nested else breadcrumbs
+            val actions = KeePassFileActions(KeePassFileState.READY, true, true, {}, {}, {})
+                .withListTransition(transition.value, read.value)
+            if (vault) VaultV2QuickStatusBar(false, "Fallback", "S", path, destination.value,
+                null, null, null, { clicked = it }, actions)
+            else PasswordQuickFolderBreadcrumbBanner(path, destination.value, { clicked = it }, keePassFileActions = actions)
+        } }
+        compose.onNodeWithText("Synthetic path").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { destination.value = child; transition.value = loading }
+            compose.mainClock.advanceTimeBy(112)
+            compose.onNodeWithText("Synthetic path").assertIsDisplayed()
+            compose.onNodeWithContentDescription(loadingLabel).assertDoesNotExist()
+            compose.onNodeWithTag("keepass-list-status").assertDoesNotExist()
+            compose.runOnIdle { transition.value = null }
+            compose.mainClock.advanceTimeBy(800)
+            compose.onNodeWithText("Child").assertIsDisplayed()
+            compose.onNodeWithContentDescription(loadingLabel).assertDoesNotExist()
+            compose.onNodeWithText("Synthetic path").performClick()
+            compose.runOnIdle { assertEquals(filter, clicked); destination.value = filter; transition.value = loading }
+            compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithContentDescription(loadingLabel).assertIsDisplayed()
+            compose.onNodeWithText("Child").assertIsDisplayed()
+            compose.runOnIdle { transition.value = null }
+            compose.mainClock.advanceTimeBy(48)
+            compose.onNodeWithText("Child").assertDoesNotExist()
+            compose.runOnIdle { transition.value = loading.copy(locked = true); read.value = read.value.copy(locked = true) }
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithText("Synthetic path").assertDoesNotExist()
+            compose.onNodeWithTag("keepass-list-unlock").assertExists()
+            compose.runOnIdle { transition.value = loading; read.value = read.value.copy(databaseId = 43L, locked = false) }
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithTag("keepass-list-status", useUnmergedTree = true).assertExists()
+            compose.onNodeWithText("Synthetic path").assertDoesNotExist()
+            compose.runOnIdle { read.value = read.value.copy(visible = false) }
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithTag("keepass-list-status", useUnmergedTree = true).assertDoesNotExist()
+        } finally { compose.mainClock.autoAdvance = true }
     }
 
     @Test fun realMergeMenuNeedsNoSourcePickerAndSuccessRestoresPath() = runBlocking {
@@ -100,13 +225,6 @@ class KeePassPathStatusUiTest {
             }
         } }
         fun listY() = compose.onNodeWithTag("following-list").fetchSemanticsNode().boundsInRoot.top
-        fun capture(name: String) {
-            if (InstrumentationRegistry.getArguments().getString("captureKeePassPath") != "true") return
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            java.io.File(context.filesDir, "keepass-path-$name.png").outputStream().use {
-                compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-            }
-        }
         compose.onNodeWithText("Synthetic path").assertExists()
         compose.onAllNodesWithTag("keepass-file-status").assertCountEquals(0)
         val pathY = listY()
