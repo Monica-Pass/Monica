@@ -302,8 +302,6 @@ class BiometricAuthHelper(
                 if (description != null) setDescription(description)
             }
 
-        AppLauncherIconManager.applyBiometricPromptBranding(appContext, builder)
-
         builder.setNegativeButtonText(negativeButtonText)
 
         return builder.build().also {

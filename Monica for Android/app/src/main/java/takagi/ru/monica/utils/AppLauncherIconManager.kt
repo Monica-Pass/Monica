@@ -8,8 +8,6 @@ import takagi.ru.monica.MainActivity
 import takagi.ru.monica.R
 import takagi.ru.monica.data.AppLauncherIcon
 import takagi.ru.monica.data.AppLauncherLabel
-import java.lang.reflect.Method
-import java.util.concurrent.ConcurrentHashMap
 
 object AppLauncherIconManager {
     private const val COMPAT_MODERN_ALIAS = "takagi.ru.monica.ModernLauncherAlias"
@@ -23,14 +21,6 @@ object AppLauncherIconManager {
     private const val VISIBLE_SNOW_LEOPARD_ALIAS = "takagi.ru.monica.SnowLeopardVisibleLauncherAlias"
     private const val VISIBLE_BLUE_STAR_PASS_ALIAS = "takagi.ru.monica.BlueStarVisibleLauncherAlias"
     private const val VISIBLE_BLUE_STAR_MONICA_ALIAS = "takagi.ru.monica.BlueStarVisibleLauncherAliasMonica"
-
-    private data class BiometricPromptBrandingMethods(
-        val logoRes: Method?,
-        val logoDescription: Method?
-    )
-
-    private val biometricPromptBrandingMethods =
-        ConcurrentHashMap<Class<*>, BiometricPromptBrandingMethods>()
 
     @Synchronized
     fun apply(context: Context, icon: AppLauncherIcon, label: AppLauncherLabel) {
@@ -62,31 +52,6 @@ object AppLauncherIconManager {
 
     fun resolveBrandingIconRes(context: Context): Int {
         return R.drawable.monica_launcher
-    }
-
-    fun applyBiometricPromptBranding(context: Context, promptInfoBuilder: Any) {
-        val builderClass = promptInfoBuilder.javaClass
-        val methods = biometricPromptBrandingMethods.computeIfAbsent(builderClass) { clazz ->
-            BiometricPromptBrandingMethods(
-                logoRes = clazz.methods.firstOrNull { method ->
-                    method.name == "setLogoRes" &&
-                        method.parameterTypes.size == 1 &&
-                        method.parameterTypes[0] == Int::class.javaPrimitiveType
-                },
-                logoDescription = clazz.methods.firstOrNull { method ->
-                    method.name == "setLogoDescription" &&
-                        method.parameterTypes.size == 1 &&
-                        CharSequence::class.java.isAssignableFrom(method.parameterTypes[0])
-                }
-            )
-        }
-
-        methods.logoRes?.let { method ->
-            runCatching { method.invoke(promptInfoBuilder, resolveBrandingIconRes(context)) }
-        }
-        methods.logoDescription?.let { method ->
-            runCatching { method.invoke(promptInfoBuilder, context.getString(R.string.app_name)) }
-        }
     }
 
     private fun repairCompatibilityLaunchTargets(context: Context) {

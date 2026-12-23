@@ -72,7 +72,6 @@ import takagi.ru.monica.ui.components.MonicaPasswordDialogAuthScreen
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.DeveloperVerificationPolicy
 import takagi.ru.monica.ui.theme.MonicaTheme
-import takagi.ru.monica.utils.AppLauncherIconManager
 import takagi.ru.monica.utils.BiometricAuthHelper
 import takagi.ru.monica.utils.SettingsManager
 
@@ -200,15 +199,14 @@ class AutofillAuthenticationActivity : AppCompatActivity() {
             }
         )
         
-        val promptInfoBuilder = BiometricPrompt.PromptInfo.Builder()
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.autofill_auth_title))
             .setSubtitle(getString(R.string.autofill_auth_subtitle))
             .setDescription(getString(R.string.autofill_auth_description))
             .setNegativeButtonText(getString(R.string.use_password))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .setConfirmationRequired(false)
-        AppLauncherIconManager.applyBiometricPromptBranding(this, promptInfoBuilder)
-        val promptInfo = promptInfoBuilder.build()
+            .build()
         
         biometricPrompt.authenticate(promptInfo)
     }
