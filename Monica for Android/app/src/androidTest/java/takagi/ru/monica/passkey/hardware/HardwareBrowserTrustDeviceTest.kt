@@ -10,9 +10,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import org.junit.*
 import org.junit.Assert.*
 import takagi.ru.monica.R
+import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.passkey.*
 
 /** Uses the emulator's real installed Chromium certificate, never a production allowlist override. */
@@ -101,6 +103,37 @@ class HardwareBrowserTrustDeviceTest {
             compose.waitUntil(5000) { browser.packageName !in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE) }
             assertTrue(browser.packageName in TrustedBrowsers.trustedPackages(context))
         }
+    }
+
+    @Test fun softwareCreationDisplaysTheAuthorizedBrowserAndOriginBeforeCancellation() {
+        assertTrue(TrustedBrowsers.setTrustScopes(context, browser, hardware = false, software = true))
+        val dao = PasswordDatabase.getDatabase(context).passkeyDao()
+        val before = runBlocking { dao.getAllPasskeysSync() }
+        val origin = "https://login.example.com"
+        val signing = context.packageManager.getPackageInfo(
+            browser.packageName, PackageManager.GET_SIGNING_CERTIFICATES
+        ).signingInfo!!
+        val caller = android.service.credentials.CallingAppInfo(browser.packageName, signing, origin)
+        val json = """{"challenge":"AQIDBA","rp":{"id":"example.com","name":"Example"},"user":{"id":"BQYH","name":"fixture","displayName":"Fixture"},"pubKeyCredParams":[{"type":"public-key","alg":-7}]}"""
+        val request = CreatePublicKeyCredentialRequest(json, clientDataHash = ByteArray(32))
+        val platform = android.service.credentials.CreateCredentialRequest(caller, request.type, request.credentialData)
+        val intent = Intent(context, PasskeyCreateActivity::class.java)
+            .putExtra("android.service.credentials.extra.CREATE_CREDENTIAL_REQUEST", platform)
+            .putExtra(MonicaCredentialProviderService.EXTRA_REQUEST_JSON, json)
+            .putExtra(MonicaCredentialProviderService.EXTRA_RP_ID, "example.com")
+            .putExtra(MonicaCredentialProviderService.EXTRA_USER_NAME, "fixture")
+            .putExtra(MonicaCredentialProviderService.EXTRA_USER_DISPLAY_NAME, "Fixture")
+        ActivityScenario.launchActivityForResult<PasskeyCreateActivity>(intent).use { scenario ->
+            compose.waitUntil(10000) { compose.onAllNodesWithText(origin).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(browser.packageName, substring = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(origin).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
+            val error = androidx.credentials.provider.PendingIntentHandler.retrieveCreateCredentialException(
+                scenario.result.resultData
+            )
+            assertTrue(error is androidx.credentials.exceptions.CreateCredentialCancellationException)
+        }
+        assertEquals(before, runBlocking { dao.getAllPasskeysSync() })
     }
 
     @Test fun returningFromSettingsRevalidatesPreviouslyAcceptedProviderRequest() {
