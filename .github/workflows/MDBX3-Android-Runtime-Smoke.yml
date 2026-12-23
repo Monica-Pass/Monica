@@ -102,20 +102,6 @@ jobs:
             --library "x86_64=$candidate" \
             --output "$GITHUB_WORKSPACE/mdbx3-x86_64-abi-report.json"
 
-      - name: Build Monica Rust JNI for emulator
-        working-directory: "monica/Monica for Android"
-        shell: bash
-        run: |
-          set -euo pipefail
-          (
-            cd rust-jni
-            cargo ndk \
-              -t x86_64 \
-              -o ../app/src/main/jniLibs \
-              build --release
-          )
-          test -f app/src/main/jniLibs/x86_64/libmonica_rust_jni.so
-
       - name: Overlay MDBX3 candidate into emulator ABI
         shell: bash
         run: |
@@ -154,6 +140,11 @@ jobs:
           selected=""
           for apk in "${apks[@]}"; do
             if unzip -Z1 "$apk" | grep -qx 'lib/x86_64/libmdbx_ffi.so'; then
+              # Check the packaged bridge, including the API 23+ Wi-Fi binding dependency.
+              bridge="$RUNNER_TEMP/libmonica_rust_jni.so"
+              unzip -p "$apk" 'lib/x86_64/libmonica_rust_jni.so' > "$bridge"
+              "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$bridge" \
+                | grep -F 'Shared library: [libandroid.so]'
               actual="$(unzip -p "$apk" 'lib/x86_64/libmdbx_ffi.so' | sha256sum | awk '{print $1}')"
               test "$actual" = "$expected" || {
                 echo "MDBX3 candidate packaging hash mismatch in $apk" >&2
