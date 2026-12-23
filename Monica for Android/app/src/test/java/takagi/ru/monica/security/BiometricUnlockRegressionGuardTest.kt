@@ -10,6 +10,23 @@ import org.junit.Test
 class BiometricUnlockRegressionGuardTest {
 
     @Test
+    fun biometricPromptsAvoidPrivilegedLogoSetters() {
+        val setters = listOf("setLogoRes", "setLogoDescription", "setLogoBitmap")
+        val sources = projectPath("app/src/main/java").walkTopDown()
+            .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
+        for (file in sources) {
+            val source = file.readSourceText()
+            if (file.name != "AppLauncherIconManager.kt" && !source.contains("BiometricPrompt")) continue
+            for (setter in setters) {
+                assertFalse(
+                    "${file.name}: $setter requires SET_BIOMETRIC_DIALOG_ADVANCED on Android 15+.",
+                    source.contains(setter)
+                )
+            }
+        }
+    }
+
+    @Test
     fun mainPasswordLoginUsesFullVaultUnlockPath() {
         val source = projectFile(
             "app/src/main/java/takagi/ru/monica/viewmodel/PasswordViewModel.kt"
