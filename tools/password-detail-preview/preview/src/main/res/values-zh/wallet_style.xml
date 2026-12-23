@@ -11,5 +11,12 @@
     <string name="ws_cinema">电影卡</string>
     <string name="ws_travel">旅行卡</string>
     <string name="ws_name">名称</string>
-    <string name="ws_number">卡号尾数</string>
+    <string name="ws_favorite">收藏</string>
+    <string name="ws_card_number">卡号</string>
+    <string name="ws_show">显示卡片信息</string>
+    <string name="ws_hide">隐藏卡片信息</string>
+    <string name="ws_expiry">有效期</string>
+    <string name="ws_security">安全码</string>
+    <string name="ws_holder">持卡人</string>
+    <string name="ws_person">陈小明</string>
 </resources>

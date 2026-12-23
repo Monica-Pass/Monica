@@ -11,5 +11,12 @@
     <string name="ws_cinema">بطاقة السينما</string>
     <string name="ws_travel">بطاقة السفر</string>
     <string name="ws_name">الاسم</string>
-    <string name="ws_number">آخر الأرقام</string>
+    <string name="ws_favorite">المفضلة</string>
+    <string name="ws_card_number">رقم البطاقة</string>
+    <string name="ws_show">إظهار التفاصيل</string>
+    <string name="ws_hide">إخفاء التفاصيل</string>
+    <string name="ws_expiry">تاريخ الانتهاء</string>
+    <string name="ws_security">رمز الأمان</string>
+    <string name="ws_holder">حامل البطاقة</string>
+    <string name="ws_person">أليكس تشين</string>
 </resources>

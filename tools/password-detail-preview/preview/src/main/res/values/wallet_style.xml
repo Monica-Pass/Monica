@@ -11,5 +11,12 @@
     <string name="ws_cinema">Cinema club</string>
     <string name="ws_travel">Travel pass</string>
     <string name="ws_name">Name</string>
-    <string name="ws_number">Ending in</string>
+    <string name="ws_favorite">Favorite</string>
+    <string name="ws_card_number">Card number</string>
+    <string name="ws_show">Show details</string>
+    <string name="ws_hide">Hide details</string>
+    <string name="ws_expiry">Expires</string>
+    <string name="ws_security">Security code</string>
+    <string name="ws_holder">Cardholder</string>
+    <string name="ws_person">Alex Chen</string>
 </resources>

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -61,7 +62,7 @@ private fun WalletFace(pass: Pass, modifier: Modifier) {
             }
             Text(str(pass.title), Modifier.weight(1f), ink, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            Text("•• " + pass.code, color = ink, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelLarge)
+            Text("•• " + pass.code, color = ink, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
         }
         Text("Monica", Modifier.align(Alignment.BottomStart).padding(20.dp), ink, fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.headlineSmall)
@@ -123,35 +124,56 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
         index = i
         settle(position, i.toFloat(), velocity) { position = it.coerceIn(0f,last.toFloat()) }
     }
-    fun back() { if (open || reveal > 0f) expand(false) else onBack() }
-    BackHandler(open || reveal > 0f) { expand(false) }
+    val inDetail by remember { derivedStateOf { open || reveal != 0f || trail > 0f } }
+    val selected by remember { derivedStateOf { if (layered) position.roundToInt() else index } }
+    val favorites = remember { mutableStateListOf<Int>() }
+    fun back() {
+        if (!inDetail) onBack() else if (open || dragging) expand(false)
+    }
+    BackHandler(inDetail) { back() }
     val changing by remember { derivedStateOf { blend.value > 0f && blend.value < 1f } }
     HighRefreshDuringMotion(dragging || job != null || changing, motion)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp,end = 16.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.df_back)) }
-            Text(str(R.string.ws_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-            listOf(false,true).forEach { mode ->
-                val active = layered == mode
-                Surface(selected = active, onClick = {
-                    if (!active && !dragging) {
-                        job?.cancel()
-                        position = index.toFloat()
-                        expand(false)
-                        layered = mode
-                    }
-                }, shape = if (active) CircleShape else RoundedCornerShape(if (mode) 6.dp else 24.dp, if (mode) 24.dp else 6.dp,
-                    if (mode) 24.dp else 6.dp, if (mode) 6.dp else 24.dp),
-                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
-                        if (LocalDensity.current.fontScale <= 1.15f) {
-                            Icon(if (mode) Icons.Rounded.Layers else Icons.Rounded.ViewCarousel, null, Modifier.size(18.dp))
+            Box(Modifier.weight(1f).height(60.dp).clipToBounds()) {
+                Row(Modifier.fillMaxSize().graphicsLayer { translationY = -size.height * reveal.coerceIn(0f,1f) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(str(R.string.ws_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                    listOf(false,true).forEach { mode ->
+                        val active = layered == mode
+                        Surface(selected = active, onClick = {
+                            if (!active && !dragging && !inDetail) {
+                                job?.cancel()
+                                if (layered) position = index.toFloat() else index = position.roundToInt()
+                                expand(false)
+                                layered = mode
+                            }
+                        }, shape = if (active) CircleShape else RoundedCornerShape(if (mode) 6.dp else 24.dp, if (mode) 24.dp else 6.dp,
+                            if (mode) 24.dp else 6.dp, if (mode) 6.dp else 24.dp),
+                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+                                if (LocalDensity.current.fontScale <= 1.15f) {
+                                    Icon(if (mode) Icons.Rounded.Layers else Icons.Rounded.ViewCarousel, null, Modifier.size(18.dp))
+                                }
+                                Text(str(if (mode) R.string.ws_flat else R.string.ws_classic), style = MaterialTheme.typography.labelLarge)
+                            }
                         }
-                        Text(str(if (mode) R.string.ws_flat else R.string.ws_classic), style = MaterialTheme.typography.labelLarge)
+                        Spacer(Modifier.width(3.dp))
                     }
                 }
-                Spacer(Modifier.width(3.dp))
+                if (inDetail) {
+                    Row(Modifier.fillMaxSize().graphicsLayer { translationY = size.height * (1f-reveal.coerceIn(0f,1f)) },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(str(passes[selected].title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                        val starred = selected in favorites
+                        IconToggleButton(starred, { if (it) favorites.add(selected) else favorites.remove(selected) }) {
+                            Icon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, str(R.string.ws_favorite))
+                        }
+                    }
+                }
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
@@ -188,7 +210,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                     extracting = true
                 }
                 when {
-                    !layered -> position = (position-dy/step*WALLET_STACK_DRAG_RESISTANCE).coerceIn(0f,last.toFloat())
+                    !layered && !inDetail && initialReveal == 0f && initialTrail == 0f -> position = (position-dy/step*WALLET_STACK_DRAG_RESISTANCE).coerceIn(0f,last.toFloat())
                     paging -> position = (position-dy/pageTravel).coerceIn(max(0,index-1).toFloat(),min(last,index+1).toFloat())
                     extracting || open || reveal != 0f || trail > 0f -> {
                         raw -= dy / travel
@@ -215,14 +237,15 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                         touch.y >= start && abs(touch.x - constraints.maxWidth / 2f) <= cw / 2f
                     ) ((touch.y-start)/gap).toInt().coerceIn(0,last) else -1
                     val slot = if (candidate >= 0) candidate else index
-                    travel = max(ch * 0.35f, start + shift + slot*gap - top)
+                    val pose = walletStackPose(slot,position,cw,ch,cw,h*0.47f)
+                    travel = max(ch * 0.35f, (if (layered) start + shift + slot*gap else pose.y) - top)
                     initialReveal = reveal
                     initialTrail = trail
                     raw = reveal
                 },
                 onDragStopped = { speed ->
                     dragging = false
-                    if (!layered) {
+                    if (!layered && !inDetail && initialReveal == 0f && initialTrail == 0f) {
                         val v = walletStackReleaseVelocity(speed,step)
                         focus(walletStackSettleTarget(position,v,last).toInt(),v)
                     } else if (paging) {
@@ -251,7 +274,16 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                             val offset = i - position
                             val behind = (-offset).coerceIn(0f,1f)
                             val depth = behind * reveal.coerceIn(0f,1f)
-                            scaleX = pose.scale + (1f-0.055f*depth-pose.scale)*p
+                            val classicY = pose.y - ch*(1f-pose.scale)/2f
+                            val progress = reveal.coerceIn(0f,1f)
+                            val classicProgress = if (i == index) reveal else if (i < index) progress else trail
+                            val destination = when {
+                                i == index -> top
+                                i < index -> -ch - (index-i)*gap
+                                else -> h + (i-index)*gap
+                            }
+                            val classicScale = pose.scale + ((if (i == index) 1f else .9f)-pose.scale)*classicProgress
+                            scaleX = classicScale + (1f-0.055f*depth-classicScale)*p
                             scaleY = scaleX
                             val y = start + shift.coerceIn(-overflow,0f) + i*gap
                             // The outgoing face stays under its successor. Lower cards travel
@@ -260,7 +292,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                             val target = top + below*pageTravel + max(0f,offset-1f)*gap - behind*top
                             val lead = if (offset == 0f) reveal else reveal.coerceIn(0f,1f)
                             val fan = lead + (trail-lead)*below
-                            translationY = (pose.y-ch*(1f-pose.scale)/2f)*(1f-p) + (y+(target-y)*fan)*p
+                            translationY = (classicY+(destination-classicY)*classicProgress)*(1f-p) + (y+(target-y)*fan)*p
                             alpha = pose.alpha + (1f-depth*depth-pose.alpha)*p
                             shadowElevation = 6.dp.toPx()
                             shape = faceShape
@@ -268,32 +300,68 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                         }.clickable {
                             when {
                                 open || reveal != 0f || trail > 0f -> expand(false)
-                                layered -> { index = i; position = i.toFloat(); expand(true) }
-                                else -> focus(i)
+                                else -> {
+                                    index = i
+                                    if (layered) position = i.toFloat()
+                                    expand(true)
+                                }
                             }
                         })
                 }
-                val details by remember { derivedStateOf { reveal > 0.48f } }
-                if (details) {
-                    val pass = passes[focused]
-                    Column(Modifier.align(Alignment.TopCenter).padding(top = height+28.dp).width(w)
-                        .graphicsLayer {
-                            val visible = ((reveal-0.48f)/0.52f).coerceIn(0f,1f) *
-                                (1f-abs(position-focused)*3f).coerceIn(0f,1f)
-                            alpha = visible * blend.value
-                            translationY = (1f-visible)*ch*0.55f
-                        }.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        listOf(str(R.string.ws_name) to str(pass.title), str(R.string.ws_number) to "••••  " + pass.code).forEachIndexed { n, pair ->
-                            Surface(shape = groupShape(n == 0,n == 1), color = MaterialTheme.colorScheme.surfaceContainer) {
-                                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(pair.first, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(pair.second, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
+                if (inDetail) {
+                    key(selected) {
+                        WalletDetails(passes[selected], Modifier.align(Alignment.TopCenter).width(w)
+                            .padding(top = height+28.dp).graphicsLayer {
+                                val distance = if (layered) abs(position-selected) else 0f
+                                val progress = ((reveal-.24f)/.76f).coerceIn(0f,1f)
+                                alpha = progress * (1f-distance*2f).coerceIn(0f,1f)
+                                translationY = (1f-progress)*size.height + distance*ch
+                            })
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WalletDetails(pass: Pass, modifier: Modifier) {
+    val bank = pass.title == R.string.ws_bank
+    var visible by remember { mutableStateOf(false) }
+    val number = if (visible) "0000  0000  0000  " else "••••  ••••  ••••  "
+    Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        WalletField(str(R.string.ws_card_number), number + pass.code, Icons.Rounded.CreditCard, true, false) {
+            IconToggleButton(visible, { visible = it }) {
+                Icon(if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    str(if (visible) R.string.ws_hide else R.string.ws_show))
+            }
+        }
+        WalletField(str(R.string.ws_expiry), "09 / 29", Icons.Rounded.CalendarToday, false, !bank)
+        if (bank) WalletField(str(R.string.ws_security), if (visible) "000" else "•••", Icons.Rounded.Lock, false, true)
+        Spacer(Modifier.height(6.dp))
+        WalletField(str(R.string.ws_holder), str(R.string.ws_person), Icons.Rounded.Person, true, false)
+        WalletField(str(R.string.ws_name), str(pass.title), pass.icon, false, true)
+    }
+}
+
+@Composable
+private fun WalletField(label: String, value: String, icon: ImageVector, first: Boolean, last: Boolean,
+    action: @Composable () -> Unit = {}) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = groupShape(first,last), color = colors.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(38.dp).background(colors.secondaryContainer, RoundedCornerShape(14.dp)), Alignment.Center) {
+                Icon(icon, null, Modifier.size(20.dp), colors.onSecondaryContainer)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                val direction = if (value.any { it.isLetter() }) TextDirection.Content else TextDirection.Ltr
+                Text(value, style = MaterialTheme.typography.titleSmall.copy(textDirection = direction),
+                    fontWeight = FontWeight.SemiBold)
+            }
+            action()
         }
     }
 }
