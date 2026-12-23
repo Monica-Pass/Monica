@@ -108,6 +108,12 @@ test('a preview build uses its rolling tag and refuses release notes for a diffe
   await assert.rejects(syncRelease(current, rolling, rolling, 'fake-token'), /does not match/);
 });
 
+test('backfill uses the Gitee catalog even when every release is missing', async t => {
+  const fetch = t.mock.method(global, 'fetch', async () => assert.fail('unexpected per-tag lookup'));
+  await syncRelease(release, refs, '', '', new Map());
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 test('manual backfill paginates, omits drafts and processes oldest first', async t => {
   t.mock.method(global, 'fetch', async url => {
     if (url.endsWith('&page=1')) return Response.json(Array(100).fill(release));
