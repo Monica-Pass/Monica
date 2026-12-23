@@ -91,6 +91,8 @@ class KeePassAddContentUiRegressionTest {
                                 onNavigateBack = { visible = false }) }
                         } } }
                         compose.waitUntil(20000) { compose.onAllNodes(hasTestTag("password_editor_title") and hasText(row.title)).fetchSemanticsNodes().isNotEmpty() }
+                        add("TAGS")
+                        scroll("password_tags_input").performTextReplacement("Team, Team；项目:甲")
                         add("NOTES"); scroll("password_content_notes").performTextReplacement("UI note\n第二行")
                         add("PAYMENT"); scroll("entry_payment_number").performTextReplacement("4242424242424242")
                         scroll("entry_payment_holder").performTextReplacement("SYNTHETIC")
@@ -144,9 +146,11 @@ class KeePassAddContentUiRegressionTest {
                         compose.waitUntil(30000) { !visible }
                         KeePassKdbxService.invalidateProcessCache(id)
                         store.refresh(id)
-                        suspend fun checkDisk() {
+                        suspend fun checkDisk(expectedTags: List<String> = listOf("Team", "项目:甲")) {
                             val browser = service.openNativeBrowser(id, true).getOrThrow()
                             val saved = requireNotNull(browser.entry(identity))
+                            assertEquals(expectedTags, saved.tags)
+                            assertTrue(saved.field(takagi.ru.monica.data.model.PasswordTags.FIELD) == null)
                             val fields = saved.fields.map { CustomFieldDraft(title = it.name, value = it.rawValue, isProtected = it.isProtected) }
                             assertEquals(PasswordContentBlocks.Kind.entries.toSet(), PasswordContentBlocks.read(fields).map { it.block!!.kind }.toSet())
                             val blocks = PasswordContentBlocks.read(fields).map { it.block!! }.associateBy { it.kind }
@@ -191,6 +195,16 @@ class KeePassAddContentUiRegressionTest {
                         compose.waitUntil(30000) { !visible }
                         KeePassKdbxService.invalidateProcessCache(id)
                         checkDisk()
+                        store.refresh(id)
+                        compose.runOnIdle { epoch++; visible = true }
+                        compose.waitUntil(20000) { compose.onAllNodes(hasTestTag("password_editor_title") and hasText(row.title)).fetchSemanticsNodes().isNotEmpty() }
+                        scroll("content_panel_TAGS").performClick()
+                        scroll(hasText(context.getString(R.string.clear))).performClick()
+                        closeDetails()
+                        compose.onNodeWithTag("password_editor_save").assertIsEnabled().performClick()
+                        compose.waitUntil(30000) { !visible }
+                        KeePassKdbxService.invalidateProcessCache(id)
+                        checkDisk(emptyList())
                     } finally {
                         compose.runOnIdle { visible = false }
                         libraries.viewModelScope.cancel(); notes.viewModelScope.cancel()

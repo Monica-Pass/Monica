@@ -49,6 +49,7 @@ import takagi.ru.monica.data.resolvedActiveStorageLocation
 import takagi.ru.monica.data.PasswordOwnership
 import takagi.ru.monica.data.PasswordArchiveSyncMeta
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.model.PasswordTags
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.data.PasswordHistoryEntry
 import takagi.ru.monica.data.PasswordHistoryManager
@@ -575,6 +576,8 @@ class PasswordViewModel internal constructor(
     private val smartDeduplicationEnabled = settingsManager?.settingsFlow?.map { 
         it.smartDeduplicationEnabled 
     }?.stateIn(viewModelScope, SharingStarted.Eagerly, true) ?: kotlinx.coroutines.flow.MutableStateFlow(true)
+    internal val passwordTagFields = customFieldRepository?.observePasswordTagFields() ?: flowOf(emptyList<CustomField>())
+
     // Cache only type metadata for the list; decoding runs off the UI thread and never writes data.
     val contentBlockTypes = (customFieldRepository?.observeContentBlockFields()
         ?: kotlinx.coroutines.flow.flowOf(emptyList<CustomField>()))
@@ -6835,7 +6838,10 @@ class PasswordViewModel internal constructor(
         }
         if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entryId)) {
             val entry = requireNotNull(monicaKeePassStore?.get(entryId))
-            if (monicaKeePassStore.fields(entryId).map { Triple(it.title, it.value, it.isProtected) } != fields.map { Triple(it.title, it.value, it.isProtected) }) {
+            val tagField = fields.singleOrNull(PasswordTags::owns)
+            val tagsChanged = tagField != null && PasswordTags.decode(tagField.value) != monicaKeePassStore.tags(entryId)
+            val submitted = fields.filterNot { it === tagField }.map { Triple(it.title, it.value, it.isProtected) }
+            if (tagsChanged || monicaKeePassStore.fields(entryId).map { Triple(it.title, it.value, it.isProtected) } != submitted) {
                 monicaKeePassStore.save(requireNotNull(entry.keepassDatabaseId), listOf(entry), mapOf(entryId to fields))
             }
             return

@@ -22,6 +22,7 @@ enum class PasswordContentSection(@StringRes val title: Int, @StringRes val desc
     PAYMENT(R.string.payment_info, R.string.password_content_payment_description, Icons.Default.CreditCard),
     CONTACT(R.string.personal_info, R.string.password_content_contact_description, Icons.Default.Person),
     ADDRESS(R.string.billing_address, R.string.password_content_address_description, Icons.Default.Home),
+    TAGS(R.string.keepass_native_tags, R.string.note_tags_placeholder, Icons.Default.Label),
     CUSTOM_FIELDS(R.string.custom_fields, R.string.password_content_fields_description, Icons.Default.List),
     ATTACHMENTS(R.string.attachments, R.string.password_content_attachments_description, Icons.Default.AttachFile),
 }

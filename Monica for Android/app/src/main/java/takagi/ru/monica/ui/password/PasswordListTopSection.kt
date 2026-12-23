@@ -52,7 +52,6 @@ import takagi.ru.monica.bitwarden.ui.UnlockVaultDialog
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
 import takagi.ru.monica.data.Category
-import takagi.ru.monica.data.CategorySelectionUiMode
 import takagi.ru.monica.data.MdbxCapability
 import takagi.ru.monica.data.PasswordCardDisplayMode
 import takagi.ru.monica.data.PasswordPageContentType
@@ -118,6 +117,7 @@ internal fun PasswordListTopSection(
     onTopActionsMenuExpandedChange: (Boolean) -> Unit,
     showStandaloneSettingsEntry: Boolean,
     onOpenStandaloneSettings: () -> Unit,
+    tagMenu: @Composable () -> Unit = {},
     isCategorySheetVisible: Boolean,
     onCategorySheetVisibleChange: (Boolean) -> Unit,
     categoryPillBoundsInWindow: androidx.compose.ui.geometry.Rect?,
@@ -280,12 +280,14 @@ internal fun PasswordListTopSection(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (!isArchiveView && appSettings.categorySelectionUiMode == CategorySelectionUiMode.CHIP_MENU) {
+                    if (!isArchiveView) {
                         PasswordFilterPanel(
                             expanded = isCategorySheetVisible,
+                            bottomSheet = appSettings.categorySelectionUiMode == takagi.ru.monica.data.CategorySelectionUiMode.BOTTOM_SHEET,
                             onDismissRequest = { onCategorySheetVisibleChange(false) }
                         ) {
                             PasswordListCategoryChipMenu(
+                                tagMenu = tagMenu,
                                 currentFilter = currentFilter,
                                 keepassDatabases = keepassDatabases,
                                 mdbxDatabases = mdbxDatabases,

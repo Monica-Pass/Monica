@@ -73,6 +73,9 @@ class CustomFieldRepository(
         }
     }
 
+    internal fun observePasswordTagFields(): Flow<List<CustomField>> =
+        customFieldDao.observeCommonSuggestionFields(listOf(takagi.ru.monica.data.model.PasswordTags.FIELD))
+
     fun observeContentBlockFields(): Flow<List<CustomField>> = customFieldDao.observeContentBlockFields()
 
     // =============== 查询操作 ===============

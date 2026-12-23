@@ -52,6 +52,7 @@
 
 ### 编辑与同步界面
 
+- 可在密码编辑页的「添加内容」中添加或移除多个标签。列表和详情展示标签，筛选菜单可同时选择多个标签，并与快捷筛选、文件夹组合使用。KDBX 条目读写原生标签。
 - [#220](https://github.com/Monica-Pass/Monica/issues/220) 在 KDBX 密码库列表和详情显示原生标签，支持按标签搜索。新建通行密钥自动添加 Passkey 标签，可在自动填充设置中自定义或清空标题后缀。编辑已有通行密钥时保留原条目的标题和标签。
 - [#219](https://github.com/Monica-Pass/Monica/pull/219) 修复从 Bitwarden 或 Vaultwarden 同步后银行卡和证件卡面无法显示的问题。支持其他客户端设置的图片文件名，替换或清除卡面时保留外部普通附件。
 - Bitwarden 登录页将服务器和账号信息分组显示，注册和密码提示可在底部面板完成。同步问题可以展开查看，冲突详情分别显示本地和云端版本。
@@ -136,6 +137,7 @@
 
 ### Editing and sync
 
+- Add or remove multiple tags from Add content in the password editor. Tags appear in the list and details. Select multiple tags to match all of them alongside quick filters and folders. KDBX entries use native tags.
 - [#220](https://github.com/Monica-Pass/Monica/issues/220) KDBX vault lists and details now show native tags, and vault searches match tags. New passkeys receive the Passkey tag and a title suffix you can change or clear in Autofill settings. Editing a passkey preserves the original entry title and tags.
 - [#219](https://github.com/Monica-Pass/Monica/pull/219) Fixed missing bank card and document images after Bitwarden or Vaultwarden sync. Monica recognizes image filenames set by other clients and keeps ordinary attachments when you replace or remove a card image.
 - Bitwarden groups server and account fields on the sign-in screen. Register or request a password hint in a bottom sheet. Expand sync issues and compare local and cloud versions in separate sections.

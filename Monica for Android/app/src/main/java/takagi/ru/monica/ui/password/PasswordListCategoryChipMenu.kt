@@ -84,7 +84,8 @@ internal fun PasswordListCategoryChipMenu(
     getKeePassGroups: (Long) -> Flow<List<KeePassGroupInfo>> = { flowOf(emptyList()) },
     onRenameCategory: ((Category, String) -> Unit)? = null,
     onExternalFolderChanged: (ExternalFolderTarget) -> Unit = {},
-    onDeleteCategory: ((Category) -> Unit)? = null
+    onDeleteCategory: ((Category) -> Unit)? = null,
+    tagMenu: @Composable () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
     val menuWidth = rememberUnifiedCategoryFilterChipMenuWidth()
@@ -195,7 +196,7 @@ internal fun PasswordListCategoryChipMenu(
             onTopModulesOrderChange = onTopModulesOrderChange,
             isExpandedStateLoaded = uiState.isExpandedStateLoaded,
         )
-
+        tagMenu()
         }
         PasswordListCategoryChipMenuBottomActions(
             categories = categories,

@@ -560,6 +560,8 @@ internal data class VaultV2VisibleListConfig(
 	val nativeOnly: Boolean = false,
 	val sort: VaultListSort = VaultListSort.TITLE_ASC,
 	val keepassTags: Map<Long, List<String>> = emptyMap(),
+	val passwordTags: Map<Long, List<String>> = emptyMap(),
+	val selectedTags: Set<String> = emptySet(),
 )
 
 private const val VAULT_V2_FAST_SCROLL_LOG_TAG = "VaultV2FastScroll"
@@ -1506,6 +1508,13 @@ private fun VaultV2Item.matchesUncategorizedQuickFilter(
 	}
 }
 
+private fun VaultV2Item.filterTags(
+    passwordTags: Map<Long, List<String>>,
+    keepassTags: Map<Long, List<String>>,
+): List<String> = if (type == VaultV2ItemType.PASSWORD && nativeToken == null && passwordEntry != null) {
+    passwordTags[passwordEntry.id] ?: nativeTags(keepassTags)
+} else nativeTags(keepassTags)
+
 internal fun buildVaultV2VisibleListState(
 	allItems: List<VaultV2Item>,
 	config: VaultV2VisibleListConfig,
@@ -1540,7 +1549,9 @@ internal fun buildVaultV2VisibleListState(
 			)
 		) return@filter false
 
-		config.normalizedQuery.isBlank() || item.nativeTags(config.keepassTags).any {
+		val tags = item.filterTags(config.passwordTags, config.keepassTags)
+		if (!tags.containsAll(config.selectedTags)) return@filter false
+		config.normalizedQuery.isBlank() || tags.any {
 			it.contains(config.normalizedQuery, ignoreCase = true)
 		} || item.searchableValues.any { value ->
 			value.contains(config.normalizedQuery, ignoreCase = true)
@@ -2839,7 +2850,14 @@ fun VaultV2Pane(
 	}
 
 	val normalizedQuery = remember(searchQuery) { searchQuery.trim() }
+	val tagFilter = rememberPasswordTagFilter(
+		passwordViewModel, visiblePasswordEntries, nativeListRead, mdbxDatabases, bitwardenVaults, bitwardenRepository,
+		selectedMdbxDatabaseId, selectedBitwardenVaultId,
+		enabled = isAuthenticated && !showOverview && !state.isArchiveView,
+	)
+	val selectedTags by tagFilter.selection
 	val hasHierarchyBreakingQuickFilter = remember(
+		selectedTags,
 		quickFilterFavorite,
 		quickFilter2fa,
 		quickFilterNotes,
@@ -2853,7 +2871,7 @@ fun VaultV2Pane(
 		quickFilterUnstacked,
 		selectedAggregateTypes,
 	) {
-		quickFilterFavorite ||
+		selectedTags.isNotEmpty() || quickFilterFavorite ||
 			quickFilter2fa ||
 			quickFilterNotes ||
 			quickFilterPasskey ||
@@ -2981,8 +2999,9 @@ fun VaultV2Pane(
 			isArchiveView = state.isArchiveView,
 		)
 	}
-	val visibleSnapshotSeed = remember(visibleSnapshotKey) {
-		if (normalizedQuery.isBlank()) {
+	val cacheVisibleList = normalizedQuery.isBlank() && selectedTags.isEmpty()
+	val visibleSnapshotSeed = remember(visibleSnapshotKey, cacheVisibleList) {
+		if (cacheVisibleList) {
 			state.visibleListSnapshots.seed(
 				key = visibleSnapshotKey,
 				fallback = VaultV2VisibleListState(),
@@ -3008,6 +3027,7 @@ fun VaultV2Pane(
         result.value
     } else emptyMap()
 	val visibleListConfig = remember(
+		tagFilter.byId, selectedTags,
 		listSnapshot?.tagsById,
 		accountRemarks,
 		appSettings.vaultListSort,
@@ -3037,6 +3057,8 @@ fun VaultV2Pane(
 	) {
 		VaultV2VisibleListConfig(
 			keepassTags = listSnapshot?.tagsById.orEmpty(),
+			passwordTags = tagFilter.byId,
+			selectedTags = selectedTags,
 			accountRemarks = accountRemarks,
 			sort = appSettings.vaultListSort,
 			overviewItemType = overviewItemType,
@@ -3127,8 +3149,15 @@ fun VaultV2Pane(
 	// Reading the lazy password batch here can either perform ICU work on Main or
 	// block Main behind the worker. Only consume the asynchronous stage's result.
 	val allItems = if (showOverview) computedListState.allItemsRaw else displayedListState.allItemsRaw
+	val tagMenu: @Composable () -> Unit = {
+		val options = allItems.asSequence()
+			.filter { it.matchesStorageFilter(storageSelection, localCategoryIdsInScope) }
+			.flatMap { it.filterTags(tagFilter.byId, listSnapshot?.tagsById.orEmpty()) }
+		PasswordTagMenu(options, tagFilter.selection)
+	}
 	val visibleListState = displayedListState.visibleListState
 	LaunchedEffect(
+		cacheVisibleList,
 		visibleSnapshotKey,
 		visibleListState,
 		displayListStateAsync.hasComputed,
@@ -3139,7 +3168,7 @@ fun VaultV2Pane(
 			displayListStateAsync.hasComputed &&
 			computedListStateAsync.hasComputed &&
 			selectedPasswordEntriesReady &&
-			normalizedQuery.isBlank()
+			cacheVisibleList
 		) {
 			state.visibleListSnapshots.update(
 				key = visibleSnapshotKey,
@@ -3597,6 +3626,7 @@ fun VaultV2Pane(
 							onDismissRequest = { isStorageFilterSheetVisible = false },
 							) {
 								PasswordListCategoryChipMenu(
+									tagMenu = tagMenu,
 									currentFilter = categoryMenuFilter,
 									keepassDatabases = keepassDatabases,
 									mdbxDatabases = mdbxDatabases,
@@ -3977,6 +4007,7 @@ fun VaultV2Pane(
 				modifier = Modifier.offset { IntOffset(0, -contentPullOffset) },
 			)
 
+			androidx.compose.runtime.CompositionLocalProvider(LocalPasswordTags provides tagFilter.byId) {
 			VaultV2List(
                 listRead = nativeListRead,
                 listTransition = listTransition,
@@ -4060,6 +4091,7 @@ fun VaultV2Pane(
 					}
 				},
 			)
+			}
 			if (listTransition == null || listTransition.visible && !listTransition.locked && listTransition.previousSource != null) ExpressiveLazyListScrollbar(
 				listState = listState,
 				modifier = Modifier
@@ -4116,6 +4148,7 @@ fun VaultV2Pane(
 						chipState = quickFilterBindings.state,
 						chipCallbacks = quickFilterBindings.callbacks,
 					)
+					tagMenu()
 				},
 			)
 		}
@@ -5357,7 +5390,10 @@ internal fun VaultV2ItemCard(
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
 				)
-				KeePassEntryTags(item.rememberNativeTags())
+				val tags = if (item.type == VaultV2ItemType.PASSWORD && item.nativeToken == null && item.keepassDatabaseId() == null) {
+					LocalPasswordTags.current[item.passwordEntry?.id].orEmpty()
+				} else item.rememberNativeTags()
+				KeePassEntryTags(tags)
 				authenticatorState?.let { state ->
 					val authenticator = item.keepassParts.firstOrNull {
 						item.type == VaultV2ItemType.PASSWORD && (it.totpItem?.id ?: 0L) > 0L

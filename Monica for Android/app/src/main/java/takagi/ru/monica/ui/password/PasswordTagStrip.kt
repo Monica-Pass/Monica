@@ -47,7 +47,7 @@ private const val MAX_COLLAPSED_TAGS = 2
 private val TAG_SHAPE = RoundedCornerShape(8.dp)
 
 @Immutable
-private data class SoftTone(
+internal data class SoftTone(
     val container: Color,
     val content: Color,
 )
@@ -290,7 +290,7 @@ private fun CollapseTagsPill(onClick: () -> Unit) {
     }
 }
 
-private fun stableSoftTone(
+internal fun stableSoftTone(
     name: String,
     colorScheme: ColorScheme,
     isDark: Boolean,

@@ -1,5 +1,9 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.password.LocalPasswordTags
+import takagi.ru.monica.ui.password.PasswordTagMenu
+import takagi.ru.monica.ui.password.rememberPasswordTagFilter
+
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.ui.screens.NativeTokenFilterChip
@@ -1175,7 +1179,14 @@ fun PasswordListContent(
     }
     
     val contentBlockTypes by viewModel.contentBlockTypes.collectAsState()
+    val tagFilter = rememberPasswordTagFilter(
+        viewModel, passwordEntries, nativeListRead, mdbxDatabases, bitwardenVaults, bitwardenRepository,
+        selectedMdbxDatabaseId, selectedBitwardenVaultId,
+        enabled = isAuthenticated && !isArchiveView,
+    )
+    val selectedTags by tagFilter.selection
     val preStackFilteredPasswordEntries = remember(
+        tagFilter.byId, selectedTags,
         contentBlockTypes,
         nativePasswordCards,
         nativeTokens.onlyTokens,
@@ -1202,7 +1213,11 @@ fun PasswordListContent(
         aggregateUiState.contentTypeFilterTypes
     ) {
         filterPreStackPasswordEntries(
-            passwordEntries = if (nativeTokens.onlyTokens) emptyList() else passwordEntries,
+            passwordEntries = when {
+                nativeTokens.onlyTokens -> emptyList()
+                selectedTags.isEmpty() -> passwordEntries
+                else -> passwordEntries.filter { tagFilter.byId[it.id].orEmpty().containsAll(selectedTags) }
+            },
             deletedItemIds = deletedItemIds,
             quickFoldersEnabledForCurrentFilter = quickFoldersEnabledForCurrentFilter,
             currentFilter = currentFilter,
@@ -1224,10 +1239,13 @@ fun PasswordListContent(
             hasActiveContentTypeFilter = aggregateUiState.hasActiveContentTypeFilter,
             contentBlockTypes = contentBlockTypes,
             contentTypeFilterTypes = aggregateUiState.contentTypeFilterTypes
-        ) + nativePasswordCards.filterNot { quickFilterNeverStack && it.id !in effectiveNoStackEntryIds }
+        ) + nativePasswordCards.filterNot {
+            selectedTags.isNotEmpty() || (quickFilterNeverStack && it.id !in effectiveNoStackEntryIds)
+        }
     }
 
     val preStackFilteredAggregateItems = remember(
+        snapshot, selectedTags,
         nativeTokens.onlyTokens,
         aggregateUiState.visibleItems,
         configuredQuickFilterItems,
@@ -1244,7 +1262,13 @@ fun PasswordListContent(
         effectiveStackCardMode
     ) {
         filterPasswordAggregateItemsByQuickFilters(
-            items = if (nativeTokens.onlyTokens) emptyList() else aggregateUiState.visibleItems,
+            items = when {
+                nativeTokens.onlyTokens -> emptyList()
+                selectedTags.isEmpty() -> aggregateUiState.visibleItems
+                else -> aggregateUiState.visibleItems.filter { item ->
+                    snapshot?.tagsById?.get(item.secureItemId ?: item.passkeyRecordId).orEmpty().containsAll(selectedTags)
+                }
+            },
             currentFilter = currentFilter,
             configuredQuickFilterItems = configuredQuickFilterItems,
             quickFilterFavorite = quickFilterFavorite,
@@ -1876,6 +1900,12 @@ fun PasswordListContent(
             onTopActionsMenuExpandedChange = { topActionsMenuExpanded = it },
             showStandaloneSettingsEntry = showStandaloneSettingsEntry,
             onOpenStandaloneSettings = onOpenStandaloneSettings,
+            tagMenu = {
+                val passwords = passwordEntries.asSequence().map { it.id }
+                val others = aggregateUiState.visibleItems.asSequence().mapNotNull { it.secureItemId ?: it.passkeyRecordId }
+                val ids = if (snapshot == null) passwords else passwords + others
+                PasswordTagMenu(ids.flatMap { tagFilter.byId[it].orEmpty() }, tagFilter.selection)
+            },
             isCategorySheetVisible = isCategorySheetVisible,
             onCategorySheetVisibleChange = { isCategorySheetVisible = it },
             categoryPillBoundsInWindow = categoryPillBoundsInWindow,
@@ -2062,7 +2092,9 @@ fun PasswordListContent(
     }
 
     RenderPasswordListTopSection()
-    RenderPasswordListMainPaneHost()
+    androidx.compose.runtime.CompositionLocalProvider(LocalPasswordTags provides tagFilter.byId) {
+        RenderPasswordListMainPaneHost()
+    }
 
     PasswordListQuickStatusDialogs(
         showQuickStatusTransferDialog = showQuickStatusTransferDialog,

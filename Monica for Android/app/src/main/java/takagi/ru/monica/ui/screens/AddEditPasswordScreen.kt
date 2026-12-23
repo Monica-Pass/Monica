@@ -68,6 +68,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import takagi.ru.monica.data.model.EntryContentFields
+import takagi.ru.monica.data.model.PasswordTags
+import takagi.ru.monica.ui.password.PasswordTagEditor
 import takagi.ru.monica.ui.components.EntrySupplementalSpecs
 import takagi.ru.monica.ui.components.EntrySupplementalFields
 import takagi.ru.monica.ui.components.PasswordContentAddButton
@@ -947,7 +949,9 @@ private fun PasswordEntryEditor(
     }
     
     // 自定义字段状态
-    val customFields = remember { defaults.fields.toMutableStateList() }
+    val initialTags = remember(source) { source?.let { (it.nativeTags + PasswordTags.read(it.ownerFields)).distinct() }.orEmpty() }
+    var tags by remember(source) { mutableStateOf(initialTags) }
+    val customFields = remember { defaults.fields.filterNot(PasswordTags::owns).toMutableStateList() }
     var customFieldsExpanded by remember { mutableStateOf(defaults.fields.isNotEmpty()) }
     var presetsMerged by remember { mutableStateOf(presetCustomFields.isNotEmpty()) }
     LaunchedEffect(isEditing, presetCustomFields) {
@@ -2125,6 +2129,7 @@ private fun PasswordEntryEditor(
         return ordered.filter { section -> when (section) {
             PasswordContentSection.DOCUMENT -> section.name in requestedContentSections || contentExtraFields.any {
                 it.title == EmbeddedWalletContent.fieldName(EmbeddedWalletContent.Kind.DOCUMENT) }
+            PasswordContentSection.TAGS -> tags.isNotEmpty() || section.name in requestedContentSections
             PasswordContentSection.NOTES -> shouldShowCategoryAndNotes()
             PasswordContentSection.AUTHENTICATOR -> shouldShowSecurityVerification()
             PasswordContentSection.PAYMENT -> shouldShowPaymentInfo()
@@ -2155,6 +2160,7 @@ private fun PasswordEntryEditor(
     fun moveContent(section: PasswordContentSection, offset: Int) = moveContentToken(section.name, offset)
     fun removeContent(section: PasswordContentSection) {
         when (section) {
+            PasswordContentSection.TAGS -> tags = emptyList()
             PasswordContentSection.DOCUMENT -> Unit
             PasswordContentSection.NOTES -> if (isMultiCredentialMode) { activeCredentialMetadata.notes = ""; activeCredentialMetadata.boundNoteId = null }
                 else { notes = ""; boundNoteId = null }
@@ -2193,7 +2199,7 @@ private fun PasswordEntryEditor(
         val selected = editingContentSection ?: return@LaunchedEffect
         // The editor dialog belongs to its lazy item: compose the selected card before opening it.
         androidx.compose.runtime.withFrameNanos { }
-        val visible = visibleContentTokens().filter { showCredentialEditorContent || it == PasswordContentSection.CUSTOM_FIELDS.name }
+        val visible = visibleContentTokens().filter { showCredentialEditorContent || it == PasswordContentSection.CUSTOM_FIELDS.name || it == PasswordContentSection.TAGS.name }
         val position = visible.indexOf(selected)
         if (position >= 0) {
             val count = editorListState.layoutInfo.totalItemsCount
@@ -2598,7 +2604,14 @@ private fun PasswordEntryEditor(
             // 快照自定义字段，并追加“用户名分离”内部转换字段（带标记）
             val urlFields = if (!isBarcodeMode && templateDraft == null) PasswordUrlRules.put(customFields.toList(), currentUrlRules(), native = bitwardenVaultId != null) else customFields.toList()
             val templateFields = templateDraft?.fields(urlFields) ?: urlFields
-            val currentCustomFields = (if (contentMode) EntryContentFields.withOrder(templateFields, requestedContentSections.toList()) else templateFields).toMutableList().apply {
+            val orderedFields = if (contentMode) {
+                EntryContentFields.withOrder(templateFields, requestedContentSections.toList())
+            } else templateFields
+            val currentCustomFields = PasswordTags.put(
+                orderedFields + defaults.fields.filter(PasswordTags::owns),
+                tags,
+                clearNative = entry?.keepassDatabaseId != null && initialTags.isNotEmpty() && tags.isEmpty(),
+            ).toMutableList().apply {
                 removeAll {
                     it.title == MONICA_USERNAME_ALIAS_FIELD_TITLE ||
                         it.title == MONICA_USERNAME_ALIAS_META_FIELD_TITLE
@@ -4368,6 +4381,12 @@ private fun PasswordEntryEditor(
             
 
                     }
+                    PasswordContentSection.TAGS -> contentItem("content_tags") {
+                        takagi.ru.monica.ui.components.EntryContentPanel(
+                            section, tags.joinToString(" · "), editingContentSection == section.name,
+                            { editingContentSection = if (it) section.name else null },
+                        ) { PasswordTagEditor(tags) { tags = it } }
+                    }
                     PasswordContentSection.CUSTOM_FIELDS -> {
             if (contentMode) {
                 val fields = if (isMultiCredentialMode && showCredentialEditorContent) activeCredentialMetadata.credentialCustomFields else customFields
@@ -4899,7 +4918,7 @@ if (!contentMode && hasExtraSection("PAYMENT")) {
         PasswordContentMenu(
             sections = when {
                 isBarcodeMode -> barcodeContentSections
-                isMultiCredentialMode && showCommonEditorContent -> listOf(PasswordContentSection.CUSTOM_FIELDS)
+                isMultiCredentialMode && showCommonEditorContent -> listOf(PasswordContentSection.TAGS, PasswordContentSection.CUSTOM_FIELDS)
                 else -> PasswordContentSection.entries.filterNot {
                     it == PasswordContentSection.AUTHENTICATOR || it == PasswordContentSection.CONTACT
                 }

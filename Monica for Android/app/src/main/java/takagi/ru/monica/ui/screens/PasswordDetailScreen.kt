@@ -2,6 +2,7 @@ package takagi.ru.monica.ui.screens
 
 import takagi.ru.monica.ui.password.rememberKeePassTags
 import takagi.ru.monica.ui.password.KeePassEntryTags
+import takagi.ru.monica.data.model.PasswordTags
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -348,6 +349,7 @@ fun PasswordDetailScreen(
         it.title == MONICA_USERNAME_ALIAS_FIELD_TITLE ||
             (hasAliasMeta && it.title == usernameAliasFallbackTitle)
     }?.value?.trim().orEmpty()
+    val tags = remember(customFields) { PasswordTags.read(customFields) }
     val displayCustomFields = remember(
         customFields,
         settings.separateUsernameAccountEnabled,
@@ -357,7 +359,8 @@ fun PasswordDetailScreen(
         customFields
             .asSequence()
             .filterNot {
-                it.title == MONICA_MANUAL_STACK_GROUP_FIELD_TITLE ||
+                PasswordTags.owns(it) ||
+                    it.title == MONICA_MANUAL_STACK_GROUP_FIELD_TITLE ||
                     it.title == MONICA_NO_STACK_FIELD_TITLE
             }
             .filterNot { it.title == takagi.ru.monica.data.model.PasswordUrlRules.FIELD || CredentialExchangeMetadata.ownsField(it.title) || it.title == ProjectCredentialGroup.FIELD || it.title == MONICA_USERNAME_ALIAS_META_FIELD_TITLE || EmbeddedWalletContent.isMetadata(it.title) || PasswordContentBlocks.owns(it.title) || takagi.ru.monica.data.model.TemplateCredentialDraft.ownsField(it.title) }
@@ -1034,12 +1037,10 @@ fun PasswordDetailScreen(
                     )
                 }
 
-                if (entry.keepassDatabaseId != null) item("keepass_tags") {
-                    KeePassEntryTags(
-                        rememberKeePassTags(entry.keepassDatabaseId, entry.id, entry.keepassEntryUuid,
-                            store = viewModel.monicaKeePassStore),
-                        expanded = true,
-                    )
+                if (entry.keepassDatabaseId != null || tags.isNotEmpty()) item("password_tags") {
+                    val native = rememberKeePassTags(entry.keepassDatabaseId, entry.id, entry.keepassEntryUuid,
+                        store = viewModel.monicaKeePassStore)
+                    KeePassEntryTags((native + tags).distinct(), expanded = true)
                 }
 
                 // Other sections must not occupy the account cards' positions while an explicit

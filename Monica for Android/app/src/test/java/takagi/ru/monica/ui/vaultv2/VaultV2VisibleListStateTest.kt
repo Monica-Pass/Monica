@@ -61,6 +61,29 @@ class VaultV2VisibleListStateTest {
         assertEquals(listOf(child, parent), result.filteredItems)
     }
 
+    @Test fun tagsIntersectWithEachOtherAndFolderAndQuickFilters() {
+        val match = passwordItem("password:1", "Alpha", 10).copy(isFavorite = true)
+        val partial = passwordItem("password:2", "Beta", 10).copy(isFavorite = true)
+        val otherFolder = passwordItem("password:3", "Gamma", 20).copy(isFavorite = true)
+        val otherFavorite = passwordItem("password:4", "Delta", 10)
+        val both = listOf("alpha", "work")
+        val options = config(setOf(PasswordPageContentType.PASSWORD),
+            storageSelection = UnifiedCategoryFilterSelection.Custom(10), localCategoryIdsInScope = setOf(10L))
+            .copy(passwordTags = mapOf(1L to both, 2L to listOf("work"), 3L to both, 4L to both),
+                selectedTags = both.toSet(), quickFilterFavorite = true)
+        val items = listOf(match, partial, otherFolder, otherFavorite)
+        assertEquals(listOf(match), buildVaultV2VisibleListState(items, options).filteredItems)
+        assertEquals(listOf(match, partial), buildVaultV2VisibleListState(items, options.copy(selectedTags = emptySet())).filteredItems)
+    }
+
+    @Test fun nativeTagsFilterKeePassRecordsOnly() {
+        val local = passwordItem("password:1", "Local", 10)
+        val native = local.copy(key = "native", passwordEntry = local.passwordEntry!!.copy(keepassDatabaseId = 20))
+        val options = config(setOf(PasswordPageContentType.PASSWORD)).copy(
+            keepassTags = mapOf(1L to listOf("work")), selectedTags = setOf("work"))
+        assertEquals(listOf(native), buildVaultV2VisibleListState(listOf(local, native), options).filteredItems)
+    }
+
     private fun config(
         displayedTypes: Set<PasswordPageContentType>,
         query: String = "",

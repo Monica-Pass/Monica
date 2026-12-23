@@ -40,6 +40,7 @@ internal class PasswordEditorSource(
     val template: TemplateCredentialDraft?,
     val templateFailed: Boolean,
     val ownerFields: List<CustomField>,
+    val nativeTags: List<String> = emptyList(),
 ) {
     val primaryIds get() = primary.passwords.mapNotNull { it.originalEntryId }
 }
@@ -177,10 +178,20 @@ internal suspend fun readPasswordEditorSource(
         val ownerFields = model.getCustomFieldsByEntryIdSync(owner)
         check((owner !in ids || ownerFields == source.ownerFields) && (selectedFields == null ||
             selected.id !in ids || selectedFields == input.fields[selected.id])) { "Credential fields changed while opening the editor" }
+        val ownerEntry = members.firstOrNull { it.id == owner } ?: selected
+        val databaseId = ownerEntry.keepassDatabaseId
+        if (databaseId != null) {
+            val tags = if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(owner)) {
+                requireNotNull(model.monicaKeePassStore).tags(owner)
+            } else {
+                takagi.ru.monica.utils.KeePassKdbxService.cachedNativeTags(databaseId, ownerEntry.keepassEntryUuid, null)
+            }
+            return@withContext source.withOwnerFields(ownerFields, tags)
+        }
         if (owner !in ids) return@withContext source.withOwnerFields(ownerFields)
     }
     source
 }
 
-private fun PasswordEditorSource.withOwnerFields(fields: List<CustomField>) = PasswordEditorSource(
-    inputs, entry, primary, otherAccounts, grouped, hasMetadata, groupsFailed, unreadable, otp, template, templateFailed, fields)
+private fun PasswordEditorSource.withOwnerFields(fields: List<CustomField>, tags: List<String> = emptyList()) = PasswordEditorSource(
+    inputs, entry, primary, otherAccounts, grouped, hasMetadata, groupsFailed, unreadable, otp, template, templateFailed, fields, tags)

@@ -117,6 +117,7 @@ import takagi.ru.monica.data.LocalKeePassDatabaseDao
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.model.PasswordTags
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.isRemoteSource
 import takagi.ru.monica.data.resolvedActiveFilePath
@@ -2498,7 +2499,7 @@ class KeePassKdbxService(
                     }
                     val current = requireNotNull(findEntryByUuid(staged.content.group, draft.uuid))
                     val edit = buildNativeEntryEditChangeSet(databaseId, draft.uuid, current, draft.fields,
-                        KeePassNativeEntryPresentationUpdate())
+                        KeePassNativeEntryPresentationUpdate(tags = draft.tags))
                     staged = applier.apply(staged, edit).updatedDatabase
                     val finalEntry = requireNotNull(findEntryByUuid(staged.content.group, draft.uuid))
                     val committed = if (original == null) finalEntry.copy(history = emptyList()) else {
@@ -5344,8 +5345,15 @@ class KeePassKdbxService(
         entry: PasswordEntry,
         plainPassword: String,
         customFields: List<KeePassCustomFieldData> = emptyList()
-    ): Entry =
-        passwordEntryWriter.buildEntry(entry, plainPassword, customFields)
+    ): Entry {
+        val tags = customFields.passwordTagField()
+        val created = passwordEntryWriter.buildEntry(entry, plainPassword, customFields.filterNot { it === tags })
+        return tags?.let { created.copy(tags = requireNotNull(PasswordTags.decode(it.value))) } ?: created
+    }
+
+    private fun List<KeePassCustomFieldData>.passwordTagField() = singleOrNull {
+        it.title == PasswordTags.FIELD && PasswordTags.decode(it.value) != null
+    }
 
     internal fun buildPasskeyEntry(passkey: PasskeyEntry): Entry =
         passkeyEntryWriter.buildPasskeyEntry(passkey)
@@ -5497,7 +5505,9 @@ class KeePassKdbxService(
             )
         }
 
-        val fieldPatch = passwordEntryWriter.buildPasswordEntryFieldPatch(entry, plainPassword, customFields, matchedContext.entry)
+        val tags = customFields.passwordTagField()
+        val fieldPatch = passwordEntryWriter.buildPasswordEntryFieldPatch(
+            entry, plainPassword, customFields.filterNot { it === tags }, matchedContext.entry)
         val resolvedDatabaseId = requireNotNull(databaseId) {
             "Foreground KeePass password update requires a database id"
         }
@@ -5511,7 +5521,8 @@ class KeePassKdbxService(
                 managedScope = KeePassManagedFieldScope.PASSWORD,
                 baseEntry = matchedContext.entry
             ),
-            includeMoveChange = true
+            includeMoveChange = true,
+            tags = tags?.let { PasswordTags.decode(it.value) }?.takeUnless { it == matchedContext.entry.tags },
         )
         val updatedDatabase = KeePassChangeSetApplier().applyAll(
             database = keePassDatabase,
@@ -5635,7 +5646,8 @@ class KeePassKdbxService(
         matchedContext: EntryTraversalContext?,
         targetGroupPath: String?,
         fieldPatch: KeePassFieldChangePatch,
-        includeMoveChange: Boolean
+        includeMoveChange: Boolean,
+        tags: List<String>? = null,
     ): List<KeePassChangeSet> {
         if (databaseId == null || databaseId <= 0 || matchedContext == null) {
             return emptyList()
@@ -5647,7 +5659,11 @@ class KeePassKdbxService(
             KeePassChangeSet(
                 databaseId = databaseId,
                 target = target,
-                operation = KeePassChangeOperation.FIELD_PATCH,
+                operation = if (tags == null) KeePassChangeOperation.FIELD_PATCH else KeePassChangeOperation.ENTRY_EDIT_PATCH,
+                entryPresentationPatch = tags?.let {
+                    KeePassEntryPresentationPatch(tags = it,
+                        basePropertiesSignature = KeePassEntryFingerprint.buildProperties(matchedContext.entry))
+                },
                 entryUuid = entryUuid,
                 baseFingerprint = baseFingerprint,
                 baseGroupPath = matchedContext.groupPath,

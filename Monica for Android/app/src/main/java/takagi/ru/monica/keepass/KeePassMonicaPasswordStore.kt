@@ -5,6 +5,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.CustomField
 import takagi.ru.monica.data.CustomFieldDraft
+import takagi.ru.monica.data.model.PasswordTags
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.PasswordHistoryEntry
 import takagi.ru.monica.data.SecureItem
@@ -29,6 +30,7 @@ internal data class KeePassMonicaPasswordDraft(
     val existing: Boolean,
     val parentGroupUuid: UUID,
     val fields: List<KeePassFieldChange>,
+    val tags: List<String>? = null,
 )
 
 internal enum class KeePassFileState { READY, BUSY, SAVED, EXTERNAL_RELOADED, RELOADED, MERGED, MERGED_CONFLICTS, RELOAD_FAILED, WRITE_FAILED }
@@ -633,7 +635,9 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 origin.browser.groups.singleOrNull { it.legacyPath == row.keepassGroupPath }
                     ?: error("KeePass group is missing or ambiguous")
             } else origin.browser.rootGroup
-            val fieldDrafts = (fieldsByIndex?.get(index) ?: fields[row.id])?.mapIndexed { fieldIndex, field ->
+            val submitted = fieldsByIndex?.get(index) ?: fields[row.id]
+            val tags = submitted?.filter(PasswordTags::owns)?.singleOrNull()
+            val fieldDrafts = submitted?.filterNot { it === tags }?.mapIndexed { fieldIndex, field ->
                 KeePassCustomFieldData(field.title, field.value, field.isProtected, fieldIndex)
             } ?: origin.customFields[row.id].orEmpty().map { KeePassCustomFieldData(it.title, it.value, it.isProtected, it.sortOrder) }
             val ssoIdentity = row.ssoRefEntryId?.takeIf(::isUiId)?.let { ref -> requireNotNull(synchronized(this) { identities[ref] }) }
@@ -651,7 +655,8 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 ?.takeIf { row.boundNoteId == priorRow?.boundNoteId }
             KeePassMonicaPasswordDraft(uuid, record != null, parent.identity.groupUuid,
                 service.buildMonicaPasswordFields(record, portableRow,
-                    origin.customFields[row.id].orEmpty().map { it.title }.toSet(), fieldDrafts, ssoUuid, noteUuid))
+                    origin.customFields[row.id].orEmpty().map { it.title }.toSet(), fieldDrafts, ssoUuid, noteUuid),
+                tags = tags?.let { PasswordTags.decode(it.value) }?.takeUnless { it == record?.tags })
         }
         val removed = synchronized(this) { removedIds.map {
             requireNotNull(identities[it]).also { identity -> check(identity.databaseId == databaseId) }.entryUuid
