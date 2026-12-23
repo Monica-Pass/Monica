@@ -43,8 +43,8 @@
     <string name="tl_ui_kind_create">新建</string>
     <string name="tl_ui_kind_restore">已復</string>
     <string name="tl_ui_kind_sync">已同步</string>
-    <string name="tl_week">近七日</string>
-    <string name="tl_month">近三十日</string>
+    <string name="tl_week">近 7 日</string>
+    <string name="tl_month">近 30 日</string>
     <string name="tl_apply">用之</string>
     <string name="tl_reset">重置</string>
     <string name="tl_cancel">罷</string>
@@ -72,9 +72,11 @@
     <string name="tl_span">%1$s – %2$s</string>
     <string name="tl_conflict">此本不可用或登入項已改，請重啟舊錄再試。</string>
     <plurals name="tl_ui_event_count">
+        <item quantity="one">凡 %1$d 事</item>
         <item quantity="other">凡 %1$d 事</item>
     </plurals>
     <plurals name="tl_ui_month_events">
+        <item quantity="one">是月 %1$d 事</item>
         <item quantity="other">是月 %1$d 事</item>
     </plurals>
 </resources>

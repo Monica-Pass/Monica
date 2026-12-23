@@ -72,17 +72,17 @@
     <string name="tl_span">%1$s – %2$s</string>
     <string name="tl_conflict">هذا الإصدار غير متاح أو تغيّر تسجيل الدخول. أعد فتح السجل وحاول مجددًا.</string>
     <plurals name="tl_ui_event_count">
-        <item quantity="zero">لا سجلات</item>
-        <item quantity="one">سجل واحد</item>
-        <item quantity="two">سجلان</item>
+        <item quantity="zero">%1$d سجل</item>
+        <item quantity="one">%1$d سجل</item>
+        <item quantity="two">%1$d سجلّان</item>
         <item quantity="few">%1$d سجلات</item>
         <item quantity="many">%1$d سجلًا</item>
         <item quantity="other">%1$d سجل</item>
     </plurals>
     <plurals name="tl_ui_month_events">
-        <item quantity="zero">لا سجلات هذا الشهر</item>
-        <item quantity="one">سجل واحد هذا الشهر</item>
-        <item quantity="two">سجلان هذا الشهر</item>
+        <item quantity="zero">%1$d سجل هذا الشهر</item>
+        <item quantity="one">%1$d سجل هذا الشهر</item>
+        <item quantity="two">%1$d سجلّان هذا الشهر</item>
         <item quantity="few">%1$d سجلات هذا الشهر</item>
         <item quantity="many">%1$d سجلًا هذا الشهر</item>
         <item quantity="other">%1$d سجل هذا الشهر</item>
