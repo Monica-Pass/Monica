@@ -6,7 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from verify_mdbx3_bundled_runtime import source_sha256, verify
+from verify_mdbx3_bundled_runtime import sha256, source_sha256, verify
 
 
 def prepare(root: Path, source: Path) -> None:
@@ -17,7 +17,8 @@ def prepare(root: Path, source: Path) -> None:
     native = provenance["schema"] == "monica-mdbx-native-integration-provenance-v3"
     base = manifest["baseCommit" if native else "base_commit"]
     expected_patch = manifest["patchSha256" if native else "patch_sha256"]
-    files = manifest["inputs" if native else "files"]
+    current = provenance["schema"] == "monica-android-mdbx3-runtime-v1"
+    files = manifest["inputs" if native or current else "files"]
     head = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
     if head != base:
         raise ValueError("MDBX checkout does not match the Android source manifest")
@@ -27,10 +28,15 @@ def prepare(root: Path, source: Path) -> None:
     if not patch.is_relative_to(engine) or source_sha256(patch) != expected_patch:
         raise ValueError("MDBX source overlay SHA-256 mismatch")
     subprocess.run(["git", "-C", str(source), "apply", "--check", str(patch)], check=True)
-    subprocess.run(["git", "-C", str(source), "apply", str(patch)], check=True)
+    subprocess.run(["git", "-C", str(source), "apply", "--index", str(patch)], check=True)
+    if current:
+        tree = subprocess.check_output(["git", "-C", str(source), "write-tree"], text=True).strip()
+        if tree != manifest["android_tree"]:
+            raise ValueError(f"Reconstructed MDBX source tree mismatch: {tree}")
     for name, expected in files.items():
         path = (source / name).resolve()
-        if not path.is_relative_to(source) or source_sha256(path) != expected:
+        digest = sha256 if current and path.suffix == ".mdbx" else source_sha256
+        if not path.is_relative_to(source) or digest(path) != expected:
             raise ValueError(f"Reconstructed MDBX source mismatch: {name}")
     print(f"Verified {len(files)} MDBX source files for the current Android bindings")
 
