@@ -122,6 +122,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -149,7 +150,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private enum class ReviewConfirmationType(
+internal enum class ReviewConfirmationType(
     @StringRes val typeLabelRes: Int,
     @StringRes val filterLabelRes: Int,
     val icon: ImageVector,
@@ -178,7 +179,7 @@ private enum class ReviewFilter(@StringRes val labelRes: Int) {
     SECURITY(R.string.sr_filter_security),
 }
 
-private data class ReviewConfirmationItem(
+internal data class ReviewConfirmationItem(
     val id: String,
     val type: ReviewConfirmationType,
     @StringRes val headlineRes: Int,
@@ -234,7 +235,7 @@ private fun seedPrimaryConfirmations(): List<ReviewConfirmationItem> = listOf(
     ),
 )
 
-private fun initialAccountQueues(): Map<Int, List<ReviewConfirmationItem>> = mapOf(
+internal fun initialAccountQueues(): Map<Int, List<ReviewConfirmationItem>> = mapOf(
     0 to seedPrimaryConfirmations(),
     1 to emptyList(),
     2 to emptyList(),
@@ -265,36 +266,37 @@ private fun ReviewConfirmationType.restPolygon(): RoundedPolygon = when (this) {
  * - `2`: Codes-only account without `identity_secret` or active web session (confirmations unavailable).
  */
 @Composable
-internal fun SteamReviewPanel(account: Int) {
+internal fun SteamReviewPanel(
+    account: Int,
+    queuesBySlot: Map<Int, List<ReviewConfirmationItem>>,
+    onQueueChange: (List<ReviewConfirmationItem>) -> Unit,
+    query: String,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+) {
     val slot = Math.floorMod(account, 3)
     val canUseConfirmations = slot != 2
     val motionEnabled = LocalApprovalMotionEnabled.current
     val motion = remember { MotionScheme.expressive() }
     val largeFont = LocalDensity.current.fontScale >= 1.45f
-    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
 
-    var queuesBySlot by remember { mutableStateOf(initialAccountQueues()) }
-    var activeFilter by remember { mutableStateOf(ReviewFilter.ALL) }
-    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
-    var singleReviewItem by remember { mutableStateOf<ReviewConfirmationItem?>(null) }
-    var pendingBatch by remember { mutableStateOf<ReviewBatchRequest?>(null) }
-    var feedback by remember { mutableStateOf<ReviewActionFeedback?>(null) }
-    var refreshing by remember { mutableStateOf(false) }
-    var checkedJustNow by remember { mutableStateOf(false) }
-
-    LaunchedEffect(slot) {
-        activeFilter = ReviewFilter.ALL
-        selectedIds = emptySet()
-        singleReviewItem = null
-        pendingBatch = null
-        feedback = null
-        refreshing = false
-        checkedJustNow = false
-    }
+    var activeFilter by remember(slot) { mutableStateOf(ReviewFilter.ALL) }
+    var selectedIds by remember(slot, query) { mutableStateOf(emptySet<String>()) }
+    var singleReviewItem by remember(slot) { mutableStateOf<ReviewConfirmationItem?>(null) }
+    var pendingBatch by remember(slot) { mutableStateOf<ReviewBatchRequest?>(null) }
+    var feedback by remember(slot) { mutableStateOf<ReviewActionFeedback?>(null) }
 
     val allItems = queuesBySlot[slot].orEmpty()
-    val visibleItems = remember(allItems, activeFilter) {
-        allItems.filter { it.type.matchesFilter(activeFilter) }
+    val matchingItems = remember(allItems, query, resources) {
+        if (query.isEmpty()) allItems else allItems.filter { item ->
+            resources.getString(item.headlineRes).contains(query, ignoreCase = true) ||
+                resources.getString(item.summaryRes).contains(query, ignoreCase = true) ||
+                resources.getString(item.type.typeLabelRes).contains(query, ignoreCase = true)
+        }
+    }
+    val visibleItems = remember(matchingItems, activeFilter) {
+        matchingItems.filter { it.type.matchesFilter(activeFilter) }
     }
     val validSelectedIds = remember(selectedIds, allItems) {
         val present = allItems.mapTo(HashSet()) { it.id }
@@ -318,7 +320,7 @@ internal fun SteamReviewPanel(account: Int) {
         if (targets.isEmpty()) return
         val targetIdSet = targets.mapTo(HashSet()) { it.id }
         val remaining = allItems.filterNot { it.id in targetIdSet }
-        queuesBySlot = queuesBySlot + (slot to remaining)
+        onQueueChange(remaining)
         selectedIds = validSelectedIds - targetIdSet
         feedback = ReviewActionFeedback(accepted = accept, removedItems = targets)
         if (activeFilter != ReviewFilter.ALL && remaining.none { it.type.matchesFilter(activeFilter) }) {
@@ -333,26 +335,15 @@ internal fun SteamReviewPanel(account: Int) {
         val restored = (current + last.removedItems)
             .distinctBy { it.id }
             .sortedBy { seedOrder[it.id] ?: Int.MAX_VALUE }
-        queuesBySlot = queuesBySlot + (slot to restored)
+        onQueueChange(restored)
         feedback = null
     }
 
     fun restoreDemoQueue() {
-        queuesBySlot = queuesBySlot + (0 to seedPrimaryConfirmations())
+        onQueueChange(seedPrimaryConfirmations())
         activeFilter = ReviewFilter.ALL
         selectedIds = emptySet()
         feedback = null
-        checkedJustNow = false
-    }
-
-    fun triggerRefresh() {
-        if (refreshing) return
-        scope.launch {
-            refreshing = true
-            delay(if (motionEnabled) 680L else 180L)
-            refreshing = false
-            checkedJustNow = true
-        }
     }
 
     val bottomPadding by animateDpAsState(
@@ -390,6 +381,7 @@ internal fun SteamReviewPanel(account: Int) {
                 )
             } else {
                 val slotItems = queuesBySlot[activeSlot].orEmpty()
+                val slotMatches = if (activeSlot == slot) matchingItems else slotItems
                 val slotVisibleItems = if (activeSlot == slot) {
                     visibleItems
                 } else {
@@ -413,29 +405,23 @@ internal fun SteamReviewPanel(account: Int) {
                     item(key = "hero") {
                         ReviewQueueHeroCard(
                             pendingCount = slotItems.size,
-                            selectionMode = slotSelectionMode,
-                            refreshing = activeSlot == slot && refreshing,
-                            checkedJustNow = activeSlot == slot && checkedJustNow,
+                            canSelect = !slotSelectionMode && slotVisibleItems.isNotEmpty(),
                             feedback = if (activeSlot == slot) feedback else null,
                             largeFont = largeFont,
                             motionEnabled = motionEnabled,
                             motion = motion,
-                            onRefresh = ::triggerRefresh,
                             onEnterSelect = {
-                                val first = slotVisibleItems.firstOrNull() ?: slotItems.firstOrNull()
-                                if (first != null) {
-                                    selectedIds = setOf(first.id)
-                                }
+                                slotVisibleItems.firstOrNull()?.let { selectedIds = setOf(it.id) }
                             },
                             onUndoFeedback = ::undoLastDecision,
                             onDismissFeedback = { feedback = null },
                         )
                     }
 
-                    if (slotItems.isNotEmpty()) {
+                    if (slotMatches.isNotEmpty()) {
                         item(key = "filters") {
                             ReviewFilterStrip(
-                                allItems = slotItems,
+                                allItems = slotMatches,
                                 activeFilter = if (activeSlot == slot) activeFilter else ReviewFilter.ALL,
                                 motionEnabled = motionEnabled,
                                 motion = motion,
@@ -450,8 +436,16 @@ internal fun SteamReviewPanel(account: Int) {
                                 canRestoreDemo = activeSlot == 0,
                                 refreshing = activeSlot == slot && refreshing,
                                 motionEnabled = motionEnabled,
-                                onRefresh = ::triggerRefresh,
+                                onRefresh = onRefresh,
                                 onRestoreDemo = ::restoreDemoQueue,
+                            )
+                        }
+                    } else if (slotMatches.isEmpty()) {
+                        item(key = "no_results") {
+                            Text(
+                                text = stringResource(R.string.no_results),
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                textAlign = TextAlign.Center,
                             )
                         }
                     } else if (slotVisibleItems.isEmpty()) {
@@ -572,19 +566,15 @@ internal fun SteamReviewPanel(account: Int) {
 @Composable
 private fun ReviewQueueHeroCard(
     pendingCount: Int,
-    selectionMode: Boolean,
-    refreshing: Boolean,
-    checkedJustNow: Boolean,
+    canSelect: Boolean,
     feedback: ReviewActionFeedback?,
     largeFont: Boolean,
     motionEnabled: Boolean,
     motion: MotionScheme,
-    onRefresh: () -> Unit,
     onEnterSelect: () -> Unit,
     onUndoFeedback: () -> Unit,
     onDismissFeedback: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val hasPending = pendingCount > 0
 
     Surface(
@@ -594,17 +584,13 @@ private fun ReviewQueueHeroCard(
         color = Color.Transparent,
     ) {
         Column {
-            Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(if (hasPending) R.string.sr_queue_title_pending else R.string.sr_queue_title_clear) +
                         if (hasPending) "  ·  $pendingCount" else "",
                     modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                 )
-                IconButton(onClick = onRefresh, enabled = !refreshing) {
-                    if (refreshing) ReviewExpressiveSpinner(colors.primary, motionEnabled, Modifier.size(26.dp))
-                    else Icon(if (checkedJustNow) Icons.Rounded.Check else Icons.Rounded.Refresh, stringResource(R.string.sr_action_refresh))
-                }
-                if (hasPending && !selectionMode) {
+                if (canSelect) {
                     IconButton(onClick = onEnterSelect, modifier = Modifier.testTag("sr_select_mode_button")) {
                         Icon(Icons.Rounded.Checklist, stringResource(R.string.sr_action_select))
                     }

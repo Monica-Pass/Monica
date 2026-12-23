@@ -3,79 +3,94 @@
 package design.monica.details.steamdesign
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource as str
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import design.monica.details.R
 import design.monica.details.sheetlab.groupShape
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.components.animateMonicaContentSize
+import kotlinx.coroutines.delay
 
 internal val steamPreviewAccounts = listOf("Orbit", "Nova", "Pixel")
 
-@Composable
-internal fun SteamConfirmationsScreen(onBack: () -> Unit) = SteamScaffold(R.string.sm_confirm, onBack) { SteamReviewPanel(it) }
+internal enum class SteamPage(@StringRes val title: Int, @StringRes val searchHint: Int, val icon: ImageVector) {
+    Confirmations(R.string.steam_section_confirmations, R.string.steam_search_confirmations_hint, Icons.Rounded.VerifiedUser),
+    Inventory(R.string.steam_section_inventory, R.string.steam_search_inventory_hint, Icons.Rounded.Inventory2),
+    Market(R.string.steam_section_market, R.string.steam_search_market_hint, Icons.Rounded.Storefront),
+}
 
 @Composable
-internal fun SteamInventoryScreen(onBack: () -> Unit) = SteamScaffold(R.string.sm_inventory, onBack) { key(it) { CommunityItems(it, market = false) } }
+internal fun SteamConfirmationsScreen(onBack: () -> Unit) = SteamScaffold(SteamPage.Confirmations, onBack)
 
 @Composable
-internal fun SteamMarketScreen(onBack: () -> Unit) = SteamScaffold(R.string.sm_market, onBack) { key(it) { CommunityItems(it, market = true) } }
+internal fun SteamInventoryScreen(onBack: () -> Unit) = SteamScaffold(SteamPage.Inventory, onBack)
 
 @Composable
-private fun SteamScaffold(title: Int, onBack: () -> Unit, content: @Composable (Int) -> Unit) {
-    val accounts = steamPreviewAccounts
+internal fun SteamMarketScreen(onBack: () -> Unit) = SteamScaffold(SteamPage.Market, onBack)
+
+@Composable
+private fun SteamScaffold(initialPage: SteamPage, onBack: () -> Unit) {
+    var page by rememberSaveable(initialPage) { mutableStateOf(initialPage) }
     var account by rememberSaveable { mutableIntStateOf(0) }
-    var picker by remember { mutableStateOf(false) }
-    var refreshing by remember(account) { mutableStateOf(false) }
-    LaunchedEffect(account, refreshing) {
-        if (refreshing) { kotlinx.coroutines.delay(750); refreshing = false }
+    var queues by remember { mutableStateOf(initialAccountQueues()) }
+    var query by rememberSaveable(account, page) { mutableStateOf("") }
+    var searching by rememberSaveable(account, page) { mutableStateOf(false) }
+    var refreshing by remember(account, page) { mutableStateOf(false) }
+    val motionEnabled = LocalExpansionAnimationsEnabled.current
+    val onRefresh = { refreshing = true }
+    BackHandler(onBack = onBack)
+    LaunchedEffect(account, page, refreshing) {
+        if (refreshing) {
+            delay(if (motionEnabled) 700L else 180L)
+            refreshing = false
+        }
     }
-    val cs = MaterialTheme.colorScheme
+
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.df_back)) }
-            Text(str(title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            if (title != R.string.sm_confirm && account != 2) {
-                IconButton({ refreshing = true },enabled = !refreshing) {
-                    if (refreshing && LocalExpansionAnimationsEnabled.current) LoadingIndicator(Modifier.size(28.dp))
-                    else Icon(Icons.Rounded.Refresh, str(R.string.sr_action_refresh))
-                }
-            }
-            Box {
-                Surface(onClick = { picker = true }, shape = CircleShape, color = cs.surfaceContainerHigh) {
-                    Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(shape = MaterialShapes.Cookie9Sided.toShape(), color = cs.primaryContainer) {
-                            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Text(accounts[account].take(1), fontWeight = FontWeight.Bold) }
-                        }
-                        Text(accounts[account], style = MaterialTheme.typography.titleSmall)
-                        Icon(Icons.Rounded.ExpandMore, str(R.string.sm_account), Modifier.size(20.dp))
-                    }
-                }
-                DropdownMenu(picker, { picker = false }) {
-                    accounts.forEachIndexed { i, name ->
-                        DropdownMenuItem(text = { Text(name) }, onClick = { account = i; picker = false },
-                            trailingIcon = { if (i == account) Icon(Icons.Rounded.Check, null) })
-                    }
-                }
+        SteamPreviewTopBar(
+            page = page,
+            onPageChange = { page = it },
+            pendingCount = queues[account].orEmpty().size,
+            account = account,
+            onAccountChange = { account = it },
+            query = query,
+            onQueryChange = { query = it },
+            searching = searching,
+            onSearchingChange = { searching = it },
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+        )
+        val pageStates = rememberSaveableStateHolder()
+        pageStates.SaveableStateProvider(page.name) {
+            if (page == SteamPage.Confirmations) {
+                SteamReviewPanel(
+                    account = account,
+                    queuesBySlot = queues,
+                    onQueueChange = { queues = queues + (account to it) },
+                    query = query.trim(),
+                    refreshing = refreshing,
+                    onRefresh = onRefresh,
+                )
+            } else {
+                key(account) { CommunityItems(account, market = page == SteamPage.Market, query = query.trim()) }
             }
         }
-        content(account)
     }
 }
 
@@ -110,23 +125,19 @@ private fun Artwork(item: Collectible, large: Boolean) {
 }
 
 @Composable
-private fun CommunityItems(account: Int, market: Boolean) {
+private fun CommunityItems(account: Int, market: Boolean, query: String) {
     val cs = MaterialTheme.colorScheme
     var tradable by rememberSaveable { mutableStateOf(false) }
     var marketable by rememberSaveable { mutableStateOf(false) }
     val grid = rememberLazyGridState()
     var game by rememberSaveable { mutableStateOf("") }
-    var query by rememberSaveable { mutableStateOf("") }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(emptySet<Collectible>()) }
+    var selected by remember(query) { mutableStateOf(emptySet<Collectible>()) }
     var review by remember { mutableStateOf(emptySet<Collectible>()) }
     val choosing = selected.isNotEmpty()
     fun toggle(item: Collectible) {
         selected = if (item in selected) selected - item else selected + item
     }
-    BackHandler(choosing || searching) {
-        if (choosing) selected = emptySet() else { searching = false; query = "" }
-    }
+    BackHandler(choosing) { selected = emptySet() }
     if (account == 2) {
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(str(R.string.sr_unavailable_body)) }
         return
@@ -139,7 +150,7 @@ private fun CommunityItems(account: Int, market: Boolean) {
     val titles = catalog.map { str(it.title) }
     val visible = all.filter {
         (game.isEmpty() || it.game == game) && (!tradable || it.tradable) && (!marketable || it.marketable) &&
-            listOf(titles[catalog.indexOf(it)], it.game, it.wear.orEmpty()).any { field -> field.contains(query.trim(), true) }
+            listOf(titles[catalog.indexOf(it)], it.game, it.wear.orEmpty()).any { field -> field.contains(query, true) }
     }
     LaunchedEffect(tradable, marketable, game, query) { if (!market && visible.isNotEmpty()) grid.scrollToItem(0) }
     val action = str(if (market) R.string.sm_withdraw else R.string.sm_sell)
@@ -150,11 +161,6 @@ private fun CommunityItems(account: Int, market: Boolean) {
                 Text(str(R.string.sm_selected, selected.size), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 if (market) TextButton({ selected = visible.toSet() }) { Text(str(R.string.sm_all)) }
                 Button({ review = selected }) { Text(action) }
-            } else if (searching) {
-                TextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(20.dp),
-                    placeholder = { Text(str(R.string.sm_search)) }, trailingIcon = {
-                        IconButton({ searching = false; query = "" }) { Icon(Icons.Rounded.Close, str(R.string.sm_close)) }
-                    })
             } else {
                 if (market) {
                     Text(str(R.string.sm_listed) + "  ·  " + visible.size, Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleMedium)
@@ -171,12 +177,13 @@ private fun CommunityItems(account: Int, market: Boolean) {
                     tradable = trade
                     marketable = sell
                 }
-                IconButton({ searching = true }) { Icon(Icons.Rounded.Search, str(R.string.sm_search)) }
             }
         }
         Spacer(Modifier.height(6.dp))
         if (visible.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(str(R.string.sm_none)) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(str(if (query.isEmpty()) R.string.sm_none else R.string.no_results))
+            }
         } else if (market) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                 itemsIndexed(visible, key = { _, item -> item.title }) { i, item ->

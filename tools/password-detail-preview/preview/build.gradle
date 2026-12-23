@@ -24,7 +24,10 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/cardwallet/CardFaceImageProcessor.kt',
             'takagi/ru/monica/ui/components/ExpressiveLazyListScrollbar.kt',
             'takagi/ru/monica/ui/components/ExpressiveScrollbarAxis.kt',
+            'takagi/ru/monica/ui/components/ExpressiveTopBar.kt',
             'takagi/ru/monica/ui/components/MonicaExpansion.kt',
+            'takagi/ru/monica/ui/components/StartupSearch.kt',
+            'takagi/ru/monica/ui/dockfab/DockSearch.kt',
             'takagi/ru/monica/ui/main/navigation/SteamDockIcon.kt',
             'takagi/ru/monica/ui/haptic/InteractionHaptics.kt',
             'takagi/ru/monica/ui/scale/InterfaceScaleProvider.kt',
@@ -41,10 +44,11 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/theme/Theme.kt',
             'takagi/ru/monica/ui/theme/Type.kt'
         include 'takagi/ru/monica/ui/password/PasswordCardEndAction.kt',
+            'takagi/ru/monica/ui/password/TopActionsMenuComponents.kt',
             'takagi/ru/monica/ui/password/PasswordStackHeader.kt',
             'takagi/ru/monica/ui/password/PasswordStackContent.kt',
             'takagi/ru/monica/ui/password/PasswordStackToggleButton.kt'
-        filesMatching(['**/CardFaceCropper.kt', '**/MonetPalette.kt', '**/BitwardenVaultMotion.kt', '**/PasswordStack*.kt']) {
+        filesMatching(['**/CardFaceCropper.kt', '**/ExpressiveTopBar.kt', '**/MonetPalette.kt', '**/BitwardenVaultMotion.kt', '**/PasswordStack*.kt']) {
             filter { line ->
                 line == 'import takagi.ru.monica.R' ? 'import design.monica.details.R' :
                     line.replace('bitwardenMotionEnabled()', 'design.monica.details.approvaldesign.LocalApprovalMotionEnabled.current')
@@ -64,7 +68,9 @@ def copyQuickSetupResources = tasks.register('copyQuickSetupResources', QuickSet
         eachFile { it.path = "drawable-nodpi/sync_${it.name}" }
         includeEmptyDirs = false
     }
-    // Keep the rail's labels in sync with Android translations without packaging unrelated resources.
+    def topBarKeys = '''search refresh clear_search topbar_close_search topbar_search_hint no_results
+        steam_switch_account steam_section_confirmations steam_section_inventory steam_section_market
+        steam_search_confirmations_hint steam_search_inventory_hint steam_search_market_hint'''.tokenize().toSet()
     def railKeys = '''kp_list_loading kp_list_loading_databases kp_list_preview kp_list_locked
         kp_list_unlock kp_list_failed kp_list_reselect_folder kp_file_busy
         kp_file_saved kp_file_external_reloaded kp_file_reloaded kp_file_merged
@@ -79,12 +85,14 @@ def copyQuickSetupResources = tasks.register('copyQuickSetupResources', QuickSet
     from(productionMain.dir('res')) {
         include 'values*/keepass_file_actions.xml', 'values*/strings_keepass_list.xml',
             'values*/bulk_delete.xml', 'values*/legacy_ui_strings.xml', 'values*/strings.xml'
-        rename { 'rail_' + it }
+        rename { 'production_' + it }
         filteringCharset = 'UTF-8'
         filter { line ->
             def match = line =~ '<string name="([a-z0-9_]+)".*</string>'
-            if (match.find() && railKeys.contains(match.group(1))) {
-                return match.group().replaceFirst('name="', 'name="rail_')
+            if (match.find()) {
+                def key = match.group(1)
+                if (topBarKeys.contains(key)) return match.group()
+                if (railKeys.contains(key)) return match.group().replaceFirst('name="', 'name="rail_')
             }
             if (line.trim().startsWith('<resources')) return '<resources>'
             return line.trim() == '</resources>' ? '</resources>' : null
