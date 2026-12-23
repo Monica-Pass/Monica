@@ -1,6 +1,7 @@
 package takagi.ru.monica.attachments
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -72,10 +73,17 @@ class EmbeddedWalletAssetDraftTest {
     @Test fun cancellationWhileReturningPreparedDraftAlsoCleansFiles() = runBlocking {
         val job = kotlinx.coroutines.Job()
         val dispatches = java.util.concurrent.atomic.AtomicInteger()
+        val initialDispatchFinished = CompletableDeferred<Unit>()
         val dispatcher = object : kotlinx.coroutines.CoroutineDispatcher() {
             override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
-                if (dispatches.incrementAndGet() > 1) job.cancel()
-                block.run()
+                if (dispatches.incrementAndGet() == 1) {
+                    block.run()
+                    // The caller has suspended while waiting for the IO result.
+                    initialDispatchFinished.complete(Unit)
+                } else {
+                    job.cancel()
+                    block.run()
+                }
             }
         }
         var copied = false
@@ -83,7 +91,9 @@ class EmbeddedWalletAssetDraftTest {
             kotlinx.coroutines.withContext(dispatcher + job) {
                 EmbeddedWalletAssetDraft.prepare(temp.root, listOf(
                     EmbeddedWalletAssetDraft.Source("ready", "image/png", AssetRole.CARD_FACE) {
-                        it.write(byteArrayOf(1, 2, 3)); copied = true
+                        initialDispatchFinished.await()
+                        it.write(byteArrayOf(1, 2, 3))
+                        copied = true
                     }
                 ))
             }
