@@ -64,6 +64,32 @@ def copyQuickSetupResources = tasks.register('copyQuickSetupResources', QuickSet
         eachFile { it.path = "drawable-nodpi/sync_${it.name}" }
         includeEmptyDirs = false
     }
+    // Keep the rail's labels in sync with Android translations without packaging unrelated resources.
+    def railKeys = '''kp_list_loading kp_list_loading_databases kp_list_preview kp_list_locked
+        kp_list_unlock kp_list_failed kp_list_reselect_folder kp_file_busy
+        kp_file_saved kp_file_external_reloaded kp_file_reloaded kp_file_merged
+        kp_file_merged_conflicts kp_file_reload_failed kp_file_failed kp_file_reload
+        legacy_ui_database_locked legacy_ui_network_unavailable legacy_ui_wifi_required legacy_ui_sync_blocked
+        legacy_ui_network_connection_failed legacy_ui_login_expired legacy_ui_write_permission_missing legacy_ui_sync_cancelled
+        legacy_ui_upload_pending legacy_ui_remote_updated legacy_ui_local_database legacy_ui_sync_keepass
+        legacy_ui_sync_mdbx legacy_ui_unsynced_count sync_conflict sync_status_pending_short
+        sync_status_syncing_short sync_status_failed_short sync_status_synced_short legacy_ui_deleting
+        legacy_ui_deleted_count legacy_ui_transfer_success batch_delete_notification_done_detail_partial batch_delete_incomplete_title
+        move copy close retry more_options'''.tokenize().toSet()
+    from(productionMain.dir('res')) {
+        include 'values*/keepass_file_actions.xml', 'values*/strings_keepass_list.xml',
+            'values*/bulk_delete.xml', 'values*/legacy_ui_strings.xml', 'values*/strings.xml'
+        rename { 'rail_' + it }
+        filteringCharset = 'UTF-8'
+        filter { line ->
+            def match = line =~ '<string name="([a-z0-9_]+)".*</string>'
+            if (match.find() && railKeys.contains(match.group(1))) {
+                return match.group().replaceFirst('name="', 'name="rail_')
+            }
+            if (line.trim().startsWith('<resources')) return '<resources>'
+            return line.trim() == '</resources>' ? '</resources>' : null
+        }
+    }
     // MonetPalette references these titles even though the wizard only offers its six original choices.
     from(productionMain.file('res/values/strings.xml')) {
         into('values')
