@@ -42,10 +42,10 @@ class RuntimeProvenanceTest(unittest.TestCase):
         self.reject_changed_bytes("src/main/java/uniffi/mdbx_ffi/mdbx_ffi.kt", "binding SHA-256 mismatch")
 
     def test_manifest_tamper_is_rejected(self):
-        self.reject_changed_bytes("NATIVE_INTEGRATION_332_SOURCE_MANIFEST.json", "manifest SHA-256 mismatch")
+        self.reject_changed_bytes("MDBX3_SOURCE_MANIFEST.json", "manifest SHA-256 mismatch")
 
     def test_overlay_tamper_is_rejected(self):
-        self.reject_changed_bytes("patches/native-integration-332.patch", "overlay SHA-256 mismatch")
+        self.reject_changed_bytes("patches/native-mdbx3.patch", "overlay SHA-256 mismatch")
 
     def test_each_native_binary_tamper_is_rejected(self):
         for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
@@ -71,6 +71,17 @@ class RuntimeProvenanceTest(unittest.TestCase):
 
     def test_historical_validation_cannot_be_claimed(self):
         self.reject_changed_provenance(lambda p: p.update(historical_validation_applies_to_current_binary=True), "historical validation")
+
+    def test_source_and_runtime_must_agree(self):
+        for field in ("base_commit", "android_tree"):
+            with self.subTest(field=field):
+                self.reject_changed_provenance(lambda p: p.update({field: "0" * 40}), "source revision")
+
+    def test_current_runtime_requires_mdbx3(self):
+        self.reject_changed_provenance(lambda p: p["runtime"].update(storage_format="MDBX-2"), "storage format")
+
+    def test_current_android_profiles(self):
+        self.reject_changed_provenance(lambda p: p["runtime"]["android_profiles"].append("Glitter"), "profiles")
 
     def test_unknown_schema_is_rejected(self):
         self.reject_changed_provenance(lambda p: p.update(schema="future-unsupported"), "unexpected provenance schema")

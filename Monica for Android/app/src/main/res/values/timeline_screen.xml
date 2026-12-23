@@ -74,9 +74,11 @@
     <plurals name="tl_ui_event_count">
         <item quantity="one">%1$d event</item>
         <item quantity="other">%1$d events</item>
+        <item quantity="many">%1$d events</item>
     </plurals>
     <plurals name="tl_ui_month_events">
         <item quantity="one">%1$d record this month</item>
         <item quantity="other">%1$d records this month</item>
+        <item quantity="many">%1$d records this month</item>
     </plurals>
 </resources>

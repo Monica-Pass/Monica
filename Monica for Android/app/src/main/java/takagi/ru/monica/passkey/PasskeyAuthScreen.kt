@@ -37,6 +37,7 @@ internal fun PasskeyAuthScreen(
     onCancel: () -> Unit,
     onUseMasterPassword: () -> Unit,
     delegatedOrigin: String? = null,
+    callingApp: String? = null,
 ) {
     val ready = phase == PasskeyAuthPhase.Ready
     val colors = MaterialTheme.colorScheme
@@ -74,6 +75,10 @@ internal fun PasskeyAuthScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         AuthDetail(Icons.Default.Language, stringResource(R.string.passkey_rp_id), passkey.rpId,
                             RoundedCornerShape(24.dp, 24.dp, 6.dp, 6.dp))
+                        if (delegatedOrigin != null && callingApp != null) {
+                            AuthDetail(Icons.Default.Apps, stringResource(R.string.passkey_requesting_app),
+                                callingApp, RoundedCornerShape(6.dp))
+                        }
                         if (delegatedOrigin != null) {
                             AuthDetail(Icons.Default.Link, stringResource(R.string.passkey_sign_in_origin),
                                 delegatedOrigin, RoundedCornerShape(6.dp))

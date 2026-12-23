@@ -24,4 +24,6 @@
     <string name="passkey_prf_bitwarden_label">PRF · Cannot transfer to Bitwarden</string>
     <string name="passkey_prf_portability_hint">Move or copy only to a destination that preserves the PRF secret. Encrypted Monica backups preserve it.</string>
     <string name="passkey_prf_transfer_reason">This transfer cannot preserve PRF. The passkey must stay at its source.</string>
+    <string name="passkey_requesting_app">Requesting app</string>
+    <string name="passkey_create_origin">Request origin</string>
 </resources>

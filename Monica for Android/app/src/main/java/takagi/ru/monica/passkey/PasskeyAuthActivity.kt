@@ -111,6 +111,7 @@ class PasskeyAuthActivity : FragmentActivity() {
     private var pendingRequestJson: String = ""
     private var pendingCallingAppInfo: CallingAppInfo? = null
     private var pendingClientDataHash: ByteArray? = null
+    private var pendingInitialDelegatedOrigin: String? = null
     
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.setLocale(newBase, StartupLanguageCache.read(newBase)))
@@ -143,7 +144,6 @@ class PasskeyAuthActivity : FragmentActivity() {
             Log.i(TAG, "providerRequest retrieved successfully")
             pendingCallingAppInfo = providerRequest.callingAppInfo
             Log.d(TAG, "CallingAppInfo: $pendingCallingAppInfo")
-            Log.d(TAG, "CallingAppInfo origin: ${PasskeyBrowserOrigin.read(this, pendingCallingAppInfo)}")
             Log.d(TAG, "CallingAppInfo packageName: ${pendingCallingAppInfo?.packageName}")
             
 
@@ -212,15 +212,7 @@ class PasskeyAuthActivity : FragmentActivity() {
                 val selected = withTimeout(LOOKUP_TIMEOUT_MILLIS) {
                     withContext(Dispatchers.IO) { loadSelectedPasskey(recordId, credentialId) }
                 }
-                lifecycle.withResumed {
-                    if (!isLookupCurrent(lockGeneration)) {
-                        cancelAuthentication()
-                        return@withResumed
-                    }
-                    lookupPending = false
-                    passkey = selected
-                    showAuthentication(selected, requestJson, credentialId, providerRequest)
-                }
+                prepareAuthentication(selected, requestJson, credentialId, providerRequest, lockGeneration)
             } catch (_: TimeoutCancellationException) {
                 failLookup(lockGeneration)
             } catch (cancelled: CancellationException) {
@@ -284,12 +276,14 @@ class PasskeyAuthActivity : FragmentActivity() {
         return selected
     }
 
-    private fun showAuthentication(
+    private suspend fun prepareAuthentication(
         currentPasskey: PasskeyEntry?,
         initialRequestJson: String,
         credentialId: String,
         providerRequest: ProviderGetCredentialRequest?,
+        lockGeneration: Long,
     ) {
+        if (!isLookupCurrent(lockGeneration)) return cancelAuthentication()
         var requestJson = initialRequestJson
         if (currentPasskey == null) {
             Log.e(TAG, "Passkey not found")
@@ -335,15 +329,24 @@ class PasskeyAuthActivity : FragmentActivity() {
             return
         }
 
+        val verdict = withTimeout(LOOKUP_TIMEOUT_MILLIS) {
+            withContext(Dispatchers.IO) {
+                PasskeyRequestValidator.validate(this@PasskeyAuthActivity, requestJson, currentPasskey.rpId, pendingCallingAppInfo)
+            }
+        }
+        lifecycle.withResumed {
+            if (!isLookupCurrent(lockGeneration)) return@withResumed cancelAuthentication()
+            lookupPending = false
+            passkey = currentPasskey
+            showAuthentication(currentPasskey, requestJson, verdict)
+        }
+    }
+
+    private fun showAuthentication(currentPasskey: PasskeyEntry, requestJson: String, verdict: PasskeyValidationVerdict) {
         val shadowEnabled = PasskeyValidationFlags.isShadowValidationEnabled(this)
         val strictEnabled = PasskeyValidationFlags.isStrictValidationEnabled(this)
-        if (shadowEnabled || strictEnabled) {
-            val verdict = PasskeyRequestValidator.validate(
-                context = this,
-                requestJson = requestJson,
-                rpId = currentPasskey.rpId,
-                callingAppInfo = pendingCallingAppInfo
-            )
+        val invalidOrigin = verdict.resolvedSource == PasskeyOriginResolver.Source.INVALID_FALLBACK
+        if (shadowEnabled || strictEnabled || invalidOrigin) {
             recordPasskeyEvent(
                 stage = "validation_done",
                 requestJson = requestJson,
@@ -368,7 +371,7 @@ class PasskeyAuthActivity : FragmentActivity() {
                 "PASSKEY_AUTH_VALIDATION",
                 "rpId=${currentPasskey.rpId}|source=${verdict.resolvedSource}|reasons=${verdict.reasons.joinToString(",")}"
             )
-            if (strictEnabled && verdict.strictBlock) {
+            if (invalidOrigin || (strictEnabled && verdict.strictBlock)) {
                 recordPasskeyEvent(
                     stage = "request_blocked",
                     requestJson = requestJson,
@@ -391,8 +394,7 @@ class PasskeyAuthActivity : FragmentActivity() {
         
         // 保存请求数据用于生物识别验证后使用
         pendingRequestJson = requestJson
-        val delegatedOrigin = PasskeyBrowserOrigin.read(this, pendingCallingAppInfo)
-
+        pendingInitialDelegatedOrigin = verdict.delegatedOrigin
         setContent {
             val settingsManager = remember { SettingsManager(this@PasskeyAuthActivity) }
             val settings by settingsManager.settingsFlow.collectAsState(
@@ -417,7 +419,8 @@ class PasskeyAuthActivity : FragmentActivity() {
             ) {
                 PasskeyAuthScreen(
                     passkey = currentPasskey,
-                    delegatedOrigin = delegatedOrigin,
+                    delegatedOrigin = verdict.delegatedOrigin,
+                    callingApp = verdict.callingAppDisplay,
                     reduceAnimations = settings.reduceAnimations,
                     phase = when {
                         signingStarted -> PasskeyAuthPhase.SigningIn
@@ -639,8 +642,14 @@ class PasskeyAuthActivity : FragmentActivity() {
                     }
                 }
                 // A compatibility fallback origin is insufficient to disclose an RP's stored data.
-                takagi.ru.monica.passkey.hardware.HardwareRequestOrigin.resolve(this@PasskeyAuthActivity,
-                    requireNotNull(pendingCallingAppInfo), passkey.rpId, pendingClientDataHash, requireLoginDelegation = true)
+                takagi.ru.monica.passkey.hardware.HardwareRequestOrigin.resolve(
+                    this@PasskeyAuthActivity,
+                    requireNotNull(pendingCallingAppInfo),
+                    passkey.rpId,
+                    pendingClientDataHash,
+                    requireLoginDelegation = true,
+                    trustScope = PasskeyBrowserOrigin.Scope.SOFTWARE,
+                )
                 check(requestAllowed())
                 PasskeyBlobAssertion.read(extensions, parts.blobs).also { result ->
                     if (evaluatePrf) {
@@ -651,38 +660,30 @@ class PasskeyAuthActivity : FragmentActivity() {
                 }
             } else PasskeyBlobAssertion.empty
             val authenticatorData = createAuthenticatorData(rpId, newSignCount.toInt(), passkey, assertion.signedExtensions)
-            
-            val origin = PasskeyOriginResolver.resolveOrigin(
-                context = this@PasskeyAuthActivity,
-                requestJson = requestJson,
-                callingAppInfo = pendingCallingAppInfo,
-                rpIdFallback = rpId
-            )
-            // 区分两种场景：
-            //  * 浏览器场景（系统已经算好 clientDataHash 交给我们）：此时浏览器自己的
-            //    clientDataJSON 里只有 {type, challenge, origin, crossOrigin}，不含
-            //    androidPackageName。如果我们额外塞 androidPackageName，RP 服务端对
-            //    返回的 clientDataJSON 做 SHA-256 会得到另一个哈希，和浏览器已经签过
-            //    名的那个对不上 → 站点报“密钥登录失败”。典型受害者是 Microsoft 登录。
-            //  * 原生 App 场景（没有 clientDataHash）：我们需要自己构造完整的
-            //    clientDataJSON 并对它签名，允许带 androidPackageName（Google GMS
-            //    的既定做法）。
+
+            val originMeta = withContext(Dispatchers.IO) {
+                PasskeyOriginResolver.resolveAfterConfirmation(
+                    this@PasskeyAuthActivity, requestJson, pendingCallingAppInfo, rpId, pendingInitialDelegatedOrigin,
+                )
+            }
+            check(requestAllowed())
+            val origin = originMeta.origin
             val isBrowserFlow = pendingClientDataHash != null
-            val androidPackageName = pendingCallingAppInfo?.packageName
-            val clientDataJson = createClientDataJson(
+            val hasDelegatedOrigin = originMeta.isDelegatedOrigin
+            val builtClientData = PasskeyClientDataBuilder.build(
                 type = "webauthn.get",
                 challenge = challengeB64,
                 origin = origin,
-                androidPackageName = if (isBrowserFlow) null else androidPackageName,
-                includeCrossOrigin = !isBrowserFlow
+                callingPackageName = pendingCallingAppInfo?.packageName,
+                hasDelegatedOrigin = hasDelegatedOrigin,
+                suppliedClientDataHash = pendingClientDataHash,
             )
-            val clientDataJsonBytes = clientDataJson.toByteArray()
-            val clientDataHash = pendingClientDataHash
-                ?: MessageDigest.getInstance("SHA-256").digest(clientDataJsonBytes)
+            val clientDataJsonBytes = builtClientData.clientDataJsonBytes
+            val clientDataHash = builtClientData.clientDataHash
             Log.d(
                 TAG,
                 "Built clientDataJSON: origin=$origin, providedClientDataHash=$isBrowserFlow, " +
-                    "hasAndroidPackageName=${!isBrowserFlow && !androidPackageName.isNullOrBlank()}, " +
+                    "hasDelegatedOrigin=$hasDelegatedOrigin, hasAndroidPackageName=${builtClientData.hasAndroidPackageName}, " +
                     "clientDataJsonSize=${clientDataJsonBytes.size}"
             )
             
@@ -804,7 +805,7 @@ class PasskeyAuthActivity : FragmentActivity() {
             rpId = rpId,
             callingPackage = pendingCallingAppInfo?.packageName,
             requestOrigin = extractRequestOrigin(requestJson),
-            callingOrigin = PasskeyBrowserOrigin.read(this, pendingCallingAppInfo),
+            callingOrigin = verdict?.delegatedOrigin ?: pendingInitialDelegatedOrigin,
             resolvedOrigin = verdict?.resolvedOrigin,
             resolvedSource = verdict?.resolvedSource?.name,
             reasons = verdict?.reasons ?: emptyList(),
@@ -875,26 +876,6 @@ class PasskeyAuthActivity : FragmentActivity() {
         )
         signature.update(data)
         return signature.sign()
-    }
-    
-    private fun createClientDataJson(
-        type: String,
-        challenge: String,
-        origin: String,
-        androidPackageName: String? = null,
-        includeCrossOrigin: Boolean = true
-    ): String {
-        return JSONObject().apply {
-            put("type", type)
-            put("challenge", challenge)
-            put("origin", origin)
-            if (!androidPackageName.isNullOrBlank()) {
-                put("androidPackageName", androidPackageName)
-            }
-            if (includeCrossOrigin) {
-                put("crossOrigin", false)
-            }
-        }.toString()
     }
 
 }

@@ -1350,7 +1350,7 @@ fun MonicaContent(
         if (settingsLoaded && isAuthenticated && !shouldRequireAuthentication && !isOnAuthRoute) {
             takagi.ru.monica.bitwarden.ui.LoginRequestPrompt(autoOpen = currentRoute != "bitwarden/account/{vaultId}")
             if (settings.bottomNavVisibility.steam || settings.dockLayout().owner(DockEntry.STEAM) != null) {
-                val mainEntry = remember(currentRoute, navController) {
+                val mainEntry = remember(navBackStackEntry, navController) {
                     runCatching { navController.getBackStackEntry(Screen.Main.routePattern) }.getOrNull()
                 }
                 if (mainEntry != null) takagi.ru.monica.steam.ui.SteamLoginPrompt(mainEntry, currentRoute == Screen.Main.routePattern)

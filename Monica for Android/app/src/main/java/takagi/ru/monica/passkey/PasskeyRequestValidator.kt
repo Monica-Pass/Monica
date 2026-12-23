@@ -11,7 +11,9 @@ data class PasskeyValidationVerdict(
     val resolvedOrigin: String,
     val resolvedSource: PasskeyOriginResolver.Source,
     val reasons: List<String>,
-    val strictBlock: Boolean
+    val strictBlock: Boolean,
+    val delegatedOrigin: String?,
+    val callingAppDisplay: String?,
 )
 
 object PasskeyRequestValidator {
@@ -24,19 +26,24 @@ object PasskeyRequestValidator {
         rpId: String?,
         callingAppInfo: CallingAppInfo?
     ): PasskeyValidationVerdict {
-        val originMeta = PasskeyOriginResolver.resolveOriginWithMeta(
-            context = context,
-            requestJson = requestJson,
-            callingAppInfo = callingAppInfo,
-            rpIdFallback = rpId
-        )
-
         val reasons = mutableListOf<String>()
         val normalizedRpId = PasskeyRpIdNormalizer.normalize(rpId)
         val requestOrigin = extractRequestOrigin(requestJson)
         val requestHost = extractHttpsHost(requestOrigin)
-        val callingOrigin = PasskeyBrowserOrigin.read(context, callingAppInfo)
+        val delegated = PasskeyBrowserOrigin.resolve(
+            context = context,
+            caller = callingAppInfo,
+            scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
+        )
+        val originMeta = PasskeyOriginResolver.resolveWithCaller(context, requestJson, callingAppInfo, rpId, delegated)
+        val callingOrigin = delegated?.origin
         val callingHost = extractHttpsHost(callingOrigin)
+
+        if (delegated?.userTrusted == true &&
+            originMeta.source == PasskeyOriginResolver.Source.INVALID_FALLBACK
+        ) {
+            reasons += "user_trusted_origin_rejected"
+        }
 
         if (!requestOrigin.isNullOrBlank() && requestHost == null && !requestOrigin.startsWith("android:")) {
             reasons += "request_origin_unparsable_or_non_https"
@@ -66,13 +73,18 @@ object PasskeyRequestValidator {
             reasons += "origin_fallback_used"
         }
 
-        val strictBlock = reasons.contains("request_origin_host_not_allowed_for_rp")
+        val strictBlock = reasons.contains("request_origin_host_not_allowed_for_rp") ||
+            reasons.contains("user_trusted_origin_rejected")
 
         return PasskeyValidationVerdict(
             resolvedOrigin = originMeta.origin,
             resolvedSource = originMeta.source,
             reasons = reasons,
-            strictBlock = strictBlock
+            strictBlock = strictBlock,
+            delegatedOrigin = originMeta.origin.takeIf { originMeta.isDelegatedOrigin },
+            callingAppDisplay = if (originMeta.isDelegatedOrigin) {
+                PasskeyBrowserOrigin.formatCallingAppDisplay(context, callingAppInfo?.packageName)
+            } else null,
         )
     }
 

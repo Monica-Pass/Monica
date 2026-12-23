@@ -72,9 +72,11 @@
     <string name="tl_span">%1$s – %2$s</string>
     <string name="tl_conflict">Bu sürüm kullanılamıyor veya giriş değişti. Geçmişi yeniden açıp tekrar deneyin.</string>
     <plurals name="tl_ui_event_count">
+        <item quantity="one">Etkinlik sayısı: %1$d</item>
         <item quantity="other">Etkinlik sayısı: %1$d</item>
     </plurals>
     <plurals name="tl_ui_month_events">
+        <item quantity="one">Bu ay: %1$d</item>
         <item quantity="other">Bu ay: %1$d</item>
     </plurals>
 </resources>

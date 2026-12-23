@@ -24,4 +24,6 @@
     <string name="passkey_prf_bitwarden_label">PRF · 無法移轉至 Bitwarden</string>
     <string name="passkey_prf_portability_hint">只能移動或複製到能保留 PRF 金鑰資料的目標。Monica 加密備份會保留這些資料。</string>
     <string name="passkey_prf_transfer_reason">此次移轉無法保留 PRF，通行密鑰將留在原處。</string>
+    <string name="passkey_requesting_app">請求應用</string>
+    <string name="passkey_create_origin">請求來源</string>
 </resources>

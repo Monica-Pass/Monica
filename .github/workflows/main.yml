@@ -105,19 +105,15 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi
           cargo install cargo-ndk --version 4.1.2 --locked
           cargo build --manifest-path rust-jni/Cargo.toml --release --locked
-          (
-            cd rust-jni
-            cargo ndk -t arm64-v8a -t armeabi-v7a -o ../app/src/main/jniLibs build --release --locked
-          )
           test -f rust-jni/target/release/libmonica_rust_jni.so
-          test -f app/src/main/jniLibs/arm64-v8a/libmonica_rust_jni.so
-          test -f app/src/main/jniLibs/armeabi-v7a/libmonica_rust_jni.so
+          # Gradle builds the Android bridge at the app's minimum API level.
+          ./gradlew :app:buildMonicaRustJniFromSource --no-daemon --stacktrace
 
       - name: Verify nearby sync with real Room and host JNI
-        run: ./gradlew :app:testDebugUnitTest --tests 'takagi.ru.monica.lansync.*' --stacktrace --no-daemon
+        run: bash ../.github/scripts/android-unit-tests.sh --tests 'takagi.ru.monica.lansync.*'
 
       - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
+        run: bash ../.github/scripts/android-unit-tests.sh
 
       - name: Upload unit test reports
         if: always()

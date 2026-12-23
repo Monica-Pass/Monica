@@ -56,10 +56,8 @@ object HardwareRequestOrigin {
         return "https://$host" + if (uri.port != -1 && uri.port != 443) ":${uri.port}" else ""
     }
 
-    @RequiresApi(34)
-    fun resolve(context: Context, caller: CallingAppInfo, rpId: String, suppliedHash: ByteArray?,
-        requireLoginDelegation: Boolean = false): String {
-        val rules = suffixes ?: synchronized(this) {
+    internal fun publicSuffixRules(context: Context): Set<String> =
+        suffixes ?: synchronized(this) {
             suffixes ?: context.assets.open("hardware_passkey_public_suffix_list.dat").bufferedReader().useLines { lines ->
                 lines.map(String::trim).filter { it.isNotEmpty() && !it.startsWith("//") }.mapNotNull { rule ->
                     val prefix = when { rule.startsWith("!") -> "!"; rule.startsWith("*.") -> "*."; else -> "" }
@@ -69,6 +67,17 @@ object HardwareRequestOrigin {
                 }.toSet()
             }.also { suffixes = it }
         }
+
+    @RequiresApi(34)
+    fun resolve(
+        context: Context,
+        caller: CallingAppInfo,
+        rpId: String,
+        suppliedHash: ByteArray?,
+        requireLoginDelegation: Boolean = false,
+        trustScope: PasskeyBrowserOrigin.Scope = PasskeyBrowserOrigin.Scope.HARDWARE,
+    ): String {
+        val rules = publicSuffixRules(context)
         val rp = try {
             canonicalHost(rpId)
         } catch (e: IllegalArgumentException) {
@@ -76,7 +85,7 @@ object HardwareRequestOrigin {
         }
         if (!registrable(rp, rules)) throw HardwareRequestException(HardwareRequestFailure.INVALID_REQUEST)
         if (caller.isOriginPopulated()) {
-            val origin = PasskeyBrowserOrigin.read(context, caller, allowUserTrusted = true)
+            val origin = PasskeyBrowserOrigin.read(context, caller, trustScope)
                 ?: throw HardwareRequestException(HardwareRequestFailure.BROWSER_NOT_TRUSTED)
             require(suppliedHash == null || suppliedHash.size == 32) { "Invalid client data hash" }
             return try {

@@ -72,9 +72,13 @@
     <string name="tl_span">%1$s – %2$s</string>
     <string name="tl_conflict">Esta versão está indisponível ou o login foi alterado. Volte a abrir o histórico e tente novamente.</string>
     <plurals name="tl_ui_event_count">
+        <item quantity="one">%1$d evento</item>
         <item quantity="other">Eventos: %1$d</item>
+        <item quantity="many">Eventos: %1$d</item>
     </plurals>
     <plurals name="tl_ui_month_events">
+        <item quantity="one">Este mês: %1$d</item>
         <item quantity="other">Este mês: %1$d</item>
+        <item quantity="many">Este mês: %1$d</item>
     </plurals>
 </resources>

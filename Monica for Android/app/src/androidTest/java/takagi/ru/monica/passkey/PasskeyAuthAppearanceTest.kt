@@ -49,7 +49,9 @@ class PasskeyAuthAppearanceTest {
         ui.runOnIdle { reduced = true }
         ui.mainClock.advanceTimeBy(400)
         verifyFrames(false)
-        ui.onNodeWithText(ctx.getString(R.string.passkey_signing_in)).assertIsDisplayed().assertIsNotEnabled()
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithText(ctx.getString(R.string.passkey_signing_in))
+            .performScrollTo().assertIsDisplayed().assertIsNotEnabled()
     }
 
     @Test fun compactHeightAndLargeTypeKeepIdentityAndActionsReachable() {

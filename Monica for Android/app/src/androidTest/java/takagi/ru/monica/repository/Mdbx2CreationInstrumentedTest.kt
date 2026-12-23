@@ -29,7 +29,7 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 @RunWith(AndroidJUnit4::class)
 class Mdbx2CreationInstrumentedTest {
     @Test
-    fun defaultEngineCreatesRoutedMdbx2Vault() = runBlocking {
+    fun defaultEngineCreatesRoutedMdbx2Vault() = runMdbxForegroundTest {
         // Glitter is format-compatible but intentionally unsupported by Android.
         // MdbxClientModePolicyTest covers its rejection without changing data.
         for (mode in listOf(MdbxTigaMode.POWER, MdbxTigaMode.MULTI, MdbxTigaMode.SKY)) {
@@ -86,17 +86,26 @@ class Mdbx2CreationInstrumentedTest {
                 passwordEntryDao = room.passwordEntryDao(),
                 mdbxRepository = MdbxRepositoryFactory.create(context, room, securityManager)
             )
-            passwordEntryId = passwordRepository.insertPasswordEntry(
-                PasswordEntry(
-                    title = "MDBX2 searchable creation marker",
-                    website = "https://example.com",
-                    username = "alice",
-                    password = "secret",
-                    mdbxDatabaseId = databaseId
-                )
+            val draft = PasswordEntry(
+                title = "MDBX2 searchable creation marker",
+                website = "https://example.com",
+                username = "alice",
+                password = "secret",
+                mdbxDatabaseId = databaseId
             )
+            if (mode == MdbxTigaMode.POWER) {
+                // The standard, password-only device profile cannot reveal POWER secrets.
+                val denied = runCatching { passwordRepository.insertPasswordEntry(draft) }.exceptionOrNull()
+                assertTrue(denied is MdbxDisclosureDeniedException)
+                assertTrue(room.passwordEntryDao().getByMdbxDatabaseIdSync(databaseId).isEmpty())
+                assertTrue(MdbxRepositoryFactory.create(context, room, securityManager)
+                    .readStoredEntries(databaseId).isEmpty())
+                continue
+            }
+            passwordEntryId = passwordRepository.insertPasswordEntry(draft)
             val inserted = room.passwordEntryDao().getPasswordEntryById(passwordEntryId)!!
-            assertEquals("password:$passwordEntryId", inserted.replicaGroupId)
+            val nativeId = requireNotNull(MdbxNativeReference.decode(inserted.mdbxNativeRef)).objectId
+            assertEquals(nativeId, inserted.replicaGroupId)
             assertEquals(
                 passwordEntryId,
                 passwordRepository.searchPasswordEntries("searchable creation marker")
@@ -126,7 +135,9 @@ class Mdbx2CreationInstrumentedTest {
             assertEquals("MDBX2 searchable restart marker", reopenedVaultEntries.single { !it.deleted }.title)
             assertEquals("bob", JSONObject(reopenedVaultEntries.single { !it.deleted }.payloadJson).getString("username"))
 
-            reopenedPasswordRepository.deletePasswordEntry(updated)
+            val refreshed = requireNotNull(reopenedPasswordRepository.getPasswordEntryById(passwordEntryId))
+            assertEquals(nativeId, MdbxNativeReference.decode(refreshed.mdbxNativeRef)?.objectId)
+            reopenedPasswordRepository.deletePasswordEntry(refreshed)
             assertTrue(
                 reopenedPasswordRepository.searchPasswordEntries("restart marker")
                     .first()
@@ -135,10 +146,9 @@ class Mdbx2CreationInstrumentedTest {
             assertTrue(
                 MdbxRepositoryFactory.create(context, room, securityManager)
                     .readStoredEntries(databaseId)
-                    .single { it.entryId == "password:$passwordEntryId" }
+                    .single { MdbxNativeReference.decode(it.nativeRef)?.objectId == nativeId }
                     .deleted
             )
-            passwordEntryId = 0L
         } finally {
             viewModel.viewModelScope.cancel()
             if (passwordEntryId > 0L) room.passwordEntryDao().deletePasswordEntryById(passwordEntryId)

@@ -1682,7 +1682,7 @@ class MultiPasswordSaveRegressionGuardTest {
             quickFolderSource.contains("selectedMdbxFolders: List<MdbxStoredFolderEntry>") &&
                 quickFolderSource.contains("buildMdbxFolderQuickFolderShortcuts") &&
                 quickFolderSource.contains("currentParentFolderId: String? = null") &&
-                quickFolderSource.contains(".filter { folder -> folder.isDirectMdbxChildOf(currentParentFolderId) }") &&
+                quickFolderSource.contains(".filter { it.folderId.isNotBlank() && it.isDirectMdbxChildOf(currentParentFolderId) }") &&
                 quickFolderSource.contains("val currentFolderId = (filter as? CategoryFilter.MdbxFolderFilter)?.folderId") &&
                 quickFolderSource.contains("currentParentFolderId = currentFolderId") &&
                 quickFolderSource.contains("internal fun MdbxStoredFolderEntry.isDirectMdbxChildOf(parentFolderId: String?)") &&
@@ -2015,7 +2015,8 @@ class MultiPasswordSaveRegressionGuardTest {
             "MdbxManagerPage.SnapshotStructure", "viewModel.closeSnapshotStructure()", "viewModel.closeCommitDiff()",
             "onShowDiff = { onShowDiff(snapshot.baseCommitId) }", "pendingRevertSnapshot", "pendingRevertSnapshot = snapshot",
             "onRevertSnapshot(snapshot.snapshotId)", "CommitObjectChangeCard(diff)", "CommitEventExplanationCard(",
-            "BackHandler(onBack = goBack)").forEach {
+            "val exitsHistoryRoute = openedFromCommitHistoryShortcut && page is MdbxManagerPage.CommitHistory",
+            "deltaState?.selectedDiffCommitId == null", "BackHandler(enabled = !exitsHistoryRoute, onBack = goBack)").forEach {
             assertTrue("Native history/conflict contract: $it", manager.contains(it))
         }
         val changeRows = manager.substringAfter("private fun FieldChangeRow(")
@@ -3258,8 +3259,8 @@ class MultiPasswordSaveRegressionGuardTest {
         val syncServiceSource = projectFile(
             "app/src/main/java/takagi/ru/monica/bitwarden/service/BitwardenSyncService.kt"
         ).readSourceText()
-        val successFullSyncCapture = syncServiceSource.substringAfter("val response = vaultApi.syncSource(", missingDelimiterValue = "")
-            .substringBefore("runCatching {\n                BitwardenSyncForensicsLogger.captureSyncCipherSnapshots")
+        val successFullSyncCapture = syncServiceSource.substringAfter("val syncResponse = snapshot.response", missingDelimiterValue = "")
+            .substringBefore("val serverCipherCount = snapshot.cipherIds.size", missingDelimiterValue = "")
 
         assertTrue(
             "Successful Bitwarden full-sync raw logging must use a lightweight summary; re-encoding the full vault JSON causes large-object GC storms during rapid page changes.",
