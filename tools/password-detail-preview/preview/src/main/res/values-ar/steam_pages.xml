@@ -29,4 +29,19 @@
     <string name="sm_token">رمز الحدث</string>
     <string name="sm_preview">معاينة فقط · لن تتم المعاملة</string>
     <string name="sm_close">إغلاق</string>
+    <string name="sm_filters">تصفية المخزون</string>
+    <string name="sm_tradable">قابل للتبادل</string>
+    <string name="sm_marketable">قابل للبيع</string>
+    <string name="sm_locked">غير قابل للتبادل</string>
+    <string name="sm_wear">التآكل %1$s</string>
+    <string name="sm_skin">AK-47 · أردواز</string>
+    <string name="sm_give">ترسل</string>
+    <string name="sm_get">تستلم</string>
+    <string name="sm_sent">1 × AWP · الخط الأحمر (تآكل طفيف)</string>
+    <string name="sm_got">2 × صندوق الشتاء</string>
+    <string name="sm_cards">3 × بطاقات تبادل لامعة</string>
+    <string name="sm_bundle">1 × حزمة ملف الخريف</string>
+    <string name="sm_operation">الإجراء</string>
+    <string name="sm_domain">النطاق</string>
+    <string name="sm_example">inventory.example</string>
 </resources>

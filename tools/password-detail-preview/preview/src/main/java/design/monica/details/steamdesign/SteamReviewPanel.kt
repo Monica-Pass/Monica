@@ -143,6 +143,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import design.monica.details.R
 import design.monica.details.approvaldesign.LocalApprovalMotionEnabled
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -540,6 +541,7 @@ internal fun SteamReviewPanel(account: Int) {
 
     singleReviewItem?.let { item ->
         SingleConfirmationReviewDialog(
+            accountLabel = steamPreviewAccounts[slot],
             item = item,
             largeFont = largeFont,
             onDismiss = { singleReviewItem = null },
@@ -1416,12 +1418,15 @@ private fun ReviewSelectionDock(
 
 @Composable
 private fun SingleConfirmationReviewDialog(
+    accountLabel: String,
     item: ReviewConfirmationItem,
     largeFont: Boolean,
     onDismiss: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
+    var loading by remember(item.id) { mutableStateOf(true) }
+    LaunchedEffect(item.id) { delay(480); loading = false }
     val colors = MaterialTheme.colorScheme
     val (typeBg, typeFg) = when (item.type) {
         ReviewConfirmationType.TRADE -> colors.secondaryContainer to colors.onSecondaryContainer
@@ -1458,6 +1463,7 @@ private fun SingleConfirmationReviewDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateMonicaContentSize()
                     .verticalScroll(rememberScrollState())
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1487,7 +1493,7 @@ private fun SingleConfirmationReviewDialog(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.sr_dialog_single_title),
+                            text = "$accountLabel · " + stringResource(item.type.typeLabelRes),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.primary,
                             fontWeight = FontWeight.SemiBold,
@@ -1512,11 +1518,24 @@ private fun SingleConfirmationReviewDialog(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = stringResource(item.summaryRes),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurface,
-                        )
+                        if (loading) {
+                            if (LocalApprovalMotionEnabled.current) LoadingIndicator(Modifier.size(32.dp).align(Alignment.CenterHorizontally))
+                            else Text(stringResource(item.summaryRes))
+                        } else {
+                            val rows = when (item.headlineRes) {
+                                R.string.sr_item_1_headline -> listOf(R.string.sm_give to R.string.sm_sent, R.string.sm_get to R.string.sm_got)
+                                R.string.sr_item_4_headline -> listOf(R.string.sm_give to R.string.sm_cards, R.string.sm_get to R.string.sm_bundle)
+                                R.string.sr_item_5_headline -> listOf(R.string.sm_operation to item.summaryRes, R.string.sm_domain to R.string.sm_example)
+                                else -> emptyList()
+                            }
+                            if (rows.isEmpty()) Text(stringResource(item.summaryRes), style = MaterialTheme.typography.bodyMedium)
+                            for ((label, value) in rows) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                                    Text(stringResource(value), style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
+                        }
 
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1586,7 +1605,7 @@ private fun SingleConfirmationReviewDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Button(
-                            onClick = onApprove,
+                            onClick = onApprove, enabled = !loading,
                             shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1617,7 +1636,7 @@ private fun SingleConfirmationReviewDialog(
                                 .fillMaxWidth()
                                 .testTag("sr_single_cancel"),
                         ) {
-                            Text(stringResource(R.string.sr_action_cancel))
+                            Text(stringResource(R.string.sm_close))
                         }
                     }
                 } else {
@@ -1645,7 +1664,7 @@ private fun SingleConfirmationReviewDialog(
                                 Text(stringResource(R.string.sr_action_reject))
                             }
                             Button(
-                                onClick = onApprove,
+                                onClick = onApprove, enabled = !loading,
                                 shape = approveShape,
                                 modifier = Modifier
                                     .weight(1f)
@@ -1663,7 +1682,7 @@ private fun SingleConfirmationReviewDialog(
                                 .align(Alignment.End)
                                 .testTag("sr_single_cancel"),
                         ) {
-                            Text(stringResource(R.string.sr_action_cancel))
+                            Text(stringResource(R.string.sm_close))
                         }
                     }
                 }

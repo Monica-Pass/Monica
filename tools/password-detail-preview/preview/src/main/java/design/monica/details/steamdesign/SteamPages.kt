@@ -26,6 +26,8 @@ import design.monica.details.sheetlab.groupShape
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 
+internal val steamPreviewAccounts = listOf("Orbit", "Nova", "Pixel")
+
 @Composable
 internal fun SteamConfirmationsScreen(onBack: () -> Unit) = SteamScaffold(R.string.sm_confirm, onBack) { SteamReviewPanel(it) }
 
@@ -37,14 +39,24 @@ internal fun SteamMarketScreen(onBack: () -> Unit) = SteamScaffold(R.string.sm_m
 
 @Composable
 private fun SteamScaffold(title: Int, onBack: () -> Unit, content: @Composable (Int) -> Unit) {
-    val accounts = listOf("Orbit", "Nova", "Pixel")
+    val accounts = steamPreviewAccounts
     var account by rememberSaveable { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf(false) }
+    var refreshing by remember(account) { mutableStateOf(false) }
+    LaunchedEffect(account, refreshing) {
+        if (refreshing) { kotlinx.coroutines.delay(750); refreshing = false }
+    }
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.df_back)) }
             Text(str(title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (title != R.string.sm_confirm && account != 2) {
+                IconButton({ refreshing = true },enabled = !refreshing) {
+                    if (refreshing && LocalExpansionAnimationsEnabled.current) LoadingIndicator(Modifier.size(28.dp))
+                    else Icon(Icons.Rounded.Refresh, str(R.string.sr_action_refresh))
+                }
+            }
             Box {
                 Surface(onClick = { picker = true }, shape = CircleShape, color = cs.surfaceContainerHigh) {
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -67,11 +79,16 @@ private fun SteamScaffold(title: Int, onBack: () -> Unit, content: @Composable (
     }
 }
 
-private data class Collectible(val title: Int, val icon: ImageVector, val game: String, val count: Int, val amount: String, val net: String)
+private data class Collectible(val title: Int, val icon: ImageVector, val game: String, val count: Int, val amount: String, val net: String,
+    val tradable: Boolean = true, val wear: String? = null) {
+    val marketable get() = amount.isNotEmpty()
+}
 private val catalog = listOf(
     Collectible(R.string.sm_case, Icons.Rounded.Inventory2, "CS2", 6, "¥ 5.75", "¥ 5.00"),
-    Collectible(R.string.sm_sticker, Icons.Rounded.AutoAwesome, "CS2", 2, "¥ 2.30", "¥ 2.00"),
-    Collectible(R.string.sm_medal, Icons.Rounded.MilitaryTech, "CS2", 1, "", ""),
+    Collectible(R.string.sm_sticker, Icons.Rounded.AutoAwesome, "CS2", 2, "¥ 2.30", "¥ 2.00", tradable = false),
+    Collectible(R.string.sm_medal, Icons.Rounded.MilitaryTech, "CS2", 1, "", "", tradable = false),
+    Collectible(R.string.sm_skin, Icons.Rounded.ColorLens, "CS2", 1, "¥ 147.78", "¥ 128.50", wear = "0.183427"),
+    Collectible(R.string.sm_token, Icons.Rounded.Token, "Steam", 1, "", ""),
     Collectible(R.string.sm_pack, Icons.Rounded.Layers, "Steam", 3, "¥ 1.15", "¥ 1.00"),
     Collectible(R.string.sm_chest, Icons.Rounded.Redeem, "Dota 2", 2, "¥ 13.80", "¥ 12.00"),
     Collectible(R.string.sm_shield, Icons.Rounded.Shield, "Dota 2", 1, "¥ 9.20", "¥ 8.00"),
@@ -86,7 +103,7 @@ private fun Artwork(item: Collectible, large: Boolean) {
     val shape = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.SoftBurst, MaterialShapes.Clover4Leaf)[i % 3].toShape()
     val color = listOf(cs.tertiaryContainer, cs.primaryContainer, cs.secondaryContainer)[i % 3]
     Surface(shape = shape, color = color) {
-        Box(Modifier.size(if (large) 74.dp else 48.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (large) 64.dp else 48.dp), contentAlignment = Alignment.Center) {
             Icon(item.icon, null, Modifier.size(if (large) 36.dp else 25.dp))
         }
     }
@@ -95,6 +112,9 @@ private fun Artwork(item: Collectible, large: Boolean) {
 @Composable
 private fun CommunityItems(account: Int, market: Boolean) {
     val cs = MaterialTheme.colorScheme
+    var tradable by rememberSaveable { mutableStateOf(false) }
+    var marketable by rememberSaveable { mutableStateOf(false) }
+    val grid = rememberLazyGridState()
     var game by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -111,9 +131,17 @@ private fun CommunityItems(account: Int, market: Boolean) {
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(str(R.string.sr_unavailable_body)) }
         return
     }
-    val all = if (market) catalog.filter { it.amount.isNotEmpty() }.drop(account * 7) else catalog.drop(account * 3)
+    val all = when {
+        market && account == 1 -> emptyList()
+        market -> catalog.filter { it.marketable }
+        else -> catalog.drop(account * 3)
+    }
     val titles = catalog.map { str(it.title) }
-    val visible = all.filter { (game.isEmpty() || it.game == game) && (titles[catalog.indexOf(it)] + it.game).contains(query.trim(), true) }
+    val visible = all.filter {
+        (game.isEmpty() || it.game == game) && (!tradable || it.tradable) && (!marketable || it.marketable) &&
+            listOf(titles[catalog.indexOf(it)], it.game, it.wear.orEmpty()).any { field -> field.contains(query.trim(), true) }
+    }
+    LaunchedEffect(tradable, marketable, game, query) { if (!market && visible.isNotEmpty()) grid.scrollToItem(0) }
     val action = str(if (market) R.string.sm_withdraw else R.string.sm_sell)
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().animateMonicaContentSize().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -138,6 +166,10 @@ private fun CommunityItems(account: Int, market: Boolean) {
                                 shape = CircleShape, label = { Text(if (label.isEmpty()) str(R.string.sr_filter_all) else label) })
                         }
                     }
+                }
+                if (!market) SteamFilterControl(tradable, marketable) { trade, sell ->
+                    tradable = trade
+                    marketable = sell
                 }
                 IconButton({ searching = true }) { Icon(Icons.Rounded.Search, str(R.string.sm_search)) }
             }
@@ -168,19 +200,34 @@ private fun CommunityItems(account: Int, market: Boolean) {
                 }
             }
         } else {
-            LazyVerticalGrid(GridCells.Adaptive(148.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+            val statusLines = if (rtl) 2 else 1
+            LazyVerticalGrid(GridCells.Adaptive((if (rtl) 166.dp else 154.dp) * scale), state = grid, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(visible, key = { it.title }) { item ->
-                    Surface(shape = RoundedCornerShape(18.dp), color = if (item in selected) cs.secondaryContainer else cs.surfaceContainer) {
+                    Surface(modifier = if (LocalExpansionAnimationsEnabled.current) Modifier.animateItem() else Modifier, shape = RoundedCornerShape(18.dp), color = if (item in selected) cs.secondaryContainer else cs.surfaceContainer) {
                         Column(Modifier.combinedClickable(enabled = item.amount.isNotEmpty(),
                             onClick = { if (choosing) toggle(item) else review = setOf(item) }, onLongClick = { toggle(item) }).padding(12.dp)) {
-                            Box(Modifier.fillMaxWidth().height(86.dp)) {
+                            Box(Modifier.fillMaxWidth().height(76.dp)) {
                                 Box(Modifier.align(Alignment.Center)) { Artwork(item, true) }
                                 if (item in selected) Icon(Icons.Rounded.CheckCircle, null, Modifier.align(Alignment.TopEnd), tint = cs.primary)
                                 else if (item.count > 1) Text("×" + item.count, Modifier.align(Alignment.TopEnd), style = MaterialTheme.typography.labelMedium)
                             }
-                            Text(str(item.title), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(if (item.amount.isEmpty()) str(R.string.sm_unavailable) else item.game, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            Text(str(item.title), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(item.game, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                item.wear?.let { Text(str(R.string.sm_wear, it), style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+                            }
+                            val trade = str(if (item.tradable) R.string.sm_tradable else R.string.sm_locked)
+                            val listing = str(if (item.marketable) R.string.sm_marketable else R.string.sm_unavailable)
+                            Text(androidx.compose.ui.text.buildAnnotatedString {
+                                append(trade + " · ")
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = if (item.marketable) cs.primary else cs.onSurfaceVariant))
+                                append(listing)
+                                pop()
+                            }, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,
+                                minLines = statusLines, maxLines = statusLines, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

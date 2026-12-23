@@ -29,4 +29,19 @@
     <string name="sm_token">Event token</string>
     <string name="sm_preview">Preview only · No transaction</string>
     <string name="sm_close">Close</string>
+    <string name="sm_filters">Inventory filters</string>
+    <string name="sm_tradable">Tradable</string>
+    <string name="sm_marketable">Marketable</string>
+    <string name="sm_locked">Not tradable</string>
+    <string name="sm_wear">Wear %1$s</string>
+    <string name="sm_skin">AK-47 · Slate</string>
+    <string name="sm_give">You give</string>
+    <string name="sm_get">You receive</string>
+    <string name="sm_sent">1 × AWP · Redline (Minimal Wear)</string>
+    <string name="sm_got">2 × Winter cases</string>
+    <string name="sm_cards">3 × Foil trading cards</string>
+    <string name="sm_bundle">1 × Autumn profile bundle</string>
+    <string name="sm_operation">Action</string>
+    <string name="sm_domain">Domain</string>
+    <string name="sm_example">inventory.example</string>
 </resources>

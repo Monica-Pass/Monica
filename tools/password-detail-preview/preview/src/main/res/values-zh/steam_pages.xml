@@ -12,7 +12,7 @@
     <string name="sm_listed">在售物品</string>
     <string name="sm_receive">你将收到</string>
     <string name="sm_buyer">买家支付</string>
-    <string name="sm_unavailable">不可出售</string>
+    <string name="sm_unavailable">不可上架</string>
     <string name="sm_none">暂无物品</string>
     <string name="sm_selected">已选 %1$d 项</string>
     <string name="sm_case">千瓦武器箱</string>
@@ -29,4 +29,19 @@
     <string name="sm_token">活动代币</string>
     <string name="sm_preview">仅预览，不会提交交易</string>
     <string name="sm_close">关闭</string>
+    <string name="sm_filters">库存筛选</string>
+    <string name="sm_tradable">可交易</string>
+    <string name="sm_marketable">可上架</string>
+    <string name="sm_locked">不可交易</string>
+    <string name="sm_wear">磨损 %1$s</string>
+    <string name="sm_skin">AK-47 · 墨岩</string>
+    <string name="sm_give">送出</string>
+    <string name="sm_get">获得</string>
+    <string name="sm_sent">1 × AWP · 红线（略有磨损）</string>
+    <string name="sm_got">2 × 冬季武器箱</string>
+    <string name="sm_cards">3 × 闪亮集换式卡牌</string>
+    <string name="sm_bundle">1 × 秋季个人资料组合</string>
+    <string name="sm_operation">操作</string>
+    <string name="sm_domain">绑定域名</string>
+    <string name="sm_example">inventory.example</string>
 </resources>
