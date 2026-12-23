@@ -2,8 +2,10 @@
 
 const { createHash } = require('node:crypto');
 const { appendFileSync, mkdtempSync, rmSync } = require('node:fs');
+const https = require('node:https');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const { Readable } = require('node:stream');
 const { setTimeout: sleep } = require('node:timers/promises');
 const { runGit, tagFromRefs } = require('./sync-atomgit-tag');
 
@@ -78,14 +80,17 @@ async function request(url, { method = 'GET', body, optional = false, binary = f
     try {
       response = await fetch(url, {
         method, headers, body, redirect: binary ? 'follow' : 'error',
-        signal: AbortSignal.timeout(binary || body instanceof FormData ? 900000 : 60000),
+        signal: AbortSignal.timeout(binary ? 900000 : 60000),
       });
       if (optional && response.status === 404) return null;
       if (!response.ok) throw new Error(`${method} ${url}: HTTP ${response.status}`);
       return await (binary ? response.blob() : response.json());
     } catch (error) {
       const transient = !response || response.status === 429 || response.status >= 500;
-      if (method !== 'GET' || !transient || attempt >= 3) throw error;
+      if (method !== 'GET' || !transient || attempt >= 3) {
+        if (!response) throw new Error(`${method} ${url}: ${error.cause?.code || error.name}`);
+        throw error;
+      }
       await sleep(2000 * attempt);
     }
   }
@@ -141,6 +146,36 @@ function missingAssets(assets, existing) {
   });
 }
 
+// fetch can time out waiting for headers while a large multipart body is still uploading.
+// Use a dedicated socket and keep both an idle timeout and a wall-clock limit.
+async function postAttachment(id, body, name) {
+  const multipart = new Response(body);
+  const bytes = Buffer.from(await multipart.arrayBuffer());
+  const options = {
+    method: 'POST', agent: false, signal: AbortSignal.timeout(45 * 60 * 1000),
+    headers: { 'Content-Type': multipart.headers.get('content-type'), 'Content-Length': bytes.length },
+  };
+  console.log(`Gitee upload started: ${name}`);
+  await new Promise((resolve, reject) => {
+    const req = https.request(`${gitee}/${id}/attach_files`, options, response => {
+      response.resume();
+      if (response.statusCode >= 200 && response.statusCode < 300) resolve();
+      else reject(new Error(`Gitee upload ${name}: HTTP ${response.statusCode}`));
+    });
+    const progress = setInterval(() => {
+      console.log(`Gitee ${name}: ${req.socket?.bytesWritten || 0} bytes sent (multipart ${bytes.length})`);
+    }, 30000);
+    req.on('close', () => clearInterval(progress));
+    req.on('error', error => reject(new Error(`Gitee upload ${name}: ${error.code || error.name}`)));
+    req.setTimeout(180000, () => req.destroy(Object.assign(new Error(), { code: 'ETIMEDOUT' })));
+    // Respect backpressure so the progress counter follows the actual transfer.
+    function* chunks() {
+      for (let i = 0; i < bytes.length; i += 65536) yield bytes.subarray(i, i + 65536);
+    }
+    Readable.from(chunks()).pipe(req);
+  });
+}
+
 async function upload(id, asset, token) {
   const file = await request(`${github}/assets/${asset.id}`, { binary: true });
   if (file.size !== asset.size) throw new Error(`Incomplete download: ${asset.name}`);
@@ -152,7 +187,7 @@ async function upload(id, asset, token) {
   const body = new FormData();
   body.set('access_token', token);
   body.set('file', file, asset.name);
-  await request(`${gitee}/${id}/attach_files`, { method: 'POST', body });
+  await postAttachment(id, body, asset.name);
 }
 
 function releaseCommit(release, upstream) {
@@ -194,9 +229,17 @@ async function syncRelease(release, upstream, mirror, token, catalog) {
   }
   const attachments = () => listAll(`${gitee}/${existing.id}/attach_files`);
   const missing = missingAssets(release.assets, existing ? await attachments() : []);
-  for (const asset of missing) {
-    console.log(`${tag}: upload ${asset.name} (${asset.size} bytes)`);
-    if (token) await upload(existing.id, asset, token);
+  // Transfer the two Android ABIs independently. Recheck ambiguous writes before failing.
+  for (let i = 0; i < missing.length; i += 2) {
+    const batch = missing.slice(i, i + 2);
+    const results = await Promise.allSettled(batch.map(async asset => {
+      console.log(`${tag}: upload ${asset.name} (${asset.size} bytes)`);
+      if (token) await upload(existing.id, asset, token);
+    }));
+    const failed = results.filter(result => result.status === 'rejected');
+    if (failed.length && missingAssets(batch, await attachments()).length) {
+      throw new Error(failed.map(result => result.reason.message).join('; '));
+    }
   }
   if (!token) return;
   const confirmed = await request(url);

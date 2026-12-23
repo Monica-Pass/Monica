@@ -3,8 +3,10 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { mkdtempSync, rmSync } = require('node:fs');
+const https = require('node:https');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const { PassThrough } = require('node:stream');
 const test = require('node:test');
 const { runGit } = require('./sync-atomgit-tag');
 const { planPush, pushChanges, readRefs, releasesForRun, syncRelease } = require('./sync-gitee');
@@ -57,17 +59,31 @@ test('preflight, partial upload retry, idempotent rerun and metadata edits', asy
     if (method === 'GET') return Response.json(url.includes('attach_files') ? files : remote);
     assert.equal(body.get('access_token'), 'fake-token');
     writes.push(method);
-    if (body instanceof FormData) {
-      const file = body.get('file');
-      assert.equal(await file.text(), 'apk');
-      if (writes.length === 2) return new Response(null, { status: 503 });
-      files.push({ name: file.name, size: file.size });
-      return Response.json(files[0]);
-    }
     if (method === 'POST') assert.equal(body.get('target_commitish'), sha);
     remote = { id: 42, tag_name: body.get('tag_name'), name: body.get('name'), body: body.get('body'),
       prerelease: body.get('prerelease') === 'true' };
     return Response.json(remote);
+  });
+  t.mock.method(https, 'request', (url, options, callback) => {
+    assert.equal(url, 'https://gitee.com/api/v5/repos/takagikuyomi/Monica/releases/42/attach_files');
+    const req = new PassThrough();
+    req.setTimeout = ms => assert.equal(ms, 180000);
+    const chunks = [];
+    req.on('data', chunk => chunks.push(chunk));
+    req.on('end', async () => {
+      const bytes = Buffer.concat(chunks);
+      assert.equal(options.headers['Content-Length'], bytes.length);
+      const form = await new Response(bytes, { headers: options.headers }).formData();
+      assert.equal(form.get('access_token'), 'fake-token');
+      const file = form.get('file');
+      assert.equal(await file.text(), 'apk');
+      writes.push(options.method);
+      if (writes.length === 2) return callback({ statusCode: 503, resume() {} });
+      files.push({ name: file.name, size: file.size });
+      // Gitee persisted the attachment but the connection dropped before the reply.
+      req.emit('error', Object.assign(new Error('fake-token'), { code: 'ECONNRESET' }));
+    });
+    return req;
   });
   await syncRelease(release, refs, '', '');
   assert.deepEqual(writes, []);
