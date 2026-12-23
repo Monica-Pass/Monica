@@ -71,9 +71,9 @@
     <string name="hardware_key_disconnected">물리 키의 연결이 해제되었습니다. 계속하려면 다시 연결하세요.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · 개인 키는 물리 키에 보관됩니다</string>
     <string name="hardware_key_create_on_key">물리 키에 만들기</string>
-    <string name="hardware_key_trusted_browsers">신뢰하는 브라우저</string>
-    <string name="hardware_key_trusted_browsers_summary">이 키에 웹사이트 출처를 전달할 수 있는 브라우저</string>
-    <string name="hardware_key_trusted_browsers_hint">신뢰하는 브라우저만 사용하세요. Monica는 설치된 앱의 서명을 확인하며, 신뢰는 확인한 브라우저 버전에 기록됩니다. 서명이 바뀌면 다시 확인해야 합니다.</string>
+    <string name="hardware_key_trusted_browsers">신뢰할 수 있는 브라우저 및 앱</string>
+    <string name="hardware_key_trusted_browsers_summary">패스키에 웹사이트 출처를 전달하도록 허용된 브라우저 및 사용자 지정 앱</string>
+    <string name="hardware_key_trusted_browsers_hint">완전히 신뢰하는 브라우저와 앱만 활성화하세요. Monica는 설치된 앱의 단일 서명 인증서를 확인하고 확인 시점의 버전을 기록합니다. 신뢰는 인증서의 SHA-256 지문에 고정되며 서명이 변경되면 다시 확인해야 합니다.</string>
     <string name="hardware_key_trusted_browsers_empty">브라우저 앱을 찾을 수 없습니다</string>
     <string name="hardware_key_trusted_browsers_not_installed">설치되지 않음</string>
     <string name="hardware_key_trusted_browsers_current_version">설치됨 %1$s</string>
@@ -85,4 +85,20 @@
     <string name="hardware_key_error_origin">웹사이트 출처가 이 요청의 자격 증명 도메인과 일치하지 않습니다.</string>
     <string name="hardware_key_error_app_link">요청한 앱이 이 웹사이트와 연결되어 있지 않습니다.</string>
     <string name="hardware_key_error_unsupported">이 요청은 물리 키 경로에서 지원하지 않는 옵션(확장 또는 attestation)을 사용합니다.</string>
+    <string name="trusted_browsers_section">브라우저</string>
+    <string name="trusted_browsers_software_toggle">소프트웨어 패스키</string>
+    <string name="trusted_custom_apps_section">사용자 지정 권한 앱</string>
+    <string name="trusted_custom_apps_summary">Monica에 웹사이트 출처를 전달하도록 허용된 비브라우저 앱(예: 서드파티 클라이언트).</string>
+    <string name="trusted_custom_apps_add">앱 추가</string>
+    <string name="trusted_custom_apps_empty">추가된 사용자 지정 권한 앱이 없습니다</string>
+    <string name="trusted_custom_apps_picker_title">설치된 앱 선택</string>
+    <string name="trusted_custom_apps_search_hint">앱 이름 또는 패키지 검색</string>
+    <string name="trusted_custom_apps_picker_empty">일치하는 앱을 찾을 수 없습니다</string>
+    <string name="trusted_custom_apps_multi_signer">서명 인증서가 여러 개여서 신뢰할 수 없습니다</string>
+    <string name="trusted_apps_fingerprint_label">SHA-256: %1$s</string>
+    <string name="trusted_apps_scope_software">소프트웨어 패스키(Monica 및 보관함)</string>
+    <string name="trusted_apps_scope_hardware">물리적 보안 키(USB / NFC)</string>
+    <string name="trusted_apps_confirm_title">패스키 출처에 대해 이 앱을 신뢰하시겠습니까?</string>
+    <string name="trusted_apps_confirm_warning">신뢰하면 이 앱은 패스키 로그인 또는 생성을 요청할 때 웹사이트 출처를 선언할 수 있습니다. 완전히 신뢰하는 공식 또는 오픈소스 앱만 허용하세요. 신뢰는 현재 SHA-256 인증서에 고정되며 서명이 변경되면 자동으로 무효화됩니다.</string>
+    <string name="trusted_apps_confirm_button">신뢰</string>
 </resources>

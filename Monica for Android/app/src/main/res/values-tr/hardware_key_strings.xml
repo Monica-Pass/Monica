@@ -71,9 +71,9 @@
     <string name="hardware_key_disconnected">Fiziksel anahtarın bağlantısı kesildi. Devam etmek için yeniden bağlanın.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Özel anahtar fiziksel anahtarda kalır</string>
     <string name="hardware_key_create_on_key">Fiziksel anahtarda oluşturun</string>
-    <string name="hardware_key_trusted_browsers">Güvenilen tarayıcılar</string>
-    <string name="hardware_key_trusted_browsers_summary">Bir sitenin kaynağını bu anahtara aktarmasına izin verilen tarayıcılar</string>
-    <string name="hardware_key_trusted_browsers_hint">Yalnızca güvendiğiniz tarayıcıları etkinleştirin. Monica yüklü uygulamanın imzasını denetler; güven, onayladığınız tarayıcı sürümü için kaydedilir ve imza değişirse yeniden onay gerekir.</string>
+    <string name="hardware_key_trusted_browsers">Güvenilen tarayıcılar ve uygulamalar</string>
+    <string name="hardware_key_trusted_browsers_summary">Geçiş anahtarları için web sitesi kaynağı iletmesine izin verilen tarayıcılar ve özel uygulamalar</string>
+    <string name="hardware_key_trusted_browsers_hint">Yalnızca tamamen güvendiğiniz tarayıcıları ve uygulamaları etkinleştirin. Monica yüklü uygulamanın tek imza sertifikasını doğrular ve onayladığınızda sürümünü kaydeder. Güven sertifikanın SHA-256 parmak izine sabitlenir; imza değişirse yeniden onay gerekir.</string>
     <string name="hardware_key_trusted_browsers_empty">Tarayıcı uygulaması bulunamadı</string>
     <string name="hardware_key_trusted_browsers_not_installed">Yüklü değil</string>
     <string name="hardware_key_trusted_browsers_current_version">Yüklü %1$s</string>
@@ -85,4 +85,20 @@
     <string name="hardware_key_error_origin">Site kaynağı bu isteğin kimlik bilgisi alan adıyla eşleşmiyor.</string>
     <string name="hardware_key_error_app_link">İsteği yapan uygulama bu siteyle ilişkilendirilmemiş.</string>
     <string name="hardware_key_error_unsupported">Bu istek fiziksel anahtar yolunun desteklemediği seçenekler (uzantılar veya attestation) kullanıyor.</string>
+    <string name="trusted_browsers_section">Tarayıcılar</string>
+    <string name="trusted_browsers_software_toggle">Yazılım geçiş anahtarları</string>
+    <string name="trusted_custom_apps_section">Özel ayrıcalıklı uygulamalar</string>
+    <string name="trusted_custom_apps_summary">Monica\'ya web sitesi kaynağı iletmesine izin verilen tarayıcı dışı uygulamalar (ör. üçüncü taraf istemciler).</string>
+    <string name="trusted_custom_apps_add">Uygulama ekle</string>
+    <string name="trusted_custom_apps_empty">Özel ayrıcalıklı uygulama eklenmedi</string>
+    <string name="trusted_custom_apps_picker_title">Yüklü bir uygulama seçin</string>
+    <string name="trusted_custom_apps_search_hint">Uygulama adı veya paket ara</string>
+    <string name="trusted_custom_apps_picker_empty">Eşleşen uygulama bulunamadı</string>
+    <string name="trusted_custom_apps_multi_signer">Birden fazla imza sertifikası; güvenilemez</string>
+    <string name="trusted_apps_fingerprint_label">SHA-256: %1$s</string>
+    <string name="trusted_apps_scope_software">Yazılım geçiş anahtarları (Monica ve kasalar)</string>
+    <string name="trusted_apps_scope_hardware">Fiziksel güvenlik anahtarları (USB / NFC)</string>
+    <string name="trusted_apps_confirm_title">Geçiş anahtarı kaynakları için bu uygulamaya güvenilsin mi?</string>
+    <string name="trusted_apps_confirm_warning">Güvenildikten sonra bu uygulama, geçiş anahtarı ile oturum açma veya oluşturma isterken web sitesi kaynakları bildirebilir. Yalnızca tamamen güvendiğiniz resmi veya açık kaynaklı uygulamalara güvenin. Güven mevcut SHA-256 sertifikasına sabitlenir ve imza değişirse geçersiz olur.</string>
+    <string name="trusted_apps_confirm_button">Güven</string>
 </resources>

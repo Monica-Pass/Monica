@@ -71,9 +71,9 @@
     <string name="hardware_key_disconnected">实体密钥已断，请重连以续。</string>
     <string name="hardware_key_hardware_location_hint">%1$s · 私钥留存于实体密钥</string>
     <string name="hardware_key_create_on_key">于实体密钥中创建</string>
-    <string name="hardware_key_trusted_browsers">可信瀏覽器</string>
-    <string name="hardware_key_trusted_browsers_summary">許以此鑰傳網站之源者</string>
-    <string name="hardware_key_trusted_browsers_hint">惟爾所信者用之。Monica 驗所裝應用之簽，信隨所認版本而記；簽易則須復認。</string>
+    <string name="hardware_key_trusted_browsers">可信瀏覽器與應用</string>
+    <string name="hardware_key_trusted_browsers_summary">許為通行密鑰傳網站之源的瀏覽器與自定應用</string>
+    <string name="hardware_key_trusted_browsers_hint">惟爾所深信者啟之。Monica 驗所裝應用之單簽證書，並記爾確認時之版本。信任繫於證書之 SHA-256 指紋；簽易則自動失效，須復認之。</string>
     <string name="hardware_key_trusted_browsers_empty">未得瀏覽器之屬</string>
     <string name="hardware_key_trusted_browsers_not_installed">未裝</string>
     <string name="hardware_key_trusted_browsers_current_version">今裝 %1$s</string>
@@ -85,4 +85,20 @@
     <string name="hardware_key_error_origin">網站之源與此請求之憑證域不合。</string>
     <string name="hardware_key_error_app_link">所請之應用未與此網站相聯。</string>
     <string name="hardware_key_error_unsupported">此請求所用之項，實體密鑰之途不之支持（擴展或證明）。</string>
+    <string name="trusted_browsers_section">瀏覽器</string>
+    <string name="trusted_browsers_software_toggle">許用於軟體通行密鑰</string>
+    <string name="trusted_custom_apps_section">自定特權應用</string>
+    <string name="trusted_custom_apps_summary">許非瀏覽器應用（如他方客戶端）向 Monica 傳網站之源。</string>
+    <string name="trusted_custom_apps_add">增應用</string>
+    <string name="trusted_custom_apps_empty">未增自定特權應用</string>
+    <string name="trusted_custom_apps_picker_title">擇已裝之應用</string>
+    <string name="trusted_custom_apps_search_hint">尋應用名或包名</string>
+    <string name="trusted_custom_apps_picker_empty">未得相合之應用</string>
+    <string name="trusted_custom_apps_multi_signer">具多簽證書，不可設信</string>
+    <string name="trusted_apps_fingerprint_label">SHA-256：%1$s</string>
+    <string name="trusted_apps_scope_software">軟體通行密鑰（Monica 及密庫）</string>
+    <string name="trusted_apps_scope_hardware">實體安全密鑰（USB / NFC）</string>
+    <string name="trusted_apps_confirm_title">信此應用傳通行密鑰之源乎？</string>
+    <string name="trusted_apps_confirm_warning">既授之，此應用得於請通行密鑰登入或新建時申網站之源。惟爾所深信之官版或開源應用可授之。信任繫於今單證書 SHA-256 指紋，簽易則自動失效。</string>
+    <string name="trusted_apps_confirm_button">信任</string>
 </resources>

@@ -71,9 +71,9 @@
     <string name="hardware_key_disconnected">Physical key disconnected. Reconnect to continue.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Private key stays on the physical key</string>
     <string name="hardware_key_create_on_key">Create on physical key</string>
-    <string name="hardware_key_trusted_browsers">Trusted browsers</string>
-    <string name="hardware_key_trusted_browsers_summary">Browsers allowed to pass a website origin to this key</string>
-    <string name="hardware_key_trusted_browsers_hint">Only enable browsers you trust. Monica checks the signature of the installed app; the trust is recorded against the browser version you confirmed, and a signature change requires confirming again.</string>
+    <string name="hardware_key_trusted_browsers">Trusted browsers &amp; apps</string>
+    <string name="hardware_key_trusted_browsers_summary">Browsers and custom apps allowed to supply website origins for passkeys</string>
+    <string name="hardware_key_trusted_browsers_hint">Only enable browsers and apps you fully trust. Monica verifies the installed app\'s single signing certificate and records its version when you confirm. Trust is pinned to the certificate\'s SHA-256 fingerprint; a signature change requires confirming again.</string>
     <string name="hardware_key_trusted_browsers_empty">No browser apps found</string>
     <string name="hardware_key_trusted_browsers_not_installed">Not installed</string>
     <string name="hardware_key_trusted_browsers_current_version">Installed %1$s</string>
@@ -85,4 +85,20 @@
     <string name="hardware_key_error_origin">The website origin does not match the credential domain of this request.</string>
     <string name="hardware_key_error_app_link">The calling app is not associated with this website.</string>
     <string name="hardware_key_error_unsupported">This request uses options the physical-key path does not support (extensions or attestation).</string>
+    <string name="trusted_browsers_section">Browsers</string>
+    <string name="trusted_browsers_software_toggle">Software passkeys</string>
+    <string name="trusted_custom_apps_section">Custom privileged apps</string>
+    <string name="trusted_custom_apps_summary">Non-browser apps (such as third-party clients) allowed to pass a website origin to Monica.</string>
+    <string name="trusted_custom_apps_add">Add app</string>
+    <string name="trusted_custom_apps_empty">No custom privileged apps added</string>
+    <string name="trusted_custom_apps_picker_title">Select an installed app</string>
+    <string name="trusted_custom_apps_search_hint">Search app name or package</string>
+    <string name="trusted_custom_apps_picker_empty">No matching apps found</string>
+    <string name="trusted_custom_apps_multi_signer">Multiple signing certificates; cannot be trusted</string>
+    <string name="trusted_apps_fingerprint_label">SHA-256: %1$s</string>
+    <string name="trusted_apps_scope_software">Software passkeys (Monica &amp; vaults)</string>
+    <string name="trusted_apps_scope_hardware">Physical security keys (USB / NFC)</string>
+    <string name="trusted_apps_confirm_title">Trust this app for passkey origins?</string>
+    <string name="trusted_apps_confirm_warning">Once trusted, this app can declare website origins when requesting passkey sign-in or creation. Only trust official or open-source apps you fully trust. Trust is pinned to the current SHA-256 certificate and becomes invalid if the signature changes.</string>
+    <string name="trusted_apps_confirm_button">Trust</string>
 </resources>

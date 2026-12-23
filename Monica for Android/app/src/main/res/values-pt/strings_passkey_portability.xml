@@ -24,4 +24,6 @@
     <string name="passkey_prf_bitwarden_label">PRF · Não transferível para o Bitwarden</string>
     <string name="passkey_prf_portability_hint">Só é possível mover ou copiar para um destino que preserve o segredo PRF. As cópias de segurança cifradas da Monica preservam-no.</string>
     <string name="passkey_prf_transfer_reason">Esta transferência não preserva o segredo PRF. A chave de acesso permanece na origem.</string>
+    <string name="passkey_requesting_app">App solicitante</string>
+    <string name="passkey_create_origin">Origem do pedido</string>
 </resources>

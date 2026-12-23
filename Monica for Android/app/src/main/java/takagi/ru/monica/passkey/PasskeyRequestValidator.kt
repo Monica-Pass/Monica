@@ -35,8 +35,19 @@ object PasskeyRequestValidator {
         val normalizedRpId = PasskeyRpIdNormalizer.normalize(rpId)
         val requestOrigin = extractRequestOrigin(requestJson)
         val requestHost = extractHttpsHost(requestOrigin)
-        val callingOrigin = PasskeyBrowserOrigin.read(context, callingAppInfo)
+        val delegated = PasskeyBrowserOrigin.resolve(
+            context = context,
+            caller = callingAppInfo,
+            scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
+        )
+        val callingOrigin = delegated?.origin
         val callingHost = extractHttpsHost(callingOrigin)
+
+        if (delegated?.userTrusted == true &&
+            PasskeyBrowserOrigin.validateUserTrustedOrigin(context, delegated.origin, rpId) == null
+        ) {
+            reasons += "user_trusted_origin_rejected"
+        }
 
         if (!requestOrigin.isNullOrBlank() && requestHost == null && !requestOrigin.startsWith("android:")) {
             reasons += "request_origin_unparsable_or_non_https"
@@ -66,7 +77,8 @@ object PasskeyRequestValidator {
             reasons += "origin_fallback_used"
         }
 
-        val strictBlock = reasons.contains("request_origin_host_not_allowed_for_rp")
+        val strictBlock = reasons.contains("request_origin_host_not_allowed_for_rp") ||
+            reasons.contains("user_trusted_origin_rejected")
 
         return PasskeyValidationVerdict(
             resolvedOrigin = originMeta.origin,

@@ -24,4 +24,6 @@
     <string name="passkey_prf_bitwarden_label">PRF · Bitwarden으로 이전 불가</string>
     <string name="passkey_prf_portability_hint">PRF 비밀 값을 보존할 수 있는 대상으로만 이동하거나 복사할 수 있습니다. Monica 암호화 백업은 이 값을 보존합니다.</string>
     <string name="passkey_prf_transfer_reason">이 전송으로는 PRF를 보존할 수 없어 패스키가 원래 위치에 남습니다.</string>
+    <string name="passkey_requesting_app">요청 앱</string>
+    <string name="passkey_create_origin">요청 출처</string>
 </resources>

@@ -34,7 +34,8 @@ object PasskeyOriginResolver {
 
     data class ResolvedOrigin(
         val origin: String,
-        val source: Source
+        val source: Source,
+        val isDelegatedOrigin: Boolean = (source == Source.CALLING_APP_ORIGIN),
     )
 
     fun resolveOrigin(
@@ -57,19 +58,42 @@ object PasskeyOriginResolver {
         callingAppInfo: CallingAppInfo?,
         rpIdFallback: String?,
     ): ResolvedOrigin {
+        val delegated = PasskeyBrowserOrigin.resolve(
+            context = context,
+            caller = callingAppInfo,
+            scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
+        )
         val requestOrigin = extractRequestOrigin(requestJson)
         if (!requestOrigin.isNullOrBlank()) {
-            return ResolvedOrigin(requestOrigin, Source.REQUEST_JSON_ORIGIN)
+            if (delegated?.userTrusted == true) {
+                val validatedRequest = PasskeyBrowserOrigin.validateUserTrustedOrigin(context, requestOrigin, rpIdFallback)
+                val validatedDelegated = PasskeyBrowserOrigin.validateUserTrustedOrigin(context, delegated.origin, rpIdFallback)
+                if (validatedRequest == null || validatedDelegated == null || validatedRequest != validatedDelegated) {
+                    Log.w(TAG, "Rejected mismatched or invalid user-trusted requestJson origin")
+                    return ResolvedOrigin("https://invalid.local", Source.INVALID_FALLBACK, isDelegatedOrigin = false)
+                }
+                return ResolvedOrigin(validatedRequest, Source.REQUEST_JSON_ORIGIN, isDelegatedOrigin = true)
+            }
+            return ResolvedOrigin(requestOrigin, Source.REQUEST_JSON_ORIGIN, isDelegatedOrigin = delegated != null)
         }
 
-        val callerOrigin = getOriginFromCallingAppInfo(context, callingAppInfo)
-        if (!callerOrigin.isNullOrBlank()) {
-            val source = if (PasskeyBrowserOrigin.read(context, callingAppInfo).isNullOrBlank()) {
-                Source.CALLING_APP_SIGNATURE
-            } else {
-                Source.CALLING_APP_ORIGIN
+        if (delegated != null) {
+            if (!delegated.userTrusted) {
+                return ResolvedOrigin(delegated.origin, Source.CALLING_APP_ORIGIN, isDelegatedOrigin = true)
             }
-            return ResolvedOrigin(callerOrigin, source)
+            val validated = PasskeyBrowserOrigin.validateUserTrustedOrigin(context, delegated.origin, rpIdFallback)
+            if (validated != null) {
+                return ResolvedOrigin(validated, Source.CALLING_APP_ORIGIN, isDelegatedOrigin = true)
+            }
+            // Fail closed: never fall back to RP_ID_HTTPS_FALLBACK or CALLING_APP_SIGNATURE when
+            // a user-trusted caller supplies an origin that violates HTTPS / PSL / RP ID checks.
+            Log.w(TAG, "Rejected invalid user-trusted delegated origin for rpId=$rpIdFallback")
+            return ResolvedOrigin("https://invalid.local", Source.INVALID_FALLBACK, isDelegatedOrigin = false)
+        }
+
+        val callerSignatureOrigin = getCallingAppSignatureOrigin(callingAppInfo)
+        if (!callerSignatureOrigin.isNullOrBlank()) {
+            return ResolvedOrigin(callerSignatureOrigin, Source.CALLING_APP_SIGNATURE)
         }
 
         val normalizedRpId = PasskeyRpIdNormalizer.normalize(rpIdFallback)
@@ -93,20 +117,10 @@ object PasskeyOriginResolver {
         }.getOrNull()
     }
 
-    private fun getOriginFromCallingAppInfo(context: Context, callingAppInfo: CallingAppInfo?): String? {
+    private fun getCallingAppSignatureOrigin(callingAppInfo: CallingAppInfo?): String? {
         if (callingAppInfo == null) return null
-        return try {
-            val origin = PasskeyBrowserOrigin.read(context, callingAppInfo)
-            if (!origin.isNullOrBlank()) {
-                origin
-            } else {
-                val hash = getCallingAppSigningHash(callingAppInfo)
-                if (hash.isNullOrBlank()) null else "android:apk-key-hash:$hash"
-            }
-        } catch (e: Exception) {
-            val hash = getCallingAppSigningHash(callingAppInfo)
-            if (hash.isNullOrBlank()) null else "android:apk-key-hash:$hash"
-        }
+        val hash = getCallingAppSigningHash(callingAppInfo)
+        return if (hash.isNullOrBlank()) null else "android:apk-key-hash:$hash"
     }
 
     private fun getCallingAppSigningHash(callingAppInfo: CallingAppInfo): String? {

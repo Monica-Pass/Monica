@@ -24,4 +24,6 @@
     <string name="passkey_prf_bitwarden_label">PRF · Bitwarden’a aktarılamaz</string>
     <string name="passkey_prf_portability_hint">Yalnızca PRF sırrını koruyan bir hedefe taşıyabilir veya kopyalayabilirsiniz. Monica’nın şifreli yedekleri bu sırrı korur.</string>
     <string name="passkey_prf_transfer_reason">Bu aktarım PRF sırrını koruyamıyor. Geçiş anahtarı bulunduğu yerde kalacak.</string>
+    <string name="passkey_requesting_app">İstekte bulunan uygulama</string>
+    <string name="passkey_create_origin">İstek kaynağı</string>
 </resources>

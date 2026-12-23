@@ -137,6 +137,32 @@ class TrustedBrowsersTest {
         TrustedBrowsers.setTrusted(context, TrustedBrowsers.installedBrowsers(context).single(), false)
         assertNull(PasskeyBrowserOrigin.read(context, caller, allowUserTrusted = true))
     }
+    private fun installCustomApp(
+        name: String = "com.example.client",
+        label: String = "Example Client",
+        signatures: Array<Signature> = arrayOf(first),
+        hasLauncher: Boolean = true,
+    ) {
+        val signing = Shadow.newInstanceOf(SigningInfo::class.java)
+        shadowOf(signing).setSignatures(signatures)
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = name; versionName = "8.0.0"; versionCode = 800; signingInfo = signing
+            applicationInfo = ApplicationInfo().apply { packageName = name; nonLocalizedLabel = label }
+        })
+        if (hasLauncher) {
+            val resolved = ResolveInfo().apply {
+                filter = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+                activityInfo = ActivityInfo().apply {
+                    packageName = name; this.name = "MainActivity"
+                    applicationInfo = context.packageManager.getApplicationInfo(name, 0)
+                    exported = true; enabled = true
+                }
+            }
+            shadowOf(context.packageManager).addResolveInfoForIntent(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), resolved)
+        }
+    }
+
     @Test fun consentForAnUninstalledBrowserCanStillBeRemoved() {
         record()
         val orphan = TrustedBrowsers.orphanTrusted(context).single()
@@ -145,6 +171,188 @@ class TrustedBrowsersTest {
         assertTrue(orphan.hasStoredTrust)
         assertFalse(TrustedBrowsers.setTrusted(context, orphan, true))
         assertTrue(TrustedBrowsers.setTrusted(context, orphan, false))
+        assertTrue(TrustedBrowsers.orphanTrusted(context).isEmpty())
+    }
+
+    @Test fun legacyRecordGrantsOnlyHardwareScopeAndNeverSoftwareScope() {
+        install(); record()
+        val signing = context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val caller = androidx.credentials.provider.CallingAppInfo(pkg, signing, "https://example.com")
+        assertNull(PasskeyBrowserOrigin.read(context, caller))
+        assertEquals("https://example.com", PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.HARDWARE))
+        assertNull(PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.SOFTWARE))
+        assertTrue(TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.HARDWARE).contains(pkg))
+        assertTrue(TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE).isEmpty())
+    }
+
+    @Test fun browserSoftwareScopeIsIndependentFromHardwareScope() {
+        install()
+        val item = TrustedBrowsers.installedBrowsers(context).single()
+        assertTrue(TrustedBrowsers.setTrustScopes(context, item, hardware = false, software = true))
+        val signing = context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val caller = androidx.credentials.provider.CallingAppInfo(pkg, signing, "https://example.com")
+        assertNull(PasskeyBrowserOrigin.read(context, caller))
+        assertNull(PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.HARDWARE))
+        assertEquals("https://example.com", PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.SOFTWARE))
+        val reloaded = TrustedBrowsers.installedBrowsers(context).single()
+        assertFalse(reloaded.trusted)
+        assertTrue(reloaded.softwareTrusted)
+    }
+
+    @Test fun customPrivilegedAppCanBePinnedForSoftwarePasskeyAndInvalidatesOnSignatureChange() {
+        val customPkg = "com.example.client"
+        installCustomApp(name = customPkg)
+        assertTrue(TrustedBrowsers.installedBrowsers(context).none { it.packageName == customPkg })
+        val candidate = TrustedBrowsers.installedCustomAppCandidates(context).single { it.packageName == customPkg }
+        assertTrue(candidate.customApp)
+        assertFalse(candidate.browserCandidate)
+        assertTrue(TrustedBrowsers.setTrustScopes(context, candidate, hardware = false, software = true))
+
+        val signing = context.packageManager.getPackageInfo(customPkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val caller = androidx.credentials.provider.CallingAppInfo(customPkg, signing, "https://example.com")
+        assertNull(PasskeyBrowserOrigin.read(context, caller))
+        assertNull(PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.HARDWARE))
+        assertEquals("https://example.com", PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.SOFTWARE))
+
+        val resolved = PasskeyOriginResolver.resolveOriginWithMeta(context, "{}", caller, "example.com")
+        assertEquals("https://example.com", resolved.origin)
+        assertEquals(PasskeyOriginResolver.Source.CALLING_APP_ORIGIN, resolved.source)
+
+        // Subdomain of rpId is also accepted via HardwareRequestOrigin.requireWebOrigin.
+        val subCaller = androidx.credentials.provider.CallingAppInfo(customPkg, signing, "https://auth.example.com")
+        val subResolved = PasskeyOriginResolver.resolveOriginWithMeta(context, "{}", subCaller, "example.com")
+        assertEquals("https://auth.example.com", subResolved.origin)
+        assertEquals(PasskeyOriginResolver.Source.CALLING_APP_ORIGIN, subResolved.source)
+
+        // Signature replacement invalidates software trust immediately.
+        installCustomApp(name = customPkg, signatures = arrayOf(second))
+        val afterChange = TrustedBrowsers.customTrustedApps(context).single { it.packageName == customPkg }
+        assertTrue(afterChange.signatureChanged)
+        assertFalse(afterChange.softwareTrusted)
+        assertNull(PasskeyBrowserOrigin.read(context, caller, PasskeyBrowserOrigin.Scope.SOFTWARE))
+    }
+
+    @Test fun customPrivilegedAppRejectsMultiSignerAndSelfPackage() {
+        val customPkg = "com.example.multisigner"
+        installCustomApp(name = customPkg, signatures = arrayOf(first, second))
+        val candidate = TrustedBrowsers.installedCustomAppCandidates(context).single { it.packageName == customPkg }
+        assertNull(candidate.certificateSha256)
+        assertFalse(TrustedBrowsers.setTrustScopes(context, candidate, hardware = false, software = true))
+
+        val selfItem = TrustedBrowsers.Item(
+            packageName = context.packageName,
+            label = "Monica",
+            installed = true,
+            builtIn = false,
+            trusted = false,
+            signatureChanged = false,
+            currentVersion = "1.0 (1)",
+            trustedVersion = null,
+            certificateSha256 = fingerprint(first),
+            hasStoredTrust = false,
+            browserCandidate = false,
+            softwareTrusted = false,
+            customApp = true,
+        )
+        assertFalse(TrustedBrowsers.setTrustScopes(context, selfItem, hardware = false, software = true))
+    }
+
+    @Test fun userTrustedDelegatedOriginFailsClosedOnInvalidOrMismatchedRpIdAndNeverFallsBackToRpIdHttps() {
+        val customPkg = "com.example.client"
+        installCustomApp(name = customPkg)
+        val candidate = TrustedBrowsers.installedCustomAppCandidates(context).single { it.packageName == customPkg }
+        assertTrue(TrustedBrowsers.setTrustScopes(context, candidate, hardware = false, software = true))
+        val signing = context.packageManager.getPackageInfo(customPkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+
+        val invalidCases = listOf(
+            "https://evil.com" to "example.com",
+            "https://notexample.com" to "example.com",
+            "http://example.com" to "example.com",
+            "https://example.com/path?x=1" to "example.com",
+            "https://user@example.com" to "example.com",
+            "https://example.co.uk" to "co.uk",
+            "https://example.com" to "",
+        )
+        for ((origin, rpId) in invalidCases) {
+            val caller = androidx.credentials.provider.CallingAppInfo(customPkg, signing, origin)
+            val resolved = PasskeyOriginResolver.resolveOriginWithMeta(context, "{}", caller, rpId)
+            assertEquals("Expected fail-closed for origin=$origin rpId=$rpId",
+                PasskeyOriginResolver.Source.INVALID_FALLBACK, resolved.source)
+            assertEquals("https://invalid.local", resolved.origin)
+
+            val verdict = PasskeyRequestValidator.validate(context, "{}", rpId, caller)
+            assertTrue("Expected strictBlock for origin=$origin rpId=$rpId", verdict.strictBlock)
+            assertTrue(verdict.reasons.contains("user_trusted_origin_rejected"))
+        }
+
+        // Smuggled requestJson.origin mismatching delegated origin also fails closed.
+        val validCaller = androidx.credentials.provider.CallingAppInfo(customPkg, signing, "https://example.com")
+        val smuggled = PasskeyOriginResolver.resolveOriginWithMeta(
+            context, """{"origin":"https://evil.com"}""", validCaller, "example.com"
+        )
+        assertEquals(PasskeyOriginResolver.Source.INVALID_FALLBACK, smuggled.source)
+        assertEquals("https://invalid.local", smuggled.origin)
+    }
+
+    @Test fun equivalentDelegatedOriginRepresentationsPreserveDelegatedFlagAndClientData() {
+        val customPkg = "com.example.client"
+        installCustomApp(name = customPkg)
+        val candidate = TrustedBrowsers.installedCustomAppCandidates(context).single { it.packageName == customPkg }
+        assertTrue(TrustedBrowsers.setTrustScopes(context, candidate, hardware = false, software = true))
+        val signing = context.packageManager.getPackageInfo(customPkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val caller = androidx.credentials.provider.CallingAppInfo(customPkg, signing, "https://example.com")
+
+        val fromCallingAppOnly = PasskeyOriginResolver.resolveOriginWithMeta(context, "{}", caller, "example.com")
+        val fromMatchingRequestJson = PasskeyOriginResolver.resolveOriginWithMeta(
+            context, """{"origin":"https://example.com"}""", caller, "example.com"
+        )
+        assertEquals("https://example.com", fromCallingAppOnly.origin)
+        assertEquals("https://example.com", fromMatchingRequestJson.origin)
+        assertTrue(fromCallingAppOnly.isDelegatedOrigin)
+        assertTrue(fromMatchingRequestJson.isDelegatedOrigin)
+
+        val authA = PasskeyClientDataBuilder.build(
+            type = "webauthn.get", challenge = "AQIDBAUGBwgJCgsMDQ4PEA", origin = fromCallingAppOnly.origin,
+            callingPackageName = customPkg, hasDelegatedOrigin = fromCallingAppOnly.isDelegatedOrigin,
+            suppliedClientDataHash = null,
+        )
+        val authB = PasskeyClientDataBuilder.build(
+            type = "webauthn.get", challenge = "AQIDBAUGBwgJCgsMDQ4PEA", origin = fromMatchingRequestJson.origin,
+            callingPackageName = customPkg, hasDelegatedOrigin = fromMatchingRequestJson.isDelegatedOrigin,
+            suppliedClientDataHash = null,
+        )
+        assertEquals(authA.clientDataJson, authB.clientDataJson)
+        assertFalse(authA.hasAndroidPackageName)
+    }
+
+    @Test fun browserLosingGeneralBrowserClassificationWithSameCertIsNotMarkedSignatureChanged() {
+        install(browser = false, signatures = arrayOf(first))
+        record(signature = first)
+        val orphan = TrustedBrowsers.orphanTrusted(context).single { it.packageName == pkg }
+        assertTrue(orphan.installed)
+        assertFalse(orphan.trusted)
+        assertFalse("Same certificate must not be reported as signature change", orphan.signatureChanged)
+        assertTrue(orphan.hasStoredTrust)
+    }
+
+    @Test fun uninstalledCustomAppAppearsInOrphansAndCanBeRemoved() {
+        val customPkg = "com.example.removed"
+        val data = JSONObject().put(
+            customPkg,
+            JSONObject()
+                .put("v", "1.0 (1)")
+                .put("f", fingerprint(first))
+                .put("h", false)
+                .put("s", true)
+                .put("k", "app"),
+        )
+        context.getSharedPreferences("trusted_browsers", 0).edit().putString("records", data.toString()).commit()
+        val orphan = TrustedBrowsers.orphanTrusted(context).single()
+        assertEquals(customPkg, orphan.packageName)
+        assertTrue(orphan.customApp)
+        assertFalse(orphan.installed)
+        assertFalse(orphan.softwareTrusted)
+        assertTrue(TrustedBrowsers.setTrustScopes(context, orphan, hardware = false, software = false))
         assertTrue(TrustedBrowsers.orphanTrusted(context).isEmpty())
     }
 

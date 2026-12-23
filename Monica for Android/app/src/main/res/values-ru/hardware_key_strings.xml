@@ -71,9 +71,9 @@
     <string name="hardware_key_disconnected">Физический ключ отключён. Подключите его заново, чтобы продолжить.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Закрытый ключ остаётся на физическом ключе</string>
     <string name="hardware_key_create_on_key">Создать на физическом ключе</string>
-    <string name="hardware_key_trusted_browsers">Доверенные браузеры</string>
-    <string name="hardware_key_trusted_browsers_summary">Браузеры, которым разрешено передавать источник сайта этому ключу</string>
-    <string name="hardware_key_trusted_browsers_hint">Включайте только те браузеры, которым доверяете. Monica проверяет подпись установленного приложения; доверие записывается для подтверждённой версии браузера, а при смене подписи требуется повторное подтверждение.</string>
+    <string name="hardware_key_trusted_browsers">Доверенные браузеры и приложения</string>
+    <string name="hardware_key_trusted_browsers_summary">Браузеры и пользовательские приложения, которым разрешено передавать источник сайта для ключей доступа</string>
+    <string name="hardware_key_trusted_browsers_hint">Включайте только те браузеры и приложения, которым полностью доверяете. Monica проверяет единственный сертификат подписи установленного приложения и сохраняет его версию при подтверждении. Доверие привязано к отпечатку SHA-256 сертификата; при смене подписи требуется повторное подтверждение.</string>
     <string name="hardware_key_trusted_browsers_empty">Приложения браузеров не найдены</string>
     <string name="hardware_key_trusted_browsers_not_installed">Не установлено</string>
     <string name="hardware_key_trusted_browsers_current_version">Установлено %1$s</string>
@@ -85,4 +85,20 @@
     <string name="hardware_key_error_origin">Источник сайта не совпадает с доменом учётных данных этого запроса.</string>
     <string name="hardware_key_error_app_link">Вызывающее приложение не связано с этим сайтом.</string>
     <string name="hardware_key_error_unsupported">Запрос использует параметры, не поддерживаемые путём физического ключа (расширения или attestation).</string>
+    <string name="trusted_browsers_section">Браузеры</string>
+    <string name="trusted_browsers_software_toggle">Программные ключи доступа</string>
+    <string name="trusted_custom_apps_section">Пользовательские привилегированные приложения</string>
+    <string name="trusted_custom_apps_summary">Небраузерные приложения (например, сторонние клиенты), которым разрешено передавать источник сайта в Monica.</string>
+    <string name="trusted_custom_apps_add">Добавить приложение</string>
+    <string name="trusted_custom_apps_empty">Пользовательские привилегированные приложения не добавлены</string>
+    <string name="trusted_custom_apps_picker_title">Выберите установленное приложение</string>
+    <string name="trusted_custom_apps_search_hint">Поиск по названию или пакету</string>
+    <string name="trusted_custom_apps_picker_empty">Подходящие приложения не найдены</string>
+    <string name="trusted_custom_apps_multi_signer">Несколько сертификатов подписи; нельзя сделать доверенным</string>
+    <string name="trusted_apps_fingerprint_label">SHA-256: %1$s</string>
+    <string name="trusted_apps_scope_software">Программные ключи доступа (Monica и хранилища)</string>
+    <string name="trusted_apps_scope_hardware">Физические ключи безопасности (USB / NFC)</string>
+    <string name="trusted_apps_confirm_title">Доверять этому приложению для источников ключей доступа?</string>
+    <string name="trusted_apps_confirm_warning">После подтверждения это приложение сможет указывать источники сайтов при запросе входа или создания ключа доступа. Доверяйте только официальным или открытым приложениям, которым полностью доверяете. Доверие привязано к текущему сертификату SHA-256 и аннулируется при смене подписи.</string>
+    <string name="trusted_apps_confirm_button">Доверять</string>
 </resources>

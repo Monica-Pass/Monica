@@ -71,9 +71,9 @@
     <string name="hardware_key_disconnected">Llave física desconectada. Vuelve a conectarla para continuar.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · La clave privada permanece en la llave física</string>
     <string name="hardware_key_create_on_key">Crear en la llave física</string>
-    <string name="hardware_key_trusted_browsers">Navegadores de confianza</string>
-    <string name="hardware_key_trusted_browsers_summary">Navegadores autorizados a pasar el origen de un sitio a esta llave</string>
-    <string name="hardware_key_trusted_browsers_hint">Activa solo los navegadores en los que confíes. Monica comprueba la firma de la aplicación instalada; la confianza se registra con la versión del navegador que confirmaste, y un cambio de firma requiere volver a confirmar.</string>
+    <string name="hardware_key_trusted_browsers">Navegadores y apps de confianza</string>
+    <string name="hardware_key_trusted_browsers_summary">Navegadores y apps personalizadas con permiso para pasar orígenes web a las claves de acceso</string>
+    <string name="hardware_key_trusted_browsers_hint">Activa solo navegadores y apps en los que confíes plenamente. Monica verifica el certificado único de firma de la app instalada y registra su versión al confirmar. La confianza se vincula a la huella SHA-256 del certificado; un cambio de firma exige confirmar de nuevo.</string>
     <string name="hardware_key_trusted_browsers_empty">No se encontraron aplicaciones de navegador</string>
     <string name="hardware_key_trusted_browsers_not_installed">No instalado</string>
     <string name="hardware_key_trusted_browsers_current_version">Instalado %1$s</string>
@@ -85,4 +85,20 @@
     <string name="hardware_key_error_origin">El origen del sitio no coincide con el dominio de credenciales de esta solicitud.</string>
     <string name="hardware_key_error_app_link">La aplicación que llama no está asociada a este sitio.</string>
     <string name="hardware_key_error_unsupported">Esta solicitud usa opciones que la ruta de llave física no admite (extensiones o attestation).</string>
+    <string name="trusted_browsers_section">Navegadores</string>
+    <string name="trusted_browsers_software_toggle">Claves de acceso por software</string>
+    <string name="trusted_custom_apps_section">Apps privilegiadas personalizadas</string>
+    <string name="trusted_custom_apps_summary">Apps que no son navegadores (como clientes de terceros) autorizadas para pasar un origen web a Monica.</string>
+    <string name="trusted_custom_apps_add">Añadir app</string>
+    <string name="trusted_custom_apps_empty">No se han añadido apps privilegiadas personalizadas</string>
+    <string name="trusted_custom_apps_picker_title">Seleccionar una app instalada</string>
+    <string name="trusted_custom_apps_search_hint">Buscar nombre o paquete de la app</string>
+    <string name="trusted_custom_apps_picker_empty">No se encontraron apps coincidentes</string>
+    <string name="trusted_custom_apps_multi_signer">Múltiples certificados de firma; no se puede confiar</string>
+    <string name="trusted_apps_fingerprint_label">SHA-256: %1$s</string>
+    <string name="trusted_apps_scope_software">Claves de acceso por software (Monica y bóvedas)</string>
+    <string name="trusted_apps_scope_hardware">Llaves de seguridad físicas (USB / NFC)</string>
+    <string name="trusted_apps_confirm_title">¿Confiar en esta app para orígenes de claves de acceso?</string>
+    <string name="trusted_apps_confirm_warning">Una vez autorizada, esta app puede declarar orígenes de sitios web al solicitar iniciar sesión o crear claves de acceso. Confía únicamente en apps oficiales o de código abierto de total confianza. La confianza se fija al certificado SHA-256 actual y caduca si cambia la firma.</string>
+    <string name="trusted_apps_confirm_button">Confiar</string>
 </resources>

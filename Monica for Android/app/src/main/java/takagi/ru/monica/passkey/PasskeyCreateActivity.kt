@@ -239,6 +239,7 @@ class PasskeyCreateActivity : FragmentActivity() {
     private var pendingUserDisplayName: String = ""
     private var pendingCallingAppInfo: CallingAppInfo? = null
     private var pendingClientDataHash: ByteArray? = null
+    private var pendingInitialDelegatedOrigin: String? = null
     private var pendingBoundPasswordId: Long? = null
     private var pendingCategoryId: Long? = null
     private var pendingKeepassDatabaseId: Long? = null
@@ -296,7 +297,6 @@ class PasskeyCreateActivity : FragmentActivity() {
             Log.i(TAG, "providerRequest retrieved successfully")
             pendingCallingAppInfo = providerRequest.callingAppInfo.takeIf { providerRequest.callingRequest is CreatePublicKeyCredentialRequest }
             Log.d(TAG, "CallingAppInfo: $pendingCallingAppInfo")
-            Log.d(TAG, "CallingAppInfo origin: ${PasskeyBrowserOrigin.read(this, pendingCallingAppInfo)}")
             Log.d(TAG, "CallingAppInfo packageName: ${pendingCallingAppInfo?.packageName}")
             
             val callingRequest = providerRequest.callingRequest
@@ -425,6 +425,43 @@ class PasskeyCreateActivity : FragmentActivity() {
         pendingRpId = rpId
         pendingUserName = userName
         pendingUserDisplayName = userDisplayName
+        val rawDelegated = PasskeyBrowserOrigin.resolve(
+            context = this,
+            caller = pendingCallingAppInfo,
+            scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
+        )
+        val delegatedOrigin = if (rawDelegated == null) {
+            null
+        } else if (!rawDelegated.userTrusted) {
+            rawDelegated.origin
+        } else {
+            val validated = PasskeyBrowserOrigin.validateUserTrustedOrigin(this, rawDelegated.origin, rpId)
+            if (validated == null) {
+                Log.w(TAG, "Rejected user-trusted delegated origin that does not match rpId=$rpId")
+                recordPasskeyEvent(
+                    stage = "request_rejected",
+                    requestJson = requestJson,
+                    rpId = rpId,
+                    errorType = "CreateCredentialUnknownException",
+                    errorMessage = "Delegated origin does not match RP ID",
+                )
+                val resultIntent = Intent()
+                PendingIntentHandler.setCreateCredentialException(
+                    resultIntent,
+                    CreateCredentialUnknownException("Delegated origin does not match RP ID")
+                )
+                setResult(Activity.RESULT_OK, resultIntent)
+                finish()
+                return
+            }
+            validated
+        }
+        pendingInitialDelegatedOrigin = delegatedOrigin
+        val callingAppDisplay = if (delegatedOrigin != null) {
+            PasskeyBrowserOrigin.formatCallingAppDisplay(this, pendingCallingAppInfo?.packageName)
+        } else {
+            null
+        }
         val hardwareAllowed = HardwareRegistrationRequest.allowsHardware(intent)
         hardwareRequestReady = true
         updateHardwareDiscovery()
@@ -523,6 +560,8 @@ class PasskeyCreateActivity : FragmentActivity() {
                     rpName = parseRpName(requestJson, rpId),
                     userName = userName,
                     userDisplayName = userDisplayName,
+                    delegatedOrigin = delegatedOrigin,
+                    callingApp = callingAppDisplay,
                     keepassDatabases = keepassDatabases,
                     mdbxDatabases = mdbxDatabases,
                     selectedKeePassDatabaseId = selectedKeePassDatabaseId,
@@ -908,13 +947,20 @@ class PasskeyCreateActivity : FragmentActivity() {
                 PasskeyRegistrationPrf.prepare(extensions, credentialIdB64, canStoreSeeds = enabled) {
                     // Match the assertion path: compatibility origin fallbacks cannot authorize PRF.
                     takagi.ru.monica.passkey.hardware.HardwareRequestOrigin.resolve(
-                        this@PasskeyCreateActivity, requireNotNull(pendingCallingAppInfo), normalizedRpId,
-                        pendingClientDataHash, requireLoginDelegation = true
+                        this@PasskeyCreateActivity,
+                        requireNotNull(pendingCallingAppInfo),
+                        normalizedRpId,
+                        pendingClientDataHash,
+                        requireLoginDelegation = true,
+                        trustScope = PasskeyBrowserOrigin.Scope.SOFTWARE,
                     )
                 }
             } else null
             check(authorized())
-            val clientDataJsonValue = buildCreateClientDataJsonValue(requestJson, challengeB64, rpId, registrationPrf?.verifiedOrigin)
+            val clientDataJsonValue = withContext(Dispatchers.IO) {
+                buildCreateClientDataJsonValue(requestJson, challengeB64, rpId, registrationPrf?.verifiedOrigin)
+            }
+            check(authorized())
             val protectedPrivateKeyRef = PasskeyPrivateKeyStore.protectForStorage(
                 context = applicationContext,
                 credentialId = credentialIdB64,
@@ -1145,21 +1191,42 @@ class PasskeyCreateActivity : FragmentActivity() {
         rpId: String,
         verifiedOrigin: String?,
     ): String {
-        val origin = verifiedOrigin ?: PasskeyOriginResolver.resolveOrigin(
+        if (pendingInitialDelegatedOrigin != null) {
+            val verifiedDelegated = PasskeyBrowserOrigin.readVerifiedForSoftware(
+                context = this,
+                caller = pendingCallingAppInfo,
+                rpId = rpId,
+            )
+            require(verifiedDelegated != null) { "Caller delegated origin trust was revoked or became invalid" }
+        }
+        val originMeta = PasskeyOriginResolver.resolveOriginWithMeta(
             context = this,
             requestJson = requestJson,
             callingAppInfo = pendingCallingAppInfo,
             rpIdFallback = rpId
         )
-        val androidPackageName = pendingCallingAppInfo?.packageName
-        val clientDataJson = createClientDataJson(
+        if (verifiedOrigin == null) {
+            require(originMeta.source != PasskeyOriginResolver.Source.INVALID_FALLBACK) {
+                "Delegated origin does not match RP ID"
+            }
+        }
+        val origin = verifiedOrigin ?: originMeta.origin
+        val hasDelegatedOrigin = originMeta.isDelegatedOrigin ||
+            (verifiedOrigin != null && pendingCallingAppInfo?.isOriginPopulated() == true)
+        val builtClientData = PasskeyClientDataBuilder.build(
             type = "webauthn.create",
             challenge = challengeB64,
             origin = origin,
-            androidPackageName = androidPackageName
+            callingPackageName = pendingCallingAppInfo?.packageName,
+            hasDelegatedOrigin = hasDelegatedOrigin,
+            suppliedClientDataHash = pendingClientDataHash,
         )
-        Log.d(TAG, "Built clientDataJSON with origin: $origin")
-        val bytes = clientDataJson.toByteArray()
+        Log.d(
+            TAG,
+            "Built clientDataJSON with origin: $origin, hasDelegatedOrigin=$hasDelegatedOrigin, " +
+                "hasAndroidPackageName=${builtClientData.hasAndroidPackageName}"
+        )
+        val bytes = builtClientData.clientDataJsonBytes
         pendingClientDataHash?.let { provided ->
             if (!provided.contentEquals(MessageDigest.getInstance("SHA-256").digest(bytes))) {
                 Log.w(TAG, "Provided clientDataHash differs from locally built clientDataJSON hash")
@@ -1184,7 +1251,7 @@ class PasskeyCreateActivity : FragmentActivity() {
             rpId = rpId,
             callingPackage = pendingCallingAppInfo?.packageName,
             requestOrigin = extractRequestOrigin(requestJson),
-            callingOrigin = PasskeyBrowserOrigin.read(this, pendingCallingAppInfo),
+            callingOrigin = PasskeyBrowserOrigin.read(this, pendingCallingAppInfo, PasskeyBrowserOrigin.Scope.SOFTWARE),
             resolvedOrigin = verdict?.resolvedOrigin,
             resolvedSource = verdict?.resolvedSource?.name,
             reasons = verdict?.reasons ?: emptyList(),
@@ -1298,23 +1365,6 @@ class PasskeyCreateActivity : FragmentActivity() {
             authDataKey + authDataHeader + authenticatorData
     }
     
-    private fun createClientDataJson(
-        type: String,
-        challenge: String,
-        origin: String,
-        androidPackageName: String? = null
-    ): String {
-        return JSONObject().apply {
-            put("type", type)
-            put("challenge", challenge)
-            put("origin", origin)
-            if (!androidPackageName.isNullOrBlank()) {
-                put("androidPackageName", androidPackageName)
-            }
-            put("crossOrigin", false)
-        }.toString()
-    }
-
     private fun parseDiscoverable(requestJson: String): Boolean {
         return PasskeyDiscoverabilityResolver.isDiscoverableCreationRequest(requestJson)
     }
@@ -1338,6 +1388,8 @@ private fun PasskeyCreateScreen(
     rpName: String,
     userName: String,
     userDisplayName: String,
+    delegatedOrigin: String? = null,
+    callingApp: String? = null,
     keepassDatabases: List<LocalKeePassDatabase>,
     mdbxDatabases: List<LocalMdbxDatabase>,
     selectedKeePassDatabaseId: Long?,
@@ -1563,6 +1615,26 @@ private fun PasskeyCreateScreen(
                         title = rpName,
                         subtitle = rpId
                     )
+
+                    if (delegatedOrigin != null && callingApp != null) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        PasskeyInfoRow(
+                            icon = Icons.Default.Apps,
+                            title = stringResource(R.string.passkey_requesting_app),
+                            subtitle = callingApp
+                        )
+                    }
+
+                    if (delegatedOrigin != null) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        PasskeyInfoRow(
+                            icon = Icons.Default.Link,
+                            title = stringResource(R.string.passkey_create_origin),
+                            subtitle = delegatedOrigin
+                        )
+                    }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 

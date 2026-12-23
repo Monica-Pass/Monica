@@ -71,9 +71,9 @@
     <string name="hardware_key_disconnected">Kunci fisik terputus. Hubungkan kembali untuk melanjutkan.</string>
     <string name="hardware_key_hardware_location_hint">%1$s · Kunci pribadi tetap pada kunci fisik</string>
     <string name="hardware_key_create_on_key">Buat pada kunci fisik</string>
-    <string name="hardware_key_trusted_browsers">Browser tepercaya</string>
-    <string name="hardware_key_trusted_browsers_summary">Browser yang diizinkan meneruskan origin situs ke kunci ini</string>
-    <string name="hardware_key_trusted_browsers_hint">Aktifkan hanya browser yang Anda percayai. Monica memeriksa tanda tangan aplikasi yang terpasang; kepercayaan dicatat untuk versi browser yang Anda konfirmasi, dan perubahan tanda tangan memerlukan konfirmasi ulang.</string>
+    <string name="hardware_key_trusted_browsers">Peramban &amp; aplikasi tepercaya</string>
+    <string name="hardware_key_trusted_browsers_summary">Peramban dan aplikasi khusus yang diizinkan meneruskan asal situs web untuk kunci sandi</string>
+    <string name="hardware_key_trusted_browsers_hint">Hanya aktifkan peramban dan aplikasi yang sepenuhnya Anda percaya. Monica memverifikasi sertifikat penandatanganan tunggal dari aplikasi terinstal dan mencatat versinya saat Anda mengonfirmasi. Kepercayaan dikunci ke sidik jari SHA-256 sertifikat; perubahan tanda tangan memerlukan konfirmasi ulang.</string>
     <string name="hardware_key_trusted_browsers_empty">Tidak ada aplikasi browser ditemukan</string>
     <string name="hardware_key_trusted_browsers_not_installed">Tidak terpasang</string>
     <string name="hardware_key_trusted_browsers_current_version">Terpasang %1$s</string>
@@ -85,4 +85,20 @@
     <string name="hardware_key_error_origin">Origin situs tidak cocok dengan domain kredensial permintaan ini.</string>
     <string name="hardware_key_error_app_link">Aplikasi pemanggil tidak terhubung dengan situs ini.</string>
     <string name="hardware_key_error_unsupported">Permintaan ini memakai opsi yang tidak didukung jalur kunci fisik (ekstensi atau attestation).</string>
+    <string name="trusted_browsers_section">Peramban</string>
+    <string name="trusted_browsers_software_toggle">Kunci sandi perangkat lunak</string>
+    <string name="trusted_custom_apps_section">Aplikasi istimewa khusus</string>
+    <string name="trusted_custom_apps_summary">Aplikasi non-peramban (seperti klien pihak ketiga) yang diizinkan meneruskan asal situs web ke Monica.</string>
+    <string name="trusted_custom_apps_add">Tambah aplikasi</string>
+    <string name="trusted_custom_apps_empty">Belum ada aplikasi istimewa khusus yang ditambahkan</string>
+    <string name="trusted_custom_apps_picker_title">Pilih aplikasi terinstal</string>
+    <string name="trusted_custom_apps_search_hint">Cari nama aplikasi atau paket</string>
+    <string name="trusted_custom_apps_picker_empty">Tidak ada aplikasi yang cocok</string>
+    <string name="trusted_custom_apps_multi_signer">Beberapa sertifikat penandatanganan; tidak dapat dipercaya</string>
+    <string name="trusted_apps_fingerprint_label">SHA-256: %1$s</string>
+    <string name="trusted_apps_scope_software">Kunci sandi perangkat lunak (Monica &amp; brankas)</string>
+    <string name="trusted_apps_scope_hardware">Kunci keamanan fisik (USB / NFC)</string>
+    <string name="trusted_apps_confirm_title">Percayai aplikasi ini untuk asal kunci sandi?</string>
+    <string name="trusted_apps_confirm_warning">Setelah dipercaya, aplikasi ini dapat menyatakan asal situs web saat meminta masuk atau membuat kunci sandi. Hanya percayai aplikasi resmi atau sumber terbuka yang sepenuhnya Anda percaya. Kepercayaan dikunci ke sertifikat SHA-256 saat ini dan tidak berlaku lagi jika tanda tangan berubah.</string>
+    <string name="trusted_apps_confirm_button">Percayai</string>
 </resources>

@@ -71,9 +71,9 @@
     <string name="hardware_key_disconnected">物理密钥已断开，请重新连接</string>
     <string name="hardware_key_hardware_location_hint">%1$s · 私钥保存在物理密钥中</string>
     <string name="hardware_key_create_on_key">在物理密钥中创建</string>
-    <string name="hardware_key_trusted_browsers">信任的浏览器</string>
-    <string name="hardware_key_trusted_browsers_summary">允许把网站来源传给物理密钥的浏览器</string>
-    <string name="hardware_key_trusted_browsers_hint">只勾选你信任的浏览器。Monica 会核对已安装应用的签名，信任和记录都与该浏览器当前版本绑定；签名变化后需要重新确认。</string>
+    <string name="hardware_key_trusted_browsers">受信任的浏览器与应用</string>
+    <string name="hardware_key_trusted_browsers_summary">允许向通行密钥传递网站来源的浏览器与自定义应用</string>
+    <string name="hardware_key_trusted_browsers_hint">只启用你完全信任的浏览器与应用。Monica 会核对已安装应用的单证书签名，并记录你确认时的应用版本。信任绑定到证书的 SHA-256 指纹；签名发生变化后将自动失效并需重新确认。</string>
     <string name="hardware_key_trusted_browsers_empty">没有找到浏览器应用</string>
     <string name="hardware_key_trusted_browsers_not_installed">未安装</string>
     <string name="hardware_key_trusted_browsers_current_version">当前版本 %1$s</string>
@@ -85,4 +85,20 @@
     <string name="hardware_key_error_origin">网站来源与本次请求的凭据域不匹配。</string>
     <string name="hardware_key_error_app_link">发起请求的应用未与网站建立应用关联。</string>
     <string name="hardware_key_error_unsupported">该请求使用了物理密钥路径不支持的选项（扩展或 attestation）。</string>
+    <string name="trusted_browsers_section">浏览器</string>
+    <string name="trusted_browsers_software_toggle">允许用于软件通行密钥</string>
+    <string name="trusted_custom_apps_section">自定义特权应用</string>
+    <string name="trusted_custom_apps_summary">允许非浏览器应用（如第三方客户端）向 Monica 传递网站来源。</string>
+    <string name="trusted_custom_apps_add">添加应用</string>
+    <string name="trusted_custom_apps_empty">尚未添加自定义特权应用</string>
+    <string name="trusted_custom_apps_picker_title">选择已安装的应用</string>
+    <string name="trusted_custom_apps_search_hint">搜索应用名称或包名</string>
+    <string name="trusted_custom_apps_picker_empty">没有找到匹配的应用</string>
+    <string name="trusted_custom_apps_multi_signer">包含多个签名证书，无法设为受信任</string>
+    <string name="trusted_apps_fingerprint_label">SHA-256：%1$s</string>
+    <string name="trusted_apps_scope_software">软件通行密钥（Monica 及密码库）</string>
+    <string name="trusted_apps_scope_hardware">物理安全密钥（USB / NFC）</string>
+    <string name="trusted_apps_confirm_title">信任此应用传递通行密钥来源？</string>
+    <string name="trusted_apps_confirm_warning">授权后，此应用可在请求通行密钥登录或创建时声明网站来源。请仅信任你完全信赖的官方或开源应用。信任会绑定当前单证书 SHA-256 指纹，应用签名变更后将自动失效。</string>
+    <string name="trusted_apps_confirm_button">信任</string>
 </resources>

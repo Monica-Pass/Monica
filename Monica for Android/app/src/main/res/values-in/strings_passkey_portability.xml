@@ -24,4 +24,6 @@
     <string name="passkey_prf_bitwarden_label">PRF · Tidak dapat ditransfer ke Bitwarden</string>
     <string name="passkey_prf_portability_hint">Pindahkan atau salin hanya ke tujuan yang mempertahankan rahasia PRF. Cadangan Monica yang terenkripsi mempertahankannya.</string>
     <string name="passkey_prf_transfer_reason">Transfer ini tidak dapat mempertahankan rahasia PRF. Kunci sandi tetap di lokasi asal.</string>
+    <string name="passkey_requesting_app">Aplikasi peminta</string>
+    <string name="passkey_create_origin">Asal permintaan</string>
 </resources>
