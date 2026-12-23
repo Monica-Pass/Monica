@@ -24,6 +24,18 @@ python .github/scripts/update_afdian_sponsors.py
 Remove-Item Env:AFDIAN_TOKEN
 ```
 
+## Gitee 仓库与 Release 同步
+
+[Sync Monica to Gitee](https://github.com/Monica-Pass/Monica/actions/workflows/gitee-sync.yml) 将 GitHub 的公开分支、标签、Release 和附件同步到 [takagikuyomi/Monica](https://gitee.com/takagikuyomi/Monica)。
+
+1. 用有目标仓库写权限的 `takagikuyomi` 账号[创建 Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens)，勾选 `projects`，需要能通过 HTTPS 推送代码、管理发行版和上传附件。
+2. 在 [GitHub Actions secrets](https://github.com/Monica-Pass/Monica/settings/secrets/actions/new) 添加 `GITEE_TOKEN`。缺少令牌或勾选 `dry_run` 时只进行只读预检，运行摘要会显示 `read-only preflight`。
+3. 在 Actions 中选择 `Run workflow`。`release_tag` 留空同步最新正式版和 `preview`，填写具体标签可补发单个版本，填写 `*` 会从旧到新回填全部已发布版本及附件。全量回填需要数 GiB 的附件空间，可按失败日志中的标签重跑。
+
+推送时同步各分支及普通标签，发布或编辑 Release 时同步对应版本。预览构建完成后核对说明中的提交，再用 `--force-with-lease` 更新滚动标签 `preview`。每两小时复查分支、标签、最新正式版和预览版，补偿 `[skip ci]` 等跳过的事件。
+
+分支只允许快进，普通标签冲突会报错。保留 Gitee 独有的分支、标签、发行版和附件，包括旧预览包。上传前校验下载大小和 GitHub 提供的 SHA-256，回读 Gitee 核对发行信息、附件名和大小。同名同大小附件会跳过，同名不同大小会报错。运行 `node --test .github/scripts/sync-gitee.test.js` 可用本地 Git 仓库和模拟接口验证同步。
+
 ## AtomGit Release 同步脚本
 
 `sync-atomgit-release.js` 把 GitHub Release 的标题、说明、预发布标记和附件同步到 AtomGit。发布前通过只读 Git 查询核对两端标签的实际提交。GitCode 镜像仓禁止 Git 推送；镜像尚未收到标签时，任务明确输出 `sync_status=pending`，不创建 Release，也不声称同步成功。每小时的补偿任务会在镜像就绪后同步最新正式版。已有标签指向不同提交时停止，不覆盖标签，也不回退到默认分支创建错误版本。重复运行会核验标签、更新说明，并按名称跳过已有附件。
