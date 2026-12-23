@@ -15,6 +15,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -110,7 +111,12 @@ import takagi.ru.monica.repository.MdbxRepository
 import takagi.ru.monica.repository.MdbxNativeReference
 import takagi.ru.monica.repository.MdbxRepositoryRouter
 import takagi.ru.monica.repository.toPreview
+import takagi.ru.monica.repository.Mdbx2NativeReadSessions
+import takagi.ru.monica.repository.MdbxOperationJournal
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.webdav.canResumeMdbxUpload
+import takagi.ru.monica.workers.MdbxAutoSyncPreferences
 import takagi.ru.monica.sync.SyncDiagnostics
 import takagi.ru.monica.sync.SyncMode
 import takagi.ru.monica.sync.SyncNetworkPolicy
@@ -135,6 +141,7 @@ import takagi.ru.monica.utils.WebDavMdbxRemoteTransport
 import takagi.ru.monica.utils.OneDriveMdbxRemoteTransport
 import takagi.ru.monica.util.TotpDataResolver
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.text.Normalizer
@@ -226,7 +233,7 @@ class MdbxViewModel(
 
     /** Existing list metadata can paint the destination before authorized payload disclosure. */
     internal fun cachedNativeApiTokenSummary(databaseId: Long, entryId: String): NativeApiTokenSummary? {
-        if (!takagi.ru.monica.security.SessionManager.isUnlocked.value) return null
+        if (!SessionManager.isUnlocked.value) return null
         val source = allDatabases.value.firstOrNull { it.id == databaseId }?.nativeApiTokenSource()
             ?: return null
         return nativeApiTokenList.state.value.rowsFor(source).firstOrNull { it.entryId == entryId }
@@ -262,7 +269,7 @@ class MdbxViewModel(
         expectedSource: String, authorize: () -> Unit) {
         withContext(Dispatchers.IO) {
             authorize()
-            check(takagi.ru.monica.repository.MdbxOperationJournal.source(
+            check(MdbxOperationJournal.source(
                 checkNotNull(databaseDao.getDatabaseById(databaseId))) == expectedSource)
             context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
                 mdbx2Repository.exportCompleteBackup(databaseId, output, expectedSource, authorize)
@@ -1997,10 +2004,54 @@ class MdbxViewModel(
     }
 
     internal suspend fun syncAutomatically(databaseId: Long, localMutation: Boolean = false): SyncTaskAwaitResult<Unit> {
-        if (!takagi.ru.monica.security.SessionManager.isUnlocked.value) return SyncTaskAwaitResult.Skipped("locked")
-        return runMdbxSyncThroughCoordinator(databaseId, "mdbx-auto",
-            if (localMutation) SyncTrigger.LOCAL_MUTATION else SyncTrigger.WORKER_RECOVERY,
-            SyncPriority.BACKGROUND, SyncMode.SILENT)
+        if (!SessionManager.isUnlocked.value) return SyncTaskAwaitResult.Skipped("locked")
+        val generation = SessionManager.lockGeneration.value
+        val foreground = Mdbx2NativeReadSessions.foregroundSession.value
+        val preferences = MdbxAutoSyncPreferences(context)
+        val trigger = if (localMutation) SyncTrigger.LOCAL_MUTATION else SyncTrigger.WORKER_RECOVERY
+        return runMdbxTaskThroughCoordinator(
+            databaseId = databaseId,
+            requestIdPrefix = "mdbx-auto",
+            trigger = trigger,
+            priority = SyncPriority.forTrigger(trigger),
+            mode = SyncMode.SILENT,
+            operationName = "sync"
+        ) { queued ->
+            fun authorized() = SessionManager.isUnlocked.value &&
+                SessionManager.lockGeneration.value == generation && preferences.isEnabled(databaseId)
+            fun inForeground() = foreground != null && foreground == Mdbx2NativeReadSessions.foregroundSession.value
+
+            val current = databaseDao.getDatabaseById(databaseId) ?: return@runMdbxTaskThroughCoordinator
+            if (!authorized() || !current.isRemoteSource() || current.sourceId != queued.sourceId ||
+                !current.supports(MdbxCapability.REMOTE_SYNC)) return@runMdbxTaskThroughCoordinator
+            // A save queued behind another upload may already be covered by its checkpoint.
+            if (localMutation && (!inForeground() || current.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name)) {
+                return@runMdbxTaskThroughCoordinator
+            }
+
+            val source = MdbxOperationJournal.source(current)
+            suspend fun pendingUpload(): LocalMdbxDatabase? {
+                val latest = databaseDao.getDatabaseById(databaseId) ?: return null
+                return latest.takeIf {
+                    it.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name && inForeground() &&
+                        authorized() && MdbxOperationJournal.source(it) == source
+                }
+            }
+
+            val status = try {
+                synchronizeMdbx2Remote(current)
+            } catch (failure: IOException) {
+                if (!inForeground() || !authorized() || !canResumeMdbxUpload(failure)) throw failure
+                // A lost reply requires a fresh check of the persisted segment on the server.
+                delay(1_000)
+                synchronizeMdbx2Remote(pendingUpload() ?: throw failure)
+            }
+            // Receiving a peer edit can produce a local merge after publication. Finish one
+            // pending pass under the same coordinator lock even when WorkManager is in backoff.
+            if (status == MdbxSyncStatus.PENDING_UPLOAD) {
+                pendingUpload()?.let { synchronizeMdbx2Remote(it) }
+            }
+        }
     }
 
     fun autoSyncVisibleVault(databaseId: Long) {
@@ -2056,20 +2107,8 @@ class MdbxViewModel(
             throttleMs = throttleMs,
             operationName = "sync"
         ) {
-            if (trigger in setOf(SyncTrigger.WORKER_RECOVERY, SyncTrigger.LOCAL_MUTATION) &&
-                (!takagi.ru.monica.security.SessionManager.isUnlocked.value ||
-                    !takagi.ru.monica.workers.MdbxAutoSyncPreferences(context).isEnabled(databaseId))) {
-                return@runMdbxTaskThroughCoordinator
-            }
-            // A foreground save can finish before its queued follow-up starts. A pull
-            // or an explicit manual request must always consult the remote source.
-            if (trigger == SyncTrigger.LOCAL_MUTATION &&
-                databaseDao.getDatabaseById(databaseId)?.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name
-            ) return@runMdbxTaskThroughCoordinator
             refreshVaultFromSource(databaseId)
-            // Worker-only models are immediately discarded. The durable status and
-            // checkpoints have already been confirmed by completeRemoteSync.
-            if (!backgroundOnly) refreshSingleVaultState(databaseId)
+            refreshSingleVaultState(databaseId)
         }
     }
 
@@ -3597,11 +3636,11 @@ class MdbxViewModel(
         databaseId: Long
     ) = withContext(Dispatchers.IO) {
         val generation = SecurityManager.dataReadGeneration.value
-        val lockGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
+        val lockGeneration = SessionManager.lockGeneration.value
         projectionLocks.getOrPut(databaseId) { Mutex() }.withLock {
             fun checkSession() {
                 coroutineContext.ensureActive()
-                check(lockGeneration == takagi.ru.monica.security.SessionManager.lockGeneration.value &&
+                check(lockGeneration == SessionManager.lockGeneration.value &&
                     generation == SecurityManager.dataReadGeneration.value) { "Vault changed during projection" }
             }
             checkSession()
@@ -4779,7 +4818,7 @@ class MdbxViewModel(
         )
     }
 
-    private suspend fun synchronizeMdbx2Remote(database: LocalMdbxDatabase) {
+    private suspend fun synchronizeMdbx2Remote(database: LocalMdbxDatabase): MdbxSyncStatus {
         mdbx2Repository.requireRemoteSyncInfo(database.id)
         val source = database.sourceId?.let { remoteSourceDao.getSourceById(it) }
             ?: throw IllegalStateException("MDBX2 remote source not found")
@@ -4801,12 +4840,14 @@ class MdbxViewModel(
         }
         val syncMs = android.os.SystemClock.elapsedRealtime() - started
         val projectionMs = measureTimeMillis { importEntriesFromVault(database.id) }
-        val completionMs = measureTimeMillis { mdbx2Repository.completeRemoteSync(database.id, report) }
+        val status: MdbxSyncStatus
+        val completionMs = measureTimeMillis { status = mdbx2Repository.completeRemoteSync(database.id, report) }
         MdbxDiagLogger.append(
             "[MDBX][perf][remoteSync] databaseId=${database.id} repairMs=$repairMs syncIncludingRepairMs=$syncMs " +
                 "projectionMs=$projectionMs completionMs=$completionMs uploaded=${report.uploadedSegments} " +
                 "downloaded=${report.downloadedSegments} applied=${report.appliedCommits}"
         )
+        return status
     }
 
     private suspend fun createMdbx2Transport(

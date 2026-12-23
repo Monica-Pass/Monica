@@ -1,9 +1,21 @@
 package takagi.ru.monica.webdav
 
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+
+internal class MdbxTransientUploadException(status: Int) : IOException("MDBX upload failed: HTTP $status")
+
+// Resume the coordinator from its durable cursor, never retry a raw PUT with an unknown outcome.
+internal fun canResumeMdbxUpload(failure: IOException): Boolean {
+    val cause = WebDavErrorClassifier.classify(failure).cause
+    return cause is MdbxTransientUploadException || isMdbxDisconnect(cause)
+}
+
+private fun isMdbxDisconnect(cause: Throwable?) = cause is java.net.SocketException ||
+    cause is java.net.SocketTimeoutException || cause is java.net.UnknownHostException || cause is java.io.EOFException
 
 /** Resume a failed MDBX transport operation, preserving its immutable/conditional write intent. */
 internal class MdbxWebDavRetry(
@@ -38,10 +50,7 @@ internal class MdbxWebDavRetry(
         if (classified.kind != WebDavErrorKind.RateLimited) {
             // Only metadata and atomic downloads opt in. Directory creation starts with a fresh
             // PROPFIND, so a lost MKCOL reply never implies another MKCOL is needed.
-            val cause = classified.cause
-            if (!recheckAfterDisconnect || retriedDisconnect ||
-                !(cause is java.net.SocketException || cause is java.net.SocketTimeoutException ||
-                  cause is java.net.UnknownHostException || cause is java.io.EOFException)) throw error
+            if (!recheckAfterDisconnect || retriedDisconnect || !isMdbxDisconnect(classified.cause)) throw error
             retriedDisconnect = true
         }
         val backoff = maxOf(classified.retryAfterMillis ?: 0L, remainingBackoff(host), 1_000L)

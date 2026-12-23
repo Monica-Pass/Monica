@@ -12,6 +12,29 @@ import org.junit.Test
 import takagi.ru.monica.utils.MdbxRemoteWriteMode
 
 class WebDavConditionalWriterTest {
+    @Test fun onlyTransientUploadFailuresAllowAForegroundResume() = kotlinx.coroutines.runBlocking<Unit> {
+        val server = MockWebServer().apply { start() }
+        val source = tempFile("immutable payload")
+        try {
+            val writer = WebDavMdbxObjectTransfer(OkHttpClient())
+            suspend fun canResume(response: MockResponse): Boolean {
+                server.enqueue(response)
+                val error = runCatching {
+                    writer.write(server.url("/segment").toString(), source, MdbxRemoteWriteMode.CREATE_ONLY, null)
+                }.exceptionOrNull()
+                return canResumeMdbxUpload(error as java.io.IOException)
+            }
+            for (status in listOf(408, 500, 502, 504)) {
+                assertTrue(canResume(MockResponse().setResponseCode(status)))
+                assertEquals(false, canResume(MockResponse().setResponseCode(status).setHeader("Retry-After", "120")))
+            }
+            assertTrue(canResumeMdbxUpload(java.io.IOException("connection ended", java.io.EOFException())))
+            for (status in listOf(401, 403, 409, 412, 429, 503)) {
+                assertEquals(false, canResume(MockResponse().setResponseCode(status)))
+            }
+        } finally { source.delete(); server.shutdown() }
+    }
+
     @Test fun transient503RetainsRetryAfterAndConditionalHeaderOnRetry() = kotlinx.coroutines.runBlocking {
         val server = MockWebServer().apply { start() }
         val source = tempFile("immutable retry payload")

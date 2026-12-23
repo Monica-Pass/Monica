@@ -63,16 +63,21 @@ internal class WebDavMdbxObjectTransfer(metadataClient: OkHttpClient) {
 
         return execute(request) { response ->
             if (response.code in SUCCESS_CODES) return@execute response.header("ETag")?.takeIf(String::isNotBlank)
-            val body = response.body?.string().orEmpty()
             when (response.code) {
-                409, 412 -> throw WebDavPreconditionException(response.code, body)
+                409, 412 -> throw WebDavPreconditionException(response.code, response.body?.string().orEmpty())
                 429, 503 -> throw RateLimitedIOException(
                     "WebDAV write throttled: HTTP ${response.code}",
                     RateLimitInterceptor.parseRetryAfterMillis(response.header("Retry-After"), System.currentTimeMillis())
                         ?: 30_000L
                 )
+                408, 500, 502, 504 -> {
+                    if (response.header("Retry-After") != null) {
+                        throw IOException("WebDAV write deferred: HTTP ${response.code}")
+                    }
+                    throw MdbxTransientUploadException(response.code)
+                }
                 else -> throw IOException(
-                    body.ifBlank { "WebDAV write failed: HTTP ${response.code}" }
+                    response.body?.string().orEmpty().ifBlank { "WebDAV write failed: HTTP ${response.code}" }
                 )
             }
         }

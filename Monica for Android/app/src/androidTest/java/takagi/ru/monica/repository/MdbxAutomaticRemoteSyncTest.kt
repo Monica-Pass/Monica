@@ -102,6 +102,27 @@ class MdbxAutomaticRemoteSyncTest : MdbxAutofillFixture() {
                 receiver.synchronize(peer.databaseId, path, transport)
                 assertTrue("Independent replica must receive every native create", repo.nativeBrowser(peer.databaseId).objects.keys.containsAll(expected))
             }
+
+            // Two independent creates can leave a locally authored merge after the first
+            // upload. The foreground task must finish that work even with a delayed worker.
+            val fromPeer = repo.saveNativeObjectLocally(peer.databaseId, null, "Peer edit", "login", LOGIN,
+                targetCollectionId = local.folderId)
+            receiver.synchronize(peer.databaseId, path, transport)
+            val fromLocal = repo.saveNativeObjectLocally(local.databaseId, null, "Concurrent local edit", "login", LOGIN,
+                targetCollectionId = local.folderId)
+            withTimeout(20_000) {
+                while (dao.getDatabaseById(row.id)?.lastSyncStatus != MdbxSyncStatus.IN_SYNC.name) delay(50)
+            }
+            val inventory = repo.withReadVaultForSync(row.id) { _, vault ->
+                vault.incrementalSyncCheckpoint().commitInventory
+            }
+            assertEquals(inventory, state.read(row.id).syncedCommitInventory)
+            assertEquals(androidx.work.WorkInfo.State.ENQUEUED, work.getWorkInfoById(delayed.id).get()?.state)
+            receiver.synchronize(peer.databaseId, path, transport)
+            expected += setOf(fromLocal, fromPeer)
+            for (id in listOf(row.id, peer.databaseId)) {
+                assertEquals(expected, repo.nativeBrowser(id).objects.keys)
+            }
         } finally {
             preferences.setEnabled(local.databaseId, false)
             work.cancelUniqueWork("mdbx-auto-${local.databaseId}").result.get()
