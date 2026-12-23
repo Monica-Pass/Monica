@@ -5,7 +5,7 @@ on:
     branches: ['**']
     tags: ['**']
   release:
-    types: [published, edited, released]
+    types: [published]
   # The preview workflow moves the same tag using GITHUB_TOKEN.
   workflow_run:
     workflows: ['Android Preview Build']
@@ -14,9 +14,6 @@ on:
     - cron: '43 */2 * * *'
   workflow_dispatch:
     inputs:
-      release_tag:
-        description: '留空同步最新正式版和 preview，填标签同步指定版本，填 * 回填全部已发布版本'
-        type: string
       dry_run:
         description: '只读预检'
         type: boolean
@@ -50,10 +47,18 @@ jobs:
           node-version: 22
       - name: Test Gitee sync
         run: node --test .github/scripts/sync-gitee.test.js
+      - name: Use BBR for long-distance uploads when available
+        run: |
+          sudo modprobe tcp_bbr || true
+          if grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control; then
+            sudo sysctl -w net.ipv4.tcp_congestion_control=bbr
+          else
+            echo '::notice::BBR unavailable on this runner, using default TCP congestion control.'
+          fi
       - name: Sync branches, tags and releases
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
           DRY_RUN: ${{ inputs.dry_run || false }}
         run: node .github/scripts/sync-gitee.js

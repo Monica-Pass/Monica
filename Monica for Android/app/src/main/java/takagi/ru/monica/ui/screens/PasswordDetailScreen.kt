@@ -1554,9 +1554,8 @@ internal fun PasswordHistorySection(
 
         Column(
             modifier = Modifier
-                .animateMonicaContentSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1612,172 +1611,25 @@ internal fun PasswordHistorySection(
             }
 
             history.forEachIndexed { index, item ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = entryGroupShape(index, history.size),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    tonalElevation = if (index == 0) 2.dp else 1.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (index == 0) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.password_history_latest),
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = stringResource(
-                                        if (nativeKeePass) R.string.modified_field else R.string.password_history_last_used,
-                                        dateFormatter.format(item.lastUsedAt)
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                tonalElevation = 1.dp
-                            ) {
-                                IconButton(onClick = { onDeleteHistoryItem(item) }) {
-                                    Icon(
-                                        imageVector = MonicaIcons.Action.delete,
-                                        contentDescription = stringResource(R.string.delete),
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                        }
-
-                        HistoryPasswordValue(
-                            stateKey = item.id,
-                            value = item.password,
-                            visible = visibilityState[item.id] == true,
-                            onToggleVisibility = {
-                                val current = visibilityState[item.id] == true
-                                visibilityState[item.id] = !current
-                            },
-                            context = context
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HistoryPasswordValue(
-    stateKey: Any,
-    value: String,
-    visible: Boolean,
-    onToggleVisibility: () -> Unit,
-    context: Context
-) {
-    val hasReadableValue = value.isNotEmpty()
-    val revealMotion = if (hasReadableValue) {
-        takagi.ru.monica.ui.components.rememberSecretRevealMotion(expanded = visible, stateKey = stateKey)
-    } else {
-        null
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.password),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            if (hasReadableValue && revealMotion != null) {
-                takagi.ru.monica.ui.components.ExpandableSecretSlot(
-                    revealed = visible,
-                    motion = revealMotion,
-                    stateKey = stateKey,
-                    modifier = Modifier.weight(1f).padding(top = 12.dp),
-                    collapsedContent = {
-                        takagi.ru.monica.ui.components.SingleLineSecretMaskText(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    },
-                    expandedContent = {
-                        Text(
-                            text = value,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    },
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.password_history_unavailable),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (hasReadableValue) {
-                    IconButton(onClick = hapticClick(onToggleVisibility)) {
-                        Icon(
-                            imageVector = if (visible) MonicaIcons.Security.visibilityOff else MonicaIcons.Security.visibility,
-                            contentDescription = if (visible) stringResource(R.string.hide) else stringResource(R.string.show),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(
-                        onClick = hapticClick {
-                            ClipboardUtils.copyToClipboard(
-                                context = context,
-                                text = value,
-                                label = context.getString(R.string.password),
-                                sensitive = true
-                            )
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.password_copied),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = MonicaIcons.Action.copy,
-                            contentDescription = stringResource(R.string.copy),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                androidx.compose.runtime.key(item.id) {
+                    HistoryVersionCard(
+                        entry = item,
+                        formattedTime = stringResource(
+                            if (nativeKeePass) R.string.modified_field else R.string.password_history_last_used,
+                            dateFormatter.format(item.lastUsedAt),
+                        ),
+                        isLatest = index == 0,
+                        isFirst = index == 0,
+                        isLast = index == history.lastIndex,
+                        revealed = visibilityState[item.id] == true,
+                        onToggleReveal = { visibilityState[item.id] = visibilityState[item.id] != true },
+                        onCopy = {
+                            ClipboardUtils.copyToClipboard(context = context, text = item.password,
+                                label = context.getString(R.string.password), sensitive = true)
+                            Toast.makeText(context, R.string.password_copied, Toast.LENGTH_SHORT).show()
+                        },
+                        onRequestDelete = { onDeleteHistoryItem(item) },
+                    )
                 }
             }
         }

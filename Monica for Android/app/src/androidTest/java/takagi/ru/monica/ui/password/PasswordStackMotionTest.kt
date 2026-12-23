@@ -161,7 +161,7 @@ class PasswordStackMotionTest {
                     LazyColumn(Modifier.fillMaxSize()) {
                         item {
                             if (mounted) Box(Modifier.fillMaxWidth().testTag("stack")) {
-                                PasswordManualStackGroup("synthetic", cards, selecting, emptySet(),
+                                PasswordManualStackGroup("synthetic", {}, cards, selecting, emptySet(),
                                     onCardClick = { opened = it.entry.id },
                                     onToggleCardSelection = { selected = selected + it.entry.id },
                                     onToggleGroupSelection = { groupSelections++ }, onRequestDelete = {}, onToggleFavorite = {},

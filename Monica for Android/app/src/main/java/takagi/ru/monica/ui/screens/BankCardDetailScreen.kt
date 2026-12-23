@@ -296,6 +296,8 @@ fun BankCardDetailScreen(
             ) {
                 cardData?.let { data ->
                     WalletHeroCardStage(
+                        scrollState = scrollState,
+                        onNavigateBack = onNavigateBack,
                         previewData = bankCardFacePreviewData(item.title, data),
                         config = data.cardFace,
                         bitmap = cardFaceBitmap,

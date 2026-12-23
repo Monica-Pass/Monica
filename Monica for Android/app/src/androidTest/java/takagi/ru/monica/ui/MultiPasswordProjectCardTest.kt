@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -150,8 +151,14 @@ class MultiPasswordProjectCardTest {
             assertEquals(1, runBlocking { db.passwordEntryDao().getAllPasswordEntriesSync() }.size)
             compose.runOnIdle { editId = originalId; savedId = null; editorEpoch++ }
         }
-        compose.onNodeWithTag("password_content_editor").performScrollToNode(hasTestTag("password_editor_add_password"))
-        compose.onNodeWithTag("password_editor_add_password").performClick()
+        val editor = compose.onNodeWithTag("password_content_editor")
+        editor.performScrollToNode(hasTestTag("password_editor_add_password"))
+        // Keep the tap above the independent credential FAB, including at large font scales.
+        val addPassword = compose.onNodeWithTag("password_editor_add_password").performScrollTo()
+        val offset = addPassword.fetchSemanticsNode().boundsInRoot.center.y -
+            editor.fetchSemanticsNode().boundsInRoot.center.y
+        if (offset > 0f) editor.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, offset) }
+        addPassword.assertIsDisplayed().performClick()
         compose.onNodeWithTag("password_content_editor").performScrollToNode(hasTestTag("password_editor_value_1"))
         compose.onNodeWithTag("password_editor_value_1").performTextReplacement("second-synthetic")
         androidx.test.espresso.Espresso.closeSoftKeyboard()

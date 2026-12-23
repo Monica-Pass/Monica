@@ -309,6 +309,8 @@ fun DocumentDetailScreen(
                 scrollState = scrollState,
             ) {
                 WalletHeroCardStage(
+                    scrollState = scrollState,
+                    onNavigateBack = onNavigateBack,
                     previewData = documentCardFacePreviewData(documentItem?.title.orEmpty(), data),
                     config = data.cardFace,
                     bitmap = cardFaceBitmap,

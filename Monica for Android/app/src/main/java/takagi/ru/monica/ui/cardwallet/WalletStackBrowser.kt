@@ -1,5 +1,13 @@
 package takagi.ru.monica.ui.cardwallet
 
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.material.icons.filled.ViewCarousel
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.runtime.MutableState
+import kotlin.math.ceil
+import kotlin.math.floor
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
@@ -112,11 +120,18 @@ internal fun WalletStackBrowser(
     reduceAnimations: Boolean = false,
     sourceName: (WalletListItem) -> String? = { null },
     loopEnabled: Boolean = false,
+    layeredState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
     cardFace: @Composable (WalletListItem, Modifier) -> Unit = { card, modifier -> WalletStackFace(card, modifier) },
 ) {
     val cards = entry.cards
     if (cards.isEmpty()) return
-    val looping = loopEnabled && cards.size > 1
+    var layered by layeredState
+    val looping = !layered && loopEnabled && cards.size > 1
+    var openingSlot by remember(entry.stack.id, cards, layered) { mutableStateOf<Int?>(null) }
+    var opening by remember(entry.stack.id, cards, layered) { mutableStateOf(false) }
+    var reveal by remember(entry.stack.id, cards, layered) { mutableFloatStateOf(0f) }
+    val latestOpenCard by rememberUpdatedState(onOpenCard)
+    val latestCards by rememberUpdatedState(cards)
     val navigation = LocalAnimatedVisibilityScope.current?.transition
     // Overlay callbacks can outlive the navigation frame that created them. Read the
     // transition when an action runs instead of capturing its returning/exiting state.
@@ -154,6 +169,10 @@ internal fun WalletStackBrowser(
     val scroll = rememberScrollableState { delta ->
         if (closing || !isNavigationActive || cards.size <= 1) return@rememberScrollableState 0f
         val old = position
+        if (layered) {
+            position = (old - delta / stepPx).coerceIn(0f, cards.lastIndex.toFloat())
+            return@rememberScrollableState (old - position) * stepPx
+        }
         if (looping) {
             position = walletStackLoopPosition(old - delta / stepPx * WALLET_STACK_DRAG_RESISTANCE, cards.size)
             return@rememberScrollableState delta
@@ -168,7 +187,7 @@ internal fun WalletStackBrowser(
     val settleSpring = remember {
         spring<Float>(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = 0.0005f)
     }
-    val fling = remember(cards.lastIndex, looping) {
+    val fling = remember(cards.lastIndex, looping, layered) {
         object : FlingBehavior {
             override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
                 if (closing) return 0f
@@ -185,7 +204,7 @@ internal fun WalletStackBrowser(
         }
     }
     fun moveFocusBy(offset: Int): Boolean {
-        if (closing || !isNavigationActive || cards.size <= 1) return false
+        if (closing || opening || !isNavigationActive || cards.size <= 1) return false
         if (!looping && focusIndex + offset !in cards.indices) return false
         scope.launch {
             scroll.scroll {
@@ -199,7 +218,7 @@ internal fun WalletStackBrowser(
         return true
     }
     val requestCollapse: () -> Unit = {
-        if (!closing && isNavigationActive) {
+        if (!closing && !opening && isNavigationActive) {
             closingIndex = focusIndex
             closing = true
             latestOnCollapse(cards[focusIndex].id)
@@ -220,7 +239,7 @@ internal fun WalletStackBrowser(
         latestOnOpened()
     }
     val cardIds = remember(cards) { cards.map(WalletListItem::id) }
-    LaunchedEffect(cardIds, looping) {
+    LaunchedEffect(cardIds, looping, layered) {
         scroll.stopScroll(MutatePriority.PreventUserInput)
         // Member changes and mode switches preserve the card, not its old numeric slot.
         val restoredIndex = cardIds.indexOf(focusedCardId).takeIf { it >= 0 } ?: focusIndex
@@ -229,6 +248,33 @@ internal fun WalletStackBrowser(
         snapshotFlow { focusIndex }.distinctUntilChanged().collect {
             focusedCardId = cards[it].id
             latestOnFocus(focusedCardId)
+        }
+    }
+    fun settleCard(slot: Int, show: Boolean) {
+        if (opening || closing || !isNavigationActive) return
+        opening = true
+        openingSlot = slot
+        val index = Math.floorMod(slot, cards.size)
+        scope.launch {
+            try {
+                scroll.stopScroll(MutatePriority.PreventUserInput)
+                val target = if (show) 1f else 0f
+                animate(reveal, target, animationSpec = tween(if (reduceAnimations) 0 else 240)) { value, _ ->
+                    reveal = value
+                }
+                if (show && isNavigationActive && openingSlot == slot && latestCards == cards) {
+                    position = index.toFloat()
+                    focusedCardId = cards[index].id
+                    latestOnFocus(focusedCardId)
+                    latestOpenCard(cards[index])
+                    // Some hosts keep the browser composed underneath a detail dialog.
+                    withFrameNanos { }
+                }
+            } finally {
+                openingSlot = null
+                reveal = 0f
+                opening = false
+            }
         }
     }
     val stackName = title ?: stringResource(R.string.wallet_stack_default_name)
@@ -248,7 +294,10 @@ internal fun WalletStackBrowser(
                 .semantics { paneTitle = stackName }
         ) {
             val widthPx = with(density) { maxWidth.toPx() }
-            val cardWidth = (maxWidth - 40.dp).coerceAtMost(560.dp)
+            val viewportTop = safeInsets.calculateTopPadding() + 88.dp
+            val viewportBottom = maxHeight - safeInsets.calculateBottomPadding() - 116.dp
+            val availableHeight = (viewportBottom - viewportTop).coerceAtLeast(80.dp)
+            val cardWidth = minOf(maxWidth - 40.dp, 560.dp, availableHeight * CardFaceImageProcessor.CARD_ASPECT_RATIO)
             val cardHeight = cardWidth / CardFaceImageProcessor.CARD_ASPECT_RATIO
             val cardWidthPx = with(density) { cardWidth.toPx() }
             val cardHeightPx = with(density) { cardHeight.toPx() }
@@ -256,16 +305,35 @@ internal fun WalletStackBrowser(
             // when the moving card returns to the list.
             val faceWidth = originBounds?.width?.takeIf { it > 0f }
                 ?.let { with(density) { it.toDp() } } ?: cardWidth
-            val faceHeight = faceWidth / CardFaceImageProcessor.CARD_ASPECT_RATIO
+            val faceHeight = originBounds?.height?.takeIf { it > 0f }
+                ?.let { with(density) { it.toDp() } } ?: (faceWidth / CardFaceImageProcessor.CARD_ASPECT_RATIO)
             val faceWidthPx = with(density) { faceWidth.toPx() }
-            val viewportTop = safeInsets.calculateTopPadding() + 88.dp
-            val viewportBottom = maxHeight - safeInsets.calculateBottomPadding() - 116.dp
+            val faceHeightPx = with(density) { faceHeight.toPx() }
             val centerY = with(density) { ((viewportTop + viewportBottom) / 2).toPx() }
             val source = originBounds?.takeIf { it.width > 0 && it.height > 0 }
                 ?.translate(-windowOffset)
                 ?: Rect((widthPx - cardWidthPx) / 2, centerY - cardHeightPx / 2,
                     (widthPx + cardWidthPx) / 2, centerY + cardHeightPx / 2)
-            SideEffect { stepPx = cardHeightPx * 0.9f }
+            val topPx = with(density) { viewportTop.toPx() }
+            val bottomPx = with(density) { viewportBottom.toPx() }
+            val gap = with(density) { 52.dp.toPx() }
+            val deckHeight = cardHeightPx + cards.lastIndex * gap
+            val overflow = (deckHeight - (bottomPx - topPx)).coerceAtLeast(0f)
+            val stride = overflow / cards.lastIndex.coerceAtLeast(1)
+            val deckStart = (bottomPx - deckHeight).coerceAtLeast(topPx)
+            SideEffect { stepPx = if (layered) stride.coerceAtLeast(1f) else cardHeightPx * 0.9f }
+            val deckRange by remember(cards.size, stride, gap, bottomPx, deckStart) {
+                derivedStateOf {
+                    val shift = position * stride
+                    val first = floor(shift / gap).toInt().coerceIn(cards.indices)
+                    val last = ceil((bottomPx - deckStart + shift) / gap).toInt().coerceIn(cards.indices)
+                    (first - 1).coerceAtLeast(0)..last.coerceAtLeast(first)
+                }
+            }
+            fun poseOf(slot: Int): WalletStackPose = if (layered) {
+                WalletStackPose((widthPx - cardWidthPx) / 2, deckStart + gap * slot - position * stride, 1f)
+            } else walletStackPose(slot, position, cardWidthPx, cardHeightPx, widthPx, centerY)
+            val interactive = isNavigationActive && !closing && !opening && expansion.value > 0.95f
             val anchorIndex = if (closingIndex >= 0) closingIndex.coerceAtMost(cards.lastIndex) else focusIndex
             val anchorSlot = walletStackNearestSlot(anchorIndex, focusSlot, cards.size, looping)
 
@@ -273,7 +341,7 @@ internal fun WalletStackBrowser(
             Box(
                 Modifier.fillMaxSize().testTag("wallet_stack_scroll")
                     .scrollable(scroll, Orientation.Vertical, flingBehavior = fling,
-                        enabled = isNavigationActive && !closing && expansion.value > 0.95f)
+                        enabled = interactive && (!layered || overflow > 0f))
                     .semantics {
                         verticalScrollAxisRange = ScrollAxisRange(
                             { if (looping) focusIndex.toFloat() else position.coerceIn(0f, cards.lastIndex.toFloat()) },
@@ -287,39 +355,62 @@ internal fun WalletStackBrowser(
             ) {
                 // Only the neighbourhood is composed; transformations read scroll state during
                 // drawing, so an entire wallet or all its bitmaps are never animated per frame.
-                visibleRange.forEach { slot ->
+                (if (layered) deckRange else visibleRange).forEach { slot ->
                     val index = if (looping) Math.floorMod(slot, cards.size) else slot
                     val card = cards[index]
                     val primarySlot = walletStackNearestSlot(index, anchorSlot, cards.size, looping)
                     // Preserve the real card's remembered artwork when loop coordinates wrap.
                     key(card.id, slot - primarySlot) {
                         Box(
-                            Modifier.size(faceWidth, faceHeight)
-                                .zIndex(if (slot == anchorSlot) 30f else 20f - abs(slot - anchorSlot))
+                            Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+                                .size(faceWidth, faceHeight)
+                                .zIndex(when {
+                                    slot == openingSlot -> Float.MAX_VALUE
+                                    layered -> slot.toFloat()
+                                    slot == anchorSlot -> 30f
+                                    else -> 20f - abs(slot - anchorSlot)
+                                })
                                 .graphicsLayer {
                                     val progress = expansion.value
                                     val travel = smoothStackProgress(progress / 0.65f)
                                     val spread = smoothStackProgress((progress - 0.32f) / 0.68f)
-                                    val anchor = walletStackPose(anchorSlot, position, cardWidthPx, cardHeightPx, widthPx, centerY)
-                                    val pose = walletStackPose(slot, position, cardWidthPx, cardHeightPx, widthPx, centerY)
-                                    val scale = lerp(source.width / cardWidthPx, anchor.scale, travel) +
+                                    val anchor = poseOf(anchorSlot)
+                                    val pose = poseOf(slot)
+                                    val selected = slot == openingSlot
+                                    val restingScale = lerp(source.width / cardWidthPx, anchor.scale, travel) +
                                         (pose.scale - anchor.scale) * spread
+                                    val scale = if (selected) lerp(restingScale, 1f, reveal) else restingScale
                                     scaleX = scale * cardWidthPx / faceWidthPx
-                                    scaleY = scale * cardWidthPx / faceWidthPx
+                                    val sourceScaleY = source.height / cardHeightPx
+                                    val scaleYCorrection = (sourceScaleY - source.width / cardWidthPx) * (1f - travel)
+                                    scaleY = (scale + scaleYCorrection) * cardHeightPx / faceHeightPx
                                     transformOrigin = TransformOrigin(0f, 0f)
                                     translationX = lerp(source.left, anchor.x, travel) + (pose.x - anchor.x) * spread
                                     translationY = lerp(source.top, anchor.y, travel) + (pose.y - anchor.y) * spread
-                                    alpha = if (slot == anchorSlot) 1f else spread * pose.alpha
-                                }
-                                .clickable(enabled = isNavigationActive && !closing && expansion.value > 0.95f) {
-                                    scope.launch {
-                                        scroll.stopScroll(MutatePriority.PreventUserInput)
-                                        position = index.toFloat()
-                                        focusedCardId = card.id
-                                        latestOnFocus(card.id)
-                                        onOpenCard(card)
+                                    if (selected) {
+                                        translationX = lerp(translationX, (widthPx - cardWidthPx) / 2, reveal)
+                                        translationY = lerp(translationY, topPx, reveal)
+                                    } else {
+                                        translationY += reveal * bottomPx
                                     }
+                                    val opacity = if (slot == anchorSlot) 1f else spread * pose.alpha
+                                    alpha = if (selected) opacity else opacity * (1f - reveal)
                                 }
+                                .then(if (layered && overflow == 0f) {
+                                    val travel = (deckStart + slot * gap - topPx).coerceAtLeast(cardHeightPx * 0.35f)
+                                    Modifier.draggable(
+                                        state = rememberDraggableState { delta ->
+                                            reveal = (reveal - delta / travel).coerceIn(0f, 1f)
+                                        },
+                                        orientation = Orientation.Vertical,
+                                        enabled = interactive,
+                                        onDragStarted = { openingSlot = slot },
+                                        onDragStopped = { velocity ->
+                                            settleCard(slot, reveal - velocity / travel * 0.145f > 0.4f)
+                                        },
+                                    )
+                                } else Modifier)
+                                .clickable(enabled = interactive) { settleCard(slot, true) }
                                 .then(
                                     if (slot == primarySlot) Modifier.testTag("wallet_stack_card_${card.id}")
                                         .semantics(mergeDescendants = true) { contentDescription = card.item.title }
@@ -341,7 +432,7 @@ internal fun WalletStackBrowser(
                             // entire card would let text from cards behind it show through.
                             Box(
                                 Modifier.fillMaxSize().clip(BankCardShape).graphicsLayer {
-                                    alpha = (abs(slot - position) * 0.15f).coerceIn(0f, 0.8f) *
+                                    alpha = if (layered || slot == openingSlot) 0f else (abs(slot - position) * 0.15f).coerceIn(0f, 0.8f) *
                                         smoothStackProgress((expansion.value - 0.32f) / 0.68f)
                                 }.background(background)
                             )
@@ -367,7 +458,16 @@ internal fun WalletStackBrowser(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.Layers, null, tint = MaterialTheme.colorScheme.primary)
+                FilledTonalIconButton(
+                    modifier = Modifier.testTag("wallet_stack_style"),
+                    enabled = interactive,
+                    onClick = { layered = !layered },
+                ) {
+                    Icon(
+                        if (layered) Icons.Default.ViewCarousel else Icons.Default.Layers,
+                        stringResource(if (layered) R.string.wallet_style_classic else R.string.wallet_style_layered),
+                    )
+                }
                 Column(Modifier.weight(1f)) {
                     Text(stackName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -378,7 +478,7 @@ internal fun WalletStackBrowser(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (onManage != null) IconButton(onClick = { if (isNavigationActive) onManage() }, enabled = !closing) {
+                if (onManage != null) IconButton(onClick = { if (isNavigationActive) onManage() }, enabled = !closing && !opening) {
                     Icon(Icons.Default.MoreVert, stringResource(R.string.wallet_stack_manage))
                 }
             }
@@ -396,7 +496,7 @@ internal fun WalletStackBrowser(
                 )
                 FilledTonalButton(
                     onClick = requestCollapse,
-                    enabled = !closing,
+                    enabled = !closing && !opening,
                     modifier = Modifier.heightIn(min = 52.dp).testTag("wallet_stack_collapse")
                 ) {
                     Icon(Icons.Default.Layers, null, Modifier.size(20.dp))

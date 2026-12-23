@@ -73,7 +73,8 @@ fun StackedPasswordGroup(
     smoothAuthenticatorProgress: Boolean = true,
     decryptAuthenticatorKey: ((String) -> String)? = null,
     enableSharedBounds: Boolean = true,
-    displayTitle: String? = null
+    displayTitle: String? = null,
+    onReorder: ((List<takagi.ru.monica.data.PasswordEntry>) -> Unit)? = null,
 ) {
     val leadPassword = passwords.firstOrNull() ?: return
     val collapsedTitle = displayTitle?.takeIf { it.isNotBlank() } ?: leadPassword.title
@@ -244,7 +245,7 @@ fun StackedPasswordGroup(
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
                 elevation = CardDefaults.cardElevation(defaultElevation = (i * 1.5).dp),
-                colors = CardDefaults.cardColors(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 shape = RoundedCornerShape(14.dp)
             ) {}
         }
@@ -252,9 +253,9 @@ fun StackedPasswordGroup(
         // 🎯 主卡片 (持续存在，头部连续形变，单层高度展开列表)
         val isSelected = selectedPasswords.contains(leadPassword.id)
         val cardColors = if (isSelected) {
-            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
         } else {
-            CardDefaults.cardColors()
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         }
 
         takagi.ru.monica.ui.gestures.SwipeActions(
@@ -273,7 +274,7 @@ fun StackedPasswordGroup(
                     .fillMaxWidth()
                     .then(
                         // 展开时的下滑手势
-                        if (effectiveExpanded && passwords.size > 1) {
+                        if (effectiveExpanded && passwords.size > 1 && !isSelectionMode) {
                             Modifier.pointerInput(Unit) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { haptic.performLongPress() },
@@ -367,104 +368,97 @@ fun StackedPasswordGroup(
                                             shape = RoundedCornerShape(16.dp)
                                         )
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = edgeHitWidth, vertical = edgeHitHeight),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        val groupedByInfo = remember(passwords) {
-                                            passwords
-                                                .groupBy { getPasswordInfoKey(it) }
-                                                .values
-                                                .mapNotNull { group ->
-                                                    group
-                                                        .sortedBy { it.sortOrder }
-                                                        .takeIf { it.isNotEmpty() }
-                                                }
-                                        }
-
-                                        groupedByInfo.forEach { passwordGroup ->
-                                            val groupLeadPassword = passwordGroup.firstOrNull()
-                                                ?: return@forEach
-                                            key("stack_group_${groupLeadPassword.id}_${passwordGroup.size}") {
-                                                takagi.ru.monica.ui.gestures.SwipeActions(
-                                                    onSwipeLeft = { onSwipeLeft(groupLeadPassword) },
-                                                    onSwipeRight = { onSwipeRight(groupLeadPassword) },
-                                                    enabled = true
-                                                ) {
-                                                    if (passwordGroup.size == 1) {
-                                                        val password = groupLeadPassword
-                                                        PasswordEntryCard(
-                                                            entry = password,
-                                                            onClick = {
-                                                                if (isSelectionMode) {
-                                                                    onToggleSelection(password.id)
-                                                                } else {
-                                                                    onPasswordClick(password)
-                                                                }
-                                                            },
-                                                            onLongClick = { onLongClick(password) },
-                                                            onToggleFavorite = { onToggleFavorite(password) },
-                                                            onToggleGroupCover = if (passwords.size > 1) {
-                                                                { onToggleGroupCover(password) }
-                                                            } else null,
-                                                            isSelectionMode = isSelectionMode,
-                                                            isSelected = selectedPasswords.contains(password.id),
-                                                            canSetGroupCover = passwords.size > 1,
-                                                            isInExpandedGroup = true, // We are inside the expanded container
-                                                            isSingleCard = false,
-                                                            iconCardsEnabled = iconCardsEnabled,
-                                                            unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
-                                                            passwordCardDisplayMode = passwordCardDisplayMode,
-                                                            passwordCardDisplayFields = passwordCardDisplayFields,
-                                                            showAuthenticator = showAuthenticator,
-                                                            hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
-                                                            totpTimeOffsetSeconds = totpTimeOffsetSeconds,
-                                                            smoothAuthenticatorProgress = smoothAuthenticatorProgress,
-                                                            decryptAuthenticatorKey = decryptAuthenticatorKey,
-                                                            enableSharedBounds = enableSharedBounds
-                                                        )
-                                                    } else {
-                                                        val displayEntry = groupLeadPassword.copy(
-                                                            isFavorite = passwordGroup.all { it.isFavorite },
-                                                            isGroupCover = passwordGroup.any { it.isGroupCover }
-                                                        )
-                                                        PasswordEntryCard(
-                                                            entry = displayEntry,
-                                                            onClick = {
-                                                                if (isSelectionMode) onToggleSelection(groupLeadPassword.id)
-                                                                else onOpenMultiPasswordDialog(passwordGroup)
-                                                            },
-                                                            onLongClick = { onLongClick(groupLeadPassword) },
-                                                            onToggleFavorite = { passwordGroup.forEach(onToggleFavorite) },
-                                                            onToggleGroupCover = if (passwords.size > 1) {
-                                                                {
-                                                                    val coverTarget = passwordGroup.firstOrNull { it.isGroupCover }
-                                                                        ?: groupLeadPassword
-                                                                    onToggleGroupCover(coverTarget)
-                                                                }
-                                                            } else null,
-                                                            isSelectionMode = isSelectionMode,
-                                                            isSelected = isSelectionMode && passwordGroup.any { it.id in selectedPasswords },
-                                                            checked = passwordGroup.all { it.id in selectedPasswords },
-                                                            rowModifier = Modifier.testTag("password_project_card"),
-                                                            canSetGroupCover = passwords.size > 1,
-                                                            isInExpandedGroup = true, // We are inside the expanded container
-                                                            isSingleCard = false,
-                                                            iconCardsEnabled = iconCardsEnabled,
-                                                            unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
-                                                            passwordCardDisplayMode = passwordCardDisplayMode,
-                                                            passwordCardDisplayFields = passwordCardDisplayFields,
-                                                            showAuthenticator = showAuthenticator,
-                                                            hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
-                                                            totpTimeOffsetSeconds = totpTimeOffsetSeconds,
-                                                            smoothAuthenticatorProgress = smoothAuthenticatorProgress,
-                                                            decryptAuthenticatorKey = decryptAuthenticatorKey,
-                                                            enableSharedBounds = enableSharedBounds
-                                                        )
-                                                    }
-                                                }
+                                    val projects = remember(passwords) {
+                                        passwords.groupBy(::getPasswordInfoKey).values
+                                            .map { group -> group.sortedBy { it.sortOrder } }
+                                            .associateBy { it.first().id }
+                                    }
+                                    val choosing = isSelectionMode && onReorder != null
+                                    PasswordStackRows(
+                                        keys = projects.keys.toList(),
+                                        choosing = choosing,
+                                        spacing = 12.dp,
+                                        modifier = Modifier.fillMaxWidth().padding(edgeHitWidth, edgeHitHeight),
+                                        onOrder = { order -> onReorder?.invoke(order.flatMap(projects::getValue)) },
+                                    ) { id, handle ->
+                                        val passwordGroup = projects[id] ?: return@PasswordStackRows
+                                        val groupLeadPassword = passwordGroup.first()
+                                        takagi.ru.monica.ui.gestures.SwipeActions(
+                                            onSwipeLeft = { onSwipeLeft(groupLeadPassword) },
+                                            onSwipeRight = { onSwipeRight(groupLeadPassword) },
+                                            enabled = !choosing
+                                        ) {
+                                            if (passwordGroup.size == 1) {
+                                                val password = groupLeadPassword
+                                                PasswordEntryCard(
+                                                    entry = password,
+                                                    rowModifier = handle,
+                                                    onClick = {
+                                                        if (isSelectionMode) {
+                                                            onToggleSelection(password.id)
+                                                        } else {
+                                                            onPasswordClick(password)
+                                                        }
+                                                    },
+                                                    onLongClick = if (choosing) null else { { onLongClick(password) } },
+                                                    onToggleFavorite = { onToggleFavorite(password) },
+                                                    onToggleGroupCover = if (passwords.size > 1) {
+                                                        { onToggleGroupCover(password) }
+                                                    } else null,
+                                                    isSelectionMode = isSelectionMode,
+                                                    isSelected = selectedPasswords.contains(password.id),
+                                                    canSetGroupCover = passwords.size > 1,
+                                                    isInExpandedGroup = true, // We are inside the expanded container
+                                                    isSingleCard = false,
+                                                    iconCardsEnabled = iconCardsEnabled,
+                                                    unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
+                                                    passwordCardDisplayMode = passwordCardDisplayMode,
+                                                    passwordCardDisplayFields = passwordCardDisplayFields,
+                                                    showAuthenticator = showAuthenticator,
+                                                    hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
+                                                    totpTimeOffsetSeconds = totpTimeOffsetSeconds,
+                                                    smoothAuthenticatorProgress = smoothAuthenticatorProgress,
+                                                    decryptAuthenticatorKey = decryptAuthenticatorKey,
+                                                    enableSharedBounds = enableSharedBounds
+                                                )
+                                            } else {
+                                                val displayEntry = groupLeadPassword.copy(
+                                                    isFavorite = passwordGroup.all { it.isFavorite },
+                                                    isGroupCover = passwordGroup.any { it.isGroupCover }
+                                                )
+                                                PasswordEntryCard(
+                                                    entry = displayEntry,
+                                                    onClick = {
+                                                        if (isSelectionMode) onToggleSelection(groupLeadPassword.id)
+                                                        else onOpenMultiPasswordDialog(passwordGroup)
+                                                    },
+                                                    onLongClick = if (choosing) null else { { onLongClick(groupLeadPassword) } },
+                                                    onToggleFavorite = { passwordGroup.forEach(onToggleFavorite) },
+                                                    onToggleGroupCover = if (passwords.size > 1) {
+                                                        {
+                                                            val coverTarget = passwordGroup.firstOrNull { it.isGroupCover }
+                                                                ?: groupLeadPassword
+                                                            onToggleGroupCover(coverTarget)
+                                                        }
+                                                    } else null,
+                                                    isSelectionMode = isSelectionMode,
+                                                    isSelected = isSelectionMode && passwordGroup.any { it.id in selectedPasswords },
+                                                    checked = passwordGroup.all { it.id in selectedPasswords },
+                                                    rowModifier = handle.testTag("password_project_card"),
+                                                    canSetGroupCover = passwords.size > 1,
+                                                    isInExpandedGroup = true, // We are inside the expanded container
+                                                    isSingleCard = false,
+                                                    iconCardsEnabled = iconCardsEnabled,
+                                                    unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
+                                                    passwordCardDisplayMode = passwordCardDisplayMode,
+                                                    passwordCardDisplayFields = passwordCardDisplayFields,
+                                                    showAuthenticator = showAuthenticator,
+                                                    hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
+                                                    totpTimeOffsetSeconds = totpTimeOffsetSeconds,
+                                                    smoothAuthenticatorProgress = smoothAuthenticatorProgress,
+                                                    decryptAuthenticatorKey = decryptAuthenticatorKey,
+                                                    enableSharedBounds = enableSharedBounds
+                                                )
                                             }
                                         }
                                     }

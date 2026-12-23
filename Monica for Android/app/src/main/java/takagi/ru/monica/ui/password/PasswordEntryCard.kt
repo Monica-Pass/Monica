@@ -40,7 +40,7 @@ import takagi.ru.monica.ui.icons.shouldShowFallbackSlot
 fun PasswordEntryCard(
     entry: PasswordEntry,
     onClick: () -> Unit,
-    onLongClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = {},
     onToggleFavorite: (() -> Unit)? = null,
     onToggleGroupCover: (() -> Unit)? = null,
     supportingBadge: (@Composable () -> Unit)? = null,
@@ -69,7 +69,7 @@ fun PasswordEntryCard(
     val animatedVisibilityScope = takagi.ru.monica.ui.LocalAnimatedVisibilityScope.current
     val reduceAnimations = takagi.ru.monica.ui.LocalReduceAnimations.current
     var sharedModifier: Modifier = Modifier
-    val cardShape = shape ?: if (isSingleCard) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
+    val cardShape = shape ?: if (isSingleCard) RoundedCornerShape(14.dp) else RoundedCornerShape(12.dp)
     if (enableSharedBounds && !reduceAnimations && sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             sharedModifier = Modifier.sharedBounds(
@@ -86,17 +86,10 @@ fun PasswordEntryCard(
             .then(sharedModifier),
         colors = if (isSelected) {
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
             )
         } else {
-            CardDefaults.cardColors()
-        },
-        elevation = if (isSingleCard) {
-            CardDefaults.cardElevation(defaultElevation = 3.dp, pressedElevation = 6.dp)
-        } else if (isInExpandedGroup) {
-            CardDefaults.cardElevation(defaultElevation = 2.dp)
-        } else {
-            CardDefaults.cardElevation()
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         },
         shape = cardShape
     ) {
@@ -109,17 +102,17 @@ fun PasswordEntryCard(
                     .clip(cardShape)
                     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                     .padding(
-                        start = if (isSingleCard) 20.dp else 10.dp,
+                        start = 12.dp,
                         end = PasswordActionEndInset,
-                        top = if (isSingleCard) 20.dp else 10.dp,
-                        bottom = if (isSingleCard) 20.dp else 10.dp
+                        top = 9.dp,
+                        bottom = 9.dp
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (iconCardsEnabled) {
                     if (leadingIconOverride != null) {
                         leadingIconOverride()
-                        Spacer(modifier = Modifier.width(16.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                     } else {
                         val keePassIcon = takagi.ru.monica.ui.icons.rememberKeePassCustomIcon(entry.keepassDatabaseId, entry.keepassEntryUuid,
                             enabled = entry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE)
@@ -165,7 +158,7 @@ fun PasswordEntryCard(
 
                         if (emojiIcon != null) {
                             EmojiIconText(emoji = emojiIcon, size = 28.dp)
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         } else if (simpleIcon != null) {
                             Image(
                                 bitmap = simpleIcon,
@@ -173,7 +166,7 @@ fun PasswordEntryCard(
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(40.dp).padding(2.dp)
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         } else if (uploadedIcon != null) {
                             Image(
                                 bitmap = uploadedIcon,
@@ -181,10 +174,10 @@ fun PasswordEntryCard(
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(40.dp).padding(2.dp)
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         } else if (keePassIcon != null) {
                             takagi.ru.monica.ui.icons.KeePassCustomIconImage(keePassIcon, Modifier.size(40.dp).padding(2.dp))
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         } else if (autoMatchedSimpleIcon.bitmap != null) {
                             Image(
                                 bitmap = autoMatchedSimpleIcon.bitmap,
@@ -192,7 +185,7 @@ fun PasswordEntryCard(
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(40.dp).padding(2.dp)
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         } else if (favicon != null) {
                             Image(
                                 bitmap = favicon,
@@ -200,7 +193,7 @@ fun PasswordEntryCard(
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(40.dp).padding(2.dp)
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         } else if (appIcon != null) {
                             Image(
                                 bitmap = appIcon,
@@ -208,7 +201,7 @@ fun PasswordEntryCard(
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(40.dp).padding(2.dp)
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         } else if (shouldShowFallbackSlot(unmatchedIconHandlingStrategy)) {
                             UnmatchedIconFallback(
                                 strategy = unmatchedIconHandlingStrategy,
@@ -217,27 +210,23 @@ fun PasswordEntryCard(
                                 defaultIcon = Icons.Default.Key,
                                 iconSize = 40.dp
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         }
                     }
                 }
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(if (isSingleCard) 8.dp else 4.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = PasswordActionSize),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = displayTitle,
-                            style = if (isSingleCard) {
-                                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                            } else {
-                                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                            },
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -351,12 +340,12 @@ fun PasswordEntryCard(
                             Icon(
                                 line.icon,
                                 contentDescription = null,
-                                modifier = Modifier.size(if (isSingleCard) 18.dp else 16.dp),
+                                modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
                             )
                             Text(
                                 text = line.text,
-                                style = if (isSingleCard) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -414,7 +403,7 @@ private fun PasswordAuthenticatorInlineRow(
             Icon(
                 imageVector = Icons.Default.Security,
                 contentDescription = null,
-                modifier = Modifier.size(if (isSingleCard) 18.dp else 16.dp),
+                modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
             )
             Text(

@@ -1,8 +1,7 @@
 package takagi.ru.monica.ui.common.pull
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.tween
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -16,7 +15,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -43,7 +41,10 @@ fun rememberPullToSearchState(
     val onSearchTriggeredState by rememberUpdatedState(onSearchTriggered)
     var currentOffset by remember { mutableFloatStateOf(0f) }
     val searchExpandedState by rememberUpdatedState(isSearchExpanded)
-    val collapseAnimatable = remember { Animatable(0f) }
+    val returnMotion = remember { PullReturnMotion() }
+    val animateReturn by rememberUpdatedState(
+        LocalExpansionAnimationsEnabled.current && !LocalReduceAnimations.current
+    )
     val gesture = remember {
         PullSearchGestureState(
             canTriggerSearch = { !searchExpandedState },
@@ -57,34 +58,11 @@ fun rememberPullToSearchState(
         gesture.updatePull(currentOffset >= searchTriggerDistance)
     }
 
-    fun interruptCollapseAnimation() {
-        if (!collapseAnimatable.isRunning) return
-        scope.launch {
-            collapseAnimatable.stop()
-            collapseAnimatable.snapTo(currentOffset)
-        }
-    }
+    fun interruptCollapseAnimation() = returnMotion.interrupt()
 
-    suspend fun collapsePullOffsetSmoothly() {
-        if (currentOffset <= 0.5f) {
-            currentOffset = 0f
-            return
-        }
-        if (collapseAnimatable.isRunning) return
-        collapseAnimatable.snapTo(currentOffset)
-        try {
-            collapseAnimatable.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = 140,
-                    easing = FastOutLinearInEasing
-                )
-            ) {
-                currentOffset = value
-            }
-        } finally {
-            currentOffset = 0f
-            collapseAnimatable.snapTo(0f)
+    fun collapsePullOffsetSmoothly(velocity: Float = 0f) {
+        returnMotion.start(scope, currentOffset, maxDragDistance, velocity, animateReturn) {
+            currentOffset = it
         }
     }
 
@@ -110,13 +88,11 @@ fun rememberPullToSearchState(
 
     val onDragEnd: () -> Unit = {
         gesture.releaseSearch()
-        scope.launch {
-            collapsePullOffsetSmoothly()
-        }
+        collapsePullOffsetSmoothly()
     }
     val onDragCancel: () -> Unit = {
         gesture.cancelGesture()
-        scope.launch { collapsePullOffsetSmoothly() }
+        collapsePullOffsetSmoothly()
     }
 
     LaunchedEffect(isSearchExpanded) {
@@ -164,9 +140,10 @@ fun rememberPullToSearchState(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
+                val wasPulled = currentOffset > 0f
                 gesture.releaseSearch()
-                collapsePullOffsetSmoothly()
-                return Velocity.Zero
+                collapsePullOffsetSmoothly(available.y)
+                return if (wasPulled) Velocity(0f, available.y) else Velocity.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {

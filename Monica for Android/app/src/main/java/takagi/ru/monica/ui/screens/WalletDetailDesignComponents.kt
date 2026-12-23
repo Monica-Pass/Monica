@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.cardwallet.walletDetailDrag
 import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -226,6 +227,8 @@ internal fun WalletDetailContentColumn(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun WalletHeroCardStage(
+    scrollState: ScrollState,
+    onNavigateBack: () -> Unit,
     previewData: CardFacePreviewData,
     config: CardFaceConfig?,
     bitmap: Bitmap?,
@@ -257,6 +260,7 @@ internal fun WalletHeroCardStage(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
+                .walletDetailDrag(scrollState, onNavigateBack)
                 .graphicsLayer {
                     scaleX = cardScale
                     scaleY = cardScale

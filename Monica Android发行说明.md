@@ -7,7 +7,11 @@
 - 密码页菜单重新加入时间线（[#217](https://github.com/Monica-Pass/Monica/issues/217)）。可按列表、月历或周历查看记录，用名称、数据库、变更类型和日期时间筛选。新版开始加密记录本地登录备注的变更，可核对前后内容并单独恢复备注。
 
 - 修复原生输入框标记为“非自动填充”后，在同一页面再次聚焦或表单变化时仍可能弹出建议、重复记录的问题。
-- Steam（[#224](https://github.com/Monica-Pass/Monica/issues/224)）支持从令牌页主动检查登录状态，也可在 Dock 自定义中给 Steam 添加刷新小按钮。扫码和待批准登录共用核对界面，“记住此设备”默认关闭。库存可组合筛选可交易、可上架物品，并在 Steam 提供时显示 CS2 磨损值。点开单条确认可查看交易或安全操作详情，再选择批准、拒绝或关闭。
+- Steam（[#224](https://github.com/Monica-Pass/Monica/issues/224)）支持从令牌页主动检查登录状态，也可在 Dock 自定义中给 Steam 添加刷新小按钮。扫码和待批准登录共用核对界面，“记住此设备”默认关闭。库存可组合筛选可交易、可上架物品，并在 Steam 提供时显示 CS2 磨损值。点开单条确认可查看交易或安全操作详情，再选择批准、拒绝或关闭。确认、库存和市场页面新增搜索和手动刷新，库存用等大磁贴显示，市场列表逐条显示在售物品。
+- 密码卡片改用紧凑布局，彩色标签可展开查看。展开密码堆叠并进入多选后，长按卡片可拖动排序。下拉搜索松手后平滑回弹，回弹途中可再次拖动。
+- 密码历史按版本分组显示，点按可平滑展开或隐藏旧密码。自动填充的非填充字段、黑名单和不保存名单各有独立管理页，可按应用查看规则。
+- 卡包可在经典卡叠和层叠视图之间切换。点按卡片进入详情，返回后保留当前卡片。自定义卡面新增内置图案、信息显隐和层叠预览。
+- 在 Dock 与 FAB 设置中，再次点按已展开的页面即可收起快捷入口。
 - 卡包会记住上次选择的快速筛选。重新打开应用时，会继续显示所选的银行卡、证件等类型，手动切回“全部”也会保留。
 - 修复导入缺少名称列的浏览器 CSV 时，密码可能出现在用户名栏的问题。现在按表头匹配网址、用户名和密码，缺少名称时用网址作标题，跳过列数与表头不符的行。
 - 密码库将同一 KDBX 条目中的密码、验证码和通行密钥显示在同一张卡片上。点按盾牌可打开验证器，点按钥匙可查看通行密钥详情。
@@ -81,7 +85,11 @@
 - Brought Timeline back to the password menu ([#217](https://github.com/Monica-Pass/Monica/issues/217)). Browse a list, month or week and filter by name, vault, event type and date or time. New local login note changes are encrypted in history. Compare versions and restore just the note.
 
 - Fixed repeated autofill suggestions and duplicate exclusions when a native field marked as non-autofill regains focus or the form changes on the same screen.
-- Steam ([#224](https://github.com/Monica-Pass/Monica/issues/224)) lets you check your session from the codes page and add an optional refresh shortcut in Dock settings. QR and pending logins share a review screen with “Remember this device” off by default. Combine tradable and marketable inventory filters and see CS2 wear values when Steam provides them. Open a trade or security confirmation to review its details, then approve, reject, or close it.
+- Steam ([#224](https://github.com/Monica-Pass/Monica/issues/224)) lets you check your session from the codes page and add an optional refresh shortcut in Dock settings. QR and pending logins share a review screen with “Remember this device” off by default. Combine tradable and marketable inventory filters and see CS2 wear values when Steam provides them. Open a trade or security confirmation to review its details, then approve, reject, or close it. Search and refresh confirmations, inventory and market listings from their respective pages. Inventory uses equal-sized tiles and the market shows each listing on its own row.
+- Compact password cards now have expandable color-coded tags. Expand a stack and enter selection mode to press and drag cards into order. You can grab the list again as it springs back after a search pull.
+- Password history groups past versions into cards that expand to reveal the password. Excluded fields, blocked apps and save exclusions each have a dedicated management screen with rules organized by app.
+- Switch between classic and layered wallet stacks. Tap a card to open its details and return to the same card. Customize card faces with built-in artwork, field visibility controls and a stacked preview.
+- Tap an expanded page again in Dock & FAB settings to collapse its shortcuts.
 - The wallet now remembers your last quick filter across app restarts, including bank cards, documents, and All.
 - Fixed a browser CSV import issue that could put passwords in the username field when the name column was missing. Monica now matches fields by header, uses the URL as the title when needed, and skips rows whose column count differs from the header.
 - The vault now shows the password, verification code and passkey from one KDBX entry on a single card. Tap the shield to open the authenticator or the key to view passkey details.

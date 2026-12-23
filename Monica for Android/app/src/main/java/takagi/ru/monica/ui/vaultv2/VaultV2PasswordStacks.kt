@@ -82,6 +82,10 @@ internal fun VaultV2PasswordStackCard(
         onSwipeRight = { entry -> byId[entry.id]?.let { toggle(listOf(it.key)) } },
         onGroupSwipeRight = { group -> toggle(group.mapNotNull { byId[it.id]?.key }) },
         onToggleFavorite = { entry -> byId[entry.id]?.let(onFavoriteItem) },
+        onReorder = { ordered ->
+            val rows = ordered.mapNotNull { byId[it.id] }
+            if (rows.size == item.stackedItems.size) onReorderStack(rows)
+        },
         onToggleGroupCover = { entry ->
             onReorderStack(item.stackedItems.sortedBy { it.passwordEntry?.id != entry.id })
         },

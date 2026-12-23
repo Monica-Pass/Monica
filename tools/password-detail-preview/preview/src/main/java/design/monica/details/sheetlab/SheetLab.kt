@@ -89,6 +89,7 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
         return
     }
     when (view) {
+        "folder-motion" -> return FolderMotion(onBack)
         "wallet-style" -> return WalletStyleDemo(onBack)
         "steam-confirm" -> return design.monica.details.steamdesign.SteamConfirmationsScreen(onBack)
         "steam-inventory" -> return design.monica.details.steamdesign.SteamInventoryScreen(onBack)

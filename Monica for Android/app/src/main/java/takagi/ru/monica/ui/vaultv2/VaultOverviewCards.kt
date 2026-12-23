@@ -23,6 +23,7 @@ import takagi.ru.monica.ui.cardwallet.*
 
 /** Only the small visible deck is retained, and the vault's security cleanup clears it. */
 internal class VaultOverviewCardStackState {
+    val layered = mutableStateOf(false)
     var expanded by mutableStateOf(false)
     var animateEntrance by mutableStateOf(false)
     var hasOpenedDetail by mutableStateOf(false)
@@ -157,6 +158,7 @@ internal fun OverviewCardStackBrowser(
         entry = entry,
         originBounds = state.originBounds,
         initialCardId = entry.cover.id,
+        layeredState = state.layered,
         animateEntrance = state.animateEntrance,
         onOpened = { state.animateEntrance = false },
         onFocusedCardChanged = ::select,

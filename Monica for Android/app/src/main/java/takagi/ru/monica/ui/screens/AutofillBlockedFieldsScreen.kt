@@ -1,35 +1,28 @@
 package takagi.ru.monica.ui.screens
 
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.TextFields
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.DoNotDisturb
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -43,7 +36,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -76,13 +68,16 @@ fun AutofillBlockedFieldsScreen(
     val formatter = remember {
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
     }
-    val appLabels = remember(context, sortedRecords) {
-        sortedRecords
-            .mapNotNull { record ->
-                val packageName = record.packageName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                packageName to resolveBlockedFieldAppLabel(context, packageName)
-            }
-            .toMap()
+    val packages = remember(sortedRecords) { sortedRecords.mapNotNull { it.packageName }.distinct() }
+    val appLabels by produceState<Map<String, String>>(emptyMap(), packages, context) {
+        value = withContext(Dispatchers.IO) {
+            packages.associateWith { resolveBlockedFieldAppLabel(context, it) ?: it }
+        }
+    }
+    val groups = remember(sortedRecords) {
+        sortedRecords.groupBy { record ->
+            record.packageName?.let { "app:$it" } ?: record.webDomain?.let { "web:$it" } ?: "field:" + record.signatureKey
+        }.entries.toList()
     }
     var showClearAllDialog by remember { mutableStateOf(false) }
 
@@ -145,101 +140,47 @@ fun AutofillBlockedFieldsScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                horizontal = 16.dp,
-                vertical = 12.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DoNotDisturb,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(10.dp),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
+        AutofillRuleList(
+            padding, stringResource(R.string.autofill_blocked_fields_manage_desc, sortedRecords.size), groups,
+            key = { it.key },
+            searchText = { group -> group.value.joinToString(" ") { record ->
+                listOfNotNull(record.packageName, appLabels[record.packageName], record.webDomain,
+                    record.hints.joinToString(), record.signatureKey.takeLast(6)).joinToString(" ")
+            } },
+            emptyLabel = stringResource(R.string.autofill_blocked_fields_empty),
+        ) { index, total, (owner, fields) ->
+            val first = fields.first()
+            var expanded by rememberSaveable(owner) { mutableStateOf(groups.size == 1) }
+            RuleGroup(index, total, expanded, fields.size, { expanded = !expanded }, identity = {
+                val title = appLabels[first.packageName] ?: first.packageName ?: first.webDomain ?: first.signatureKey.takeLast(6)
+                RuleIdentity(title, first.packageName)
+            }) {
+                val duplicates = remember(fields) { fields.groupingBy { it.hints }.eachCount() }
+                fields.forEach { field ->
+                    key(field.signatureKey) {
+                        val hints = field.hints.map { hint ->
+                                when (hint) {
+                                    "USERNAME" -> stringResource(R.string.username)
+                                    "EMAIL_ADDRESS" -> stringResource(R.string.email)
+                                    "PHONE", "PHONE_NUMBER" -> stringResource(R.string.phone)
+                                    "PASSWORD" -> stringResource(R.string.password)
+                                    else -> hint
+                                }
+                            }.joinToString().ifBlank { stringResource(R.string.autofill_blocked_fields_badge) }
+                        val label = if (duplicates.getValue(field.hints) > 1) {
+                            "$hints  ·  \u2066#" + field.signatureKey.takeLast(6) + "\u2069"
+                        } else hints
+                        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.TextFields, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 5.dp)) {
+                                Text(label, style = MaterialTheme.typography.titleSmall)
+                                Text(listOfNotNull(field.webDomain, formatter.format(Date(field.blockedAt))).joinToString("  ·  "),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = stringResource(R.string.autofill_blocked_fields_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.autofill_blocked_fields_manage_desc,
-                                        sortedRecords.size,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.9f),
-                                )
-                            }
+                            RemoveRule { scope.launch { preferences.removeBlockedFieldSignature(field.signatureKey) } }
                         }
-                        Text(
-                            text = stringResource(R.string.autofill_blocked_fields_dialog_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.9f),
-                        )
                     }
-                }
-            }
-
-            if (sortedRecords.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.autofill_blocked_fields_empty),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            } else {
-                items(
-                    items = sortedRecords,
-                    key = { it.signatureKey },
-                ) { record ->
-                    val appLabel = record.packageName?.let(appLabels::get)
-                    BlockedFieldSignatureCard(
-                        record = record,
-                        appLabel = appLabel,
-                        formatter = formatter,
-                        onRemove = {
-                            scope.launch {
-                                preferences.removeBlockedFieldSignature(record.signatureKey)
-                            }
-                        },
-                    )
                 }
             }
         }
@@ -269,169 +210,6 @@ fun AutofillBlockedFieldsScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BlockedFieldSignatureCard(
-    record: AutofillPreferences.BlockedFieldSignatureRecord,
-    appLabel: String?,
-    formatter: DateFormat,
-    onRemove: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Icon(
-                        imageVector = if (!record.webDomain.isNullOrBlank()) {
-                            Icons.Outlined.Language
-                        } else {
-                            Icons.Outlined.Apps
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.padding(12.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        text = record.primaryBlockedFieldTitle(appLabel),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.autofill_blocked_fields_badge),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-                TextButton(onClick = onRemove) {
-                    Text(text = stringResource(R.string.autofill_blocked_fields_remove))
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                appLabel?.let { label ->
-                    BlockedFieldSourceCard(
-                        icon = Icons.Outlined.Apps,
-                        title = label,
-                        subtitle = record.packageName,
-                    )
-                } ?: record.packageName?.let { packageName ->
-                    BlockedFieldSourceCard(
-                        icon = Icons.Outlined.Apps,
-                        title = packageName,
-                        subtitle = stringResource(R.string.autofill_blocked_fields_package_only),
-                    )
-                }
-
-                record.webDomain?.let { domain ->
-                    BlockedFieldSourceCard(
-                        icon = Icons.Outlined.Language,
-                        title = domain,
-                        subtitle = stringResource(R.string.autofill_blocked_fields_domain_only),
-                    )
-                }
-            }
-
-            if (record.hints.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    record.hints.forEach { hint ->
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                        ) {
-                            Text(
-                                text = hint,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = stringResource(
-                    R.string.autofill_blocked_fields_time,
-                    formatter.format(Date(record.blockedAt)),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun BlockedFieldSourceCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String?,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.padding(9.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
 private fun resolveBlockedFieldAppLabel(
     context: android.content.Context,
     packageName: String?,
@@ -441,16 +219,6 @@ private fun resolveBlockedFieldAppLabel(
         val appInfo = context.packageManager.getApplicationInfo(normalized, 0)
         context.packageManager.getApplicationLabel(appInfo).toString().trim().ifBlank { null }
     }.getOrNull()
-}
-
-private fun AutofillPreferences.BlockedFieldSignatureRecord.primaryBlockedFieldTitle(
-    appLabel: String?,
-): String {
-    return webDomain
-        ?.takeIf { it.isNotBlank() }
-        ?: appLabel
-        ?: packageName
-        ?: signatureKey.take(12)
 }
 
 private suspend fun createBlockedFieldsShareIntent(

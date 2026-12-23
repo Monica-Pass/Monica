@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.cardwallet.walletDetailDrag
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -155,15 +156,17 @@ fun BillingAddressDetailScreen(
         }
     ) { paddingValues ->
         addressData?.let { data ->
+            val scrollState = rememberScrollState()
             Column(
                 modifier = modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 CardFaceDetailHeader(
+                    modifier = Modifier.walletDetailDrag(scrollState, onNavigateBack),
                     previewData = billingAddressCardFacePreviewData(addressItem?.title.orEmpty(), data),
                     config = data.cardFace,
                     bitmap = cardFaceBitmap,

@@ -2,7 +2,7 @@ package takagi.ru.monica.steam
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,12 +27,13 @@ class SteamActionOptionsDeviceTest {
         compose.setContent {
             MonicaTheme { SteamInventoryFilters(trade.value, market.value, { trade.value = it }, { market.value = it }) }
         }
+        compose.onNodeWithTag("sm_filter_trigger").performClick()
         val tradable = compose.onNodeWithText(compose.activity.getString(R.string.steam_inventory_tradable))
         val marketable = compose.onNodeWithText(compose.activity.getString(R.string.steam_inventory_marketable))
         tradable.performClick()
         marketable.performClick()
-        tradable.assertIsSelected()
-        marketable.assertIsSelected()
+        tradable.assertIsOn()
+        marketable.assertIsOn()
     }
 
     @Test fun steamRefreshUsesItsOwnShortcut() {

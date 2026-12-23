@@ -106,17 +106,15 @@ async function listAll(url) {
   }
 }
 
-async function releasesForRun(event, tag) {
-  if (event === 'workflow_dispatch' && tag === '*') {
-    const releases = await listAll(github);
-    return releases.filter(release => !release.draft).reverse();
-  }
-  if (event === 'workflow_run') tag = 'preview';
-  if (!tag) {
+async function releasesForRun(event, publishedTag) {
+  if (event === 'push') return [];
+  if (event !== 'release' && event !== 'workflow_run') {
     const latest = await request(`${github}/latest`);
     const rolling = await request(`${github}/tags/preview`, { optional: true });
     return rolling ? [latest, rolling] : [latest];
   }
+  const tag = event === 'workflow_run' ? 'preview' : publishedTag;
+  if (!tag) throw new Error('Missing published release tag');
   const url = `${github}/tags/${encodeURIComponent(tag)}`;
   let release = await request(url);
   if (event !== 'release') return [release];
@@ -152,7 +150,7 @@ async function postAttachment(id, body, name) {
   const multipart = new Response(body);
   const bytes = Buffer.from(await multipart.arrayBuffer());
   const options = {
-    method: 'POST', agent: false, signal: AbortSignal.timeout(45 * 60 * 1000),
+    method: 'POST', agent: false, signal: AbortSignal.timeout(75 * 60 * 1000),
     headers: { 'Content-Type': multipart.headers.get('content-type'), 'Content-Length': bytes.length },
   };
   console.log(`Gitee upload started: ${name}`);
@@ -160,13 +158,17 @@ async function postAttachment(id, body, name) {
     const req = https.request(`${gitee}/${id}/attach_files`, options, response => {
       response.resume();
       if (response.statusCode >= 200 && response.statusCode < 300) resolve();
-      else reject(new Error(`Gitee upload ${name}: HTTP ${response.statusCode}`));
+      else reject(Object.assign(new Error(`Gitee upload ${name}: HTTP ${response.statusCode}`), {
+        retryable: response.statusCode === 429 || response.statusCode >= 500,
+      }));
     });
     const progress = setInterval(() => {
       console.log(`Gitee ${name}: ${req.socket?.bytesWritten || 0} bytes sent (multipart ${bytes.length})`);
     }, 30000);
     req.on('close', () => clearInterval(progress));
-    req.on('error', error => reject(new Error(`Gitee upload ${name}: ${error.code || error.name}`)));
+    req.on('error', error => reject(Object.assign(new Error(`Gitee upload ${name}: ${error.code || error.name}`), {
+      retryable: ['ETIMEDOUT', 'ECONNRESET', 'EPIPE', 'ABORT_ERR'].includes(error.code),
+    })));
     req.setTimeout(180000, () => req.destroy(Object.assign(new Error(), { code: 'ETIMEDOUT' })));
     // Respect backpressure so the progress counter follows the actual transfer.
     function* chunks() {
@@ -176,7 +178,7 @@ async function postAttachment(id, body, name) {
   });
 }
 
-async function upload(id, asset, token) {
+async function upload(id, asset, token, attachments) {
   const file = await request(`${github}/assets/${asset.id}`, { binary: true });
   if (file.size !== asset.size) throw new Error(`Incomplete download: ${asset.name}`);
   if (asset.digest) {
@@ -187,7 +189,14 @@ async function upload(id, asset, token) {
   const body = new FormData();
   body.set('access_token', token);
   body.set('file', file, asset.name);
-  await postAttachment(id, body, asset.name);
+  try {
+    await postAttachment(id, body, asset.name);
+  } catch (error) {
+    if (!error.retryable) throw error;
+    if (!missingAssets([asset], await attachments()).length) return;
+    console.warn(`${error.message}. Retrying missing attachment once.`);
+    await postAttachment(id, body, asset.name);
+  }
 }
 
 function releaseCommit(release, upstream) {
@@ -203,7 +212,7 @@ function releaseCommit(release, upstream) {
   return commit;
 }
 
-async function syncRelease(release, upstream, mirror, token, catalog) {
+async function syncRelease(release, upstream, mirror, token) {
   const tag = release.tag_name;
   const commit = releaseCommit(release, upstream);
   if (token && tagFromRefs(mirror, `refs/tags/${tag}`)?.commit !== commit) {
@@ -215,7 +224,7 @@ async function syncRelease(release, upstream, mirror, token, catalog) {
   };
   const url = `${gitee}/tags/${encodeURIComponent(tag)}`;
   // Gitee returns HTTP 404 or a successful JSON null for a missing release.
-  let existing = catalog ? catalog.get(tag) : await request(url, { optional: true });
+  let existing = await request(url, { optional: true });
   if (existing && existing.tag_name !== tag) throw new Error(`Gitee returned a different release for ${tag}`);
   if (!matches(existing, metadata)) {
     console.log(`${tag}: ${existing ? 'update' : 'create'} release at ${commit}`);
@@ -234,7 +243,7 @@ async function syncRelease(release, upstream, mirror, token, catalog) {
     const batch = missing.slice(i, i + 2);
     const results = await Promise.allSettled(batch.map(async asset => {
       console.log(`${tag}: upload ${asset.name} (${asset.size} bytes)`);
-      if (token) await upload(existing.id, asset, token);
+      if (token) await upload(existing.id, asset, token, attachments);
     }));
     const failed = results.filter(result => result.status === 'rejected');
     if (failed.length && missingAssets(batch, await attachments()).length) {
@@ -254,7 +263,7 @@ async function main() {
   if (!process.env.GITEE_TOKEN) console.log('::warning::GITEE_TOKEN missing. Read-only preflight only.');
   const [upstream, before] = await Promise.all([readRefs(source), readRefs(target)]);
   const event = process.env.GITHUB_EVENT_NAME;
-  const releases = event === 'push' && token ? [] : await releasesForRun(event, process.env.RELEASE_TAG);
+  const releases = await releasesForRun(event, process.env.RELEASE_TAG);
   // Android Preview Build moves its tag before replacing the release and attachments.
   const rolling = releases.find(release => release.tag_name === 'preview');
   const changes = planPush(upstream, before).filter(({ ref }) => ref !== preview || rolling);
@@ -267,14 +276,10 @@ async function main() {
     const updated = refs(mirror);
     if (changes.some(({ ref, sha }) => updated.get(ref) !== sha)) throw new Error('Gitee refs incomplete after push');
   }
-  // A per-tag lookup for every historical release exhausts Gitee's anonymous quota.
-  const catalog = releases.length > 2
-    ? new Map((await listAll(gitee)).map(release => [release.tag_name, release]))
-    : null;
   const failures = [];
   for (const release of releases) {
     try {
-      await syncRelease(release, upstream, mirror, token, catalog);
+      await syncRelease(release, upstream, mirror, token);
     } catch (error) {
       console.error(`${release.tag_name}: ${error.message}`);
       failures.push(release.tag_name);

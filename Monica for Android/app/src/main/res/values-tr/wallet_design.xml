@@ -1,0 +1,7 @@
+<resources>
+    <string name="wallet_style_classic">Klasik</string>
+    <string name="wallet_style_layered">Katmanlı</string>
+    <string name="card_face_templates">Yerleşik tasarımlar</string>
+    <string name="card_face_stack_preview">Yığın önizlemesi</string>
+    <string name="card_face_template_number">Tasarım %1$d</string>
+</resources>

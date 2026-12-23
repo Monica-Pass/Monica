@@ -62,7 +62,7 @@ internal fun DockEditor(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val haptics = rememberHapticFeedback()
     val listState = rememberLazyListState()
-    // Sorting closes the editor without changing the page shown in the preview.
+    // Sorting or tapping the active row closes the editor without changing the page shown in the preview.
     var collapsedPage by remember { mutableStateOf<Entry?>(null) }
     val currentPage by rememberUpdatedState(selected)
     val expanded = collapsedPage != selected
@@ -140,7 +140,10 @@ internal fun DockEditor(
                                 haptics.performSliderTick()
                             },
                         ),
-                        onSelect = { selectPage(entry) },
+                        onSelect = {
+                            if (expanded && entry == selected) collapsedPage = entry
+                            else selectPage(entry)
+                        },
                         onSlot = { if (expanded && entry == selected) onSlot(it) },
                         onSwap = { if (expanded && entry == selected) onSwap() },
                         onHide = { onHide(entry) },

@@ -1,0 +1,15 @@
+<resources>
+    <string name="fm_name">KeePass folder motion</string>
+    <string name="fm_root">Personal</string>
+    <string name="fm_accounts">Accounts</string>
+    <string name="fm_shopping">Shopping</string>
+    <string name="fm_archive">Archive</string>
+    <string name="fm_up">Up one level</string>
+    <string name="fm_fav">Favorites</string>
+    <string name="fm_notes">Notes</string>
+    <string name="fm_loading">Loading folder</string>
+    <string name="fm_mail">Mail</string>
+    <string name="fm_travel">Travel</string>
+    <string name="fm_library">Library</string>
+    <string name="fm_work">Work</string>
+</resources>

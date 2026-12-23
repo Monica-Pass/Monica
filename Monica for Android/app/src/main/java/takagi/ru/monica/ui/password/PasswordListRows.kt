@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import androidx.compose.runtime.remember
+import androidx.room.withTransaction
 import android.content.Context
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -273,7 +275,9 @@ internal fun LazyListScope.passwordPageListRows(
         when (listItem) {
             is PasswordGroupListItemUi -> {
                 val groupKey = listItem.groupKey
-                val passwords = listItem.passwords
+                val passwords = remember(listItem.passwords) {
+                    listItem.passwords.sortedBy { it.sortOrder }
+                }
                 val isExpanded = when (effectiveStackCardMode) {
                     StackCardMode.AUTO -> expandedGroups.contains(groupKey)
                     StackCardMode.ALWAYS_EXPANDED -> true
@@ -333,6 +337,23 @@ internal fun LazyListScope.passwordPageListRows(
                         if (!canInteract()) return@callback
                         if (nativeTokens?.favoriteDisplayEntry(password) != true) {
                             viewModel.toggleFavorite(password.id, !password.isFavorite)
+                        }
+                    },
+                    onReorder = callback@ { ordered ->
+                        if (!canInteract() || !isSelectionMode) return@callback
+                        if (ordered.any { it.id < 0 }) {
+                            coroutineScope.launch {
+                                if (!canInteract()) return@launch
+                                val db = takagi.ru.monica.data.PasswordDatabase.getDatabase(context)
+                                takagi.ru.monica.repository.PasswordPageAggregateStackRepository(
+                                    db.passwordPageAggregateStackDao()
+                                ).applyManualStack(ordered.map { passwordSelectionKey(it.id) })
+                            }
+                        } else {
+                            val start = passwordEntries.indexOf(passwords.first()).coerceAtLeast(0)
+                            viewModel.updateSortOrders(ordered.mapIndexed { index, entry ->
+                                entry.id to (start + index)
+                            })
                         }
                     },
                     onToggleGroupCover = callback@ { password ->
@@ -411,6 +432,23 @@ internal fun LazyListScope.passwordPageListRows(
                 PasswordManualStackGroup(
                     groupKey = listItem.groupKey,
                     cards = listItem.cards,
+                    onReorder = callback@ { order ->
+                        if (!canInteract() || !isSelectionMode) return@callback
+                        coroutineScope.launch {
+                            if (!canInteract()) return@launch
+                            val db = takagi.ru.monica.data.PasswordDatabase.getDatabase(context)
+                            db.withTransaction {
+                                val dao = db.passwordPageAggregateStackDao()
+                                val slots = dao.getByStackGroupIds(listOf(listItem.groupKey))
+                                    .filter { it.itemKey in order && it.stackOrder >= 0 }
+                                if (slots.map { it.itemKey } != listItem.cards.map { it.key }) return@withTransaction
+                                val now = System.currentTimeMillis()
+                                dao.upsertAll(slots.mapIndexed { index, slot ->
+                                    slot.copy(itemKey = order[index], updatedAt = now)
+                                })
+                            }
+                        }
+                    },
                     isSelectionMode = isSelectionMode,
                     selectedItemKeys = selectedItemKeys,
                     onCardClick = ::openCard,

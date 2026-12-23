@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.cardwallet
 
+import androidx.compose.ui.test.onNodeWithTag
+import org.junit.Assert.assertTrue
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -108,6 +110,25 @@ class CardFaceCustomizerTest {
         val config = requireNotNull(applied.get()).config
         assertEquals(CardFaceDisplayMode.HIDDEN, config?.displayMode)
         assertEquals("monica_card_face_0123456789abcdef.jpg", config?.imageAttachmentName)
+    }
+
+    @Test fun builtInDesignCanHideTheCardholderAndProducesAnAttachment() {
+        showEditor()
+        compose.onNodeWithText(previewContext.getString(R.string.card_face_templates)).performScrollTo().performClick()
+        compose.onNodeWithTag("wallet_template_0").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(previewContext.getString(R.string.card_face_processing))
+                .fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText(previewContext.getString(R.string.cardholder_name)).performScrollTo().performClick()
+        scrollToTop()
+        compose.onAllNodesWithText("MONICA USER").assertCountEquals(0)
+        compose.onNodeWithText(previewContext.getString(R.string.save)).performClick()
+        compose.waitForIdle()
+        val result = requireNotNull(applied.get())
+        assertTrue(requireNotNull(result.config).hideFooterStart)
+        assertTrue(requireNotNull(result.imageBytes).isNotEmpty())
+        assertEquals(1280, requireNotNull(result.previewBitmap).width)
     }
 
     private fun scrollToTop() {

@@ -1,0 +1,7 @@
+<resources>
+    <string name="wallet_style_classic">經典</string>
+    <string name="wallet_style_layered">層疊</string>
+    <string name="card_face_templates">內建卡面</string>
+    <string name="card_face_stack_preview">層疊預覽</string>
+    <string name="card_face_template_number">卡面 %1$d</string>
+</resources>

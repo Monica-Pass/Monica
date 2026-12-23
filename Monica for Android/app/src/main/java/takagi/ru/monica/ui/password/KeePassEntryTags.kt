@@ -32,14 +32,18 @@ internal val LocalKeePassTags = compositionLocalOf { emptyMap<Long, List<String>
 @Composable
 internal fun KeePassEntryTags(tags: List<String>, expanded: Boolean = false) {
     if (tags.isEmpty()) return
+    if (!expanded) {
+        PasswordTagStrip(tags)
+        return
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Label, stringResource(R.string.keepass_native_tags),
             modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
         Text(
             text = remember(tags) { tags.joinToString(" · ") },
-            style = if (expanded) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = if (expanded) Int.MAX_VALUE else 1,
+            maxLines = Int.MAX_VALUE,
             overflow = TextOverflow.Ellipsis,
         )
     }
