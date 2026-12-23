@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Animation
@@ -170,10 +171,10 @@ fun ReviewChooserScreen(
                     }
                 }
             }
-            val destinations = listOf("cards", "history", "steam-confirm", "steam-inventory", "steam-market", "wallet-style")
+            val destinations = listOf("cards", "history", "steam-confirm", "steam-inventory", "steam-market", "wallet-style", "folder-motion")
             items(destinations.size, key = { destinations[it] }) { index ->
                 val route = destinations[index]
-                val label = listOf(R.string.pc_preview, R.string.hist_title, R.string.sm_confirm, R.string.sm_inventory, R.string.sm_market, R.string.ws_title)[index]
+                val label = listOf(R.string.pc_preview, R.string.hist_title, R.string.sm_confirm, R.string.sm_inventory, R.string.sm_market, R.string.ws_title, R.string.fm_name)[index]
                 val context = LocalContext.current
                 Surface(
                     onClick = {
@@ -187,7 +188,7 @@ fun ReviewChooserScreen(
                 ) {
                     Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (route == "wallet-style") Icons.Rounded.Layers else if (index >= 2) takagi.ru.monica.ui.main.navigation.SteamDockIcon else if (index == 0) Icons.Rounded.Password else Icons.Rounded.History, contentDescription = null)
+                        Icon(if (route == "folder-motion") Icons.Rounded.Folder else if (route == "wallet-style") Icons.Rounded.Layers else if (index >= 2) takagi.ru.monica.ui.main.navigation.SteamDockIcon else if (index == 0) Icons.Rounded.Password else Icons.Rounded.History, contentDescription = null)
                         Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
                     }
                 }

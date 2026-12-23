@@ -1,0 +1,15 @@
+<resources>
+    <string name="fm_name">حركة مجلدات KeePass</string>
+    <string name="fm_root">شخصي</string>
+    <string name="fm_accounts">الحسابات</string>
+    <string name="fm_shopping">التسوق</string>
+    <string name="fm_archive">الأرشيف</string>
+    <string name="fm_up">المجلد الأعلى</string>
+    <string name="fm_fav">المفضلة</string>
+    <string name="fm_notes">ملاحظات</string>
+    <string name="fm_loading">جار تحميل المجلد</string>
+    <string name="fm_mail">البريد</string>
+    <string name="fm_travel">السفر</string>
+    <string name="fm_library">المكتبة</string>
+    <string name="fm_work">العمل</string>
+</resources>

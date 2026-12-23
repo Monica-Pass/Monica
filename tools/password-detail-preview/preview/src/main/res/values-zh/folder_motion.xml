@@ -1,0 +1,15 @@
+<resources>
+    <string name="fm_name">KeePass 目录切换</string>
+    <string name="fm_root">个人库</string>
+    <string name="fm_accounts">账号</string>
+    <string name="fm_shopping">购物</string>
+    <string name="fm_archive">归档</string>
+    <string name="fm_up">返回上一级目录</string>
+    <string name="fm_fav">收藏</string>
+    <string name="fm_notes">备注</string>
+    <string name="fm_loading">正在加载目录</string>
+    <string name="fm_mail">邮箱</string>
+    <string name="fm_travel">出行</string>
+    <string name="fm_library">图书馆</string>
+    <string name="fm_work">工作</string>
+</resources>
