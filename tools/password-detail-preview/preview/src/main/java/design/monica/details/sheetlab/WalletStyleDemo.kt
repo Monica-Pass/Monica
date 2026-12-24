@@ -203,16 +203,13 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                 val slot = order.indexOf(lifted)
                 index = slot
                 position = slot.toFloat()
-                val target = start + shift + slot * gap
                 if (!motion) {
                     lifted = -1
                     return
                 }
                 job = scope.launch {
-                    val origin = draggedY
-                    animate(0f, 1f, animationSpec = tween(230, easing = FastOutSlowInEasing)) { fraction, _ ->
+                    animate(0f, 1f, animationSpec = tween(360, easing = LinearEasing)) { fraction, _ ->
                         dropProgress = fraction
-                        draggedY = origin + (target - origin) * fraction
                     }
                     lifted = -1
                     job = null
@@ -298,7 +295,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                     val i = order.indexOf(id)
                     val floating = lifted == id
                     val slot = animateFloatAsState(i.toFloat(), if (motion) spring(1f, 460f) else snap(), label = "wallet slot")
-                    val lift = animateFloatAsState(if (floating && held) 1f else 0f,
+                    val pickup = animateFloatAsState(if (floating && motion) 1f else 0f,
                         if (motion) tween(145) else snap(), label = "wallet lift")
                     val faceShape = RoundedCornerShape(18.dp)
                     WalletFace(pass, styles[id] ?: FaceStyle(), Modifier.align(Alignment.TopCenter).size(w,height)
@@ -329,17 +326,24 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                             val target = top + below*pageTravel + max(0f,offset-1f)*gap - behind*top
                             val classicTop = classicY + (destination - classicY) * progress
                             val layeredTop = y + (target - y) * progress
-                            translationY = if (floating) draggedY else classicTop + (layeredTop - classicTop) * p
+                            val landing = if (floating) FastOutSlowInEasing.transform(dropProgress) else 0f
+                            val lift = pickup.value * (1f - landing)
+                            translationY = if (floating) {
+                                draggedY + (y - draggedY) * landing - 8.dp.toPx() * lift
+                            } else {
+                                classicTop + (layeredTop - classicTop) * p
+                            }
                             val classicAlpha = if (i == index) pose.alpha + (1f - pose.alpha) * progress
                                 else pose.alpha * (1f - smoothStackProgress(progress * 1.5f))
                             alpha = classicAlpha + (1f - depth * depth - classicAlpha) * p
-                            shadowElevation = 6.dp.toPx() + 12.dp.toPx() * lift.value
-                            scaleX *= 1f + .025f * lift.value
+                            shadowElevation = 6.dp.toPx() + 12.dp.toPx() * lift
+                            scaleX *= 1f + .025f * lift
                             scaleY = scaleX
                             transformOrigin = if (floating) TransformOrigin(.5f, 0f) else TransformOrigin.Center
                             // Reveal the next rounded header gradually before restoring normal z-order.
                             shape = if (floating && !held && i < last) {
-                                val visible = gap + (ch - gap) * (1f - dropProgress)
+                                val cover = smoothStackProgress((dropProgress - .18f) / .82f)
+                                val visible = gap + (ch - gap) * (1f - cover)
                                 val radius = 18.dp.toPx()
                                 GenericShape { bounds, _ ->
                                     val bottom = visible + radius
