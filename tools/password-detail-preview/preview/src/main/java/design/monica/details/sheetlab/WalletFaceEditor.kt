@@ -44,6 +44,7 @@ import design.monica.details.R
 import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.cardwallet.*
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.MonicaSlider
 
 internal enum class FaceMode { All, Number, Image }
 private val blueHills = walletPasses.size + 1
@@ -448,7 +449,7 @@ private fun EffectSlider(
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(percent, color = colors.primary, style = MaterialTheme.typography.labelLarge)
         }
-        Slider(value = value.toFloat(), onValueChange = { change(it.roundToInt()) }, valueRange = range,
+        MonicaSlider(value = value.toFloat(), onValueChange = { change(it.roundToInt()) }, valueRange = range,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = percent })
     }
 }

@@ -15,6 +15,7 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
     from(productionMain.dir('java')) {
         filteringCharset = 'UTF-8'
         include 'takagi/ru/monica/data/AppSettings.kt',
+            'takagi/ru/monica/ui/LocalSharedTransition.kt',
             'takagi/ru/monica/bitwarden/ui/BitwardenVaultMotion.kt',
             'takagi/ru/monica/ui/animation/AnimationUtils.kt',
             'takagi/ru/monica/ui/animation/MotionRefreshRate.kt',
@@ -26,10 +27,14 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/components/ExpressiveScrollbarAxis.kt',
             'takagi/ru/monica/ui/components/ExpressiveTopBar.kt',
             'takagi/ru/monica/ui/components/MonicaExpansion.kt',
+            'takagi/ru/monica/ui/components/MonicaSlider.kt',
+            'takagi/ru/monica/ui/components/SliderWheelShape.kt',
             'takagi/ru/monica/ui/components/StartupSearch.kt',
             'takagi/ru/monica/ui/dockfab/DockSearch.kt',
             'takagi/ru/monica/ui/main/navigation/SteamDockIcon.kt',
             'takagi/ru/monica/ui/haptic/InteractionHaptics.kt',
+            'takagi/ru/monica/ui/haptic/HapticFeedbackHelper.kt',
+            'takagi/ru/monica/util/VibrationPatterns.kt',
             'takagi/ru/monica/ui/scale/InterfaceScaleProvider.kt',
             'takagi/ru/monica/data/InterfaceScale.kt',
             'takagi/ru/monica/data/PaletteTuning.kt',
