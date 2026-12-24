@@ -26,6 +26,7 @@ private data class Sample(
     val icon: ImageVector? = null,
     val key: Boolean = false,
     val otp: Boolean = false,
+    val isKeePass: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,14 +37,14 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
     val shared = stringResource(R.string.pc_shared)
     val finance = stringResource(R.string.pc_finance)
     val samples = listOf(
-        Sample(stringResource(R.string.pc_internal), labels = listOf("vghb"), key = true),
+        Sample(stringResource(R.string.pc_internal), labels = listOf("vghb"), isKeePass = true),
         Sample("Google", "lin@example.com", listOf(personal, stringResource(R.string.pc_travel)), key = true),
         Sample("GitHub", "lin-dev", listOf(work, stringResource(R.string.pc_dev), shared,
             stringResource(R.string.pc_long), stringResource(R.string.pc_archive)), Icons.Rounded.Code, key = true, otp = true),
-        Sample(stringResource(R.string.pc_router), icon = Icons.Rounded.Wifi),
-        Sample("Microsoft 365", "studio@example.org", listOf(work, shared), otp = true),
+        Sample(stringResource(R.string.pc_router), icon = Icons.Rounded.Wifi, isKeePass = true),
+        Sample("Microsoft 365", "studio@example.org", listOf(work, shared), otp = true, isKeePass = true),
         Sample(stringResource(R.string.pc_bank), "•••• 6812", listOf(finance, personal), Icons.Rounded.AccountBalance),
-        Sample("Proton Mail", "lin@example.net", icon = Icons.Rounded.Mail),
+        Sample("Proton Mail", "lin@example.net", icon = Icons.Rounded.Mail, isKeePass = true),
         Sample("GitHub Enterprise Cloud", "long-account-name@example.org", listOf(stringResource(R.string.pc_long), work, shared), Icons.Rounded.Code, otp = true),
     )
     val additionalAccounts = listOf(
@@ -98,8 +99,9 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
                 fun EntryCard(id: Int, inner: Boolean = false, modifier: Modifier = Modifier) {
                     val item = entries[id]
                     val favorite = id in favorites
-                    PasswordPreviewCard(item.name, item.account, item.labels, item.icon, item.key, item.otp,
-                        favorite, open == id,
+                    PasswordPreviewCard(item.name, item.account, item.labels, item.icon,
+                        isKeePass = item.isKeePass, passkey = item.key, otp = item.otp,
+                        favorite = favorite, expanded = open == id,
                         onToggle = {
                             if (choosing) selected = if (id in selected) selected - id else selected + id
                             else if (item.labels.size > 1) open = if (open == id) -1 else id

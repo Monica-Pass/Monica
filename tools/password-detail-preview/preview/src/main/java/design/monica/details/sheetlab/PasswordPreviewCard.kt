@@ -25,14 +25,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -117,6 +116,7 @@ internal fun PasswordPreviewCard(
     username: String?,
     tags: List<String>,
     icon: ImageVector?,
+    isKeePass: Boolean,
     passkey: Boolean,
     otp: Boolean,
     favorite: Boolean,
@@ -169,88 +169,67 @@ internal fun PasswordPreviewCard(
                 onClick = onToggle,
             ),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateMonicaContentSize()
                 .padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            LeadingIdentityBadge(
+                title = title,
+                icon = icon,
+                colorScheme = cs,
+                isDark = isDark,
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                LeadingIdentityBadge(
-                    title = title,
-                    icon = icon,
-                    colorScheme = cs,
-                    isDark = isDark,
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (passkey) {
+                        CapabilityBadge(
+                            icon = Icons.Rounded.Key,
+                            label = keyLabel,
+                            containerColor = Color.Transparent,
+                            contentColor = cs.onSurfaceVariant,
                         )
-                        if (passkey) {
-                            CapabilityBadge(
-                                icon = Icons.Rounded.Key,
-                                label = keyLabel,
-                                containerColor = Color.Transparent,
-                                contentColor = cs.onSurfaceVariant,
-                            )
-                        }
-                        if (otp) {
-                            CapabilityBadge(
-                                icon = Icons.Rounded.VerifiedUser,
-                                label = otpLabel,
-                                containerColor = Color.Transparent,
-                                contentColor = cs.onSurfaceVariant,
-                            )
-                        }
                     }
-
-                    if (cleanUsername != null) {
-                        Text(
-                            text = "\u2066$cleanUsername\u2069",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    if (otp) {
+                        CapabilityBadge(
+                            icon = Icons.Rounded.VerifiedUser,
+                            label = otpLabel,
+                            containerColor = Color.Transparent,
+                            contentColor = cs.onSurfaceVariant,
                         )
                     }
                 }
 
-                if (selecting) {
-                    Checkbox(checked, onCheckedChange = null, modifier = Modifier.size(40.dp))
-                } else FavoriteButton(
-                    favorite = favorite,
-                    label = favoriteLabel,
-                    motionOn = motionOn,
-                    motion = motion,
-                    onClick = onFavorite,
-                )
-            }
+                if (cleanUsername != null) {
+                    Text(
+                        text = "\u2066$cleanUsername\u2069",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
-            if (cleanTags.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 52.dp, end = 4.dp),
-                ) {
+                if (cleanTags.isNotEmpty()) {
                     if (expanded) {
                         ExpandedTagFlow(
                             tags = cleanTags,
@@ -269,6 +248,29 @@ internal fun PasswordPreviewCard(
                         )
                     }
                 }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (isKeePass) {
+                    Icon(
+                        imageVector = Icons.Rounded.VpnKey,
+                        contentDescription = stringResource(R.string.lab_kp),
+                        tint = cs.secondary.copy(alpha = 0.7f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                if (selecting) {
+                    Checkbox(checked, onCheckedChange = null, modifier = Modifier.size(40.dp))
+                } else FavoriteButton(
+                    favorite = favorite,
+                    label = favoriteLabel,
+                    motionOn = motionOn,
+                    motion = motion,
+                    onClick = onFavorite,
+                )
             }
         }
     }
