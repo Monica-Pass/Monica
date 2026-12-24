@@ -48,4 +48,13 @@
     <string name="card_face_crop_apply">استخدم العمل الفني</string>
     <string name="ws_info">معلومات البطاقة</string>
     <string name="ws_valid">سارية</string>
+    <string name="ws_artwork">التصميم</string>
+    <string name="ws_builtin">تصاميم مدمجة</string>
+    <string name="ws_browse">عرض الكل</string>
+    <string name="ws_subscription">اختيار من الاشتراكات</string>
+    <string name="ws_local">اختيار صورة</string>
+    <string name="ws_formats">JPEG أو PNG أو WebP · حتى 25 م.ب · قص يدوي</string>
+    <string name="ws_demo_sub">اشتراك تجريبي</string>
+    <string name="ws_default_art">التصميم الافتراضي</string>
+    <string name="ws_art_index">تصميم %1$d</string>
 </resources>

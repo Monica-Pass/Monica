@@ -48,4 +48,13 @@
     <string name="card_face_crop_apply">Use artwork</string>
     <string name="ws_info">Card information</string>
     <string name="ws_valid">Valid</string>
+    <string name="ws_artwork">Artwork</string>
+    <string name="ws_builtin">Built-in designs</string>
+    <string name="ws_browse">View all</string>
+    <string name="ws_subscription">Choose from subscriptions</string>
+    <string name="ws_local">Choose image</string>
+    <string name="ws_formats">JPEG, PNG or WebP · Up to 25 MB · Manual crop</string>
+    <string name="ws_demo_sub">Sample subscription</string>
+    <string name="ws_default_art">Default design</string>
+    <string name="ws_art_index">Design %1$d</string>
 </resources>

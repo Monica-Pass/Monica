@@ -48,4 +48,13 @@
     <string name="card_face_crop_apply">使用卡面</string>
     <string name="ws_info">卡片信息</string>
     <string name="ws_valid">有效</string>
+    <string name="ws_artwork">卡面样式</string>
+    <string name="ws_builtin">内置卡面</string>
+    <string name="ws_browse">查看全部</string>
+    <string name="ws_subscription">从订阅中选择</string>
+    <string name="ws_local">选择图片</string>
+    <string name="ws_formats">JPEG、PNG 或 WebP · 最大 25 MB · 手动裁剪</string>
+    <string name="ws_demo_sub">示例订阅</string>
+    <string name="ws_default_art">默认卡面</string>
+    <string name="ws_art_index">卡面 %1$d</string>
 </resources>
