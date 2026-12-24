@@ -1,4 +1,5 @@
 <resources>
+    <string name="tl_monica" translatable="false">Monica</string>
     <string name="tl_ui_title">Timeline</string>
     <string name="tl_ui_back">Back</string>
     <string name="tl_date_time">Date and time</string>

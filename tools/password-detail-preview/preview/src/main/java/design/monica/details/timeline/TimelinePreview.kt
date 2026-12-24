@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -43,7 +44,14 @@ internal enum class EventKind(val filter: Int, val description: Int) {
     SYNC(R.string.tl_ui_kind_sync, R.string.tl_synced),
 }
 
-internal val vaults = listOf(R.string.tl_personal, R.string.tl_work, R.string.tl_cloud)
+internal data class TimelineVault(val label: Int, val sourceLabel: Int, val icon: ImageVector)
+
+internal val vaults = listOf(
+    TimelineVault(R.string.tl_monica, R.string.lab_local, Icons.Rounded.Smartphone),
+    TimelineVault(R.string.lab_work, R.string.lab_kp, Icons.Rounded.Key),
+    TimelineVault(R.string.lab_personal, R.string.lab_mdbx, Icons.Rounded.Storage),
+    TimelineVault(R.string.pc_shared, R.string.lab_bw, Icons.Rounded.CloudSync),
+)
 
 internal data class TimelineEvent(
     val id: String,
@@ -65,22 +73,26 @@ private fun sampleEvents(today: LocalDate, res: Resources): List<TimelineEvent> 
     fun earlier(minutes: Int) = LocalTime.ofSecondOfDay((elapsed - minutes * 60L).coerceAtLeast(0)).format(clock)
     fun event(id: String, days: Long, time: String, item: String, name: String, vault: Int,
         kind: EventKind, before: Int? = null, after: Int? = null) = TimelineEvent(
-        id, today.minusDays(days), time, item, name, vault, res.getString(vaults[vault]),
+        id, today.minusDays(days), time, item, name, vault, res.getString(vaults[vault].label),
         res.getString(kind.description), kind, before, after,
     )
     return listOf(
         event("notes", 0, earlier(8), "gh", "GitHub", 0, EventKind.EDIT, R.string.tl_middle, R.string.tl_new),
         event("password", 0, earlier(47), "mail", "Proton Mail", 1, EventKind.PASSWORD),
+        event("mdbx_notes", 0, earlier(82), "cf", "Cloudflare", 2, EventKind.EDIT, R.string.tl_middle, R.string.tl_new),
         event("trash", 0, earlier(123), "figma", "Figma", 0, EventKind.DELETE),
-        event("sync", 0, earlier(203), "sync", "Bitwarden", 2, EventKind.SYNC),
+        event("sync", 0, earlier(203), "sync", "Bitwarden", 3, EventKind.SYNC),
         event("work", 1, "20:12", "gh", "GitHub", 1, EventKind.PASSWORD),
-        event("notion", 1, "11:32", "notion", "Notion", 2, EventKind.CREATE),
+        event("notion", 1, "11:32", "notion", "Notion", 3, EventKind.CREATE),
+        event("mdbx_pw", 2, "16:40", "cf", "Cloudflare", 2, EventKind.PASSWORD),
         event("prior", 3, "18:10", "gh", "GitHub", 0, EventKind.EDIT, R.string.tl_old, R.string.tl_middle),
         event("key", 5, "09:46", "gh", "GitHub", 0, EventKind.PASSWORD),
         event("mail", 6, "08:16", "mail", "Proton Mail", 1, EventKind.CREATE),
+        event("mdbx_create", 8, "10:24", "cf", "Cloudflare", 2, EventKind.CREATE),
         event("old", 9, "21:30", "slack", "Slack", 1, EventKind.DELETE),
         event("design", 12, "15:02", "figma", "Figma", 0, EventKind.CREATE),
-        event("team", 12, "09:50", "sync", "Bitwarden", 2, EventKind.SYNC),
+        event("team", 12, "09:50", "sync", "Bitwarden", 3, EventKind.SYNC),
+        event("mdbx_sync", 14, "19:05", "mdbx_sync", "Sky", 2, EventKind.SYNC),
         event("store", 16, "16:52", "store", "Steam", 0, EventKind.PASSWORD),
         event("repo", 19, "18:31", "gh", "GitHub", 1, EventKind.CREATE),
         event("create", 23, "11:28", "gh", "GitHub", 0, EventKind.CREATE),
@@ -151,8 +163,7 @@ internal fun TimelinePreview(startInCalendar: Boolean, motion: Boolean, onBack: 
                     }
                     Panel.EVENT -> {
                         LabHeader(event.title, Icons.Rounded.History, true, close)
-                        Text("${event.source} · ${dates.format(event.day)} · ${event.time}",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        EventMetaRow(event, "${dates.format(event.day)} · \u2066${event.time}\u2069")
                         Text(event.summary, style = MaterialTheme.typography.titleMedium)
                         when (event.kind) {
                             EventKind.EDIT, EventKind.RESTORE -> {
@@ -176,10 +187,10 @@ internal fun TimelinePreview(startInCalendar: Boolean, motion: Boolean, onBack: 
                     }
                     Panel.HISTORY -> {
                         LabHeader(stringResource(R.string.tl_history), Icons.Rounded.History, true, close, history.size)
-                        Text("${event.title} · ${event.source}")
+                        EventMetaRow(event, event.title)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             history.forEachIndexed { index, item ->
-                                ChoiceRow(item.summary, "${dates.format(item.day)} · ${item.time}",
+                                ChoiceRow(item.summary, "${dates.format(item.day)} · \u2066${item.time}\u2069",
                                     index, history.size, "tl_history_${item.id}") {
                                     event = item
                                     panel = Panel.EVENT
@@ -190,7 +201,7 @@ internal fun TimelinePreview(startInCalendar: Boolean, motion: Boolean, onBack: 
                     Panel.CONFIRM -> {
                         val previous = requireNotNull(event.before)
                         LabHeader(stringResource(R.string.tl_confirm), Icons.Rounded.Restore, true, close)
-                        Text("${event.title} · ${event.source}")
+                        EventMetaRow(event, event.title)
                         NotePair(R.string.tl_current, requireNotNull(currentNote), R.string.tl_replacement, previous)
                         Text(stringResource(R.string.tl_confirm_body), style = MaterialTheme.typography.bodyMedium)
                         Button({
@@ -240,6 +251,25 @@ private fun NotePair(first: Int, before: Int, second: Int, after: Int) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EventMetaRow(event: TimelineEvent, detail: String) {
+    val vault = vaults.getOrNull(event.vault)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (vault != null) {
+            VaultSourcePill(vault, Modifier.align(Alignment.CenterVertically))
+        }
+        Text(
+            text = detail,
+            modifier = Modifier.align(Alignment.CenterVertically),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
