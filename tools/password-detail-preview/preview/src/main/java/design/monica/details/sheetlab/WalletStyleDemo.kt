@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource as str
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +64,9 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
     var held by remember { mutableStateOf(false) }
     var draggedY by remember { mutableFloatStateOf(0f) }
     var dropProgress by remember { mutableFloatStateOf(0f) }
+    var releasedLift by remember { mutableFloatStateOf(0f) }
+    val pickup = animateFloatAsState(if (held && motion) 1f else 0f,
+        if (motion) tween(145) else snap(), label = "wallet lift")
     val haptic = LocalHapticFeedback.current
     var shift by remember { mutableFloatStateOf(0f) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -198,6 +202,7 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
             var originalOrder by remember { mutableStateOf(order) }
             fun drop(cancel: Boolean) {
                 if (!held) return
+                releasedLift = pickup.value
                 held = false
                 if (cancel) order = originalOrder
                 val slot = order.indexOf(lifted)
@@ -294,72 +299,68 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                 walletPasses.forEachIndexed { id, pass ->
                     val i = order.indexOf(id)
                     val floating = lifted == id
-                    val slot = animateFloatAsState(i.toFloat(), if (motion) spring(1f, 460f) else snap(), label = "wallet slot")
-                    val pickup = animateFloatAsState(if (floating && motion) 1f else 0f,
-                        if (motion) tween(145) else snap(), label = "wallet lift")
+                    val slot = animateFloatAsState(i.toFloat(), if (motion && !floating) spring(1f, 460f) else snap(),
+                        label = "wallet slot")
                     val faceShape = RoundedCornerShape(18.dp)
-                    WalletFace(pass, styles[id] ?: FaceStyle(), Modifier.align(Alignment.TopCenter).size(w,height)
-                        .zIndex(when {
-                            floating -> last + 2f
-                            layered -> i + 1f
-                            else -> -abs(i - focused).toFloat()
-                        })
-                        .graphicsLayer {
-                            val pose = walletStackPose(i,position,cw,ch,cw,h*0.47f)
-                            val p = blend.value
-                            val offset = i - position
-                            val behind = (-offset).coerceIn(0f,1f)
-                            val depth = behind * reveal
-                            val classicY = pose.y - ch*(1f-pose.scale)/2f
-                            val progress = reveal
-                            val destination = when {
-                                i == index -> top
-                                i < index -> -ch - (index-i)*gap
-                                else -> h + (i-index)*gap
-                            }
-                            val classicScale = pose.scale + ((if (i == index) 1f else .9f)-pose.scale) * progress
-                            scaleX = classicScale + (1f-0.055f*depth-classicScale)*p
-                            val y = start + shift.coerceIn(-overflow,0f) + slot.value * gap
-                            // The outgoing face stays under its successor. Lower cards travel
-                            // as a fan, crossing the bottom edge one after another.
-                            val below = offset.coerceIn(0f,1f)
-                            val target = top + below*pageTravel + max(0f,offset-1f)*gap - behind*top
-                            val classicTop = classicY + (destination - classicY) * progress
-                            val layeredTop = y + (target - y) * progress
-                            val landing = if (floating) FastOutSlowInEasing.transform(dropProgress) else 0f
-                            val lift = pickup.value * (1f - landing)
-                            translationY = if (floating) {
-                                draggedY + (y - draggedY) * landing - 8.dp.toPx() * lift
-                            } else {
-                                classicTop + (layeredTop - classicTop) * p
-                            }
-                            val classicAlpha = if (i == index) pose.alpha + (1f - pose.alpha) * progress
-                                else pose.alpha * (1f - smoothStackProgress(progress * 1.5f))
-                            alpha = classicAlpha + (1f - depth * depth - classicAlpha) * p
-                            shadowElevation = 6.dp.toPx() + 12.dp.toPx() * lift
-                            scaleX *= 1f + .025f * lift
-                            scaleY = scaleX
-                            transformOrigin = if (floating) TransformOrigin(.5f, 0f) else TransformOrigin.Center
-                            // Reveal the next rounded header gradually before restoring normal z-order.
-                            shape = if (floating && !held && i < last) {
-                                val cover = smoothStackProgress((dropProgress - .18f) / .82f)
-                                val visible = gap + (ch - gap) * (1f - cover)
-                                val radius = 18.dp.toPx()
-                                GenericShape { bounds, _ ->
-                                    val bottom = visible + radius
-                                    moveTo(0f, radius)
-                                    quadraticTo(0f, 0f, radius, 0f)
-                                    lineTo(bounds.width - radius, 0f)
-                                    quadraticTo(bounds.width, 0f, bounds.width, radius)
-                                    lineTo(bounds.width, bottom)
-                                    quadraticTo(bounds.width, visible, bounds.width - radius, visible)
-                                    lineTo(radius, visible)
-                                    quadraticTo(0f, visible, 0f, bottom)
-                                    close()
-                                }
-                            } else faceShape
-                            clip = true
-                        }.then(if (floating && !held) Modifier.clip(faceShape) else Modifier).clickable {
+                    val faceStyle = styles[id] ?: FaceStyle()
+                    val browsing = { 1f - reveal.coerceIn(0f, 1f) }
+                    val compact = {
+                        val covered = (last - i).coerceAtMost(1)
+                        val classic = (i - position).coerceIn(-1f, 1f)
+                        val edge = blend.value * covered - (1f - blend.value) * classic
+                        edge * browsing()
+                    }
+                    // Fade the lifted face into the same pose underneath the neighboring cards.
+                    fun Modifier.cardLayer(overlay: Boolean) = graphicsLayer {
+                        val pose = walletStackPose(i,position,cw,ch,cw,h*0.47f)
+                        val p = blend.value
+                        val offset = i - position
+                        val behind = (-offset).coerceIn(0f,1f)
+                        val depth = behind * reveal
+                        val classicY = pose.y - ch*(1f-pose.scale)/2f
+                        val progress = reveal
+                        val destination = when {
+                            i == index -> top
+                            i < index -> -ch - (index-i)*gap
+                            else -> h + (i-index)*gap
+                        }
+                        val classicScale = pose.scale + ((if (i == index) 1f else .9f)-pose.scale) * progress
+                        scaleX = classicScale + (1f-0.055f*depth-classicScale)*p
+                        val deckTop = start + shift.coerceIn(-overflow, 0f)
+                        val y = deckTop + slot.value * gap
+                        // The outgoing face stays under its successor. Lower cards travel
+                        // as a fan, crossing the bottom edge one after another.
+                        val below = offset.coerceIn(0f,1f)
+                        val target = top + below*pageTravel + max(0f,offset-1f)*gap - behind*top
+                        val classicTop = classicY + (destination - classicY) * progress
+                        val layeredTop = y + (target - y) * progress
+                        val landing = if (floating) FastOutSlowInEasing.transform(dropProgress) else 0f
+                        val initialLift = if (held) pickup.value else releasedLift
+                        val lift = if (floating) initialLift * (1f - landing) else 0f
+                        translationY = if (floating) {
+                            val from = draggedY - 8.dp.toPx() * initialLift
+                            val destinationY = deckTop + i * gap
+                            from + (destinationY - from) * landing
+                        } else {
+                            classicTop + (layeredTop - classicTop) * p
+                        }
+                        val classicAlpha = if (i == index) pose.alpha + (1f - pose.alpha) * progress
+                            else pose.alpha * (1f - smoothStackProgress(progress * 1.5f))
+                        alpha = if (overlay) {
+                            1f - smoothStackProgress((dropProgress - .65f) / .28f)
+                        } else {
+                            classicAlpha + (1f - depth * depth - classicAlpha) * p
+                        }
+                        shadowElevation = if (overlay) 12.dp.toPx() * lift else 6.dp.toPx()
+                        scaleX *= 1f + .025f * lift
+                        scaleY = scaleX
+                        transformOrigin = if (floating) TransformOrigin(.5f, 0f) else TransformOrigin.Center
+                        shape = faceShape
+                        clip = true
+                    }
+                    val face = Modifier.align(Alignment.TopCenter).size(w, height)
+                    val layer = if (layered) i + 1f else -abs(i - focused).toFloat()
+                    WalletFace(pass, faceStyle, face.zIndex(layer).cardLayer(overlay = false).clickable {
                             if (lifted >= 0 || dragging || changing) return@clickable
                             when {
                                 inDetail -> expand(!open)
@@ -369,11 +370,10 @@ internal fun WalletStyleDemo(onBack: () -> Unit) {
                                     expand(true)
                                 }
                             }
-                        }, browsing = { 1f-reveal.coerceIn(0f,1f) }) {
-                        val covered = (walletPasses.lastIndex-i).coerceAtMost(1)
-                        val classic = (i-position).coerceIn(-1f,1f)
-                        val edge = blend.value * covered - (1f-blend.value) * classic
-                        edge * (1f-reveal.coerceIn(0f,1f))
+                        }, browsing, compact)
+                    if (floating) {
+                        WalletFace(pass, faceStyle, face.zIndex(last + 2f).clearAndSetSemantics { }
+                            .cardLayer(overlay = true), browsing, compact)
                     }
                 }
                 if (inDetail) {
