@@ -55,6 +55,11 @@
     <string name="ws_local">选择图片</string>
     <string name="ws_formats">JPEG、PNG 或 WebP · 最大 25 MB · 手动裁剪</string>
     <string name="ws_demo_sub">示例订阅</string>
-    <string name="ws_default_art">默认卡面</string>
+    <string name="ws_default_art">纯色背景</string>
+    <string name="ws_effects">背景效果</string>
+    <string name="ws_match">自动匹配卡面</string>
+    <string name="ws_brightness">亮度</string>
+    <string name="ws_blur">高斯模糊</string>
+    <string name="ws_reset_effects">重置背景效果</string>
     <string name="ws_art_index">卡面 %1$d</string>
 </resources>

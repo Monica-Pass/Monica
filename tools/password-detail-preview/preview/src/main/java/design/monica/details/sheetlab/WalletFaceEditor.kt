@@ -23,7 +23,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
@@ -51,10 +56,30 @@ private val subscriptionColors = listOf(
 )
 private val subscriptionArt = subscriptionColors.indices.map { redHills + 1 + it }
 
+private enum class FaceTab(val title: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Design(R.string.ws_artwork, Icons.Rounded.Palette),
+    Effects(R.string.ws_effects, Icons.Rounded.BlurOn),
+    Info(R.string.ws_content, Icons.Rounded.Tune)
+}
+
 internal data class FaceStyle(
     val mode: FaceMode = FaceMode.All, val holder: Boolean = true, val expiry: Boolean = true,
-    val brand: Boolean = true, val subtitle: Boolean = true, val art: Int = 0, val photo: ImageBitmap? = null
+    val brand: Boolean = true, val subtitle: Boolean = true, val art: Int = 0, val photo: ImageBitmap? = null,
+    val autoMatch: Boolean = art == 0 && photo == null, val brightness: Int = 100, val blur: Int = 0
 )
+
+// Scale the artwork's RGB channels without adding white or changing its alpha.
+private fun Modifier.artworkBrightness(gain: Float): Modifier {
+    if (gain == 1f) return this
+    return drawWithCache {
+        val matrix = ColorMatrix().apply { setToScale(gain, gain, gain, 1f) }
+        val paint = Paint().apply { colorFilter = ColorFilter.colorMatrix(matrix) }
+        val bounds = Rect(androidx.compose.ui.geometry.Offset.Zero, size)
+        onDrawWithContent {
+            drawContext.canvas.withSaveLayer(bounds, paint) { this@onDrawWithContent.drawContent() }
+        }
+    }
+}
 
 // The same face is drawn in the deck, the detail header and the live editor.
 @Composable
@@ -64,60 +89,78 @@ internal fun WalletFace(pass: Pass, style: FaceStyle, modifier: Modifier, browsi
     val bottom = { (-compact()).coerceIn(0f, 1f) }
     val bank = pass.title == R.string.ws_bank
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val template = walletPasses.getOrNull(style.art - 1) ?: pass
-    val vector = style.photo == null && style.art in 0..walletPasses.size
-    val subscription = subscriptionColors.getOrNull(style.art - subscriptionArt.first())
+    // Each sample pass has a matching built-in design. Keep the manual choice while auto is on.
+    val art = if (style.autoMatch) walletPasses.indexOf(pass) + 1 else style.art
+    val photo = if (style.autoMatch) null else style.photo
+    val template = walletPasses.getOrNull(art - 1) ?: pass
+    val vector = photo == null && art in 1..walletPasses.size
+    val subscription = subscriptionColors.getOrNull(art - subscriptionArt.first())
     val base = when {
+        art == 0 && photo == null -> MaterialTheme.colorScheme.surfaceContainerHighest
         vector -> template.tone
-        style.art == blueHills -> Color(0xff29467a)
-        style.art == redHills -> Color(0xff98443f)
+        art == blueHills -> Color(0xff29467a)
+        art == redHills -> Color(0xff98443f)
         else -> subscription?.first ?: Color(0xff182316)
     }
-    val ink = if (vector && base.luminance() > .36f) Color(0xff182316) else Color.White
+    val gain = style.brightness / 100f
+    val adjusted = Color((base.red * gain).coerceAtMost(1f), (base.green * gain).coerceAtMost(1f),
+        (base.blue * gain).coerceAtMost(1f))
+    val darkInk = adjusted.luminance() > .32f
+    val ink = if (darkInk) Color(0xff182316) else Color.White
+    val patternInk = if (base.luminance() > .36f) Color(0xff182316) else Color.White
     val simple = { if (vector && style.mode == FaceMode.All) browsing() else 0f }
     val folded = { maxOf(amount(),simple()) }
-    Box(modifier.background(base)) {
-        if (style.photo != null) Image(style.photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            if (vector) {
-                val end = if (layoutDirection == LayoutDirection.Ltr) 1f else 0f
-                drawCircle(ink.copy(.06f), h*.72f, androidx.compose.ui.geometry.Offset(w*if(end==1f) .94f else .06f,h))
-                drawCircle(ink.copy(.05f), h*.44f, androidx.compose.ui.geometry.Offset(w*if(end==1f) .70f else .30f,h*1.08f))
-            } else if (subscription != null) {
-                val accent = subscription.second
-                val center = androidx.compose.ui.geometry.Offset(w * .84f, h * .48f)
-                drawRect(Brush.linearGradient(listOf(base, base, accent.copy(.40f))))
-                repeat(7) { ring ->
-                    drawCircle(accent.copy(.32f), h * (.19f + .097f * ring), center,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(h * .014f))
-                }
-                drawCircle(accent, h * .065f, androidx.compose.ui.geometry.Offset(w * .76f, h * .22f))
-            } else {
-                val sunX = if (layoutDirection == LayoutDirection.Ltr) .64f else .36f
-                drawCircle(if (style.art == blueHills) Color(0xfff4d793) else Color(0xffffb484), h * .16f,
-                    androidx.compose.ui.geometry.Offset(w * sunX, h * .31f))
-                repeat(4) { i ->
-                    val y = h*(.42f+i*.14f)
-                    val ridge = Path().apply {
-                        moveTo(0f,y); cubicTo(w*.35f,y-h*.43f,w*.45f,y+h*.49f,w,y-h*.12f)
-                        lineTo(w,h); lineTo(0f,h); close()
+    Box(modifier.background(adjusted)) {
+        val blurRadius = (style.blur * .18f).dp
+        Box(Modifier.fillMaxSize().artworkBrightness(gain).blur(blurRadius).background(base)) {
+            if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else if (art != 0) Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                if (vector) {
+                    val end = if (layoutDirection == LayoutDirection.Ltr) 1f else 0f
+                    drawCircle(patternInk.copy(.06f), h*.72f, androidx.compose.ui.geometry.Offset(w*if(end==1f) .94f else .06f,h))
+                    drawCircle(patternInk.copy(.05f), h*.44f, androidx.compose.ui.geometry.Offset(w*if(end==1f) .70f else .30f,h*1.08f))
+                } else if (subscription != null) {
+                    val accent = subscription.second
+                    val center = androidx.compose.ui.geometry.Offset(w * .84f, h * .48f)
+                    drawRect(Brush.linearGradient(listOf(base, base, accent.copy(.40f))))
+                    repeat(7) { ring ->
+                        drawCircle(accent.copy(.32f), h * (.19f + .097f * ring), center,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(h * .014f))
                     }
-                    drawPath(ridge,if (i == 0) Color.White.copy(.17f) else Color.Black.copy(.18f))
+                    drawCircle(accent, h * .065f, androidx.compose.ui.geometry.Offset(w * .76f, h * .22f))
+                } else {
+                    val sunX = if (layoutDirection == LayoutDirection.Ltr) .64f else .36f
+                    drawCircle(if (art == blueHills) Color(0xfff4d793) else Color(0xffffb484), h * .16f,
+                        androidx.compose.ui.geometry.Offset(w * sunX, h * .31f))
+                    repeat(4) { i ->
+                        val y = h*(.42f+i*.14f)
+                        val ridge = Path().apply {
+                            moveTo(0f,y); cubicTo(w*.35f,y-h*.43f,w*.45f,y+h*.49f,w,y-h*.12f)
+                            lineTo(w,h); lineTo(0f,h); close()
+                        }
+                        drawPath(ridge,if (i == 0) Color.White.copy(.17f) else Color.Black.copy(.18f))
+                    }
                 }
             }
-        }
-        if (vector) BoxWithConstraints(Modifier.fillMaxSize()) {
-            Icon(template.icon,null,Modifier.align(Alignment.BottomEnd).offset(maxHeight*.06f,maxHeight*.07f)
-                .size(maxHeight*.54f).rotate(-14f),ink.copy(.12f))
+            if (vector) BoxWithConstraints(Modifier.fillMaxSize()) {
+                Icon(template.icon,null,Modifier.align(Alignment.BottomEnd).offset(maxHeight*.06f,maxHeight*.07f)
+                    .size(maxHeight*.54f).rotate(-14f),patternInk.copy(.12f))
+            }
         }
         if (style.mode == FaceMode.Image) return@Box
-        if (style.photo != null) Box(Modifier.fillMaxSize().background(Color.Black.copy(.48f)))
+        val shadow = if (photo != null || subscription != null || style.brightness != 100) {
+            val shade = if (darkInk) Color.White else Color.Black
+            Shadow(shade.copy(.85f), androidx.compose.ui.geometry.Offset(0f, 1.5f), 5f)
+        } else null
+        val typography = MaterialTheme.typography
+        val titleStyle = typography.titleMedium.copy(shadow = shadow)
+        val labelStyle = typography.labelLarge.copy(shadow = shadow)
         val large = LocalDensity.current.fontScale > 1.18f
         if (style.mode == FaceMode.All) {
             if (vector) Text("Monica",Modifier.align(Alignment.BottomStart).padding(20.dp)
-                .graphicsLayer { alpha = simple()*(1f-amount()) },ink,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.headlineSmall)
+                .graphicsLayer { alpha = simple()*(1f-amount()) },ink,fontWeight=FontWeight.Bold,style=typography.headlineSmall.copy(shadow = shadow))
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationY = (size.height - 52.dp.toPx()) * bottom()
             }) {
@@ -126,33 +169,33 @@ internal fun WalletFace(pass: Pass, style: FaceStyle, modifier: Modifier, browsi
                 Box(Modifier.size(30.dp).background(ink.copy(.15f),RoundedCornerShape(11.dp)),Alignment.Center) {
                     Icon(pass.icon,null,Modifier.size(18.dp),ink)
                 }
-                Text(str(pass.title),color=ink,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium,
+                Text(str(pass.title),color=ink,fontWeight=FontWeight.Bold,style=titleStyle,
                     maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             }
             if (bank && style.subtitle) Text(str(R.string.ws_issuer),Modifier.padding(start=53.dp,top=52.dp).graphicsLayer { alpha = 1f-folded() },
-                ink, style=MaterialTheme.typography.labelMedium,maxLines=1)
+                ink, style=typography.labelMedium.copy(shadow = shadow),maxLines=1)
             Row(Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = 1f-folded() }.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text(if (style.holder) str(R.string.ws_person) else "",Modifier.weight(1f),ink,
-                    maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelLarge)
-                if (style.expiry) Text("09 / 29",color=ink,style=MaterialTheme.typography.labelLarge.copy(textDirection=TextDirection.Ltr))
+                    maxLines=1,overflow=TextOverflow.Ellipsis,style=labelStyle)
+                if (style.expiry) Text("09 / 29",color=ink,style=labelStyle.copy(textDirection=TextDirection.Ltr))
             }
         }
         if (bank && style.brand) Text("VISA",Modifier.align(Alignment.TopEnd).padding(end=16.dp,top=15.dp)
-            .graphicsLayer { alpha = 1f-folded() },ink,fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic)
+            .graphicsLayer { alpha = 1f-folded() },ink,fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,style=typography.bodyLarge.copy(shadow = shadow))
         // Reserve the suffix before laying out the mask. Never ellipsize the identifying digits.
         Box(Modifier.fillMaxSize().padding(horizontal=16.dp).graphicsLayer {
             translationY = (size.height*.57f - 26.dp.toPx()) * (1f-folded()) + (size.height - 52.dp.toPx()) * bottom()
         }) {
             Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment=Alignment.CenterVertically) {
                 Text(if (large) "••••" else "••••   ••••",Modifier.weight(1f).graphicsLayer { alpha=1f-folded() },
-                    ink,style=MaterialTheme.typography.titleMedium,maxLines=1)
+                    ink,style=titleStyle,maxLines=1)
                 Text("•• "+pass.code,Modifier.graphicsLayer {
                     val zoom=1f+(1f-folded())*(if (large) .06f else .26f)
                     transformOrigin=TransformOrigin(if (layoutDirection==LayoutDirection.Ltr) 1f else 0f,.5f)
                     scaleX=zoom; scaleY=zoom
-                },ink,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.labelLarge.copy(textDirection=TextDirection.Ltr),maxLines=1)
+                },ink,fontFamily=FontFamily.Monospace,style=labelStyle.copy(textDirection=TextDirection.Ltr),maxLines=1)
             }
         }
     }
@@ -183,7 +226,7 @@ internal fun WalletFaceEditor(pass: Pass, initial: FaceStyle, neighbors: List<Pa
             scope.launch {
                 busy=true
                 CardFaceImageProcessor.crop(source,region).onSuccess {
-                    draft=draft.copy(photo=it.preview.asImageBitmap(),art=0)
+                    draft=draft.copy(photo = it.preview.asImageBitmap(), art = 0, autoMatch = false)
                     it.bytes.fill(0)
                     crop=null; error=false
                 }.onFailure { error=true }
@@ -193,14 +236,14 @@ internal fun WalletFaceEditor(pass: Pass, initial: FaceStyle, neighbors: List<Pa
         return
     }
     val colors = MaterialTheme.colorScheme
-    var contentTab by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(FaceTab.Design) }
     var subscriptions by remember { mutableStateOf(false) }
-    val builtIns = remember(pass) {
-        listOf(0, blueHills, redHills) + walletPasses.indices.filter { walletPasses[it] != pass }.map { it + 1 }
+    val builtIns = remember {
+        listOf(0, blueHills, redHills) + (1..walletPasses.size)
     }
-    val selectedArt = if (draft.photo == null) draft.art else -1
+    val selectedArt = if (!draft.autoMatch && draft.photo == null) draft.art else -1
     fun choose(art: Int) {
-        draft = draft.copy(art = art, photo = null)
+        draft = draft.copy(art = art, photo = null, autoMatch = false)
         error = false
         gallery = false
     }
@@ -224,6 +267,7 @@ internal fun WalletFaceEditor(pass: Pass, initial: FaceStyle, neighbors: List<Pa
         }
         BoxWithConstraints(Modifier.weight(1f).widthIn(max = 522.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
             val short = maxHeight < 470.dp
+            val showTabIcons = LocalDensity.current.fontScale <= 1.15f && maxWidth >= 322.dp
             val tileWidth = (maxWidth - 16.dp) / 3
             val scroll = rememberScrollState()
             val width = if (short) minOf(maxWidth, 320.dp) else minOf(maxWidth, maxHeight * .67f)
@@ -241,26 +285,39 @@ internal fun WalletFaceEditor(pass: Pass, initial: FaceStyle, neighbors: List<Pa
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    listOf(R.string.ws_artwork, R.string.ws_content).forEachIndexed { i, title ->
-                        val active = contentTab == (i == 1)
+                    FaceTab.entries.forEach { item ->
+                        val active = tab == item
                         val ink = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
-                        val shape = if (active) CircleShape else if (i == 0) RoundedCornerShape(28.dp, 8.dp, 8.dp, 28.dp)
-                            else RoundedCornerShape(8.dp, 28.dp, 28.dp, 8.dp)
+                        val start = if (item == FaceTab.Design) 28.dp else 6.dp
+                        val end = if (item == FaceTab.Info) 28.dp else 6.dp
+                        val shape = RoundedCornerShape(start, end, end, start)
                         Row(Modifier.weight(1f).fillMaxHeight().clip(shape)
                             .background(if (active) colors.primaryContainer else colors.surfaceContainerHigh)
-                            .selectable(active, role = Role.Tab) { contentTab = i == 1 }
+                            .selectable(active, role = Role.Tab) { tab = item }
                             .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Icon(if (i == 0) Icons.Rounded.Palette else Icons.Rounded.Tune, null, Modifier.size(19.dp), ink)
-                            Text(str(title), color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                            if (showTabIcons) {
+                                Icon(item.icon, null, Modifier.size(18.dp), ink)
+                            }
+                            Text(str(item.title), color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                         }
                     }
                 }
-                key(contentTab) {
+                key(tab) {
                     Column(Modifier.fillMaxWidth().then(if (short) Modifier else Modifier.weight(1f).verticalScroll(rememberScrollState()))
                         .padding(top = 10.dp, bottom = 12.dp)) {
-                        if (!contentTab) {
+                        if (tab == FaceTab.Design) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceContainer)
+                                .toggleable(draft.autoMatch, enabled = !busy, role = Role.Switch) {
+                                    draft = draft.copy(autoMatch = it)
+                                    error = false
+                                }.padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(22.dp), colors.primary)
+                                Text(str(R.string.ws_match), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Switch(draft.autoMatch, null, enabled = !busy)
+                            }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(str(R.string.ws_builtin), Modifier.weight(1f).padding(start = 4.dp),
                                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -293,11 +350,19 @@ internal fun WalletFaceEditor(pass: Pass, initial: FaceStyle, neighbors: List<Pa
                             }
                             Spacer(Modifier.height(3.dp))
                             ArtworkSource(Icons.Rounded.AddPhotoAlternate, R.string.ws_local, R.string.ws_formats,
-                                first = false, enabled = !busy, active = draft.photo != null) {
+                                first = false, enabled = !busy, active = !draft.autoMatch && draft.photo != null) {
                                 picker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
                             }
                             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                             if (error) Text(str(R.string.ws_error), color = colors.error)
+                        } else if (tab == FaceTab.Effects) {
+                            EffectSlider(R.string.ws_brightness, Icons.Rounded.Brightness6, draft.brightness, 50f..150f, true) {
+                                draft = draft.copy(brightness = it)
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            EffectSlider(R.string.ws_blur, Icons.Rounded.BlurOn, draft.blur, 0f..100f, false) {
+                                draft = draft.copy(blur = it)
+                            }
                         } else {
                             Spacer(Modifier.height(8.dp))
                             FaceChoices(listOf(str(R.string.ws_all), str(R.string.ws_only), str(R.string.ws_image)), draft.mode.ordinal) {
@@ -331,11 +396,18 @@ internal fun WalletFaceEditor(pass: Pass, initial: FaceStyle, neighbors: List<Pa
                                 }
                             }
                         }
-                        TextButton({ draft = FaceStyle(); stack = false; error = false },
+                        TextButton({
+                            if (tab == FaceTab.Effects) draft = draft.copy(brightness = 100, blur = 0)
+                            else {
+                                draft = FaceStyle()
+                                stack = false
+                                error = false
+                            }
+                        },
                             Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp), enabled = !busy) {
                             Icon(Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(str(R.string.ws_reset))
+                            Text(str(if (tab == FaceTab.Effects) R.string.ws_reset_effects else R.string.ws_reset))
                         }
                     }
                 }
@@ -353,9 +425,31 @@ internal fun WalletFaceEditor(pass: Pass, initial: FaceStyle, neighbors: List<Pa
                     pair.forEach { art ->
                         ArtworkTile(pass, art, selectedArt == art, !busy, Modifier.weight(1f)) { choose(art) }
                     }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EffectSlider(
+    title: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, value: Int,
+    range: ClosedFloatingPointRange<Float>, first: Boolean, change: (Int) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val label = str(title)
+    val percent = java.text.NumberFormat.getPercentInstance(LocalContext.current.resources.configuration.locales[0])
+        .format(value / 100.0)
+    Column(Modifier.fillMaxWidth().clip(groupShape(first, !first)).background(colors.surfaceContainer)
+        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icon, null, Modifier.size(22.dp), colors.primary)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(percent, color = colors.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        Slider(value = value.toFloat(), onValueChange = { change(it.roundToInt()) }, valueRange = range,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = percent })
     }
 }
 
@@ -389,7 +483,7 @@ private fun ArtworkTile(pass: Pass, art: Int, selected: Boolean, enabled: Boolea
         .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = choose)
         .semantics { contentDescription = label }
         .then(if (selected) Modifier.border(2.dp, colors.primary, shape) else Modifier).padding(4.dp)) {
-        WalletFace(pass, FaceStyle(mode = FaceMode.Image, art = art), Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))) { 0f }
+        WalletFace(pass, FaceStyle(mode = FaceMode.Image, art = art, autoMatch = false), Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))) { 0f }
         if (selected) Icon(Icons.Rounded.Check, null, Modifier.align(Alignment.BottomEnd).padding(5.dp)
             .background(colors.primary, CircleShape).size(22.dp).padding(3.dp), colors.onPrimary)
     }

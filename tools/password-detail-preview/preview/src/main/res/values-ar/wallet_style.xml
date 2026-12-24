@@ -55,6 +55,11 @@
     <string name="ws_local">اختيار صورة</string>
     <string name="ws_formats">JPEG أو PNG أو WebP · حتى 25 م.ب · قص يدوي</string>
     <string name="ws_demo_sub">اشتراك تجريبي</string>
-    <string name="ws_default_art">التصميم الافتراضي</string>
+    <string name="ws_default_art">لون موحد</string>
+    <string name="ws_effects">المؤثرات</string>
+    <string name="ws_match">مطابقة التصميم تلقائيًا</string>
+    <string name="ws_brightness">السطوع</string>
+    <string name="ws_blur">تمويه غاوسي</string>
+    <string name="ws_reset_effects">إعادة ضبط المؤثرات</string>
     <string name="ws_art_index">تصميم %1$d</string>
 </resources>

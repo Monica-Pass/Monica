@@ -55,6 +55,11 @@
     <string name="ws_local">Choose image</string>
     <string name="ws_formats">JPEG, PNG or WebP · Up to 25 MB · Manual crop</string>
     <string name="ws_demo_sub">Sample subscription</string>
-    <string name="ws_default_art">Default design</string>
+    <string name="ws_default_art">Solid color</string>
+    <string name="ws_effects">Effects</string>
+    <string name="ws_match">Auto-match design</string>
+    <string name="ws_brightness">Brightness</string>
+    <string name="ws_blur">Gaussian blur</string>
+    <string name="ws_reset_effects">Reset effects</string>
     <string name="ws_art_index">Design %1$d</string>
 </resources>
