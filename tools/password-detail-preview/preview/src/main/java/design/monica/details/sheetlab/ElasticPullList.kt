@@ -75,17 +75,22 @@ private class PullMotion(val threshold: Float, val scope: CoroutineScope, val mo
             return
         }
         val room = 1f - y / limit
-        // Critical damping: v >= -omega*x keeps the trajectory on this side of zero.
+        // Limit release speed so a quick flick cannot skip the visible return.
         val velocity = (if (speed > 0f) speed * room * room else speed)
-            .coerceIn(-24f * y, minOf(y * 5f, (limit - y) * 8f))
+            .coerceIn(-5f * y, minOf(y * 3f, (limit - y) * 8f))
         springJob = scope.launch {
+            var searchPending = trigger
             animate(y, 0f, initialVelocity = velocity,
-                animationSpec = spring(dampingRatio = 1f, stiffness = 576f, visibilityThreshold = 0.45f)) { value, _ ->
+                animationSpec = spring(dampingRatio = 1f, stiffness = 169f, visibilityThreshold = 0.45f)) { value, _ ->
                 y = value.coerceAtLeast(0f)
+                // Let search take focus during the last 8 dp of the settling motion.
+                if (searchPending && y <= threshold / 8f) {
+                    searchPending = false
+                    onSearch()
+                }
             }
             // Cancellation deliberately leaves the displayed position intact.
             y = 0f
-            if (trigger) onSearch()
         }
     }
 
