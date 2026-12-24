@@ -422,6 +422,9 @@ fun TotpCodeCard(
                 height.toDp() to preview
             }
         }
+        val tilePreviewVisible = !counterTile && tileMetrics.second != null
+        // Keep a small natural up-shift for tiles without the optional account-name line.
+        val tilePreviewGap = if (infoLines.isEmpty()) 10.dp else 8.dp
         MonicaItemCard(
             modifier = cardInteractionModifier.height(tileMetrics.first),
             isSelected = isSelected
@@ -430,8 +433,22 @@ fun TotpCodeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(if (counterTile) 4.dp else 8.dp)
+                    // Keep the outer padding aligned with the 12dp side padding. When the
+                    // next-code preview is shown, the flexible spacer after the header takes
+                    // the leftover height, and the preview stays close to the current code.
+                    // The preview line box reserves descent space below its glyphs, so its
+                    // bottom inset is 9dp to keep the visible gap above and below equal.
+                    .padding(
+                        start = 12.dp,
+                        top = 12.dp,
+                        end = 12.dp,
+                        bottom = if (tilePreviewVisible) 9.dp else 12.dp,
+                    ),
+                verticalArrangement = when {
+                    counterTile -> Arrangement.spacedBy(4.dp)
+                    tilePreviewVisible -> Arrangement.Top
+                    else -> Arrangement.spacedBy(8.dp)
+                }
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -571,6 +588,10 @@ fun TotpCodeCard(
                     }
                 }
 
+                if (tilePreviewVisible) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+
                 val shouldBlink = hasReadableSecret && remainingSeconds in 1..5 && totpData.otpType != OtpType.HOTP
                 val expiryAlpha by if (shouldBlink) {
                     rememberInfiniteTransition(label = "totp_tile_expiry_blink").animateFloat(
@@ -626,7 +647,8 @@ fun TotpCodeCard(
                             maxLines = 1
                         )
                     }
-                } else if (tileMetrics.second != null) {
+                } else if (tilePreviewVisible) {
+                    Spacer(modifier = Modifier.height(tilePreviewGap))
                     val previewStyle = requireNotNull(tileMetrics.second)
                     BasicText(
                         text = if (showOtpCode) formatOtpCode(nextCode, totpData.otpType)
@@ -645,6 +667,12 @@ fun TotpCodeCard(
         }
         return
     }
+
+    val hideInCardProgress = uniformAuthenticatorLayout &&
+        settings.validatorUnifiedProgressBar == UnifiedProgressBarMode.ENABLED &&
+        (totpData.period == 30 || totpData.period == 60) &&
+        totpData.otpType != OtpType.HOTP
+    val cardContentPadding = cardVerticalPadding ?: if (uniformAuthenticatorLayout) 12.dp else 10.dp
 
     MonicaItemCard(
         modifier = cardInteractionModifier,
@@ -686,7 +714,17 @@ fun TotpCodeCard(
             ) {
             Column(
                 modifier = Modifier.padding(
-                    cardVerticalPadding ?: if (uniformAuthenticatorLayout) 12.dp else 10.dp
+                    start = cardContentPadding,
+                    top = cardContentPadding,
+                    end = cardContentPadding,
+                    // The unified progress bar hides the in-card progress row. Remove the
+                    // same 4dp slot from the bottom inset so the remaining code text keeps
+                    // equal breathing room above and below inside the fixed-height card.
+                    bottom = if (hideInCardProgress) {
+                        (cardContentPadding - progressSectionSpacing).coerceAtLeast(0.dp)
+                    } else {
+                        cardContentPadding
+                    },
                 )
             ) {
             // Standalone cards show identity; embedded credentials already identify the account.
@@ -1028,13 +1066,22 @@ fun TotpCodeCard(
                         },
                         autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = codeFontSize),
                         maxLines = 1,
-                        modifier = Modifier.weight(1f).height(with(density) { (codeFontSize.value + 12).sp.toDp() }).graphicsLayer {
+                        modifier = Modifier.weight(1f)
+                            .height(with(density) {
+                                if (uniformAuthenticatorLayout) codeFontSize.toDp()
+                                else (codeFontSize.value + 12).sp.toDp()
+                            })
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .graphicsLayer {
                             // Read animation state in the layer phase so only
                             // the code glyphs redraw during the final seconds.
                             alpha = expiryBlinkAlpha.value
                         },
                         style = TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr, fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.ExtraBold, color = when {
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = if (uniformAuthenticatorLayout) codeFontSize
+                            else androidx.compose.ui.unit.TextUnit.Unspecified,
+                            color = when {
                             totpData.otpType == OtpType.STEAM && hasImmersiveBackground -> immersiveTertiaryColor
                             totpData.otpType != OtpType.HOTP && remainingSeconds <= 5 && hasImmersiveBackground -> immersiveErrorColor
                             hasImmersiveBackground -> immersiveAccentColor
@@ -1140,8 +1187,6 @@ fun TotpCodeCard(
 
             }
             
-            Spacer(modifier = Modifier.height(progressSectionSpacing))
-
             // 进度条/计数器显示
             // 判断是否需要隐藏进度条（启用统一进度条模式且是标准周期30s/60s）
             val isStandardPeriod = totpData.period == 30 || totpData.period == 60
@@ -1151,6 +1196,7 @@ fun TotpCodeCard(
             if (hasReadableSecret) when (totpData.otpType) {
                 OtpType.HOTP -> {
                     // HOTP显示计数器和生成按钮
+                    Spacer(modifier = Modifier.height(progressSectionSpacing))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1185,6 +1231,7 @@ fun TotpCodeCard(
                 else -> {
                     if (!shouldHideProgress) {
                         // TOTP/Steam/Yandex/mOTP显示倒计时和进度条（仅在非统一进度条模式或自定义周期时显示）
+                        Spacer(modifier = Modifier.height(progressSectionSpacing))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
