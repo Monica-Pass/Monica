@@ -1527,6 +1527,7 @@
     <string name="webdav_config">تكوين WebDAV</string>
     <string name="webdav_fill_from_password">املأ من مخزن كلمات المرور</string>
     <string name="webdav_fill_from_password_applied">حقول WebDAV مملوءة من كلمة المرور المحددة</string>
+    <string name="webdav_reuse_backup">استخدام اتصال WebDAV للنسخ الاحتياطي الكامل</string>
     <string name="webdav_server_url">الخادم URL</string>
     <string name="webdav_username_optional">اسم المستخدم (اختياري)</string>
     <string name="webdav_password_optional">كلمة المرور (اختياري)</string>

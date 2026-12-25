@@ -1694,6 +1694,7 @@
     <string name="webdav_config">WebDAV Configuration</string>
     <string name="webdav_fill_from_password">Fill from password vault</string>
     <string name="webdav_fill_from_password_applied">WebDAV fields filled from selected password</string>
+    <string name="webdav_reuse_backup">Use the full backup WebDAV connection</string>
     <string name="webdav_server_url">Server URL</string>
     <string name="webdav_username_optional">Username (optional)</string>
     <string name="webdav_password_optional">Password (optional)</string>

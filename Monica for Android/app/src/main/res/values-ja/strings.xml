@@ -775,6 +775,7 @@
     <string name="webdav_config">WebDAV設定</string>
     <string name="webdav_fill_from_password">パスワード保管庫から入力</string>
     <string name="webdav_fill_from_password_applied">選択したパスワードから WebDAV 設定を入力しました</string>
+    <string name="webdav_reuse_backup">フルバックアップの WebDAV 接続を使う</string>
     <string name="webdav_server_url">サーバーアドレス</string>
     <string name="webdav_username_optional">ユーザー名（任意）</string>
     <string name="webdav_password_optional">パスワード（任意）</string>

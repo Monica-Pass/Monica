@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 新建或打开 KeePass、MDBX 数据库时，可选择复用全量备份的 WebDAV 服务器和登录凭据，数据库目录和主密码仍可单独设置。
+
 - 移除「Dock 与 FAB」中长按排序时只覆盖部分卡片的白色高亮。
 
 - Steam 的确认、库存和市场页现在可从右上角菜单直接返回令牌页、添加账号。使用本地存储且已配对设备时，也可手动发起 Wi-Fi 同步。
@@ -101,6 +103,8 @@
 - 从 Bitwarden CSV 等来源导入密码前，Monica 会检查当前设备能否读取目标库和文件夹中的密码，避免导入后只能看到列表、无法查看详情或自动填充。若已有条目受限，详情页会提示使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。
 
 ## English
+
+- When creating or opening a KeePass or MDBX database, you can reuse the WebDAV server and sign-in credentials from full backups. The database location and master password stay separate.
 
 - Removed the partial white highlight when pressing and holding a Dock row to reorder it in Dock & FAB.
 

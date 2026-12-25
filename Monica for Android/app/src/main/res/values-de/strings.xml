@@ -1682,6 +1682,7 @@
     <string name="webdav_config">WebDAV-Konfiguration</string>
     <string name="webdav_fill_from_password">Aus Passwort-Tresor ausfüllen</string>
     <string name="webdav_fill_from_password_applied">WebDAV-Felder aus ausgewähltem Passwort ausfüllen</string>
+    <string name="webdav_reuse_backup">WebDAV-Verbindung der Vollsicherung verwenden</string>
     <string name="webdav_server_url">Server URL</string>
     <string name="webdav_username_optional">Benutzername (optional)</string>
     <string name="webdav_password_optional">Passwort (optional)</string>

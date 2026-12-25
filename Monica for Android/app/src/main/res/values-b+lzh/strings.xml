@@ -1528,6 +1528,7 @@
     <string name="webdav_config">WebDAV 之设</string>
     <string name="webdav_fill_from_password">自密府取填</string>
     <string name="webdav_fill_from_password_applied">已据所择密钥，填妥 WebDAV 诸栏。</string>
+    <string name="webdav_reuse_backup">沿用全備份之 WebDAV 連線</string>
     <string name="webdav_server_url">服务器 URL</string>
     <string name="webdav_username_optional">名（可略）</string>
     <string name="webdav_password_optional">密钥（可略）</string>

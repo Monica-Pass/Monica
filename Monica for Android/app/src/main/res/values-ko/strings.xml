@@ -1682,6 +1682,7 @@
     <string name="webdav_config">WebDAV 구성</string>
     <string name="webdav_fill_from_password">비밀번호 저장소에서 채우기</string>
     <string name="webdav_fill_from_password_applied">선택한 비밀번호로 채워진 WebDAV 필드</string>
+    <string name="webdav_reuse_backup">전체 백업의 WebDAV 연결 사용</string>
     <string name="webdav_server_url">서버 URL</string>
     <string name="webdav_username_optional">사용자 이름(선택 사항)</string>
     <string name="webdav_password_optional">비밀번호(선택 사항)</string>

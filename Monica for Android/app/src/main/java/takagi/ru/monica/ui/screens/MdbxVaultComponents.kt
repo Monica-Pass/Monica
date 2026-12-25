@@ -9,17 +9,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Password
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Visibility
@@ -42,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -574,64 +570,13 @@ internal fun MdbxOperationFeedback(operationState: MdbxViewModel.OperationState)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MdbxWebDavConnectionSection(
-    serverUrl: String,
-    onServerUrlChange: (String) -> Unit,
-    username: String,
-    onUsernameChange: (String) -> Unit,
-    password: String,
-    onPasswordChange: (String) -> Unit,
-    showPassword: Boolean,
-    onTogglePasswordVisibility: () -> Unit,
+    form: WebDavLoginForm,
+    onConnectionChanged: () -> Unit,
     connectionState: ConnectionState,
     onTestConnection: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    OutlinedTextField(
-        saveTextState = false,
-        shape = MdbxFieldShape,
-        value = serverUrl,
-        onValueChange = onServerUrlChange,
-        label = { Text(stringResource(R.string.mdbx_webdav_url)) },
-        leadingIcon = { Icon(Icons.Default.Cloud, null) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    OutlinedTextField(
-        saveTextState = false,
-        shape = MdbxFieldShape,
-        value = username,
-        onValueChange = onUsernameChange,
-        label = { Text(stringResource(R.string.mdbx_webdav_username)) },
-        leadingIcon = { Icon(Icons.Default.Person, null) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    OutlinedTextField(
-        saveTextState = false,
-        shape = MdbxFieldShape,
-        value = password,
-        onValueChange = onPasswordChange,
-        label = { Text(stringResource(R.string.mdbx_webdav_password)) },
-        leadingIcon = { Icon(Icons.Default.Lock, null) },
-        visualTransformation = if (showPassword) VisualTransformation.None
-            else PasswordVisualTransformation(),
-        trailingIcon = {
-            IconButton(onClick = onTogglePasswordVisibility) {
-                Icon(
-                    if (showPassword) Icons.Default.VisibilityOff
-                    else Icons.Default.Visibility,
-                    contentDescription = stringResource(if (showPassword) R.string.hide_password else R.string.show_password)
-                )
-            }
-        },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    LocalServerPermission(serverUrl)
+    WebDavLoginFields(form, optionalCredentials = false, onConnectionChanged = onConnectionChanged)
     DatabaseManagementConnectedActionButton(
         label = when (connectionState) {
             is ConnectionState.Connected -> stringResource(R.string.mdbx_connection_success)
@@ -642,8 +587,7 @@ internal fun MdbxWebDavConnectionSection(
             else -> Icons.Rounded.Sync
         },
         radii = DatabaseManagementCornerRadii.uniform(24.dp),
-        enabled = serverUrl.isNotBlank() && username.isNotBlank() &&
-            password.isNotBlank() && connectionState !is ConnectionState.Testing,
+        enabled = form.canConnectToMdbx && connectionState !is ConnectionState.Testing,
         busy = connectionState is ConnectionState.Testing,
         minHeight = 52.dp,
         containerColor = if (connectionState is ConnectionState.Connected) {

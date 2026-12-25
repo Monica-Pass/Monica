@@ -48,26 +48,37 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 import takagi.ru.monica.webdav.WebDavErrorClassifier
 import takagi.ru.monica.webdav.WebDavErrorKind
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MdbxWebDavOpenScreen(
     viewModel: MdbxViewModel,
     onNavigateBack: () -> Unit
+) {
+    WebDavLoginSession { form ->
+        MdbxWebDavOpenForm(viewModel, onNavigateBack, form)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MdbxWebDavOpenForm(
+    viewModel: MdbxViewModel,
+    onNavigateBack: () -> Unit,
+    form: WebDavLoginForm,
 ) {
     val strings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val operationState by viewModel.operationState.collectAsState()
 
-    var serverUrl by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var webDavPassword by remember { mutableStateOf("") }
+    val login = form.login
+    val serverUrl = login.serverUrl
+    val username = login.username
+    val webDavPassword = login.password
     var connectionAttempt by remember { mutableIntStateOf(0) }
-    var showWebDavPassword by remember { mutableStateOf(false) }
     var connectionState by remember { mutableStateOf<ConnectionState>(ConnectionState.NotTested) }
     var pendingApproval by remember { mutableStateOf<ServerApproval?>(null) }
 
-    var webDavCurrentPath by remember(serverUrl, username, webDavPassword) { mutableStateOf("") }
+    var webDavCurrentPath by remember { mutableStateOf("") }
     var webDavEntries by remember { mutableStateOf<List<FileSourceEntry>>(emptyList()) }
     var webDavIsLoadingEntries by remember { mutableStateOf(false) }
     var selectedWebDavFile by remember { mutableStateOf<FileSourceEntry?>(null) }
@@ -124,12 +135,15 @@ fun MdbxWebDavOpenScreen(
         webDavIsLoadingEntries = true
         listingRevision++
     }
-    LaunchedEffect(connectionState, serverUrl, username, webDavPassword, webDavCurrentPath, listingRevision) {
+    LaunchedEffect(connectionState, login, webDavCurrentPath, listingRevision) {
         if (connectionState !is ConnectionState.Connected) return@LaunchedEffect
         listingError = null
         webDavIsLoadingEntries = true
-        viewModel.listWebDavDirectory(serverUrl, username, webDavPassword, webDavCurrentPath)
-            .onSuccess { webDavEntries = it }
+        val attempt = connectionAttempt
+        val revision = listingRevision
+        val result = viewModel.listWebDavDirectory(serverUrl, username, webDavPassword, webDavCurrentPath)
+        if (attempt != connectionAttempt || revision != listingRevision) return@LaunchedEffect
+        result.onSuccess { webDavEntries = it }
             .onFailure { error ->
                 webDavEntries = emptyList()
                 selectedWebDavFile = null
@@ -153,6 +167,7 @@ fun MdbxWebDavOpenScreen(
     }
 
     fun testConnection() {
+        if (form.login !== login || !form.canConnectToMdbx) return
         val generation = SessionManager.lockGeneration.value
         val attempt = ++connectionAttempt
         connectionState = ConnectionState.Testing
@@ -215,9 +230,7 @@ fun MdbxWebDavOpenScreen(
             MdbxFormActionBar {
                 val isFormValid = connectionState is ConnectionState.Connected &&
                     selectedWebDavFile != null &&
-                    serverUrl.isNotBlank() &&
-                    username.isNotBlank() &&
-                    webDavPassword.isNotBlank() &&
+                    form.canConnectToMdbx &&
                     (!passwordRequired || normalizedMasterPassword.isNotBlank()) &&
                     (!keyFileRequired || keyFile != null) &&
                     operationState !is MdbxViewModel.OperationState.Loading
@@ -225,6 +238,7 @@ fun MdbxWebDavOpenScreen(
                 Button(
                     onClick = {
                         val submit: () -> Unit = submit@{
+                            if (form.login !== login || connectionState !is ConnectionState.Connected) return@submit
                             selectedWebDavFile?.let { file ->
                                 submitted = true
                                 viewModel.connectToExistingWebDavVault(
@@ -287,35 +301,17 @@ fun MdbxWebDavOpenScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             MdbxWebDavConnectionSection(
-                                serverUrl = serverUrl,
-                                onServerUrlChange = {
-                                    serverUrl = it
+                                form = form,
+                                onConnectionChanged = {
                                     connectionAttempt++
                                     pendingApproval = null
                                     connectionState = ConnectionState.NotTested
                                     selectedWebDavFile = null
                                     webDavEntries = emptyList()
+                                    webDavCurrentPath = ""
+                                    webDavIsLoadingEntries = false
+                                    listingError = null
                                 },
-                                username = username,
-                                onUsernameChange = {
-                                    username = it
-                                    connectionAttempt++
-                                    pendingApproval = null
-                                    connectionState = ConnectionState.NotTested
-                                    selectedWebDavFile = null
-                                    webDavEntries = emptyList()
-                                },
-                                password = webDavPassword,
-                                onPasswordChange = {
-                                    webDavPassword = it
-                                    connectionAttempt++
-                                    pendingApproval = null
-                                    connectionState = ConnectionState.NotTested
-                                    selectedWebDavFile = null
-                                    webDavEntries = emptyList()
-                                },
-                                showPassword = showWebDavPassword,
-                                onTogglePasswordVisibility = { showWebDavPassword = !showWebDavPassword },
                                 connectionState = connectionState,
                                 onTestConnection = ::testConnection
                             )

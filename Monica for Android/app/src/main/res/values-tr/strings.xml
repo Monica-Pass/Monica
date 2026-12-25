@@ -1527,6 +1527,7 @@
     <string name="webdav_config">WebDAV Yapılandırması</string>
     <string name="webdav_fill_from_password">Şifre kasasından doldurun</string>
     <string name="webdav_fill_from_password_applied">WebDAV alanları seçilen şifreden dolduruldu</string>
+    <string name="webdav_reuse_backup">Tam yedeklemenin WebDAV bağlantısını kullan</string>
     <string name="webdav_server_url">Sunucu URL</string>
     <string name="webdav_username_optional">Kullanıcı Adı (isteğe bağlı)</string>
     <string name="webdav_password_optional">Şifre (isteğe bağlı)</string>

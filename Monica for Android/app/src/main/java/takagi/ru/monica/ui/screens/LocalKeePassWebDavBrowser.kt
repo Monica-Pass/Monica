@@ -37,8 +37,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
@@ -81,7 +79,6 @@ import takagi.ru.monica.ui.components.LocalFilledEntryForm
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.utils.FileSourceEntry
-import takagi.ru.monica.utils.WebDavHelper
 import takagi.ru.monica.utils.WebDavKeePassFileSource
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 
@@ -100,29 +97,40 @@ private enum class KeepassWebDavConnectionState {
     Failed
 }
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalLayoutApi::class,
-)
 @Composable
 fun KeepassWebDavBrowserBottomSheet(
     viewModel: LocalKeePassViewModel,
     startWithCreate: Boolean = false,
     onDismiss: () -> Unit
 ) {
+    WebDavLoginSession { form ->
+        KeepassWebDavBrowser(viewModel, startWithCreate, onDismiss, form)
+    }
+}
+
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
+@Composable
+private fun KeepassWebDavBrowser(
+    viewModel: LocalKeePassViewModel,
+    startWithCreate: Boolean,
+    onDismiss: () -> Unit,
+    form: WebDavLoginForm,
+) {
     val context = LocalContext.current
     val screenStrings = rememberScreenStrings()
     val coroutineScope = rememberCoroutineScope()
-    val webDavHelper = remember { WebDavHelper(context) }
     val colors = MaterialTheme.colorScheme
     val motionEnabled = databaseManagementMotionEnabled()
     val colorSpec = if (motionEnabled) MaterialTheme.motionScheme.fastEffectsSpec<Color>() else snap()
 
-    var serverUrl by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var webDavPassword by remember { mutableStateOf("") }
-    var showWebDavPassword by remember { mutableStateOf(false) }
+    val login = form.login
+    val serverUrl = login.serverUrl
+    val username = login.username
+    val webDavPassword = login.password
     var currentPath by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf<List<FileSourceEntry>>(emptyList()) }
     var browserError by remember { mutableStateOf<String?>(null) }
@@ -144,13 +152,6 @@ fun KeepassWebDavBrowserBottomSheet(
             }
         } else if (connectionState == KeepassWebDavConnectionState.Failed) {
             credentialsExpanded = true
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        webDavHelper.getCurrentConfig()?.let { config ->
-            if (serverUrl.isBlank()) serverUrl = config.serverUrl
-            if (username.isBlank()) username = config.username
         }
     }
 
@@ -220,7 +221,7 @@ fun KeepassWebDavBrowserBottomSheet(
     }
 
     fun testAndConnect() {
-        if (serverUrl.isBlank() || isConnecting || isLoadingEntries) return
+        if (form.login !== login || serverUrl.isBlank() || isConnecting || isLoadingEntries) return
         revokeConnection()
         val generation = SessionManager.lockGeneration.value
         val connection = KeepassWebDavConnection(serverUrl, username, webDavPassword)
@@ -466,67 +467,7 @@ fun KeepassWebDavBrowserBottomSheet(
                             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        OutlinedTextField(
-                            saveTextState = false,
-                            shape = DatabaseManagementFieldShape,
-                            value = serverUrl,
-                            onValueChange = {
-                                if (serverUrl != it) {
-                                    revokeConnection()
-                                    serverUrl = it
-                                }
-                            },
-                            label = { Text(stringResource(R.string.webdav_server_url)) },
-                            placeholder = { Text("https://example.com/webdav") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            leadingIcon = { Icon(Icons.Default.Cloud, contentDescription = null) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
-                        )
-
-                        OutlinedTextField(
-                            saveTextState = false,
-                            shape = DatabaseManagementFieldShape,
-                            value = username,
-                            onValueChange = {
-                                if (username != it) {
-                                    revokeConnection()
-                                    username = it
-                                }
-                            },
-                            label = { Text(stringResource(R.string.webdav_username_optional)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) }
-                        )
-
-                        OutlinedTextField(
-                            saveTextState = false,
-                            shape = DatabaseManagementFieldShape,
-                            value = webDavPassword,
-                            onValueChange = {
-                                if (webDavPassword != it) {
-                                    revokeConnection()
-                                    webDavPassword = it
-                                }
-                            },
-                            label = { Text(stringResource(R.string.webdav_password_optional)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                            visualTransformation = if (showWebDavPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            trailingIcon = {
-                                IconButton(onClick = { showWebDavPassword = !showWebDavPassword }) {
-                                    Icon(
-                                        if (showWebDavPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = null
-                                    )
-                                }
-                            }
-                        )
-
-                        LocalServerPermission(serverUrl)
+                        WebDavLoginFields(form, optionalCredentials = true, onConnectionChanged = ::revokeConnection)
                         if (isConnected) {
                             DatabaseManagementConnectedActionButton(
                                 label = stringResource(R.string.webdav_test_connection),

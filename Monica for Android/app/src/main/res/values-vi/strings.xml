@@ -758,6 +758,7 @@
     <string name="webdav_config">Cấu hình WebDAV</string>
     <string name="webdav_fill_from_password">Điền từ kho mật khẩu</string>
     <string name="webdav_fill_from_password_applied">Đã điền cấu hình WebDAV từ mật khẩu đã chọn</string>
+    <string name="webdav_reuse_backup">Dùng kết nối WebDAV của bản sao lưu toàn bộ</string>
     <string name="webdav_server_url">URL máy chủ</string>
     <string name="webdav_username_optional">Tên người dùng (không bắt buộc)</string>
     <string name="webdav_password_optional">Mật khẩu (không bắt buộc)</string>

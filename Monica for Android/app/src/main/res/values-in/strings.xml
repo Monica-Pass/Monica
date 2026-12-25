@@ -1527,6 +1527,7 @@
     <string name="webdav_config">Konfigurasi WebDAV</string>
     <string name="webdav_fill_from_password">Isi dari brankas kata sandi</string>
     <string name="webdav_fill_from_password_applied">Bidang WebDAV diisi dari kata sandi yang dipilih</string>
+    <string name="webdav_reuse_backup">Gunakan koneksi WebDAV dari cadangan penuh</string>
     <string name="webdav_server_url">Server URL</string>
     <string name="webdav_username_optional">Nama pengguna (opsional)</string>
     <string name="webdav_password_optional">Kata Sandi (opsional)</string>

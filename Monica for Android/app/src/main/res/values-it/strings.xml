@@ -1527,6 +1527,7 @@
     <string name="webdav_config">"Configurazione WebDAV"</string>
     <string name="webdav_fill_from_password">"Compila dal vault della password"</string>
     <string name="webdav_fill_from_password_applied">"Campi WebDAV compilati da una password selezionata"</string>
+    <string name="webdav_reuse_backup">Usa la connessione WebDAV del backup completo</string>
     <string name="webdav_server_url">"URL del server"</string>
     <string name="webdav_username_optional">"Nome utente (opzionale)"</string>
     <string name="webdav_password_optional">"Password (opzionale)"</string>

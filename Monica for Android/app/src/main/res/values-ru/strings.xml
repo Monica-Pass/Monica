@@ -1196,6 +1196,7 @@
     <string name="webdav_config">Настройка WebDAV</string>
     <string name="webdav_fill_from_password">Заполнить из хранилища паролей</string>
     <string name="webdav_fill_from_password_applied">Поля WebDAV заполнены из выбранного пароля</string>
+    <string name="webdav_reuse_backup">Использовать подключение WebDAV для полной резервной копии</string>
     <string name="webdav_server_url">URL сервера</string>
     <string name="webdav_username_optional">Имя пользователя (необязательно)</string>
     <string name="webdav_password_optional">Пароль (необязательно)</string>

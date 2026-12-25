@@ -454,6 +454,10 @@ class KeePassManagementUiTest {
         }
     }
 
+    private var restoreHttp: () -> Unit = {}
+
+    @After fun restoreWebDavTransport() = restoreHttp()
+
     @Test fun webDavBrowserRetriesNavigatesAndCancelsWithoutRemoteWrites() {
         val requests = java.util.concurrent.ConcurrentLinkedQueue<Pair<String?, String?>>()
         val refuseConnection = java.util.concurrent.atomic.AtomicBoolean(true)
@@ -480,11 +484,14 @@ class KeePassManagementUiTest {
                         .setBody("<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\">$content</d:multistatus>")
                 }
             }
-            server.start()
+            server.start(java.net.InetAddress.getByName("127.0.0.1"), 0)
+            val endpoint = "http://127.0.0.1:${server.port}/"
+            restoreHttp = takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
+                .configureLoopbackHttpFixture(context, endpoint, java.util.UUID.randomUUID().toString())
             Fixture().use { fixture ->
                 show(shell = false) { KeepassWebDavBrowserBottomSheet(fixture.model, onDismiss = {}) }
                 compose.onNode(hasSetTextAction() and hasText(label(R.string.webdav_server_url)))
-                    .performScrollTo().performTextReplacement(server.url("/").toString())
+                    .performScrollTo().performTextReplacement(endpoint)
                 val connect = compose.onNode(hasClickAction() and hasText(label(R.string.webdav_test_connection)))
                 connect.performClick()
                 compose.waitUntil(10_000) {

@@ -48,6 +48,7 @@ import org.junit.runner.RunWith
 import takagi.ru.monica.R
 import takagi.ru.monica.data.*
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.viewmodel.MdbxViewModel
 
@@ -331,6 +332,16 @@ class MdbxLayoutReachabilityTest {
 
     @Test
     fun allSixProductionFormsKeepSubmissionVisibleWithLargeText() {
+        val wasUnlocked = SessionManager.isUnlocked.value
+        if (!wasUnlocked) SessionManager.markUnlocked()
+        try {
+            checkProductionFormsWithLargeText()
+        } finally {
+            if (!wasUnlocked) SessionManager.markLocked()
+        }
+    }
+
+    private fun checkProductionFormsWithLargeText() {
         val page = mutableIntStateOf(0)
         fontScale.floatValue = 1.5f
         dark.value = true

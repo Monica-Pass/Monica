@@ -1527,6 +1527,7 @@
     <string name="webdav_config">"Configuração WebDAV"</string>
     <string name="webdav_fill_from_password">"Preencher a partir do cofre de palavras-passe"</string>
     <string name="webdav_fill_from_password_applied">"Campos WebDAV preenchidos a partir da palavra-passe selecionada"</string>
+    <string name="webdav_reuse_backup">Usar a ligação WebDAV da cópia de segurança completa</string>
     <string name="webdav_server_url">"URL do servidor"</string>
     <string name="webdav_username_optional">"Nome de utilizador (opcional)"</string>
     <string name="webdav_password_optional">"Palavra-passe (opcional)"</string>

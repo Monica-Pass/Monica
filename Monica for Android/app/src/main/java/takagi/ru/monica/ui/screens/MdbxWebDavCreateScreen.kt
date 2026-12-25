@@ -31,21 +31,32 @@ import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.viewmodel.MdbxKeyFileSelection
 import takagi.ru.monica.viewmodel.MdbxViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MdbxWebDavCreateScreen(
     viewModel: MdbxViewModel,
     onNavigateBack: () -> Unit
 ) {
+    WebDavLoginSession { form ->
+        MdbxWebDavCreateForm(viewModel, onNavigateBack, form)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MdbxWebDavCreateForm(
+    viewModel: MdbxViewModel,
+    onNavigateBack: () -> Unit,
+    form: WebDavLoginForm,
+) {
     val strings = rememberScreenStrings()
     val scope = rememberCoroutineScope()
     val operationState by viewModel.operationState.collectAsState()
 
-    var serverUrl by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var webDavPassword by remember { mutableStateOf("") }
+    val login = form.login
+    val serverUrl = login.serverUrl
+    val username = login.username
+    val webDavPassword = login.password
     var connectionAttempt by remember { mutableIntStateOf(0) }
-    var showWebDavPassword by remember { mutableStateOf(false) }
     var connectionState by remember { mutableStateOf<ConnectionState>(ConnectionState.NotTested) }
     var pendingApproval by remember { mutableStateOf<ServerApproval?>(null) }
     var remoteDirectory by remember { mutableStateOf("") }
@@ -111,6 +122,7 @@ fun MdbxWebDavCreateScreen(
     }
 
     fun testConnection() {
+        if (form.login !== login || !form.canConnectToMdbx) return
         val generation = SessionManager.lockGeneration.value
         val attempt = ++connectionAttempt
         connectionState = ConnectionState.Testing
@@ -172,9 +184,7 @@ fun MdbxWebDavCreateScreen(
         bottomBar = {
             MdbxFormActionBar {
                 val isFormValid = connectionState is ConnectionState.Connected &&
-                    serverUrl.isNotBlank() &&
-                    username.isNotBlank() &&
-                    webDavPassword.isNotBlank() &&
+                    form.canConnectToMdbx &&
                     vaultName.isNotBlank() &&
                     (!passwordRequired || (
                         normalizedMasterPassword.isNotBlank() &&
@@ -187,6 +197,7 @@ fun MdbxWebDavCreateScreen(
                 Button(
                     onClick = {
                         val submit: () -> Unit = submit@{
+                            if (form.login !== login || connectionState !is ConnectionState.Connected) return@submit
                             requireMdbxTigaCreationMode(selectedTigaMode)
                             submitted = true
                             viewModel.createWebDavVault(
@@ -248,29 +259,13 @@ fun MdbxWebDavCreateScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             MdbxWebDavConnectionSection(
-                                serverUrl = serverUrl,
-                                onServerUrlChange = {
-                                    serverUrl = it
+                                form = form,
+                                onConnectionChanged = {
                                     connectionAttempt++
                                     pendingApproval = null
                                     connectionState = ConnectionState.NotTested
+                                    remoteDirectory = ""
                                 },
-                                username = username,
-                                onUsernameChange = {
-                                    username = it
-                                    connectionAttempt++
-                                    pendingApproval = null
-                                    connectionState = ConnectionState.NotTested
-                                },
-                                password = webDavPassword,
-                                onPasswordChange = {
-                                    webDavPassword = it
-                                    connectionAttempt++
-                                    pendingApproval = null
-                                    connectionState = ConnectionState.NotTested
-                                },
-                                showPassword = showWebDavPassword,
-                                onTogglePasswordVisibility = { showWebDavPassword = !showWebDavPassword },
                                 connectionState = connectionState,
                                 onTestConnection = ::testConnection
                             )
