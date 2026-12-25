@@ -550,7 +550,9 @@ fun AuthenticatorCardAdjustmentScreen(
 
     CustomizationPage(stringResource(R.string.authenticator_card_adjust_title), onNavigateBack) {
         CustomizationPreview(stringResource(R.string.authenticator_card_preview_title)) {
-            TotpCodeCard(item = previewItem, onCopyCode = {}, compactTile = settings.authenticatorLayoutMode == AuthenticatorLayoutMode.TILE,
+            TotpCodeCard(item = previewItem, onCopyCode = {},
+                compactTile = settings.authenticatorLayoutMode == AuthenticatorLayoutMode.TILE,
+                uniformAuthenticatorLayout = true,
                 appSettings = settings.copy(authenticatorCardDisplayFields = selectedFields.toList(),
                     iconCardsEnabled = settings.iconCardsEnabled && settings.authenticatorPageIconEnabled))
         }
