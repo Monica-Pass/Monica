@@ -88,7 +88,7 @@ import takagi.ru.monica.ui.components.rankRecentPasswordQuickAccessItems
 import takagi.ru.monica.ui.components.CardWalletAddTypeChip
 import takagi.ru.monica.ui.main.navigation.BottomNavItem
 import takagi.ru.monica.ui.main.navigation.rememberDockNavigation
-import takagi.ru.monica.ui.main.navigation.DockLabel
+import takagi.ru.monica.ui.main.navigation.MainDockItem
 import takagi.ru.monica.ui.main.navigation.shortLabelRes
 import takagi.ru.monica.ui.password.StackCardMode
 import takagi.ru.monica.ui.password.PASSWORD_TAB_CONTENT_TYPES
@@ -2021,17 +2021,14 @@ fun SimpleMainScreen(
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         navigation.tabs.forEach { item ->
-                            val label = stringResource(item.shortLabelRes())
-                            NavigationBarItem(
-                                icon = {
-                                    Icon(item.icon, contentDescription = label)
-                                },
-                                label = {
-                                    DockLabel(label)
-                                },
-                                selected = item == navigation.selected,
-                                onClick = { navigation.select(item) }
-                            )
+                            key(item.key) {
+                                MainDockItem(
+                                    item = item,
+                                    selected = item == navigation.selected,
+                                    reduceAnimations = appSettings.reduceAnimations,
+                                    onClick = { navigation.select(item) },
+                                )
+                            }
                         }
                     }
                 }

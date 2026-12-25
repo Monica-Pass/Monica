@@ -75,6 +75,7 @@
 
 ### Dock 与 FAB
 
+- 切换底部 Dock 标签时会轻震一次。按下时选中背景呈小圆角，松开后平滑过渡为胶囊形。
 - 在「设置 → Dock 与 FAB」中可预览底部导航、长按拖动页面排序，并为每个页面配置主按钮侧边和上方的两个快捷入口。拖动时，展开的配置会平滑收起。通行密钥也可以单独放进 Dock。深色模式下，编辑页背景调亮，展开区域更易辨认。
 - 有顶部搜索框的页面可添加「搜索」小 FAB。点放大镜展开顶部搜索，再点叉号清空关键词并收起搜索框。无论搜索按钮放在侧边还是上方，只有它会随键盘滑到右上方，键盘收起时沿原路返回。
 
@@ -175,6 +176,7 @@
 
 ### Dock & FAB
 
+- Switching Dock tabs gives a single haptic tap. The indicator takes on smaller corners while pressed and rounds into a pill on release.
 - Open Settings → Dock & FAB to preview the bottom bar, press and hold to reorder pages, and choose shortcuts beside and above each page’s main button. The editor collapses smoothly as you drag. You can also add Passkeys directly to the Dock. In dark mode, a lighter background makes expanded sections easier to see.
 - On pages with a search bar, add the Search shortcut. Tap the magnifying glass to open search at the top, then tap the X to clear your query and close the bar. From either slot, only the Search button slides to the right edge above the keyboard. It slides back as the keyboard closes.
 
