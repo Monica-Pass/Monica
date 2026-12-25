@@ -381,7 +381,6 @@ fun SteamScreen(
     var selectedSection by rememberSaveable { mutableStateOf(SteamSection.CODE) }
     var steamSearchQuery by rememberSaveable { mutableStateOf("") }
     var isSteamSearchExpanded by rememberSaveable { mutableStateOf(false) }
-    var showTopActionsMenu by remember { mutableStateOf(false) }
     var showStorageSourceMenu by remember { mutableStateOf(false) }
     var showAddAccountDialog by remember { mutableStateOf(false) }
     var sellItemStack by remember { mutableStateOf<SteamInventoryItemStack?>(null) }
@@ -480,7 +479,6 @@ fun SteamScreen(
 
     var pickRefreshAccount by remember(uiState.storageSource, selectedSection) { mutableStateOf(false) }
     fun refreshCurrentSection() {
-        showTopActionsMenu = false
         when (selectedSection) {
             SteamSection.CODE -> {
                 if (filteredSteamAccounts.size > 1) pickRefreshAccount = true
@@ -1290,23 +1288,59 @@ fun SteamScreen(
 
     @Composable
     fun RenderSteamRootTopBar() {
+        var showTopActionsMenu by remember(uiState.storageSource, selectedAccount?.id, lockGeneration) {
+            mutableStateOf(false)
+        }
+        val canOperate = when (selectedSection) {
+            SteamSection.CODE -> true
+            SteamSection.CONFIRMATIONS -> selectedAccount?.canUseConfirmations == true
+            SteamSection.INVENTORY, SteamSection.MARKET -> selectedAccount?.hasSteamCommunitySession == true
+        }
+        val refreshing = when (selectedSection) {
+            SteamSection.CODE -> false
+            SteamSection.CONFIRMATIONS -> uiState.loading
+            SteamSection.INVENTORY -> uiState.inventoryMarket.inventoryLoading
+            SteamSection.MARKET -> uiState.inventoryMarket.listingsLoading
+        }
+        val topActionsMenu: @Composable () -> Unit = {
+            SteamTopActionsMenu(
+                storageSource = uiState.storageSource,
+                expanded = showTopActionsMenu,
+                onDismissRequest = { showTopActionsMenu = false },
+                selectedSection = selectedSection,
+                pendingConfirmationCount = pendingConfirmationCount,
+                showStandaloneSettingsEntry = showStandaloneSettingsEntry,
+                onSelectSection = { section ->
+                    showTopActionsMenu = false
+                    clearSteamSearch()
+                    selectedTokenAccountIds = emptyList()
+                    viewModel.clearSelectedConfirmations()
+                    detailAccountId = null
+                    scannedQrPayload = null
+                    selectedSection = section
+                },
+                refreshEnabled = canOperate && !refreshing,
+                onRefreshCurrent = ::refreshCurrentSection,
+                onAddAccount = {
+                    showTopActionsMenu = false
+                    clearSteamSearch()
+                    showAddAccountDialog = true
+                },
+                onOpenStandaloneSettings = {
+                    showTopActionsMenu = false
+                    clearSteamSearch()
+                    onOpenStandaloneSettings()
+                }
+            )
+        }
         if (selectedSection != SteamSection.CODE && selectedAccount != null) {
             if (!unlocked) return
-            val market = uiState.inventoryMarket
-            val refreshing = when (selectedSection) {
-                SteamSection.INVENTORY -> market.inventoryLoading
-                SteamSection.MARKET -> market.listingsLoading
-                else -> uiState.loading
-            }
             androidx.compose.runtime.key(uiState.storageSource, selectedAccount.id, lockGeneration) {
                 SteamCommunityTopBar(
                     page = selectedSection,
-                    onPageChange = { page ->
-                        if (selectedSection != page) {
-                            clearSteamSearch()
-                            selectedSection = page
-                        }
-                    },
+                    canOperate = canOperate,
+                    onOpenTopActionsMenu = { showTopActionsMenu = true },
+                    topActionsMenu = topActionsMenu,
                     pendingCount = pendingConfirmationCount,
                     account = selectedAccount,
                     accounts = uiState.accounts,
@@ -1322,7 +1356,6 @@ fun SteamScreen(
                     searching = isSteamSearchExpanded,
                     onSearchingChange = { if (it) isSteamSearchExpanded = true else clearSteamSearch() },
                     refreshing = refreshing,
-                    onRefresh = ::refreshCurrentSection,
                 )
             }
             return
@@ -1367,36 +1400,7 @@ fun SteamScreen(
                 )
             },
             onOpenStorageSourceMenu = { showStorageSourceMenu = true },
-            topActionsMenu = {
-                SteamTopActionsMenu(
-                    storageSource = uiState.storageSource,
-                    expanded = showTopActionsMenu,
-                    onDismissRequest = { showTopActionsMenu = false },
-                    selectedSection = selectedSection,
-                    pendingConfirmationCount = pendingConfirmationCount,
-                    showStandaloneSettingsEntry = showStandaloneSettingsEntry,
-                    onSelectSection = { section ->
-                        showTopActionsMenu = false
-                        clearSteamSearch()
-                        selectedTokenAccountIds = emptyList()
-                        viewModel.clearSelectedConfirmations()
-                        detailAccountId = null
-                        scannedQrPayload = null
-                        if (selectedSection != section) selectedSection = section
-                    },
-                    onRefreshCurrent = ::refreshCurrentSection,
-                    onAddAccount = {
-                        showTopActionsMenu = false
-                        clearSteamSearch()
-                        showAddAccountDialog = true
-                    },
-                    onOpenStandaloneSettings = {
-                        showTopActionsMenu = false
-                        clearSteamSearch()
-                        onOpenStandaloneSettings()
-                    }
-                )
-            },
+            topActionsMenu = topActionsMenu,
             onOpenTopActionsMenu = { showTopActionsMenu = true }
         )
     }
@@ -2012,6 +2016,7 @@ private fun SteamTopActionsMenu(
     pendingConfirmationCount: Int,
     showStandaloneSettingsEntry: Boolean,
     onSelectSection: (SteamSection) -> Unit,
+    refreshEnabled: Boolean,
     onRefreshCurrent: () -> Unit,
     onAddAccount: () -> Unit,
     onOpenStandaloneSettings: () -> Unit
@@ -2019,12 +2024,21 @@ private fun SteamTopActionsMenu(
     PasswordTopActionsDropdownMenu(
         expanded = expanded,
         showNearbySync = storageSource is SteamStorageSource.Local,
+        modifier = Modifier.testTag("steam_section_menu"),
         quickActions = buildList {
-                            add(TopMenuQuickAction(stringResource(R.string.refresh), Icons.Default.Refresh, onRefreshCurrent))
-                            add(TopMenuQuickAction(stringResource(R.string.steam_add_account_button), Icons.Default.Add, onAddAccount))
-                            if (showStandaloneSettingsEntry) add(TopMenuQuickAction(stringResource(R.string.nav_settings), Icons.Default.Settings, onOpenStandaloneSettings))
-                        },
-                        onDismissRequest = onDismissRequest
+            add(
+                TopMenuQuickAction(
+                    stringResource(R.string.refresh), Icons.Default.Refresh, onRefreshCurrent,
+                    enabled = refreshEnabled,
+                    testTag = "steam_top_refresh",
+                )
+            )
+            add(TopMenuQuickAction(stringResource(R.string.steam_add_account_button), Icons.Default.Add, onAddAccount))
+            if (showStandaloneSettingsEntry) {
+                add(TopMenuQuickAction(stringResource(R.string.nav_settings), Icons.Default.Settings, onOpenStandaloneSettings))
+            }
+        },
+        onDismissRequest = onDismissRequest
     ) {
         takagi.ru.monica.ui.screens.DatabaseManagerMenuItem(when (storageSource) {
             is SteamStorageSource.Mdbx -> takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, storageSource.databaseId)
@@ -2034,40 +2048,32 @@ private fun SteamTopActionsMenu(
 
         SteamSection.entries.forEach { section ->
             TopActionsMenuItem(
-                text = {
+                text = { Text(stringResource(section.labelRes)) },
+                leadingIcon = { Icon(section.icon, contentDescription = null) },
+                trailingIcon = {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = stringResource(section.labelRes),
-                            modifier = Modifier.weight(1f)
-                        )
                         if (section == SteamSection.CONFIRMATIONS && pendingConfirmationCount > 0) {
-                            Badge {
-                                Text(badgeCountText(pendingConfirmationCount))
-                            }
+                            Badge { Text(badgeCountText(pendingConfirmationCount)) }
+                        }
+                        if (section == selectedSection) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("steam_section_check"),
+                            )
                         }
                     }
                 },
-                leadingIcon = {
-                    Icon(section.icon, contentDescription = null)
+                onClick = { onSelectSection(section) },
+                modifier = Modifier.testTag("steam_section_${section.name}").semantics {
+                    selected = section == selectedSection
                 },
-                trailingIcon = {
-                    if (section == selectedSection) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                onClick = { onSelectSection(section) }
             )
         }
-
-
     }
 }
 

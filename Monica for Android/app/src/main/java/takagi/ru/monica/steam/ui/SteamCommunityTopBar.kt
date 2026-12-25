@@ -2,15 +2,12 @@
 
 package takagi.ru.monica.steam.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -48,15 +45,14 @@ import takagi.ru.monica.R
 import takagi.ru.monica.steam.data.SteamAccount
 import takagi.ru.monica.ui.components.ExpressiveTopBar
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
-import takagi.ru.monica.ui.password.TopActionsMenuDivider
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import takagi.ru.monica.ui.password.TopActionsMenuPopup
-import takagi.ru.monica.ui.password.TopMenuQuickAction
 
 @Composable
 internal fun SteamCommunityTopBar(
     page: SteamSection,
-    onPageChange: (SteamSection) -> Unit,
+    onOpenTopActionsMenu: () -> Unit,
+    topActionsMenu: @Composable () -> Unit,
     pendingCount: Int,
     account: SteamAccount,
     accounts: List<SteamAccount>,
@@ -66,10 +62,8 @@ internal fun SteamCommunityTopBar(
     searching: Boolean,
     onSearchingChange: (Boolean) -> Unit,
     refreshing: Boolean,
-    onRefresh: () -> Unit,
+    canOperate: Boolean,
 ) {
-    val canOperate = if (page == SteamSection.CONFIRMATIONS) account.canUseConfirmations
-        else account.hasSteamCommunitySession
     val motionEnabled = LocalExpansionAnimationsEnabled.current
     val cs = MaterialTheme.colorScheme
     val title = stringResource(page.labelRes)
@@ -109,26 +103,24 @@ internal fun SteamCommunityTopBar(
                     Icon(Icons.Rounded.Search, stringResource(R.string.search), tint = cs.onSurfaceVariant)
                 }
             }
-            SteamSectionMenu(page, onPageChange, pendingCount, refreshing, if (canOperate) onRefresh else null)
+            SteamCommunityMoreButton(pendingCount, refreshing, onOpenTopActionsMenu, topActionsMenu)
         },
     )
 }
 
 @Composable
-private fun SteamSectionMenu(
-    page: SteamSection,
-    onPageChange: (SteamSection) -> Unit,
+private fun SteamCommunityMoreButton(
     pendingCount: Int,
     refreshing: Boolean,
-    onRefresh: (() -> Unit)?,
+    onOpenTopActionsMenu: () -> Unit,
+    topActionsMenu: @Composable () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
     val label = if (pendingCount > 0) stringResource(R.string.steam_more_options_with_confirmations, pendingCount)
         else stringResource(R.string.more_options)
     val colors = MaterialTheme.colorScheme
     Box {
         IconButton(
-            onClick = { expanded = true },
+            onClick = onOpenTopActionsMenu,
             modifier = Modifier.testTag("steam_top_more").semantics { contentDescription = label },
         ) {
             BadgedBox(badge = { if (pendingCount > 0 && !refreshing) Badge() }) {
@@ -139,45 +131,7 @@ private fun SteamSectionMenu(
                 }
             }
         }
-        TopActionsMenuPopup(
-            expanded = expanded,
-            onDismiss = { expanded = false },
-            modifier = Modifier.testTag("steam_section_menu"),
-            quickActions = if (onRefresh == null) emptyList() else listOf(
-                TopMenuQuickAction(
-                    label = stringResource(R.string.refresh),
-                    icon = Icons.Rounded.Refresh,
-                    onClick = { expanded = false; onRefresh() },
-                    enabled = !refreshing,
-                    testTag = "steam_top_refresh",
-                ),
-            ),
-        ) {
-            if (onRefresh != null) TopActionsMenuDivider()
-            SteamSection.entries.filterNot { it == SteamSection.CODE }.forEach { section ->
-                val isCurrent = section == page
-                TopActionsMenuItem(
-                    text = { Text(stringResource(section.labelRes)) },
-                    leadingIcon = { Icon(section.icon, contentDescription = null) },
-                    trailingIcon = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (section == SteamSection.CONFIRMATIONS && pendingCount > 0) {
-                                Badge { Text(pendingCount.toString()) }
-                            }
-                            if (isCurrent) Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.primary)
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        onPageChange(section)
-                    },
-                    modifier = Modifier.testTag("steam_section_${section.name}").semantics { selected = isCurrent },
-                )
-            }
-        }
+        topActionsMenu()
     }
 }
 
