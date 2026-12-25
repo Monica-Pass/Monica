@@ -33,6 +33,7 @@ import takagi.ru.monica.data.MdbxTigaMode
 import takagi.ru.monica.ui.LocalHapticFeedbackEnabled
 import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.MonicaSliderTrackThickness
 import takagi.ru.monica.ui.theme.MonicaTheme
 
 class MdbxTigaSliderTest {
@@ -157,8 +158,7 @@ class MdbxTigaSliderTest {
     private fun track() = compose.onNodeWithTag("tiga_track").captureToImage().asAndroidBitmap()
 
     private fun thumbFraction(bitmap: Bitmap): Float {
-        // Sample cleanly below the centered rolling 4-point compass gleam inside the white thumb.
-        val y = (bitmap.height / 2 + bitmap.height * 10f / 56f).toInt().coerceIn(0, bitmap.height - 1)
+        val y = bitmap.height / 2
         var longestStart = 0
         var longestSize = 0
         var start = -1
@@ -173,12 +173,12 @@ class MdbxTigaSliderTest {
             }
         }
         assertTrue("The rendered white thumb must be present", longestSize > bitmap.height / 3)
-        val radius = bitmap.height * 20f / 56f
+        val radius = bitmap.height * (MonicaSliderTrackThickness.value / 2f) / 56f
         return ((longestStart + (longestSize - 1) / 2f - radius) / (bitmap.width - radius * 2)).coerceIn(0f, 1f)
     }
 
     private fun pointerAt(fraction: Float, scope: TouchInjectionScope): Offset = with(scope) {
-        val radius = height * 20f / 56f
+        val radius = height * (MonicaSliderTrackThickness.value / 2f) / 56f
         Offset(radius + (width - radius * 2) * fraction, centerY)
     }
 
@@ -258,7 +258,7 @@ class MdbxTigaSliderTest {
         val before = track()
         compose.mainClock.advanceTimeBy(750)
         val after = track()
-        val radius = before.height * 20f / 56f
+        val radius = before.height * (MonicaSliderTrackThickness.value / 2f) / 56f
         val thumb = radius + (before.width - radius * 2) / 2f
         var activeChanges = 0
         var inactiveChanges = 0

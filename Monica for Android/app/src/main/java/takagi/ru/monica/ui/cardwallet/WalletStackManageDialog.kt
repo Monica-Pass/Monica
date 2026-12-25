@@ -33,7 +33,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import takagi.ru.monica.R
 import takagi.ru.monica.data.WalletStack
-import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import takagi.ru.monica.ui.components.BlurredDialogSurface
 import takagi.ru.monica.ui.components.directReorderShape
 import takagi.ru.monica.ui.components.rememberDirectReorderScroller
@@ -52,7 +52,7 @@ internal fun WalletStackManageDialog(
 ) {
     var memberIds by rememberSaveable(stack.id) { mutableStateOf(stack.memberIds) }
     var draggedId by remember(stack.id) { mutableStateOf<Long?>(null) }
-    val reducedMotion = LocalReduceAnimations.current
+    val reducedMotion = !localExpressiveMotionEnabled()
     val feedback = rememberHapticFeedback()
     val list = rememberLazyListState()
     val title = stringResource(R.string.wallet_stack_manage)

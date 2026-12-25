@@ -6,6 +6,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -25,7 +29,10 @@ import takagi.ru.monica.R
 import takagi.ru.monica.steam.data.SteamAccount
 import takagi.ru.monica.steam.market.SteamMarketService
 import takagi.ru.monica.steam.network.SteamApiClient
+import takagi.ru.monica.steam.network.SteamConfirmation
 import takagi.ru.monica.steam.network.SteamConfirmationService
+import takagi.ru.monica.steam.ui.SteamReviewActionDialog
+import takagi.ru.monica.steam.ui.SteamReviewEmptyState
 import takagi.ru.monica.steam.ui.SteamInventoryMarketUiState
 import takagi.ru.monica.steam.ui.SteamMarketListingsContent
 import takagi.ru.monica.ui.common.pull.rememberPullToSearchState
@@ -33,6 +40,46 @@ import takagi.ru.monica.ui.theme.MonicaTheme
 
 class SteamMarketListingsDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun emptyQueueOffersOneRefreshWhileSearchAndUnavailableStatesDoNot() {
+        val refreshing = mutableStateOf(false)
+        val query = mutableStateOf(false)
+        val unavailable = mutableStateOf<String?>(null)
+        compose.setContent {
+            MonicaTheme {
+                SteamReviewEmptyState(unavailable.value, query.value, refreshing.value, { refreshing.value = true })
+            }
+        }
+        val refresh = compose.onNodeWithTag("steam_review_empty_refresh")
+        refresh.performScrollTo().performClick()
+        refresh.assertIsNotEnabled()
+        compose.runOnIdle {
+            refreshing.value = false
+            query.value = true
+        }
+        refresh.assertDoesNotExist()
+        compose.runOnIdle {
+            query.value = false
+            unavailable.value = "Unavailable"
+        }
+        refresh.assertDoesNotExist()
+    }
+
+    @Test fun reviewListsTheWholeBatchAndCancelNeverSubmitsIt() {
+        val requests = List(12) { SteamConfirmation("$it", "", "2", "Trade $it", "Item $it", "", 0) }
+        var dismissed = false
+        var submitted = false
+        compose.setContent {
+            MonicaTheme {
+                SteamReviewActionDialog("Fixture", requests, approve = false,
+                    onDismiss = { dismissed = true }, onConfirm = { submitted = true })
+            }
+        }
+        compose.onNodeWithText("Trade 0").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Item 11").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.cancel)).performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(dismissed && !submitted) }
+    }
 
     @Test fun cachedInventoryShowsRefreshFailureAndExteriorWithoutRetryLoop() {
         val item = takagi.ru.monica.steam.market.SteamInventoryItem(

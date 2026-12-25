@@ -108,6 +108,8 @@ fun CardFaceArtwork(
     showBrandIcon: Boolean = true,
     reservedTopEndWidth: Dp = 0.dp,
     compact: Boolean = false,
+    folded: () -> Float = { if (compact) 1f else 0f },
+    bottom: () -> Float = { 0f },
 ) {
     val saved = previewData.config ?: CardFaceConfig()
     val style = saved.copy(displayMode = displayMode, showBrandIcon = showBrandIcon && saved.showBrandIcon)
@@ -141,7 +143,7 @@ fun CardFaceArtwork(
             )))
         }
         val shadow = if (photo != null) Shadow(Color.Black.copy(.85f), Offset(0f, 1.5f), 5f) else null
-        WalletLettering(previewData, style, ink, palette?.accent ?: ink, shadow, reservedTopEndWidth, compact)
+        WalletLettering(previewData, style, ink, palette?.accent ?: ink, shadow, reservedTopEndWidth, folded, bottom)
     }
 }
 

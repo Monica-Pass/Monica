@@ -93,6 +93,8 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.MdbxTigaMode
 import takagi.ru.monica.ui.LocalHapticFeedbackEnabled
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.components.MonicaSliderTrackThickness
+import takagi.ru.monica.ui.components.MonicaSliderWheelDiameter
 import takagi.ru.monica.ui.components.MonicaSliderWheelPathCache
 import takagi.ru.monica.ui.components.SliderTickGate
 import takagi.ru.monica.ui.components.drawMonicaSliderWheel
@@ -754,7 +756,7 @@ private fun MdbxTigaSlider(
                 .testTag("tiga_track"),
         ) {
             val fraction = sliderFraction.value.coerceIn(0f, 1f)
-            val radius = 20.dp.toPx()
+            val radius = MonicaSliderTrackThickness.toPx() / 2f
             val travel = (size.width - radius * 2f).coerceAtLeast(0f)
             val centerY = size.height / 2f
             val thumbX = radius + travel * if (rtl) 1f - fraction else fraction
@@ -855,7 +857,7 @@ private fun MdbxTigaSlider(
             }
 
             // Generator-style rolling scalloped wheel thumb + press halo
-            val baseWheelDiameter = 35.dp.toPx()
+            val baseWheelDiameter = MonicaSliderWheelDiameter.toPx()
             val wheelDiameter = baseWheelDiameter + pressScale * 2.dp.toPx()
             val thumbCenter = Offset(thumbX, centerY)
             val rollDegrees = if (motionEnabled) {
@@ -935,7 +937,7 @@ private fun MdbxTigaSlider(
                 .pointerInput(rtl, modes) {
                     val lastIdx = modes.lastIndex.coerceAtLeast(1)
                     fun fractionAt(x: Float): Float {
-                        val r = 20.dp.toPx()
+                        val r = MonicaSliderTrackThickness.toPx() / 2f
                         val travel = (size.width - r * 2f).coerceAtLeast(1f)
                         val raw = ((x - r) / travel).coerceIn(0f, 1f)
                         return if (rtl) 1f - raw else raw

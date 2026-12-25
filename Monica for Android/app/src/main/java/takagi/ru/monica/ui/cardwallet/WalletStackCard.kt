@@ -152,7 +152,12 @@ internal fun WalletStackBackplates(layerCount: Int, modifier: Modifier = Modifie
 }
 
 @Composable
-internal fun WalletStackFace(card: WalletListItem, modifier: Modifier = Modifier) {
+internal fun WalletStackFace(
+    card: WalletListItem,
+    modifier: Modifier = Modifier,
+    folded: () -> Float = { 0f },
+    bottom: () -> Float = { 0f },
+) {
     val config = when (card.type) {
         WalletListItemType.BANK_CARD -> card.bankCardData?.cardFace
         WalletListItemType.DOCUMENT -> card.documentData?.cardFace
@@ -169,6 +174,8 @@ internal fun WalletStackFace(card: WalletListItem, modifier: Modifier = Modifier
         bitmap = bitmap,
         displayMode = config?.displayMode ?: CardFaceDisplayMode.ALL,
         showBrandIcon = config?.showBrandIcon ?: true,
-        modifier = modifier.shadow(2.dp, BankCardShape)
+        modifier = modifier.shadow(2.dp, BankCardShape),
+        folded = folded,
+        bottom = bottom,
     )
 }

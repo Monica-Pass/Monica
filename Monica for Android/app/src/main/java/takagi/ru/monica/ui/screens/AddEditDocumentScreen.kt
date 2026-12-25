@@ -920,20 +920,11 @@ fun AddEditDocumentScreen(
                 }
                 ItemEditorIdentity(title, { title = it }, stringResource(if (passTemplate != null) R.string.title else R.string.document_name), Icons.Default.Badge)
 
-            CardFaceEditSection(
+                CardFaceEditSection(
                     compact = true,
                     state = cardFaceEditor,
                     overrideBitmap = embeddedBitmap,
-                    previewData = documentCardFacePreviewData(
-                        title,
-                        DocumentData(
-                            documentType = documentType,
-                            documentNumber = documentNumber,
-                            fullName = fullName,
-                            issuedBy = issuedBy,
-                            expiryDate = expiryDate
-                        )
-                    ),
+                    previewData = documentCardFacePreviewData(title, currentDocumentData()),
                     enabled = !isSaving,
                     imageSelectionAllowed = unsupportedCardFaceTarget == null,
                     imageSelectionWarning = if (unsupportedCardFaceTarget != null)

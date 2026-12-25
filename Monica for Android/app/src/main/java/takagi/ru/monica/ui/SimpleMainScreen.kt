@@ -55,6 +55,7 @@ import takagi.ru.monica.ui.screens.key
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.screens.toTrashScopeFilter
 import takagi.ru.monica.ui.cardwallet.WalletStackOverlayHost
+import takagi.ru.monica.ui.cardwallet.WalletListItemType
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.DockEntry
 import takagi.ru.monica.ui.dockfab.DockActionGroup
@@ -1632,6 +1633,14 @@ fun SimpleMainScreen(
         onDocumentSelectionModeChange = onCardWalletDocumentSelectionModeChange,
         onBankCardSelectionModeChange = onCardWalletBankCardSelectionModeChange,
         onStackActionChange = { onStackWalletCards = it },
+        onStackDetailOpened = { card -> recordOverviewOpen { card.item.vaultOverviewKey() } },
+        onEditStackCard = if (!isCompactWidth) null else { card ->
+            when (card.type) {
+                WalletListItemType.BANK_CARD -> handleBankCardEditOpen(card.id)
+                WalletListItemType.DOCUMENT -> handleDocumentEditOpen(card.id)
+                WalletListItemType.BILLING_ADDRESS -> handleBillingAddressEditOpen(card.id)
+            }
+        },
         isDetailVisible = !isCompactWidth &&
             (selectedBankCardId != null || selectedDocumentId != null || selectedBillingAddressId != null),
         onBitwardenScopeChanged = { vaultId ->

@@ -82,7 +82,7 @@ fun PasswordEntryCard(
     val sharedTransitionScope = takagi.ru.monica.ui.LocalSharedTransitionScope.current
     val animatedVisibilityScope = takagi.ru.monica.ui.LocalAnimatedVisibilityScope.current
     val reduceAnimations = takagi.ru.monica.ui.LocalReduceAnimations.current
-    val motionOn = LocalApprovalMotionEnabled.current && !reduceAnimations
+    val motionOn = LocalApprovalMotionEnabled.current
     val motion = LocalApprovalMotion.current
     val largeText = LocalDensity.current.fontScale >= 1.35f
     var sharedModifier: Modifier = Modifier
@@ -156,7 +156,7 @@ fun PasswordEntryCard(
                     .fillMaxWidth()
                     .clip(cardShape)
                     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                    .then(if (!reduceAnimations) Modifier.animateMonicaContentSize() else Modifier)
+                    .then(if (motionOn) Modifier.animateMonicaContentSize() else Modifier)
                     .padding(
                         start = 12.dp,
                         end = if (isSingleCard) PasswordActionEndInset else 8.dp,

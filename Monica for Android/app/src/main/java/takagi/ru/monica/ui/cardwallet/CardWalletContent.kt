@@ -2,6 +2,7 @@ package takagi.ru.monica.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.SaveableStateHolder
+import takagi.ru.monica.ui.cardwallet.WalletListItem
 import takagi.ru.monica.ui.screens.CardWalletScreen
 import takagi.ru.monica.ui.screens.CardWalletTab
 import takagi.ru.monica.ui.screens.TrashScreen
@@ -22,6 +23,8 @@ internal data class CardWalletContentState(
     val onBankCardSelectionModeChange: (Boolean, Int, () -> Unit, () -> Unit, () -> Unit, () -> Unit, () -> Unit) -> Unit,
     val onStackActionChange: ((() -> Unit)?) -> Unit = {},
     val isDetailVisible: Boolean = false,
+    val onStackDetailOpened: (WalletListItem) -> Unit = {},
+    val onEditStackCard: ((WalletListItem) -> Unit)? = null,
     val onBitwardenScopeChanged: (Long?) -> Unit = {}
 )
 
@@ -62,6 +65,8 @@ internal fun CardWalletContent(
             onBankCardSelectionModeChange = state.onBankCardSelectionModeChange,
             onStackActionChange = state.onStackActionChange,
             isWalletDetailVisible = state.isDetailVisible,
+            onStackDetailOpened = state.onStackDetailOpened,
+            onEditStackCard = state.onEditStackCard,
             showStandaloneSettingsEntry = showStandaloneSettingsEntry,
             onOpenStandaloneSettings = onOpenStandaloneSettings,
             onBitwardenScopeChanged = state.onBitwardenScopeChanged

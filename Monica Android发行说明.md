@@ -15,12 +15,12 @@
 - 修复 Android 15 及以上版本中解锁和自动填充调用系统生物识别弹窗时，因设置需要系统权限的图标而可能闪退的问题。 [#226](https://github.com/Monica-Pass/Monica/pull/226)
 
 - 修复原生输入框标记为“非自动填充”后，在同一页面再次聚焦或表单变化时仍可能弹出建议、重复记录的问题。
-- Steam（[#224](https://github.com/Monica-Pass/Monica/issues/224)）支持从令牌页主动检查登录状态，也可在 Dock 自定义中给 Steam 添加刷新小按钮。扫码和待批准登录共用核对界面，“记住此设备”默认关闭。库存可组合筛选可交易、可上架物品，并在 Steam 提供时显示 CS2 磨损值。点开单条确认可查看交易或安全操作详情，再选择批准、拒绝或关闭。确认、库存和市场页可在顶栏切换账号和搜索，通过右上角菜单切换页面或刷新。确认页按类型筛选，批量操作前可核对所选请求。库存使用等大磁贴，市场列表分别显示买家支付和实际到手金额。
-- 密码卡片改用紧凑布局，彩色标签可展开查看。KeePass 来源图标与收藏按钮对齐，通行密钥和验证码各有独立标识。展开密码堆叠后，拖动卡片右侧的手柄即可排序，排在第一张的卡片会成为收起时的封面。多选时也可长按卡片排序。下拉搜索松手后减速回弹，接近原位时打开搜索，途中可再次拖动。
-- 修复「账号与同步」页面上滑到边界时浮层抖动的问题。MDBX 建库模式和调色板色相滑块采用与密码生成器一致的滚轮和触觉反馈。
+- Steam（[#224](https://github.com/Monica-Pass/Monica/issues/224)）支持从令牌页主动检查登录状态，也可在 Dock 自定义中给 Steam 添加刷新小按钮。扫码和待批准登录共用核对界面，“记住此设备”默认关闭。库存可组合筛选可交易、可上架物品，并在 Steam 提供时显示 CS2 磨损值。点开单条确认可查看交易或安全操作详情，再选择批准、拒绝或关闭。确认、库存和市场页可在顶栏切换账号和搜索，通过右上角菜单切换页面或刷新。确认页按类型筛选，确认队列为空时可直接刷新，批量批准或拒绝前可逐条核对所选请求。切换库存搜索词会回到首行。库存使用等大磁贴，市场列表分别显示买家支付和实际到手金额。
+- 密码卡片改用紧凑布局，彩色标签可展开查看。KeePass 来源图标与收藏按钮对齐，通行密钥和验证码各有独立标识。展开密码堆叠后，拖动卡片右侧的手柄即可排序，排在第一张的卡片会成为收起时的封面。多选时也可长按卡片排序。修复主界面下拉搜索松手后瞬间回顶的问题。列表会减速回弹，接近原位时打开搜索，途中可再次拖动。开启“减少动画”时直接归位。
+- 修复「账号与同步」页面上滑到边界时浮层抖动的问题。MDBX 建库滑块的轨道厚度和滚轮尺寸与密码生成器一致，调色板色相滑块也采用同款滚轮和触觉反馈。
 - 密码历史按版本分组显示，点按可平滑展开或隐藏旧密码。自动填充的非填充字段、黑名单和不保存名单各有独立管理页，可按应用查看规则。
-- 卡包可在经典卡叠和层叠视图之间切换。点按卡片进入详情，返回后保留当前卡片。在层叠视图长按即可拖动排序，筛选时隐藏的卡片保留原位。
-- 卡面可选品牌卡、银行卡、票根、数字海报、会员徽章和侧边栏六种排版。可逐卡开关自动匹配、选择内置图案或自选图片，调节背景亮度、模糊、字重和字宽，控制信息显隐并预览堆叠效果。无图片也能保存样式。
+- 卡包可在经典卡叠和层叠视图之间切换。点按卡片展开详情，在手机上可下拉回到原卡片。叠放时，卡片露出的边缘会显示精简信息。在层叠视图长按即可拖动排序，筛选时隐藏的卡片保留原位。
+- 卡面可选品牌卡、银行卡、票根、数字海报、会员徽章和侧边栏六种排版。可逐卡开关自动匹配、选择内置图案或自选图片，调节背景亮度、模糊、字重和字宽，控制信息显隐。可直接点选横排内置卡面，也可展开全部。手动选择后自动关闭匹配，编辑时始终显示完整卡面。无图片也能保存样式。
 - 修复账单地址在本地与 MDBX 之间移动失败的问题，移动时会核对目标记录和卡面附件。
 - 在 Dock 与 FAB 设置中，再次点按已展开的页面即可收起快捷入口。
 - 卡包会记住上次选择的快速筛选。重新打开应用时，会继续显示所选的银行卡、证件等类型，手动切回“全部”也会保留。
@@ -109,12 +109,12 @@
 - Fixed a crash on Android 15 and later when unlocking Monica or confirming autofill with biometrics. The prompt now uses the system-provided icon without requesting privileged branding. [#226](https://github.com/Monica-Pass/Monica/pull/226)
 
 - Fixed repeated autofill suggestions and duplicate exclusions when a native field marked as non-autofill regains focus or the form changes on the same screen.
-- Steam ([#224](https://github.com/Monica-Pass/Monica/issues/224)) lets you check your session from the codes page and add an optional refresh shortcut in Dock settings. QR and pending logins share a review screen with “Remember this device” off by default. Combine tradable and marketable inventory filters and see CS2 wear values when Steam provides them. Open a trade or security confirmation to review its details, then approve, reject, or close it. Switch accounts and search from the top bar of Confirmations, Inventory and Market. Use the overflow menu to switch pages or refresh. Filter confirmations by type and review selected requests before acting. Inventory uses equal-sized tiles, and listings show buyer prices and seller proceeds.
-- Compact password cards now have expandable color-coded tags. The KeePass icon lines up with the favorite button. Passkeys and verification codes have distinct icons. Drag the handle on an expanded password card to reorder the stack. The first card becomes the cover. In selection mode, press and hold a card to move it. Pull down and release to open search as the list settles. You can interrupt the slower return with another drag.
-- Fixed a jump in the floating panel when scrolling up in Accounts and sync. The MDBX creation mode and color picker hue sliders now use the same wheel and haptic feedback as the password generator.
+- Steam ([#224](https://github.com/Monica-Pass/Monica/issues/224)) lets you check your session from the codes page and add an optional refresh shortcut in Dock settings. QR and pending logins share a review screen with “Remember this device” off by default. Combine tradable and marketable inventory filters and see CS2 wear values when Steam provides them. Open a trade or security confirmation to review its details, then approve, reject, or close it. Switch accounts and search from the top bar of Confirmations, Inventory and Market. Use the overflow menu to switch pages or refresh. Filter confirmations by type, refresh an empty queue, and review each selected request before approving or rejecting the batch. Changing the inventory query now returns to the first row. Inventory uses equal-sized tiles, and listings show buyer prices and seller proceeds.
+- Compact password cards now have expandable color-coded tags. The KeePass icon lines up with the favorite button. Passkeys and verification codes have distinct icons. Drag the handle on an expanded password card to reorder the stack. The first card becomes the cover. In selection mode, press and hold a card to move it. Fixed pull-to-search snapping back on the main screen. Search opens as the list settles, and a new drag can interrupt the return. With reduced motion enabled, the list returns immediately.
+- Fixed a jump in the floating panel when scrolling up in Accounts and sync. The MDBX creation slider matches the track thickness and wheel size of the password generator. The hue picker also uses the generator’s wheel and haptic feedback.
 - Password history groups past versions into cards that expand to reveal the password. Excluded fields, blocked apps and save exclusions each have a dedicated management screen with rules organized by app.
-- Switch between classic and layered wallet stacks. Tap a card to open its details and return to the same card. Press and hold a card in layered view to reorder it. Cards hidden by a filter keep their positions.
-- Choose a brand, bank card, ticket, number poster, membership badge or sidebar layout. Set automatic matching per card, choose built-in artwork or your own photo, and adjust background brightness, blur, font weight and width. Choose which fields to show and preview the stack. Save layouts with or without an image.
+- Switch between classic and layered wallet stacks. Tap a card to open its details. On phones, pull down to return to the same card. Overlapping cards show a compact label on the exposed edge. Press and hold a card in layered view to reorder it. Cards hidden by a filter keep their positions.
+- Choose a brand, bank card, ticket, number poster, membership badge or sidebar layout. Set automatic matching per card, choose built-in artwork or your own photo, and adjust background brightness, blur, font weight and width. Choose which fields to show and pick built-in artwork directly from the strip or the full gallery. Manual selection turns off automatic matching. The editor always shows the full card. Save layouts with or without an image.
 - Fixed an issue that prevented moving billing addresses between local storage and MDBX. Monica verifies the destination record and card image before removing the source.
 - Tap an expanded page again in Dock & FAB settings to collapse its shortcuts.
 - The wallet now remembers your last quick filter across app restarts, including bank cards, documents, and All.

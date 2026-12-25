@@ -52,6 +52,8 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -236,6 +238,7 @@ import takagi.ru.monica.ui.components.UnifiedCategoryFilterChipMenuDropdown
 import takagi.ru.monica.ui.components.UnifiedCategoryFilterChipMenuOffset
 import takagi.ru.monica.ui.components.UnifiedProgressBar
 import takagi.ru.monica.ui.gestures.SwipeActions
+import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
 import takagi.ru.monica.ui.navigation.easyNotesScreenExit
@@ -1633,6 +1636,8 @@ fun SteamScreen(
                                             confirmationType = it
                                         },
                                         hasSearchQuery = steamSearchQuery.isNotBlank(),
+                                        refreshing = uiState.loading,
+                                        onRefresh = ::refreshCurrentSection,
                                         pullToSearch = pullToSearch,
                                         selectedIds = uiState.selectedConfirmationIds,
                                         onToggle = viewModel::toggleConfirmation,
@@ -1651,6 +1656,7 @@ fun SteamScreen(
                                 account = selectedAccount,
                                 state = uiState.inventoryMarket,
                                 visibleStacks = filteredInventoryStacks,
+                                searchQuery = steamSearchQuery.trim(),
                                 tradableOnly = tradableOnly,
                                 marketableOnly = marketableOnly,
                                 onTradableChange = {
@@ -3136,6 +3142,7 @@ private fun DetailLine(label: String, value: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SteamConfirmationsContent(
     typeCounts: Map<String, Int>,
@@ -3144,6 +3151,8 @@ internal fun SteamConfirmationsContent(
     account: SteamAccount?,
     confirmations: List<SteamConfirmation>,
     hasSearchQuery: Boolean,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
     pullToSearch: PullToSearchStateHandle,
     selectedIds: Set<String>,
     onToggle: (String) -> Unit,
@@ -3184,54 +3193,27 @@ internal fun SteamConfirmationsContent(
             LaunchedEffect(request) { pendingAction = null }
             return@let
         }
-        AlertDialog(
-            onDismissRequest = { pendingAction = null },
-            title = {
-                Text(
-                    stringResource(
-                        if (request.accept) {
-                            R.string.steam_approve_confirmation_title
-                        } else {
-                            R.string.steam_reject_confirmation_title
-                        }
-                    )
-                )
-            },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(accountLabel)
-                    Text(stringResource(R.string.steam_confirmation_count, request.confirmations.size))
-                    request.confirmations.forEach { confirmation ->
-                        Text(confirmation.headline.ifBlank { confirmation.id }, style = MaterialTheme.typography.titleSmall)
-                        if (confirmation.summary.isNotBlank()) Text(confirmation.summary)
-                    }
+        SteamReviewActionDialog(
+            accountLabel = accountLabel,
+            confirmations = request.confirmations,
+            approve = request.accept,
+            onDismiss = { pendingAction = null },
+            onConfirm = {
+                if (pendingAction == request && SessionManager.isUnlocked.value &&
+                    lifecycle.currentState == Lifecycle.State.RESUMED && confirmations.containsAll(request.confirmations)) {
+                    onRespond(request.confirmations, request.accept)
                 }
+                pendingAction = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (pendingAction == request && SessionManager.isUnlocked.value &&
-                            lifecycle.currentState == Lifecycle.State.RESUMED && confirmations.containsAll(request.confirmations)) {
-                            onRespond(request.confirmations, request.accept)
-                        }
-                        pendingAction = null
-                    }
-                ) {
-                    Text(
-                        stringResource(
-                            if (request.accept) R.string.steam_approve else R.string.steam_reject
-                        )
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingAction = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
         )
     }
 
+    val motionEnabled = localExpressiveMotionEnabled()
+    val listBottomPadding by animateDpAsState(
+        targetValue = if (selectionMode) 144.dp else 88.dp,
+        animationSpec = if (motionEnabled) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
+        label = "steamReviewBottomPadding",
+    )
     Box(modifier = Modifier.fillMaxSize()) {
         PullSearchHint(currentOffset = pullToSearch.currentOffset)
         Column(
@@ -3277,30 +3259,13 @@ internal fun SteamConfirmationsContent(
                 }
             }
             if (account == null || !account.canUseConfirmations || confirmations.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(account?.id, hasSearchQuery) {
-                            detectVerticalDragGestures(
-                                onVerticalDrag = { _, dragAmount ->
-                                    pullToSearch.onVerticalDrag(dragAmount)
-                                },
-                                onDragEnd = pullToSearch.onDragEnd,
-                                onDragCancel = pullToSearch.onDragCancel
-                            )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    EmptyState(
-                        when {
-                            account == null || !account.canUseConfirmations -> {
-                                steamConfirmationUnavailableText(account)
-                            }
-                            hasSearchQuery -> stringResource(R.string.no_results)
-                            else -> stringResource(R.string.steam_no_confirmations)
-                        }
-                    )
-                }
+                SteamReviewEmptyState(
+                    unavailableReason = if (canReview) null else steamConfirmationUnavailableText(account),
+                    hasSearchQuery = hasSearchQuery,
+                    refreshing = refreshing,
+                    onRefresh = onRefresh,
+                    modifier = Modifier.fillMaxSize().then(pullToSearch.gestureModifier),
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -3310,7 +3275,7 @@ internal fun SteamConfirmationsContent(
                         start = 12.dp,
                         top = 8.dp,
                         end = 12.dp,
-                        bottom = if (selectionMode) 144.dp else 88.dp
+                        bottom = listBottomPadding
                     ),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
@@ -3343,15 +3308,17 @@ internal fun SteamConfirmationsContent(
             }
         }
 
-        if (canReview && selectionMode) {
+        if (canReview) {
             SteamReviewDock(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 count = selectedConfirmations.size,
-                allSelected = selectedConfirmations.size == confirmations.size,
+                allSelected = selectionMode && selectedConfirmations.size == confirmations.size,
                 onClear = onClearSelection,
                 onSelectAll = onSelectAll,
                 onDecision = { accept ->
-                    pendingAction = ConfirmationActionRequest(confirmations = selectedConfirmations, accept = accept)
+                    if (selectionMode) {
+                        pendingAction = ConfirmationActionRequest(confirmations = selectedConfirmations, accept = accept)
+                    }
                 },
             )
         }
@@ -3801,8 +3768,7 @@ private fun ConfirmationRow(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (selected) SteamReviewBadge(confirmation, selected = true)
-            else SteamConfirmationItemImage(confirmation = confirmation)
+            SteamConfirmationItemImage(confirmation = confirmation, selected = selected)
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 SteamReviewMetadata(confirmation)
@@ -3841,7 +3807,7 @@ private fun ConfirmationRow(
 }
 
 @Composable
-private fun SteamConfirmationItemImage(confirmation: SteamConfirmation) {
+private fun SteamConfirmationItemImage(confirmation: SteamConfirmation, selected: Boolean) {
     val context = LocalContext.current
     var image by remember(confirmation.imageUrl) { mutableStateOf<ImageBitmap?>(null) }
 
@@ -3850,15 +3816,25 @@ private fun SteamConfirmationItemImage(confirmation: SteamConfirmation) {
     }
 
     val snapshot = image
-    if (snapshot == null) {
-        SteamReviewBadge(confirmation)
-    } else {
-        Image(
-            bitmap = snapshot,
-            contentDescription = stringResource(R.string.steam_confirmation_item_image),
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
-            contentScale = ContentScale.Fit,
+    val imageAlpha by animateFloatAsState(
+        targetValue = if (snapshot != null && !selected) 1f else 0f,
+        animationSpec = if (localExpressiveMotionEnabled()) tween(150) else snap(),
+        label = "steamConfirmationImage",
+    )
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        SteamReviewBadge(
+            confirmation = confirmation,
+            selected = selected,
+            modifier = Modifier.graphicsLayer { alpha = 1f - imageAlpha },
         )
+        if (snapshot != null && imageAlpha > 0f) {
+            Image(
+                bitmap = snapshot,
+                contentDescription = stringResource(R.string.steam_confirmation_item_image),
+                modifier = Modifier.size(48.dp).graphicsLayer { alpha = imageAlpha }.clip(RoundedCornerShape(12.dp)),
+                contentScale = ContentScale.Fit,
+            )
+        }
     }
 }
 

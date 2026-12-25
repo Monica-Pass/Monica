@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalDensity
@@ -53,7 +54,7 @@ private fun cardFont(weight: Int, width: Int, roundness: Int = 0, slant: Int = 0
 @Composable
 internal fun WalletLettering(
     pass: CardFacePreviewData, style: CardFaceConfig, ink: Color, accent: Color, shadow: Shadow?,
-    reservedTopEndWidth: Dp, compact: Boolean,
+    reservedTopEndWidth: Dp, folded: () -> Float, bottom: () -> Float,
 ) {
     val font = cardFont(style.weight, style.width)
     val theme = MaterialTheme.typography
@@ -119,11 +120,23 @@ internal fun WalletLettering(
             if (expiry) number(pass.footerEnd, 14)
         }
     }
-    if (compact) {
-        Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 14.dp), Alignment.Center) { identity() }
-        return
+    // Only the exposed edge of a stacked card has room for its identity.
+    val currentFold by rememberUpdatedState(folded)
+    val compact by remember { derivedStateOf { currentFold() >= .5f } }
+    val showEdge by remember { derivedStateOf { currentFold() > .25f } }
+    val showBody by remember { derivedStateOf { currentFold() < .75f } }
+    if (showEdge) {
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            translationY = (size.height - 52.dp.toPx()).coerceAtLeast(0f) * bottom().coerceIn(0f, 1f)
+            alpha = (folded() * 2f - .5f).coerceIn(0f, 1f)
+        }.then(if (compact) Modifier else Modifier.clearAndSetSemantics {})) {
+            Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 14.dp), Alignment.Center) { identity() }
+        }
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (!showBody) return
+    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer {
+        alpha = (1.5f - folded() * 2f).coerceIn(0f, 1f)
+    }.then(if (compact) Modifier.clearAndSetSemantics {} else Modifier)) {
         // A common design width scales the entire composition, including gallery thumbnails.
         val density = LocalDensity.current
         val factor = maxWidth.value / 328f

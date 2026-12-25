@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +34,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
 @RunWith(AndroidJUnit4::class)
 class PullToSearchInteractionTest {
@@ -50,9 +52,14 @@ class PullToSearchInteractionTest {
         empty: Boolean = false,
         bitwarden: Boolean = false,
         observeTouches: Boolean = true,
+        motionEnabled: Boolean = true,
     ) {
         compose.setContent {
-            MaterialTheme {
+            // MainActivity disables shared transitions independently of the user's motion setting.
+            CompositionLocalProvider(
+                LocalReduceAnimations provides true,
+                LocalExpansionAnimationsEnabled provides motionEnabled,
+            ) {
                 val density = LocalDensity.current
                 val pull = if (bitwarden) {
                     val context = LocalContext.current
@@ -127,6 +134,52 @@ class PullToSearchInteractionTest {
             }
         }
         compose.mainClock.advanceTimeByFrame()
+    }
+
+    private fun listTop() = compose.onNodeWithTag("search-list").fetchSemanticsNode().positionInRoot.y
+
+    @Test
+    fun releaseMovesTheListThroughIntermediatePositionsInSharedTransitionSafeMode() {
+        show()
+        val resting = listTop()
+        pullDown()
+        val pulled = listTop()
+        compose.onNodeWithTag("search-list").performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(128)
+        val returning = listTop()
+        assertTrue("rest=$resting returning=$returning pulled=$pulled", returning > resting && returning < pulled)
+        compose.mainClock.advanceTimeBy(800)
+        assertTrue(listTop() == resting)
+        compose.runOnIdle { assertTrue(expanded) }
+    }
+
+    @Test
+    fun reducedMotionOpensSearchWithoutWaitingForTheSpring() {
+        show(motionEnabled = false)
+        val resting = listTop()
+        pullDown()
+        compose.onNodeWithTag("search-list").performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(64)
+        assertTrue(listTop() == resting)
+        compose.runOnIdle { assertTrue(expanded) }
+    }
+
+    @Test
+    fun catchingTheReturningListAndCancellingDiscardsThePendingSearch() {
+        show()
+        val resting = listTop()
+        pullDown()
+        compose.onNodeWithTag("search-list").performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(64)
+        assertTrue(listTop() > resting)
+        compose.onNodeWithTag("search-list").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, height * .12f))
+            cancel()
+        }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.runOnIdle { assertFalse(expanded) }
+        assertTrue(listTop() == resting)
     }
 
     private fun release() {

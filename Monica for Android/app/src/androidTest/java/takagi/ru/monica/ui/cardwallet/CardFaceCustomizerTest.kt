@@ -31,6 +31,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -121,6 +125,29 @@ class CardFaceCustomizerTest {
         val config = requireNotNull(applied.get()).config
         assertEquals(CardFaceDisplayMode.HIDDEN, config?.displayMode)
         assertEquals("monica_card_face_0123456789abcdef.jpg", config?.imageAttachmentName)
+    }
+
+    @Test fun tappingBuiltInArtworkReplacesAutoMatchAndKeepsTheFullCardVisible() {
+        showEditor(withImage = false)
+        val autoMatch = compose.onNodeWithText(previewContext.getString(R.string.card_style_match))
+        autoMatch.assertIsOn()
+        compose.onNodeWithContentDescription(previewContext.getString(R.string.card_face_stack_preview))
+            .assertDoesNotExist()
+        val sunset = compose.onNodeWithTag("wallet_template_strip_${WalletFaceTemplate.Sunset.ordinal}")
+        sunset.performScrollTo().assertIsDisplayed().performTouchInput { click() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(previewContext.getString(R.string.card_face_processing))
+                .fetchSemanticsNodes().isEmpty()
+        }
+        sunset.assertIsSelected()
+        autoMatch.assertIsOff()
+        compose.onNodeWithText("MONICA USER").assertIsDisplayed()
+        capture("manual")
+        compose.onNodeWithText(previewContext.getString(R.string.save)).activate()
+        compose.waitForIdle()
+        val result = requireNotNull(applied.get())
+        assertFalse(requireNotNull(result.config).autoMatch)
+        assertTrue(requireNotNull(result.imageBytes).isNotEmpty())
     }
 
     @Test fun builtInDesignCanHideTheCardholderAndProducesAnAttachment() {

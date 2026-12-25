@@ -218,7 +218,6 @@ import takagi.ru.monica.ui.components.ExpressiveTopBar
 import takagi.ru.monica.ui.components.QuickStatusBar
 import takagi.ru.monica.ui.components.SyncStatusIcon
 import takagi.ru.monica.ui.components.animateMonicaContentSize
-import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
 import takagi.ru.monica.ui.common.selection.SelectionActionBar
@@ -5284,8 +5283,7 @@ internal fun VaultV2ItemCard(
 	onToggleFavorite: (() -> Unit)? = null,
 ) {
 	val cs = MaterialTheme.colorScheme
-	val reduceAnimations = LocalReduceAnimations.current
-	val motionOn = LocalApprovalMotionEnabled.current && !reduceAnimations
+	val motionOn = LocalApprovalMotionEnabled.current
 	val motion = LocalApprovalMotion.current
 	val largeText = LocalDensity.current.fontScale >= 1.35f
 	val icon = when (item.type) {
@@ -5417,7 +5415,7 @@ internal fun VaultV2ItemCard(
 		Row(
 			modifier = Modifier
 				.fillMaxWidth()
-				.then(if (!reduceAnimations) Modifier.animateMonicaContentSize() else Modifier)
+				.then(if (motionOn) Modifier.animateMonicaContentSize() else Modifier)
 				.padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(12.dp),

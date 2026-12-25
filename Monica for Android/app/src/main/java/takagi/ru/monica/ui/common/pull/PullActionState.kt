@@ -1,7 +1,6 @@
 package takagi.ru.monica.ui.common.pull
 
-import takagi.ru.monica.ui.LocalReduceAnimations
-import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -98,9 +97,7 @@ fun rememberPullActionState(
     var syncFeedbackIsSuccess by remember { mutableStateOf(false) }
     val focusDistance = with(LocalDensity.current) { 8.dp.toPx() }
     val returnMotion = remember { PullReturnMotion(focusDistance) }
-    val animateReturn by rememberUpdatedState(
-        LocalExpansionAnimationsEnabled.current && !LocalReduceAnimations.current
-    )
+    val animateReturn by rememberUpdatedState(localExpressiveMotionEnabled())
 
     val haptic = rememberHapticFeedback()
     val gesture = remember {

@@ -1,10 +1,14 @@
 package takagi.ru.monica.ui.cardwallet
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,8 +19,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -54,6 +62,9 @@ class WalletStackBrowserTest {
     private val dismissals = AtomicInteger(0)
     private val reveals = AtomicInteger(0)
     private val managementRequests = AtomicInteger(0)
+    private val detailOpens = AtomicInteger(0)
+    private val detailClicks = AtomicInteger(0)
+    private var closeBounds = Rect.Zero
 
     private val orders = mutableListOf<List<Long>>()
 
@@ -62,6 +73,7 @@ class WalletStackBrowserTest {
         enterAnimated: Boolean = false,
         loopEnabled: Boolean = false,
         reduceAnimations: Boolean = false,
+        inlineDetail: Boolean = false,
     ) {
         if (loopEnabled) focused.set(count.toLong())
         val cards = (1L..count.toLong()).map { id ->
@@ -111,7 +123,23 @@ class WalletStackBrowserTest {
                             onCollapseStart = { collapsedCover.set(it); coverId = it },
                             onRevealCover = { coverRevealed = true; reveals.incrementAndGet() },
                             onDismiss = { dismissals.incrementAndGet(); visible = false },
-                            onOpenCard = { detailId = it.id },
+                            onOpenCard = {
+                                if (inlineDetail) detailOpens.incrementAndGet() else detailId = it.id
+                            },
+                            detailContent = if (!inlineDetail) null else { card, back ->
+                                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                                    Button(
+                                        onClick = { detailClicks.incrementAndGet(); back() },
+                                        modifier = Modifier.onGloballyPositioned { closeBounds = it.boundsInRoot() },
+                                    ) {
+                                        Text("Close card ${card.id}")
+                                    }
+                                    Box(
+                                        Modifier.fillMaxWidth().height(220.dp).testTag("detail_face")
+                                            .walletDetailDrag(rememberScrollState(), back)
+                                    )
+                                }
+                            },
                             onManage = {},
                             loopEnabled = loopEnabled,
                             reduceAnimations = reduceAnimations,
@@ -227,6 +255,62 @@ class WalletStackBrowserTest {
         compose.onNodeWithTag("wallet_stack_collapse").performClick()
         compose.waitUntil(10_000) { dismissals.get() == 1 }
         assertEquals(3L, collapsedCover.get())
+    }
+
+    @Test fun stackedDetailReturnsToTheSelectedCardAndBlocksEarlyTouches() {
+        showBrowser(count = 3, inlineDetail = true)
+        compose.onNodeWithTag("wallet_stack_style").performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("wallet_stack_card_2").performTouchInput {
+                // The next card covers the center of this one in the layered view.
+                click(Offset(center.x, 12f))
+            }
+            compose.mainClock.advanceTimeBy(112)
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                // The moving detail intentionally hides its actions from accessibility.
+                val bounds = compose.runOnIdle { closeBounds }
+                assertTrue(!bounds.isEmpty)
+                assertEquals(0, detailOpens.get())
+                compose.onRoot().performTouchInput { click(bounds.center) }
+                assertEquals(0, detailClicks.get())
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.onNodeWithText("Close card 2").performClick()
+        compose.onNodeWithTag("wallet_stack_card_2").assertIsDisplayed()
+        assertEquals(1, detailOpens.get())
+        assertEquals(1, detailClicks.get())
+        assertEquals(2L, focused.get())
+        assertEquals(0, dismissals.get())
+        assertTrue(orders.isEmpty())
+    }
+
+    @Test fun cancellingDetailPullKeepsTheSameCardUntilSystemBack() {
+        showBrowser(count = 3, inlineDetail = true)
+        compose.onNodeWithTag("wallet_stack_card_1").performClick()
+        compose.onNodeWithTag("detail_face").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, height * 0.45f))
+            cancel()
+        }
+        compose.onNodeWithText("Close card 1").assertIsDisplayed()
+        assertEquals(1, detailOpens.get())
+        Espresso.pressBack()
+        compose.onNodeWithTag("wallet_stack_card_1").assertIsDisplayed()
+        assertEquals(0, dismissals.get())
+    }
+
+    @Test fun pullingDetailBackWithMotionDisabledRestoresTheDeck() {
+        showBrowser(count = 3, reduceAnimations = true, inlineDetail = true)
+        compose.onNodeWithTag("wallet_stack_card_1").performClick()
+        compose.onNodeWithTag("detail_face").performTouchInput { swipeDown() }
+        compose.onNodeWithText("Close card 1").assertDoesNotExist()
+        compose.onNodeWithTag("wallet_stack_card_1").assertIsDisplayed()
+        assertEquals(1, detailOpens.get())
+        assertEquals(0, dismissals.get())
     }
 
     private fun dragLayer(from: Long, to: Long, cancelled: Boolean = false) {

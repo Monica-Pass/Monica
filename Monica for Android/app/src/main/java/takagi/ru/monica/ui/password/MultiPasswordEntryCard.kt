@@ -34,7 +34,6 @@ import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.model.PasskeyBindingCodec
 import takagi.ru.monica.data.primaryLinkedAppPackageName
 import takagi.ru.monica.data.UnmatchedIconHandlingStrategy
-import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
 import takagi.ru.monica.ui.icons.UnmatchedIconFallback
@@ -67,8 +66,7 @@ fun MultiPasswordEntryCard(
     decryptAuthenticatorKey: ((String) -> String)? = null
 ) {
     val cs = MaterialTheme.colorScheme
-    val reduceAnimations = LocalReduceAnimations.current
-    val motionOn = LocalApprovalMotionEnabled.current && !reduceAnimations
+    val motionOn = LocalApprovalMotionEnabled.current
     val motion = LocalApprovalMotion.current
     val largeText = LocalDensity.current.fontScale >= 1.35f
     val firstEntry = passwords.first()

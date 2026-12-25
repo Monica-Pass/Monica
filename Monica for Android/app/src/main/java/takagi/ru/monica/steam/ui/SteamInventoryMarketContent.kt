@@ -138,6 +138,7 @@ internal fun SteamInventoryContent(
     onClearSelection: () -> Unit,
     onOpenBatchSell: () -> Unit,
     onOpenSell: (SteamInventoryItemStack) -> Unit,
+    searchQuery: String = "",
 ) {
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var details by remember(account?.id, state.selectedGame) { mutableStateOf<SteamInventoryItemStack?>(null) }
@@ -149,7 +150,9 @@ internal fun SteamInventoryContent(
             confirmButton = { TextButton(onClick = { details = null }) { Text(stringResource(R.string.close)) } }
         )
     }
-    LaunchedEffect(account?.id, state.selectedGame, tradableOnly, marketableOnly, hasSearchQuery) { gridState.scrollToItem(0) }
+    LaunchedEffect(account?.id, state.selectedGame, tradableOnly, marketableOnly, hasSearchQuery, searchQuery) {
+        gridState.scrollToItem(0)
+    }
 
     LaunchedEffect(gridState, visibleStacks.size, state.inventoryHasMore, state.inventoryLoadingMore, state.inventoryError) {
         if (state.inventoryError != null) return@LaunchedEffect

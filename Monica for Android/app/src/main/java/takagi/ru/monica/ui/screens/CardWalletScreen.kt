@@ -255,6 +255,8 @@ fun CardWalletScreen(
     onBankCardSelectionModeChange: (Boolean, Int, () -> Unit, () -> Unit, () -> Unit, () -> Unit, () -> Unit) -> Unit,
     onStackActionChange: ((() -> Unit)?) -> Unit = {},
     isWalletDetailVisible: Boolean = false,
+    onStackDetailOpened: (WalletListItem) -> Unit = {},
+    onEditStackCard: ((WalletListItem) -> Unit)? = null,
     showStandaloneSettingsEntry: Boolean = false,
     onOpenStandaloneSettings: () -> Unit = {},
     onOpenTrash: () -> Unit = {},
@@ -1534,6 +1536,16 @@ fun CardWalletScreen(
             layeredState = layeredStack,
             originBounds = expandedStackPreview?.originBounds,
             initialCardId = focusedStackCardId ?: expandedStack.cover.id,
+            returningFromDetail = hasOpenedStackDetail && !isWalletDetailVisible,
+            animatePaneOpen = onEditStackCard == null,
+            detailContent = if (onEditStackCard == null) null else { card, back ->
+                val edit: (Long) -> Unit = { onEditStackCard(card) }
+                when (card.type) {
+                    WalletListItemType.BANK_CARD -> BankCardDetailScreen(bankCardViewModel, card.id, back, edit)
+                    WalletListItemType.DOCUMENT -> DocumentDetailScreen(documentViewModel, card.id, back, edit)
+                    WalletListItemType.BILLING_ADDRESS -> BillingAddressDetailScreen(billingAddressViewModel, card.id, back, edit)
+                }
+            },
             animateEntrance = animateStackEntrance,
             loopEnabled = appSettings.walletStackLoopEnabled,
             reduceAnimations = appSettings.reduceAnimations,
@@ -1559,11 +1571,15 @@ fun CardWalletScreen(
             },
             onOpenCard = { card ->
                 focusedStackCardId = card.id
-                hasOpenedStackDetail = true
-                when (card.type) {
-                    WalletListItemType.BANK_CARD -> onCardClick(card.id)
-                    WalletListItemType.DOCUMENT -> onDocumentClick(card.id)
-                    WalletListItemType.BILLING_ADDRESS -> onBillingAddressClick(card.id)
+                if (onEditStackCard != null) {
+                    onStackDetailOpened(card)
+                } else {
+                    hasOpenedStackDetail = true
+                    when (card.type) {
+                        WalletListItemType.BANK_CARD -> onCardClick(card.id)
+                        WalletListItemType.DOCUMENT -> onDocumentClick(card.id)
+                        WalletListItemType.BILLING_ADDRESS -> onBillingAddressClick(card.id)
+                    }
                 }
             },
             onReorder = { ids ->
