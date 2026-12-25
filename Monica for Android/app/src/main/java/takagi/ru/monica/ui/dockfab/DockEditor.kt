@@ -196,7 +196,7 @@ private fun DockRow(
     val botR by animateDpAsState(if (popped) 22.dp else if (isLast) 24.dp else 6.dp, motion, label = "botR")
     val badgeR by animateDpAsState(if (isSelected) 18.dp else 11.dp, motion, label = "badgeR")
     val elev by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "elev")
-    val bg by animateColorAsState(if (isDragging) cs.surfaceContainerHighest else if (isSelected) cs.secondaryContainer else cs.surfaceContainer, label = "bg")
+    val bg by animateColorAsState(if (isSelected) cs.secondaryContainer else cs.surfaceContainer, label = "bg")
     val badgeBg by animateColorAsState(if (isSelected) cs.primary else cs.surfaceContainerHighest, label = "badgeBg")
     val badgeFg by animateColorAsState(if (isSelected) cs.onPrimary else cs.onSurfaceVariant, label = "badgeFg")
 
@@ -207,9 +207,16 @@ private fun DockRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(dragModifier.testTag("row_${entry.name}").weight(1f).heightIn(min = 50.dp).clickable(onClick = onSelect)
-                    .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = dragModifier
+                        .testTag("row_${entry.name}")
+                        .weight(1f)
+                        .heightIn(min = 50.dp)
+                        .clickable(interactionSource = null, indication = null, onClick = onSelect)
+                        .padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Box(Modifier.size(36.dp).clip(RoundedCornerShape(badgeR)).background(badgeBg), Alignment.Center) {
                         Icon(entry.icon, null, tint = badgeFg, modifier = Modifier.size(19.dp))
                     }

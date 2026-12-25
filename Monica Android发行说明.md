@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 移除「Dock 与 FAB」中长按排序时只覆盖部分卡片的白色高亮。
+
 - Steam 的确认、库存和市场页现在可从右上角菜单直接返回令牌页、添加账号。使用本地存储且已配对设备时，也可手动发起 Wi-Fi 同步。
 
 - 密码页新增「按账号堆叠」。不同网站或应用的密码可按相同的邮箱或手机号堆叠，支持从用户名、邮箱和手机号字段匹配。手动堆叠和「不堆叠」优先。
@@ -99,6 +101,8 @@
 - 从 Bitwarden CSV 等来源导入密码前，Monica 会检查当前设备能否读取目标库和文件夹中的密码，避免导入后只能看到列表、无法查看详情或自动填充。若已有条目受限，详情页会提示使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。
 
 ## English
+
+- Removed the partial white highlight when pressing and holding a Dock row to reorder it in Dock & FAB.
 
 - The Steam confirmations, inventory and market menus now let you return to codes and add an account. With local storage and a paired device, you can also start a manual Wi-Fi sync.
 
