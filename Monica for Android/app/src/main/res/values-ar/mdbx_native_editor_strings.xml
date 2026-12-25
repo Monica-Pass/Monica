@@ -17,4 +17,5 @@
     <string name="mdbx_client_mode_unsupported_title">اللمعان غير مدعوم حتى الآن</string>
     <string name="mdbx_client_mode_unsupported">عميل Android لا يدعم Glitter حتى الآن. اختر Sky أو ​​Multi أو Power. يتم الاحتفاظ بملفات وسجلات قاعدة البيانات الموجودة دون الرجوع إلى إصدار سابق أو تحويل تلقائي. استخدم عميلًا يدعم Glitter للوصول إليه.</string>
     <string name="mdbx_password_disclosure_denied">لا يستوفي هذا الجهاز متطلبات أمان MDBX لعرض كلمات المرور وملئها تلقائيًا. استخدم جهازًا متوافقًا أو استورد الملف الأصلي إلى خزنة Sky أو Multi جديدة.</string>
+    <string name="mdbx_item_disclosure_denied">لا يستوفي هذا الجهاز متطلبات الأمان لقراءة أدوات المصادقة في قاعدة بيانات MDBX هذه. استخدم جهازًا متوافقًا.</string>
 </resources>

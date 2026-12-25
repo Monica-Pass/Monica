@@ -12,6 +12,26 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class KeePassConflictResolutionControllerTest {
+    @Test fun repeatedTapsShareOneReadAndLockRevokesThePreview() = runTest {
+        var attempts = 0
+        val slow = CompletableDeferred<Result<KeePassRemoteConflictPreview>>()
+        val controller = KeePassConflictResolutionController(
+            scope = this,
+            inspect = { attempts++; withContext(NonCancellable) { slow.await() } },
+            resolve = { _, _, _, _, _ -> error("Unexpected write") },
+            formatError = { it.message.orEmpty() }
+        )
+        repeat(17) {
+            controller.open(1, "Work")
+            runCurrent()
+        }
+        assertEquals(1, attempts)
+        controller.invalidate()
+        slow.complete(Result.success(preview()))
+        runCurrent()
+        assertNull(controller.state.value)
+    }
+
     @Test fun failedComparisonCanBeRefreshedWithoutLeavingTheReview() = runTest {
         var attempts = 0
         val controller = KeePassConflictResolutionController(

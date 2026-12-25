@@ -17,10 +17,12 @@ class KeePassCloudRoundTripTest {
     @Test fun webDavKdbxRoundTripRejectsStaleWriter() = runBlocking {
         val endpoint = requireNotNull(InstrumentationRegistry.getArguments().getString("mdbxWebDavUrl"))
         val path = "kdbx-roundtrip-${UUID.randomUUID()}.kdbx"
+        val restore = takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
+            .configureLoopbackHttpFixture(context, endpoint, UUID.randomUUID().toString())
         val source = WebDavKeePassFileSource(endpoint, "synthetic-fixture", "synthetic-fixture", path,
             AppLocaleStringResolver(context))
-        try { exercise(source) { bytes -> source.write(bytes, null) } } finally {
-            com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine().delete("$endpoint/$path")
+        try { exercise(source) { bytes -> source.createFileInDirectory("", path, bytes) } } finally {
+            try { com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine().delete("$endpoint/$path") } finally { restore() }
         }
     }
 
@@ -28,7 +30,7 @@ class KeePassCloudRoundTripTest {
         val account = requireNotNull(OneDriveAuthManager(context).getCachedSession()) { "Test OneDrive account required" }
         val path = "kdbx-roundtrip-${UUID.randomUUID()}.kdbx"
         val source = OneDriveKeePassFileSource(context, account.accountId, remotePath = path)
-        try { exercise(source) { bytes -> source.write(bytes, null) } } finally { source.deleteEntry(path) }
+        try { exercise(source) { bytes -> source.createFileInDirectory("", path, bytes) } } finally { source.deleteEntry(path) }
     }
 
     /** Opt in only with a deliberately provisioned test account on the signed regular build. */

@@ -1,6 +1,6 @@
 package takagi.ru.monica.utils
 
-import takagi.ru.monica.security.certificateApproval
+import takagi.ru.monica.webdav.RateLimitInterceptor
 import takagi.ru.monica.webdav.WebDavGateway
 import takagi.ru.monica.R
 import takagi.ru.monica.webdav.WebDavUrlBuilder
@@ -39,7 +39,8 @@ class WebDavKeePassFileSource internal constructor(
     private val normalizedServerUrl = serverUrl.trim().trimEnd('/')
     private val normalizedRemotePath = normalizeOptionalRemotePath(remotePath)
     private val remoteUrl = buildRemoteUrl(normalizedServerUrl, normalizedRemotePath)
-    private val httpClient by lazy { WebDavGateway.secureBuilder(OkHttpClient.Builder(), normalizedServerUrl).build() }
+    private val httpClient by lazy { WebDavGateway.secureBuilder(OkHttpClient.Builder(), normalizedServerUrl)
+        .addInterceptor(RateLimitInterceptor(username)).build() }
     private val sardine by lazy { authenticatedSardine(httpClient) }
 
     private fun authenticatedSardine(client: OkHttpClient): OkHttpSardine =
@@ -55,7 +56,7 @@ class WebDavKeePassFileSource internal constructor(
         if (resource != null) {
             val etag = resource.etag?.takeIf { it.isNotBlank() }
             return@withContext FileSourceStat(
-                versionToken = etag ?: resource.modified?.time?.toString() ?: resource.contentLength?.toString(),
+                versionToken = etag ?: resource.modified?.time?.toString(),
                 etag = etag,
                 lastModified = resource.modified?.time,
                 sizeBytes = resource.contentLength,
@@ -81,9 +82,6 @@ class WebDavKeePassFileSource internal constructor(
 
     override suspend fun read(): ByteArray = withContext(Dispatchers.IO) {
         requireRemotePath()
-        if (!webDavPathExists(remoteUrl)) {
-            throw IOException(strings.get(R.string.cloud_message_remote_file_missing, normalizedRemotePath))
-        }
         sardine.get(remoteUrl).use { input ->
             input.readBytes()
         }
@@ -94,30 +92,35 @@ class WebDavKeePassFileSource internal constructor(
         expectedVersion: String?
     ): FileSourceWriteResult = withContext(Dispatchers.IO) {
         requireRemotePath()
-        val parentUrl = buildRemoteUrl(normalizedServerUrl, parentPathOf(normalizedRemotePath, strings = strings))
-        if (parentUrl.isNotBlank() && !webDavPathExists(parentUrl)) {
-            throw IOException(strings.get(R.string.cloud_message_remote_directory_missing, parentPathOf(normalizedRemotePath, strings = strings)))
-        }
-
         val conditions = if (!expectedVersion.isNullOrBlank()) {
             val current = stat()
             if (!current.matchesExpectedVersion(expectedVersion)) {
                 throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
             }
+            val strongTag = WebDavGateway.ifMatchTag(current.etag)
             when {
-                !current.etag.isNullOrBlank() && !current.etag.startsWith("W/") ->
-                    mapOf("If-Match" to current.etag)
+                strongTag != null -> mapOf("If-Match" to strongTag)
                 current.lastModified != null -> mapOf(
                     "If-Unmodified-Since" to DateTimeFormatter.RFC_1123_DATE_TIME
                         .withZone(ZoneId.of("GMT")).format(Instant.ofEpochMilli(current.lastModified))
                 )
                 else -> throw IOException(strings.get(R.string.cloud_message_webdav_version_missing))
             }
-        } else emptyMap()
+        } else throw IOException(strings.get(R.string.cloud_message_webdav_version_missing))
+        conditionalPut(remoteUrl, bytes, conditions)
+        val latest = stat()
+        FileSourceWriteResult(
+            versionToken = latest.versionToken,
+            etag = latest.etag,
+            lastModified = latest.lastModified
+        )
+    }
+
+    private fun conditionalPut(url: String, bytes: ByteArray, conditions: Map<String, String>) {
 
         // Sardine 0.8 has no public byte-array PUT overload accepting headers.
         // A per-write client keeps the version condition on authentication retries too.
-        val writer = if (conditions.isEmpty()) sardine else authenticatedSardine(
+        val writer = authenticatedSardine(
             httpClient.newBuilder().addInterceptor { chain ->
                 val request = chain.request().newBuilder()
                 if (chain.request().method == "PUT") {
@@ -127,19 +130,16 @@ class WebDavKeePassFileSource internal constructor(
             }.build()
         )
         try {
-            writer.put(remoteUrl, bytes, KEEPASS_KDBX_MIME_TYPE)
+            writer.put(url, bytes, KEEPASS_KDBX_MIME_TYPE)
         } catch (error: SardineException) {
-            if (error.statusCode == 412) {
+            if (error.statusCode == 412 || error.statusCode == 409) {
+                if ("If-None-Match" in conditions && error.statusCode == 412) {
+                    throw IOException(strings.get(R.string.cloud_message_file_exists), error)
+                }
                 throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed_merge)).apply { initCause(error) }
             }
             throw error
         }
-        val latest = runCatching { stat() }.getOrDefault(FileSourceStat())
-        FileSourceWriteResult(
-            versionToken = latest.versionToken,
-            etag = latest.etag,
-            lastModified = latest.lastModified
-        )
     }
 
     override suspend fun listChildren(): List<FileSourceEntry> = withContext(Dispatchers.IO) {
@@ -245,8 +245,8 @@ class WebDavKeePassFileSource internal constructor(
         if (webDavPathExists(targetUrl)) {
             throw IOException(strings.get(R.string.cloud_message_file_exists))
         }
-        sardine.put(targetUrl, bytes, KEEPASS_KDBX_MIME_TYPE)
-        val latest = runCatching { resolveResource(targetUrl) }.getOrNull()
+        conditionalPut(targetUrl, bytes, mapOf("If-None-Match" to "*"))
+        val latest = resolveResource(targetUrl, targetPath)
         FileSourceEntry(
             id = latest?.href?.toString() ?: targetUrl,
             name = latest?.name ?: name.trim(),
@@ -260,36 +260,45 @@ class WebDavKeePassFileSource internal constructor(
         )
     }
 
-    private fun resolveResource(targetUrl: String): DavResource? {
-        val directResources = runCatching { sardine.list(targetUrl) }.getOrNull().orEmpty()
+    private fun resolveResource(targetUrl: String, path: String = normalizedRemotePath): DavResource? {
+        val directResources = try {
+            sardine.list(targetUrl, 0)
+        } catch (error: SardineException) {
+            if (error.statusCode == 404) return null
+            if (error.statusCode !in setOf(405, 501)) throw error
+            emptyList()
+        }
         directResources.firstOrNull { resource ->
             normalizeResourceUrl(resource.href?.toString()).equals(
                 normalizeResourceUrl(targetUrl),
                 ignoreCase = true
             )
         }?.let { return it }
-        directResources.firstOrNull()?.let { return it }
-
-        val parentUrl = buildRemoteUrl(normalizedServerUrl, parentPathOf(normalizedRemotePath, strings = strings))
+        directResources.singleOrNull()?.let { return it }
+        val parentUrl = buildRemoteUrl(normalizedServerUrl, parentPathOf(path, strings = strings))
         if (parentUrl.isBlank()) return null
-        val fileName = normalizedRemotePath.substringAfterLast('/')
-        return runCatching { sardine.list(parentUrl) }
-            .getOrNull()
-            .orEmpty()
-            .firstOrNull { !it.isDirectory && it.name.equals(fileName, ignoreCase = true) }
+        val fileName = path.substringAfterLast('/')
+        return sardine.list(parentUrl).singleOrNull { !it.isDirectory && it.name == fileName }
     }
 
     private fun normalizeResourceUrl(url: String?): String {
         return url.orEmpty().trimEnd('/')
     }
 
-    private fun webDavPathExists(targetUrl: String): Boolean {
-        runCatching { sardine.exists(targetUrl) }
-            .onFailure { if (it.certificateApproval() != null) throw it }
-            .onSuccess { return it }
-        return runCatching { sardine.list(targetUrl) }
-            .map { true }
-            .getOrElse { if (it.certificateApproval() != null) throw it else false }
+    private fun webDavPathExists(targetUrl: String): Boolean = try {
+        sardine.exists(targetUrl)
+    } catch (error: SardineException) {
+        when (error.statusCode) {
+            404 -> false
+            405, 501 -> try {
+                sardine.list(targetUrl, 0)
+                true
+            } catch (probe: SardineException) {
+                if (probe.statusCode != 404) throw probe
+                false
+            }
+            else -> throw error
+        }
     }
 
     private fun requireRemotePath() {

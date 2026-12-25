@@ -33,33 +33,14 @@ class WebDavConcurrentBackoffTest {
     @After fun cleanup() = WebDavBackoffState.resetForTest()
 
     @Test
-    fun successPreservesTemporaryDisableAndResetsAfterExpiry() {
-        val host = "example.invalid"
+    fun shorterOrMissingHintCannotOverrideLongerDeadline() {
+        val scope = "example.invalid"
         val now = 10_000L
-        repeat(3) { WebDavBackoffState.recordRateLimit(host, now = now) }
-        WebDavBackoffState.recordSuccess(host, now + 10_000L)
-        assertTrue(WebDavBackoffState.isTemporarilyDisabled(host, now + 10_000L))
-        assertEquals(290_000L, WebDavBackoffState.suggestedWaitMillis(host, now + 10_000L))
-
-        val recovered = now + WebDavBackoffState.DISABLE_DURATION_MS
-        assertFalse(WebDavBackoffState.shouldBlock(host, recovered))
-        WebDavBackoffState.recordSuccess(host, recovered)
-        WebDavBackoffState.recordRateLimit(host, now = recovered)
-        assertEquals("A recovered host starts at the first retry interval", 1_000L,
-            WebDavBackoffState.suggestedWaitMillis(host, recovered))
-        assertFalse(WebDavBackoffState.isTemporarilyDisabled(host, recovered))
-    }
-
-    @Test
-    fun retryAfterCanOutlastTheTemporaryDisable() {
-        val host = "example.invalid"
-        val now = 10_000L
-        repeat(3) { WebDavBackoffState.recordRateLimit(host, 600_000L, now) }
-        WebDavBackoffState.recordSuccess(host, now + 300_000L)
-        assertEquals(300_000L, WebDavBackoffState.suggestedWaitMillis(host, now + 300_000L))
-        assertFalse(WebDavBackoffState.shouldBlock("other.invalid", now))
-        WebDavBackoffState.recordSuccess(host, now + 600_000L)
-        assertFalse(WebDavBackoffState.shouldBlock(host, now + 600_000L))
+        WebDavBackoffState.recordRateLimit(scope, 600_000L, now)
+        WebDavBackoffState.recordRateLimit(scope, 100L, now + 1)
+        WebDavBackoffState.recordRateLimit(scope, now = now + 2)
+        assertEquals(300_000L, WebDavBackoffState.suggestedWaitMillis(scope, now + 300_000L))
+        assertFalse(WebDavBackoffState.shouldBlock(scope, now + 600_000L))
     }
 
     @Test
@@ -79,7 +60,7 @@ class WebDavConcurrentBackoffTest {
             }
         }
         server.start()
-        // MDBX sync and full backup create separate clients, sharing the host cooldown.
+        // MDBX sync and full backup create separate clients, sharing the account deadline.
         val syncClient = WebDavGateway.buildHttpClient(WebDavCredentials("test", "test"))
         val backupClient = WebDavGateway.buildHttpClient(WebDavCredentials("test", "test"))
         try {
@@ -94,11 +75,11 @@ class WebDavConcurrentBackoffTest {
             }
             backupClient.newCall(Request.Builder().url(server.url("/backups")).build())
                 .execute().use { assertEquals(503, it.code) }
-            assertTrue(WebDavBackoffState.shouldBlock(server.hostName))
+            assertTrue(WebDavBackoffState.shouldBlock(WebDavGateway.retryScope(server.url("/"), "test")))
             release.countDown()
             assertEquals(200, inFlight.get(5, TimeUnit.SECONDS))
             assertTrue("An older successful request must not cancel Retry-After",
-                WebDavBackoffState.shouldBlock(server.hostName))
+                WebDavBackoffState.shouldBlock(WebDavGateway.retryScope(server.url("/"), "test")))
             val failure = runCatching {
                 backupClient.newCall(Request.Builder().url(server.url("/backups/retry")).build())
                     .execute().close()

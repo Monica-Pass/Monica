@@ -307,10 +307,8 @@ class OneDriveKeePassFileSource private constructor(
     ): FileSourceWriteResult = withContext(Dispatchers.IO) {
         requireRemotePath()
         val token = accessToken()
-        val headers = expectedVersion
-            ?.takeIf { it.isNotBlank() }
-            ?.let { mapOf("If-Match" to it) }
-            .orEmpty()
+        if (expectedVersion.isNullOrBlank()) throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+        val headers = mapOf("If-Match" to expectedVersion)
         if (bytes.size > LARGE_UPLOAD_THRESHOLD_BYTES) {
             return@withContext uploadLargeFile(
                 accessToken = token,
@@ -578,7 +576,7 @@ class OneDriveKeePassFileSource private constructor(
                     202 -> {
                         offset = endExclusive
                     }
-                    412 -> throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+                    409, 412 -> throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
                     else -> throw IOException(
                         responseBody.ifBlank { strings.get(R.string.cloud_message_upload_http, "OneDrive", response.code) }
                     )
@@ -636,7 +634,8 @@ class OneDriveKeePassFileSource private constructor(
                             return item.toWriteResult()
                         }
                         202 -> offset = endExclusive
-                        409 -> throw IOException(strings.get(R.string.cloud_message_immutable_exists))
+                        409 -> if ("If-Match" in headers) throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+                            else throw IOException(strings.get(R.string.cloud_message_immutable_exists))
                         412 -> throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
                         else -> throw IOException(
                             responseBody.ifBlank { strings.get(R.string.cloud_message_upload_http, "OneDrive", response.code) }
@@ -669,7 +668,7 @@ class OneDriveKeePassFileSource private constructor(
         httpClient.newCall(request).execute().use { response ->
             val responseBody = response.body?.string().orEmpty()
             if (response.code !in expectedStatusCodes) {
-                if (response.code == 412) {
+                if (response.code == 412 || (response.code == 409 && "If-Match" in headers)) {
                     throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
                 }
                 throw OneDriveHttpException(response.code, responseBody, strings = strings)

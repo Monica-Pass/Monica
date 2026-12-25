@@ -9,53 +9,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RateLimitInterceptorTest {
-    @Test
-    fun serviceUnavailableWithoutRetryAfterBlocksImmediateRequestsAndCanRecover() {
-        val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(503))
-        server.enqueue(MockResponse().setResponseCode(200))
-        server.start()
-        var now = 10_000L
-        val backoff = TestBackoff()
-        val client = OkHttpClient.Builder()
-            .addInterceptor(RateLimitInterceptor(backoff) { now })
-            .build()
-        val request = Request.Builder().url(server.url("/dav/vault.sync/streams")).build()
-        try {
-            client.newCall(request).execute().use { assertEquals(503, it.code) }
-            val failure = runCatching { client.newCall(request).execute().close() }.exceptionOrNull()
-            assertTrue("503 must trigger cooldown even without Retry-After", failure is RateLimitedIOException)
-            assertEquals(1, server.requestCount)
-            now += 1_001L
-            client.newCall(request).execute().use { assertEquals(200, it.code) }
-            assertEquals(2, server.requestCount)
-        } finally {
-            server.shutdown()
+    @org.junit.After fun reset() = WebDavBackoffState.resetForTest()
+
+    @Test fun noServerDeadlineDoesNotBlockManualRetry() {
+        MockWebServer().use { server ->
+            val codes = listOf(503, 429, 503, 200)
+            codes.forEach { server.enqueue(MockResponse().setResponseCode(it)) }
+            val client = OkHttpClient.Builder().addInterceptor(RateLimitInterceptor("test")).build()
+            val request = Request.Builder().url(server.url("/dav")).build()
+            codes.forEach { code -> client.newCall(request).execute().use { assertEquals(code, it.code) } }
+            assertEquals(4, server.requestCount)
         }
     }
 
-    @Test
-    fun serviceRetryAfterIsRespected() {
-        val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "12"))
-        server.start()
-        val backoff = TestBackoff()
-        val client = OkHttpClient.Builder().addInterceptor(RateLimitInterceptor(backoff) { 20_000L }).build()
-        try {
-            client.newCall(Request.Builder().url(server.url("/dav")).build()).execute().close()
-            assertEquals(12_000L, backoff.suggestedWaitMillis(server.hostName, 20_000L))
-        } finally {
-            server.shutdown()
+    @Test fun retryAfterOnlyAppliesToOneAccountAndOrigin() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "12"))
+            repeat(2) { server.enqueue(MockResponse()) }
+            var now = 20_000L
+            fun get(user: String) = OkHttpClient.Builder().addInterceptor(RateLimitInterceptor(user) { now }).build()
+                .newCall(Request.Builder().url(server.url("/dav")).build()).execute().use { it.code }
+            assertEquals(503, get("alice"))
+            val failure = runCatching { get("alice") }.exceptionOrNull()
+            assertTrue(failure is RateLimitedIOException)
+            assertEquals(12_000L, (failure as RateLimitedIOException).retryAfterMillis)
+            assertEquals(200, get("bob"))
+            val other = server.url("/").newBuilder().port(1).build()
+            assertEquals(0L, WebDavBackoffState.suggestedWaitMillis(WebDavGateway.retryScope(other, "alice"), now))
+            now += 12_000L
+            assertEquals(200, get("alice"))
+            assertEquals(3, server.requestCount)
         }
-    }
-
-    private class TestBackoff : WebDavBackoffStateApi {
-        private var until = 0L
-        override fun shouldBlock(host: String, now: Long) = now < until
-        override fun suggestedWaitMillis(host: String, now: Long) = (until - now).coerceAtLeast(0L)
-        override fun recordRateLimit(host: String, retryAfterMillis: Long?, now: Long) {
-            until = now + (retryAfterMillis ?: 1_000L)
-        }
-        override fun recordSuccess(host: String) { until = 0L }
     }
 }

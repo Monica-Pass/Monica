@@ -120,19 +120,16 @@ class KeePassSourceSafetyTest {
     }
 
     @Test
-    fun foregroundGoogleDriveWriteUsesLoadedExpectedVersion() {
-        val serviceSource = projectFile(
-            "app/src/main/java/takagi/ru/monica/utils/KeePassKdbxService.kt"
-        ).readText()
-        val googleBranch = serviceSource
-            .substringAfter("KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE ->")
-            .substringBefore("else -> null")
-
-        assertTrue(
-            "Google Drive foreground writes must use the same conditional revision policy as WebDAV/OneDrive.",
-            googleBranch.contains("expectedRemoteVersion") &&
-                googleBranch.contains("fileSource.write(bytes, expectedVersion = expectedRemoteVersion)")
-        )
+    fun foregroundAndWorkerWritesUseTheBoundBaseAndRevision() {
+        val service = projectFile("app/src/main/java/takagi/ru/monica/utils/KeePassKdbxService.kt").readText()
+        val foreground = service.substringAfter("private suspend fun syncRemoteWorkingCopy(")
+            .substringBefore("private fun enqueueRemoteWorkingCopyUpload(")
+        val worker = service.substringAfter("var conflictFileSource:").substringBefore("var rebaseFailure:")
+        for ((body, state) in listOf(foreground to "state", worker to "syncState")) {
+            assertTrue(body.contains("fileSource.writeWorkingCopy("))
+            assertTrue(body.contains("$state?.baseHash, $state?.remoteEtag ?: $state?.remoteVersionToken"))
+            assertTrue(body.contains("remoteSource.itemId, strings"))
+        }
     }
 
     @Test

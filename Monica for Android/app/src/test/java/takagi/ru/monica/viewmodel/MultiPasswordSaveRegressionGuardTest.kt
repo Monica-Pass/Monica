@@ -1077,6 +1077,8 @@ class MultiPasswordSaveRegressionGuardTest {
         val writeDatabaseBody = kdbxServiceSource
             .substringAfter("private suspend fun writeDatabase(")
             .substringBefore("private fun keePassPendingChangeRepository(")
+        val remoteUpload = kdbxServiceSource.substringAfter("private suspend fun syncRemoteWorkingCopy(")
+            .substringBefore("private fun enqueueRemoteWorkingCopyUpload(")
         val webDavWriteBody = webDavFileSource
             .substringAfter("override suspend fun write(")
             .substringBefore("override suspend fun listChildren(")
@@ -1101,11 +1103,11 @@ class MultiPasswordSaveRegressionGuardTest {
             writeDatabaseBody.contains("val syncOutcome = syncRemoteWorkingCopy(") &&
                 writeDatabaseBody.contains("if (syncOutcome != null)") &&
                 writeDatabaseBody.contains("resolvedDatabase = syncOutcome.finalDatabase") &&
-                writeDatabaseBody.contains("} else {") &&
-                writeDatabaseBody.indexOf("val syncOutcome = syncRemoteWorkingCopy(") <
-                    writeDatabaseBody.indexOf("markRemoteWritePending(database, encodedRevision)") &&
-                writeDatabaseBody.indexOf("markRemoteWritePending(database, encodedRevision)") <
-                    writeDatabaseBody.indexOf("enqueueRemoteWorkingCopyUpload(database.id)")
+                !writeDatabaseBody.contains("markRemoteWritePending(") &&
+                remoteUpload.contains("syncService.markConflict(") &&
+                remoteUpload.contains("syncService.markSyncFailure(") &&
+                remoteUpload.indexOf("fileSource.writeWorkingCopy(") >= 0 &&
+                remoteUpload.indexOf("fileSource.writeWorkingCopy(") < remoteUpload.indexOf("enqueueRemoteWorkingCopyUpload(database.id)")
         )
         assertTrue(
             "Remote KeePass writes must read the remote bytes back and decode them before marking sync success, so a bad WebDAV/OneDrive write cannot be reported as synchronized.",
@@ -1135,12 +1137,12 @@ class MultiPasswordSaveRegressionGuardTest {
         assertTrue(
             "Manual/visible KeePass remote refresh must compare the actual downloaded remote KDBX hash, not only provider etag/version. Some WebDAV providers return unchanged or empty version metadata, which made Monica B miss Monica A's writes.",
             kdbxServiceSource.contains("suspend fun syncRemoteDatabase(databaseId: Long): Result<KeePassRemoteSyncResult>") &&
-                kdbxServiceSource.contains("val remoteBytes = fileSource.read()") &&
+                kdbxServiceSource.contains("val remoteBytes = fileSource.readStable(remoteStat, remoteSource.itemId, strings)") &&
                 kdbxServiceSource.contains("val remoteHash = GoogleDriveKeePassSupport.sha256Hex(remoteBytes)") &&
                 kdbxServiceSource.contains("val remoteHasChanges =") &&
                 kdbxServiceSource.contains("baseHash != remoteHash") &&
                 kdbxServiceSource.contains("localChanged=${'$'}localHasChanges remoteChanged=${'$'}remoteHasChanges") &&
-                kdbxServiceSource.indexOf("val remoteBytes = fileSource.read()") <
+                kdbxServiceSource.indexOf("val remoteBytes = fileSource.readStable(remoteStat, remoteSource.itemId, strings)") <
                     kdbxServiceSource.indexOf("if (remoteHasChanges)") &&
                 !manualSyncBody.contains("knownRemoteVersion != currentRemoteVersion")
         )
@@ -1155,9 +1157,9 @@ class MultiPasswordSaveRegressionGuardTest {
         )
         assertTrue(
             "KeePass WebDAV writes should use a compatibility-first direct PUT. Hidden temp-file MOVE overwrites are rejected by common providers and leave only Monica's local working copy updated.",
-            webDavWriteBody.contains("val writer = if (conditions.isEmpty()) sardine else authenticatedSardine(") &&
-                webDavWriteBody.contains("writer.put(remoteUrl, bytes, KEEPASS_KDBX_MIME_TYPE)") &&
-                webDavCreateBody.contains("sardine.put(targetUrl, bytes, KEEPASS_KDBX_MIME_TYPE)") &&
+            webDavWriteBody.contains("conditionalPut(remoteUrl, bytes, conditions)") &&
+                webDavWriteBody.contains("writer.put(url, bytes, KEEPASS_KDBX_MIME_TYPE)") &&
+                webDavCreateBody.contains("conditionalPut(targetUrl, bytes, mapOf(\"If-None-Match\" to \"*\"))") &&
                 !webDavFileSource.contains("sardine.move(") &&
                 !webDavFileSource.contains("buildSiblingTempPath(") &&
                 !webDavFileSource.contains(".monica-tmp")

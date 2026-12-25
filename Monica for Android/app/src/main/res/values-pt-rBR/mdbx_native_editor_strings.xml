@@ -17,4 +17,5 @@
     <string name="mdbx_client_mode_unsupported_title">"Glitter ainda não é compatível"</string>
     <string name="mdbx_client_mode_unsupported">"O cliente Android ainda não oferece suporte a Glitter. Escolha Sky, Multi ou Power. Os arquivos e registros existentes do banco de dados são preservados sem redução de versão nem conversão automática. Use um cliente compatível com Glitter para acessá-los."</string>
     <string name="mdbx_password_disclosure_denied">A política do MDBX impede a exibição e o preenchimento automático de senhas neste dispositivo. Use um dispositivo compatível ou importe o arquivo original para um novo cofre Sky ou Multi.</string>
+    <string name="mdbx_item_disclosure_denied">Este dispositivo não atende aos requisitos de segurança para ler autenticadores neste banco de dados MDBX. Use um dispositivo compatível.</string>
 </resources>

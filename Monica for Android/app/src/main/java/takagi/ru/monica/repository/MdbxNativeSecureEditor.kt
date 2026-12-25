@@ -41,7 +41,7 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
         val summary = requireNotNull(vault.getObjectSummary(id)) { "MDBX object is unavailable" }
         require(summary.payloadSchemaVersion == 1u) { "This MDBX object schema is read-only" }
         val record = vault.revealObjectWithLimits(id, MdbxObjectDisclosureLimits(1024uL * 1024uL)).`object`
-            ?: error("MDBX object disclosure was not authorized")
+            ?: throw MdbxDisclosureDeniedException()
         check(record.objectId == summary.objectId && record.collectionId == summary.collectionId &&
             record.objectTypeId == summary.objectTypeId && record.payloadSchemaVersion == summary.payloadSchemaVersion &&
             record.deleted == summary.deleted && record.title == summary.title)
@@ -202,6 +202,42 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
         return summary to payload
     }
 
+    // List rows can predate this process. Revalidate their identity against both Room
+    // and the unlocked vault in the current session, without granting edit authority.
+    private fun requireProjectedTotpRevision(
+        ref: MdbxNativeReference, databaseId: Long, vaultId: String, summary: MdbxObjectSummary
+    ) {
+        require(ref.type == "totp" && ref.schema == 1 && !summary.deleted)
+        require(ref.sameRevision(MdbxNativeReference.from(databaseId, vaultId, summary)))
+    }
+
+    // In 336 a create could commit, fail disclosure, then be projected by a sync. Only
+    // acknowledge that exact receipt if the user is trashing the same projected revision.
+    private suspend fun acknowledgeProjectedTotpCreate(
+        source: LocalMdbxDatabase, vault: MdbxVault, pending: MdbxOperationJournal.Pending,
+        items: List<SecureItem>, active: () -> Unit
+    ): Boolean {
+        val item = items.singleOrNull() ?: return false
+        if (!item.isDeleted || item.itemType != ItemType.TOTP || item.id <= 0L) return false
+        val ref = MdbxNativeReference.decode(item.mdbxNativeRef) ?: return false
+        val target = pending.targets.singleOrNull() ?: return false
+        if (!pending.nativeStarted || pending.tree != null ||
+            target != MdbxOperationJournal.Target("secure", 0L, ref.objectId) ||
+            pending.source != MdbxOperationJournal.source(source) || pending.vaultId != vault.info().vaultId) return false
+        val receipt = vault.getOperationReceipt(pending.operationId)?.item ?: return false
+        if (receipt.operationId != pending.operationId || receipt.commitId != ref.revision) return false
+        val summary = requireNotNull(vault.getObjectSummary(ref.objectId))
+        requireProjectedTotpRevision(ref, source.id, pending.vaultId, summary)
+        require(!summary.deleted && summary.objectTypeId == "totp")
+        val row = db.secureItemDao().getByMdbxDatabaseIdSync(source.id).single {
+            it.replicaGroupId == ref.objectId || MdbxNativeReference.decode(it.mdbxNativeRef)?.objectId == ref.objectId
+        }
+        require(row.id == item.id && !row.isDeleted && row.itemType == ItemType.TOTP && row.mdbxNativeRef == item.mdbxNativeRef)
+        active()
+        journal.complete(source.id, pending.operationId)
+        return true
+    }
+
     private suspend fun saveLocked(items: List<SecureItem>, orderOnly: Boolean = false): List<SecureItem> = withContext(Dispatchers.IO) {
         require(items.isNotEmpty() && items.size <= 256)
         val databaseId = requireNotNull(items.first().mdbxDatabaseId)
@@ -223,10 +259,16 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
                 }
                 put("id", item.id); put("ref", item.mdbxNativeRef); put("title", item.title)
                 put("folder", item.mdbxFolderId); put("deleted", item.isDeleted)
+                if (item.isDeleted && item.itemType == ItemType.TOTP && item.mdbxNativeRef != null) {
+                    put("operation", "trash-totp")
+                    return@buildJsonObject
+                }
                 put("payload", Json.parseToJsonElement(MdbxSecurePayload.encode(null, null, item, ::decrypt)))
                 if (item.itemType == ItemType.TOTP) put("local_binding", TotpDataResolver.storedProjectBinding(decrypt(item.itemData)))
             } }).toString())
-            val previous = journal.readForWrite(databaseId)
+            val previous = journal.readForWrite(databaseId)?.takeUnless { pending ->
+                !orderOnly && acknowledgeProjectedTotpCreate(source, vault, pending, items, active)
+            }
             if (previous != null) {
                 check(previous.source == sourceId && previous.vaultId == vaultId) { "MDBX pending operation belongs to another source" }
                 if (vault.getOperationReceipt(previous.operationId) != null) {
@@ -266,7 +308,21 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
                     ref.requireCurrent(databaseId, vaultId, metadata)
                     // Restore the original payload and relationships without reconstructing them
                     // from trash fields. Editing resumes only after this native restore succeeds.
-                    if (!item.isDeleted) commands += MdbxWriteCommand.RestoreEntry(id, metadata.collectionId)
+                    if (!item.isDeleted) {
+                        vault.requireReadablePasswordDestination(root, metadata.collectionId)
+                        commands += MdbxWriteCommand.RestoreEntry(id, metadata.collectionId)
+                    }
+                    return@mapIndexed MdbxOperationJournal.Target("secure", item.id, id)
+                }
+                // A confirmed trash operation needs only a current native reference. Never
+                // reconstruct an inaccessible secret from the Room projection to delete it.
+                if (item.isDeleted && item.itemType == ItemType.TOTP && metadata != null) {
+                    requireProjectedTotpRevision(ref, databaseId, vaultId, metadata)
+                    require(item.id > 0)
+                    val row = requireNotNull(db.secureItemDao().getItemById(item.id))
+                    require(row.mdbxDatabaseId == databaseId && row.itemType == ItemType.TOTP &&
+                        row.mdbxNativeRef == item.mdbxNativeRef && !row.isDeleted)
+                    commands += MdbxWriteCommand.DeleteEntry(id, metadata.collectionId)
                     return@mapIndexed MdbxOperationJournal.Target("secure", item.id, id)
                 }
                 val old = ref?.let { read(vault, id) }
@@ -274,6 +330,9 @@ internal class MdbxNativeSecureEditor(context: Context, private val db: Password
                 require(old == null || old.first.objectTypeId == MdbxSecurePayload.type(item))
                 val baseline = old?.let { decode(vault, databaseId, id, item) }
                 val folder = item.mdbxFolderId?.takeUnless { it.isBlank() || it == "root" } ?: root
+                if (old == null || old.first.collectionId != folder) {
+                    vault.requireReadablePasswordDestination(root, folder)
+                }
                 if (vault.getCollectionSummary(folder) == null && folder == root) {
                     if (commands.none { it is MdbxWriteCommand.CreateProject }) commands += MdbxWriteCommand.CreateProject(root, Mdbx2VaultSessionExecutor.ROOT_PROJECT_TITLE)
                 } else check(vault.getCollectionSummary(folder)?.deleted == false) { "MDBX destination is unavailable" }

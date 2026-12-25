@@ -168,8 +168,12 @@ class GoogleDriveFilesTest {
             return when {
                 path=="/drive/v3/files" -> reply("""{"files":[${probe?.let { item("probe",it,probeRev) }.orEmpty()}]}""")
                 path.endsWith("/generateIds") -> reply("""{"ids":["probe"]}""")
-                path=="/upload/drive/v3/files" -> code(200).setHeader("Location",server.url("/upload/drive/v3/session"))
-                path.endsWith("/session") -> {probe=request.body.readByteArray();reply(item("probe",probe!!))}
+                path=="/upload/drive/v3/files" -> {
+                    assertEquals("multipart", target.queryParameter("uploadType"))
+                    assertTrue(request.body.readUtf8().contains("\r\n\r\n\u0000\r\n"))
+                    probe = byteArrayOf(0)
+                    reply(item("probe", probe!!))
+                }
                 path=="/drive/v2/files/probe" -> validator("probe",probeRev)
                 path=="/drive/v2/files/vault" -> validator("vault",vaultRev)
                 path=="/upload/drive/v2/files/probe" -> if (!ignoresCondition && request.getHeader("If-Match")!="\"$probeRev\"") code(412) else {
@@ -183,6 +187,31 @@ class GoogleDriveFilesTest {
             }
         }
     }
+    @Test fun smallKdbxCreationUsesOneUploadAndChecksTheAllocatedFile() = runBlocking {
+        val bytes = byteArrayOf(1, 2, 3)
+        val receipt = item("allocated", bytes)
+        server.enqueue(reply("""{"files":[]}"""))
+        server.enqueue(reply("""{"ids":["allocated"]}"""))
+        server.enqueue(reply(receipt))
+        server.enqueue(reply("""{"files":[$receipt]}"""))
+        val created = files.createKdbx("root", "vault.kdbx", bytes)
+        assertEquals("allocated", created.id)
+        assertEquals("1", created.version)
+        assertEquals(4, server.requestCount)
+        val upload = List(4) { server.takeRequest() }.single { it.method == "POST" }
+        assertEquals("multipart", upload.requestUrl!!.queryParameter("uploadType"))
+    }
+
+    @Test fun staleDriveVersionStopsBeforeCreatingAProbe() = runBlocking {
+        val remote = Drive()
+        server.dispatcher = remote
+        val failure = runCatching { files.replace("vault", "3", byteArrayOf(9)) }.exceptionOrNull()
+        assertTrue(failure is KeePassSourceChangedException)
+        assertEquals(1, server.requestCount)
+        assertNull(remote.probe)
+        assertEquals(0, remote.writes)
+    }
+
     @Test fun unsafeProviderOnlyChangesTheDisposableProbe() = runBlocking {
         val remote=Drive(ignoresCondition=true);server.dispatcher=remote
         repeat(2) { assertTrue(runCatching { files.replace("vault","4",byteArrayOf(9)) }.isFailure) }

@@ -17,4 +17,5 @@
     <string name="mdbx_client_mode_unsupported_title">Glitter n\'est pas encore pris en charge</string>
     <string name="mdbx_client_mode_unsupported">Le client Android ne prend pas encore en charge Glitter. Choisissez Sky, Multi ou Power. Les fichiers et enregistrements de base de données existants sont conservés sans rétrogradation ni conversion automatique. Utilisez un client prenant en charge Glitter pour y accéder.</string>
     <string name="mdbx_password_disclosure_denied">La politique MDBX empêche cet appareil d’afficher et de remplir automatiquement les mots de passe. Utilisez un appareil compatible ou importez le fichier original dans un nouveau coffre Sky ou Multi.</string>
+    <string name="mdbx_item_disclosure_denied">Cet appareil ne satisfait pas aux exigences de sécurité pour lire les authentificateurs de cette base MDBX. Utilisez un appareil compatible.</string>
 </resources>

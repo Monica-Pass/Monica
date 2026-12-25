@@ -1,5 +1,8 @@
 package takagi.ru.monica.utils
 
+import takagi.ru.monica.R
+import takagi.ru.monica.keepass.KeePassSourceChangedException
+
 const val KEEPASS_KDBX_MIME_TYPE = "application/x-keepass2"
 
 data class FileSourceStat(
@@ -42,4 +45,50 @@ interface KeePassFileSource {
     suspend fun listChildren(): List<FileSourceEntry>
     suspend fun createFile(name: String): FileSourceEntry
     suspend fun testConnection(): Result<Unit>
+}
+
+internal val FileSourceStat.writeVersion: String?
+    get() = etag?.takeIf { it.isNotBlank() } ?: versionToken?.takeIf { it.isNotBlank() }
+
+/** Bind downloaded bytes to the exact revision used for the next conditional write. */
+internal suspend fun KeePassFileSource.readStable(
+    before: FileSourceStat, expectedId: String?, strings: StringResolver
+): ByteArray {
+    val bytes = read()
+    val after = stat()
+    if (this is GoogleDriveKeePassFileSource) {
+        takagi.ru.monica.keepass.GoogleDriveKeePassRevision.requireStable(before, after, expectedId, bytes.size, strings)
+    }
+    if (before.writeVersion == null || before.writeVersion != after.writeVersion ||
+        before.remoteId != after.remoteId || before.driveId != after.driveId ||
+        (!expectedId.isNullOrBlank() && before.remoteId != expectedId) ||
+        before.isDirectory || after.isDirectory || listOf(before, after).any {
+            it.sizeBytes != null && it.sizeBytes >= 0 && it.sizeBytes != bytes.size.toLong()
+        }) {
+        throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+    }
+    return bytes
+}
+
+/** Only retry a rejected precondition if the contents still match our common ancestor. */
+internal suspend fun KeePassFileSource.writeWorkingCopy(
+    bytes: ByteArray, workingHash: String, baseHash: String?, expectedVersion: String?,
+    expectedId: String?, strings: StringResolver
+): FileSourceWriteResult {
+    if (!expectedVersion.isNullOrBlank() && !baseHash.isNullOrBlank()) {
+        try {
+            return write(bytes, expectedVersion)
+        } catch (changed: KeePassSourceChangedException) {
+            // A metadata-only change or a lost response can advance the version.
+        }
+    }
+    val current = stat()
+    val hash = GoogleDriveKeePassSupport.sha256Hex(readStable(current, expectedId, strings))
+    if (hash == workingHash) {
+        return FileSourceWriteResult(current.versionToken, current.etag, current.lastModified, current.remoteId, current.driveId)
+    }
+    if (hash != baseHash || current.writeVersion == expectedVersion) {
+        throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+    }
+    return write(bytes, requireNotNull(current.writeVersion))
 }

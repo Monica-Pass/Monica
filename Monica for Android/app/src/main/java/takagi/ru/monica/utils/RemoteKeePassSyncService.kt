@@ -68,6 +68,10 @@ class RemoteKeePassSyncService internal constructor(
 
     suspend fun markLocalChanges(databaseId: Long, workingHash: String?) {
         val current = ensureSyncState(databaseId)
+        if (current.syncPhase == KeePassSyncPhase.CONFLICT) {
+            syncStateDao.insertState(current.copy(workingHash = workingHash, hasLocalChanges = true))
+            return
+        }
         syncStateDao.insertState(
             current.copy(
                 workingHash = workingHash,

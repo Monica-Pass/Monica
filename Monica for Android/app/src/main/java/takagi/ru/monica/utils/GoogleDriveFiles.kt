@@ -169,6 +169,11 @@ internal class GoogleDriveFiles internal constructor(
     }
     suspend fun create(parent: String,name: String,bytes: ByteArray): DriveItem = create(parent,name,
         bytes.toRequestBody(BINARY.toMediaType()), MessageDigest.getInstance("SHA-256").digest(bytes).hex(),null)
+    suspend fun createKdbx(parent: String, name: String, bytes: ByteArray): DriveItem = create(
+        parent, name, bytes.toRequestBody(BINARY.toMediaType()),
+        MessageDigest.getInstance("SHA-256").digest(bytes).hex(), null, allowMultipart = true
+    )
+
     private suspend fun resumableRequest(meta: JsonObject, body: RequestBody, beforeWrite: () -> Unit): Request {
         val start = Request.Builder().url(url("upload/drive/v3/files", "uploadType" to "resumable", "fields" to FIELDS))
             .header("X-Upload-Content-Type",BINARY).header("X-Upload-Content-Length", body.contentLength().toString()).post(meta.body())
@@ -178,9 +183,9 @@ internal class GoogleDriveFiles internal constructor(
         return Request.Builder().url(location).put(body).build()
     }
     private suspend fun create(parent: String,name: String,body: RequestBody,hash: String,kind: String?,
-        uniqueBackup: Boolean = false, beforeWrite: () -> Unit = {}): DriveItem {
+        uniqueBackup: Boolean = false, allowMultipart: Boolean = uniqueBackup, beforeWrite: () -> Unit = {}): DriveItem {
         val meta = newMetadata(parent, name, kind, folder = false, uniqueBackup = uniqueBackup)
-        val request = if (uniqueBackup && body.contentLength() <= 5_000_000L) {
+        val request = if (allowMultipart && body.contentLength() <= 5_000_000L) {
             val multipart = MultipartBody.Builder().setType("multipart/related".toMediaType())
                 .addPart(meta.body()).addPart(body).build()
             Request.Builder().url(url("upload/drive/v3/files", "uploadType" to "multipart", "fields" to FIELDS))
@@ -249,7 +254,7 @@ internal class GoogleDriveFiles internal constructor(
         capabilityLock.withLock {
             val supported = capabilities[key] ?: run {
                 val name = ".monica-write-check-${UUID.randomUUID()}"
-                val probe = create("root",name, byteArrayOf(0))
+                val probe = createKdbx("root", name, byteArrayOf(0))
                 try {
                     val first = validator(probe.id)
                     conditionalPut(probe.id,first.etag, byteArrayOf(1).toRequestBody(BINARY.toMediaType()))
@@ -273,11 +278,11 @@ internal class GoogleDriveFiles internal constructor(
     suspend fun replace(id: String,expectedVersion: String,bytes: ByteArray) = replace(id,expectedVersion,
         bytes.toRequestBody(BINARY.toMediaType()),MessageDigest.getInstance("SHA-256").digest(bytes).hex())
     private suspend fun replace(id: String,expectedVersion: String,body: RequestBody,hash: String): DriveItem {
-        requireConditionalWrites()
         val current = validator(id)
         if (expectedVersion != current.version && expectedVersion != current.etag) conflict()
+        requireConditionalWrites()
         val result = try { conditionalPut(id,current.etag,body) } catch (e: GoogleDriveHttpException) {
-            if (e.statusCode == 412) conflict() else throw e
+            if (e.statusCode == 412 || e.statusCode == 409) conflict() else throw e
         }
         val item = metadata(id)
         if (result.text("id") != id || item.version != result.text("version") || item.sha256 != hash) conflict()

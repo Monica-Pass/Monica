@@ -30,7 +30,7 @@ class WebDavMdbxFileSource internal constructor(
     private val username: String,
     private val password: String,
     private val strings: StringResolver,
-    private val metadataRetry: MdbxWebDavRetry = MdbxWebDavRetry(WebDavGateway.hostOf(serverUrl))
+    private val metadataRetry: MdbxWebDavRetry = MdbxWebDavRetry(WebDavGateway.retryScope(serverUrl, username))
 ) : MdbxFileSource {
 
     private val normalizedServerUrl = serverUrl.trim().trimEnd('/')
@@ -72,7 +72,17 @@ class WebDavMdbxFileSource internal constructor(
     override suspend fun testConnection(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             sardine.list(normalizedServerUrl, 0)
-        }.map { Unit }
+            Unit
+        }.recoverCatching { error ->
+            val failure = takagi.ru.monica.webdav.WebDavErrorClassifier.classify(error)
+            if (failure.kind != takagi.ru.monica.webdav.WebDavErrorKind.RateLimited) throw error
+            val wait = failure.retryAfterMillis ?: takagi.ru.monica.webdav.WebDavBackoffState.suggestedWaitMillis(
+                WebDavGateway.retryScope(serverUrl, username)
+            )
+            val message = if (wait > 0) strings.get(R.string.webdav_error_rate_limited, (wait - 1) / 1000 + 1)
+                else strings.get(R.string.bitwarden_message_server_unavailable)
+            throw IOException(message, error)
+        }
     }
 
     override suspend fun listDirectory(path: String?): List<FileSourceEntry> =

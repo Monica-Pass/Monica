@@ -60,11 +60,11 @@ class SensitiveLocalStorageGuardTest {
         val source = projectFile("app/src/main/java/takagi/ru/monica/webdav/WebDavBackoffState.kt")
 
         assertTrue(source.contains("MessageDigest.getInstance(\"SHA-256\")"))
-        assertTrue(source.contains("private fun storageKey(host: String)"))
-        assertTrue(source.contains("readState(p, storageKey(host))"))
-        assertTrue(source.contains("private fun legacyStorageKey(host: String)"))
-        assertFalse(source.contains(".putString(KEY_PREFIX + host + KEY_RL_WINDOW"))
-        assertFalse(source.contains(".putLong(KEY_PREFIX + host + KEY_BLOCK_UNTIL"))
+        assertTrue(source.contains("private fun storageKey(scope: String)"))
+        assertTrue(source.contains("val key = storageKey(scope)"))
+        assertTrue(source.contains("putLong(key, until)"))
+        assertFalse(source.contains("putLong(scope"))
+        assertFalse(source.contains("getLong(scope"))
     }
 
     @Test

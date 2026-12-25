@@ -17,4 +17,5 @@
     <string name="mdbx_client_mode_unsupported_title">Parıltı henüz desteklenmiyor</string>
     <string name="mdbx_client_mode_unsupported">Android istemcisi henüz Glitter\'ı desteklemiyor. Sky, Multi veya Power\'ı seçin. Mevcut veritabanı dosyaları ve kayıtları, otomatik sürüm düşürme veya dönüştürme olmadan korunur. Bunlara erişmek için Glitter\'ı destekleyen bir istemci kullanın.</string>
     <string name="mdbx_password_disclosure_denied">MDBX ilkesi bu cihazda parolaların görüntülenmesine ve otomatik doldurulmasına izin vermiyor. Uyumlu bir cihaz kullanın veya özgün dosyayı yeni bir Sky ya da Multi kasasına aktarın.</string>
+    <string name="mdbx_item_disclosure_denied">Bu cihaz, bu MDBX veritabanındaki doğrulayıcıları okumak için gereken güvenlik koşullarını karşılamıyor. Uyumlu bir cihaz kullanın.</string>
 </resources>

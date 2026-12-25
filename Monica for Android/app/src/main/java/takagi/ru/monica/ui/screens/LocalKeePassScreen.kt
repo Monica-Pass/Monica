@@ -37,7 +37,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlinx.coroutines.launch
@@ -87,7 +86,6 @@ internal fun LocalKeePassManagementScreen(
     val uriPermissionStates by viewModel.uriPermissionStates.collectAsState()
     val keyFileAccessStates by viewModel.keyFileAccessStates.collectAsState()
     val activeNativeManagerDatabaseId by viewModel.activeNativeManagerDatabaseId.collectAsState()
-    val conflictState by viewModel.conflictResolution.state.collectAsStateWithLifecycle()
 
     var selectedSource by rememberSaveable { mutableStateOf<KeePassManagementSource?>(null) }
     val listState = rememberLazyListState()
@@ -106,15 +104,6 @@ internal fun LocalKeePassManagementScreen(
     var keyFileCopyDatabaseId by remember { mutableStateOf<Long?>(null) }
     var keyFileExportDatabase by remember { mutableStateOf<LocalKeePassDatabase?>(null) }
     var permissionRepairDatabaseId by remember { mutableStateOf<Long?>(null) }
-
-    conflictState?.let { state ->
-        KeePassConflictResolutionSheet(
-            state = state,
-            onDismiss = viewModel.conflictResolution::dismiss,
-            onRefresh = viewModel.conflictResolution::refresh,
-            onDecision = viewModel.conflictResolution::submit
-        )
-    }
 
     val nativeManagerDatabase = activeNativeManagerDatabaseId?.let { databaseId ->
         allDatabases.firstOrNull { database -> database.id == databaseId }

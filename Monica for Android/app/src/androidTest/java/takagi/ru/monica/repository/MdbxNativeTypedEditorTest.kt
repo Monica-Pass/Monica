@@ -188,6 +188,50 @@ class MdbxNativeTypedEditorTest : MdbxAutofillFixture() {
 
     @Test fun cardNativeRoundTrip() = runBlocking { typedRoundTrip(ItemType.BANK_CARD, "card",
         """{"cardNumber":"1234","cardholderName":"Synthetic","expiryMonth":"1","expiryYear":"2030"}""", "cardholderName") }
+    @Test fun passwordOnlyPowerRejectsTotpBeforeCommitAndCanTrashProjected336Create() = runBlocking {
+        unlock()
+        val f = fixture(mode = uniffi.mdbx_ffi.MdbxTigaMode.POWER).also { ownedIds += it.databaseId }
+        val editor = MdbxNativeSecureEditor(context, database, security)
+        val journal = MdbxOperationJournal(context, security)
+        val draft = SecureItem(itemType = ItemType.TOTP, title = "Synthetic",
+            itemData = """{"secret":"JBSWY3DPEHPK3PXP","issuer":"Synthetic"}""",
+            mdbxDatabaseId = f.databaseId, mdbxFolderId = f.folderId)
+        val initial = native(f) { it.diagnosticsSummary().commitCount }
+        assertTrue(runCatching { editor.save(listOf(draft)) }.exceptionOrNull() is MdbxDisclosureDeniedException)
+        assertEquals(initial, native(f) { it.diagnosticsSummary().commitCount })
+        assertNull(journal.read(f.databaseId))
+
+        // Reproduce the 336 state between the native commit and the failed disclosure.
+        val sessions = Mdbx2VaultSessionExecutor(context, database.localMdbxDatabaseDao(), security)
+        val id = UUID.randomUUID().toString()
+        val operation = UUID.randomUUID().toString()
+        val ref = sessions.withMutatingVault(f.databaseId) { source, vault ->
+            val payload = buildJsonObject { put("item_data", draft.itemData) }.toString()
+            vault.commitNativeOperation(vault.getVaultRevision(), "monica-secure-edit",
+                listOf(MdbxWriteCommand.CreateEntry(id, f.folderId, "totp", draft.title, payload)), operationId = operation)
+            journal.write(f.databaseId, MdbxOperationJournal.Pending(MdbxOperationJournal.source(source),
+                vault.info().vaultId, "fixture", operation, listOf(MdbxOperationJournal.Target("secure", 0, id)),
+                "fixture", "fixture"))
+            MdbxNativeReference.from(f.databaseId, vault.info().vaultId, requireNotNull(vault.getObjectSummary(id)))
+        }
+        val projected = draft.copy(replicaGroupId = id, mdbxNativeRef = ref.encode(), itemData = "")
+        val row = projected.copy(id = database.secureItemDao().insertItem(projected))
+        assertTrue(runCatching { editor.load(row) }.exceptionOrNull() is MdbxDisclosureDeniedException)
+        val stale = row.copy(isDeleted = true, mdbxNativeRef = ref.copy(revision = "stale").encode())
+        assertTrue(runCatching { editor.save(listOf(stale)) }.isFailure)
+        assertEquals(operation, journal.read(f.databaseId)?.operationId)
+        Mdbx2NativeReadSessions.updateForeground(false)
+        assertTrue(runCatching { editor.save(listOf(row.copy(isDeleted = true))) }.isFailure)
+        Mdbx2NativeReadSessions.updateForeground(true)
+        val trashed = editor.save(listOf(row.copy(isDeleted = true))).single()
+        assertTrue(trashed.isDeleted)
+        assertEquals(row.id, trashed.id)
+        assertTrue(native(f) { it.getObjectSummary(id)!!.deleted })
+        assertNull(journal.read(f.databaseId))
+        assertTrue(runCatching { editor.save(listOf(trashed.copy(isDeleted = false))) }.isFailure)
+        assertTrue(native(f) { it.getObjectSummary(id)!!.deleted })
+    }
+
     @Test fun totpNativeRoundTrip() = runBlocking { typedRoundTrip(ItemType.TOTP, "totp",
         """{"secret":"JBSWY3DPEHPK3PXP","issuer":"Synthetic"}""", "issuer") }
     @Test fun documentNativeRoundTrip() = runBlocking { typedRoundTrip(ItemType.DOCUMENT, "document-ref",

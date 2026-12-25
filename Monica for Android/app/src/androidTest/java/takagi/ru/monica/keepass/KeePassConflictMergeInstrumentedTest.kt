@@ -38,6 +38,22 @@ class KeePassConflictMergeInstrumentedTest {
     private val dao = room.localKeePassDatabaseDao()
     private val pending = room.keepassPendingChangeDao()
 
+    @Test fun metadataOnlyChangeUploadsLocalCopyAndRepeatedSyncSkipsPut() = runBlocking {
+        scenario {
+            takagi.ru.monica.security.SessionManager.markUnlocked()
+            remote.bytes = baseFile.readBytes()
+            val local = working.readBytes()
+            service.syncRemoteDatabase(id).getOrThrow()
+            assertArrayEquals(local, remote.bytes)
+            assertArrayEquals(local, baseFile.readBytes())
+            assertEquals(KeePassSyncStatus.IN_SYNC, dao.getDatabaseById(id)!!.lastSyncStatus)
+            remote.etag = "\"metadata-only\""
+            service.syncRemoteDatabase(id).getOrThrow()
+            assertEquals(listOf("\"revision-1\""), remote.putConditions)
+            assertEquals(remote.etag, room.keepassRemoteSyncStateDao().getState(id)!!.remoteEtag)
+        }
+    }
+
     @Test fun currentMergeReadsRemoteAndKeepsBothClientsEntries() = runBlocking {
         scenario {
             takagi.ru.monica.security.SessionManager.markUnlocked()
@@ -250,7 +266,14 @@ class KeePassConflictMergeInstrumentedTest {
     private suspend fun scenario(block: suspend Fixture.() -> Unit) {
         MockWebServer().use { server ->
             val fixture = Fixture(server)
-            try { fixture.initialize(); fixture.block() } finally { fixture.close() }
+            val restore = takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
+                .configureLoopbackHttpFixture(context, "http://127.0.0.1/", UUID.randomUUID().toString())
+            try {
+                fixture.initialize()
+                fixture.block()
+            } finally {
+                try { fixture.close() } finally { restore() }
+            }
         }
     }
 
