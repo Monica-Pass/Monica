@@ -330,5 +330,9 @@ private fun rememberStoredCardFace(
         }
         if (session.isCurrent(bitwardenRepository)) loaded = decoded
     }
-    return loaded.takeIf { session.isCurrent(bitwardenRepository) }
+    if (!session.isCurrent(bitwardenRepository)) return null
+    // Reuse the visible stack thumbnail while the larger detail bitmap decodes.
+    return loaded ?: if (maxDimension > 640 && LocalWalletDetailMotion.current != null) {
+        CardFaceImageLoader.cached(attachment, 640, session)
+    } else null
 }

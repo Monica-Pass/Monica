@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.cardwallet.WalletDetailPull
 import takagi.ru.monica.ui.cardwallet.walletDetailDrag
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import android.content.Context
@@ -113,9 +114,11 @@ fun BillingAddressDetailScreen(
         }
     }
 
+    val pull = remember(addressId) { WalletDetailPull() }
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = pull.controls,
                 title = { Text(addressItem?.title ?: stringResource(R.string.billing_address)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -126,6 +129,7 @@ fun BillingAddressDetailScreen(
         },
         floatingActionButton = {
             if (embeddedAccess == null) ActionStrip(
+                modifier = pull.controls,
                 actions = listOf(
                     ActionStripItem(
                         icon = if (addressItem?.isFavorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -166,7 +170,7 @@ fun BillingAddressDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 CardFaceDetailHeader(
-                    modifier = Modifier.walletDetailDrag(scrollState, onNavigateBack),
+                    modifier = Modifier.walletDetailDrag(scrollState, onNavigateBack, pull),
                     previewData = billingAddressCardFacePreviewData(addressItem?.title.orEmpty(), data),
                     config = data.cardFace,
                     bitmap = cardFaceBitmap,

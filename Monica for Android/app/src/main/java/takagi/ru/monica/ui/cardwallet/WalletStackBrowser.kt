@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -375,7 +376,7 @@ internal fun WalletStackBrowser(
         reveal = 0f
     }
 
-    fun settleExtract(slot: Int, show: Boolean, velocityRevealPerSec: Float) {
+    fun settleExtract(slot: Int, show: Boolean, velocityRevealPerSec: Float, tapped: Boolean = false) {
         extractJob?.cancel()
         val end = if (show) 1f else 0f
         pullingDetail = false
@@ -387,7 +388,8 @@ internal fun WalletStackBrowser(
                     initialValue = reveal,
                     targetValue = end,
                     initialVelocity = velocityRevealPerSec.coerceIn(-cap, cap),
-                    animationSpec = spring(dampingRatio = 1f, stiffness = 180f, visibilityThreshold = 0.001f),
+                    animationSpec = if (tapped) tween(440, easing = FastOutSlowInEasing)
+                    else spring(dampingRatio = 1f, stiffness = 180f, visibilityThreshold = 0.001f),
                 ) { value, _ -> reveal = value.coerceIn(0f, 1f) }
             }
             reveal = end
@@ -423,7 +425,7 @@ internal fun WalletStackBrowser(
         if (!isNavigationActive || closing || extracting || reorderState.isActive || changing) return
         if (detailContent != null || animatePaneOpen) {
             startExtract(slot)
-            settleExtract(slot, show = true, velocityRevealPerSec = 0f)
+            settleExtract(slot, show = true, velocityRevealPerSec = 0f, tapped = detailContent != null)
             return
         }
         // A separate navigation scene owns its entrance and must start in this frame.
@@ -699,11 +701,23 @@ internal fun WalletStackBrowser(
             val slot = extractingSlot
             val selected = slot?.let { displayCards[Math.floorMod(it, displayCards.size)] }
             val showingDetail = detailContent != null && selected != null && selected.id == extractingId
-            val detailSettled = showingDetail && detailAtRest
+            // A slow lookup can finish after the card has stopped moving. Keep the stack
+            // face in front until the measured destination has painted underneath it.
+            val measured by remember(entry.stack.id) { derivedStateOf { detailBounds != null } }
+            val arrival = remember(extractingId) { Animatable(0f) }
+            LaunchedEffect(arrival, measured, motionEnabled) {
+                if (measured) {
+                    if (motionEnabled) arrival.animateTo(1f, tween(340, easing = LinearEasing))
+                    else arrival.snapTo(1f)
+                }
+            }
+            val arrived by remember(arrival) { derivedStateOf { arrival.value == 1f } }
+            val detailSettled = showingDetail && detailAtRest && arrived
             if (detailContent != null && slot != null && selected != null && selected.id == extractingId) {
-                val travel = if (layered) {
-                    deckStart - deckShift.coerceIn(0f, overflow) + slot * gap - topPx
-                } else centerY - cardHeightPx / 2f - topPx
+                val restingTop = if (layered) {
+                    deckStart - deckShift.coerceIn(0f, overflow) + slot * gap
+                } else centerY - cardHeightPx / 2f
+                val travel = restingTop - (detailBounds?.top ?: topPx)
                 val dragDistance = travel.coerceAtLeast(cardHeightPx * 0.55f)
                 val motion = WalletDetailMotion(
                     onBounds = { bounds -> detailBounds = bounds.translate(-windowOffset) },
@@ -718,14 +732,19 @@ internal fun WalletStackBrowser(
                             settleExtract(slot, !close, -velocity / dragDistance)
                         }
                     },
-                    showHero = { detailSettled },
+                    showHero = { reveal >= 0.95f && arrival.value >= 0.75f },
+                    contentProgress = { minOf(reveal, arrival.value) },
                 )
                 // The live detail stays behind the moving cards until its own hero can take over.
                 key(selected.id) {
                     CompositionLocalProvider(LocalWalletDetailMotion provides motion) {
                         Box(
                             Modifier.fillMaxSize().zIndex(if (detailSettled) 1f else -1f)
-                                .graphicsLayer { alpha = smoothStackProgress((reveal - 0.48f) / 0.52f) }
+                                .graphicsLayer {
+                                    // Fade the detail toolbar and fields before the deck controls return.
+                                    alpha = smoothStackProgress((reveal - 0.6f) / 0.35f) *
+                                        smoothStackProgress(arrival.value / 0.72f)
+                                }
                                 .then(if (detailSettled) Modifier else Modifier.clearAndSetSemantics { })
                         ) {
                             detailContent(selected, handleBack)
@@ -872,13 +891,15 @@ internal fun WalletStackBrowser(
                             val layeredSlotY = deckTop + animatedSlot * gap
                             val layeredAnchorY = deckTop + anchorSlot * gap
 
+                            // Reserve the end of the gesture for blending two aligned faces.
+                            val cardTravel = if (showingDetail) (reveal / 0.95f).coerceAtMost(1f) else reveal
                             val pose = walletStackRevealPose(
                                 slot = slot,
                                 selectedSlot = selectedSlot,
                                 classicPose = classicSlotPose,
                                 layeredTopY = layeredSlotY,
                                 blend = p,
-                                reveal = reveal,
+                                reveal = cardTravel,
                                 topPx = topPx,
                                 viewportHeightPx = maxHeightPx,
                                 cardWidthPx = cardWidthPx,
@@ -936,7 +957,8 @@ internal fun WalletStackBrowser(
 
                                 if (slot == extractingSlot) {
                                     detailBounds?.let { target ->
-                                        val alignment = smoothStackProgress(reveal)
+                                        val alignment = smoothStackProgress(cardTravel) *
+                                            smoothStackProgress(arrival.value / 0.75f)
                                         translationX += (target.left - (widthPx - cardWidthPx) / 2f) * alignment
                                         translationY += (target.top - topPx) * alignment
                                         scaleX += (target.width - cardWidthPx) / faceWidthPx * alignment
@@ -953,6 +975,10 @@ internal fun WalletStackBrowser(
                                         spread
                                     }
                                     expandAlpha * pose.alpha
+                                }
+                                if (showingDetail && slot == extractingSlot) {
+                                    val handoff = minOf((reveal - 0.95f) / 0.05f, (arrival.value - 0.75f) / 0.25f)
+                                    alpha *= 1f - smoothStackProgress(handoff)
                                 }
                             }
                         }

@@ -70,6 +70,7 @@ import takagi.ru.monica.data.model.WalletExpiry
 import takagi.ru.monica.data.model.WalletPassTemplate
 import takagi.ru.monica.data.model.toStorageTarget
 import takagi.ru.monica.keepass.KeePassSecureItemPhotoAttachments
+import takagi.ru.monica.ui.cardwallet.WalletDetailPull
 import takagi.ru.monica.ui.cardwallet.CardFaceCustomizer
 import takagi.ru.monica.ui.cardwallet.documentCardFacePreviewData
 import takagi.ru.monica.ui.cardwallet.rememberCardFaceBitmap
@@ -255,11 +256,13 @@ fun DocumentDetailScreen(
         if (embeddedAccess == null) documentItem else null
     ) { documentItem = it }
 
+    val pull = remember(documentId) { WalletDetailPull() }
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             WalletDetailTopBar(
+                modifier = pull.controls,
                 title = documentItem?.title ?: stringResource(R.string.document_details),
                 onNavigateBack = onNavigateBack,
                 scrollBehavior = scrollBehavior,
@@ -267,6 +270,7 @@ fun DocumentDetailScreen(
         },
         floatingActionButton = {
             if (embeddedAccess == null) ActionStrip(
+                modifier = pull.controls,
                 actions = listOf(
                     ActionStripItem(
                         icon = if (documentItem?.isFavorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -309,6 +313,7 @@ fun DocumentDetailScreen(
                 scrollState = scrollState,
             ) {
                 WalletHeroCardStage(
+                    pull = pull,
                     scrollState = scrollState,
                     onNavigateBack = onNavigateBack,
                     previewData = documentCardFacePreviewData(documentItem?.title.orEmpty(), data),

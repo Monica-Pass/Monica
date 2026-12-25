@@ -1,6 +1,8 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.cardwallet.WalletDetailPull
 import takagi.ru.monica.ui.cardwallet.walletDetailDrag
+import takagi.ru.monica.ui.cardwallet.walletDetailFieldEntrance
 import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -88,6 +90,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import takagi.ru.monica.R
 import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.data.model.CardFaceDisplayMode
@@ -153,8 +156,10 @@ internal fun WalletDetailTopBar(
     title: String,
     onNavigateBack: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
+    modifier: Modifier = Modifier,
 ) {
     TopAppBar(
+        modifier = modifier,
         title = {
             Text(
                 text = title,
@@ -237,6 +242,7 @@ internal fun WalletHeroCardStage(
     onCustomizeClick: () -> Unit,
     typeBadge: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    pull: WalletDetailPull = remember { WalletDetailPull() },
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val animate = !LocalReduceAnimations.current && LocalExpansionAnimationsEnabled.current
@@ -249,7 +255,7 @@ internal fun WalletHeroCardStage(
     )
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().zIndex(1f),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -260,7 +266,7 @@ internal fun WalletHeroCardStage(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
-                .walletDetailDrag(scrollState, onNavigateBack)
+                .walletDetailDrag(scrollState, onNavigateBack, pull)
                 .graphicsLayer {
                     scaleX = cardScale
                     scaleY = cardScale
@@ -473,6 +479,7 @@ private fun WalletHeroSpotlightTile(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
+                .walletDetailFieldEntrance()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             val actionCount = if (field.protected) 3 else 2
@@ -699,6 +706,7 @@ private fun WalletBentoMetricTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (compactPairMode) Modifier.heightIn(min = 122.dp) else Modifier)
+                .walletDetailFieldEntrance()
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = if (compactPairMode) Arrangement.SpaceBetween else Arrangement.spacedBy(8.dp),
         ) {
@@ -1290,7 +1298,7 @@ internal fun WalletDetailFieldRow(
         }
 
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().walletDetailFieldEntrance(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(

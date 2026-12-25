@@ -1,7 +1,9 @@
 package takagi.ru.monica.ui.cardwallet
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -74,6 +77,7 @@ class WalletStackBrowserTest {
         loopEnabled: Boolean = false,
         reduceAnimations: Boolean = false,
         inlineDetail: Boolean = false,
+        detailReady: (() -> Boolean)? = null,
     ) {
         if (loopEnabled) focused.set(count.toLong())
         val cards = (1L..count.toLong()).map { id ->
@@ -126,8 +130,20 @@ class WalletStackBrowserTest {
                             onOpenCard = {
                                 if (inlineDetail) detailOpens.incrementAndGet() else detailId = it.id
                             },
+                            cardFace = if (detailReady == null) null else { _, modifier ->
+                                Box(modifier.background(Color.Red))
+                            },
                             detailContent = if (!inlineDetail) null else { card, back ->
-                                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                                if (detailReady != null) {
+                                    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(20.dp)) {
+                                        if (detailReady()) {
+                                            Box(Modifier.fillMaxWidth().aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
+                                                .testTag("detail_face").walletDetailDrag(rememberScrollState(), back).background(Color.Red))
+                                            Box(Modifier.fillMaxWidth().height(64.dp)
+                                                .walletDetailFieldEntrance().background(Color.Blue))
+                                        }
+                                    }
+                                } else Column(Modifier.fillMaxSize().statusBarsPadding()) {
                                     Button(
                                         onClick = { detailClicks.incrementAndGet(); back() },
                                         modifier = Modifier.onGloballyPositioned { closeBounds = it.boundsInRoot() },
@@ -286,6 +302,113 @@ class WalletStackBrowserTest {
         assertEquals(2L, focused.get())
         assertEquals(0, dismissals.get())
         assertTrue(orders.isEmpty())
+    }
+
+    @Test fun lateDetailKeepsTheCardOpaqueWhileFieldsFadeIn() {
+        var ready by mutableStateOf(false)
+        showBrowser(count = 2, inlineDetail = true, detailReady = { ready })
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("wallet_stack_card_1").performClick()
+            compose.mainClock.advanceTimeUntil(timeoutMillis = 2_000) { detailOpens.get() == 1 }
+            val browser = compose.onNodeWithTag("wallet_stack_browser")
+            fun sample(): Bitmap {
+                val image = browser.captureToImage().asAndroidBitmap()
+                val redPixels = (0 until image.height).count { y ->
+                    val pixel = image.getPixel(image.width / 2, y)
+                    // Press ripple darkens red. A gap would expose the light background.
+                    android.graphics.Color.red(pixel) >= 180 && android.graphics.Color.green(pixel) <= 10 &&
+                        android.graphics.Color.blue(pixel) <= 10
+                }
+                assertTrue("Expected an opaque card, found $redPixels red pixels in ${image.width}x${image.height}", redPixels > image.width / 4)
+                return image
+            }
+            compose.mainClock.advanceTimeByFrame()
+            sample()
+            compose.runOnIdle { ready = true }
+            var partial = false
+            repeat(28) {
+                compose.mainClock.advanceTimeByFrame()
+                val image = sample()
+                // Look for a partially revealed field below the card, independent of density.
+                val x = image.width / 2
+                if ((image.height / 4 until image.height).any { y ->
+                        val pixel = image.getPixel(x, y)
+                        android.graphics.Color.blue(pixel) > 245 && android.graphics.Color.red(pixel) in 20..230
+                    }) partial = true
+            }
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) assertTrue(partial)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        assertEquals(1, detailOpens.get())
+    }
+
+    @Test fun draggingDetailAcrossFieldsReturnsToTheLayeredCardWithoutSnappingBack() {
+        showBrowser(count = 2, inlineDetail = true, detailReady = { true })
+        compose.onNodeWithTag("wallet_stack_style").performClick()
+        val card = compose.onNodeWithTag("wallet_stack_card_2")
+        val restingTop = card.fetchSemanticsNode().boundsInRoot.top
+        card.performClick()
+        val face = compose.onNodeWithTag("detail_face").fetchSemanticsNode().boundsInRoot
+        val browser = compose.onNodeWithTag("wallet_stack_browser")
+        val root = browser.fetchSemanticsNode().boundsInRoot
+        val distance = restingTop - face.top
+        browser.performTouchInput {
+            down(face.center - root.topLeft)
+            moveBy(Offset(0f, face.height * 0.55f))
+        }
+        if (android.animation.ValueAnimator.areAnimatorsEnabled() && distance > face.height) {
+            val image = browser.captureToImage().asAndroidBitmap()
+            val y = (face.bottom - root.top + face.height * 0.15f).toInt()
+            val pixel = image.getPixel(image.width / 2, y)
+            assertTrue("Card must cover the field while dragging", android.graphics.Color.blue(pixel) < 20)
+            browser.performTouchInput { moveBy(Offset(0f, distance - face.height * 0.55f)) }
+            val pulled = browser.captureToImage().asAndroidBitmap()
+            val nearBottom = (restingTop - root.top + face.height * 0.75f).toInt()
+            assertTrue("Drag must reach the deck", android.graphics.Color.blue(pulled.getPixel(pulled.width / 2, nearBottom)) < 20)
+        }
+        browser.performTouchInput { up() }
+        card.assertIsDisplayed()
+        assertEquals(2L, focused.get())
+        assertEquals(1, detailOpens.get())
+        assertEquals(0, dismissals.get())
+    }
+
+    @Test fun standalonePullFadesControlsAndKeepsTheCardAboveFieldsUntilExit() {
+        val pull = WalletDetailPull()
+        compose.setContent {
+            Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
+                Box(Modifier.fillMaxWidth().height(50.dp).testTag("controls").then(pull.controls).background(Color.Black))
+                Box(Modifier.fillMaxWidth().height(180.dp).testTag("face")
+                    .walletDetailDrag(rememberScrollState(), { dismissals.incrementAndGet() }, pull)
+                    .background(Color.Red))
+                Box(Modifier.fillMaxWidth().height(48.dp).testTag("fields").background(Color.Blue))
+            }
+        }
+        val face = compose.onNodeWithTag("face")
+        val root = compose.onRoot()
+        val controls = compose.onNodeWithTag("controls").fetchSemanticsNode().boundsInRoot.center
+        val fields = compose.onNodeWithTag("fields").fetchSemanticsNode().boundsInRoot.center
+        val bounds = face.fetchSemanticsNode().boundsInRoot
+        fun pixel(point: Offset) = root.captureToImage().asAndroidBitmap().getPixel(point.x.toInt(), point.y.toInt())
+        root.performTouchInput {
+            down(bounds.center)
+            moveBy(Offset(0f, bounds.height * 0.7f))
+        }
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            assertEquals(android.graphics.Color.WHITE, pixel(controls))
+            assertEquals(android.graphics.Color.RED, pixel(fields))
+        }
+        root.performTouchInput { cancel() }
+        assertEquals(android.graphics.Color.BLACK, pixel(controls))
+        assertEquals(android.graphics.Color.BLUE, pixel(fields))
+        assertEquals(0, dismissals.get())
+        face.performTouchInput { swipeDown() }
+        assertEquals(1, dismissals.get())
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            assertEquals(android.graphics.Color.RED, pixel(fields))
+        }
     }
 
     @Test fun cancellingDetailPullKeepsTheSameCardUntilSystemBack() {
