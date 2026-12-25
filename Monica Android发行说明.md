@@ -59,6 +59,7 @@
 
 ### 编辑与同步界面
 
+- Bitwarden 同步时，若部分远端登录项无法解密，仍可上传能排除重复的其他密码。可能重复的密码会保留在本地。对 NodeWarden 等服务保留旧条目密钥的历史记录，若能验证标题使用了保险库密钥，同步问题会提示密钥不匹配。上传前读取遇到临时断流时会重试一次。
 - 可在密码编辑页的「添加内容」中添加或移除多个标签。编辑时可批量粘贴并自动去重。彩色标签显示在列表和详情的「存储信息」中，筛选菜单可同时选择多个标签，并与快捷筛选、文件夹组合使用。KDBX 条目读写原生标签。
 - [#220](https://github.com/Monica-Pass/Monica/issues/220) 在 KDBX 密码库列表和详情显示原生标签，支持按标签搜索。新建通行密钥自动添加 Passkey 标签，可在自动填充设置中自定义或清空标题后缀。编辑已有通行密钥时保留原条目的标题和标签。
 - [#219](https://github.com/Monica-Pass/Monica/pull/219) 修复从 Bitwarden 或 Vaultwarden 同步后银行卡和证件卡面无法显示的问题。支持其他客户端设置的图片文件名，替换或清除卡面时保留外部普通附件。
@@ -151,6 +152,7 @@
 
 ### Editing and sync
 
+- When some Bitwarden logins cannot be decrypted, Monica can still upload other passwords after ruling out duplicates. Possible duplicates stay pending locally. For older records on services such as NodeWarden, sync issues now identify titles verified with the vault key when the server retained an item key. An interrupted read before upload is retried once.
 - Add or remove multiple tags from Add content in the password editor. Paste several tags at once and duplicates are removed automatically. Color-coded tags appear in the list and in the storage section of password details. Select multiple tags to match all of them alongside quick filters and folders. KDBX entries use native tags.
 - [#220](https://github.com/Monica-Pass/Monica/issues/220) KDBX vault lists and details now show native tags, and vault searches match tags. New passkeys receive the Passkey tag and a title suffix you can change or clear in Autofill settings. Editing a passkey preserves the original entry title and tags.
 - [#219](https://github.com/Monica-Pass/Monica/pull/219) Fixed missing bank card and document images after Bitwarden or Vaultwarden sync. Monica recognizes image filenames set by other clients and keeps ordinary attachments when you replace or remove a card image.

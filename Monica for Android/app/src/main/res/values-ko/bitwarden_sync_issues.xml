@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">이 항목이 변경되었습니다. 충돌을 확인한 후 다시 시도하세요.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">이 항목의 형식이 지원되지 않거나 불완전합니다.</string>
     <string name="bitwarden_sync_issue_reason_decryption">이 항목을 복호화하거나 검증하지 못했습니다.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">제목이 항목 키 대신 보관함 키로 암호화되어 있습니다. 원본 항목은 보존되었습니다.</string>
     <string name="bitwarden_sync_issue_reason_rejected">작업을 완료하지 못했습니다. 로컬 변경 사항은 유지됩니다.</string>
     <string name="bitwarden_sync_issue_reason_attachment">첨부 파일을 전송하거나 검증하지 못했습니다.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">첨부 파일이 속한 항목을 업로드하고 첨부 파일을 사용할 수 있는지 확인한 후 다시 시도하세요.</string>

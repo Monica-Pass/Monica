@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">Questo elemento è cambiato. Esamina il conflitto prima di riprovare.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">Questo elemento usa un formato incompleto o non supportato.</string>
     <string name="bitwarden_sync_issue_reason_decryption">Impossibile decifrare o verificare questo elemento.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">Il titolo è stato cifrato con la chiave della cassaforte anziché con quella dell’elemento. L’elemento originale è stato conservato.</string>
     <string name="bitwarden_sync_issue_reason_rejected">Impossibile completare l’operazione. Le modifiche locali vengono conservate.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Impossibile trasferire o verificare l’allegato.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Carica prima l’elemento a cui appartiene l’allegato e verificane la disponibilità, quindi riprova.</string>

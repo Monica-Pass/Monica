@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">Este item foi alterado. Confira o conflito antes de tentar de novo.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">Este item usa um formato não compatível ou incompleto.</string>
     <string name="bitwarden_sync_issue_reason_decryption">Não foi possível descriptografar ou verificar este item.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">O título foi criptografado com a chave do cofre em vez da chave do item. O item original foi preservado.</string>
     <string name="bitwarden_sync_issue_reason_rejected">Não foi possível concluir a operação. As alterações locais foram mantidas.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Não foi possível transferir ou verificar o anexo.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Envie o item ao qual o anexo pertence e verifique a disponibilidade do anexo antes de tentar de novo.</string>

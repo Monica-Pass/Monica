@@ -11,7 +11,7 @@ enum class SyncIssueKind { CIPHER, FOLDER, SEND, ATTACHMENT, PASSKEY }
 enum class SyncIssuePhase { DOWNLOAD, CREATE, UPDATE, DELETE, RESTORE }
 enum class SyncIssueReason {
     AUTHENTICATION, NETWORK, CONFLICT, UNSUPPORTED, DECRYPTION, REJECTED, ATTACHMENT, PENDING_PARENT,
-    PARTIAL_CUSTOM_FIELDS, UNREADABLE_CUSTOM_FIELDS;
+    PARTIAL_CUSTOM_FIELDS, UNREADABLE_CUSTOM_FIELDS, ITEM_KEY_MISMATCH;
 
     companion object {
         /** Error bodies and exception text may contain secrets. Only retain an allowlisted category. */

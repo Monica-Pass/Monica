@@ -174,6 +174,7 @@ internal fun SyncIssueReason.label() = when (this) {
     SyncIssueReason.CONFLICT -> R.string.bitwarden_sync_issue_reason_conflict
     SyncIssueReason.UNSUPPORTED -> R.string.bitwarden_sync_issue_reason_unsupported
     SyncIssueReason.DECRYPTION -> R.string.bitwarden_sync_issue_reason_decryption
+    SyncIssueReason.ITEM_KEY_MISMATCH -> R.string.bitwarden_sync_issue_reason_item_key_mismatch
     SyncIssueReason.REJECTED -> R.string.bitwarden_sync_issue_reason_rejected
     SyncIssueReason.ATTACHMENT -> R.string.bitwarden_sync_issue_reason_attachment
     SyncIssueReason.PENDING_PARENT -> R.string.bitwarden_sync_issue_reason_pending_parent

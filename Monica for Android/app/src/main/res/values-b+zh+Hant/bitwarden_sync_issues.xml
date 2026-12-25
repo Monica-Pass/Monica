@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">此項目已變更，請查看衝突後重試。</string>
     <string name="bitwarden_sync_issue_reason_unsupported">此項目的格式不受支援或內容不完整。</string>
     <string name="bitwarden_sync_issue_reason_decryption">無法解密或驗證此項目。</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">標題使用保險庫金鑰加密，與項目金鑰不符。已保留原始項目。</string>
     <string name="bitwarden_sync_issue_reason_rejected">未能完成操作，本機修改已保留。</string>
     <string name="bitwarden_sync_issue_reason_attachment">無法傳輸或驗證此附件。</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">請先上傳所屬項目並檢查附件是否可用，然後重試。</string>

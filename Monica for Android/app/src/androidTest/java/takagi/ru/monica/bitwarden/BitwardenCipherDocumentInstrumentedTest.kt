@@ -21,6 +21,7 @@ import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.data.model.PasswordUrlRules
 import takagi.ru.monica.data.model.ProjectCredentialGroup
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.ServerTransport
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.util.TotpGenerator
@@ -1542,6 +1543,141 @@ class BitwardenCipherDocumentInstrumentedTest {
         }
     }
 
+    @Test fun brokenTitlesOnlyDeferPossibleMatchesAndKeepOtherCreatesIdempotent(): Unit = runBlocking {
+        scenario {
+            val entries = db.passwordEntryDao()
+            val wrong = SymmetricCryptoKey(ByteArray(32) { 91 }, ByteArray(32) { 92 })
+            val invalidTitle = try { JsonPrimitive(BitwardenCrypto.encryptString("private-title", wrong)) }
+                finally { wrong.clear() }
+            val originals = (1..7).associate { index ->
+                val id = "broken-$index"
+                seed(id, 1)
+                val original = remote.getValue(id)
+                remote[id] = JsonObject(original + ("name" to invalidTitle))
+                id to original
+            }
+            seed("lost", 1)
+            val lost = remote.getValue("lost")
+            val login = lost.getValue("login").jsonObject + ("username" to JsonPrimitive(BitwardenCrypto.encryptString("other-user", key)))
+            remote["lost"] = JsonObject(lost + ("login" to JsonObject(login)))
+            suspend fun pending(title: String, username: String) = entries.insert(takagi.ru.monica.data.PasswordEntry(
+                title = title, website = "", username = username, password = security.encryptData("synthetic-secret"),
+                notes = "Synthetic notes", bitwardenVaultId = vault.id, bitwardenCipherType = 1, bitwardenLocalModified = true))
+            val uncertain = pending("Synthetic broken-1", "synthetic-user")
+            val before = entries.getPasswordEntryById(uncertain)
+            val fresh = pending("New login", "new-user")
+            val prior = pending("Synthetic lost", "other-user")
+            acceptLoginCreate = true
+            val issues = BitwardenSyncIssues()
+            val session = issues.begin(vault.id)
+            val result = service.uploadLocalEntries(vault, token, key, session) as UploadResult.Success
+            session.finish()
+            assertEquals(1, result.uploaded)
+            assertEquals(1, result.failed)
+            assertEquals(1, attemptedPosts)
+            assertEquals("created-1", entries.getPasswordEntryById(fresh)?.bitwardenCipherId)
+            assertEquals("lost", entries.getPasswordEntryById(prior)?.bitwardenCipherId)
+            assertEquals(before, entries.getPasswordEntryById(uncertain))
+            val issue = issues.reports.value.getValue(vault.id).items.single()
+            assertEquals("password:$uncertain", issue.itemId)
+            assertEquals(SyncIssueReason.DECRYPTION, issue.reason)
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Error)
+            assertNull(entries.getByBitwardenCipherIdInVault(vault.id, "broken-1"))
+            assertEquals(before, entries.getPasswordEntryById(uncertain))
+            remote.putAll(originals)
+            val retry = service.uploadLocalEntries(vault, token, key) as UploadResult.Success
+            assertEquals(0, retry.failed)
+            assertEquals("broken-1", entries.getPasswordEntryById(uncertain)?.bitwardenCipherId)
+            assertEquals(1, attemptedPosts)
+        }
+    }
+
+    @Test fun interruptedCreateReadbackRetriesOnlyTheGetAndReportsNetworkFailure(): Unit = runBlocking {
+        scenario {
+            val entries = db.passwordEntryDao()
+            val id = entries.insert(takagi.ru.monica.data.PasswordEntry(
+                title = "Pending", website = "", username = "synthetic-user", password = security.encryptData("synthetic-secret"),
+                bitwardenVaultId = vault.id, bitwardenCipherType = 1, bitwardenLocalModified = true))
+            val before = entries.getPasswordEntryById(id)
+            acceptLoginCreate = true
+            interruptedSyncReads = 3
+            val issues = BitwardenSyncIssues()
+            val session = issues.begin(vault.id)
+            val failed = service.uploadLocalEntries(vault, token, key, session) as UploadResult.Success
+            session.finish()
+            assertEquals(1, failed.failed)
+            assertEquals(1, interruptedSyncReads)
+            assertEquals(0, attemptedPosts)
+            assertEquals(before, entries.getPasswordEntryById(id))
+            assertEquals(SyncIssueReason.NETWORK, issues.reports.value.getValue(vault.id).items.single().reason)
+            val retry = service.uploadLocalEntries(vault, token, key) as UploadResult.Success
+            assertEquals(1, retry.uploaded)
+            assertEquals(1, attemptedPosts)
+            assertEquals("created-1", entries.getPasswordEntryById(id)?.bitwardenCipherId)
+        }
+    }
+
+    @Test fun staleItemKeyOnlyDiagnosesTheTitleAndExcludesUnrelatedCreates(): Unit = runBlocking {
+        scenario {
+            seed("legacy", 1)
+            val original = remote.getValue("legacy")
+            val itemKey = SymmetricCryptoKey(ByteArray(32) { 33 }, ByteArray(32) { 44 })
+            val wrapped = try { BitwardenCrypto.wrapSymmetricKey(itemKey, key) } finally { itemKey.clear() }
+            val stale = JsonObject(original + ("key" to JsonPrimitive(wrapped)))
+            remote["legacy"] = stale
+            val entries = db.passwordEntryDao()
+            suspend fun pending(title: String) = entries.insert(takagi.ru.monica.data.PasswordEntry(
+                title = title, website = "", username = "synthetic-user", password = security.encryptData("synthetic-secret"),
+                notes = "Synthetic notes", bitwardenVaultId = vault.id, bitwardenCipherType = 1, bitwardenLocalModified = true))
+            val uncertain = pending("Synthetic legacy")
+            val before = entries.getPasswordEntryById(uncertain)
+            val other = pending("Different title")
+            acceptLoginCreate = true
+            val result = service.uploadLocalEntries(vault, token, key) as UploadResult.Success
+            assertEquals(1, result.uploaded)
+            assertEquals(1, result.failed)
+            assertEquals("created-1", entries.getPasswordEntryById(other)?.bitwardenCipherId)
+            val issues = BitwardenSyncIssues()
+            val session = issues.begin(vault.id)
+            assertTrue(service.fullSync(vault, token, key, session) is SyncResult.Error)
+            session.finish()
+            val issue = issues.reports.value.getValue(vault.id).items.single { it.itemId == "legacy" }
+            assertEquals(SyncIssueReason.ITEM_KEY_MISMATCH, issue.reason)
+            assertNull(issue.title)
+            assertNull(entries.getByBitwardenCipherIdInVault(vault.id, "legacy"))
+            assertEquals(before, entries.getPasswordEntryById(uncertain))
+            assertEquals(stale, remote["legacy"])
+            assertTrue(bodies.isEmpty())
+            remote["legacy"] = original
+            assertEquals(0, (service.uploadLocalEntries(vault, token, key) as UploadResult.Success).failed)
+            assertEquals("legacy", entries.getPasswordEntryById(uncertain)?.bitwardenCipherId)
+            assertEquals(1, attemptedPosts)
+        }
+    }
+
+    @Test fun missingOrUnreadableFieldsCannotExcludeADuplicateEvenWithAnotherExactMatch(): Unit = runBlocking {
+        scenario {
+            seed("exact", 1)
+            seed("opaque", 1)
+            val corrupt = JsonPrimitive("2.corrupt|cipher|mac")
+            val opaque = remote.getValue("opaque") - "notes"
+            remote["opaque"] = JsonObject(opaque + mapOf("name" to corrupt,
+                "login" to JsonObject(mapOf("password" to corrupt))))
+            val entries = db.passwordEntryDao()
+            val ids = listOf("Synthetic exact", "New login").map { title ->
+                entries.insert(takagi.ru.monica.data.PasswordEntry(
+                    title = title, website = "", username = "synthetic-user",
+                    password = security.encryptData("synthetic-secret"), notes = "Synthetic notes",
+                    bitwardenVaultId = vault.id, bitwardenCipherType = 1, bitwardenLocalModified = true))
+            }
+            val before = ids.map { entries.getPasswordEntryById(it) }
+            val result = service.uploadLocalEntries(vault, token, key) as UploadResult.Success
+            assertEquals(2, result.failed)
+            assertEquals(0, attemptedPosts)
+            assertEquals(before, ids.map { entries.getPasswordEntryById(it) })
+        }
+    }
+
     @Test fun unreadableOrAmbiguousCreateReadbackNeverSendsAnotherPost(): Unit = runBlocking {
         for (field in listOf("name", "notes", "username", "password", "totp", "uri", "ambiguous")) scenario {
             seed("lost-create", 1)
@@ -1584,7 +1720,13 @@ class BitwardenCipherDocumentInstrumentedTest {
             try {
                 remote["lost-create"] = JsonObject(source + ("name" to JsonPrimitive("2.corrupt|cipher|mac")))
                 val retained = entries.getPasswordEntryById(id)
-                val partial = service.processPendingOperations(vault, token, key)
+                val issues = BitwardenSyncIssues()
+                val session = issues.begin(vault.id)
+                val partial = service.processPendingOperations(vault, token, key, session)
+                session.finish()
+                val issue = issues.reports.value.getValue(vault.id).items.single()
+                assertEquals(SyncIssuePhase.CREATE, issue.phase)
+                assertEquals(SyncIssueReason.DECRYPTION, issue.reason)
                 assertEquals(1, partial.failed); assertEquals(setOf(id), partial.attemptedCreates)
                 service.uploadLocalEntries(vault, token, key, alreadyAttemptedCreates = partial.attemptedCreates)
                 assertEquals(0, attemptedPosts); assertEquals(retained, entries.getPasswordEntryById(id))
@@ -1661,6 +1803,8 @@ class BitwardenCipherDocumentInstrumentedTest {
     }
 
     private suspend fun scenario(block: suspend Fixture.() -> Unit) {
+        val enableLoopback = InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName &&
+            !ServerTransport.httpAllowed(context)
         val unlocked = SessionManager.isUnlocked.value
         val cache = SecurityManager::class.java.getDeclaredField("processCachedMdk").apply { isAccessible = true }
         val original = cache.get(null)
@@ -1668,6 +1812,7 @@ class BitwardenCipherDocumentInstrumentedTest {
         cache.set(null, synthetic)
         SessionManager.markUnlocked()
         try {
+            if (enableLoopback) ServerTransport.setHttp(context, true)
             MockWebServer().use { server ->
                 val fixture = Fixture(server)
                 try { fixture.initialize(); fixture.block() } finally { fixture.close() }
@@ -1676,6 +1821,12 @@ class BitwardenCipherDocumentInstrumentedTest {
             cache.set(null, original)
             synthetic.fill(0)
             if (!unlocked) SessionManager.markLocked()
+            if (enableLoopback) {
+                ServerTransport.setHttp(context, false)
+                // Wait for the asynchronous preference write before instrumentation exits.
+                val prefs = context.getSharedPreferences("webdav_config", android.content.Context.MODE_PRIVATE)
+                check(prefs.edit().commit())
+            }
         }
     }
 
@@ -1692,6 +1843,8 @@ class BitwardenCipherDocumentInstrumentedTest {
         val revision1 = "2026-11-03T00:00:00Z"
         val revision2 = "2026-11-04T01:00:00Z"
         var attemptedPosts = 0
+        var acceptLoginCreate = false
+        @Volatile var interruptedSyncReads = 0
         var syncOverride: String? = null
         var syncTransform: (JsonObject) -> JsonObject = { it }
         var extraFolders = JsonArray(emptyList())
@@ -1718,9 +1871,22 @@ class BitwardenCipherDocumentInstrumentedTest {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     if (request.getHeader("Authorization") != "Bearer $token") return MockResponse().setResponseCode(401)
                     val path = request.requestUrl?.encodedPath.orEmpty()
-                    if (request.method == "POST" && path == "/ciphers") attemptedPosts++
+                    if (request.method == "POST" && path == "/ciphers") {
+                        attemptedPosts++
+                        if (acceptLoginCreate) {
+                            val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+                            val id = "created-$attemptedPosts"
+                            val created = JsonObject(body + ("id" to JsonPrimitive(id)) + ("revisionDate" to JsonPrimitive(revision2)))
+                            remote[id] = created
+                            return ok(created.toString())
+                        }
+                    }
                     val profile = """{"id":"$account","email":"${vault.email}","securityStamp":"synthetic-stamp"}"""
                     if (path == "/accounts/profile") return ok(profile)
+                    if (path == "/sync" && interruptedSyncReads > 0) {
+                        interruptedSyncReads--
+                        return ok("x".repeat(8192)).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+                    }
                     if (path == "/sync") return ok(syncOverride ?: """{"profile":$profile,"ciphers":${JsonArray(remote.values.map(syncTransform))},"folders":$extraFolders,"sends":$extraSends}""")
                     if (request.method == "PUT" && path.endsWith("/delete")) {
                         val id = path.removePrefix("/ciphers/").removeSuffix("/delete")

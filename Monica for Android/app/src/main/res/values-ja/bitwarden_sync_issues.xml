@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">この項目は変更されています。競合を確認してから再度お試しください。</string>
     <string name="bitwarden_sync_issue_reason_unsupported">この項目の形式は未対応、または不完全です。</string>
     <string name="bitwarden_sync_issue_reason_decryption">この項目を復号または検証できませんでした。</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">タイトルは項目の鍵ではなく保管庫の鍵で暗号化されています。元の項目は保持されています。</string>
     <string name="bitwarden_sync_issue_reason_rejected">操作を完了できませんでした。ローカルの変更は保持されています。</string>
     <string name="bitwarden_sync_issue_reason_attachment">添付ファイルを転送または検証できませんでした。</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">添付先の項目をアップロードし、添付ファイルが利用可能か確認してから再度お試しください。</string>

@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">تم تغيير هذا العنصر. قم بمراجعة التعارض قبل إعادة المحاولة.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">يستخدم هذا العنصر تنسيقًا غير مدعوم أو غير كامل.</string>
     <string name="bitwarden_sync_issue_reason_decryption">لا يمكن فك تشفير هذا العنصر أو التحقق منه.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">شُفّر العنوان بمفتاح الخزنة بدلاً من مفتاح العنصر. تم الاحتفاظ بالعنصر الأصلي.</string>
     <string name="bitwarden_sync_issue_reason_rejected">لا يمكن إكمال العملية. يتم الاحتفاظ بالتغييرات المحلية.</string>
     <string name="bitwarden_sync_issue_reason_attachment">لا يمكن نقل المرفق أو التحقق منه.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">قم بتحميل العنصر الأصلي وتحقق من توفر المرفقات قبل إعادة المحاولة.</string>

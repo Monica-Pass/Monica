@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">Ten element został zmieniony. Sprawdź konflikt przed ponowną próbą.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">Ten element ma nieobsługiwany lub niekompletny format.</string>
     <string name="bitwarden_sync_issue_reason_decryption">Nie udało się odszyfrować lub zweryfikować tego elementu.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">Tytuł zaszyfrowano kluczem sejfu zamiast kluczem elementu. Zachowano oryginalny element.</string>
     <string name="bitwarden_sync_issue_reason_rejected">Nie udało się ukończyć operacji. Lokalne zmiany zostały zachowane.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Nie udało się przesłać lub zweryfikować załącznika.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Prześlij element, do którego należy załącznik, i sprawdź dostępność załącznika przed ponowną próbą.</string>

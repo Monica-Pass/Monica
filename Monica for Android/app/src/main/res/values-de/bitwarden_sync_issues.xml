@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">Dieses Element wurde geändert. Prüfen Sie den Konflikt vor einem erneuten Versuch.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">Das Format dieses Elements wird nicht unterstützt oder ist unvollständig.</string>
     <string name="bitwarden_sync_issue_reason_decryption">Dieses Element konnte nicht entschlüsselt oder überprüft werden.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">Der Titel ist mit dem Tresorschlüssel statt mit dem Eintragsschlüssel verschlüsselt. Der ursprüngliche Eintrag wurde beibehalten.</string>
     <string name="bitwarden_sync_issue_reason_rejected">Der Vorgang konnte nicht abgeschlossen werden. Lokale Änderungen bleiben erhalten.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Der Anhang konnte nicht übertragen oder überprüft werden.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Laden Sie zuerst das zugehörige Element hoch und prüfen Sie die Verfügbarkeit des Anhangs, bevor Sie es erneut versuchen.</string>

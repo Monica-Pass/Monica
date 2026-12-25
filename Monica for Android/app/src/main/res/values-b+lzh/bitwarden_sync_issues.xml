@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">此項已變，請察衝突而後再試。</string>
     <string name="bitwarden_sync_issue_reason_unsupported">此項格式未支援，或內容未全。</string>
     <string name="bitwarden_sync_issue_reason_decryption">此項不可解密或驗證。</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">題以庫鑰所密，與此項之鑰不合。原項已留。</string>
     <string name="bitwarden_sync_issue_reason_rejected">操作未成，本機所改仍留。</string>
     <string name="bitwarden_sync_issue_reason_attachment">此附件不可傳輸或驗證。</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">請先上傳所屬之項，察附件可用，而後再試。</string>

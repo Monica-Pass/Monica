@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">Item ini berubah. Tinjau konflik sebelum mencoba lagi.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">Item ini menggunakan format yang tidak didukung atau tidak lengkap.</string>
     <string name="bitwarden_sync_issue_reason_decryption">Item ini tidak dapat didekripsi atau diverifikasi.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">Judul dienkripsi dengan kunci brankas, bukan kunci item. Item asli tetap disimpan.</string>
     <string name="bitwarden_sync_issue_reason_rejected">Operasi tidak dapat diselesaikan. Perubahan lokal dipertahankan.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Lampiran tidak dapat ditransfer atau diverifikasi.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Unggah item induk dan periksa ketersediaan lampiran sebelum mencoba lagi.</string>

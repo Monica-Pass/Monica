@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">Bu öğe değişti. Yeniden denemeden önce çakışmayı inceleyin.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">Bu öğe desteklenmeyen veya eksik bir biçim kullanıyor.</string>
     <string name="bitwarden_sync_issue_reason_decryption">Bu öğenin şifresi çözülemedi veya doğrulanamadı.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">Başlık, öğe anahtarı yerine kasa anahtarıyla şifrelenmiş. Özgün öğe korundu.</string>
     <string name="bitwarden_sync_issue_reason_rejected">İşlem tamamlanamadı. Yerel değişiklikler korunur.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Ek aktarılamadı veya doğrulanamadı.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Yeniden denemeden önce üst öğeyi yükleyin ve ekin kullanılabilirliğini kontrol edin.</string>

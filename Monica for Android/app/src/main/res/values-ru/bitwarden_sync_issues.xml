@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">Этот элемент изменён. Проверьте конфликт перед повторной попыткой.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">Формат этого элемента не поддерживается или неполон.</string>
     <string name="bitwarden_sync_issue_reason_decryption">Не удалось расшифровать или проверить этот элемент.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">Заголовок зашифрован ключом хранилища вместо ключа записи. Исходная запись сохранена.</string>
     <string name="bitwarden_sync_issue_reason_rejected">Не удалось завершить операцию. Локальные изменения сохранены.</string>
     <string name="bitwarden_sync_issue_reason_attachment">Не удалось передать или проверить вложение.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Загрузите элемент, которому принадлежит вложение, и проверьте доступность вложения перед повторной попыткой.</string>

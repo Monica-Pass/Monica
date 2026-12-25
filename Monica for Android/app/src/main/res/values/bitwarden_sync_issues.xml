@@ -24,6 +24,7 @@
     <string name="bitwarden_sync_issue_reason_conflict">This item changed. Review the conflict before retrying.</string>
     <string name="bitwarden_sync_issue_reason_unsupported">This item uses an unsupported or incomplete format.</string>
     <string name="bitwarden_sync_issue_reason_decryption">This item could not be decrypted or verified.</string>
+    <string name="bitwarden_sync_issue_reason_item_key_mismatch">The title was encrypted with the vault key instead of the item key. The original item was preserved.</string>
     <string name="bitwarden_sync_issue_reason_rejected">The operation could not be completed. Local changes are retained.</string>
     <string name="bitwarden_sync_issue_reason_attachment">The attachment could not be transferred or verified.</string>
     <string name="bitwarden_sync_issue_reason_pending_parent">Upload the parent item and check attachment availability before retrying.</string>
