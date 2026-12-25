@@ -861,7 +861,17 @@ interface PasswordEntryDao {
 
     // Do not materialize every password row just to find password-bound OTPs.
     @Transaction
-    @Query("SELECT * FROM password_entries WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (isDeleted = 0 AND isArchived = 0 AND authenticatorKey != '') ORDER BY isFavorite DESC, sortOrder ASC, updatedAt DESC")
+    // Also observe a cleared login.totp while an older standalone projection still exists.
+    @Query("""
+        SELECT * FROM password_entries WHERE $MDBX_AVAILABLE_ENTRY_FILTER
+        AND isDeleted = 0 AND isArchived = 0 AND (
+            authenticatorKey != '' OR (bitwarden_cipher_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM secure_items s WHERE s.itemType = 'TOTP'
+                AND s.bitwarden_vault_id = password_entries.bitwarden_vault_id
+                AND s.bitwarden_cipher_id = password_entries.bitwarden_cipher_id
+            ))
+        ) ORDER BY isFavorite DESC, sortOrder ASC, updatedAt DESC
+    """)
     fun getActiveAuthenticatorEntries(): Flow<List<PasswordEntry>>
 
     @Query("SELECT id, title FROM password_entries WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (isDeleted = 0 AND isArchived = 0) ")

@@ -4,6 +4,8 @@
 
 ## 中文
 
+- 修复 Bitwarden 登录项保存两步验证码时可能多出本地副本、同步误报失败的问题。编辑绑定的验证码会打开所属登录项，网页端修改或清空验证码后，验证器列表会按同一保险库内的条目修订时间更新。
+
 - 移除「Dock 与 FAB」中长按排序时只覆盖部分卡片的白色高亮。
 
 - Steam 的确认、库存和市场页现在可从右上角菜单直接返回令牌页、添加账号。使用本地存储且已配对设备时，也可手动发起 Wi-Fi 同步。
@@ -101,6 +103,8 @@
 - 从 Bitwarden CSV 等来源导入密码前，Monica 会检查当前设备能否读取目标库和文件夹中的密码，避免导入后只能看到列表、无法查看详情或自动填充。若已有条目受限，详情页会提示使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。
 
 ## English
+
+- Fixed duplicate local authenticators and spurious sync failures when saving a Bitwarden login with a two-step verification code. Editing a bound code opens its login. After a web edit or removal, the authenticator list uses the latest synced revision of that item in the same vault.
 
 - Removed the partial white highlight when pressing and holding a Dock row to reorder it in Dock & FAB.
 

@@ -1365,6 +1365,57 @@ class BitwardenCipherDocumentInstrumentedTest {
         }
     }
 
+    @Test fun loginAndStandaloneOtpCreateOnceAndSurviveRepeatedPulls(): Unit = runBlocking {
+        scenario {
+            val otp = "JBSWY3DPEHPK3PXP"
+            val entries = db.passwordEntryDao()
+            val items = db.secureItemDao()
+            val passwordId = entries.insert(takagi.ru.monica.data.PasswordEntry(
+                title = "Synthetic login", website = "", username = "synthetic-user",
+                password = security.encryptData("synthetic-password"), authenticatorKey = security.encryptData(otp),
+                bitwardenVaultId = vault.id, bitwardenCipherType = 1, bitwardenLocalModified = true))
+            val standaloneId = items.insert(takagi.ru.monica.data.SecureItem(
+                itemType = takagi.ru.monica.data.ItemType.TOTP, title = "Synthetic standalone",
+                itemData = security.encryptData(buildJsonObject { put("secret", otp) }.toString()),
+                bitwardenVaultId = vault.id, bitwardenLocalModified = false, syncStatus = "PENDING"))
+            acceptLoginCreate = true
+            val upload = service.uploadLocalEntries(vault, token, key) as UploadResult.Success
+            assertEquals(0, upload.failed)
+            assertEquals(2, attemptedPosts)
+            val login = requireNotNull(entries.getPasswordEntryById(passwordId)?.bitwardenCipherId)
+            val standalone = requireNotNull(items.getItemById(standaloneId)?.bitwardenCipherId)
+            assertNotEquals(login, standalone)
+            for (cipherId in listOf(login, standalone)) {
+                val wire = remote.getValue(cipherId).getValue("login").jsonObject
+                assertEquals(otp, BitwardenCrypto.decryptToString(wire.getValue("totp").jsonPrimitive.content, key))
+            }
+            repeat(2) {
+                assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+                assertEquals(0, (service.uploadLocalEntries(vault, token, key) as UploadResult.Success).failed)
+                assertEquals(2, attemptedPosts)
+                assertEquals(passwordId, entries.getByBitwardenCipherIdInVault(vault.id, login)?.id)
+                assertNull(items.getByBitwardenCipherIdInVault(vault.id, login))
+                assertEquals(standaloneId, items.getByBitwardenCipherIdInVault(vault.id, standalone)?.id)
+            }
+
+            // The web vault adds a password and later removes the OTP from the same login.
+            val document = remote.getValue(standalone)
+            val webLogin = document.getValue("login").jsonObject.toMutableMap()
+            webLogin["password"] = JsonPrimitive(BitwardenCrypto.encryptString("web-password", key))
+            for (day in listOf("05", "06")) {
+                if (day == "06") webLogin.remove("totp")
+                val revision = "2026-11-${day}T01:00:00Z"
+                remote[standalone] = JsonObject(document + mapOf(
+                    "login" to JsonObject(webLogin.toMap()), "revisionDate" to JsonPrimitive(revision)))
+                assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+                val entry = requireNotNull(entries.getByBitwardenCipherIdInVault(vault.id, standalone))
+                assertEquals(revision, entry.bitwardenRevisionDate)
+                assertEquals(day == "06", entry.authenticatorKey.isBlank())
+                assertEquals(2, attemptedPosts)
+            }
+        }
+    }
+
     @Test fun steamGuardSyncWritesNativePayloadForLoginAndStandaloneAuthenticator(): Unit = runBlocking {
         scenario {
             val secret = "HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ"

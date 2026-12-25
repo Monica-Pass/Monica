@@ -1326,8 +1326,13 @@ fun SimpleMainScreen(
             }
         }
         val handleTotpOpen: (Long) -> Unit = { totpId ->
-            recordOverviewOpen { totpViewModel.allTotpItems.value.firstOrNull { it.id == totpId }?.vaultOverviewKey() }
-            if (isCompactWidth) {
+            val item = totpViewModel.allTotpItems.value.firstOrNull { it.id == totpId }
+                ?: totpViewModel.parsedTotpState.value.items.firstOrNull { it.item.id == totpId }?.item
+            recordOverviewOpen { item?.vaultOverviewKey() }
+            if (totpId < 0 && item?.bitwardenVaultId != null) {
+                // Edit login.totp through its owner, including from the wide authenticator tab.
+                onNavigateToAddPassword(-totpId)
+            } else if (isCompactWidth) {
                 onNavigateToAddTotp(totpId)
             } else {
                 prepareVaultV2WideDetail(VaultV2DetailKind.AUTHENTICATOR)

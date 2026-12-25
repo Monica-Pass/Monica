@@ -8,7 +8,7 @@ import org.junit.Test
 class TotpPasswordBindingRegressionGuardTest {
 
     @Test
-    fun passwordEditorCreatesFirstPersistedBoundTotpForAuthenticatorPageEditing() {
+    fun passwordEditorPreservesBindingsAndRoutesVirtualBitwardenItemsToTheirLogin() {
         val addPasswordSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/screens/AddEditPasswordScreen.kt"
         ).readText()
@@ -58,7 +58,7 @@ class TotpPasswordBindingRegressionGuardTest {
                 savePasswordBoundTotpBody.contains("followBoundPasswordStorage = !preserveSelectedSourceStorage")
         )
         assertFalse(
-            "Do not return early to rely only on virtual password.authenticatorKey entries; virtual entries have negative ids and cannot be edited as real TOTP rows.",
+            "Local passwords still need an editable stored authenticator when no binding exists.",
             savePasswordBoundTotpBody.contains("No persisted bound TOTP for passwordId=") ||
                 savePasswordBoundTotpBody.contains("return@launch\n                }\n                val boundPassword")
         )
@@ -68,9 +68,12 @@ class TotpPasswordBindingRegressionGuardTest {
                 !screensSource.contains("\"add_edit_totp/-1\"")
         )
         assertTrue(
-            "Compact authenticator editing must hydrate negative virtual password-derived TOTP items instead of opening an empty add form.",
-            addEditTotpRouteBody.contains("val displayTotpItems by totpViewModel.allTotpItems.collectAsState()") &&
-                addEditTotpRouteBody.contains("totpId < 0 -> displayTotpItems.firstOrNull { it.id == totpId }") &&
+            "Virtual IDs must wait for the first database result and route Bitwarden edits to the owning Login.",
+            totpViewModelSource.contains("if (id < 0) return allTotpItemsSource.first().firstOrNull { it.id == id }") &&
+                addEditTotpRouteBody.contains("if (totpId == 0L) null else totpViewModel.getTotpItemById(totpId)") &&
+                addEditTotpRouteBody.contains("if (totpId < 0 && item == null)") &&
+                addEditTotpRouteBody.contains("if (totpId < 0 && item?.bitwardenVaultId != null)") &&
+                addEditTotpRouteBody.contains("Screen.AddEditPassword.createRoute(-totpId)") &&
                 addEditTotpRouteBody.contains("totpId = if (totpId > 0) totpId else null")
         )
     }
