@@ -91,14 +91,20 @@ internal fun AuthenticatorDetailPaneContent(
     onNavigateToQuickTotpScan: () -> Unit
 ) {
     val totpItems by totpViewModel.totpItems.collectAsState()
-    val selectedTotpItem = remember(selectedTotpId, totpItems) {
-        selectedTotpId?.let { selectedId ->
-            totpItems.firstOrNull { it.id == selectedId }
+    val row = totpItems.firstOrNull { it.id == selectedTotpId }
+    val selectedTotpItem = if (row?.mdbxDatabaseId != null && !isAddingTotpInline) {
+        key(row.id, row.mdbxNativeRef) {
+            val native by produceState<takagi.ru.monica.data.SecureItem?>(null) {
+                value = totpViewModel.loadTotpForEditor(row.id)
+                if (value == null) onInlineTotpEditorBack()
+            }
+            native
         }
-    }
+    } else row
     val parsedTotpItems by totpViewModel.parsedTotpItems.collectAsState()
-    val selectedTotpData = remember(selectedTotpId, parsedTotpItems) {
-        parsedTotpItems.firstOrNull { it.item.id == selectedTotpId }?.totpData
+    val selectedTotpData = remember(selectedTotpItem, parsedTotpItems) {
+        if (selectedTotpItem?.mdbxDatabaseId != null) totpViewModel.parseTotpDataForDisplay(selectedTotpItem)
+        else parsedTotpItems.firstOrNull { it.item.id == selectedTotpId }?.totpData
     }
     val totpCategories by totpViewModel.categories.collectAsState()
 
@@ -124,6 +130,7 @@ internal fun AuthenticatorDetailPaneContent(
             localKeePassViewModel = localKeePassViewModel,
             onSave = { title, notes, totpData, isFavorite, targets, onComplete ->
                 totpViewModel.saveTotpAcrossTargets(
+                    onFailure = totpViewModel::showEditorFailure,
                     id = null,
                     title = title,
                     notes = notes,
@@ -188,6 +195,8 @@ internal fun AuthenticatorDetailPaneContent(
             initialCategoryId = selectedTotpData.categoryId,
             initialKeePassDatabaseId = selectedTotpItem.keepassDatabaseId,
             initialKeePassGroupPath = selectedTotpItem.keepassGroupPath,
+            initialMdbxDatabaseId = selectedTotpItem.mdbxDatabaseId,
+            initialMdbxFolderId = selectedTotpItem.mdbxFolderId,
             initialBitwardenVaultId = selectedTotpItem.bitwardenVaultId,
             initialBitwardenFolderId = selectedTotpItem.bitwardenFolderId,
             initialReplicaGroupId = selectedTotpItem.replicaGroupId,
@@ -198,6 +207,7 @@ internal fun AuthenticatorDetailPaneContent(
             localKeePassViewModel = localKeePassViewModel,
             onSave = { title, notes, totpData, isFavorite, targets, onComplete ->
                 totpViewModel.saveTotpAcrossTargets(
+                    onFailure = totpViewModel::showEditorFailure,
                     expectedMdbxRef = selectedTotpItem.mdbxNativeRef,
                     id = selectedTotpItem.id,
                     title = title,

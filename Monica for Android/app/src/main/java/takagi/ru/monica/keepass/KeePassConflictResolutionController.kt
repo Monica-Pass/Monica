@@ -31,10 +31,12 @@ internal class KeePassConflictResolutionController(
     private val mutableResolutionVersion = MutableStateFlow(0L)
     val resolutionVersion = mutableResolutionVersion.asStateFlow()
     private var reviewJob: Job? = null
-    private var generation = 0L
+    var generation = 0L
+        private set
 
     fun open(databaseId: Long, databaseName: String) {
-        if (mutableState.value?.resolving == true) return
+        val current = mutableState.value
+        if (current?.resolving == true || (current?.databaseId == databaseId && current.loading)) return
         reviewJob?.cancel()
         mutableState.value = KeePassConflictResolutionState(databaseId, databaseName)
         refresh()
@@ -64,6 +66,10 @@ internal class KeePassConflictResolutionController(
 
     fun dismiss() {
         if (mutableState.value?.resolving == true) return
+        invalidate()
+    }
+
+    fun invalidate() {
         ++generation
         reviewJob?.cancel()
         mutableState.value = null
@@ -84,6 +90,7 @@ internal class KeePassConflictResolutionController(
             preview.snapshot.items.any { item -> item.details.any { it.id !in selections } }
         ) return
 
+        val request = ++generation
         val reviewedSelections = selections.toMap()
         mutableState.value = current.copy(resolving = true, error = null)
         reviewJob = scope.launch {
@@ -98,9 +105,10 @@ internal class KeePassConflictResolutionController(
                     )
                 }
             } catch (cancelled: CancellationException) {
-                mutableState.value = failedReview(current, cancelled)
+                if (request == generation) mutableState.value = failedReview(current, cancelled)
                 throw cancelled
             }
+            if (request != generation) return@launch
             val resolved = result.getOrNull()
             if (resolved != null) {
                 mutableState.value = null

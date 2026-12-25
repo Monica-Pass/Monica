@@ -61,7 +61,9 @@ class OneDriveMdbxFileSource internal constructor(
     ): FileSourceEntry = withContext(Dispatchers.IO) {
         val normalizedParentPath = OneDriveKeePassFileSource.normalizeOptionalRemotePath(parentPath)
         val targetPath = OneDriveKeePassFileSource.buildChildPath(normalizedParentPath, name, strings = strings)
-        val writeResult = delegate(remotePath = targetPath).write(bytes, expectedVersion = null)
+        val current = statPath(targetPath)
+            ?: return@withContext delegate().createFileInDirectory(normalizedParentPath, name, bytes)
+        val writeResult = delegate(remotePath = targetPath).write(bytes, current.writeVersion)
         FileSourceEntry(
             name = name,
             path = targetPath,

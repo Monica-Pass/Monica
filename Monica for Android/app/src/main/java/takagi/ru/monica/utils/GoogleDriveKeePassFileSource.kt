@@ -65,7 +65,7 @@ class GoogleDriveKeePassFileSource(
     }
     suspend fun createFileInDirectory(parentPath: String?,name: String,bytes: ByteArray = byteArrayOf(),parentId: String? = null): FileSourceEntry {
         val parent = normalizeOptionalRemotePath(parentPath)
-        return files.create(directory(parent,parentId),name.trim(),bytes).entry(parent)
+        return files.createKdbx(directory(parent,parentId),name.trim(),bytes).entry(parent)
     }
     companion object {
         internal fun normalizeRemotePath(remotePath: String, strings: StringResolver): String {

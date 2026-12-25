@@ -1297,6 +1297,22 @@ class TotpViewModel internal constructor(
         followBoundPasswordStorage = totpData.boundPasswordId != null
     )
 
+    internal suspend fun loadTotpForEditor(id: Long): SecureItem? = try {
+        requireNotNull(getTotpItemById(id)).also { require(!it.isDeleted && it.itemType == ItemType.TOTP) }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        val message = if (failure is takagi.ru.monica.repository.MdbxDisclosureDeniedException) {
+            R.string.mdbx_item_disclosure_denied
+        } else R.string.inline_totp_edit_unavailable
+        showEditorFailure(strings.get(message))
+        null
+    }
+
+    internal fun showEditorFailure(message: String) {
+        applicationContext?.let { android.widget.Toast.makeText(it, message, android.widget.Toast.LENGTH_LONG).show() }
+    }
+
     fun saveTotpAcrossTargets(
         id: Long?,
         title: String,
@@ -1444,19 +1460,21 @@ class TotpViewModel internal constructor(
                             }
                             .forEach { repository.deleteItemById(it.id) }
                         }
+                        if (!allTargetsSaved) onFailure(strings.get(R.string.entry_message_storage_save_failed))
                         allTargetsSaved
                     }
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: takagi.ru.monica.repository.MdbxDisclosureDeniedException) {
+                onFailure(strings.get(R.string.mdbx_item_disclosure_denied))
+                false
             } catch (e: Exception) {
                 val failureMessage = applicationContext?.let {
                     e.toKeePassOperationException(AppLocaleStringResolver(it)).message
                 } ?: e.message.orEmpty()
-                Log.e(
-                    "TotpViewModel",
-                    "saveTotpAcrossTargets crashed id=$id targets=${targets.map(StorageTarget::stableKey)} error=${e::class.java.simpleName}: ${e.message}",
-                    e
-                )
-                onFailure(failureMessage)
+                Log.e("TotpViewModel", "saveTotpAcrossTargets crashed id=$id error=${e::class.java.simpleName}")
+                onFailure(if (targets.any { it is StorageTarget.Mdbx }) strings.get(R.string.save_failed) else failureMessage)
                 false
             }
             if (id == null && saved) settingsManager?.rememberCreatedLocation(targets.first(), SettingsManager.StorageTargetScope.TOTP)
@@ -1936,139 +1954,163 @@ class TotpViewModel internal constructor(
         deletingItemIds: Set<Long> = emptySet()
     ) {
         viewModelScope.launch {
-            val totpData = parseStoredTotpData(item)
-
-            if (totpData?.boundPasswordId != null && totpData.secret.isNotBlank()) {
-                val boundId = totpData.boundPasswordId
-                val password = passwordRepository.getPasswordEntryById(boundId)
-                if (password?.isLocalOnlyEntry() == true) {
-                    val itemKey = buildTotpIdentityKey(totpData)
-                    val resolved = try {
-                        withContext(Dispatchers.Default) {
-                            passwordRepository.clearLocalAccountAuthenticator(
-                                boundId = boundId,
-                                matchesKey = { buildTotpIdentityKeyFromRawKey(it) == itemKey },
-                                retainsBinding = { candidate, accountIds ->
-                                    candidate.id != item.id && candidate.id !in deletingItemIds &&
-                                        parseStoredTotpData(candidate)?.let { data ->
-                                            data.boundPasswordId in accountIds && buildTotpIdentityKey(data) == itemKey
-                                        } == true
-                                }
-                            )
-                        }
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        false
-                    }
-                    if (!resolved) {
-                        Log.w("TotpViewModel", "Cannot resolve local authenticator account; original data preserved")
-                        return@launch
-                    }
-                } else if (password != null) {
-                    val passwordKey = buildTotpIdentityKeyFromRawKey(password.authenticatorKey)
-                    val itemKey = buildTotpIdentityKey(totpData)
-                    val hasEquivalentBoundItem = repository.getItemsByType(ItemType.TOTP)
-                        .first()
-                        .any { candidate ->
-                            if (
-                                candidate.id == item.id ||
-                                candidate.id in deletingItemIds ||
-                                candidate.isDeleted
-                            ) {
-                                return@any false
-                            }
-                            val candidateData = parseStoredTotpData(candidate) ?: return@any false
-                            candidateData.boundPasswordId == boundId &&
-                                buildTotpIdentityKey(candidateData) == itemKey
-                        }
-                    if (passwordKey != null && passwordKey == itemKey && !hasEquivalentBoundItem) {
-                        if (password.bitwardenVaultId != null && password.bitwardenCipherId != null) {
-                            // For Bitwarden-linked passwords, mark as locally modified so sync can clear remote login.totp.
-                            passwordRepository.updatePasswordEntry(
-                                password.copy(
-                                    authenticatorKey = "",
-                                    bitwardenLocalModified = true,
-                                    updatedAt = Date()
-                                )
-                            )
-                            requestBitwardenMutationSync(password.bitwardenVaultId)
-                        } else {
-                            updatePasswordAuthenticatorKeyForStorage(boundId, "")
-                        }
+            var nativeDeleted = false
+            try {
+                if (item.mdbxDatabaseId != null && item.id > 0) {
+                    if (softDelete) repository.softDeleteItem(item) else repository.deleteItem(item)
+                    nativeDeleted = true
+                    applicationContext?.let {
+                        android.widget.Toast.makeText(it, strings.get(R.string.deleted), android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
-            }
-
-            // Virtual TOTP items are derived from password.authenticatorKey and are not persisted in secure_items.
-            if (item.id <= 0) {
-                return@launch
-            }
-
-            val vaultId = item.bitwardenVaultId
-            val cipherId = item.bitwardenCipherId
-            val isBitwardenCipher = vaultId != null && !cipherId.isNullOrBlank()
-
-            if (isBitwardenCipher) {
-                val queueResult = bitwardenRepository?.queueCipherDelete(
-                    vaultId = vaultId!!,
-                    cipherId = cipherId!!,
-                    entryId = item.id,
-                    itemType = BitwardenPendingOperation.ITEM_TYPE_TOTP
-                )
-                if (queueResult?.isFailure == true) {
-                    Log.e("TotpViewModel", "Queue Bitwarden delete failed: ${queueResult.exceptionOrNull()?.message}")
-                    return@launch
-                }
-            }
-
-            if (!softDelete || isBitwardenCipher) {
-                if (!keepassSecureItemDeleteExecutor.delete(item, useRecycleBin = softDelete || isBitwardenCipher)) {
-                    Log.e("TotpViewModel", "KeePass delete failed for totp id=${item.id}")
-                    return@launch
-                }
-            }
-
-            if (isBitwardenCipher) {
-                repository.updateItem(
-                    item.copy(
-                        isDeleted = true,
-                        deletedAt = Date(),
-                        updatedAt = Date(),
-                        bitwardenLocalModified = true
-                    )
-                )
-                requestBitwardenMutationSync(vaultId)
-
-                return@launch
-            }
-
-            if (softDelete) {
-                // 软删除：移动到回收站
-                repository.softDeleteItem(item)
-                // 记录移入回收站操作
-
-
-                if (!isBitwardenCipher && item.keepassDatabaseId != null) {
-                    viewModelScope.launch keepassDeleteSync@{
-                        if (keepassSecureItemDeleteExecutor.delete(item, useRecycleBin = true)) {
-                            Log.i("TotpViewModel", "KeePass trash delete synced for totp id=${item.id}")
-                            return@keepassDeleteSync
-                        }
-
-                        Log.e("TotpViewModel", "KeePass trash delete failed, reverting local trash state for totp id=${item.id}")
-                        repository.updateItem(item.copy(updatedAt = Date()))
-                    }
-                }
-            } else {
-                // 永久删除
-                repository.deleteItem(item)
-                // 删除操作 - 记录日志
-
+                deleteTotpAndBinding(item, softDelete, deletingItemIds, nativeDeleted)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val detail = if (error is takagi.ru.monica.repository.MdbxDisclosureDeniedException)
+                    R.string.mdbx_item_disclosure_denied else R.string.totp_temporarily_unavailable
+                val message = if (nativeDeleted) R.string.entry_message_passkey_binding_failed else R.string.delete_failed
+                showEditorFailure(strings.get(message, strings.get(detail)))
             }
         }
     }
-    
+
+    private suspend fun deleteTotpAndBinding(
+        item: SecureItem, softDelete: Boolean, deletingItemIds: Set<Long>, nativeDeleted: Boolean
+    ) {
+        val totpData = parseStoredTotpData(item)
+
+        if (totpData?.boundPasswordId != null && totpData.secret.isNotBlank()) {
+            val boundId = totpData.boundPasswordId
+            val password = passwordRepository.getPasswordEntryById(boundId)
+            if (password?.isLocalOnlyEntry() == true) {
+                val itemKey = buildTotpIdentityKey(totpData)
+                val resolved = try {
+                    withContext(Dispatchers.Default) {
+                        passwordRepository.clearLocalAccountAuthenticator(
+                            boundId = boundId,
+                            matchesKey = { buildTotpIdentityKeyFromRawKey(it) == itemKey },
+                            retainsBinding = { candidate, accountIds ->
+                                candidate.id != item.id && candidate.id !in deletingItemIds &&
+                                    parseStoredTotpData(candidate)?.let { data ->
+                                        data.boundPasswordId in accountIds && buildTotpIdentityKey(data) == itemKey
+                                    } == true
+                            }
+                        )
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                if (!resolved) {
+                    check(!nativeDeleted) { "Could not update authenticator binding" }
+                    Log.w("TotpViewModel", "Cannot resolve local authenticator account; original data preserved")
+                    return
+                }
+            } else if (password != null) {
+                val passwordKey = buildTotpIdentityKeyFromRawKey(password.authenticatorKey)
+                val itemKey = buildTotpIdentityKey(totpData)
+                val hasEquivalentBoundItem = repository.getItemsByType(ItemType.TOTP)
+                    .first()
+                    .any { candidate ->
+                        if (
+                            candidate.id == item.id ||
+                            candidate.id in deletingItemIds ||
+                            candidate.isDeleted
+                        ) {
+                            return@any false
+                        }
+                        val candidateData = parseStoredTotpData(candidate) ?: return@any false
+                        candidateData.boundPasswordId == boundId &&
+                            buildTotpIdentityKey(candidateData) == itemKey
+                    }
+                if (passwordKey != null && passwordKey == itemKey && !hasEquivalentBoundItem) {
+                    if (password.bitwardenVaultId != null && password.bitwardenCipherId != null) {
+                        // For Bitwarden-linked passwords, mark as locally modified so sync can clear remote login.totp.
+                        passwordRepository.updatePasswordEntry(
+                            password.copy(
+                                authenticatorKey = "",
+                                bitwardenLocalModified = true,
+                                updatedAt = Date()
+                            )
+                        )
+                        requestBitwardenMutationSync(password.bitwardenVaultId)
+                    } else {
+                        updatePasswordAuthenticatorKeyForStorage(boundId, "")
+                    }
+                }
+            }
+        }
+
+        // Virtual TOTP items are derived from password.authenticatorKey and are not persisted in secure_items.
+        if (nativeDeleted || item.id <= 0) {
+            return
+        }
+
+        val vaultId = item.bitwardenVaultId
+        val cipherId = item.bitwardenCipherId
+        val isBitwardenCipher = vaultId != null && !cipherId.isNullOrBlank()
+
+        if (isBitwardenCipher) {
+            val queueResult = bitwardenRepository?.queueCipherDelete(
+                vaultId = vaultId!!,
+                cipherId = cipherId!!,
+                entryId = item.id,
+                itemType = BitwardenPendingOperation.ITEM_TYPE_TOTP
+            )
+            if (queueResult?.isFailure == true) {
+                Log.e("TotpViewModel", "Queue Bitwarden delete failed: ${queueResult.exceptionOrNull()?.message}")
+                return
+            }
+        }
+
+        if (!softDelete || isBitwardenCipher) {
+            if (!keepassSecureItemDeleteExecutor.delete(item, useRecycleBin = softDelete || isBitwardenCipher)) {
+                Log.e("TotpViewModel", "KeePass delete failed for totp id=${item.id}")
+                return
+            }
+        }
+
+        if (isBitwardenCipher) {
+            repository.updateItem(
+                item.copy(
+                    isDeleted = true,
+                    deletedAt = Date(),
+                    updatedAt = Date(),
+                    bitwardenLocalModified = true
+                )
+            )
+            requestBitwardenMutationSync(vaultId)
+
+            return
+        }
+
+        if (softDelete) {
+            // 软删除：移动到回收站
+            repository.softDeleteItem(item)
+            // 记录移入回收站操作
+
+
+            if (!isBitwardenCipher && item.keepassDatabaseId != null) {
+                viewModelScope.launch keepassDeleteSync@{
+                    if (keepassSecureItemDeleteExecutor.delete(item, useRecycleBin = true)) {
+                        Log.i("TotpViewModel", "KeePass trash delete synced for totp id=${item.id}")
+                        return@keepassDeleteSync
+                    }
+
+                    Log.e("TotpViewModel", "KeePass trash delete failed, reverting local trash state for totp id=${item.id}")
+                    repository.updateItem(item.copy(updatedAt = Date()))
+                }
+            }
+        } else {
+            // 永久删除
+            repository.deleteItem(item)
+            // 删除操作 - 记录日志
+
+        }
+    }
+
     /**
      * 切换收藏状态
      */

@@ -17,4 +17,5 @@
     <string name="mdbx_client_mode_unsupported_title">暂不支持 Glitter</string>
     <string name="mdbx_client_mode_unsupported">Android 客户端暂未接入 Glitter。请选择 Sky、Multi 或 Power。已有数据库文件和记录会保留，不会自动降档或转换，请使用支持 Glitter 的客户端访问。</string>
     <string name="mdbx_password_disclosure_denied">当前设备不满足此 MDBX 库查看和自动填充密码的安全要求。请使用符合要求的设备，或将原始文件导入新建的 Sky 或 Multi 库。</string>
+    <string name="mdbx_item_disclosure_denied">当前设备不满足此 MDBX 库读取验证器的安全要求。请使用符合要求的设备。</string>
 </resources>

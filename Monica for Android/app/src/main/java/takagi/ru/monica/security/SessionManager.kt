@@ -179,6 +179,7 @@ object SessionManager {
             SecondarySessionManager.markLocked(clearRuntimeUnlockCache = false)
         }
         _lockGeneration.update { it + 1 }
+        takagi.ru.monica.utils.KeePassKdbxService.clearDecodedSessions()
         android.util.Log.d(TAG, "Session locked, PID=$processId")
     }
 

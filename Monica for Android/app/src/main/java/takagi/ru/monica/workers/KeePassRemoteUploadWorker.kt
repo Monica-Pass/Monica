@@ -16,7 +16,12 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import takagi.ru.monica.data.KeePassSyncPhase
+import takagi.ru.monica.data.KeepassRemoteSyncState
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.data.KeePassSyncStatus
+import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.isRemoteSource
 import takagi.ru.monica.security.SecurityManager
@@ -45,8 +50,16 @@ class KeePassRemoteUploadWorker(
         val skippedDatabaseIds = mutableSetOf<Long>()
         var drainedUploads = 0
         var drainSteps = 0
+        var retry = false
+        var failure: Result? = null
+        val generation = SessionManager.lockGeneration.value
 
         while (drainSteps < MAX_DRAIN_STEPS) {
+            // An unlock scans the durable queue again. Allow one retry for a racing
+            // KEEP request without backing off for hours while the app stays locked.
+            if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation) {
+                return if (runAttemptCount == 0) Result.retry() else Result.success()
+            }
             val initialTarget = requestedDatabaseId?.let { "keepass:$it" } ?: "keepass:any_pending"
             val targetDatabaseId = resolveTargetDatabaseId(requestedDatabaseId, skippedDatabaseIds)
             requestedDatabaseId = null
@@ -62,16 +75,15 @@ class KeePassRemoteUploadWorker(
                     SyncDiagnostics.skipped(taskId, initialTarget, "REMOTE_UPLOAD_WORKER", "no_pending")
                 }
                 Log.d(TAG, "KeePass remote upload worker drained uploads=$drainedUploads steps=$drainSteps")
-                return Result.success()
+                return if (retry) Result.retry() else failure ?: Result.success()
             }
 
             drainSteps += 1
-            when (val stepResult = uploadOnePendingDatabase(targetDatabaseId, drainSteps)) {
+            skippedDatabaseIds += targetDatabaseId
+            when (val stepResult = uploadOnePendingDatabase(targetDatabaseId, drainSteps, generation)) {
                 is UploadStepResult.Completed -> {
                     if (stepResult.uploaded) {
                         drainedUploads += 1
-                    } else {
-                        skippedDatabaseIds += targetDatabaseId
                     }
                     Log.d(
                         TAG,
@@ -79,35 +91,28 @@ class KeePassRemoteUploadWorker(
                     )
                 }
                 is UploadStepResult.Merged -> {
-                    skippedDatabaseIds += targetDatabaseId
                     Log.d(TAG, "KeePass remote upload worker merged with active sync db=$targetDatabaseId")
                 }
                 is UploadStepResult.Skipped -> {
-                    skippedDatabaseIds += targetDatabaseId
                     Log.d(TAG, "KeePass remote upload worker skipped db=$targetDatabaseId reason=${stepResult.reason}")
                 }
                 is UploadStepResult.Blocked -> {
                     if (stepResult.error.retryable && runAttemptCount < MAX_RETRY_COUNT) {
-                        return Result.retry()
+                        retry = true
+                    } else {
+                        failure = Result.failure(workDataOf(KEY_ERROR to stepResult.error.kind.name))
                     }
-                    return Result.failure(
-                        workDataOf(KEY_ERROR to (stepResult.error.redactedMessage ?: stepResult.error.kind.name))
-                    )
                 }
-                is UploadStepResult.Canceled -> {
-                    return Result.retry()
-                }
+                is UploadStepResult.Canceled -> return Result.retry()
                 is UploadStepResult.Failed -> {
                     val error = stepResult.error
                     Log.w(TAG, "KeePass remote upload worker failed db=$targetDatabaseId", error)
-                    if (isRemoteConflict(error)) {
-                        skippedDatabaseIds += targetDatabaseId
-                    } else if (error.isOneDriveAuthTemporarilyUnavailable()) {
-                        return Result.retry()
-                    } else if (runAttemptCount < MAX_RETRY_COUNT) {
-                        return Result.retry()
-                    } else {
-                        return Result.failure(workDataOf(KEY_ERROR to (error.message ?: "KeePass remote upload failed")))
+                    if (!isRemoteConflict(error)) {
+                        if (error.isOneDriveAuthTemporarilyUnavailable() || runAttemptCount < MAX_RETRY_COUNT) {
+                            retry = true
+                        } else {
+                            failure = Result.failure(workDataOf(KEY_ERROR to error.javaClass.simpleName))
+                        }
                     }
                 }
             }
@@ -126,7 +131,8 @@ class KeePassRemoteUploadWorker(
 
     private suspend fun uploadOnePendingDatabase(
         targetDatabaseId: Long,
-        drainStep: Int
+        drainStep: Int,
+        generation: Long,
     ): UploadStepResult {
         val taskId = SyncDiagnostics.nextTaskId("kp-worker")
         val target = "keepass:$targetDatabaseId"
@@ -163,6 +169,9 @@ class KeePassRemoteUploadWorker(
                 securityManager = SecurityManager(applicationContext)
             )
             try {
+                if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation) {
+                    return@requestAndAwait false
+                }
                 val uploaded = service.flushPendingRemoteUpload(targetDatabaseId)
                 SyncDiagnostics.success(
                     taskId = taskId,
@@ -227,24 +236,25 @@ class KeePassRemoteUploadWorker(
         requestedDatabaseId: Long?,
         skippedDatabaseIds: Set<Long>
     ): Long? = withContext(Dispatchers.IO) {
-        val dao = PasswordDatabase.getDatabase(applicationContext).localKeePassDatabaseDao()
-        if (requestedDatabaseId != null) {
-            val requested = dao.getDatabaseById(requestedDatabaseId)
-            if (requested != null && requested.isRemoteSource() && requestedDatabaseId !in skippedDatabaseIds) {
-                return@withContext requestedDatabaseId
-            }
-        }
-        dao.getAllDatabasesSync()
-            .asSequence()
-            .filter { it.isRemoteSource() }
-            .filter { it.lastSyncStatus == KeePassSyncStatus.PENDING_UPLOAD }
-            .filter { it.id !in skippedDatabaseIds }
-            .sortedByDescending { it.lastAccessedAt }
-            .firstOrNull()
-            ?.id
+        nextPendingDatabaseId(pendingDatabases(applicationContext), requestedDatabaseId, skippedDatabaseIds)
     }
 
     companion object {
+        internal fun hasPendingUpload(status: KeePassSyncStatus?, state: KeepassRemoteSyncState?): Boolean {
+            if (status == KeePassSyncStatus.CONFLICT || state?.syncPhase == KeePassSyncPhase.CONFLICT) return false
+            return state?.hasLocalChanges ?: (status == KeePassSyncStatus.PENDING_UPLOAD)
+        }
+
+        internal fun nextPendingDatabaseId(
+            pendingDatabases: List<LocalKeePassDatabase>,
+            requestedDatabaseId: Long?,
+            skippedDatabaseIds: Set<Long>,
+        ): Long? = pendingDatabases.asSequence()
+            .filter { it.id !in skippedDatabaseIds }
+            .sortedWith(compareByDescending<LocalKeePassDatabase> { it.id == requestedDatabaseId }
+                .thenByDescending { it.lastAccessedAt })
+            .firstOrNull()?.id
+
         private const val TAG = "KeePassRemoteUploadWorker"
         private const val WORK_NAME = "keepass_remote_upload_queue"
         private const val KEY_DATABASE_ID = "database_id"
@@ -270,13 +280,23 @@ class KeePassRemoteUploadWorker(
             WorkManager.getInstance(context.applicationContext)
                 .enqueueUniqueWork(
                     WORK_NAME,
-                    ExistingWorkPolicy.KEEP,
+                    ExistingWorkPolicy.REPLACE,
                     request
                 )
         }
 
-        fun enqueueIfPending(context: Context) {
-            enqueue(context.applicationContext, null)
+        private suspend fun pendingDatabases(context: Context): List<LocalKeePassDatabase> {
+            val database = PasswordDatabase.getDatabase(context.applicationContext)
+            val remote = database.localKeePassDatabaseDao().getAllDatabasesSync().filter { it.isRemoteSource() }
+            if (remote.isEmpty()) return emptyList()
+            val states = database.keepassRemoteSyncStateDao().getAllStates().first().associateBy { it.databaseId }
+            return remote.filter { hasPendingUpload(it.lastSyncStatus, states[it.id]) }
+        }
+
+        suspend fun enqueueIfPending(context: Context) {
+            if (pendingDatabases(context).isNotEmpty() && SessionManager.isUnlocked.value) {
+                enqueue(context.applicationContext)
+            }
         }
 
         private fun isRemoteConflict(error: Throwable): Boolean {

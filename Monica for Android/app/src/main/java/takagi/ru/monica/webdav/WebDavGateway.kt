@@ -24,6 +24,15 @@ import java.util.concurrent.TimeUnit
  */
 object WebDavGateway {
 
+    // Some PROPFIND implementations (including WsgiDAV) omit the HTTP quotes.
+    // Keep the persisted version unchanged and send exactly one strong entity tag.
+    internal fun ifMatchTag(value: String?): String? {
+        val tag = value?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("W/") } ?: return null
+        val opaque = tag.removeSurrounding("\"")
+        if (opaque.any { it == '"' || it.code !in 0x21..0x7e }) return null
+        return "\"$opaque\""
+    }
+
     fun attach(context: Context) = ServerTransport.attach(context)
 
     private val verifier by lazy { OkHttpClient().hostnameVerifier }
@@ -49,7 +58,7 @@ object WebDavGateway {
             .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .addInterceptor(PreemptiveBasicAuthInterceptor(credentials))
-            .addInterceptor(RateLimitInterceptor())
+            .addInterceptor(RateLimitInterceptor(credentials.username))
             .addInterceptor(UserAgentInterceptor())
             .addNetworkInterceptor { chain -> chain.proceed(chain.request()).secureCollectionRedirect() }
         return secureBuilder(builder, serverUrl, credentials).build()
@@ -139,7 +148,13 @@ object WebDavGateway {
     fun buildClient(credentials: WebDavCredentials, serverUrl: String): OkHttpSardine =
         OkHttpSardine(buildHttpClient(credentials, serverUrl))
 
-    /** 从任意 URL 字符串中提取 host；若无法解析返回空串。 */
+    /** Share server deadlines across paths on the same origin for one account. */
+    internal fun retryScope(url: HttpUrl, username: String): String =
+        "${url.scheme}://${url.host}:${url.port}/${username.trim()}"
+
+    internal fun retryScope(url: String, username: String): String =
+        WebDavUrlBuilder.normalizeServer(url).toHttpUrlOrNull()?.let { retryScope(it, username) }.orEmpty()
+
     fun hostOf(url: String): String = WebDavUrlBuilder.hostOf(url)
 
     private fun webDavTrustManager(host: String, guard: ServerCertificateGuard): X509TrustManager {

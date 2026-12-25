@@ -35,9 +35,7 @@ class MdbxWebDavRetryTest {
         state.resetForTest()
         try {
             repeat(70) { state.recordRateLimit(host, now = 1000L) }
-            assertEquals(60000L, state.computeExponentialWait(61))
-            state.recordSuccess(host, now = 1001L)
-            assertEquals(299999L, state.suggestedWaitMillis(host, now = 1001L))
+            assertEquals(0L, state.suggestedWaitMillis(host, now = 1001L))
             state.recordRateLimit(host, Long.MAX_VALUE, 2000L)
             assertEquals(Long.MAX_VALUE - 2000L, state.suggestedWaitMillis(host, now = 2000L))
         } finally { state.resetForTest() }

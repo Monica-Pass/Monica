@@ -634,16 +634,15 @@ fun AddEditTotpScreen(
         } else {
             null
         }
-        if (!originalUploaded.isNullOrBlank() && originalUploaded != currentUploaded) {
-            PasswordCustomIconStore.deleteIconFile(context, originalUploaded)
-        }
         onSave(title, notes, totpData, isFavorite, effectiveTargets) { saved ->
             if (!saved) {
                 isSaving = false
-                Toast.makeText(context, screenStrings.get(R.string.save_failed), Toast.LENGTH_SHORT).show()
                 return@onSave
             }
             isSaving = false
+            if (!originalUploaded.isNullOrBlank() && originalUploaded != currentUploaded) {
+                PasswordCustomIconStore.deleteIconFile(context, originalUploaded)
+            }
             hasSavedSuccessfully = true
         }
     }

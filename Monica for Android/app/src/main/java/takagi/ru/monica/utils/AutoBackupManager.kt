@@ -93,7 +93,7 @@ class AutoBackupManager(private val context: Context) {
      * 立即执行一次备份（用于测试或用户主动触发）。
      *
      * 使用 [ExistingWorkPolicy.KEEP] 避免同一分钟内多次点击取消正在执行的备份；
-     * 并在入队前检查 [WebDavBackoffState]，若目标主机仍处于 backoff 期，直接返回 false
+     * 并在入队前检查 [WebDavBackoffState]，若当前账号仍在服务端指定的等待期内，直接返回 false
      * 让 UI 提示用户稍后再试，而不是继续打穿服务器速率限制。
      *
      * @return true 表示任务已入队；false 表示由于 backoff 被拒绝或未配置服务器。
@@ -102,16 +102,8 @@ class AutoBackupManager(private val context: Context) {
         android.util.Log.d("AutoBackupManager", "Triggering immediate backup...")
 
         val webDavHelper = takagi.ru.monica.utils.WebDavHelper(context)
-        val serverUrl = webDavHelper.getCurrentConfig()?.serverUrl.orEmpty()
-        val host = WebDavGateway.hostOf(serverUrl)
-        if (host.isNotEmpty() && WebDavBackoffState.shouldBlock(host)) {
-            val waitMs = WebDavBackoffState.suggestedWaitMillis(host)
-            android.util.Log.w(
-                "AutoBackupManager",
-                "Refuse manual backup: host $host backoff for ${waitMs}ms"
-            )
-            return false
-        }
+        val config = webDavHelper.getCurrentConfig() ?: return false
+        if (WebDavBackoffState.shouldBlock(WebDavGateway.retryScope(config.serverUrl, config.username))) return false
 
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)

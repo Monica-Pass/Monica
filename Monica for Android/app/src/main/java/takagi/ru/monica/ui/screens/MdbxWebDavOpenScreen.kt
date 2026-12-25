@@ -149,6 +149,7 @@ private fun MdbxWebDavOpenForm(
                 selectedWebDavFile = null
                 listingError = when (WebDavErrorClassifier.classify(error).kind) {
                     WebDavErrorKind.AuthFailed -> R.string.webdav_error_auth_failed
+                    WebDavErrorKind.PermissionDenied -> R.string.keepass_webdav_load_files_failed
                     else -> R.string.keepass_webdav_load_files_failed
                 }
             }

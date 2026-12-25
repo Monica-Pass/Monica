@@ -39,7 +39,7 @@ class WebDavMdbxRemoteTransport internal constructor(
             null
         }
 
-    private val retry = MdbxWebDavRetry(WebDavGateway.hostOf(serverUrl))
+    private val retry = MdbxWebDavRetry(WebDavGateway.retryScope(serverUrl, username))
     private val source = WebDavMdbxFileSource(serverUrl, username, password, strings, metadataRetry = retry)
 
     override suspend fun testConnection() {

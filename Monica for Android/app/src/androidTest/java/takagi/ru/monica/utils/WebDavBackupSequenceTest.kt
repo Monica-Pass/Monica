@@ -206,7 +206,7 @@ class WebDavBackupSequenceTest {
                 StringResolver { id, _ -> "resource:$id" })
             val failure = runCatching { source.statPath("synthetic.mdbx.sync/head") }.exceptionOrNull()
             assertEquals(WebDavErrorKind.RateLimited, WebDavErrorClassifier.classify(failure).kind)
-            assertTrue(WebDavBackoffState.suggestedWaitMillis(server.hostName) > 250_000L)
+            assertTrue(WebDavBackoffState.suggestedWaitMillis(WebDavGateway.retryScope(server.url("/dav"), "")) > 250_000L)
             assertEquals("Cooldown stops MDBX before another network request", requestsAfterBackup, server.requestCount)
             assertEquals(listOf("PROPFIND", "PUT", "PROPFIND"),
                 List(requestsAfterBackup) { server.takeRequest().method })
@@ -223,7 +223,7 @@ class WebDavBackupSequenceTest {
             val archive = File.createTempFile("sequence-", ".zip", base.cacheDir).apply { writeText("synthetic") }
             try {
                 helper(context, server).uploadBackup(archive, true).getOrThrow()
-                assertFalse(WebDavBackoffState.shouldBlock(server.hostName))
+                assertFalse(WebDavBackoffState.shouldBlock(WebDavGateway.retryScope(server.url("/dav"), "")))
                 val source = WebDavMdbxFileSource(server.url("/dav").toString(), "", "",
                     StringResolver { id, _ -> "resource:$id" })
                 assertNotNull(source.statPath("synthetic.mdbx.sync/head"))

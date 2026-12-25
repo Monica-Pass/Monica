@@ -51,7 +51,7 @@ internal class WebDavMdbxObjectTransfer(metadataClient: OkHttpClient) {
                     MdbxRemoteWriteMode.CREATE_ONLY -> header("If-None-Match", "*")
                     MdbxRemoteWriteMode.IF_MATCH -> header(
                         "If-Match",
-                        expectedVersion?.takeIf(String::isNotBlank)
+                        WebDavGateway.ifMatchTag(expectedVersion)
                             ?: throw IllegalArgumentException(
                                 "WebDAV conditional replacement requires an ETag"
                             )

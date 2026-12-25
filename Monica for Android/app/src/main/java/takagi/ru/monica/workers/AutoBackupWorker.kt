@@ -28,7 +28,7 @@ import takagi.ru.monica.webdav.WebDavGateway
  * 自动 WebDAV 备份工作器。
  *
  * 与 OpenList 等有速率限制的 WebDAV 服务兼容的关键在于：
- * - 在调用前查询 [WebDavBackoffState]，若目标主机仍处于 backoff 或临时禁用期，
+ * - 在调用前查询 [WebDavBackoffState]，若账号仍在服务端指定的等待期内，
  *   直接返回 Result.success() 跳过本轮，避免持续冲击服务器。
  * - 业务调用失败后按 [WebDavErrorClassifier] 分类映射结果：
  *   - 速率限制 / 鉴权失败 / 方法不被支持 / 响应格式错误 → success（重试无意义）
@@ -165,28 +165,10 @@ class AutoBackupWorker(
                 return androidx.work.ListenableWorker.Result.success()
             }
 
-            val host = WebDavGateway.hostOf(
-                webDavHelper.getCurrentConfig()?.serverUrl.orEmpty()
-            )
-            if (host.isNotEmpty()) {
-                if (WebDavBackoffState.isTemporarilyDisabled(host)) {
-                    val waitMs = WebDavBackoffState.suggestedWaitMillis(host)
-                    android.util.Log.i(
-                        TAG,
-                        "Host $host temporarily disabled (${waitMs}ms remaining); skip."
-                    )
-                    SyncDiagnostics.blocked(taskId, target, trigger, "host_temporarily_disabled", startedAt)
-                    return androidx.work.ListenableWorker.Result.success()
-                }
-                if (WebDavBackoffState.shouldBlock(host)) {
-                    val waitMs = WebDavBackoffState.suggestedWaitMillis(host)
-                    android.util.Log.i(
-                        TAG,
-                        "Host $host backoff until +${waitMs}ms; skip."
-                    )
-                    SyncDiagnostics.blocked(taskId, target, trigger, "host_backoff", startedAt)
-                    return androidx.work.ListenableWorker.Result.success()
-                }
+            val config = webDavHelper.getCurrentConfig()
+            if (config != null && WebDavBackoffState.shouldBlock(WebDavGateway.retryScope(config.serverUrl, config.username))) {
+                SyncDiagnostics.blocked(taskId, target, trigger, "server_retry_after", startedAt)
+                return androidx.work.ListenableWorker.Result.retry()
             }
 
             android.util.Log.d(TAG, "Proceeding with backup (manual=$isManualTrigger)")
@@ -242,9 +224,6 @@ class AutoBackupWorker(
             )
 
             if (backupResult.isSuccess) {
-                if (host.isNotEmpty()) {
-                    WebDavBackoffState.recordSuccess(host)
-                }
                 val report = backupResult.getOrNull()
                 android.util.Log.d(TAG, "Auto backup completed: ${report?.getSummary(applicationContext)}")
                 if (report != null && report.hasIssues()) {
@@ -275,6 +254,7 @@ class AutoBackupWorker(
             return when (classified.kind) {
                 WebDavErrorKind.RateLimited,
                 WebDavErrorKind.AuthFailed,
+                WebDavErrorKind.PermissionDenied,
                 WebDavErrorKind.MethodNotAllowed,
                 WebDavErrorKind.MalformedResponse -> androidx.work.ListenableWorker.Result.success()
                 WebDavErrorKind.Timeout,
@@ -300,6 +280,7 @@ class AutoBackupWorker(
         return when (classified.kind) {
             WebDavErrorKind.RateLimited,
             WebDavErrorKind.AuthFailed,
+            WebDavErrorKind.PermissionDenied,
             WebDavErrorKind.MethodNotAllowed,
             WebDavErrorKind.MalformedResponse -> androidx.work.ListenableWorker.Result.success()
             else -> androidx.work.ListenableWorker.Result.retry()

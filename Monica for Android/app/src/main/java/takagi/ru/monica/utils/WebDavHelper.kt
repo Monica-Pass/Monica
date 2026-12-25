@@ -1728,10 +1728,6 @@ class WebDavHelper(
                         // 单次 PROPFIND（sardine.list 默认 Depth: 1）即可确认可达性与鉴权。
                         client.list(candidateUrl)
                         resolvedUrl = candidateUrl
-                        val host = takagi.ru.monica.webdav.WebDavGateway.hostOf(candidateUrl)
-                        if (host.isNotEmpty()) {
-                            takagi.ru.monica.webdav.WebDavBackoffState.recordSuccess(host)
-                        }
                         break
                     } catch (e: Exception) {
                         val classified = takagi.ru.monica.webdav.WebDavErrorClassifier.classify(e)
@@ -1752,7 +1748,7 @@ class WebDavHelper(
 
             val resolved = resolvedUrl
             if (resolved == null) {
-                val message = buildConnectionErrorMessage(lastClassified, lastCandidateTried)
+                val message = buildConnectionErrorMessage(lastClassified, lastCandidateTried, user)
                 return@withContext Result.failure(Exception(message, lastClassified?.cause))
             }
             return@withContext Result.success(resolved)
@@ -1762,7 +1758,8 @@ class WebDavHelper(
             val classified = takagi.ru.monica.webdav.WebDavErrorClassifier.classify(e)
             val message = buildConnectionErrorMessage(
                 classified,
-                takagi.ru.monica.webdav.WebDavUrlBuilder.normalizeServer(serverUrl)
+                takagi.ru.monica.webdav.WebDavUrlBuilder.normalizeServer(serverUrl),
+                user
             )
             Result.failure(Exception(message, e))
         }
@@ -1771,6 +1768,7 @@ class WebDavHelper(
     private fun buildConnectionErrorMessage(
         classified: takagi.ru.monica.webdav.WebDavErrorClassifier.ClassifiedError?,
         normalizedUrl: String,
+        user: String,
     ): String {
         val urlHint = if (normalizedUrl.isNotEmpty()) " ($normalizedUrl)" else ""
         val kind = classified?.kind ?: takagi.ru.monica.webdav.WebDavErrorKind.Unknown
@@ -1778,11 +1776,17 @@ class WebDavHelper(
             takagi.ru.monica.webdav.WebDavErrorKind.CertificateUntrusted ->
                 strings.get(R.string.backup_webdav_certificate_untrusted) + urlHint
             takagi.ru.monica.webdav.WebDavErrorKind.RateLimited -> {
-                val waitSec = ((classified?.retryAfterMillis ?: 0L) / 1000L).coerceAtLeast(1L)
-                context.getString(R.string.webdav_error_rate_limited, waitSec) + urlHint
+                val wait = classified?.retryAfterMillis ?: takagi.ru.monica.webdav.WebDavBackoffState.suggestedWaitMillis(
+                    takagi.ru.monica.webdav.WebDavGateway.retryScope(normalizedUrl, user)
+                )
+                if (wait > 0) context.getString(R.string.webdav_error_rate_limited, (wait - 1) / 1000 + 1) + urlHint
+                else context.getString(R.string.bitwarden_message_server_unavailable) + urlHint
             }
             takagi.ru.monica.webdav.WebDavErrorKind.AuthFailed ->
                 context.getString(R.string.webdav_error_auth_failed) + urlHint
+            takagi.ru.monica.webdav.WebDavErrorKind.PermissionDenied ->
+                context.getString(R.string.webdav_connection_failed,
+                    classified?.cause?.message ?: context.getString(R.string.import_data_unknown_error)) + urlHint
             takagi.ru.monica.webdav.WebDavErrorKind.MethodNotAllowed ->
                 context.getString(R.string.webdav_error_method_not_allowed) + urlHint
             takagi.ru.monica.webdav.WebDavErrorKind.NetworkUnreachable,
@@ -5993,7 +5997,8 @@ class WebDavHelper(
                     return false
                 }
                 takagi.ru.monica.webdav.WebDavErrorKind.RateLimited,
-                takagi.ru.monica.webdav.WebDavErrorKind.AuthFailed -> {
+                takagi.ru.monica.webdav.WebDavErrorKind.AuthFailed,
+                takagi.ru.monica.webdav.WebDavErrorKind.PermissionDenied -> {
                     android.util.Log.w(
                         "WebDavHelper",
                         "exists() failed for $url with kind=${classified.kind}"
@@ -6069,7 +6074,8 @@ class WebDavHelper(
             // 将底层异常归一为面向用户的错误消息，同时附带规范化 URL 便于排查
             val message = buildConnectionErrorMessage(
                 takagi.ru.monica.webdav.WebDavErrorClassifier.classify(e),
-                takagi.ru.monica.webdav.WebDavUrlBuilder.normalizeServer(serverUrl)
+                takagi.ru.monica.webdav.WebDavUrlBuilder.normalizeServer(serverUrl),
+                username
             )
             Result.failure(Exception(message, e))
         }

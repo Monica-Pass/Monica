@@ -464,13 +464,9 @@ class PasswordViewModel internal constructor(
             repository.monicaKeePassStore = store
             AttachmentContainer.bindOriginalKeePassStore(store)
             secureItemRepository?.bindMonicaKeePassStore(store)
-            viewModelScope.launch { SessionManager.isUnlocked.collect { if (!it) store.clear() } }
             viewModelScope.launch {
-                var previous = KeePassKdbxService.nativeLockVersions.value
-                KeePassKdbxService.nativeLockVersions.collect { current ->
-                    current.forEach { (id, version) -> if (version != (previous[id] ?: 0L)) store.clear(id) }
-                    previous = current
-                }
+                combine(SessionManager.lockGeneration, KeePassKdbxService.nativeLockVersions) { _, _ -> Unit }
+                    .collect { store.discardRevoked() }
             }
         }
     } else null

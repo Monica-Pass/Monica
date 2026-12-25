@@ -78,6 +78,15 @@ class WebDavConditionalWriterTest {
     }
 
     @Test
+    fun propfindTagsBecomeSingleHttpValidators() {
+        assertEquals("\"v1\"", WebDavGateway.ifMatchTag("v1"))
+        assertEquals("\"v1\"", WebDavGateway.ifMatchTag("\"v1\""))
+        assertEquals("\"*\"", WebDavGateway.ifMatchTag("*"))
+        assertEquals(null, WebDavGateway.ifMatchTag("W/\"v1\""))
+        assertEquals(null, WebDavGateway.ifMatchTag("\"v1\", \"v2\""))
+    }
+
+    @Test
     fun conditionalReplacementUsesExactEtag() = kotlinx.coroutines.runBlocking<Unit> {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(204))

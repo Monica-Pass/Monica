@@ -17,4 +17,5 @@
     <string name="mdbx_client_mode_unsupported_title">Glitter non è ancora supportato</string>
     <string name="mdbx_client_mode_unsupported">Il client Android non supporta ancora Glitter. Scegli Sky, Multi o Power. I file e i record del database esistenti vengono conservati senza downgrade o conversione automatici. Utilizzare un client che supporti Glitter per accedervi.</string>
     <string name="mdbx_password_disclosure_denied">I criteri MDBX impediscono di visualizzare e compilare automaticamente le password su questo dispositivo. Usa un dispositivo compatibile o importa il file originale in una nuova cassaforte Sky o Multi.</string>
+    <string name="mdbx_item_disclosure_denied">Questo dispositivo non soddisfa i requisiti di sicurezza per leggere gli autenticatori in questo database MDBX. Usa un dispositivo compatibile.</string>
 </resources>

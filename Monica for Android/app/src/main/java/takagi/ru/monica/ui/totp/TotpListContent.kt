@@ -461,7 +461,7 @@ fun TotpListContent(
         }
 
         ui.itemToDelete.value = item
-        ui.deletedItemIds.value = ui.deletedItemIds.value + item.id
+        if (item.mdbxDatabaseId == null) ui.deletedItemIds.value = ui.deletedItemIds.value + item.id
     }
 
     fun requestBatchDelete() {
@@ -1414,7 +1414,7 @@ private fun TotpDeleteConfirmDialogs(
             onConfirm = {
                 pendingBoundSingleDeleteState.value = null
                 itemToDeleteState.value = item
-                deletedItemIdsState.value = deletedItemIdsState.value + item.id
+                if (item.mdbxDatabaseId == null) deletedItemIdsState.value = deletedItemIdsState.value + item.id
             }
         )
     }
@@ -1436,7 +1436,14 @@ private fun TotpDeleteConfirmDialogs(
 
     // 单项删除确认对话框(支持指纹和密码验证)
     itemToDeleteState.value?.let { item ->
-        val targetItem = remember { item }
+        val targetItem = remember(item) { item }
+        val confirmDelete: () -> Unit = {
+            itemToDeleteState.value = null
+            onDeleteTotp(targetItem)
+            if (targetItem.mdbxDatabaseId == null) {
+                Toast.makeText(context, context.getString(R.string.deleted), Toast.LENGTH_SHORT).show()
+            }
+        }
         DeleteConfirmDialog(
             itemTitle = item.title,
             itemType = stringResource(R.string.item_type_authenticator),
@@ -1447,27 +1454,10 @@ private fun TotpDeleteConfirmDialogs(
                 deletedItemIdsState.value = deletedItemIdsState.value - item.id
                 itemToDeleteState.value = null
             },
-            onConfirmWithoutVerification = {
-                onDeleteTotp(item)
-                Toast.makeText(context, context.getString(R.string.deleted), Toast.LENGTH_SHORT).show()
-                itemToDeleteState.value = null
-            },
-            onPasswordVerified = {
-                itemToDeleteState.value = null
-                onDeleteTotp(targetItem)
-                Toast.makeText(context, context.getString(R.string.deleted), Toast.LENGTH_SHORT).show()
-            },
+            onConfirmWithoutVerification = confirmDelete,
+            onPasswordVerified = confirmDelete,
             isRequestCurrent = { itemToDeleteState.value == targetItem },
-            onConfirmWithBiometric = {
-                // 指纹验证成功，直接删除
-                onDeleteTotp(item)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.deleted),
-                    Toast.LENGTH_SHORT
-                ).show()
-                itemToDeleteState.value = null
-            }
+            onConfirmWithBiometric = confirmDelete
         )
     }
 
@@ -1478,7 +1468,9 @@ private fun TotpDeleteConfirmDialogs(
             showBatchDeleteDialogState.value = false
             coroutineScope.launch {
                 viewModel.deleteTotpItems(targetItems)
-                Toast.makeText(context, context.getString(R.string.deleted_items, targetItems.size), Toast.LENGTH_SHORT).show()
+                if (targetItems.none { it.mdbxDatabaseId != null }) {
+                    Toast.makeText(context, context.getString(R.string.deleted_items, targetItems.size), Toast.LENGTH_SHORT).show()
+                }
                 isSelectionModeState.value = false
                 selectedItemsState.value = emptySet()
             }

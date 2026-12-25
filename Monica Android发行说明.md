@@ -4,11 +4,17 @@
 
 ## 中文
 
-<<<<<<< HEAD
-- 新建或打开 KeePass、MDBX 数据库时，可选择复用全量备份的 WebDAV 服务器和登录凭据，数据库目录和主密码仍可单独设置。
-=======
 - 修复 Bitwarden 登录项保存两步验证码时可能多出本地副本、同步误报失败的问题。编辑绑定的验证码会打开所属登录项，网页端修改或清空验证码后，验证器列表会按同一保险库内的条目修订时间更新。
->>>>>>> 110f30a8af (Fix Bitwarden login TOTP ownership and web sync projections [skip ci])
+
+- 解锁 Monica 后，已接入的 KDBX 库可用保存的凭据重新打开。应用运行期间主动锁定的库仍需验证。重新接入同一路径时核对密钥文件内容，避免沿用旧副本。
+- 锁定 Monica 后，之前打开的 KDBX 编辑页和冲突处理页不能继续写入。解锁后重试有本地改动的失败上传，保留待处理的冲突。
+- 在 WebDAV 和 OneDrive 新建 KDBX 后核对读回的文件内容，防止误接入被其他设备替换的同名文件。
+- 修复 MDBX 验证器在设备无权读取时仍写入、同步后编辑或删除闪退的问题。旧版遗留条目经核对后可移入回收站。
+- 在发起同步的页面显示 KDBX 冲突。远端只有版本号变化时核对内容并按新版本写回，双方都修改时保留冲突。WebDAV 新建文件时防止覆盖同名文件，上传 KDBX 工作副本前核对文件内容，避免服务器复用版本标记时覆盖他人的修改。取消本地固定五分钟封锁，按服务器和账号遵守明确的等待时间。
+- 减少 Google Drive 新建小型 KDBX 和首次写入时的网络往返，保留回读校验。OneDrive 写回要求远端版本。
+- 分片上传时按 OneDrive 返回的续传范围发送后续数据，避免只按本地已发送范围推算进度。WebDAV 403 显示权限拒绝，不再误报为用户名或密码错误。
+
+- 新建或打开 KeePass、MDBX 数据库时，可选择复用全量备份的 WebDAV 服务器和登录凭据，数据库目录和主密码仍可单独设置。
 
 - 移除「Dock 与 FAB」中长按排序时只覆盖部分卡片的白色高亮。
 
@@ -109,11 +115,17 @@
 
 ## English
 
-<<<<<<< HEAD
-- When creating or opening a KeePass or MDBX database, you can reuse the WebDAV server and sign-in credentials from full backups. The database location and master password stay separate.
-=======
 - Fixed duplicate local authenticators and spurious sync failures when saving a Bitwarden login with a two-step verification code. Editing a bound code opens its login. After a web edit or removal, the authenticator list uses the latest synced revision of that item in the same vault.
->>>>>>> 110f30a8af (Fix Bitwarden login TOTP ownership and web sync projections [skip ci])
+
+- After you unlock Monica, registered KDBX databases reopen with saved credentials. A database you manually lock still requires verification during that app session. Reconnecting to the same path checks the key file contents before reusing a saved copy.
+- Locking Monica stops earlier KDBX editors and conflict reviews from writing changes. Unlocking retries failed uploads with local changes and leaves conflicts for review.
+- Verify newly created KDBX files on WebDAV and OneDrive before connecting them so a replacement at the same path cannot be registered by mistake.
+- Check MDBX read access before saving an authenticator. Editing or deleting an inaccessible authenticator no longer crashes the app. Verified entries left by an earlier save can be moved to trash.
+- Show KDBX conflicts where sync was requested. Check file contents before retrying a metadata-only version change and preserve conflicting edits. WebDAV creates use a no-overwrite condition. Check remote contents before uploading a KDBX working copy to detect edits even when the server reuses a version tag. Retry delays now follow server instructions per account and origin, removing the fixed five-minute lockout.
+- Reduce Google Drive round trips for small KDBX files and first writes while retaining read-back verification. Require a remote version for OneDrive updates.
+- Resume OneDrive chunk uploads from the ranges returned by the server. Report WebDAV 403 as a permission denial instead of a username or password error.
+
+- When creating or opening a KeePass or MDBX database, you can reuse the WebDAV server and sign-in credentials from full backups. The database location and master password stay separate.
 
 - Removed the partial white highlight when pressing and holding a Dock row to reorder it in Dock & FAB.
 

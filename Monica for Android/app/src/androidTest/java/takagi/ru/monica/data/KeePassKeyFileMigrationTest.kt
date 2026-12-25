@@ -4,12 +4,35 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertTrue
+import android.net.Uri
+import org.junit.Assert.*
+import takagi.ru.monica.utils.KeePassKeyFileStore
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class KeePassKeyFileMigrationTest {
+    @Test fun rebindingUsesVerifiedBytesAndPreservesTheOriginalRecoveryFile() {
+        val store = KeePassKeyFileStore(InstrumentationRegistry.getInstrumentation().targetContext)
+        val uri = Uri.parse("content://fixture/keyfile")
+        val bytes = java.security.SecureRandom().generateSeed(32)
+        val stored = store.copyBytes(bytes, "test.key")
+        try {
+            val registration = store.rebindVerifiedKeyFile(
+                LocalKeePassDatabase(name = "Fixture", filePath = "fixture.kdbx"), uri, bytes, stored
+            )
+            assertEquals(stored.relativePath, store.rebindVerifiedKeyFile(registration, uri, bytes).keyFileInternalPath)
+            assertNull(store.rebindVerifiedKeyFile(registration, uri, byteArrayOf(2)).keyFileInternalPath)
+            val passwordOnly = store.rebindVerifiedKeyFile(registration, null, null)
+            assertNull(passwordOnly.keyFileInternalPath)
+            assertNull(passwordOnly.keyFileUri)
+            assertNull(passwordOnly.keyFileFingerprint)
+            assertArrayEquals(bytes, store.read(registration))
+        } finally {
+            store.deleteInternal(stored.relativePath)
+        }
+    }
+
     @Test
     fun migration77To78AddsPrivateKeyFileMetadataAndIndex() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

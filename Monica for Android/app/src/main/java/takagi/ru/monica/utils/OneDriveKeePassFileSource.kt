@@ -100,7 +100,7 @@ private data class ParentReferenceDto(
 @Serializable
 private data class OneDriveUploadSessionResponseDto(
     @SerialName("uploadUrl")
-    val uploadUrl: String,
+    val uploadUrl: String = "",
     @SerialName("expirationDateTime")
     val expirationDateTime: String? = null,
     @SerialName("nextExpectedRanges")
@@ -307,10 +307,8 @@ class OneDriveKeePassFileSource private constructor(
     ): FileSourceWriteResult = withContext(Dispatchers.IO) {
         requireRemotePath()
         val token = accessToken()
-        val headers = expectedVersion
-            ?.takeIf { it.isNotBlank() }
-            ?.let { mapOf("If-Match" to it) }
-            .orEmpty()
+        if (expectedVersion.isNullOrBlank()) throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+        val headers = mapOf("If-Match" to expectedVersion)
         if (bytes.size > LARGE_UPLOAD_THRESHOLD_BYTES) {
             return@withContext uploadLargeFile(
                 accessToken = token,
@@ -559,6 +557,7 @@ class OneDriveKeePassFileSource private constructor(
         )
         val session = json.decodeFromString<OneDriveUploadSessionResponseDto>(sessionPayload)
         var offset = 0
+        var stalledResponses = 0
         while (offset < bytes.size) {
             val endExclusive = minOf(offset + UPLOAD_CHUNK_SIZE_BYTES, bytes.size)
             val chunk = bytes.copyOfRange(offset, endExclusive)
@@ -576,9 +575,14 @@ class OneDriveKeePassFileSource private constructor(
                         return item.toWriteResult()
                     }
                     202 -> {
-                        offset = endExclusive
+                        val nextOffset = nextExpectedOffset(responseBody, endExclusive.toLong(), bytes.size.toLong()).toInt()
+                        stalledResponses = if (nextOffset == offset) stalledResponses + 1 else 0
+                        if (stalledResponses > MAX_STALLED_UPLOAD_RESPONSES) {
+                            throw IOException("OneDrive upload session did not advance after repeated continuation requests")
+                        }
+                        offset = nextOffset
                     }
-                    412 -> throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+                    409, 412 -> throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
                     else -> throw IOException(
                         responseBody.ifBlank { strings.get(R.string.cloud_message_upload_http, "OneDrive", response.code) }
                     )
@@ -615,6 +619,7 @@ class OneDriveKeePassFileSource private constructor(
         val session = json.decodeFromString<OneDriveUploadSessionResponseDto>(sessionPayload)
         RandomAccessFile(source, "r").use { input ->
             var offset = 0L
+            var stalledResponses = 0
             while (offset < totalSize) {
                 val remaining = totalSize - offset
                 val chunkSize = minOf(remaining, UPLOAD_CHUNK_SIZE_BYTES.toLong()).toInt()
@@ -635,8 +640,16 @@ class OneDriveKeePassFileSource private constructor(
                             val item = json.decodeFromString<OneDriveDriveItemDto>(responseBody)
                             return item.toWriteResult()
                         }
-                        202 -> offset = endExclusive
-                        409 -> throw IOException(strings.get(R.string.cloud_message_immutable_exists))
+                        202 -> {
+                            val nextOffset = nextExpectedOffset(responseBody, endExclusive, totalSize)
+                            stalledResponses = if (nextOffset == offset) stalledResponses + 1 else 0
+                            if (stalledResponses > MAX_STALLED_UPLOAD_RESPONSES) {
+                                throw IOException("OneDrive upload session did not advance after repeated continuation requests")
+                            }
+                            offset = nextOffset
+                        }
+                        409 -> if ("If-Match" in headers) throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+                            else throw IOException(strings.get(R.string.cloud_message_immutable_exists))
                         412 -> throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
                         else -> throw IOException(
                             responseBody.ifBlank { strings.get(R.string.cloud_message_upload_http, "OneDrive", response.code) }
@@ -646,6 +659,17 @@ class OneDriveKeePassFileSource private constructor(
             }
         }
         throw IOException(strings.get(R.string.cloud_message_upload_unconfirmed, "OneDrive"))
+    }
+
+    internal fun nextExpectedOffset(responseBody: String, fallback: Long, totalSize: Long): Long {
+        val nextOffset = runCatching {
+            json.decodeFromString<OneDriveUploadSessionResponseDto>(responseBody)
+                .nextExpectedRanges.firstOrNull()?.substringBefore('-')?.toLongOrNull()
+        }.getOrNull() ?: return fallback
+        if (nextOffset !in 0L..totalSize) {
+            throw IOException("OneDrive upload session returned an invalid continuation offset")
+        }
+        return nextOffset
     }
 
     private suspend fun executeJsonRequest(
@@ -669,7 +693,7 @@ class OneDriveKeePassFileSource private constructor(
         httpClient.newCall(request).execute().use { response ->
             val responseBody = response.body?.string().orEmpty()
             if (response.code !in expectedStatusCodes) {
-                if (response.code == 412) {
+                if (response.code == 412 || (response.code == 409 && "If-Match" in headers)) {
                     throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
                 }
                 throw OneDriveHttpException(response.code, responseBody, strings = strings)
@@ -808,6 +832,7 @@ class OneDriveKeePassFileSource private constructor(
         private const val GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0"
         private const val LARGE_UPLOAD_THRESHOLD_BYTES = 2 * 1024 * 1024
         private const val UPLOAD_CHUNK_SIZE_BYTES = 320 * 1024 * 16
+        private const val MAX_STALLED_UPLOAD_RESPONSES = 3
         private val sharedHttpClient = OkHttpClient.Builder().addInterceptor(OneDriveRequestMonitor()).build()
 
         internal fun encodePathSegment(value: String): String = buildString {

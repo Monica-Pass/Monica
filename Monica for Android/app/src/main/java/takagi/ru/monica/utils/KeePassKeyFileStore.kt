@@ -22,6 +22,27 @@ class KeePassKeyFileStore(
     private val root = File(appContext.noBackupFilesDir, ROOT_DIRECTORY)
     private val securityManager = takagi.ru.monica.security.SecurityManager(appContext)
 
+    /** Rebinding a URI is also a credential change, even when the URI string is identical. */
+    internal fun rebindVerifiedKeyFile(
+        database: LocalKeePassDatabase,
+        uri: Uri?,
+        verifiedBytes: ByteArray?,
+        stored: StoredKeyFile? = null,
+    ): LocalKeePassDatabase {
+        require((uri == null) == (verifiedBytes == null))
+        val fingerprint = verifiedBytes?.let { fingerprint(it) }
+        val retained = database.keyFileInternalPath?.takeIf { path ->
+            stored == null && fingerprint != null && uri.toString() == database.keyFileUri &&
+                runCatching { fingerprint(readInternal(path)) == fingerprint }.getOrDefault(false)
+        }
+        return database.copy(
+            keyFileUri = uri?.toString(),
+            keyFileInternalPath = stored?.relativePath ?: retained,
+            keyFileName = stored?.fileName ?: uri?.lastPathSegment?.substringAfterLast('/'),
+            keyFileFingerprint = fingerprint,
+        )
+    }
+
     fun copyFromUri(uri: Uri, displayName: String? = null): StoredKeyFile {
         val bytes = appContext.contentResolver.readKeePassKeyFileBytes(
             uri = uri,
