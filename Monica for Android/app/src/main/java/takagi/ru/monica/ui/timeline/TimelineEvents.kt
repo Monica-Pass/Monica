@@ -38,7 +38,13 @@ internal data class TimelineEvent(
     val inTrash: Boolean = false,
 )
 
-internal data class TimelineSource(val name: String, val lastSync: Long? = null)
+internal data class TimelineSource(
+    val name: String,
+    val lastSync: Long? = null,
+    val kind: TimelineSourceKind? = null,
+) {
+    fun resolvedKind(vaultKey: String): TimelineSourceKind = kind ?: timelineSourceKindForVaultKey(vaultKey)
+}
 
 internal fun timelineEvents(
     resources: Resources,

@@ -46,9 +46,9 @@ class SteamMarketListingsDeviceTest {
         compose.setContent {
             MonicaTheme {
                 takagi.ru.monica.steam.ui.SteamInventoryContent(
-                    account, listOf(account), state, stacks, false, false, {}, {}, false,
+                    account, state, stacks, false, false, {}, {}, false,
                     rememberPullToSearchState(false, 100f, 200f) {}, emptySet(),
-                    {}, {}, { loads++ }, {}, {}, {}, {}
+                    {}, { loads++ }, {}, {}, {}, {}
                 )
             }
         }
@@ -119,9 +119,9 @@ class SteamMarketListingsDeviceTest {
             MonicaTheme {
                 Surface {
                     SteamMarketListingsContent(
-                        account, listOf(account), state.value, state.value.listings, false,
+                        account, state.value, state.value.listings, false,
                         rememberPullToSearchState(false, 100f, 200f) {}, emptySet(),
-                        onSelectAccount = {}, onLoadMore = { loads++ }, onToggleSelection = {},
+                        onLoadMore = { loads++ }, onToggleSelection = {},
                         onClearSelection = {}, onSelectAll = {}, onRequestCancelListings = {}
                     )
                 }

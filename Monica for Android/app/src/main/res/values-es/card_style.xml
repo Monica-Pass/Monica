@@ -1,0 +1,19 @@
+<resources>
+    <string name="card_style_artwork">Diseño</string>
+    <string name="card_style_effects">Efectos</string>
+    <string name="card_style_content">Contenido</string>
+    <string name="card_style_match">Elegir diseño automáticamente</string>
+    <string name="card_style_brightness">Brillo</string>
+    <string name="card_style_blur">Desenfoque gaussiano</string>
+    <string name="card_style_reset_effects">Restablecer efectos</string>
+    <string name="card_style_layout">Distribución</string>
+    <string name="card_style_layout_brand">Marca</string>
+    <string name="card_style_layout_bank">Tarjeta bancaria</string>
+    <string name="card_style_layout_ticket">Entrada</string>
+    <string name="card_style_layout_poster">Póster numérico</string>
+    <string name="card_style_layout_badge">Insignia</string>
+    <string name="card_style_layout_rail">Barra lateral</string>
+    <string name="card_style_weight">Grosor de letra</string>
+    <string name="card_style_width">Ancho de letra</string>
+    <string name="card_style_font">Google Sans Flex</string>
+</resources>

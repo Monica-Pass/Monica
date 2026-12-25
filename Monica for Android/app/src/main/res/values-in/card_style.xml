@@ -1,0 +1,19 @@
+<resources>
+    <string name="card_style_artwork">Desain</string>
+    <string name="card_style_effects">Efek</string>
+    <string name="card_style_content">Isi kartu</string>
+    <string name="card_style_match">Cocokkan desain otomatis</string>
+    <string name="card_style_brightness">Kecerahan</string>
+    <string name="card_style_blur">Buram Gaussian</string>
+    <string name="card_style_reset_effects">Atur ulang efek</string>
+    <string name="card_style_layout">Tata letak</string>
+    <string name="card_style_layout_brand">Merek</string>
+    <string name="card_style_layout_bank">Kartu bank</string>
+    <string name="card_style_layout_ticket">Tiket</string>
+    <string name="card_style_layout_poster">Poster angka</string>
+    <string name="card_style_layout_badge">Lencana</string>
+    <string name="card_style_layout_rail">Bilah samping</string>
+    <string name="card_style_weight">Ketebalan huruf</string>
+    <string name="card_style_width">Lebar huruf</string>
+    <string name="card_style_font">Google Sans Flex</string>
+</resources>

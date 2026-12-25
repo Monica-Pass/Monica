@@ -1513,10 +1513,13 @@ private fun TimelineEventCard(
                         contentColor = visual.content,
                     )
                     if (event.source.isNotBlank()) {
+                        val sourceKind = timelineSourceKindForVaultKey(event.vault)
                         MetadataChip(
                             text = event.source,
                             containerColor = cs.surfaceContainerHigh,
                             contentColor = cs.onSurfaceVariant,
+                            leadingIcon = sourceKind.icon,
+                            leadingIconDescription = stringResource(sourceKind.labelRes),
                         )
                     }
                     if (largeText && event.time.isNotBlank()) {
@@ -1548,20 +1551,43 @@ private fun MetadataChip(
     text: String,
     containerColor: Color,
     contentColor: Color,
+    leadingIcon: ImageVector? = null,
+    leadingIconDescription: String? = null,
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = containerColor,
         contentColor = contentColor,
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
+        if (leadingIcon != null) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = leadingIconDescription,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
     }
 }
 

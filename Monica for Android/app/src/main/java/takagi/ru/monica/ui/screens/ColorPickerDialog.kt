@@ -1,6 +1,12 @@
 package takagi.ru.monica.ui.screens
 
 import android.graphics.Color as AndroidColor
+import android.os.SystemClock
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +45,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -53,7 +60,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.components.MonicaSliderTrackThickness
+import takagi.ru.monica.ui.components.MonicaSliderWheelDiameter
+import takagi.ru.monica.ui.components.MonicaSliderWheelPathCache
+import takagi.ru.monica.ui.components.MonicaSliderWheelRollTweenMs
 import takagi.ru.monica.ui.components.OutlinedTextField
+import takagi.ru.monica.ui.components.SliderTickGate
+import takagi.ru.monica.ui.components.drawMonicaSliderWheel
+import takagi.ru.monica.ui.components.monicaSliderWheelRotation
+import takagi.ru.monica.ui.components.rememberMonicaSliderMotionEnabled
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -131,7 +147,8 @@ fun ColorPickerDialog(
                 Text(stringResource(R.string.select_color), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, stringResource(R.string.close)) }
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+            val scrollState = rememberScrollState()
+            Column(Modifier.weight(1f, fill = false).verticalScroll(scrollState)
                 .padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerHigh) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -170,7 +187,10 @@ fun ColorPickerDialog(
                     }
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    // Both controls consume vertical drags. Keep their full range within the scroll viewport.
+                    val viewportHeight = with(LocalDensity.current) { scrollState.viewportSize.toDp() }
                     val planeHeight = (maxWidth - 60.dp).coerceIn(180.dp, 280.dp)
+                        .coerceAtMost(viewportHeight.coerceAtLeast(96.dp))
                     Row(Modifier.fillMaxWidth().height(planeHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         SaturationValuePlane(hue, saturation, brightness,
                             onChange = { s, v -> focus.clearFocus(); editHsv(s = s, v = v) },
@@ -214,20 +234,29 @@ fun ColorPickerDialog(
 
 /** Consume from down, so the scrolling sheet cannot steal a color drag. */
 @Composable
-private fun Modifier.colorDrag(onPosition: (Offset, Size) -> Unit): Modifier {
+private fun Modifier.colorDrag(
+    onDragStateChange: (Boolean) -> Unit = {},
+    onPosition: (Offset, Size) -> Unit,
+): Modifier {
     val latest by rememberUpdatedState(onPosition)
+    val latestDragState by rememberUpdatedState(onDragStateChange)
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             down.consume()
-            latest(down.position, Size(size.width.toFloat(), size.height.toFloat()))
-            do {
-                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                if (change.pressed) {
-                    change.consume()
-                    latest(change.position, Size(size.width.toFloat(), size.height.toFloat()))
-                }
-            } while (change.pressed)
+            latestDragState(true)
+            try {
+                latest(down.position, Size(size.width.toFloat(), size.height.toFloat()))
+                do {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.pressed) {
+                        change.consume()
+                        latest(change.position, Size(size.width.toFloat(), size.height.toFloat()))
+                    }
+                } while (change.pressed)
+            } finally {
+                latestDragState(false)
+            }
         }
     }
 }
@@ -272,21 +301,123 @@ private fun Modifier.pickerProgress(label: String, value: Float, max: Float, cha
 
 @Composable
 private fun HueStrip(hue: Float, label: String, onChange: (Float) -> Unit, modifier: Modifier) {
-    val inset = with(LocalDensity.current) { 12.dp.toPx() }
+    val density = LocalDensity.current
     val focus = LocalFocusManager.current
-    Canvas(modifier.testTag("picker_hue").pickerProgress(label, hue, 360f, onChange)
-        .colorDrag { p, size ->
-            focus.clearFocus()
-            onChange(((p.y - inset) / (size.height - 2 * inset)).coerceIn(0f, 1f) * 360f)
-        }) {
-        drawRoundRect(Brush.verticalGradient(HueColors, startY = inset, endY = size.height - inset),
-            topLeft = Offset(8.dp.toPx(), 0f), size = Size(size.width - 16.dp.toPx(), size.height),
-            cornerRadius = CornerRadius(16.dp.toPx()))
-        val y = inset + hue / 360f * (size.height - 2 * inset)
-        val origin = Offset(3.dp.toPx(), y - 7.dp.toPx())
-        val thumbSize = Size(size.width - 6.dp.toPx(), 14.dp.toPx())
-        drawRoundRect(Color.Black.copy(alpha = .8f), origin, thumbSize, CornerRadius(7.dp.toPx()), style = Stroke(5.dp.toPx()))
-        drawRoundRect(Color.White, origin, thumbSize, CornerRadius(7.dp.toPx()), style = Stroke(2.dp.toPx()))
+    val currentHaptic by rememberUpdatedState(rememberHapticFeedback())
+    val currentOnChange by rememberUpdatedState(onChange)
+    val ticks = remember { SliderTickGate(hue, 0f..360f, 359) }
+    // External updates (initial load, hex input, swatch, reset) never produce a vibration.
+    SideEffect { ticks.synchronize(hue) }
+
+    val motion = rememberMonicaSliderMotionEnabled()
+    var stripWidthPx by remember { mutableIntStateOf(0) }
+    var stripHeightPx by remember { mutableIntStateOf(0) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    val trackThicknessPx = with(density) { MonicaSliderTrackThickness.toPx() }
+    val baseWheelDiameterPx = with(density) { MonicaSliderWheelDiameter.toPx() }
+    val measuredTrackWidthPx = if (stripWidthPx > 0) minOf(stripWidthPx.toFloat(), trackThicknessPx) else trackThicknessPx
+    val insetPx = if (stripHeightPx > 0) {
+        (measuredTrackWidthPx / 2f).coerceAtMost((stripHeightPx / 2f - 1f).coerceAtLeast(0f))
+    } else {
+        measuredTrackWidthPx / 2f
+    }
+    val travelPx = (stripHeightPx - 2f * insetPx).coerceAtLeast(0f)
+    val fraction = (hue / 360f).coerceIn(0f, 1f)
+    val targetRotation = monicaSliderWheelRotation(
+        fraction = fraction,
+        travelPx = travelPx,
+        wheelDiameterPx = baseWheelDiameterPx,
+    )
+    val wheelRotation by if (motion && travelPx > 0f) {
+        animateFloatAsState(
+            targetValue = targetRotation,
+            animationSpec = tween(MonicaSliderWheelRollTweenMs, easing = LinearEasing),
+            label = "hueWheelRotation",
+        )
+    } else {
+        rememberUpdatedState(0f)
+    }
+    val pressScale by animateFloatAsState(
+        targetValue = if (isDragging) 1f else 0f,
+        animationSpec = if (motion) tween(140, easing = FastOutSlowInEasing) else snap(),
+        label = "hueWheelPress",
+    )
+    val wheelPathCache = remember { MonicaSliderWheelPathCache() }
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+
+    val userChange: (Float) -> Unit = { raw ->
+        val next = raw.coerceIn(0f, 360f)
+        if (ticks.onUserValue(next, SystemClock.uptimeMillis())) {
+            currentHaptic.performSliderTick()
+        }
+        currentOnChange(next)
+    }
+
+    Canvas(
+        modifier
+            .testTag("picker_hue")
+            .onSizeChanged {
+                stripWidthPx = it.width
+                stripHeightPx = it.height
+            }
+            .pickerProgress(label, hue, 360f, userChange)
+            .colorDrag(onDragStateChange = { isDragging = it }) { p, size ->
+                focus.clearFocus()
+                val trackW = minOf(size.width, trackThicknessPx)
+                val inset = (trackW / 2f).coerceAtMost((size.height / 2f - 1f).coerceAtLeast(0f))
+                val travel = (size.height - 2f * inset).coerceAtLeast(1f)
+                userChange(((p.y - inset) / travel).coerceIn(0f, 1f) * 360f)
+            },
+    ) {
+        val trackW = minOf(size.width, trackThicknessPx)
+        val trackRadius = trackW / 2f
+        val inset = trackRadius.coerceAtMost((size.height / 2f - 1f).coerceAtLeast(0f))
+        val trackLeft = (size.width - trackW) / 2f
+        val travel = (size.height - 2f * inset).coerceAtLeast(0f)
+
+        drawRoundRect(
+            brush = Brush.verticalGradient(HueColors, startY = inset, endY = size.height - inset),
+            topLeft = Offset(trackLeft, 0f),
+            size = Size(trackW, size.height),
+            cornerRadius = CornerRadius(trackRadius),
+        )
+        drawRoundRect(
+            color = outlineColor,
+            topLeft = Offset(trackLeft, 0f),
+            size = Size(trackW, size.height),
+            cornerRadius = CornerRadius(trackRadius),
+            style = Stroke(1.dp.toPx()),
+        )
+
+        val y = inset + fraction * travel
+        val thumbCenter = Offset(size.width / 2f, y)
+        val wheelDiameter = baseWheelDiameterPx + pressScale * 2.dp.toPx()
+        val pureHue = pickerColor(hue, 1f, 1f)
+        drawMonicaSliderWheel(
+            center = thumbCenter,
+            diameterPx = wheelDiameter,
+            rotationDegrees = wheelRotation,
+            color = Color.White,
+            pathCache = wheelPathCache,
+            shadowColor = Color.Black.copy(alpha = 0.26f),
+            shadowOffsetY = 1.dp.toPx(),
+            haloColor = if (pressScale > 0.01f) pureHue.copy(alpha = pressScale * 0.28f) else Color.Transparent,
+            haloRadiusPx = wheelDiameter / 2f + 5.dp.toPx(),
+            borderColor = Color.Black.copy(alpha = 0.34f),
+            borderWidthPx = 1.dp.toPx(),
+        )
+        drawCircle(
+            color = pureHue,
+            radius = 4.dp.toPx(),
+            center = thumbCenter,
+        )
+        drawCircle(
+            color = Color.Black.copy(alpha = 0.22f),
+            radius = 4.dp.toPx(),
+            center = thumbCenter,
+            style = Stroke(1.dp.toPx()),
+        )
     }
 }
 

@@ -99,7 +99,7 @@ class OledListContrastTest {
                     Box(Modifier.testTag("stack")) {
                         StackedPasswordGroup(entries, isExpanded = false, stackCardMode = StackCardMode.AUTO,
                             onToggleExpand = {}, onPasswordClick = {}, onSwipeLeft = {}, onSwipeRight = {},
-                            onGroupSwipeRight = {}, onToggleFavorite = {}, onToggleGroupCover = {}, isSelectionMode = false,
+                            onGroupSwipeRight = {}, onToggleFavorite = {}, isSelectionMode = false,
                             selectedPasswords = emptySet(), onToggleSelection = {}, onOpenMultiPasswordDialog = {},
                             onLongClick = {}, enableSharedBounds = false)
                     }

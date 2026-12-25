@@ -62,12 +62,14 @@ internal fun buildPasswordPageListItems(
     groupedPasswords: Map<String, List<PasswordEntry>>,
     supplementaryItems: List<PasswordAggregateListItemUi>,
     groupMode: String,
-    manualStackGroups: List<PasswordManualStackGroupListItemUi> = emptyList()
+    manualStackGroups: List<PasswordManualStackGroupListItemUi> = emptyList(),
+    stackRanks: Map<Long, Int> = emptyMap(),
 ): List<PasswordPageListItemUi> {
     if (selectedContentTypes.isEmpty()) return emptyList()
 
     val passwordItems = buildPasswordGroupListItems(
         groupedPasswords = groupedPasswords,
+        stackRanks = stackRanks,
         groupMode = groupMode,
         includePasswords =
             PasswordPageContentType.PASSWORD in selectedContentTypes ||
@@ -98,19 +100,22 @@ internal fun buildPasswordPageListItems(
 private fun buildPasswordGroupListItems(
     groupedPasswords: Map<String, List<PasswordEntry>>,
     groupMode: String,
-    includePasswords: Boolean
+    includePasswords: Boolean,
+    stackRanks: Map<Long, Int>,
 ): List<PasswordGroupListItemUi> {
     if (!includePasswords) return emptyList()
 
     return groupedPasswords.entries
         .filter { (_, passwords) -> passwords.isNotEmpty() }
         .map { (groupKey, passwords) ->
-        PasswordGroupListItemUi(
-            groupKey = groupKey,
-            passwords = passwords,
-            displayTitle = resolvePasswordGroupDisplayTitle(passwords, groupMode)
-        )
-    }
+            val ordered = orderedStackMembers(passwords, stackRanks)
+            PasswordGroupListItemUi(
+                groupKey = groupKey,
+                passwords = ordered,
+                displayTitle = if (ordered.first().id in stackRanks) null
+                    else resolvePasswordGroupDisplayTitle(ordered, groupMode),
+            )
+        }
 }
 
 private fun resolvePasswordGroupDisplayTitle(

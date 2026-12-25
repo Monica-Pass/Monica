@@ -99,9 +99,9 @@ class SteamInventoryMarketUiGuardTest {
         assertTrue(listingCard.contains("onLongClick = onLongClick"))
         assertTrue(listingCard.contains("this.selected = selected"))
         assertTrue(uiSource.contains("selectedListingIds"))
-        assertTrue(listingsContent.contains("SelectionActionBar("))
+        assertTrue(listingsContent.contains("SteamSelectionHeader("))
         assertTrue(listingsContent.contains("onSelectAll = onSelectAll"))
-        assertTrue(listingsContent.contains("FloatingActionButton("))
+        assertTrue(listingsContent.contains("onRequestCancelListings(visibleListings.filter { it.listingId in selectedListingIds })"))
         assertTrue(listingsContent.contains("steam_market_batch_cancel"))
         assertTrue(screenSource.contains("filteredMarketListings.map { it.listingId }"))
         assertTrue(stateSource.contains("fun cancelMarketListings("))
@@ -110,18 +110,14 @@ class SteamInventoryMarketUiGuardTest {
     }
 
     @Test
-    fun sharedSteamAccountSwitcherClipsItsPressStateToRoundedCorners() {
-        val screenSource = projectFile(
-            "app/src/main/java/takagi/ru/monica/steam/ui/SteamScreen.kt"
+    fun communityAccountPickerUsesScopedIdentityAndAccessibleSelection() {
+        val source = projectFile(
+            "app/src/main/java/takagi/ru/monica/steam/ui/SteamCommunityTopBar.kt"
         ).readText()
-        val accountCard = screenSource
-            .substringAfter("internal fun SteamConfirmationAccountCard(")
-            .substringBefore("private fun SteamAuthorizedDevicesSection(")
-
-        assertTrue(accountCard.contains("val shape = RoundedCornerShape(12.dp)"))
-        assertTrue(accountCard.contains(".clip(shape)"))
-        assertTrue(accountCard.indexOf(".clip(shape)") < accountCard.indexOf(".clickable("))
-        assertTrue(accountCard.contains("shape = shape"))
+        assertTrue(source.contains("MaterialShapes.Cookie9Sided.toShape()"))
+        assertTrue(source.contains("stateDescription = currentName"))
+        assertTrue(source.contains("candidate.id == account.id"))
+        assertTrue(source.contains("selected = isCurrent"))
     }
 
     @Test

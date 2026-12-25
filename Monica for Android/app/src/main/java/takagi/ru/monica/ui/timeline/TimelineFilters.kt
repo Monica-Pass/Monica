@@ -5,15 +5,18 @@ package takagi.ru.monica.ui.timeline
 import android.text.format.DateFormat
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.History
@@ -26,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -34,6 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
@@ -103,11 +109,13 @@ internal fun Filters(
     today: LocalDate,
     selected: LocalDate,
     applied: TimelineFilters,
-    vaults: Map<String, String>,
+    vaults: Map<String, TimelineSource>,
     close: () -> Unit,
     apply: (TimelineFilters) -> Unit,
 ) {
-    var draft by remember { mutableStateOf(applied) }
+    val vaultOptions = remember(vaults) { resolveTimelineVaultOptions(vaults) }
+    val vaultByKey = remember(vaultOptions) { vaultOptions.associateBy { it.key } }
+    var draft by rememberSaveable(applied) { mutableStateOf(applied) }
     TimelineSheetHeader(stringResource(R.string.tl_ui_filters), Icons.Rounded.FilterList, true, close)
     val fieldColor = approvalRaisedCardColor()
     TextField(
@@ -129,23 +137,58 @@ internal fun Filters(
     )
     DateOptions(today, selected, draft.period) { draft = draft.copy(period = it) }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    val cs = MaterialTheme.colorScheme
+    val selectedVault = draft.vault?.let { vaultByKey[it] }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         FilterGroup(
-            title = R.string.tl_source, icon = Icons.Rounded.Storage, tag = "tl_vaults", index = 0,
-            value = draft.vault?.let { vaults[it] } ?: stringResource(R.string.tl_all),
-            expanded = expanded == "vault", toggle = { expanded = if (expanded == "vault") null else "vault" },
+            title = R.string.tl_source,
+            icon = Icons.Rounded.Storage,
+            tag = "tl_vaults",
+            index = 0,
+            expanded = expanded == "vault",
+            toggle = { expanded = if (expanded == "vault") null else "vault" },
+            summary = {
+                if (selectedVault != null) {
+                    VaultSourcePill(selectedVault)
+                } else {
+                    Text(
+                        text = stringResource(R.string.tl_all),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
         ) {
-            (listOf(null) + vaults.keys).forEach { index ->
-                Option(index?.let { vaults[it] } ?: stringResource(R.string.tl_all), draft.vault == index, "tl_source_$index") {
-                    draft = draft.copy(vault = index)
+            (listOf<TimelineVaultOption?>(null) + vaultOptions).forEach { option ->
+                VaultOptionChip(
+                    vault = option,
+                    selected = draft.vault == option?.key,
+                    tag = "tl_source_${option?.key}",
+                ) {
+                    draft = draft.copy(vault = option?.key)
                     expanded = null
                 }
             }
         }
         FilterGroup(
-            title = R.string.tl_type, icon = Icons.Rounded.History, tag = "tl_kinds", index = 1,
-            value = stringResource(draft.kind?.filter ?: R.string.tl_all),
-            expanded = expanded == "kind", toggle = { expanded = if (expanded == "kind") null else "kind" },
+            title = R.string.tl_type,
+            icon = Icons.Rounded.History,
+            tag = "tl_kinds",
+            index = 1,
+            expanded = expanded == "kind",
+            toggle = { expanded = if (expanded == "kind") null else "kind" },
+            summary = {
+                Text(
+                    text = stringResource(draft.kind?.filter ?: R.string.tl_all),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (draft.kind != null) cs.primary else cs.onSurfaceVariant,
+                    fontWeight = if (draft.kind != null) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
         ) {
             (listOf(null) + EventKind.entries).forEach { kind ->
                 Option(stringResource(kind?.filter ?: R.string.tl_all), draft.kind == kind, "tl_kind_$kind") {
@@ -166,33 +209,143 @@ internal fun Filters(
 }
 
 @Composable
+internal fun VaultSourcePill(vault: TimelineVaultOption, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(vault.kind.icon, stringResource(vault.kind.labelRes), Modifier.size(18.dp))
+        Text(
+            text = vault.label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 private fun FilterGroup(
-    title: Int, icon: ImageVector, tag: String, index: Int, value: String,
-    expanded: Boolean, toggle: () -> Unit, content: @Composable () -> Unit,
+    title: Int,
+    icon: ImageVector,
+    tag: String,
+    index: Int,
+    expanded: Boolean,
+    toggle: () -> Unit,
+    summary: @Composable () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val motion = LocalApprovalMotionEnabled.current
+    val scheme = LocalApprovalMotion.current
+    val largeText = LocalDensity.current.fontScale >= 1.35f || LocalConfiguration.current.screenWidthDp < 340
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = if (motion) scheme.fastSpatialSpec() else snap(),
+        label = "filterChevron",
+    )
     Surface(shape = staticGroupedShape(index, 2), color = approvalRaisedCardColor()) {
         Column(Modifier.filterResize()) {
             Surface(onClick = toggle, color = Color.Transparent, modifier = Modifier.testTag(tag)) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(icon, null, tint = cs.primary)
-                    Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        Text(value, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                if (largeText) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(icon, null, tint = cs.primary)
+                            Text(
+                                text = stringResource(title),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+                            )
+                        }
+                        Box(Modifier.padding(start = 36.dp)) {
+                            summary()
+                        }
                     }
-                    Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(icon, null, tint = cs.primary)
+                        Text(
+                            text = stringResource(title),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Box(Modifier.widthIn(max = 168.dp), contentAlignment = Alignment.CenterEnd) {
+                            summary()
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+                        )
+                    }
                 }
             }
             if (expanded) {
-                FlowRow(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) { content() }
             }
         }
     }
+}
+
+@Composable
+private fun VaultOptionChip(
+    vault: TimelineVaultOption?,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val radius by animateDpAsState(
+        targetValue = if (selected) 12.dp else 20.dp,
+        animationSpec = if (LocalApprovalMotionEnabled.current) LocalApprovalMotion.current.fastSpatialSpec() else snap(),
+        label = "vaultChipRadius",
+    )
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.testTag(tag),
+        shape = RoundedCornerShape(radius),
+        leadingIcon = {
+            Icon(
+                imageVector = vault?.kind?.icon ?: Icons.AutoMirrored.Rounded.List,
+                contentDescription = vault?.let { stringResource(it.kind.labelRes) },
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        label = {
+            Text(
+                text = vault?.label ?: stringResource(R.string.tl_all),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = scheme.surface,
+            selectedContainerColor = scheme.secondaryContainer,
+        ),
+    )
 }
 
 @Composable

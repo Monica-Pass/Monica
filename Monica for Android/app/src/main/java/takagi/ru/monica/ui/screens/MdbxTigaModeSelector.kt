@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -81,7 +80,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
-import androidx.graphics.shapes.RoundedPolygon
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -95,11 +93,14 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.MdbxTigaMode
 import takagi.ru.monica.ui.LocalHapticFeedbackEnabled
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.components.MonicaSliderWheelPathCache
+import takagi.ru.monica.ui.components.SliderTickGate
+import takagi.ru.monica.ui.components.drawMonicaSliderWheel
+import takagi.ru.monica.ui.components.monicaSliderWheelRotation
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 
 private const val TIGA_PALETTE_DURATION_MS = 360
 private const val TIGA_TWINKLE_CYCLE_MS = 4200
-private const val TIGA_DETENT_HAPTIC_MIN_INTERVAL_MS = 32L
 private const val TIGA_DRAG_HYSTERESIS = 0.025f
 private const val TIGA_SETTLE_DAMPING = 0.92f
 private const val TIGA_SETTLE_STIFFNESS = 460f
@@ -416,27 +417,37 @@ internal fun MdbxTigaModeSelector(
     val feedbackEnabled = rememberUpdatedState(LocalHapticFeedbackEnabled.current)
     val detentCallback = rememberUpdatedState(onDetent)
     val modeCallback = rememberUpdatedState(onModeChange)
+    val selectedIndex = modes.indexOf(selectedMode).coerceIn(0, modes.lastIndex)
     var lastMode by remember(modes) { mutableStateOf(selectedMode) }
-    var lastPhysicalHapticMs by remember(modes) { mutableLongStateOf(0L) }
-    SideEffect { lastMode = selectedMode }
+    val ticks = remember(modes) {
+        SliderTickGate(
+            initialValue = selectedIndex.toFloat(),
+            range = 0f..modes.lastIndex.toFloat(),
+            steps = (modes.size - 2).coerceAtLeast(0),
+        )
+    }
+    SideEffect {
+        lastMode = selectedMode
+        ticks.synchronize(selectedIndex.toFloat())
+    }
 
     // Keep callback identity stable while always reading the live settings and owner.
     val select: (MdbxTigaMode) -> Unit = remember(modes) {
         { mode ->
             require(mode in modes)
             if (mode != lastMode) {
+                val nextIndex = modes.indexOf(mode).toFloat()
                 lastMode = mode
                 if (feedbackEnabled.value) {
                     val customDetent = detentCallback.value
                     if (customDetent != null) {
+                        ticks.synchronize(nextIndex)
                         customDetent.invoke()
-                    } else {
-                        val now = SystemClock.uptimeMillis()
-                        if (now - lastPhysicalHapticMs >= TIGA_DETENT_HAPTIC_MIN_INTERVAL_MS) {
-                            lastPhysicalHapticMs = now
-                            haptics.value.performSliderTick()
-                        }
+                    } else if (ticks.onUserValue(nextIndex, SystemClock.uptimeMillis())) {
+                        haptics.value.performSliderTick()
                     }
+                } else {
+                    ticks.synchronize(nextIndex)
                 }
                 modeCallback.value(mode)
             }
@@ -726,9 +737,11 @@ private fun MdbxTigaSlider(
     }
 
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val trackClipPath = remember { Path() }
     val starPath = remember { Path() }
-    val thumbStarPath = remember { Path() }
+    val wheelPathCache = remember { MonicaSliderWheelPathCache() }
 
     Box(
         modifier = Modifier
@@ -835,50 +848,37 @@ private fun MdbxTigaSlider(
                 val detentX = radius + travel * if (rtl) 1f - detentFrac else detentFrac
                 val isBehindThumb = detentFrac <= fraction + 0.01f
                 drawCircle(
-                    color = Color.White.copy(alpha = if (isBehindThumb) 0.62f else 0.36f),
-                    radius = if (i == selectedIndex) 3.4.dp.toPx() else 2.6.dp.toPx(),
+                    color = if (isBehindThumb) Color.White.copy(alpha = 0.72f) else inactiveTickColor.copy(alpha = 0.45f),
+                    radius = if (i == selectedIndex) 3.2.dp.toPx() else 2.4.dp.toPx(),
                     center = Offset(detentX, centerY),
                 )
             }
 
-            // Circular thumb + press halo + rolling 4-point compass gleam
-            val thumbRadius = radius - 1.dp.toPx() + pressScale * 1.4.dp.toPx()
+            // Generator-style rolling scalloped wheel thumb + press halo
+            val baseWheelDiameter = 35.dp.toPx()
+            val wheelDiameter = baseWheelDiameter + pressScale * 2.dp.toPx()
             val thumbCenter = Offset(thumbX, centerY)
-            if (pressScale > 0.01f) {
-                drawCircle(
-                    color = accent.copy(alpha = pressScale * 0.22f),
-                    radius = thumbRadius + 5.dp.toPx(),
-                    center = thumbCenter,
+            val rollDegrees = if (motionEnabled) {
+                monicaSliderWheelRotation(
+                    fraction = fraction,
+                    travelPx = travel,
+                    wheelDiameterPx = baseWheelDiameter,
+                    reverseDirection = rtl,
                 )
+            } else {
+                0f
             }
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.13f),
-                radius = thumbRadius + 1.dp.toPx(),
-                center = Offset(thumbX, centerY + 1.2.dp.toPx()),
-            )
-            drawCircle(
-                color = accent.copy(alpha = 0.32f),
-                radius = thumbRadius + 0.8.dp.toPx(),
+            drawMonicaSliderWheel(
                 center = thumbCenter,
-            )
-            drawCircle(
+                diameterPx = wheelDiameter,
+                rotationDegrees = rollDegrees,
                 color = Color.White,
-                radius = thumbRadius,
-                center = thumbCenter,
+                pathCache = wheelPathCache,
+                shadowColor = Color.Black.copy(alpha = if (dark) 0.24f else 0.16f),
+                shadowOffsetY = 1.2.dp.toPx(),
+                haloColor = if (pressScale > 0.01f) accent.copy(alpha = pressScale * 0.22f) else Color.Transparent,
+                haloRadiusPx = wheelDiameter / 2f + 4.dp.toPx(),
             )
-
-            // Subtle rolling 4-point compass gleam inside thumb
-            val rollDegrees = if (motionEnabled) (if (rtl) -1f else 1f) * fraction * 180f else 0f
-            rotate(degrees = rollDegrees, pivot = thumbCenter) {
-                val gleamOuter = (4.6f + pressScale * 0.7f).dp.toPx()
-                drawFourPointStar(
-                    path = thumbStarPath,
-                    center = thumbCenter,
-                    outerRadius = gleamOuter,
-                    innerRadius = gleamOuter * 0.34f,
-                    color = lerp(accent, endColor, fraction).copy(alpha = 0.42f + pressScale * 0.20f),
-                )
-            }
         }
 
         // Unified gesture, keyboard, and accessibility interaction surface
@@ -908,16 +908,26 @@ private fun MdbxTigaSlider(
                     if (event.type != KeyEventType.KeyDown) {
                         false
                     } else {
-                        val delta = when (event.key) {
-                            Key.DirectionRight -> if (rtl) -1 else 1
-                            Key.DirectionLeft -> if (rtl) 1 else -1
-                            else -> 0
-                        }
-                        if (delta == 0) {
-                            false
-                        } else {
-                            currentSelect(modes[(selectedIndex + delta).coerceIn(0, modes.lastIndex)])
-                            true
+                        when (event.key) {
+                            Key.DirectionRight -> {
+                                val delta = if (rtl) -1 else 1
+                                currentSelect(modes[(currentSelectedIndex + delta).coerceIn(0, modes.lastIndex)])
+                                true
+                            }
+                            Key.DirectionLeft -> {
+                                val delta = if (rtl) 1 else -1
+                                currentSelect(modes[(currentSelectedIndex + delta).coerceIn(0, modes.lastIndex)])
+                                true
+                            }
+                            Key.MoveHome -> {
+                                currentSelect(modes.first())
+                                true
+                            }
+                            Key.MoveEnd -> {
+                                currentSelect(modes.last())
+                                true
+                            }
+                            else -> false
                         }
                     }
                 }

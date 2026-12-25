@@ -17,6 +17,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -94,7 +96,8 @@ fun rememberPullActionState(
     var showSyncFeedback by remember { mutableStateOf(false) }
     var syncFeedbackMessage by remember { mutableStateOf("") }
     var syncFeedbackIsSuccess by remember { mutableStateOf(false) }
-    val returnMotion = remember { PullReturnMotion() }
+    val focusDistance = with(LocalDensity.current) { 8.dp.toPx() }
+    val returnMotion = remember { PullReturnMotion(focusDistance) }
     val animateReturn by rememberUpdatedState(
         LocalExpansionAnimationsEnabled.current && !LocalReduceAnimations.current
     )
@@ -104,7 +107,10 @@ fun rememberPullActionState(
         PullSearchGestureState(
             canTriggerSearch = { !searchExpandedState && !lockPullUntilSyncFinished },
             onSearchThresholdReached = { haptic.performPullThreshold() },
-            onSearchTriggered = { onSearchTriggeredState() },
+            onSearchTriggered = {
+                returnMotion.queueSearch { if (!searchExpandedState) onSearchTriggeredState() }
+            },
+            onGestureStarted = returnMotion::cancelSearch,
         )
     }
 
@@ -231,12 +237,12 @@ fun rememberPullActionState(
         if (lockPullUntilSyncFinished || searchExpandedState) return
         if (!gesture.isGestureActive) gesture.beginGesture()
         if (!gesture.canPull) return
+        interruptCollapseAnimation()
         if (dragAmount < 0f) {
             currentOffset = (currentOffset + dragAmount).coerceAtLeast(0f)
             updateSearchThreshold()
             return
         }
-        interruptCollapseAnimation()
         val newOffset = calculateSearchPullOffset(
             currentOffset = currentOffset,
             dragDelta = dragAmount,
@@ -249,11 +255,7 @@ fun rememberPullActionState(
 
     val onDragEnd: () -> Unit = {
         val syncStarted = onPullRelease()
-        scope.launch {
-            if (!syncStarted && !lockPullUntilSyncFinished) {
-                collapsePullOffsetSmoothly()
-            }
-        }
+        if (!syncStarted && !lockPullUntilSyncFinished) collapsePullOffsetSmoothly()
     }
 
     val onDragCancel: () -> Unit = {
@@ -299,6 +301,7 @@ fun rememberPullActionState(
 
     LaunchedEffect(isSearchExpanded) {
         if (isSearchExpanded) {
+            returnMotion.cancelSearch()
             gesture.cancelGesture()
 
             hasSyncStageVibrated = false

@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Na sprzedaż na rynku</string>
     <string name="steam_inventory_wear">Zużycie %1$s</string>
     <string name="steam_confirmation_details_unavailable">Nie udało się wczytać dodatkowych informacji ze Steam.</string>
+    <string name="steam_pending_requests">Oczekujące prośby</string>
+    <string name="steam_active_listings">Aktywne oferty</string>
+    <string name="steam_review_check_items">Przed potwierdzeniem sprawdź nazwy przedmiotów, partnera wymiany i ceny.</string>
+    <string name="steam_review_only_yours">Zatwierdzaj tylko wymiany, oferty sprzedaży lub zmiany zabezpieczeń zainicjowane przez siebie.</string>
 </resources>

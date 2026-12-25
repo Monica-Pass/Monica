@@ -3,6 +3,9 @@ package takagi.ru.monica.ui
 import androidx.compose.runtime.remember
 import androidx.room.withTransaction
 import android.content.Context
+import android.widget.Toast
+import kotlinx.coroutines.CancellationException
+import takagi.ru.monica.ui.password.PasswordStackOrder
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -40,6 +43,7 @@ import takagi.ru.monica.ui.password.toPasswordPageCardItemUi
 import takagi.ru.monica.viewmodel.PasswordViewModel
 
 internal fun LazyListScope.passwordPageListRows(
+    stackOrder: PasswordStackOrder,
     canInteract: () -> Boolean = { true },
     passwordPageListItems: List<PasswordPageListItemUi>,
     effectiveStackCardMode: StackCardMode,
@@ -75,6 +79,20 @@ internal fun LazyListScope.passwordPageListRows(
                 item.cards.map(PasswordPageCardItemUi::key)
             is PasswordSupplementaryListItemUi ->
                 listOf(item.key)
+        }
+    }
+
+    fun saveStackOrder(save: suspend () -> Unit) {
+        if (!canInteract()) return
+        coroutineScope.launch {
+            if (!canInteract()) return@launch
+            try {
+                save()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (canInteract()) Toast.makeText(context, R.string.save_failed, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -339,62 +357,8 @@ internal fun LazyListScope.passwordPageListRows(
                             viewModel.toggleFavorite(password.id, !password.isFavorite)
                         }
                     },
-                    onReorder = callback@ { ordered ->
-                        if (!canInteract() || !isSelectionMode) return@callback
-                        if (ordered.any { it.id < 0 }) {
-                            coroutineScope.launch {
-                                if (!canInteract()) return@launch
-                                val db = takagi.ru.monica.data.PasswordDatabase.getDatabase(context)
-                                takagi.ru.monica.repository.PasswordPageAggregateStackRepository(
-                                    db.passwordPageAggregateStackDao()
-                                ).applyManualStack(ordered.map { passwordSelectionKey(it.id) })
-                            }
-                        } else {
-                            val start = passwordEntries.indexOf(passwords.first()).coerceAtLeast(0)
-                            viewModel.updateSortOrders(ordered.mapIndexed { index, entry ->
-                                entry.id to (start + index)
-                            })
-                        }
-                    },
-                    onToggleGroupCover = callback@ { password ->
-                        if (!canInteract()) return@callback
-                        coroutineScope.launch {
-                            if (!canInteract()) return@launch
-                            if (passwords.any { it.id < 0 }) {
-                                val db = takagi.ru.monica.data.PasswordDatabase.getDatabase(context)
-                                takagi.ru.monica.repository.PasswordPageAggregateStackRepository(
-                                    db.passwordPageAggregateStackDao()
-                                ).applyManualStack(
-                                    (listOf(password) + passwords.filterNot { it.id == password.id })
-                                        .map { passwordSelectionKey(it.id) }
-                                )
-                                return@launch
-                            }
-                            val websiteKey = password.website.ifBlank {
-                                context.getString(R.string.filter_uncategorized)
-                            }
-                            val newCoverState = !password.isGroupCover
-                            if (newCoverState) {
-                                val currentIndex = passwords.indexOfFirst { it.id == password.id }
-                                if (currentIndex > 0) {
-                                    val reordered = passwords.toMutableList()
-                                    val movedPassword = reordered.removeAt(currentIndex)
-                                    reordered.add(0, movedPassword)
-                                    val firstItemInGroup = passwordEntries.firstOrNull {
-                                        it.website.ifBlank {
-                                            context.getString(R.string.filter_uncategorized)
-                                        } == websiteKey
-                                    } ?: return@launch
-                                    val startSortOrder = passwordEntries.indexOf(firstItemInGroup)
-                                    viewModel.updateSortOrders(
-                                        reordered.mapIndexed { idx, entry ->
-                                            entry.id to (startSortOrder + idx)
-                                        }
-                                    )
-                                }
-                            }
-                            viewModel.toggleGroupCover(password.id, websiteKey, newCoverState)
-                        }
+                    onReorder = { ordered ->
+                        saveStackOrder { stackOrder.reorder(ordered.map(PasswordEntry::id), canInteract) }
                     },
                     isSelectionMode = isSelectionMode,
                     selectedPasswords = selectedPasswords,
@@ -432,16 +396,17 @@ internal fun LazyListScope.passwordPageListRows(
                 PasswordManualStackGroup(
                     groupKey = listItem.groupKey,
                     cards = listItem.cards,
-                    onReorder = callback@ { order ->
-                        if (!canInteract() || !isSelectionMode) return@callback
-                        coroutineScope.launch {
-                            if (!canInteract()) return@launch
+                    onReorder = { order ->
+                        saveStackOrder {
                             val db = takagi.ru.monica.data.PasswordDatabase.getDatabase(context)
                             db.withTransaction {
                                 val dao = db.passwordPageAggregateStackDao()
                                 val slots = dao.getByStackGroupIds(listOf(listItem.groupKey))
                                     .filter { it.itemKey in order && it.stackOrder >= 0 }
-                                if (slots.map { it.itemKey } != listItem.cards.map { it.key }) return@withTransaction
+                                val expected = listItem.cards.map { it.key }
+                                if (!canInteract() || slots.map { it.itemKey } != expected ||
+                                    order.size != expected.size || order.toSet() != expected.toSet()
+                                ) return@withTransaction
                                 val now = System.currentTimeMillis()
                                 dao.upsertAll(slots.mapIndexed { index, slot ->
                                     slot.copy(itemKey = order[index], updatedAt = now)

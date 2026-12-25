@@ -50,7 +50,7 @@ class PasswordStackButtonMotionTest {
                             StackedPasswordGroup(entries, expanded, StackCardMode.AUTO,
                                 onToggleExpand = { expanded = !expanded; toggles++ },
                                 onPasswordClick = {}, onSwipeLeft = {}, onSwipeRight = {},
-                                onGroupSwipeRight = {}, onToggleFavorite = {}, onToggleGroupCover = {},
+                                onGroupSwipeRight = {}, onToggleFavorite = {},
                                 isSelectionMode = selecting, selectedPasswords = emptySet(), onToggleSelection = {},
                                 onOpenMultiPasswordDialog = {}, onLongClick = {}, enableSharedBounds = false)
                         }

@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Có thể bán trên chợ</string>
     <string name="steam_inventory_wear">Độ hao mòn %1$s</string>
     <string name="steam_confirmation_details_unavailable">Không thể tải thêm chi tiết từ Steam.</string>
+    <string name="steam_pending_requests">Yêu cầu chờ xác nhận</string>
+    <string name="steam_active_listings">Vật phẩm đang bán</string>
+    <string name="steam_review_check_items">Kiểm tra tên vật phẩm, đối tác trao đổi và giá trước khi xác nhận.</string>
+    <string name="steam_review_only_yours">Chỉ phê duyệt giao dịch, tin bán hoặc thay đổi bảo mật do chính bạn khởi tạo.</string>
 </resources>

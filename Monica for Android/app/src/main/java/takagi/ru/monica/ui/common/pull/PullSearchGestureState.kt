@@ -13,6 +13,7 @@ internal class PullSearchGestureState(
     private val canTriggerSearch: () -> Boolean,
     private val onSearchThresholdReached: () -> Unit,
     private val onSearchTriggered: () -> Unit,
+    private val onGestureStarted: () -> Unit = {},
 ) {
     var isGestureActive = false
         private set
@@ -24,6 +25,7 @@ internal class PullSearchGestureState(
     val canRelease: Boolean get() = (isGestureActive || releasePending) && !scrolledContent
 
     fun beginGesture() {
+        onGestureStarted()
         isGestureActive = true
         scrolledContent = false
         releasePending = false

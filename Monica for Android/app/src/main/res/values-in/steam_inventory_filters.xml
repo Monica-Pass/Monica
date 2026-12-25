@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Dapat dijual di Pasar</string>
     <string name="steam_inventory_wear">Keausan %1$s</string>
     <string name="steam_confirmation_details_unavailable">Gagal memuat detail tambahan dari Steam.</string>
+    <string name="steam_pending_requests">Permintaan tertunda</string>
+    <string name="steam_active_listings">Item yang dijual</string>
+    <string name="steam_review_check_items">Periksa nama item, mitra dagang, dan harga sebelum mengonfirmasi.</string>
+    <string name="steam_review_only_yours">Hanya setujui pertukaran, penjualan, atau perubahan keamanan yang Anda mulai sendiri.</string>
 </resources>

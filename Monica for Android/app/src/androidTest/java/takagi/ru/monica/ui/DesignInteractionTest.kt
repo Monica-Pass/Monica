@@ -64,7 +64,7 @@ class DesignInteractionTest {
         var order by mutableStateOf(listOf(1, 2, 3))
         ui.setContent {
             MaterialTheme {
-                PasswordStackRows(order, choosing, 4.dp, Modifier.fillMaxWidth(), { order = it }) { id, handle ->
+                PasswordStackRows(order, choosing, 4.dp, Modifier.fillMaxWidth(), { order = it }) { id, handle, _ ->
                     Box(handle.fillMaxWidth().height(72.dp).testTag("row_$id"))
                 }
             }

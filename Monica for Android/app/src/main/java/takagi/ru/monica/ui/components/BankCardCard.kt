@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.data.model.CardFaceConfig
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,7 +49,8 @@ fun BankCardCard(
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
-    cardData: BankCardData? = null
+    cardData: BankCardData? = null,
+    useMatchedFace: Boolean = false,
 ) {
     val resolvedCardData = cardData ?: remember(item.itemData) {
         CardWalletDataCodec.parseBankCardData(item.itemData) ?: emptyBankCardData()
@@ -94,7 +96,7 @@ fun BankCardCard(
             )
     }
 
-    resolvedCardData.cardFace?.let { cardFace ->
+    (resolvedCardData.cardFace ?: if (useMatchedFace) CardFaceConfig() else null)?.let { cardFace ->
         CustomCardFaceCard(
             item = item,
             previewData = bankCardFacePreviewData(item.title, resolvedCardData),

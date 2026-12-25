@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import takagi.ru.monica.credentialexchange.ImportDestination
+import takagi.ru.monica.credentialexchange.ImportDestinationKind
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.asMonicaLocalCopy
@@ -148,7 +150,7 @@ class BillingAddressViewModel(
                 )
                 val newId = repository.insertItem(item)
                 onCreated(newId)
-                if (addressData.cardFace != null) {
+                if (addressData.cardFace?.imageAttachmentName != null) {
                     cardFaceAttachmentManager.update(newId, addressData.cardFace, ownedImageBytes, null).getOrThrow()
                 }
 
@@ -182,7 +184,7 @@ class BillingAddressViewModel(
                 takagi.ru.monica.bitwarden.service.BitwardenTransferGuard.requirePortable(transferContext, existingItem)
                 val oldData = parseAddressData(existingItem.itemData)
                 val backendChanged = existingItem.mdbxDatabaseId != mdbxDatabaseId
-                if (ownedImageBytes == null && addressData.cardFace != null && backendChanged) {
+                if (ownedImageBytes == null && addressData.cardFace?.imageAttachmentName != null && backendChanged) {
                     ownedImageBytes = cardFaceAttachmentManager.readImage(id, addressData.cardFace.imageAttachmentName)
                 }
                 val updatedItem = existingItem.copy(
@@ -209,7 +211,7 @@ class BillingAddressViewModel(
                 )
                 repository.updateItem(updatedItem)
                 try {
-                    if (addressData.cardFace != null || oldData?.cardFace != null) {
+                    if (addressData.cardFace?.imageAttachmentName != null || oldData?.cardFace?.imageAttachmentName != null) {
                         cardFaceAttachmentManager.update(
                             id, addressData.cardFace, ownedImageBytes, oldData?.cardFace?.imageAttachmentName,
                         ownerBackendChanged = backendChanged
@@ -301,7 +303,7 @@ class BillingAddressViewModel(
     private suspend fun cloneAddressAttachments(sourceId: Long, targetId: Long): Long? {
         return try {
             val source = requireNotNull(repository.getItemById(sourceId))
-            if (parseAddressData(source.itemData)?.cardFace != null) requireNotNull(attachmentFacade)
+            if (parseAddressData(source.itemData)?.cardFace?.imageAttachmentName != null) requireNotNull(attachmentFacade)
             attachmentFacade?.cloneAttachmentsToNewOwner(
                 sourceOwner = AttachmentOwner.secureItem(sourceId),
                 targetOwner = AttachmentOwner.secureItem(targetId)
@@ -322,9 +324,18 @@ class BillingAddressViewModel(
         mdbxFolderId: String? = null
     ): Boolean {
         val item = repository.getItemById(id) ?: return false
-        if (item.itemType != ItemType.BILLING_ADDRESS) return false
+        if (item.itemType != ItemType.BILLING_ADDRESS || item.hasOwnershipConflict()) return false
         val data = parseAddressData(item.itemData) ?: return false
         return try {
+            if (item.mdbxDatabaseId != mdbxDatabaseId) {
+                // Cross-store moves must verify the destination and its attachments before retiring the source.
+                if (item.keepassDatabaseId != null || item.bitwardenVaultId != null) return false
+                val target = mdbxDatabaseId?.let { ImportDestination(ImportDestinationKind.MDBX, it) }
+                    ?: ImportDestination.Local
+                val folder = if (mdbxDatabaseId != null) mdbxFolderId else categoryId?.let { "folder:$it" }
+                MdbxListTransfer(requireNotNull(transferContext)).item(item, target, folder, copy = false)
+                return true
+            }
             updateAddress(
                 expectedMdbxRef = item.mdbxNativeRef,
                 id = id, title = item.title, addressData = data,

@@ -1,19 +1,27 @@
 package takagi.ru.monica.ui.password
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -23,12 +31,21 @@ import takagi.ru.monica.ui.icons.EmojiIconText
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.model.PasskeyBindingCodec
 import takagi.ru.monica.data.primaryLinkedAppPackageName
 import takagi.ru.monica.data.UnmatchedIconHandlingStrategy
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
+import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
 import takagi.ru.monica.ui.icons.UnmatchedIconFallback
 import takagi.ru.monica.ui.icons.shouldShowFallbackSlot
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalFoundationApi::class,
+    ExperimentalLayoutApi::class
+)
 @Composable
 fun MultiPasswordEntryCard(
     passwords: List<PasswordEntry>,
@@ -36,11 +53,8 @@ fun MultiPasswordEntryCard(
     onCardClick: (() -> Unit)? = null,
     onLongClick: () -> Unit = {},
     onToggleFavorite: ((PasswordEntry) -> Unit)? = null,
-    onToggleGroupCover: ((PasswordEntry) -> Unit)? = null,
     isSelectionMode: Boolean = false,
     selectedPasswords: Set<Long> = emptySet(),
-    canSetGroupCover: Boolean = false,
-    hasGroupCover: Boolean = false,
     isInExpandedGroup: Boolean = false,
     iconCardsEnabled: Boolean = false,
     unmatchedIconHandlingStrategy: UnmatchedIconHandlingStrategy = UnmatchedIconHandlingStrategy.DEFAULT_ICON,
@@ -52,20 +66,46 @@ fun MultiPasswordEntryCard(
     smoothAuthenticatorProgress: Boolean = true,
     decryptAuthenticatorKey: ((String) -> String)? = null
 ) {
+    val cs = MaterialTheme.colorScheme
+    val reduceAnimations = LocalReduceAnimations.current
+    val motionOn = LocalApprovalMotionEnabled.current && !reduceAnimations
+    val motion = LocalApprovalMotion.current
+    val largeText = LocalDensity.current.fontScale >= 1.35f
     val firstEntry = passwords.first()
     val firstEntryTitle = firstEntry.title.ifBlank { stringResource(R.string.untitled) }
     val cardShape = RoundedCornerShape(if (isInExpandedGroup) 12.dp else 14.dp)
+    val anySelected = passwords.any { selectedPasswords.contains(it.id) }
+    val cardColor by animateColorAsState(
+        targetValue = if (anySelected) cs.secondaryContainer else cs.surfaceContainer,
+        animationSpec = if (motionOn) motion.fastEffectsSpec() else snap(),
+        label = "multiPasswordCardBg",
+    )
+
+    val authenticatorState = if (showAuthenticator) {
+        rememberPasswordAuthenticatorDisplayState(
+            authenticatorKey = firstEntry.authenticatorKey,
+            fallbackIssuer = firstEntry.website.ifBlank { firstEntry.title },
+            fallbackAccountName = firstEntry.username.ifBlank { firstEntry.title },
+            timeOffsetSeconds = totpTimeOffsetSeconds,
+            smoothProgress = smoothAuthenticatorProgress,
+            decryptAuthenticatorKey = decryptAuthenticatorKey
+        )
+    } else {
+        null
+    }
+    val hasPasskey = remember(passwords) {
+        passwords.any {
+            it.passkeyBindings.isNotBlank() && PasskeyBindingCodec.decodeList(it.passkeyBindings).isNotEmpty()
+        }
+    }
+    val hasOtp = remember(passwords, authenticatorState) {
+        authenticatorState == null && passwords.any { it.authenticatorKey.isNotBlank() }
+    }
 
     Card(
         modifier = Modifier
             .fillMaxWidth(),
-        colors = if (passwords.any { selectedPasswords.contains(it.id) }) {
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
-            )
-        } else {
-            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        },
+        colors = CardDefaults.cardColors(containerColor = cardColor),
         shape = cardShape
     ) {
         Column(
@@ -82,7 +122,6 @@ fun MultiPasswordEntryCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (iconCardsEnabled) {
@@ -91,7 +130,7 @@ fun MultiPasswordEntryCard(
                     val simpleIcon = if (firstEntry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_SIMPLE) {
                         takagi.ru.monica.ui.icons.rememberSimpleIconBitmap(
                             slug = firstEntry.customIconValue,
-                            tintColor = MaterialTheme.colorScheme.primary,
+                            tintColor = cs.primary,
                             enabled = true
                         )
                     } else {
@@ -113,7 +152,7 @@ fun MultiPasswordEntryCard(
                         website = firstEntry.website,
                         title = firstEntry.title,
                         appPackageName = primaryAppPackageName,
-                        tintColor = MaterialTheme.colorScheme.primary,
+                        tintColor = cs.primary,
                         enabled = keePassIcon == null && firstEntry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE
                     )
 
@@ -183,101 +222,84 @@ fun MultiPasswordEntryCard(
                     }
                 }
 
-                Text(
-                    text = firstEntryTitle,
-                    style = if (isInExpandedGroup) {
-                        MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                    } else {
-                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                    },
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    if (isSelectionMode) {
-                        Checkbox(checked = passwords.all { it.id in selectedPasswords }, onCheckedChange = null)
-                    }
-                    if (firstEntry.isBitwardenEntry()) {
-                        Icon(
-                            Icons.Default.CloudSync,
-                            contentDescription = "Bitwarden",
-                            tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
-                            modifier = Modifier.size(16.dp)
+                    Text(
+                        text = firstEntryTitle,
+                        style = if (isInExpandedGroup) {
+                            MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        } else {
+                            MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                        },
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = if (largeText) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (hasPasskey) {
+                        PasswordCapabilityBadge(
+                            icon = Icons.Rounded.Key,
+                            label = stringResource(R.string.passkey_title),
                         )
-                    } else if (firstEntry.isKeePassEntry()) {
-                        Icon(
-                            Icons.Default.VpnKey,
-                            contentDescription = "KeePass",
-                            tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
-                            modifier = Modifier.size(16.dp)
+                    }
+                    if (hasOtp) {
+                        PasswordCapabilityBadge(
+                            icon = Icons.Rounded.VerifiedUser,
+                            label = stringResource(R.string.item_type_authenticator),
                         )
                     }
+                }
 
-                    if (onToggleGroupCover != null && passwords.any { it.isGroupCover }) {
-                        Box(
-                            modifier = Modifier.size(36.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (!isSelectionMode) {
-                                passwords.firstOrNull { it.isGroupCover }?.let { coverEntry ->
-                                    IconButton(
-                                        onClick = { onToggleGroupCover(coverEntry) },
-                                        modifier = Modifier.size(36.dp),
-                                        enabled = canSetGroupCover
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Star,
-                                            contentDescription = stringResource(R.string.legacy_ui_remove_cover),
-                                            tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            } else {
-                                Icon(
-                                    Icons.Default.Star,
-                                    contentDescription = stringResource(R.string.legacy_ui_cover),
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                val hasSourceIcon = firstEntry.isBitwardenEntry() || firstEntry.isKeePassEntry()
+                val hasEndAction = isSelectionMode || onToggleFavorite != null
+                if (hasSourceIcon || hasEndAction) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (firstEntry.isBitwardenEntry()) {
+                            Icon(
+                                Icons.Rounded.CloudSync,
+                                contentDescription = stringResource(R.string.filter_bitwarden),
+                                tint = cs.tertiary.copy(alpha = 0.7f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else if (firstEntry.isKeePassEntry()) {
+                            PasswordKeePassSourceIcon()
                         }
-                    }
 
-                    if (onToggleFavorite != null) {
-                        Box(
-                            modifier = Modifier.size(36.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        if (hasEndAction) {
                             val allFavorited = passwords.all { it.isFavorite }
                             val anyFavorited = passwords.any { it.isFavorite }
-                            if (!isSelectionMode) {
-                                IconButton(
+                            if (isSelectionMode) {
+                                if (anyFavorited) {
+                                    Icon(
+                                        Icons.Rounded.Favorite,
+                                        contentDescription = stringResource(R.string.favorite),
+                                        tint = cs.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Checkbox(
+                                    checked = passwords.all { it.id in selectedPasswords },
+                                    onCheckedChange = null
+                                )
+                            } else if (onToggleFavorite != null) {
+                                PasswordFavoriteButton(
+                                    favorite = anyFavorited,
+                                    label = stringResource(
+                                        if (allFavorited) R.string.remove_from_favorites else R.string.add_to_favorites
+                                    ),
+                                    motionOn = motionOn,
+                                    motion = motion,
                                     onClick = {
                                         passwords.forEach { entry ->
                                             onToggleFavorite(entry)
                                         }
                                     },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        if (anyFavorited) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        contentDescription = if (allFavorited) stringResource(R.string.remove_from_favorites) else stringResource(R.string.add_to_favorites),
-                                        tint = if (anyFavorited) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            } else if (anyFavorited) {
-                                Icon(
-                                    Icons.Default.Favorite,
-                                    contentDescription = stringResource(R.string.favorite),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -285,18 +307,6 @@ fun MultiPasswordEntryCard(
                 }
             }
 
-            val authenticatorState = if (showAuthenticator) {
-                rememberPasswordAuthenticatorDisplayState(
-                    authenticatorKey = firstEntry.authenticatorKey,
-                    fallbackIssuer = firstEntry.website.ifBlank { firstEntry.title },
-                    fallbackAccountName = firstEntry.username.ifBlank { firstEntry.title },
-                    timeOffsetSeconds = totpTimeOffsetSeconds,
-                    smoothProgress = smoothAuthenticatorProgress,
-                    decryptAuthenticatorKey = decryptAuthenticatorKey
-                )
-            } else {
-                null
-            }
             val shouldHideDisplayLines = hideOtherContentWhenAuthenticator && authenticatorState != null
             val displayLines = if (
                 passwordCardDisplayMode == takagi.ru.monica.data.PasswordCardDisplayMode.TITLE_ONLY || shouldHideDisplayLines
@@ -314,32 +324,30 @@ fun MultiPasswordEntryCard(
                         line.icon,
                         contentDescription = null,
                         modifier = Modifier.size(if (isInExpandedGroup) 16.dp else 18.dp),
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                        tint = cs.primary.copy(alpha = 0.8f)
                     )
                     Text(
-                        text = line.text,
+                        text = "\u2066${line.text}\u2069",
                         style = if (isInExpandedGroup) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = cs.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            if (showAuthenticator) {
-                if (authenticatorState != null) {
-                    MultiPasswordAuthenticatorInlineRow(
-                        state = authenticatorState,
-                        isInExpandedGroup = isInExpandedGroup,
-                        smoothProgress = smoothAuthenticatorProgress
-                    )
-                }
+            if (showAuthenticator && authenticatorState != null) {
+                MultiPasswordAuthenticatorInlineRow(
+                    state = authenticatorState,
+                    isInExpandedGroup = isInExpandedGroup,
+                    smoothProgress = smoothAuthenticatorProgress
+                )
             }
 
             if (!isSelectionMode) {
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    color = cs.outlineVariant.copy(alpha = 0.5f)
                 )
 
                 Row(
@@ -350,7 +358,7 @@ fun MultiPasswordEntryCard(
                     Text(
                         text = "${stringResource(R.string.password)}:",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = cs.onSurfaceVariant
                     )
 
                     FlowRow(
@@ -364,9 +372,9 @@ fun MultiPasswordEntryCard(
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
+                                    cs.primary
                                 } else {
-                                    MaterialTheme.colorScheme.secondaryContainer
+                                    cs.secondaryContainer
                                 },
                                 onClick = { onClick(password) },
                                 modifier = Modifier.heightIn(min = 32.dp)
@@ -381,9 +389,9 @@ fun MultiPasswordEntryCard(
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                         tint = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
+                                            cs.onPrimary
                                         } else {
-                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                            cs.onSecondaryContainer
                                         }
                                     )
 
@@ -391,9 +399,9 @@ fun MultiPasswordEntryCard(
                                         text = stringResource(R.string.password_item_title, index + 1),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
+                                            cs.onPrimary
                                         } else {
-                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                            cs.onSecondaryContainer
                                         }
                                     )
                                 }

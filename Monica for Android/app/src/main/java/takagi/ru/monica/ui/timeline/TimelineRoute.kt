@@ -41,6 +41,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
 import takagi.ru.monica.data.LoginTimeline
 import takagi.ru.monica.data.NoteRevision
@@ -96,21 +97,17 @@ internal fun TimelineRoute(
             }
         }
         val databases by mdbx.availableDatabases.collectAsState()
+        val vaultRemarks = rememberBitwardenVaultRemarks()
+        val openKeePassFiles = remember(files, openFiles.keys) { files.filter { it.id in openFiles } }
         val resources = LocalResources.current
-        val sources = remember(openVaults, files, openFiles.keys, databases, resources) {
-            buildMap {
-                put("local", TimelineSource(resources.getString(R.string.legacy_ui_local_database)))
-                openVaults.forEach {
-                    val name = it.displayName?.takeIf(String::isNotBlank) ?: it.email
-                    put("bitwarden_${it.id}", TimelineSource("$name · Bitwarden", it.lastSyncAt))
-                }
-                files.filter { it.id in openFiles }.forEach {
-                    put("keepass_${it.id}", TimelineSource("${it.name} · KDBX", it.lastSyncedAt))
-                }
-                databases.forEach {
-                    put("mdbx_${it.id}", TimelineSource("${it.name} · MDBX", it.lastSyncedAt))
-                }
-            }
+        val sources = remember(openVaults, vaultRemarks, openKeePassFiles, databases, resources) {
+            buildTimelineSources(
+                resources = resources,
+                bitwardenVaults = openVaults,
+                bitwardenRemarks = vaultRemarks,
+                keepassDatabases = openKeePassFiles,
+                mdbxDatabases = databases,
+            )
         }
         key(sources.keys, versions) {
             val stream = remember(sources, openFiles) {
@@ -196,6 +193,14 @@ internal fun TimelineContent(
         }
     }
     val density = LocalDensity.current
+    val vaultByKey = remember(sources) { resolveTimelineVaultOptions(sources).associateBy { it.key } }
+    val eventVault = event?.let {
+        vaultByKey[it.vault] ?: TimelineVaultOption(
+            key = it.vault,
+            label = it.source,
+            kind = timelineSourceKindForVaultKey(it.vault),
+        )
+    }
     ModalBottomSheet(onDismissRequest = { panel = null }, sheetState = sheet,
         containerColor = approvalSheetContainerColor()) {
         BackHandler(currentPanel == Panel.HISTORY || currentPanel == Panel.CONFIRM) { panel = Panel.EVENT }
@@ -207,10 +212,10 @@ internal fun TimelineContent(
                     contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     item {
                         TimelineSheetHeader(stringResource(R.string.tl_history), Icons.Rounded.History, true, close, history.size)
-                        Text("${event.title} · ${event.source}", Modifier.padding(vertical = 12.dp))
+                        EventMetaRow(eventVault, event.title, Modifier.padding(vertical = 12.dp))
                     }
                     itemsIndexed(history, key = { _, item -> item.id }) { index, item ->
-                        ChoiceRow(item.summary, "${dates.format(item.day)} · ${item.time}",
+                        ChoiceRow(item.summary, "${dates.format(item.day)} · \u2066${item.time}\u2069",
                             index, history.size, "tl_history_${item.id}") {
                             eventId = item.id
                             panel = Panel.EVENT
@@ -223,7 +228,7 @@ internal fun TimelineContent(
                 .padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val note = revision
                 if (page == Panel.FILTERS) {
-                    Filters(today, selected, filters, sources.mapValues { it.value.name }, close) { draft ->
+                    Filters(today, selected, filters, sources, close) { draft ->
                         dismiss {
                             filters = draft
                             draft.period?.let { selected = records.firstOrNull(draft::matches)?.day ?: it.to }
@@ -231,7 +236,7 @@ internal fun TimelineContent(
                     }
                 } else if (page == Panel.CONFIRM && note != null && event != null) {
                     TimelineSheetHeader(stringResource(R.string.tl_confirm), Icons.Rounded.Restore, true, close)
-                    Text("${event.title} · ${event.source}")
+                    EventMetaRow(eventVault, event.title)
                     NotePair(R.string.tl_current, note.current, R.string.tl_replacement, note.before)
                     Text(stringResource(R.string.tl_confirm_body), style = MaterialTheme.typography.bodyMedium)
                     Button({
@@ -256,8 +261,7 @@ internal fun TimelineContent(
                     TextButton({ panel = Panel.EVENT }, Modifier.fillMaxWidth(), enabled = !saving) { Text(stringResource(R.string.tl_cancel)) }
                 } else if (event != null) {
                     TimelineSheetHeader(event.title, Icons.Rounded.History, true, close)
-                    Text("${event.source} · ${dates.format(event.day)} · ${event.time}",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    EventMetaRow(eventVault, "${dates.format(event.day)} · \u2066${event.time}\u2069")
                     Text(event.summary, style = MaterialTheme.typography.titleMedium)
                     if (note != null) {
                         NotePair(R.string.tl_before, note.before, R.string.tl_after, note.after)
@@ -320,6 +324,29 @@ private fun NotePair(first: Int, before: String, second: Int, after: String) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EventMetaRow(
+    vault: TimelineVaultOption?,
+    detail: String,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (vault != null && vault.label.isNotBlank()) {
+            VaultSourcePill(vault, Modifier.align(Alignment.CenterVertically))
+        }
+        Text(
+            text = detail,
+            modifier = Modifier.align(Alignment.CenterVertically),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Можно продать</string>
     <string name="steam_inventory_wear">Износ %1$s</string>
     <string name="steam_confirmation_details_unavailable">Не удалось загрузить дополнительные сведения из Steam.</string>
+    <string name="steam_pending_requests">Ожидают подтверждения</string>
+    <string name="steam_active_listings">Предметы на продаже</string>
+    <string name="steam_review_check_items">Перед подтверждением проверьте названия предметов, партнёра по обмену и цены.</string>
+    <string name="steam_review_only_yours">Подтверждайте только те обмены, продажи и изменения настроек безопасности, которые вы инициировали сами.</string>
 </resources>

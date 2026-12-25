@@ -56,6 +56,20 @@ class WalletStackRepository internal constructor(private val store: DataStore<Pr
         }
     }
 
+    /** Reorder only the slots the user saw, against the latest membership in the DataStore edit. */
+    suspend fun reorderVisible(stackId: String, orderedIds: List<Long>) {
+        val visible = orderedIds.toSet()
+        require(visible.size == orderedIds.size)
+        update { existing ->
+            existing.map { stack ->
+                if (stack.id != stackId) return@map stack
+                val members = stack.memberIds.toSet()
+                val remaining = orderedIds.filter { it in members }.iterator()
+                stack.copy(memberIds = stack.memberIds.map { if (it in visible) remaining.next() else it })
+            }
+        }
+    }
+
     suspend fun setCover(stackId: String, memberId: Long) {
         update { existing ->
             existing.map { stack ->

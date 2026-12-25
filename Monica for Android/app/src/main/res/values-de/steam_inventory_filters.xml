@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Verkäuflich</string>
     <string name="steam_inventory_wear">Abnutzung %1$s</string>
     <string name="steam_confirmation_details_unavailable">Weitere Details konnten nicht von Steam geladen werden.</string>
+    <string name="steam_pending_requests">Offene Anfragen</string>
+    <string name="steam_active_listings">Aktive Angebote</string>
+    <string name="steam_review_check_items">Prüfe vor der Bestätigung die Gegenstände, den Handelspartner und die Preise.</string>
+    <string name="steam_review_only_yours">Bestätige nur Handelsangebote, Verkäufe oder Sicherheitsänderungen, die du selbst veranlasst hast.</string>
 </resources>

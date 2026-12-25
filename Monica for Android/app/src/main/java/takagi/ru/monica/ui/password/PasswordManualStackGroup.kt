@@ -1,27 +1,35 @@
 package takagi.ru.monica.ui.password
 
-import androidx.compose.runtime.remember
 import androidx.compose.animation.core.updateTransition
-import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
-import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.R
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.cardwallet.CardBrandIcon
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
 @Composable
 internal fun PasswordManualStackGroup(
@@ -118,61 +126,73 @@ internal fun PasswordManualStackGroup(
             }
         } else {
             val byKey = remember(cards) { cards.associateBy { it.key } }
-            PasswordStackRows(
-                keys = byKey.keys.toList(),
-                choosing = isSelectionMode,
-                spacing = 8.dp,
-                modifier = Modifier.fillMaxWidth(),
-                onOrder = onReorder,
-            ) { id, handle ->
-                val card = byKey[id] ?: return@PasswordStackRows
-                PasswordListSingleCardItem(
-                    entry = card.entry,
-                    rowModifier = handle,
-                    onClick = {
-                        if (isSelectionMode) {
-                            onToggleCardSelection(card)
+            androidx.compose.foundation.layout.Column {
+                IconButton(
+                    onClick = { expanded = false },
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Icon(
+                        Icons.Default.ExpandLess,
+                        stringResource(R.string.collapse),
+                    )
+                }
+                PasswordStackRows(
+                    keys = byKey.keys.toList(),
+                    choosing = isSelectionMode,
+                    spacing = 8.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    onOrder = onReorder,
+                ) { id, handle, reorderHandle ->
+                    val card = byKey[id] ?: return@PasswordStackRows
+                    PasswordListSingleCardItem(
+                        entry = card.entry,
+                        rowModifier = handle,
+                        reorderHandle = reorderHandle,
+                        onClick = {
+                            if (isSelectionMode) {
+                                onToggleCardSelection(card)
+                            } else {
+                                onCardClick(card)
+                            }
+                        },
+                        onLongClick = if (isSelectionMode) null else ({ onToggleCardSelection(card) }),
+                        onSwipeLeft = { onRequestDelete(listOf(card)) },
+                        onSwipeRight = { onToggleCardSelection(card) },
+                        isSwiped = false,
+                        isSelectionMode = isSelectionMode,
+                        isSelected = card.key in selectedItemKeys,
+                        onToggleFavorite = if (card.supportsFavorite) {
+                            { onToggleFavorite(card) }
                         } else {
-                            onCardClick(card)
-                        }
-                    },
-                    onLongClick = if (isSelectionMode) null else ({ onToggleCardSelection(card) }),
-                    onSwipeLeft = { onRequestDelete(listOf(card)) },
-                    onSwipeRight = { onToggleCardSelection(card) },
-                    isSwiped = false,
-                    isSelectionMode = isSelectionMode,
-                    isSelected = card.key in selectedItemKeys,
-                    onToggleFavorite = if (card.supportsFavorite) {
-                        { onToggleFavorite(card) }
-                    } else {
-                        null
-                    },
-                    unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
-                    passwordCardDisplayMode = passwordCardDisplayMode,
-                    passwordCardDisplayFields = passwordCardDisplayFields,
-                    showAuthenticator = showAuthenticator,
-                    hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
-                    totpTimeOffsetSeconds = totpTimeOffsetSeconds,
-                    smoothAuthenticatorProgress = smoothAuthenticatorProgress,
-                    decryptAuthenticatorKey = decryptAuthenticatorKey,
-                    iconCardsEnabled = iconCardsEnabled,
-                    enableSharedBounds = false,
-                    leadingIconOverride = card.bankCardBrand?.let { brand ->
-                        {
-                            CardBrandIcon(
-                                brand = brand,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(width = 52.dp, height = 34.dp)
+                            null
+                        },
+                        unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
+                        passwordCardDisplayMode = passwordCardDisplayMode,
+                        passwordCardDisplayFields = passwordCardDisplayFields,
+                        showAuthenticator = showAuthenticator,
+                        hideOtherContentWhenAuthenticator = hideOtherContentWhenAuthenticator,
+                        totpTimeOffsetSeconds = totpTimeOffsetSeconds,
+                        smoothAuthenticatorProgress = smoothAuthenticatorProgress,
+                        decryptAuthenticatorKey = decryptAuthenticatorKey,
+                        iconCardsEnabled = iconCardsEnabled,
+                        enableSharedBounds = false,
+                        leadingIconOverride = card.bankCardBrand?.let { brand ->
+                            {
+                                CardBrandIcon(
+                                    brand = brand,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(width = 52.dp, height = 34.dp)
+                                )
+                            }
+                        },
+                        badge = card.badgeText?.let { text ->
+                            PasswordListCardBadge(
+                                text = text,
+                                color = card.badgeColor ?: MaterialTheme.colorScheme.primary
                             )
                         }
-                    },
-                    badge = card.badgeText?.let { text ->
-                        PasswordListCardBadge(
-                            text = text,
-                            color = card.badgeColor ?: MaterialTheme.colorScheme.primary
-                        )
-                    }
-                )
+                    )
+                }
             }
         }
     }

@@ -1,0 +1,19 @@
+<resources>
+    <string name="card_style_artwork">卡面樣式</string>
+    <string name="card_style_effects">背景效果</string>
+    <string name="card_style_content">卡面資訊</string>
+    <string name="card_style_match">自動配對卡面</string>
+    <string name="card_style_brightness">亮度</string>
+    <string name="card_style_blur">高斯模糊</string>
+    <string name="card_style_reset_effects">重設背景效果</string>
+    <string name="card_style_layout">資訊排版</string>
+    <string name="card_style_layout_brand">品牌卡</string>
+    <string name="card_style_layout_bank">銀行卡</string>
+    <string name="card_style_layout_ticket">票根</string>
+    <string name="card_style_layout_poster">數字海報</string>
+    <string name="card_style_layout_badge">會員徽章</string>
+    <string name="card_style_layout_rail">側邊欄</string>
+    <string name="card_style_weight">字重</string>
+    <string name="card_style_width">字寬</string>
+    <string name="card_style_font">Google Sans Flex</string>
+</resources>

@@ -55,7 +55,14 @@ class WalletStackBrowserTest {
     private val reveals = AtomicInteger(0)
     private val managementRequests = AtomicInteger(0)
 
-    private fun showBrowser(count: Int = 8, enterAnimated: Boolean = false, loopEnabled: Boolean = false) {
+    private val orders = mutableListOf<List<Long>>()
+
+    private fun showBrowser(
+        count: Int = 8,
+        enterAnimated: Boolean = false,
+        loopEnabled: Boolean = false,
+        reduceAnimations: Boolean = false,
+    ) {
         if (loopEnabled) focused.set(count.toLong())
         val cards = (1L..count.toLong()).map { id ->
             WalletListItem(
@@ -68,7 +75,7 @@ class WalletStackBrowserTest {
                 )
             )
         }
-        val entry = WalletStackListEntry.Stack(WalletStack("test", cards.map { it.id }), cards)
+        var entry by mutableStateOf(WalletStackListEntry.Stack(WalletStack("test", cards.map { it.id }), cards))
         var visible by mutableStateOf(true)
         val layered = mutableStateOf(false)
         var detailId by mutableStateOf<Long?>(null)
@@ -107,6 +114,12 @@ class WalletStackBrowserTest {
                             onOpenCard = { detailId = it.id },
                             onManage = {},
                             loopEnabled = loopEnabled,
+                            reduceAnimations = reduceAnimations,
+                            onReorder = { ids ->
+                                orders += ids
+                                val byId = cards.associateBy { it.id }
+                                entry = entry.copy(stack = entry.stack.copy(memberIds = ids), cards = ids.map(byId::getValue))
+                            },
                         )
                     }
                 }
@@ -214,6 +227,49 @@ class WalletStackBrowserTest {
         compose.onNodeWithTag("wallet_stack_collapse").performClick()
         compose.waitUntil(10_000) { dismissals.get() == 1 }
         assertEquals(3L, collapsedCover.get())
+    }
+
+    private fun dragLayer(from: Long, to: Long, cancelled: Boolean = false) {
+        fun bounds(id: Long) = compose.onNodeWithTag("wallet_stack_card_$id").fetchSemanticsNode().boundsInRoot
+        val source = bounds(from)
+        val destination = bounds(to)
+        val deck = compose.onNodeWithTag("wallet_stack_scroll")
+        val origin = deck.fetchSemanticsNode().boundsInRoot.topLeft
+        val header = Offset(source.center.x, source.top + 12f) - origin
+        deck.performTouchInput {
+            down(header)
+            advanceEventTime(650)
+            moveBy(Offset.Zero)
+            moveBy(Offset(0f, destination.top - source.top), delayMillis = 120)
+            if (cancelled) cancel() else up()
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun layeredDragCommitsOnceAndKeepsTheDroppedCardFocused() {
+        showBrowser(count = 3)
+        compose.onNodeWithTag("wallet_stack_style").performClick()
+        dragLayer(1, 2)
+        assertEquals(listOf(listOf(2L, 1L, 3L)), orders)
+        assertEquals(1L, focused.get())
+        dragLayer(1, 3)
+        assertEquals(listOf(2L, 3L, 1L), orders.last())
+        assertEquals(1L, focused.get())
+        dragLayer(1, 2)
+        assertEquals(listOf(1L, 2L, 3L), orders.last())
+        assertEquals(1L, focused.get())
+        assertEquals(3, orders.size)
+    }
+
+    @Test fun cancellingALayeredDragRestoresOrderWithMotionDisabled() {
+        showBrowser(count = 3, reduceAnimations = true)
+        compose.onNodeWithTag("wallet_stack_style").performClick()
+        dragLayer(2, 3, cancelled = true)
+        assertTrue(orders.isEmpty())
+        assertEquals(1L, focused.get())
+        dragLayer(3, 1)
+        assertEquals(listOf(listOf(3L, 1L, 2L)), orders)
+        assertEquals(3L, focused.get())
     }
 
     @Test fun aLargeStackOnlyComposesNearbyCardFaces() {

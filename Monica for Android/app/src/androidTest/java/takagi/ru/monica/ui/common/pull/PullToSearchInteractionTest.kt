@@ -132,10 +132,12 @@ class PullToSearchInteractionTest {
     private fun release() {
         compose.onNodeWithTag("search-list").performTouchInput { up() }
         compose.mainClock.advanceTimeBy(64)
+        compose.runOnIdle { assertFalse(expanded) }
+        compose.mainClock.advanceTimeBy(480)
     }
 
     @Test
-    fun quickPullAtTheTopOpensSearchOnReleaseWithoutWaiting() {
+    fun quickPullAtTheTopOpensSearchOnReleaseNearTheEndOfTheReturn() {
         show()
         pullDown()
         compose.runOnIdle { assertFalse(expanded) }
@@ -224,7 +226,7 @@ class PullToSearchInteractionTest {
     }
 
     @Test
-    fun aQuickPullInABitwardenViewOpensSearchWithoutWaiting() {
+    fun aQuickPullInABitwardenViewOpensSearchNearTheEndOfTheReturn() {
         show(bitwarden = true)
         pullDown()
         compose.runOnIdle { assertFalse(expanded) }

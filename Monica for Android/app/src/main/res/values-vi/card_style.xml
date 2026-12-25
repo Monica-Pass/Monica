@@ -1,0 +1,19 @@
+<resources>
+    <string name="card_style_artwork">Thiết kế</string>
+    <string name="card_style_effects">Hiệu ứng</string>
+    <string name="card_style_content">Nội dung</string>
+    <string name="card_style_match">Tự động chọn thiết kế</string>
+    <string name="card_style_brightness">Độ sáng</string>
+    <string name="card_style_blur">Làm mờ Gaussian</string>
+    <string name="card_style_reset_effects">Đặt lại hiệu ứng</string>
+    <string name="card_style_layout">Bố cục</string>
+    <string name="card_style_layout_brand">Thương hiệu</string>
+    <string name="card_style_layout_bank">Thẻ ngân hàng</string>
+    <string name="card_style_layout_ticket">Vé</string>
+    <string name="card_style_layout_poster">Áp phích số</string>
+    <string name="card_style_layout_badge">Huy hiệu</string>
+    <string name="card_style_layout_rail">Thanh bên</string>
+    <string name="card_style_weight">Độ đậm chữ</string>
+    <string name="card_style_width">Chiều rộng chữ</string>
+    <string name="card_style_font">Google Sans Flex</string>
+</resources>

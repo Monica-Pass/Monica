@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,7 +36,6 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.stringResource
 import takagi.ru.monica.R
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -81,13 +80,34 @@ private val DARK_SOFT_TONES = listOf(
 @Composable
 internal fun PasswordTagStrip(tags: List<String>) {
     var expanded by remember(tags) { mutableStateOf(false) }
+    PasswordTagStrip(
+        tags = tags,
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+    )
+}
+
+@Composable
+internal fun PasswordTagStrip(
+    tags: List<String>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+) {
+    val cleanTags = remember(tags) { tags.map { it.trim() }.filter { it.isNotEmpty() } }
+    if (cleanTags.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
     if (expanded) {
-        ExpandedTagFlow(tags, colors, dark, true) { expanded = false }
+        ExpandedTagFlow(cleanTags, colors, dark, onCollapse = if (cleanTags.size > 1) ({ onExpandedChange(false) }) else null)
     } else {
-        CollapsedTagStrip(tags, MAX_COLLAPSED_TAGS, colors, dark) { expanded = true }
+        CollapsedTagStrip(cleanTags, MAX_COLLAPSED_TAGS, colors, dark) { onExpandedChange(true) }
     }
+}
+
+@Composable
+internal fun PasswordTagFlow(tags: List<String>) {
+    val colors = MaterialTheme.colorScheme
+    ExpandedTagFlow(tags, colors, colors.surface.luminance() < 0.5f)
 }
 
 @Composable
@@ -95,8 +115,7 @@ private fun ExpandedTagFlow(
     tags: List<String>,
     colorScheme: ColorScheme,
     isDark: Boolean,
-    showCollapse: Boolean,
-    onCollapse: () -> Unit,
+    onCollapse: (() -> Unit)? = null,
 ) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
@@ -106,11 +125,12 @@ private fun ExpandedTagFlow(
         tags.forEach { tag ->
             SoftTagPill(
                 name = tag,
+                detail = onCollapse == null,
                 colorScheme = colorScheme,
                 isDark = isDark,
             )
         }
-        if (showCollapse) {
+        if (onCollapse != null) {
             CollapseTagsPill(onClick = onCollapse)
         }
     }
@@ -222,6 +242,7 @@ private fun CollapsedTagStrip(
 @Composable
 private fun SoftTagPill(
     name: String,
+    detail: Boolean = false,
     colorScheme: ColorScheme,
     isDark: Boolean,
 ) {
@@ -235,12 +256,13 @@ private fun SoftTagPill(
     ) {
         Text(
             text = name,
-            style = MaterialTheme.typography.labelSmall,
+            style = if (detail) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = if (detail) Int.MAX_VALUE else 1,
+            softWrap = detail,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = if (detail) Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                else Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }
@@ -278,7 +300,7 @@ private fun CollapseTagsPill(onClick: () -> Unit) {
         contentColor = cs.onSurfaceVariant,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+            modifier = Modifier.heightIn(min = 22.dp).padding(horizontal = 5.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -302,6 +324,18 @@ internal fun stableSoftTone(
     return SoftTone(
         container = lerp(raw.container, surfaceAnchor, if (isDark) 0.16f else 0.14f),
         content = raw.content,
+    )
+}
+
+internal fun SoftTone.toSelectedTone(isDark: Boolean): SoftTone = if (isDark) {
+    SoftTone(
+        container = lerp(content, container, 0.10f),
+        content = lerp(container, Color.Black, 0.52f),
+    )
+} else {
+    SoftTone(
+        container = content,
+        content = lerp(container, Color.White, 0.88f),
     )
 }
 

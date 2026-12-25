@@ -571,7 +571,7 @@ class DocumentViewModel internal constructor(
         val backendChanged = target.storageScopeKey() != existingItem.toStorageTarget().storageScopeKey()
         var movingImageBytes: ByteArray? = null
         return try {
-            if (backendChanged && face != null) {
+            if (backendChanged && face?.imageAttachmentName != null) {
                 cardFaceAttachmentManager.requireUploadAllowed(bitwardenVaultId)
                 movingImageBytes = cardFaceAttachmentManager.readImage(id, face.imageAttachmentName)
             }
@@ -622,7 +622,7 @@ class DocumentViewModel internal constructor(
                 persistUpdate = { persistedItem ->
                     repository.updateItem(persistedItem)
                     try {
-                        if (backendChanged && face != null) {
+                        if (backendChanged && face?.imageAttachmentName != null) {
                             cardFaceAttachmentManager.update(
                                 secureItemId = id,
                                 config = face,
@@ -693,7 +693,7 @@ class DocumentViewModel internal constructor(
 
                 // Read the original image before a move changes the owner/backend identity.
                 val face = documentData.cardFace
-                if (face != null) {
+                if (face?.imageAttachmentName != null) {
                     distinctTargets.filterIsInstance<StorageTarget.Bitwarden>().forEach { target ->
                         val existingTarget = if (existingItem?.toStorageTarget()?.stableKey == target.stableKey)
                             existingItem else existingReplicas[target.stableKey]
@@ -704,7 +704,7 @@ class DocumentViewModel internal constructor(
                         }
                     }
                 }
-                if (ownedImageBytes == null && face != null && existingItem != null &&
+                if (ownedImageBytes == null && face?.imageAttachmentName != null && existingItem != null &&
                     currentTarget.storageScopeKey() != existingItem.toStorageTarget().storageScopeKey()
                 ) {
                     ownedImageBytes = cardFaceAttachmentManager.readImage(existingItem.id, face.imageAttachmentName)
@@ -716,7 +716,7 @@ class DocumentViewModel internal constructor(
                     val afterSave: suspend (Long) -> Unit = { savedId ->
                         if (index == 0 && previous == null) onPrimaryCreated(savedId)
                         val previousFace = previous?.let { parseDocumentData(it.itemData)?.cardFace }
-                        if (face != null || previousFace != null) {
+                        if (face?.imageAttachmentName != null || previousFace?.imageAttachmentName != null) {
                             cardFaceAttachmentManager.update(
                                 secureItemId = savedId,
                                 config = face,
@@ -782,9 +782,9 @@ class DocumentViewModel internal constructor(
         var copiedBytes: ByteArray? = null
         var createdId: Long? = null
         return try {
-            data.cardFace?.let { face ->
+            data.cardFace?.imageAttachmentName?.let { name ->
                 cardFaceAttachmentManager.requireUploadAllowed((target as? StorageTarget.Bitwarden)?.vaultId)
-                copiedBytes = cardFaceAttachmentManager.readImage(item.id, face.imageAttachmentName)
+                copiedBytes = cardFaceAttachmentManager.readImage(item.id, name)
             }
             addDocument(
                 title = item.title, documentData = data, notes = item.notes,
@@ -797,7 +797,7 @@ class DocumentViewModel internal constructor(
                 bitwardenFolderId = (target as? StorageTarget.Bitwarden)?.folderId,
                 onCreated = { newId ->
                     createdId = newId
-                    data.cardFace?.let { face ->
+                    data.cardFace?.takeIf { it.imageAttachmentName != null }?.let { face ->
                         cardFaceAttachmentManager.update(newId, face, copiedBytes, null).getOrThrow()
                     }
                 }

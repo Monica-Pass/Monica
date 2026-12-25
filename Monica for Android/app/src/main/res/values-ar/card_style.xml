@@ -1,0 +1,19 @@
+<resources>
+    <string name="card_style_artwork">التصميم</string>
+    <string name="card_style_effects">المؤثرات</string>
+    <string name="card_style_content">معلومات البطاقة</string>
+    <string name="card_style_match">مطابقة التصميم تلقائيًا</string>
+    <string name="card_style_brightness">السطوع</string>
+    <string name="card_style_blur">تمويه غاوسي</string>
+    <string name="card_style_reset_effects">إعادة ضبط المؤثرات</string>
+    <string name="card_style_layout">تخطيط المعلومات</string>
+    <string name="card_style_layout_brand">العلامة</string>
+    <string name="card_style_layout_bank">بطاقة بنكية</string>
+    <string name="card_style_layout_ticket">تذكرة</string>
+    <string name="card_style_layout_poster">ملصق</string>
+    <string name="card_style_layout_badge">شارة</string>
+    <string name="card_style_layout_rail">شريط جانبي</string>
+    <string name="card_style_weight">سماكة الخط</string>
+    <string name="card_style_width">عرض الخط</string>
+    <string name="card_style_font">Google Sans Flex</string>
+</resources>

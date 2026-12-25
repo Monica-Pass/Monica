@@ -24,6 +24,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -115,7 +123,6 @@ import takagi.ru.monica.ui.components.MonicaModalBottomSheet
 @Composable
 internal fun SteamInventoryContent(
     account: SteamAccount?,
-    accounts: List<SteamAccount>,
     state: SteamInventoryMarketUiState,
     visibleStacks: List<SteamInventoryItemStack>,
     tradableOnly: Boolean,
@@ -125,16 +132,13 @@ internal fun SteamInventoryContent(
     hasSearchQuery: Boolean,
     pullToSearch: PullToSearchStateHandle,
     selectedStackKeys: Set<String>,
-    onSelectAccount: (Long) -> Unit,
     onSelectGame: (SteamInventoryGame) -> Unit,
     onLoadMore: () -> Unit,
     onToggleSelection: (SteamInventoryItemStack) -> Unit,
     onClearSelection: () -> Unit,
     onOpenBatchSell: () -> Unit,
     onOpenSell: (SteamInventoryItemStack) -> Unit,
-    sectionHeader: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
-    var showAccountPicker by remember { mutableStateOf(false) }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var details by remember(account?.id, state.selectedGame) { mutableStateOf<SteamInventoryItemStack?>(null) }
     details?.let { stack ->
@@ -146,18 +150,6 @@ internal fun SteamInventoryContent(
         )
     }
     LaunchedEffect(account?.id, state.selectedGame, tradableOnly, marketableOnly, hasSearchQuery) { gridState.scrollToItem(0) }
-
-    if (showAccountPicker) {
-        SteamConfirmationAccountPickerSheet(
-            accounts = accounts,
-            selectedAccountId = account?.id,
-            onSelectAccount = {
-                showAccountPicker = false
-                onSelectAccount(it.id)
-            },
-            onDismissRequest = { showAccountPicker = false }
-        )
-    }
 
     LaunchedEffect(gridState, visibleStacks.size, state.inventoryHasMore, state.inventoryLoadingMore, state.inventoryError) {
         if (state.inventoryError != null) return@LaunchedEffect
@@ -181,10 +173,6 @@ internal fun SteamInventoryContent(
                 .fillMaxSize()
                 .offset { IntOffset(0, pullToSearch.currentOffset.toInt()) }
         ) {
-            sectionHeader {
-                SteamConfirmationAccountCard(account = account, onClick = { showAccountPicker = true })
-            }
-
             if (state.inventoryError != null && state.inventoryStacks.isNotEmpty()) {
                 Text(
                     text = stringResource(R.string.steam_inventory_stale, state.inventoryError),
@@ -194,7 +182,15 @@ internal fun SteamInventoryContent(
                 )
             }
             val games = state.overview?.games.orEmpty()
-            if (games.isNotEmpty() || state.inventoryStacks.isNotEmpty() || tradableOnly || marketableOnly) {
+            if (selectedStackKeys.isNotEmpty()) {
+                SteamSelectionHeader(
+                    count = selectedStackKeys.size,
+                    onClear = onClearSelection,
+                    action = stringResource(R.string.steam_inventory_batch_sell),
+                    enabled = !state.actionLoading,
+                    onAction = onOpenBatchSell,
+                )
+            } else if (games.isNotEmpty() || state.inventoryStacks.isNotEmpty() || tradableOnly || marketableOnly) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     LazyRow(
                         modifier = Modifier.weight(1f),
@@ -252,8 +248,11 @@ internal fun SteamInventoryContent(
                     )
                 }
                 else -> {
+                    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                    val minWidth = if (rtl) 166.dp else 154.dp
+                    val motion = LocalExpansionAnimationsEnabled.current
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 154.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                        columns = GridCells.Adaptive(minSize = minWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                         state = gridState,
                         modifier = Modifier
                             .fillMaxSize()
@@ -262,7 +261,7 @@ internal fun SteamInventoryContent(
                             start = 12.dp,
                             top = 4.dp,
                             end = 12.dp,
-                            bottom = if (selectedStackKeys.isEmpty()) 96.dp else 156.dp
+                            bottom = 96.dp
                         ),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -270,6 +269,7 @@ internal fun SteamInventoryContent(
                         items(visibleStacks, key = { it.item.stackKey }) { stack ->
                             SteamInventoryItemCard(
                                 stack = stack,
+                                modifier = if (motion) Modifier.animateItem() else Modifier,
                                 selected = stack.item.stackKey in selectedStackKeys,
                                 selectionMode = selectedStackKeys.isNotEmpty(),
                                 onClick = {
@@ -298,40 +298,30 @@ internal fun SteamInventoryContent(
                 }
             }
         }
+    }
+}
 
-        if (selectedStackKeys.isNotEmpty()) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 3.dp,
-                shadowElevation = 4.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TextButton(onClick = onClearSelection) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                    Text(
-                        text = stringResource(
-                            R.string.steam_inventory_selected_count,
-                            selectedStackKeys.size
-                        ),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Button(onClick = onOpenBatchSell) {
-                        Text(stringResource(R.string.steam_inventory_batch_sell))
-                    }
-                }
-            }
+@Composable
+private fun SteamSelectionHeader(
+    count: Int,
+    onClear: () -> Unit,
+    action: String,
+    enabled: Boolean,
+    onAction: () -> Unit,
+    onSelectAll: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).animateMonicaContentSize().heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClear) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
+        Text(stringResource(R.string.steam_inventory_selected_count, count), Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall)
+        if (onSelectAll != null) {
+            IconButton(onClick = onSelectAll) { Icon(Icons.Rounded.SelectAll, stringResource(R.string.select_all)) }
+        }
+        Button(onClick = onAction, enabled = enabled, modifier = Modifier.widthIn(max = 156.dp)) {
+            Text(action, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -339,35 +329,18 @@ internal fun SteamInventoryContent(
 @Composable
 internal fun SteamMarketListingsContent(
     account: SteamAccount?,
-    accounts: List<SteamAccount>,
     state: SteamInventoryMarketUiState,
     visibleListings: List<SteamMarketListing>,
     hasSearchQuery: Boolean,
     pullToSearch: PullToSearchStateHandle,
     selectedListingIds: Set<String>,
-    onSelectAccount: (Long) -> Unit,
     onLoadMore: () -> Unit,
     onToggleSelection: (SteamMarketListing) -> Unit,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
     onRequestCancelListings: (List<SteamMarketListing>) -> Unit,
-    sectionHeader: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
-    var showAccountPicker by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-
-    if (showAccountPicker) {
-        SteamConfirmationAccountPickerSheet(
-            showConfirmationStatus = false,
-            accounts = accounts,
-            selectedAccountId = account?.id,
-            onSelectAccount = {
-                showAccountPicker = false
-                onSelectAccount(it.id)
-            },
-            onDismissRequest = { showAccountPicker = false }
-        )
-    }
 
     LaunchedEffect(listState, state.listingsHasMore, state.listingsLoadingMore, state.listingsError) {
         if (state.listingsError != null) return@LaunchedEffect
@@ -391,10 +364,25 @@ internal fun SteamMarketListingsContent(
                 .fillMaxSize()
                 .offset { IntOffset(0, pullToSearch.currentOffset.toInt()) }
         ) {
-            sectionHeader {
-                SteamConfirmationAccountCard(account = account, onClick = { showAccountPicker = true })
+            if (account?.hasSteamCommunitySession == true && visibleListings.isNotEmpty()) {
+                if (selectedListingIds.isNotEmpty()) {
+                    SteamSelectionHeader(
+                        count = selectedListingIds.size,
+                        onClear = onClearSelection,
+                        onSelectAll = onSelectAll,
+                        action = stringResource(R.string.steam_market_batch_cancel),
+                        enabled = !state.actionLoading,
+                        onAction = { onRequestCancelListings(visibleListings.filter { it.listingId in selectedListingIds }) },
+                    )
+                } else {
+                    val count = if (hasSearchQuery) visibleListings.size else maxOf(state.listingsTotal, visibleListings.size)
+                    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.CenterStart) {
+                        Text(stringResource(R.string.steam_active_listings) + "  ·  " + count,
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                }
             }
-
             when {
                 account == null || !account.hasSteamCommunitySession -> {
                     SteamMarketEmptyGestureState(
@@ -428,10 +416,10 @@ internal fun SteamMarketListingsContent(
                             .fillMaxSize()
                             .then(pullToSearch.gestureModifier),
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            top = 12.dp,
-                            end = 16.dp,
-                            bottom = if (selectedListingIds.isEmpty()) 96.dp else 156.dp
+                            start = 12.dp,
+                            top = 6.dp,
+                            end = 12.dp,
+                            bottom = 96.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -465,55 +453,6 @@ internal fun SteamMarketListingsContent(
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
-
-        if (selectedListingIds.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 24.dp, bottom = 24.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SelectionActionBar(
-                    selectedCount = selectedListingIds.size,
-                    onExit = onClearSelection,
-                    onSelectAll = onSelectAll,
-                    onDelete = null
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                FloatingActionButton(
-                    modifier = Modifier.semantics {
-                        if (state.actionLoading) disabled()
-                    },
-                    onClick = {
-                        if (!state.actionLoading) {
-                            onRequestCancelListings(
-                                state.listings.filter { it.listingId in selectedListingIds }
-                            )
-                        }
-                    },
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                ) {
-                    if (state.actionLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.RemoveCircleOutline,
-                            contentDescription = stringResource(
-                                R.string.steam_market_batch_cancel
-                            )
-                        )
                     }
                 }
             }
@@ -835,6 +774,7 @@ private fun SteamItemProperties(stack: SteamInventoryItemStack) {
 
 @Composable
 private fun SteamInventoryItemCard(
+    modifier: Modifier,
     stack: SteamInventoryItemStack,
     selected: Boolean,
     selectionMode: Boolean,
@@ -843,20 +783,16 @@ private fun SteamInventoryItemCard(
 ) {
     val shape = RoundedCornerShape(18.dp)
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
+            .semantics { this.selected = selected }
             .combinedClickable(
                 enabled = !selectionMode || stack.item.marketable,
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
         shape = shape,
-        border = if (selected) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            null
-        },
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
                 else MaterialTheme.colorScheme.surfaceContainer
@@ -885,46 +821,19 @@ private fun SteamInventoryItemCard(
                 val trade = stringResource(if (item.tradable) R.string.steam_inventory_tradable else R.string.steam_inventory_not_tradable)
                 val listing = stringResource(if (item.marketable) R.string.steam_inventory_marketable else R.string.steam_inventory_not_marketable)
                 val listingColor = if (item.marketable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                val statusLines = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 2 else 1
                 Text(buildAnnotatedString {
                     append("$trade · ")
                     withStyle(SpanStyle(color = listingColor)) { append(listing) }
                 }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    minLines = statusLines, maxLines = statusLines, overflow = TextOverflow.Ellipsis)
             }
-            if (stack.count > 1) {
-                Badge(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                ) {
-                    Text("×${stack.count}")
-                }
-            }
-            if (selectionMode && stack.item.marketable) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .size(28.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    border = if (selected) null else {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    }
-                ) {
-                    if (selected) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.padding(5.dp),
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                }
+            if (selected) {
+                Icon(Icons.Rounded.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(10.dp),
+                    tint = MaterialTheme.colorScheme.primary)
+            } else if (stack.count > 1) {
+                Text("×" + stack.count, Modifier.align(Alignment.TopEnd).padding(12.dp),
+                    style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -955,11 +864,6 @@ private fun SteamMarketListingCard(
             )
             .semantics { this.selected = selected },
         shape = shape,
-        border = if (selected) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            null
-        },
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.secondaryContainer
@@ -973,53 +877,34 @@ private fun SteamMarketListingCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (selectionMode) {
-                Surface(
-                    modifier = Modifier.size(28.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    border = if (selected) null else {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    }
-                ) {
-                    if (selected) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.padding(5.dp),
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                }
-            }
             SteamMarketRemoteImage(
                 imageUrl = listing.iconUrl,
                 contentDescription = listing.name,
                 modifier = Modifier.size(48.dp)
             )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = listing.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(
-                        R.string.steam_market_listing_price,
-                        walletCurrencyPrefix(wallet.currency) + minorUnitsText(listing.buyerPrice),
-                        walletCurrencyPrefix(wallet.currency) + minorUnitsText(listing.sellerReceives)
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            val prefix = walletCurrencyPrefix(wallet.currency)
+            val buyer = prefix + minorUnitsText(listing.buyerPrice)
+            val seller = prefix + minorUnitsText(listing.sellerReceives)
+            val stacked = LocalDensity.current.fontScale > 1.15f ||
+                androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380
+            Column(Modifier.weight(1f)) {
+                Text(listing.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (stacked) {
+                    Text(stringResource(R.string.steam_market_listing_price, buyer, seller),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            if (!selectionMode) {
+            if (!stacked) {
+                Column(Modifier.widthIn(max = 120.dp), horizontalAlignment = Alignment.End) {
+                    Text(buyer, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.steam_market_you_receive) + " " + seller,
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (selectionMode) {
+                Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.size(40.dp))
+            } else {
                 IconButton(enabled = !actionLoading, onClick = onCancel) {
                     Icon(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.steam_market_cancel_listing),
                         tint = MaterialTheme.colorScheme.error)
@@ -1228,7 +1113,7 @@ private fun SteamMarketEmptyGestureState(
     }
 }
 
-private val SteamAccount.hasSteamCommunitySession: Boolean
+internal val SteamAccount.hasSteamCommunitySession: Boolean
     get() = hasRealSteamId && (
         !accessToken.isNullOrBlank() ||
             !refreshToken.isNullOrBlank() ||

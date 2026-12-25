@@ -1461,6 +1461,7 @@ fun CardWalletScreen(
                                             when (walletItem.type) {
                                                 WalletListItemType.BANK_CARD -> BankCardCard(
                                                     item = item,
+                                                    useMatchedFace = true,
                                                     onClick = {
                                                         if (isSelectionMode) {
                                                             toggleSelection()
@@ -1479,6 +1480,7 @@ fun CardWalletScreen(
 
                                                 WalletListItemType.DOCUMENT -> DocumentCard(
                                                     item = item,
+                                                    useMatchedFace = true,
                                                     onClick = {
                                                         if (isSelectionMode) {
                                                             toggleSelection()
@@ -1497,6 +1499,7 @@ fun CardWalletScreen(
 
                                                 WalletListItemType.BILLING_ADDRESS -> BillingAddressCard(
                                                     item = item,
+                                                    useMatchedFace = true,
                                                     onClick = {
                                                         if (isSelectionMode) {
                                                             toggleSelection()
@@ -1562,6 +1565,9 @@ fun CardWalletScreen(
                     WalletListItemType.DOCUMENT -> onDocumentClick(card.id)
                     WalletListItemType.BILLING_ADDRESS -> onBillingAddressClick(card.id)
                 }
+            },
+            onReorder = { ids ->
+                walletStackRepository.reorderVisible(expandedStack.stack.id, ids)
             },
             onManage = { managedStackId = expandedStack.stack.id }
         )

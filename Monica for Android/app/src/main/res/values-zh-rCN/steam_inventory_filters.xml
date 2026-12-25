@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">可上架</string>
     <string name="steam_inventory_wear">磨损值 %1$s</string>
     <string name="steam_confirmation_details_unavailable">无法从 Steam 加载更多详情。</string>
+    <string name="steam_pending_requests">待确认请求</string>
+    <string name="steam_active_listings">在售物品</string>
+    <string name="steam_review_check_items">确认前请核对物品名称、交易对象与价格。</string>
+    <string name="steam_review_only_yours">仅批准你本人发起的交易、市场上架或安全变更。</string>
 </resources>

@@ -48,6 +48,20 @@ class WalletStackRepositoryTest {
 
     @After fun tearDown() = runBlocking<Unit> { scope.coroutineContext.job.cancelAndJoin() }
 
+    @Test fun filteredReorderPreservesHiddenCardsCoverAndConcurrentChanges() = runBlocking<Unit> {
+        val id = repository.create(listOf(1, 2, 3))
+        repository.setCover(id, 2)
+        repository.reorderVisible(id, listOf(3, 1))
+        scope.coroutineContext.job.cancelAndJoin()
+        openStore()
+        val reopened = repository.stacks.first().single()
+        assertEquals(listOf(3L, 2L, 1L), reopened.memberIds)
+        assertEquals(2L, reopened.coverId)
+        repository.addMembers(id, listOf(4))
+        repository.reorderVisible(id, listOf(1, 5, 3))
+        assertEquals(listOf(1L, 2L, 3L, 4L), repository.stacks.first().single().memberIds)
+    }
+
     @Test fun membersOrderAndBrowsedCoverSurviveReopeningTheStore() = runBlocking<Unit> {
         val id = repository.create(listOf(7, 3, 7, 9))
         repository.setCover(id, 9)

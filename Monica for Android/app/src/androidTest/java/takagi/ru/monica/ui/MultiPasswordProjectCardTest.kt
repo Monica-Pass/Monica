@@ -89,7 +89,7 @@ class MultiPasswordProjectCardTest {
                 Column {
                     StackedPasswordGroup(all, isExpanded = true, stackCardMode = StackCardMode.ALWAYS_EXPANDED,
                         onToggleExpand = {}, onPasswordClick = {}, onSwipeLeft = {}, onSwipeRight = {},
-                        onGroupSwipeRight = {}, onToggleFavorite = {}, onToggleGroupCover = {},
+                        onGroupSwipeRight = {}, onToggleFavorite = {},
                         isSelectionMode = true, selectedPasswords = selectedPasswordIds(selected),
                         onToggleSelection = { id -> selected = expandPasswordProjectSelection(setOf(passwordSelectionKey(id)), all) },
                         onOpenMultiPasswordDialog = {}, onLongClick = {}, enableSharedBounds = false)
@@ -130,7 +130,7 @@ class MultiPasswordProjectCardTest {
                                         openedIds = resolvePasswordDetailGroupPasswords(entry, rows).map { it.id }
                                         if (openDetail) detailId = entry.id
                                     }, onSwipeLeft = {}, onSwipeRight = {}, onGroupSwipeRight = {},
-                                    onToggleFavorite = {}, onToggleGroupCover = {}, isSelectionMode = false,
+                                    onToggleFavorite = {}, isSelectionMode = false,
                                     selectedPasswords = emptySet(), onToggleSelection = {},
                                     onOpenMultiPasswordDialog = { group ->
                                         openedIds = resolvePasswordDetailGroupPasswords(group.first(), rows).map { it.id }

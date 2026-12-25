@@ -51,7 +51,7 @@ class PasswordSelectionLayoutTest {
                         Box(Modifier.testTag("row$index")) {
                             StackedPasswordGroup(rows, false, StackCardMode.AUTO, onToggleExpand = {}, onPasswordClick = {},
                                 onSwipeLeft = {}, onSwipeRight = {}, onGroupSwipeRight = { selecting = true; toggle() },
-                                onToggleFavorite = {}, onToggleGroupCover = {}, isSelectionMode = selecting,
+                                onToggleFavorite = {}, isSelectionMode = selecting,
                                 selectedPasswords = selected, onToggleSelection = { toggle() },
                                 onOpenMultiPasswordDialog = { opened++ }, onLongClick = { selecting = true; toggle() },
                                 passwordCardDisplayMode = mode, passwordCardDisplayFields = listOf(PasswordCardDisplayField.USERNAME),

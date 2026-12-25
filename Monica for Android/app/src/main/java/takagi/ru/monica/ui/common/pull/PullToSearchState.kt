@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Velocity
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import androidx.compose.ui.Modifier
@@ -41,7 +43,8 @@ fun rememberPullToSearchState(
     val onSearchTriggeredState by rememberUpdatedState(onSearchTriggered)
     var currentOffset by remember { mutableFloatStateOf(0f) }
     val searchExpandedState by rememberUpdatedState(isSearchExpanded)
-    val returnMotion = remember { PullReturnMotion() }
+    val focusDistance = with(LocalDensity.current) { 8.dp.toPx() }
+    val returnMotion = remember { PullReturnMotion(focusDistance) }
     val animateReturn by rememberUpdatedState(
         LocalExpansionAnimationsEnabled.current && !LocalReduceAnimations.current
     )
@@ -49,7 +52,10 @@ fun rememberPullToSearchState(
         PullSearchGestureState(
             canTriggerSearch = { !searchExpandedState },
             onSearchThresholdReached = { haptic.performPullThreshold() },
-            onSearchTriggered = { onSearchTriggeredState() },
+            onSearchTriggered = {
+                returnMotion.queueSearch { if (!searchExpandedState) onSearchTriggeredState() }
+            },
+            onGestureStarted = returnMotion::cancelSearch,
         )
     }
 
@@ -97,6 +103,7 @@ fun rememberPullToSearchState(
 
     LaunchedEffect(isSearchExpanded) {
         if (isSearchExpanded) {
+            returnMotion.cancelSearch()
             gesture.cancelGesture()
             collapsePullOffsetSmoothly()
         }

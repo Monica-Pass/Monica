@@ -37,8 +37,10 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -67,7 +69,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.automirrored.filled.ArrowRight
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Description
@@ -76,10 +77,13 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.VpnKey
-import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -102,6 +106,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -133,6 +138,7 @@ import takagi.ru.monica.ui.screens.key
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.screens.toTrashScopeFilter
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+import takagi.ru.monica.bitwarden.sync.SyncStatus
 import takagi.ru.monica.bitwarden.sync.isUserVisibleSyncInProgress
 import takagi.ru.monica.bitwarden.ui.BitwardenAutoSyncEffect
 import takagi.ru.monica.bitwarden.ui.UnlockVaultDialog
@@ -210,6 +216,11 @@ import takagi.ru.monica.ui.shouldForceSupplementaryKeePassCopy
 import takagi.ru.monica.ui.supportsQuickFolders
 import takagi.ru.monica.ui.components.ExpressiveTopBar
 import takagi.ru.monica.ui.components.QuickStatusBar
+import takagi.ru.monica.ui.components.SyncStatusIcon
+import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
+import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
 import takagi.ru.monica.ui.common.selection.SelectionActionBar
 import takagi.ru.monica.ui.components.UnifiedMoveToCategoryBottomSheet
 import takagi.ru.monica.ui.components.toUnifiedMoveInitialSource
@@ -3306,6 +3317,21 @@ fun VaultV2Pane(
 		overviewSelection.searchResults
 			?: state.overviewSnapshot?.selectablePreview(overviewSelection.module, appSettings.vaultOverviewConfig).orEmpty()
 	} else allItems
+	suspend fun togglePasswordFavorite(item: VaultV2Item) {
+		val entry = item.passwordEntry ?: return
+		if (item.nativeToken == null) {
+			passwordViewModel.toggleFavorite(entry.id, !entry.isFavorite)
+			return
+		}
+		try {
+			mdbxViewModel?.setNativeApiTokenFavorite(item.nativeToken, !item.isFavorite)
+		} catch (cancelled: CancellationException) {
+			throw cancelled
+		} catch (_: Exception) {
+			Toast.makeText(context, R.string.api_token_load_error, Toast.LENGTH_LONG).show()
+		}
+	}
+
 	val selectedItems by remember(selectionCandidates, allItems) {
 		derivedStateOf {
 			val keySet = selectedKeys.toSet()
@@ -4064,6 +4090,7 @@ fun VaultV2Pane(
 					selectedKeys.addAll(items.map { it.key })
 					showDeleteConfirmDialog = true
 				},
+				onFavoriteItem = { item -> scope.launch { togglePasswordFavorite(item) } },
 
 				modifier = Modifier.fillMaxSize(),
 				onOpenItem = { item ->
@@ -4479,15 +4506,7 @@ fun VaultV2Pane(
 					scope.launch {
 						selectedItems.forEach { item ->
 							when (item.type) {
-								VaultV2ItemType.PASSWORD -> {
-									item.passwordEntry?.let { entry ->
-										if (item.nativeToken != null) {
-                                            try { mdbxViewModel?.setNativeApiTokenFavorite(item.nativeToken, !item.isFavorite) }
-                                            catch (cancelled: CancellationException) { throw cancelled }
-                                            catch (_: Exception) { Toast.makeText(context, R.string.api_token_load_error, Toast.LENGTH_LONG).show() }
-                                        } else passwordViewModel.toggleFavorite(entry.id, !entry.isFavorite)
-									}
-								}
+								VaultV2ItemType.PASSWORD -> togglePasswordFavorite(item)
 
 								VaultV2ItemType.AUTHENTICATOR -> {
 									// 注意：不能用 return@forEach，改用 if 判断
@@ -4950,6 +4969,7 @@ internal fun VaultV2List(
 	securityManager: SecurityManager,
 	selectedKeys: MutableList<String>,
 	onRequestDeleteItems: (List<VaultV2Item>) -> Unit,
+	onFavoriteItem: ((VaultV2Item) -> Unit)? = null,
 	modifier: Modifier = Modifier,
 	onOpenItem: (VaultV2Item) -> Unit,
 ) {
@@ -5093,6 +5113,7 @@ internal fun VaultV2List(
 					isSwiped = false,
 					cardShape = cardShape,
 				) {
+					val supportsFavorite = item.type == VaultV2ItemType.PASSWORD && item.passwordEntry != null
 					VaultV2ItemCard(
 						item = item,
 						boundPassword = when (item.type) {
@@ -5107,6 +5128,12 @@ internal fun VaultV2List(
 						onOpenPart = ::open,
 						onClick = { open(item) },
 						onLongClick = ::toggleSelection,
+						isSelectionMode = displayedSelectedKeys.isNotEmpty(),
+						onToggleFavorite = if (supportsFavorite && onFavoriteItem != null) {
+							{ if (canInteract()) onFavoriteItem(item) }
+						} else {
+							null
+						},
 					)
 				}
 			}
@@ -5241,7 +5268,7 @@ private fun VaultV2BreadcrumbPath(
 	}
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun VaultV2ItemCard(
 	item: VaultV2Item,
@@ -5253,12 +5280,19 @@ internal fun VaultV2ItemCard(
 	onClick: () -> Unit,
 	onLongClick: () -> Unit,
 	onOpenPart: (VaultV2Item) -> Unit = {},
+	isSelectionMode: Boolean = false,
+	onToggleFavorite: (() -> Unit)? = null,
 ) {
+	val cs = MaterialTheme.colorScheme
+	val reduceAnimations = LocalReduceAnimations.current
+	val motionOn = LocalApprovalMotionEnabled.current && !reduceAnimations
+	val motion = LocalApprovalMotion.current
+	val largeText = LocalDensity.current.fontScale >= 1.35f
 	val icon = when (item.type) {
 		VaultV2ItemType.PASSWORD -> Icons.Default.Lock
 		VaultV2ItemType.AUTHENTICATOR -> Icons.Default.Security
 		VaultV2ItemType.NOTE -> Icons.Default.Description
-		VaultV2ItemType.PASSKEY -> Icons.Default.VpnKey
+		VaultV2ItemType.PASSKEY -> Icons.Rounded.Key
 		VaultV2ItemType.BANK_CARD -> Icons.Default.CreditCard
 		VaultV2ItemType.DOCUMENT,
 		VaultV2ItemType.BILLING_ADDRESS -> Icons.Default.Badge
@@ -5341,13 +5375,39 @@ internal fun VaultV2ItemCard(
 		else -> null
 	}
 
+	val rawTags = if (item.type == VaultV2ItemType.PASSWORD && item.nativeToken == null && item.keepassDatabaseId() == null) {
+		LocalPasswordTags.current[item.passwordEntry?.id].orEmpty()
+	} else {
+		item.rememberNativeTags()
+	}
+	val cleanTags = remember(rawTags) { rawTags.map { it.trim() }.filter { it.isNotEmpty() } }
+	var tagsExpanded by remember(item.key, cleanTags) { mutableStateOf(false) }
+
+	val keepassPasskeyPart = item.keepassParts.firstOrNull { it.type == VaultV2ItemType.PASSKEY }
+	val hasBoundPasskey = remember(item.passwordEntry?.passkeyBindings) {
+		val bindings = item.passwordEntry?.passkeyBindings.orEmpty()
+		bindings.isNotBlank() && PasskeyBindingCodec.decodeList(bindings).isNotEmpty()
+	}
+	val showPasskeyBadge = keepassPasskeyPart != null || item.type == VaultV2ItemType.PASSKEY || hasBoundPasskey
+	val showOtpBadge = authenticatorState == null && (
+		item.type == VaultV2ItemType.AUTHENTICATOR ||
+			item.passwordEntry?.authenticatorKey?.isNotBlank() == true ||
+			item.keepassParts.any { it.type == VaultV2ItemType.AUTHENTICATOR }
+		)
+
+	val cardColor by animateColorAsState(
+		targetValue = when {
+			selected -> cs.secondaryContainer
+			tagsExpanded && cleanTags.isNotEmpty() -> lerp(cs.surfaceContainerLow, cs.secondaryContainer, 0.22f)
+			else -> cs.surfaceContainerLow
+		},
+		animationSpec = if (motionOn) motion.fastEffectsSpec() else snap(),
+		label = "vaultV2CardBg",
+	)
+
 	Surface(
 		shape = cardShape,
-		color = if (selected) {
-			MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-		} else {
-			MaterialTheme.colorScheme.surfaceContainerLow
-		},
+		color = cardColor,
 		modifier = Modifier
 			.fillMaxWidth()
 			.testTag("vault_item_${item.key}")
@@ -5357,9 +5417,10 @@ internal fun VaultV2ItemCard(
 		Row(
 			modifier = Modifier
 				.fillMaxWidth()
-				.padding(horizontal = 10.dp, vertical = 8.dp),
+				.then(if (!reduceAnimations) Modifier.animateMonicaContentSize() else Modifier)
+				.padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
 			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(10.dp),
+			horizontalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			VaultItemIcon(
 				website = iconWebsite,
@@ -5371,29 +5432,62 @@ internal fun VaultV2ItemCard(
 				keepassDatabaseId = item.keepassDatabaseId(),
 				keepassEntryUuid = item.keepassEntryUuid(),
 			)
-			Spacer(modifier = Modifier.width(2.dp))
 
 			Column(
 				modifier = Modifier.weight(1f),
 				verticalArrangement = Arrangement.spacedBy(2.dp),
 			) {
-				Text(
-					text = item.title,
-					style = MaterialTheme.typography.titleSmall,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-				Text(
-					text = item.subtitle,
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-				val tags = if (item.type == VaultV2ItemType.PASSWORD && item.nativeToken == null && item.keepassDatabaseId() == null) {
-					LocalPasswordTags.current[item.passwordEntry?.id].orEmpty()
-				} else item.rememberNativeTags()
-				KeePassEntryTags(tags)
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(5.dp),
+				) {
+					Text(
+						text = item.title,
+						style = MaterialTheme.typography.titleMedium,
+						fontWeight = FontWeight.SemiBold,
+						color = cs.onSurface,
+						maxLines = if (largeText) 2 else 1,
+						overflow = TextOverflow.Ellipsis,
+						modifier = Modifier.weight(1f, fill = false),
+					)
+					if (keepassPasskeyPart != null) {
+						PasswordCapabilityBadge(
+							icon = Icons.Rounded.Key,
+							label = stringResource(R.string.passkey_title),
+							contentColor = cs.primary,
+							onClick = { onOpenPart(keepassPasskeyPart) },
+							modifier = Modifier.testTag("vault_passkey_${item.key}"),
+						)
+					} else if (showPasskeyBadge) {
+						PasswordCapabilityBadge(
+							icon = Icons.Rounded.Key,
+							label = stringResource(R.string.passkey_title),
+						)
+					}
+					if (showOtpBadge) {
+						PasswordCapabilityBadge(
+							icon = Icons.Rounded.VerifiedUser,
+							label = stringResource(R.string.item_type_authenticator),
+						)
+					}
+				}
+				val cleanSubtitle = item.subtitle.trim().takeIf { it.isNotEmpty() && it != "-" }
+				if (cleanSubtitle != null) {
+					Text(
+						text = "\u2066$cleanSubtitle\u2069",
+						style = MaterialTheme.typography.bodySmall,
+						color = cs.onSurfaceVariant,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis,
+					)
+				}
+				if (cleanTags.isNotEmpty()) {
+					PasswordTagStrip(
+						tags = cleanTags,
+						expanded = tagsExpanded,
+						onExpandedChange = { tagsExpanded = it },
+					)
+				}
 				authenticatorState?.let { state ->
 					val authenticator = item.keepassParts.firstOrNull {
 						item.type == VaultV2ItemType.PASSWORD && (it.totpItem?.id ?: 0L) > 0L
@@ -5407,31 +5501,52 @@ internal fun VaultV2ItemCard(
 				}
 			}
 
-			item.keepassParts.firstOrNull { it.type == VaultV2ItemType.PASSKEY }?.let { passkey ->
-				IconButton(onClick = { onOpenPart(passkey) }, modifier = Modifier.testTag("vault_passkey_${item.key}")) {
-					Icon(
-						imageVector = Icons.Default.VpnKey,
-						contentDescription = stringResource(R.string.passkey_title),
-						tint = MaterialTheme.colorScheme.primary,
-					)
+			val isBitwarden = item.bitwardenVaultId() != null
+			val isKeePass = !isBitwarden && item.keepassDatabaseId() != null
+			val showTrailingRow = isBitwarden || isKeePass || isSelectionMode || onToggleFavorite != null || item.isFavorite
+			if (showTrailingRow) {
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(2.dp),
+				) {
+					if (isBitwarden) {
+						val passwordEntry = item.passwordEntry
+						if (passwordEntry != null) {
+							val syncStatus = if (passwordEntry.hasPendingBitwardenSync()) SyncStatus.PENDING else SyncStatus.SYNCED
+							SyncStatusIcon(status = syncStatus, size = 16.dp)
+						} else {
+							Icon(
+								imageVector = Icons.Rounded.CloudSync,
+								contentDescription = stringResource(R.string.filter_bitwarden),
+								tint = cs.tertiary.copy(alpha = 0.7f),
+								modifier = Modifier.size(16.dp),
+							)
+						}
+					} else if (isKeePass) {
+						PasswordKeePassSourceIcon()
+					}
+					if (isSelectionMode) {
+						PasswordCardEndAction(selecting = true, checked = selected, onToggle = onClick) {}
+					} else if (onToggleFavorite != null) {
+						PasswordFavoriteButton(
+							favorite = item.isFavorite,
+							label = stringResource(
+								if (item.isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites
+							),
+							motionOn = motionOn,
+							motion = motion,
+							onClick = onToggleFavorite,
+						)
+					} else if (item.isFavorite) {
+						Icon(
+							imageVector = Icons.Rounded.Favorite,
+							contentDescription = stringResource(R.string.favorite),
+							tint = cs.primary,
+							modifier = Modifier.size(18.dp),
+						)
+					}
 				}
 			}
-			if (item.isFavorite) {
-				Icon(
-					imageVector = Icons.Outlined.Favorite,
-					contentDescription = null,
-					tint = MaterialTheme.colorScheme.primary,
-					modifier = Modifier.size(16.dp),
-				)
-				Spacer(modifier = Modifier.width(2.dp))
-			}
-
-			Icon(
-				imageVector = Icons.AutoMirrored.Filled.ArrowRight,
-				contentDescription = null,
-				tint = MaterialTheme.colorScheme.onSurfaceVariant,
-				modifier = Modifier.size(18.dp),
-			)
 		}
 	}
 }

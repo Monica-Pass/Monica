@@ -51,7 +51,7 @@ class PasswordStackMotionTest {
                             StackedPasswordGroup(entries, expanded, StackCardMode.AUTO,
                                 onToggleExpand = { expanded = !expanded },
                                 onPasswordClick = { opened = it.id }, onSwipeLeft = {}, onSwipeRight = {},
-                                onGroupSwipeRight = {}, onToggleFavorite = {}, onToggleGroupCover = {},
+                                onGroupSwipeRight = {}, onToggleFavorite = {},
                                 isSelectionMode = selecting, selectedPasswords = selected,
                                 onToggleSelection = { selected = selected + it },
                                 onOpenMultiPasswordDialog = {}, onLongClick = {}, enableSharedBounds = false)
@@ -67,6 +67,46 @@ class PasswordStackMotionTest {
             .resolve("$name.png").outputStream().use {
                 ui.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
             }
+    }
+
+    @Test fun dragHandleChangesTheCollapsedCoverOnlyAfterDrop() {
+        var order by mutableStateOf(entries.take(3))
+        expanded = true
+        ui.setContent {
+            MaterialTheme {
+                StackedPasswordGroup(order, expanded, StackCardMode.AUTO,
+                    onToggleExpand = { expanded = !expanded }, onPasswordClick = { opened = it.id },
+                    onSwipeLeft = {}, onSwipeRight = {}, onGroupSwipeRight = {}, onToggleFavorite = {},
+                    isSelectionMode = false, selectedPasswords = emptySet(), onToggleSelection = {},
+                    onOpenMultiPasswordDialog = {}, onLongClick = {}, onReorder = { order = it })
+            }
+        }
+        ui.onNodeWithContentDescription(context.getString(R.string.legacy_ui_cover)).assertDoesNotExist()
+        fun move(cancelDrag: Boolean) {
+            val second = ui.onNodeWithTag("password_stack_drag_1", useUnmergedTree = true)
+            val first = ui.onNodeWithTag("password_stack_drag_0", useUnmergedTree = true)
+            val distance = first.fetchSemanticsNode().boundsInRoot.center.y -
+                second.fetchSemanticsNode().boundsInRoot.center.y
+            second.performTouchInput {
+                down(center)
+                moveBy(androidx.compose.ui.geometry.Offset(0f, distance * 0.3f), delayMillis = 100)
+            }
+            ui.waitForIdle()
+            second.performTouchInput {
+                moveBy(androidx.compose.ui.geometry.Offset(0f, distance * 0.8f), delayMillis = 160)
+            }
+            ui.waitForIdle()
+            second.performTouchInput { if (cancelDrag) cancel() else up() }
+            ui.waitForIdle()
+        }
+        move(cancelDrag = true)
+        assertEquals(entries.take(3), order)
+        move(cancelDrag = false)
+        assertNull(opened)
+        assertEquals(listOf(2L, 1L, 3L), order.map { it.id })
+        ui.onNodeWithContentDescription(context.getString(R.string.collapse)).performClick()
+        ui.onNodeWithText(entries[1].title).assertIsDisplayed()
+        ui.onNodeWithText(entries[0].title).assertDoesNotExist()
     }
 
     @Test fun expandCollapseAndReverseUseIntermediateHeights() {

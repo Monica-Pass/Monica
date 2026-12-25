@@ -1,31 +1,27 @@
 package takagi.ru.monica.ui.cardwallet
 
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.offset
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material3.FilledTonalIconToggleButton
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.testTag
-import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
-
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,24 +29,26 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -58,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,13 +64,24 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.data.model.BankCardData
@@ -79,6 +89,10 @@ import takagi.ru.monica.data.model.CardFaceAttachment
 import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.data.model.CardFaceDisplayMode
 import takagi.ru.monica.ui.components.BankCardShape
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.MonicaSlider
+import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
+import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 
 data class CardFaceEditResult(
     val config: CardFaceConfig?,
@@ -127,7 +141,8 @@ fun CardFaceCustomizer(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var config by remember { mutableStateOf(initialConfig) }
+    var config by remember { mutableStateOf(initialConfig ?: CardFaceConfig()) }
+    var tab by remember { mutableStateOf(FaceTab.Design) }
     var preview by remember { mutableStateOf(initialBitmap) }
     var preparedBytes by remember { mutableStateOf(initialImageBytes?.copyOf()) }
     var cropSource by remember { mutableStateOf<Bitmap?>(null) }
@@ -138,13 +153,13 @@ fun CardFaceCustomizer(
     val currentBytes by rememberUpdatedState(preparedBytes)
     DisposableEffect(Unit) { onDispose { currentBytes?.fill(0) } }
     LaunchedEffect(initialBitmap) {
-        if (preparedBytes == null && config != null && config?.imageAttachmentName == initialConfig?.imageAttachmentName) preview = initialBitmap
+        if (preparedBytes == null && config.imageAttachmentName != null && config.imageAttachmentName == initialConfig?.imageAttachmentName) preview = initialBitmap
     }
     fun removeImage() {
         preparedBytes?.fill(0)
         preparedBytes = null
         preview = null
-        config = null
+        config = config.copy(imageAttachmentName = null)
         imageError = null
     }
     var showTemplates by remember { mutableStateOf(false) }
@@ -161,7 +176,7 @@ fun CardFaceCustomizer(
                     preparedBytes = prepared.bytes
                     preview = prepared.preview
                     val fileName = CardFaceAttachment.newFileName()
-                    config = config?.copy(imageAttachmentName = fileName) ?: CardFaceConfig(fileName)
+                    config = config.copy(imageAttachmentName = fileName, autoMatch = false)
                     cropSource = null
                     showTemplates = false
                 }.onFailure { imageError = R.string.card_face_image_invalid }
@@ -230,169 +245,96 @@ fun CardFaceCustomizer(
                     )
                 }
             ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-                    Column(
-                        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth()
-                            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
+                BoxWithConstraints(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.TopCenter) {
+                    val compact = maxHeight < 470.dp || LocalDensity.current.fontScale > 1.6f
+                    val scroll = rememberScrollState()
+                    val editable = !isSaving && !isProcessing
+                    val progress by animateFloatAsState(
+                        if (stackPreview) 1f else 0f,
+                        if (LocalExpansionAnimationsEnabled.current) spring(.86f, 280f) else snap(),
+                        label = "stack preview",
+                    )
+                    val width = minOf(maxWidth, if (compact) 320.dp else maxHeight * .67f, 520.dp)
+                    Column(Modifier.widthIn(max = 520.dp).fillMaxSize()
+                        .then(if (compact) Modifier.verticalScroll(scroll) else Modifier),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(10.dp))
+                        Box(Modifier.width(width).aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
                             .clip(BankCardShape)) {
                             CardFaceArtwork(
                                 previewData = previewData.copy(title = title, config = config),
                                 bitmap = preview,
-                                displayMode = config?.displayMode ?: CardFaceDisplayMode.ALL,
-                                showBrandIcon = config?.showBrandIcon ?: true,
+                                displayMode = config.displayMode,
+                                showBrandIcon = config.showBrandIcon,
                                 modifier = Modifier.fillMaxSize(),
                                 reservedTopEndWidth = 44.dp,
+                                compact = progress >= .5f,
                             )
-                            if (stackPreview) {
-                                WalletFaceTemplate.Transit.Background(
-                                    Modifier.fillMaxSize().offset(y = 52.dp).clip(BankCardShape)
-                                )
-                            }
+                            WalletFaceTemplate.Transit.Background(Modifier.fillMaxSize().graphicsLayer {
+                                translationY = size.height + (52.dp.toPx() - size.height) * progress
+                            }.clip(BankCardShape))
                             FilledTonalIconToggleButton(
                                 checked = stackPreview,
                                 onCheckedChange = { stackPreview = it },
                                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
                             ) { Icon(Icons.Default.Layers, stringResource(R.string.card_face_stack_preview)) }
                         }
-                        val canSelect = imageSelectionAllowed && !isProcessing && !isSaving
-                        FilledTonalButton(
-                            onClick = { showTemplates = !showTemplates },
-                            enabled = canSelect,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.card_face_templates)) }
-                        if (showTemplates) {
-                            TemplateGrid(canSelect) { bitmap ->
-                                prepareImage(bitmap, CardCropGeometry.centered(bitmap.width, bitmap.height))
-                            }
-                        }
-                        FilledTonalButton(onClick = { showSubscriptions = true },
-                            enabled = imageSelectionAllowed && !isProcessing && !isSaving,
-                            modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.Image, null, Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.image_sources_choose))
-                        }
-                        FilledTonalButton(
-                            onClick = { picker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
-                            enabled = imageSelectionAllowed && !isProcessing && !isSaving,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (isProcessing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Image, null, Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(
-                                if (isProcessing) R.string.card_face_processing
-                                else if (config == null) R.string.card_face_choose_image
-                                else R.string.card_face_replace_image
-                            ))
-                        }
-                        Text(
-                            stringResource(R.string.card_face_image_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        imageError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-                        if (!imageSelectionAllowed && !imageSelectionWarning.isNullOrBlank()) {
-                            Text(imageSelectionWarning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        }
-                        config?.let { current ->
-                            Text(stringResource(R.string.card_face_display_title), style = MaterialTheme.typography.titleSmall)
-                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                Column(Modifier.selectableGroup()) {
-                                    DisplayModeOption(
-                                        current.displayMode == CardFaceDisplayMode.ALL,
-                                        stringResource(R.string.card_face_display_all),
-                                        stringResource(R.string.card_face_display_all_description),
-                                        !isProcessing && !isSaving
-                                    ) { config = current.copy(displayMode = CardFaceDisplayMode.ALL) }
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                    DisplayModeOption(
-                                        current.displayMode == CardFaceDisplayMode.CARD_NUMBER_ONLY,
-                                        stringResource(R.string.card_face_display_identifier, previewData.identifierLabel),
-                                        stringResource(R.string.card_face_display_identifier_description, previewData.identifierLabel),
-                                        !isProcessing && !isSaving
-                                    ) { config = current.copy(displayMode = CardFaceDisplayMode.CARD_NUMBER_ONLY) }
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                    DisplayModeOption(
-                                        current.displayMode == CardFaceDisplayMode.HIDDEN,
-                                        stringResource(R.string.card_face_display_hidden),
-                                        stringResource(R.string.card_face_display_hidden_description),
-                                        !isProcessing && !isSaving
-                                    ) { config = current.copy(displayMode = CardFaceDisplayMode.HIDDEN) }
+                        Spacer(Modifier.height(16.dp))
+                        FaceTabs(tab, this@BoxWithConstraints.maxWidth >= 322.dp && LocalDensity.current.fontScale <= 1.15f) { tab = it }
+                        key(tab) {
+                            Column(Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.weight(1f)
+                                .verticalScroll(rememberScrollState())).padding(vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                when (tab) {
+                                    FaceTab.Design -> {
+                                        val canSelect = imageSelectionAllowed && editable
+                                        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                                            FaceFieldSwitch(R.string.card_style_match, config.autoMatch, editable) {
+                                                config = config.copy(autoMatch = it)
+                                            }
+                                        }
+                                        TextButton(onClick = { showTemplates = !showTemplates }, enabled = canSelect) {
+                                            Text(stringResource(R.string.card_face_templates))
+                                        }
+                                        if (showTemplates) {
+                                            TemplateGrid(canSelect) { bitmap ->
+                                                prepareImage(bitmap, CardCropGeometry.centered(bitmap.width, bitmap.height))
+                                            }
+                                        }
+                                        ArtworkSource(Icons.Rounded.Subscriptions, R.string.image_sources_choose, null,
+                                            first = true, enabled = canSelect) { showSubscriptions = true }
+                                        val choose = if (config.imageAttachmentName == null) R.string.card_face_choose_image
+                                            else R.string.card_face_replace_image
+                                        ArtworkSource(Icons.Rounded.AddPhotoAlternate, choose, R.string.card_face_image_hint,
+                                            first = false, enabled = canSelect) {
+                                            picker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                                        }
+                                        if (isProcessing) Text(stringResource(R.string.card_face_processing))
+                                        imageError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                                        if (!imageSelectionAllowed && !imageSelectionWarning.isNullOrBlank()) {
+                                            Text(imageSelectionWarning, color = MaterialTheme.colorScheme.error)
+                                        }
+                                        if (config.imageAttachmentName != null) {
+                                            TextButton(onClick = ::removeImage, enabled = editable,
+                                                modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                                                Icon(Icons.Default.DeleteOutline, null, Modifier.size(18.dp))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(stringResource(R.string.card_face_remove))
+                                            }
+                                        }
+                                    }
+                                    FaceTab.Effects -> {
+                                        EffectSlider(R.string.card_style_brightness, Icons.Rounded.Brightness6,
+                                            config.brightness, 50f..150f, true, editable) { config = config.copy(brightness = it) }
+                                        EffectSlider(R.string.card_style_blur, Icons.Rounded.BlurOn,
+                                            config.blur, 0f..100f, false, editable) { config = config.copy(blur = it) }
+                                        TextButton(enabled = editable, onClick = { config = config.copy(brightness = 100, blur = 0) }) {
+                                            Text(stringResource(R.string.card_style_reset_effects))
+                                        }
+                                    }
+                                    FaceTab.Info -> FaceInformation(previewData, config, editable) { config = it }
                                 }
-                            }
-                            if (current.displayMode == CardFaceDisplayMode.ALL) {
-                                val bank = previewData.icon == Icons.Default.CreditCard
-                                val address = previewData.icon == Icons.Default.Home
-                                val enabled = !isSaving && !isProcessing
-                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                    if (previewData.subtitle.isNotBlank()) {
-                                        val label = when {
-                                            bank -> R.string.bank_name
-                                            address -> R.string.full_name
-                                            else -> R.string.issued_by
-                                        }
-                                        FaceFieldSwitch(label, !current.hideSubtitle, enabled) {
-                                            config = current.copy(hideSubtitle = !it)
-                                        }
-                                    }
-                                    if (previewData.footerStart.isNotBlank()) {
-                                        val label = when {
-                                            bank -> R.string.cardholder_name
-                                            address -> R.string.city
-                                            else -> R.string.full_name
-                                        }
-                                        FaceFieldSwitch(label, !current.hideFooterStart, enabled) {
-                                            config = current.copy(hideFooterStart = !it)
-                                        }
-                                    }
-                                    if (previewData.footerEnd.isNotBlank()) {
-                                        val label = when {
-                                            address -> R.string.postal_code
-                                            previewData.hasServiceNumber -> R.string.wallet_pass_service
-                                            else -> R.string.expiry_date
-                                        }
-                                        FaceFieldSwitch(label, !current.hideFooterEnd, enabled) {
-                                            config = current.copy(hideFooterEnd = !it)
-                                        }
-                                    }
-                                }
-                            }
-                            if (previewData.brand != null) {
-                                val showBrand = current.showBrandIcon && current.displayMode != CardFaceDisplayMode.HIDDEN
-                                val enabled = !isProcessing && !isSaving && current.displayMode != CardFaceDisplayMode.HIDDEN
-                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth()
-                                            .hapticSwitchToggleable(
-                                                value = showBrand,
-                                                enabled = enabled,
-                                                role = Role.Switch,
-                                                onValueChange = { config = current.copy(showBrandIcon = it) }
-                                            ).padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(stringResource(R.string.card_face_show_brand), style = MaterialTheme.typography.bodyLarge)
-                                            Text(
-                                                stringResource(if (current.displayMode == CardFaceDisplayMode.HIDDEN)
-                                                    R.string.card_face_brand_hidden_description else R.string.card_face_brand_description),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Switch(checked = showBrand, onCheckedChange = null, enabled = enabled)
-                                    }
-                                }
-                            }
-                            TextButton(onClick = ::removeImage, enabled = !isProcessing && !isSaving, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                                Icon(Icons.Default.DeleteOutline, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.card_face_remove))
                             }
                         }
                     }
@@ -407,31 +349,6 @@ fun CardFaceCustomizer(
             onSelect = { bitmap -> cropSource = bitmap; imageError = null; showSubscriptions = false }
         )
     }
-}
-
-@Composable
-private fun DisplayModeOption(
-    selected: Boolean,
-    title: String,
-    description: String,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-
-
 }
 
 @Composable
@@ -461,6 +378,209 @@ private fun TemplateGrid(enabled: Boolean, onSelect: (Bitmap) -> Unit) {
                         .testTag("wallet_template_${template.ordinal}")
                         .clickable(enabled = enabled) { onSelect(template.render(painter, direction)) }
                 )
+            }
+        }
+    }
+}
+
+private enum class FaceTab(val title: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Design(R.string.card_style_artwork, Icons.Rounded.Palette),
+    Effects(R.string.card_style_effects, Icons.Rounded.BlurOn),
+    Info(R.string.card_style_content, Icons.Rounded.Tune)
+}
+
+@Composable
+private fun FaceTabs(tab: FaceTab, showTabIcons: Boolean, select: (FaceTab) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        FaceTab.entries.forEach { item ->
+            val active = tab == item
+            val ink = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
+            val start = if (item == FaceTab.Design) 28.dp else 6.dp
+            val end = if (item == FaceTab.Info) 28.dp else 6.dp
+            val shape = RoundedCornerShape(start, end, end, start)
+            Row(Modifier.weight(1f).fillMaxHeight().clip(shape)
+                .background(if (active) colors.primaryContainer else colors.surfaceContainerHigh)
+                .selectable(active, role = Role.Tab) { select(item) }
+                .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (showTabIcons) {
+                    Icon(item.icon, null, Modifier.size(18.dp), ink)
+                }
+                Text(stringResource(item.title), color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FaceInformation(
+    previewData: CardFacePreviewData, current: CardFaceConfig, editable: Boolean, update: (CardFaceConfig) -> Unit,
+) {
+    val choices = listOf(
+        stringResource(R.string.card_face_display_all),
+        stringResource(R.string.card_face_display_identifier, previewData.identifierLabel),
+        stringResource(R.string.card_face_display_hidden),
+    )
+    FaceChoices(choices, current.displayMode.ordinal, editable) {
+        update(current.copy(displayMode = CardFaceDisplayMode.entries[it]))
+    }
+    if (current.displayMode != CardFaceDisplayMode.HIDDEN) {
+        Spacer(Modifier.height(8.dp))
+        FaceLayoutPicker(previewData, current.layout, editable) { update(current.copy(layout = it)) }
+        Text(stringResource(R.string.card_style_font), Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        EffectSlider(R.string.card_style_weight, Icons.Rounded.FormatBold, current.weight, 300f..900f,
+            first = true, enabled = editable, steps = 11, percentage = false) { update(current.copy(weight = it)) }
+        EffectSlider(R.string.card_style_width, Icons.Rounded.SwapHoriz, current.width, 50f..150f,
+            first = false, enabled = editable, steps = 9) { update(current.copy(width = it)) }
+        Spacer(Modifier.height(10.dp))
+    }
+    if (current.displayMode == CardFaceDisplayMode.ALL) {
+        val bank = previewData.icon == Icons.Default.CreditCard
+        val address = previewData.icon == Icons.Default.Home
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            if (previewData.subtitle.isNotBlank()) {
+                val label = when {
+                    bank -> R.string.bank_name
+                    address -> R.string.full_name
+                    else -> R.string.issued_by
+                }
+                FaceFieldSwitch(label, !current.hideSubtitle, editable) {
+                    update(current.copy(hideSubtitle = !it))
+                }
+            }
+            if (previewData.footerStart.isNotBlank()) {
+                val label = when {
+                    bank -> R.string.cardholder_name
+                    address -> R.string.city
+                    else -> R.string.full_name
+                }
+                FaceFieldSwitch(label, !current.hideFooterStart, editable) {
+                    update(current.copy(hideFooterStart = !it))
+                }
+            }
+            if (previewData.footerEnd.isNotBlank()) {
+                val label = when {
+                    address -> R.string.postal_code
+                    previewData.hasServiceNumber -> R.string.wallet_pass_service
+                    else -> R.string.expiry_date
+                }
+                FaceFieldSwitch(label, !current.hideFooterEnd, editable) {
+                    update(current.copy(hideFooterEnd = !it))
+                }
+            }
+        }
+    }
+    if (previewData.brand != null) {
+        val showBrand = current.showBrandIcon && current.displayMode != CardFaceDisplayMode.HIDDEN
+        val enabled = editable && current.displayMode != CardFaceDisplayMode.HIDDEN
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .hapticSwitchToggleable(
+                        value = showBrand,
+                        enabled = enabled,
+                        role = Role.Switch,
+                        onValueChange = { update(current.copy(showBrandIcon = it)) }
+                    ).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.card_face_show_brand), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(if (current.displayMode == CardFaceDisplayMode.HIDDEN)
+                            R.string.card_face_brand_hidden_description else R.string.card_face_brand_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = showBrand, onCheckedChange = null, enabled = enabled)
+            }
+        }
+    }
+}
+
+private fun faceGroupShape(first: Boolean) = RoundedCornerShape(
+    topStart = if (first) 22.dp else 6.dp, topEnd = if (first) 22.dp else 6.dp,
+    bottomStart = if (first) 6.dp else 22.dp, bottomEnd = if (first) 6.dp else 22.dp,
+)
+
+@Composable
+private fun EffectSlider(
+    title: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, value: Int,
+    range: ClosedFloatingPointRange<Float>, first: Boolean, enabled: Boolean, steps: Int = 0, percentage: Boolean = true,
+    change: (Int) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(title)
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    val display = if (percentage) java.text.NumberFormat.getPercentInstance(locale).format(value / 100.0)
+        else java.text.NumberFormat.getIntegerInstance(locale).format(value)
+    Column(Modifier.fillMaxWidth().clip(faceGroupShape(first)).background(colors.surfaceContainer)
+        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icon, null, Modifier.size(22.dp), colors.primary)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(display, color = colors.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        MonicaSlider(enabled = enabled, value = value.toFloat(), onValueChange = { change(it.roundToInt()) }, valueRange = range, steps = steps,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = display })
+    }
+}
+
+@Composable
+private fun ArtworkSource(icon: androidx.compose.ui.graphics.vector.ImageVector, title: Int, hint: Int?,
+    first: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clip(faceGroupShape(first)).background(colors.surfaceContainer)
+        .clickable(enabled = enabled, onClick = onClick)
+        .heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).background(if (first) colors.tertiaryContainer else colors.secondaryContainer,
+            if (first) CircleShape else RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(21.dp), if (first) colors.onTertiaryContainer else colors.onSecondaryContainer)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+            if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(22.dp), colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun FaceChoices(labels: List<String>, selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+    val motion = LocalExpansionAnimationsEnabled.current
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(Icons.Rounded.CreditCard, Icons.Rounded.Pin, Icons.Rounded.Image).forEachIndexed { index, icon ->
+            val active = index == selected
+            val weight by animateFloatAsState(
+                if (active) 1.12f else .94f,
+                if (motion) spring(.8f, 380f) else snap(), label = "choice width",
+            )
+            val radius by animateDpAsState(
+                if (active) 22.dp else 6.dp,
+                if (motion) spring(.8f, 380f) else snap(), label = "choice corner",
+            )
+            val start = if (index == 0) 22.dp else radius
+            val end = if (index == labels.lastIndex) 22.dp else radius
+            Column(
+                modifier = Modifier.weight(weight).fillMaxHeight().clip(RoundedCornerShape(start, end, end, start))
+                    .background(if (active) colors.primaryContainer else colors.surfaceContainer)
+                    .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(index) }
+                    .padding(vertical = 10.dp, horizontal = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val ink = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
+                Icon(icon, null, Modifier.size(21.dp), ink)
+                Text(labels[index], style = MaterialTheme.typography.labelLarge, color = ink, textAlign = TextAlign.Center)
             }
         }
     }

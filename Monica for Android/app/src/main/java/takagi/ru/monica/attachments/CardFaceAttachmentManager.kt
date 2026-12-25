@@ -67,7 +67,7 @@ class CardFaceAttachmentManager(
                 copiedBytes = readImage(sourceItemId, newName)
             }
             val bytesToSave = imageBytes ?: copiedBytes
-            if (bytesToSave == null && (config != null || previousAttachmentName.isNullOrBlank())) {
+            if (bytesToSave == null && (newName != null || previousAttachmentName.isNullOrBlank())) {
                 return@runCatching Unit
             }
 
@@ -160,7 +160,7 @@ class CardFaceAttachmentManager(
                         )
                     }
                     item.bitwardenVaultId?.let { bitwardenRepository?.requestLocalMutationSync(it) }
-                } else if (config == null && !previousAttachmentName.isNullOrBlank()) {
+                } else if (newName == null && !previousAttachmentName.isNullOrBlank()) {
                     val shouldDeletePrevious = shouldCleanupPreviousCardFaceAttachment(
                         candidateFileName = previousAttachmentName,
                         newFileName = null,

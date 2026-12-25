@@ -46,16 +46,101 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
+
+internal val MonicaSliderTrackThickness = 38.dp
+internal val MonicaSliderWheelDiameter = 26.dp
+internal const val MonicaSliderWheelRollTweenMs = 80
+
+/** Distance-based wheel rotation so the scalloped thumb rolls without slipping along [travelPx]. */
+internal fun monicaSliderWheelRotation(
+    fraction: Float,
+    travelPx: Float,
+    wheelDiameterPx: Float,
+    reverseDirection: Boolean = false,
+): Float {
+    if (travelPx <= 0f || wheelDiameterPx <= 0f) return 0f
+    val direction = if (reverseDirection) -1f else 1f
+    return direction * fraction.coerceIn(0f, 1f) * travelPx / (PI.toFloat() * wheelDiameterPx) * 360f
+}
+
+/** Whether Monica's slider wheel rolling animations are allowed under app and system settings. */
+@Composable
+internal fun rememberMonicaSliderMotionEnabled(): Boolean =
+    LocalExpansionAnimationsEnabled.current && ValueAnimator.areAnimatorsEnabled()
+
+/** Caches the scaled [SliderWheelShape] path for custom Canvas-rendered sliders. */
+internal class MonicaSliderWheelPathCache {
+    private var cachedDiameter: Float = -1f
+    private var cachedPath: Path? = null
+
+    fun pathFor(diameterPx: Float, layoutDirection: LayoutDirection, density: Density): Path {
+        val existing = cachedPath
+        if (existing != null && cachedDiameter == diameterPx) return existing
+        val outline = SliderWheelShape.createOutline(
+            size = Size(diameterPx, diameterPx),
+            layoutDirection = layoutDirection,
+            density = density,
+        ) as Outline.Generic
+        cachedDiameter = diameterPx
+        cachedPath = outline.path
+        return outline.path
+    }
+}
+
+/** Draws [SliderWheelShape] centered at [center] with optional press halo, drop shadow, and outline. */
+internal fun DrawScope.drawMonicaSliderWheel(
+    center: Offset,
+    diameterPx: Float,
+    rotationDegrees: Float,
+    color: Color,
+    pathCache: MonicaSliderWheelPathCache,
+    shadowColor: Color = Color.Transparent,
+    shadowOffsetY: Float = 0f,
+    haloColor: Color = Color.Transparent,
+    haloRadiusPx: Float = 0f,
+    borderColor: Color = Color.Transparent,
+    borderWidthPx: Float = 0f,
+) {
+    if (diameterPx <= 0f) return
+    if (haloColor.alpha > 0f && haloRadiusPx > 0f) {
+        drawCircle(color = haloColor, radius = haloRadiusPx, center = center)
+    }
+    val wheelPath = pathCache.pathFor(diameterPx, layoutDirection, this)
+    val radius = diameterPx / 2f
+    if (shadowColor.alpha > 0f) {
+        rotate(degrees = rotationDegrees, pivot = Offset(center.x, center.y + shadowOffsetY)) {
+            translate(left = center.x - radius, top = center.y - radius + shadowOffsetY) {
+                drawPath(path = wheelPath, color = shadowColor)
+            }
+        }
+    }
+    rotate(degrees = rotationDegrees, pivot = center) {
+        translate(left = center.x - radius, top = center.y - radius) {
+            drawPath(path = wheelPath, color = color)
+            if (borderColor.alpha > 0f && borderWidthPx > 0f) {
+                drawPath(path = wheelPath, color = borderColor, style = Stroke(width = borderWidthPx))
+            }
+        }
+    }
+}
 
 /** ImageToolbox's filled track and rolling thumb, with Material's input and semantics. */
 @Composable
@@ -83,17 +168,25 @@ fun MonicaSlider(
     // Reloading a setting or changing it elsewhere never produces a vibration.
     SideEffect { ticks.synchronize(value) }
     val layoutDirection = LocalLayoutDirection.current
-    val motion = LocalExpansionAnimationsEnabled.current && ValueAnimator.areAnimatorsEnabled()
+    val motion = rememberMonicaSliderMotionEnabled()
     var trackWidth by remember { mutableIntStateOf(0) }
-    val thumbDiameter = with(LocalDensity.current) { 26.dp.toPx() }
+    val thumbDiameter = with(LocalDensity.current) { MonicaSliderWheelDiameter.toPx() }
     val span = valueRange.endInclusive - valueRange.start
     val fraction = if (span > 0f) ((value - valueRange.start) / span).coerceIn(0f, 1f) else 0f
-    val direction = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-    val targetRotation = direction * fraction * trackWidth / (PI.toFloat() * thumbDiameter) * 360f
+    val targetRotation = monicaSliderWheelRotation(
+        fraction = fraction,
+        travelPx = trackWidth.toFloat(),
+        wheelDiameterPx = thumbDiameter,
+        reverseDirection = layoutDirection == LayoutDirection.Rtl,
+    )
     // Integer detents can jump by almost a whole petal, making the wheel look stationary.
     // Interpolate those angles; initialise at the measured position without a startup spin.
     val wheelRotation by if (motion && trackWidth > 0) {
-        animateFloatAsState(targetRotation, tween(80, easing = LinearEasing), label = "sliderWheelRotation")
+        animateFloatAsState(
+            targetRotation,
+            tween(MonicaSliderWheelRollTweenMs, easing = LinearEasing),
+            label = "sliderWheelRotation",
+        )
     } else {
         rememberUpdatedState(0f)
     }
@@ -115,7 +208,7 @@ fun MonicaSlider(
             Spacer(
                 Modifier
                     .zIndex(1f)
-                    .size(26.dp)
+                    .size(MonicaSliderWheelDiameter)
                     .graphicsLayer {
                         rotationZ = wheelRotation
                     }
@@ -126,7 +219,7 @@ fun MonicaSlider(
         },
         track = {
             Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(38.dp).onSizeChanged { trackWidth = it.width }) {
+            Canvas(Modifier.fillMaxWidth().height(MonicaSliderTrackThickness).onSizeChanged { trackWidth = it.width }) {
                 val active = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
                 val inactive = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
                 val activeTick = if (enabled) colors.activeTickColor else colors.disabledActiveTickColor

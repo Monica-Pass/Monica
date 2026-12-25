@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.data.model.CardFaceConfig
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -41,7 +42,8 @@ fun DocumentCard(
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
-    documentData: DocumentData? = null
+    documentData: DocumentData? = null,
+    useMatchedFace: Boolean = false,
 ) {
     val resolvedDocumentData = documentData ?: remember(item.itemData) {
         CardWalletDataCodec.parseDocumentData(item.itemData) ?: emptyDocumentData()
@@ -66,7 +68,7 @@ fun DocumentCard(
             )
     }
 
-    resolvedDocumentData.cardFace?.let { face ->
+    (resolvedDocumentData.cardFace ?: if (useMatchedFace) CardFaceConfig() else null)?.let { face ->
         CustomCardFaceCard(
             item = item,
             previewData = documentCardFacePreviewData(item.title, resolvedDocumentData),

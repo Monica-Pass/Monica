@@ -1,11 +1,20 @@
 package takagi.ru.monica.ui.screens
 
 import takagi.ru.monica.ui.password.rememberKeePassTags
-import takagi.ru.monica.ui.password.KeePassEntryTags
+import takagi.ru.monica.ui.password.PasswordTagFlow
 import takagi.ru.monica.data.model.PasswordTags
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Label
+import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.ui.graphics.vector.ImageVector
 import takagi.ru.monica.data.model.CredentialExchangeMetadata
 
 import takagi.ru.monica.ui.components.DetailSectionLayout
@@ -1037,12 +1046,6 @@ fun PasswordDetailScreen(
                     )
                 }
 
-                if (entry.keepassDatabaseId != null || tags.isNotEmpty()) item("password_tags") {
-                    val native = rememberKeePassTags(entry.keepassDatabaseId, entry.id, entry.keepassEntryUuid,
-                        store = viewModel.monicaKeePassStore)
-                    KeePassEntryTags((native + tags).distinct(), expanded = true)
-                }
-
                 // Other sections must not occupy the account cards' positions while an explicit
                 // group is unresolved. The real item header is already visible on a cold open.
                 if (!entry.isMdbxEntry() && (frame == null || !credentialPlacementKnown)) return@LazyColumn
@@ -1293,8 +1296,17 @@ fun PasswordDetailScreen(
                 }
 
                 item("storage_info") {
+                    val nativeTags = rememberKeePassTags(
+                        entry.keepassDatabaseId,
+                        entry.id,
+                        entry.keepassEntryUuid,
+                        store = viewModel.monicaKeePassStore,
+                    )
+                    val unlocked by takagi.ru.monica.security.SessionManager.isUnlocked.collectAsState()
+                    val entryTags = if (unlocked) (nativeTags + tags).distinct() else emptyList()
                     StorageInfoCard(
                         currentInfo = storageInfoEntries.first(),
+                        tags = entryTags,
                         otherInfos = storageInfoEntries.drop(1),
                         onOpenPassword = onOpenPassword,
                         onEditPassword = editFromDetail
@@ -2027,83 +2039,132 @@ private fun isPasskeyAvailableForEntry(
     }
 }
 
+private data class StorageLocationVisuals(
+    val icon: ImageVector,
+    val badgeContainer: Color,
+    val badgeContent: Color,
+)
+
+private fun storageLocationVisuals(
+    containerKey: String,
+    colorScheme: ColorScheme,
+): StorageLocationVisuals = when {
+    containerKey.startsWith("conflict:") -> StorageLocationVisuals(
+        icon = Icons.Rounded.WarningAmber,
+        badgeContainer = colorScheme.errorContainer,
+        badgeContent = colorScheme.onErrorContainer,
+    )
+    containerKey.startsWith("bw:") -> StorageLocationVisuals(
+        icon = Icons.Rounded.CloudQueue,
+        badgeContainer = colorScheme.primaryContainer,
+        badgeContent = colorScheme.onPrimaryContainer,
+    )
+    containerKey.startsWith("kp:") -> StorageLocationVisuals(
+        icon = Icons.Rounded.Key,
+        badgeContainer = colorScheme.tertiaryContainer,
+        badgeContent = colorScheme.onTertiaryContainer,
+    )
+    containerKey.startsWith("mdbx:") -> StorageLocationVisuals(
+        icon = Icons.Rounded.Storage,
+        badgeContainer = colorScheme.secondaryContainer,
+        badgeContent = colorScheme.onSecondaryContainer,
+    )
+    else -> StorageLocationVisuals(
+        icon = Icons.Rounded.PhoneAndroid,
+        badgeContainer = colorScheme.primaryContainer,
+        badgeContent = colorScheme.onPrimaryContainer,
+    )
+}
+
 @Composable
 private fun StorageInfoCard(
     currentInfo: PasswordStorageInfo,
+    tags: List<String>,
     otherInfos: List<PasswordStorageInfo>,
     onOpenPassword: (Long) -> Unit,
-    onEditPassword: (Long) -> Unit
+    onEditPassword: (Long) -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val count = (if (tags.isEmpty()) 2 else 3) + otherInfos.size
+    val visuals = storageLocationVisuals(currentInfo.containerKey, colorScheme)
     DetailSectionLayout(stringResource(R.string.password_detail_storage_info)) {
-        Surface(onClick = { onEditPassword(currentInfo.entryId) }, shape = entryGroupShape(0, 1 + otherInfos.size),
-            color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DetailInfoRow(stringResource(R.string.database_source_label), currentInfo.source)
-                DetailInfoRow(stringResource(R.string.password_picker_filter_database), currentInfo.database)
-                DetailInfoRow(stringResource(R.string.password_picker_filter_folder), currentInfo.folderPath)
-                Text(stringResource(R.string.edit), Modifier.align(Alignment.End), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary)
+        Surface(
+            onClick = { onEditPassword(currentInfo.entryId) },
+            shape = entryGroupShape(0, count),
+            color = colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier.size(40.dp).background(visuals.badgeContainer, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(visuals.icon, null, Modifier.size(22.dp), tint = visuals.badgeContent)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val databaseLabel = stringResource(R.string.password_picker_filter_database)
+                    Text(
+                        text = if (currentInfo.source == currentInfo.database) databaseLabel else currentInfo.source,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                    Text(currentInfo.database, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    Modifier.size(36.dp).background(colorScheme.secondaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Edit, stringResource(R.string.edit), Modifier.size(18.dp), tint = colorScheme.onSecondaryContainer)
+                }
+            }
+        }
+        DetailGroupItem(1, count) {
+            StorageField(Icons.Rounded.FolderOpen, stringResource(R.string.password_picker_filter_folder)) {
+                Text(currentInfo.folderPath, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (tags.isNotEmpty()) {
+            DetailGroupItem(2, count) {
+                StorageField(Icons.Outlined.Label, stringResource(R.string.keepass_native_tags)) {
+                    PasswordTagFlow(tags)
+                }
             }
         }
         otherInfos.forEachIndexed { index, info ->
-            Surface(onClick = { onOpenPassword(info.entryId) }, shape = entryGroupShape(index + 1, 1 + otherInfos.size),
-                color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                ListItem(headlineContent = { Text(info.database) }, supportingContent = { Text(info.folderPath) },
-                    leadingContent = { Icon(Icons.Default.Folder, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent))
+            val otherVisuals = storageLocationVisuals(info.containerKey, colorScheme)
+            Surface(
+                onClick = { onOpenPassword(info.entryId) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = entryGroupShape(count - otherInfos.size + index, count),
+                color = colorScheme.surfaceContainerLow,
+            ) {
+                ListItem(
+                    headlineContent = { Text(info.database) },
+                    supportingContent = { Text(info.folderPath) },
+                    leadingContent = { Icon(otherVisuals.icon, info.source, tint = colorScheme.primary) },
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.password_detail_open_location))
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun OtherStorageLocationRow(
-    info: PasswordStorageInfo,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        tonalElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Folder,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "${info.source} · ${info.database}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = info.folderPath,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = stringResource(R.string.password_detail_open_location),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
+private fun StorageField(icon: ImageVector, label: String, content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
         }
     }
 }

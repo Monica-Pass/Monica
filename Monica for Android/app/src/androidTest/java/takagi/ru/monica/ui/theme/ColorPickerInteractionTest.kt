@@ -142,7 +142,10 @@ class ColorPickerInteractionTest {
         var saves = 0
         ui.setContent { MaterialTheme { if (visible) ColorPickerDialog(Color(0xFF6650A4), { draft = it },
             { saves++; visible = false }, { draft = Color(0xFF6650A4); visible = false }) } }
-        ui.onNodeWithTag("picker_swatch_#1565C0").performScrollTo().performClick().assertIsSelected()
+        val swatch = ui.onNodeWithTag("picker_swatch_#1565C0")
+        // Bring the horizontal strip into the vertical viewport before scrolling within it.
+        swatch.onParent().performScrollTo()
+        swatch.performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
         ui.onNodeWithTag("picker_swatch_#6650A4").assertIsNotSelected()
         ui.runOnIdle { assertEquals(Color(0xFF1565C0), draft) }
         ui.onNodeWithTag("picker_reset").performScrollTo().performClick()

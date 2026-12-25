@@ -10,7 +10,7 @@ class SteamTopBarUiRegressionGuardTest {
     @Test
     fun rootCapsuleUsesStorageSearchAndMoreInThatOrder() {
         val source = steamSource()
-        val topBar = source.substringAfter("private fun SteamRootTopBar(")
+        val topBar = source.substringAfter("internal fun SteamRootTopBar(")
             .substringBefore("private fun SteamDetailTopBar(")
 
         val folder = topBar.indexOf("Icons.Default.Folder")

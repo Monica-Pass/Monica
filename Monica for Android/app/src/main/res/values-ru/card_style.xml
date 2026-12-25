@@ -1,0 +1,19 @@
+<resources>
+    <string name="card_style_artwork">Дизайн</string>
+    <string name="card_style_effects">Эффекты</string>
+    <string name="card_style_content">Данные</string>
+    <string name="card_style_match">Подбирать дизайн автоматически</string>
+    <string name="card_style_brightness">Яркость</string>
+    <string name="card_style_blur">Размытие по Гауссу</string>
+    <string name="card_style_reset_effects">Сбросить эффекты</string>
+    <string name="card_style_layout">Макет</string>
+    <string name="card_style_layout_brand">Бренд</string>
+    <string name="card_style_layout_bank">Банковская карта</string>
+    <string name="card_style_layout_ticket">Билет</string>
+    <string name="card_style_layout_poster">Плакат с цифрами</string>
+    <string name="card_style_layout_badge">Значок</string>
+    <string name="card_style_layout_rail">Боковая панель</string>
+    <string name="card_style_weight">Толщина шрифта</string>
+    <string name="card_style_width">Ширина шрифта</string>
+    <string name="card_style_font">Google Sans Flex</string>
+</resources>

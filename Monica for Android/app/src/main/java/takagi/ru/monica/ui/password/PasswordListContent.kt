@@ -874,6 +874,10 @@ fun PasswordListContent(
             }
         }
     }
+    val stackOrder = remember(context, effectiveGroupMode) {
+        takagi.ru.monica.ui.password.PasswordStackOrder(context, effectiveGroupMode)
+    }
+    val stackRanks by stackOrder.ranks.collectAsState(initial = emptyMap())
     val aggregateStackRepository = remember(database) {
         takagi.ru.monica.repository.PasswordPageAggregateStackRepository(
             database.passwordPageAggregateStackDao()
@@ -1595,14 +1599,16 @@ fun PasswordListContent(
         groupedPasswordsForRender,
         effectiveVisibleAggregateItems,
         effectiveGroupMode,
-        manualAggregateStackBuildResult.groups
+        manualAggregateStackBuildResult.groups,
+        stackRanks,
     ) {
         buildPasswordPageListItems(
             selectedContentTypes = aggregateUiState.displayedContentTypes,
             groupedPasswords = groupedPasswordsForRender,
             supplementaryItems = effectiveVisibleAggregateItems,
             groupMode = effectiveGroupMode,
-            manualStackGroups = manualAggregateStackBuildResult.groups
+            manualStackGroups = manualAggregateStackBuildResult.groups,
+            stackRanks = stackRanks,
         )
     }
     val passwordPageListItemKeys = remember(passwordPageListItems) {
@@ -2065,6 +2071,7 @@ fun PasswordListContent(
             categoryQuickFilterShortcuts = effectiveCategoryQuickFilterShortcuts,
             quickFolderShortcuts = effectiveQuickFolderCardShortcuts,
             quickFolderStyle = quickFolderStyle,
+            stackOrder = stackOrder,
             passwordPageListItems = passwordPageListItems,
             effectiveStackCardMode = effectiveStackCardMode,
             expandedGroups = expandedGroups,
@@ -2354,6 +2361,7 @@ private fun PasswordListMainPaneHost(
     categoryQuickFilterShortcuts: List<PasswordQuickFolderShortcut>,
     quickFolderShortcuts: List<PasswordQuickFolderShortcut>,
     quickFolderStyle: takagi.ru.monica.data.PasswordListQuickFolderStyle,
+    stackOrder: takagi.ru.monica.ui.password.PasswordStackOrder,
     passwordPageListItems: List<PasswordPageListItemUi>,
     effectiveStackCardMode: StackCardMode,
     expandedGroups: Set<String>,
@@ -2460,6 +2468,7 @@ private fun PasswordListMainPaneHost(
         quickFolderStyle = quickFolderStyle,
         renderPasswordRows = { canInteract ->
             passwordPageListRows(
+                stackOrder = stackOrder,
                 canInteract = canInteract,
                 passwordPageListItems = passwordPageListItems,
                 effectiveStackCardMode = effectiveStackCardMode,

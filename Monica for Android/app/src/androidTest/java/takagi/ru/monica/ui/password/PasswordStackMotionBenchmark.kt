@@ -71,7 +71,7 @@ class PasswordStackMotionBenchmark {
                                                 StackedPasswordGroup(entries, expanded, StackCardMode.AUTO,
                                                     onToggleExpand = { expanded = !expanded }, onPasswordClick = {},
                                                     onSwipeLeft = {}, onSwipeRight = {}, onGroupSwipeRight = {},
-                                                    onToggleFavorite = {}, onToggleGroupCover = {}, isSelectionMode = false,
+                                                    onToggleFavorite = {}, isSelectionMode = false,
                                                     selectedPasswords = emptySet(), onToggleSelection = {},
                                                     onOpenMultiPasswordDialog = {}, onLongClick = {}, enableSharedBounds = false)
                                             }

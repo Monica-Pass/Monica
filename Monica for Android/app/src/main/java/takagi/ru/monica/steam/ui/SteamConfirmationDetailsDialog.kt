@@ -56,38 +56,40 @@ internal fun SteamConfirmationDetailsDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(confirmation.typeName.ifBlank { stringResource(R.string.details) }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Rounded.VerifiedUser, null)
-                    Text(accountLabel, style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SteamReviewBadge(confirmation)
+                    Column(Modifier.weight(1f)) {
+                        Text(listOf(accountLabel, confirmation.typeName).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(confirmation.headline.ifBlank { confirmation.id }, style = MaterialTheme.typography.titleLarge)
+                    }
                 }
-            }
-                Text(confirmation.headline.ifBlank { confirmation.id }, style = MaterialTheme.typography.titleMedium)
-                if (confirmation.summary.isNotBlank()) Text(confirmation.summary)
-                if (confirmation.creationTime > 0) {
-                    Text(DateFormat.getDateTimeInstance().format(Date(confirmation.creationTime * 1000L)))
+                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (confirmation.summary.isNotBlank()) Text(confirmation.summary)
+                        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else if (details != confirmation.summary) {
+                            Text(details ?: stringResource(R.string.steam_confirmation_details_unavailable),
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text("# " + confirmation.id, style = MaterialTheme.typography.labelSmall)
+                        if (confirmation.creationTime > 0) {
+                            Text(DateFormat.getDateTimeInstance().format(Date(confirmation.creationTime * 1000L)),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
-                if (loading) LinearProgressIndicator()
-                else Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text(details ?: stringResource(R.string.steam_confirmation_details_unavailable),
-                    Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-            }
+                SteamReviewHint(R.string.steam_review_only_yours)
             }
         },
         confirmButton = {
-            Button(onClick = { onDecision(true) }, enabled = !loading) { Text(stringResource(R.string.steam_approve)) }
-        },
-        dismissButton = {
-            Row {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                SteamReviewDecisions(!loading, onDecision, Modifier.fillMaxWidth())
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-                TextButton(onClick = { onDecision(false) }) {
-                    Text(stringResource(R.string.steam_reject), color = MaterialTheme.colorScheme.error)
-                }
             }
-        }
+        },
     )
 }

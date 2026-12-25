@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Marketable</string>
     <string name="steam_inventory_wear">Wear %1$s</string>
     <string name="steam_confirmation_details_unavailable">Could not load additional details from Steam.</string>
+    <string name="steam_pending_requests">Pending requests</string>
+    <string name="steam_active_listings">Active listings</string>
+    <string name="steam_review_check_items">Check the item names, trading partner and prices before confirming.</string>
+    <string name="steam_review_only_yours">Only approve trades, listings or security changes you initiated.</string>
 </resources>

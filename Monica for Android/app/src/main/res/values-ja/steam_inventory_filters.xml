@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">出品可</string>
     <string name="steam_inventory_wear">摩耗度 %1$s</string>
     <string name="steam_confirmation_details_unavailable">Steam から詳細情報を取得できませんでした。</string>
+    <string name="steam_pending_requests">確認待ちのリクエスト</string>
+    <string name="steam_active_listings">出品中のアイテム</string>
+    <string name="steam_review_check_items">確定前にアイテム名、取引相手、価格を確認してください。</string>
+    <string name="steam_review_only_yours">自分で開始した取引、出品、セキュリティ設定の変更のみ承認してください。</string>
 </resources>

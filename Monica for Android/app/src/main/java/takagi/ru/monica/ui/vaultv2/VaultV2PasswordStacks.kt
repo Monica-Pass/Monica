@@ -86,9 +86,6 @@ internal fun VaultV2PasswordStackCard(
             val rows = ordered.mapNotNull { byId[it.id] }
             if (rows.size == item.stackedItems.size) onReorderStack(rows)
         },
-        onToggleGroupCover = { entry ->
-            onReorderStack(item.stackedItems.sortedBy { it.passwordEntry?.id != entry.id })
-        },
         isSelectionMode = selectedKeys.isNotEmpty(),
         selectedPasswords = entries.filter { byId[it.id]?.key in selectedKeys }.mapTo(hashSetOf()) { it.id },
         onToggleSelection = { id -> byId[id]?.let { toggle(listOf(it.key)) } },

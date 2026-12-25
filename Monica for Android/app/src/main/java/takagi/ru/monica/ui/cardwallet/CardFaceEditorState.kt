@@ -51,7 +51,7 @@ class CardFaceEditorState {
         private set
 
     val hasAttachmentChanges: Boolean
-        get() = imageBytes != null || (config == null && originalConfig != null)
+        get() = imageBytes != null || (config?.imageAttachmentName == null && originalConfig?.imageAttachmentName != null)
 
     fun load(item: SecureItem, config: CardFaceConfig?) {
         clearPendingBytes()
@@ -92,7 +92,7 @@ fun CardFaceDetailHeader(
             shape = BankCardShape
         ) {
             CardFaceArtwork(
-                previewData = previewData,
+                previewData = previewData.copy(config = config),
                 bitmap = bitmap,
                 displayMode = config?.displayMode ?: CardFaceDisplayMode.ALL,
                 showBrandIcon = config?.showBrandIcon ?: true,
@@ -182,7 +182,7 @@ fun CardFaceEditorEntry(
         ) {
             if (config != null) {
                 CardFaceArtwork(
-                    previewData = previewData,
+                    previewData = previewData.copy(config = config),
                     bitmap = bitmap,
                     displayMode = CardFaceDisplayMode.HIDDEN,
                     modifier = Modifier.width(72.dp).aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)

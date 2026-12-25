@@ -20,6 +20,17 @@ class PasswordStackOrderTest {
         assertEquals(listOf("single-a", "stack-a", "single-b", "stack-b"), groups.keys.toList())
     }
 
+    @Test fun savedOrderOverridesOldCoverAndKeepsFilteredSlots() {
+        val oldCover = entry(3).copy(isGroupCover = true)
+        val source = listOf(entry(1), entry(-2), oldCover)
+        assertEquals(listOf(3L, 1L, -2L), orderedStackMembers(source, emptyMap()).map { it.id })
+        val ranks = mapOf(-2L to 0, 3L to 1)
+        val ordered = orderedStackMembers(source, ranks)
+        assertEquals(listOf(-2L, 1L, 3L), ordered.map { it.id })
+        assertEquals(listOf(-2L, 3L), orderedStackMembers(source.drop(1), ranks).map { it.id })
+        assertEquals(oldCover, ordered.last())
+    }
+
     @Test fun `expanded singles and filtered empty lists preserve existing order`() {
         val groups = linkedMapOf("b" to listOf(entry(2)), "a" to listOf(entry(1)))
         assertEquals(listOf("group:b", "group:a"), buildPasswordPageListItems(setOf(PasswordPageContentType.PASSWORD), groups, emptyList(), "title").map { it.key })

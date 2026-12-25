@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.data.model.CardFaceConfig
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -57,7 +58,8 @@ fun BillingAddressCard(
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
-    addressData: BillingAddressData? = null
+    addressData: BillingAddressData? = null,
+    useMatchedFace: Boolean = false,
 ) {
     val resolvedData = addressData ?: remember(item.itemData) {
         CardWalletDataCodec.parseBillingAddressData(item.itemData) ?: BillingAddressData()
@@ -80,7 +82,7 @@ fun BillingAddressCard(
             )
     }
 
-    resolvedData.cardFace?.let { face ->
+    (resolvedData.cardFace ?: if (useMatchedFace) CardFaceConfig() else null)?.let { face ->
         CustomCardFaceCard(
             item = item,
             previewData = billingAddressCardFacePreviewData(item.title, resolvedData),

@@ -67,9 +67,13 @@ internal fun BoxScope.SyncDock(
         expanded = open
         dragging = false
         val target = if (open) 1f else 0f
-        if (!enabled) progress = target else settling = scope.launch {
+        if (!enabled || progress == target) {
+            progress = target
+            return
+        }
+        settling = scope.launch {
             animate(progress, target, initialVelocity = velocity.coerceIn(-5f, 5f),
-                animationSpec = spring(dampingRatio = .82f, stiffness = 410f)) { value, _ -> progress = value }
+                animationSpec = spring(dampingRatio = .82f, stiffness = 410f)) { value, _ -> progress = value.coerceIn(0f, 1f) }
             progress = target
         }
     }
@@ -133,7 +137,7 @@ internal fun BoxScope.SyncDock(
         var contentHeight by remember { mutableStateOf(214.dp) }
         val targetHeight by animateDpAsState(contentHeight, if (enabled) spring(.9f, 500f) else snap(), label = "overviewHeight")
         val width = lerp(restingWidth, maxPanelWidth, p)
-        val height = lerp(56.dp, targetHeight.coerceAtMost(limit), progress.coerceIn(0f, 1.025f))
+        val height = lerp(56.dp, targetHeight.coerceAtMost(limit), p)
         val distance = with(density) { (contentHeight - 56.dp).coerceIn(100.dp, 210.dp).toPx() }
         val travel by rememberUpdatedState(distance)
         val settleNow by rememberUpdatedState(::settle)

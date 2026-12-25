@@ -23,6 +23,26 @@ class CardWalletDataCodecTest {
     }
 
     @Test
+    fun styleWithoutAttachmentSurvivesEditingAndPortableMetadata() {
+        for (layout in CardFaceLayout.entries) {
+            val face = CardFaceConfig(autoMatch = false, layout = layout, brightness = 72, blur = 31, weight = 700, width = 80)
+            val metadata = CardWalletDataCodec.encodeCardFaceConfig(face)
+            assertEquals(face, CardWalletDataCodec.parseCardFaceConfig(metadata))
+            val data = BillingAddressData(cardFace = face)
+            assertEquals(face, CardWalletDataCodec.parseBillingAddressData(CardWalletDataCodec.encodeBillingAddressData(data))?.cardFace)
+            val withImage = face.copy(imageAttachmentName = CardFaceAttachment.newFileName())
+            assertEquals(face, withImage.copy(imageAttachmentName = null).validatedOrNull())
+        }
+        val legacy = requireNotNull(CardWalletDataCodec.parseCardFaceConfig(
+            """{"imageAttachmentName":"monica_card_face_0123456789abcdef.jpg"}"""
+        ))
+        assertEquals(false, legacy.autoMatch)
+        assertEquals(100, legacy.brightness)
+        assertEquals(0, legacy.blur)
+        assertEquals(null, legacy.copy(imageAttachmentName = "../unsafe.jpg").validatedOrNull())
+    }
+
+    @Test
     fun bankCardFaceConfigRoundTrips() {
         val data = BankCardData(
             cardNumber = "4242424242424242",

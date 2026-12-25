@@ -1,0 +1,19 @@
+<resources>
+    <string name="card_style_artwork">Tasarım</string>
+    <string name="card_style_effects">Efektler</string>
+    <string name="card_style_content">İçerik</string>
+    <string name="card_style_match">Tasarımı otomatik eşleştir</string>
+    <string name="card_style_brightness">Parlaklık</string>
+    <string name="card_style_blur">Gauss bulanıklığı</string>
+    <string name="card_style_reset_effects">Efektleri sıfırla</string>
+    <string name="card_style_layout">Düzen</string>
+    <string name="card_style_layout_brand">Marka</string>
+    <string name="card_style_layout_bank">Banka kartı</string>
+    <string name="card_style_layout_ticket">Bilet</string>
+    <string name="card_style_layout_poster">Rakam posteri</string>
+    <string name="card_style_layout_badge">Rozet</string>
+    <string name="card_style_layout_rail">Kenar çubuğu</string>
+    <string name="card_style_weight">Yazı kalınlığı</string>
+    <string name="card_style_width">Harf genişliği</string>
+    <string name="card_style_font">Google Sans Flex</string>
+</resources>

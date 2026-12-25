@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Pazarlanabilir</string>
     <string name="steam_inventory_wear">Aşınma %1$s</string>
     <string name="steam_confirmation_details_unavailable">Steam üzerinden ek bilgiler yüklenemedi.</string>
+    <string name="steam_pending_requests">Bekleyen istekler</string>
+    <string name="steam_active_listings">Satıştaki eşyalar</string>
+    <string name="steam_review_check_items">Onaylamadan önce eşya adlarını, takas yaptığınız kişiyi ve fiyatları kontrol edin.</string>
+    <string name="steam_review_only_yours">Yalnızca sizin başlattığınız takasları, satışları veya güvenlik değişikliklerini onaylayın.</string>
 </resources>

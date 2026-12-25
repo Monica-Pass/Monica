@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">장터 판매 가능</string>
     <string name="steam_inventory_wear">마모도 %1$s</string>
     <string name="steam_confirmation_details_unavailable">Steam에서 추가 정보를 불러올 수 없습니다.</string>
+    <string name="steam_pending_requests">확인 대기 중인 요청</string>
+    <string name="steam_active_listings">판매 중인 아이템</string>
+    <string name="steam_review_check_items">확인하기 전에 아이템 이름, 거래 상대와 가격을 확인하세요.</string>
+    <string name="steam_review_only_yours">직접 시작한 거래, 판매 등록 또는 보안 변경만 승인하세요.</string>
 </resources>

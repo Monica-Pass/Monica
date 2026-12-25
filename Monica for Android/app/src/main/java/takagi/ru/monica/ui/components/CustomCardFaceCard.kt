@@ -51,7 +51,7 @@ import takagi.ru.monica.ui.cardwallet.rememberCardFaceBitmap
 fun CustomCardFaceCard(
     item: SecureItem,
     previewData: CardFacePreviewData,
-    imageAttachmentName: String,
+    imageAttachmentName: String?,
     displayMode: CardFaceDisplayMode,
     showBrandIcon: Boolean = true,
     modifier: Modifier = Modifier,

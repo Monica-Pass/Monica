@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Vendable sur le marché</string>
     <string name="steam_inventory_wear">Usure %1$s</string>
     <string name="steam_confirmation_details_unavailable">Impossible de charger les détails supplémentaires depuis Steam.</string>
+    <string name="steam_pending_requests">Demandes en attente</string>
+    <string name="steam_active_listings">Objets en vente</string>
+    <string name="steam_review_check_items">Vérifiez les objets, le partenaire d’échange et les prix avant de confirmer.</string>
+    <string name="steam_review_only_yours">Approuvez uniquement les échanges, les mises en vente et les changements de sécurité que vous avez initiés.</string>
 </resources>

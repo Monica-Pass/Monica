@@ -5,4 +5,8 @@
     <string name="steam_inventory_marketable">Vendável no Mercado</string>
     <string name="steam_inventory_wear">Desgaste %1$s</string>
     <string name="steam_confirmation_details_unavailable">Não foi possível carregar mais detalhes do Steam.</string>
+    <string name="steam_pending_requests">Pedidos pendentes</string>
+    <string name="steam_active_listings">Itens à venda</string>
+    <string name="steam_review_check_items">Verifique os nomes dos itens, o parceiro de troca e os preços antes de confirmar.</string>
+    <string name="steam_review_only_yours">Aprove apenas trocas, vendas ou alterações de segurança que tenha iniciado.</string>
 </resources>

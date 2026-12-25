@@ -6,15 +6,18 @@
 
 - 可在「受信任的浏览器与应用」中为第三方浏览器和应用分别授权使用软件通行密钥和 USB/NFC 物理密钥。创建和登录时显示调用应用与网站，确认后重新核对授权。已有授权仅沿用物理密钥权限。 [#225](https://github.com/Monica-Pass/Monica/pull/225)
 
-- 密码页菜单重新加入时间线（[#217](https://github.com/Monica-Pass/Monica/issues/217)）。可按列表、月历或周历查看记录，用名称、数据库、变更类型和日期时间筛选。新版开始加密记录本地登录备注的变更，可核对前后内容并单独恢复备注。
+- 密码页菜单重新加入时间线（[#217](https://github.com/Monica-Pass/Monica/issues/217)）。可按列表、月历或周历查看记录，用名称、数据库、变更类型和日期时间筛选。数据库筛选用图标和短名称区分本地、KeePass、MDBX 与 Bitwarden，同名库可单独选择。新版开始加密记录本地登录备注的变更，可核对前后内容并单独恢复备注。
 
 - 修复 Android 15 及以上版本中解锁和自动填充调用系统生物识别弹窗时，因设置需要系统权限的图标而可能闪退的问题。 [#226](https://github.com/Monica-Pass/Monica/pull/226)
 
 - 修复原生输入框标记为“非自动填充”后，在同一页面再次聚焦或表单变化时仍可能弹出建议、重复记录的问题。
-- Steam（[#224](https://github.com/Monica-Pass/Monica/issues/224)）支持从令牌页主动检查登录状态，也可在 Dock 自定义中给 Steam 添加刷新小按钮。扫码和待批准登录共用核对界面，“记住此设备”默认关闭。库存可组合筛选可交易、可上架物品，并在 Steam 提供时显示 CS2 磨损值。点开单条确认可查看交易或安全操作详情，再选择批准、拒绝或关闭。确认、库存和市场页面新增搜索和手动刷新，库存用等大磁贴显示，市场列表逐条显示在售物品。
-- 密码卡片改用紧凑布局，彩色标签可展开查看。展开密码堆叠并进入多选后，长按卡片可拖动排序。下拉搜索松手后平滑回弹，回弹途中可再次拖动。
+- Steam（[#224](https://github.com/Monica-Pass/Monica/issues/224)）支持从令牌页主动检查登录状态，也可在 Dock 自定义中给 Steam 添加刷新小按钮。扫码和待批准登录共用核对界面，“记住此设备”默认关闭。库存可组合筛选可交易、可上架物品，并在 Steam 提供时显示 CS2 磨损值。点开单条确认可查看交易或安全操作详情，再选择批准、拒绝或关闭。确认、库存和市场页可在顶栏切换账号和搜索，通过右上角菜单切换页面或刷新。确认页按类型筛选，批量操作前可核对所选请求。库存使用等大磁贴，市场列表分别显示买家支付和实际到手金额。
+- 密码卡片改用紧凑布局，彩色标签可展开查看。KeePass 来源图标与收藏按钮对齐，通行密钥和验证码各有独立标识。展开密码堆叠后，拖动卡片右侧的手柄即可排序，排在第一张的卡片会成为收起时的封面。多选时也可长按卡片排序。下拉搜索松手后减速回弹，接近原位时打开搜索，途中可再次拖动。
+- 修复「账号与同步」页面上滑到边界时浮层抖动的问题。MDBX 建库模式和调色板色相滑块采用与密码生成器一致的滚轮和触觉反馈。
 - 密码历史按版本分组显示，点按可平滑展开或隐藏旧密码。自动填充的非填充字段、黑名单和不保存名单各有独立管理页，可按应用查看规则。
-- 卡包可在经典卡叠和层叠视图之间切换。点按卡片进入详情，返回后保留当前卡片。自定义卡面新增内置图案、信息显隐和层叠预览。
+- 卡包可在经典卡叠和层叠视图之间切换。点按卡片进入详情，返回后保留当前卡片。在层叠视图长按即可拖动排序，筛选时隐藏的卡片保留原位。
+- 卡面可选品牌卡、银行卡、票根、数字海报、会员徽章和侧边栏六种排版。可逐卡开关自动匹配、选择内置图案或自选图片，调节背景亮度、模糊、字重和字宽，控制信息显隐并预览堆叠效果。无图片也能保存样式。
+- 修复账单地址在本地与 MDBX 之间移动失败的问题，移动时会核对目标记录和卡面附件。
 - 在 Dock 与 FAB 设置中，再次点按已展开的页面即可收起快捷入口。
 - 卡包会记住上次选择的快速筛选。重新打开应用时，会继续显示所选的银行卡、证件等类型，手动切回“全部”也会保留。
 - 修复导入缺少名称列的浏览器 CSV 时，密码可能出现在用户名栏的问题。现在按表头匹配网址、用户名和密码，缺少名称时用网址作标题，跳过列数与表头不符的行。
@@ -52,7 +55,7 @@
 
 ### 编辑与同步界面
 
-- 可在密码编辑页的「添加内容」中添加或移除多个标签。列表和详情展示标签，筛选菜单可同时选择多个标签，并与快捷筛选、文件夹组合使用。KDBX 条目读写原生标签。
+- 可在密码编辑页的「添加内容」中添加或移除多个标签。编辑时可批量粘贴并自动去重。彩色标签显示在列表和详情的「存储信息」中，筛选菜单可同时选择多个标签，并与快捷筛选、文件夹组合使用。KDBX 条目读写原生标签。
 - [#220](https://github.com/Monica-Pass/Monica/issues/220) 在 KDBX 密码库列表和详情显示原生标签，支持按标签搜索。新建通行密钥自动添加 Passkey 标签，可在自动填充设置中自定义或清空标题后缀。编辑已有通行密钥时保留原条目的标题和标签。
 - [#219](https://github.com/Monica-Pass/Monica/pull/219) 修复从 Bitwarden 或 Vaultwarden 同步后银行卡和证件卡面无法显示的问题。支持其他客户端设置的图片文件名，替换或清除卡面时保留外部普通附件。
 - Bitwarden 登录页将服务器和账号信息分组显示，注册和密码提示可在底部面板完成。同步问题可以展开查看，冲突详情分别显示本地和云端版本。
@@ -91,15 +94,18 @@
 
 - In Trusted browsers and apps, grant third-party browsers and apps separate access to software passkeys and USB/NFC security keys. Registration and sign-in show the calling app and website and recheck access after confirmation. Existing grants apply only to security keys. [#225](https://github.com/Monica-Pass/Monica/pull/225)
 
-- Brought Timeline back to the password menu ([#217](https://github.com/Monica-Pass/Monica/issues/217)). Browse a list, month or week and filter by name, vault, event type and date or time. New local login note changes are encrypted in history. Compare versions and restore just the note.
+- Brought Timeline back to the password menu ([#217](https://github.com/Monica-Pass/Monica/issues/217)). Browse a list, month or week and filter by name, vault, event type and date or time. Icons and short names distinguish local, KeePass, MDBX and Bitwarden vaults. You can select vaults with the same name separately. New local login note changes are encrypted in history. Compare versions and restore just the note.
 
 - Fixed a crash on Android 15 and later when unlocking Monica or confirming autofill with biometrics. The prompt now uses the system-provided icon without requesting privileged branding. [#226](https://github.com/Monica-Pass/Monica/pull/226)
 
 - Fixed repeated autofill suggestions and duplicate exclusions when a native field marked as non-autofill regains focus or the form changes on the same screen.
-- Steam ([#224](https://github.com/Monica-Pass/Monica/issues/224)) lets you check your session from the codes page and add an optional refresh shortcut in Dock settings. QR and pending logins share a review screen with “Remember this device” off by default. Combine tradable and marketable inventory filters and see CS2 wear values when Steam provides them. Open a trade or security confirmation to review its details, then approve, reject, or close it. Search and refresh confirmations, inventory and market listings from their respective pages. Inventory uses equal-sized tiles and the market shows each listing on its own row.
-- Compact password cards now have expandable color-coded tags. Expand a stack and enter selection mode to press and drag cards into order. You can grab the list again as it springs back after a search pull.
+- Steam ([#224](https://github.com/Monica-Pass/Monica/issues/224)) lets you check your session from the codes page and add an optional refresh shortcut in Dock settings. QR and pending logins share a review screen with “Remember this device” off by default. Combine tradable and marketable inventory filters and see CS2 wear values when Steam provides them. Open a trade or security confirmation to review its details, then approve, reject, or close it. Switch accounts and search from the top bar of Confirmations, Inventory and Market. Use the overflow menu to switch pages or refresh. Filter confirmations by type and review selected requests before acting. Inventory uses equal-sized tiles, and listings show buyer prices and seller proceeds.
+- Compact password cards now have expandable color-coded tags. The KeePass icon lines up with the favorite button. Passkeys and verification codes have distinct icons. Drag the handle on an expanded password card to reorder the stack. The first card becomes the cover. In selection mode, press and hold a card to move it. Pull down and release to open search as the list settles. You can interrupt the slower return with another drag.
+- Fixed a jump in the floating panel when scrolling up in Accounts and sync. The MDBX creation mode and color picker hue sliders now use the same wheel and haptic feedback as the password generator.
 - Password history groups past versions into cards that expand to reveal the password. Excluded fields, blocked apps and save exclusions each have a dedicated management screen with rules organized by app.
-- Switch between classic and layered wallet stacks. Tap a card to open its details and return to the same card. Customize card faces with built-in artwork, field visibility controls and a stacked preview.
+- Switch between classic and layered wallet stacks. Tap a card to open its details and return to the same card. Press and hold a card in layered view to reorder it. Cards hidden by a filter keep their positions.
+- Choose a brand, bank card, ticket, number poster, membership badge or sidebar layout. Set automatic matching per card, choose built-in artwork or your own photo, and adjust background brightness, blur, font weight and width. Choose which fields to show and preview the stack. Save layouts with or without an image.
+- Fixed an issue that prevented moving billing addresses between local storage and MDBX. Monica verifies the destination record and card image before removing the source.
 - Tap an expanded page again in Dock & FAB settings to collapse its shortcuts.
 - The wallet now remembers your last quick filter across app restarts, including bank cards, documents, and All.
 - Fixed a browser CSV import issue that could put passwords in the username field when the name column was missing. Monica now matches fields by header, uses the URL as the title when needed, and skips rows whose column count differs from the header.
@@ -137,7 +143,7 @@
 
 ### Editing and sync
 
-- Add or remove multiple tags from Add content in the password editor. Tags appear in the list and details. Select multiple tags to match all of them alongside quick filters and folders. KDBX entries use native tags.
+- Add or remove multiple tags from Add content in the password editor. Paste several tags at once and duplicates are removed automatically. Color-coded tags appear in the list and in the storage section of password details. Select multiple tags to match all of them alongside quick filters and folders. KDBX entries use native tags.
 - [#220](https://github.com/Monica-Pass/Monica/issues/220) KDBX vault lists and details now show native tags, and vault searches match tags. New passkeys receive the Passkey tag and a title suffix you can change or clear in Autofill settings. Editing a passkey preserves the original entry title and tags.
 - [#219](https://github.com/Monica-Pass/Monica/pull/219) Fixed missing bank card and document images after Bitwarden or Vaultwarden sync. Monica recognizes image filenames set by other clients and keeps ordinary attachments when you replace or remove a card image.
 - Bitwarden groups server and account fields on the sign-in screen. Register or request a password hint in a bottom sheet. Expand sync issues and compare local and cloud versions in separate sections.

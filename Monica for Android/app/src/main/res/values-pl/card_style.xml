@@ -1,0 +1,19 @@
+<resources>
+    <string name="card_style_artwork">Wygląd</string>
+    <string name="card_style_effects">Efekty</string>
+    <string name="card_style_content">Treść</string>
+    <string name="card_style_match">Automatycznie dopasuj wygląd</string>
+    <string name="card_style_brightness">Jasność</string>
+    <string name="card_style_blur">Rozmycie Gaussa</string>
+    <string name="card_style_reset_effects">Resetuj efekty</string>
+    <string name="card_style_layout">Układ</string>
+    <string name="card_style_layout_brand">Marka</string>
+    <string name="card_style_layout_bank">Karta bankowa</string>
+    <string name="card_style_layout_ticket">Bilet</string>
+    <string name="card_style_layout_poster">Plakat z cyframi</string>
+    <string name="card_style_layout_badge">Odznaka</string>
+    <string name="card_style_layout_rail">Pasek boczny</string>
+    <string name="card_style_weight">Grubość pisma</string>
+    <string name="card_style_width">Szerokość znaków</string>
+    <string name="card_style_font">Google Sans Flex</string>
+</resources>

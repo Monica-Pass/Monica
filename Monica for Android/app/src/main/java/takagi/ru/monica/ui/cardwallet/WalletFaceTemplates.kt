@@ -48,28 +48,27 @@ internal enum class WalletFaceTemplate(val tone: Color, val icon: ImageVector? =
 }
 
 @Composable
-internal fun WalletFaceTemplate.Background(modifier: Modifier) {
+internal fun WalletFaceTemplate.Background(modifier: Modifier, base: Color = tone) {
     val painter = icon?.let { rememberVectorPainter(it) }
-    Canvas(modifier) { drawTemplate(this@Background, painter) }
+    Canvas(modifier) { drawTemplate(this@Background, painter, base) }
 }
 
 // Only draw decorative paths here. No card data is passed to the attachment encoder.
-internal fun WalletFaceTemplate.render(painter: Painter?, direction: LayoutDirection): Bitmap {
-    val width = 1280
+internal fun WalletFaceTemplate.render(painter: Painter?, direction: LayoutDirection, width: Int = 1280, base: Color = tone): Bitmap {
     val height = ceil(width / CardFaceImageProcessor.CARD_ASPECT_RATIO).toInt()
     val image = ImageBitmap(width, height)
     CanvasDrawScope().draw(Density(1f), direction, Canvas(image), Size(width.toFloat(), height.toFloat())) {
-        drawTemplate(this@render, painter)
+        drawTemplate(this@render, painter, base)
     }
     return image.asAndroidBitmap()
 }
 
-private fun DrawScope.drawTemplate(template: WalletFaceTemplate, painter: Painter?) {
+private fun DrawScope.drawTemplate(template: WalletFaceTemplate, painter: Painter?, base: Color) {
     val w = size.width
     val h = size.height
-    drawRect(template.tone)
+    drawRect(base)
     if (painter != null) {
-        val ink = template.ink
+        val ink = if (base == template.tone) template.ink else Color.White
         val ltr = layoutDirection == LayoutDirection.Ltr
         drawCircle(ink.copy(0.06f), h * 0.72f, Offset(w * if (ltr) 0.94f else 0.06f, h))
         drawCircle(ink.copy(0.05f), h * 0.44f, Offset(w * if (ltr) 0.7f else 0.3f, h * 1.08f))
