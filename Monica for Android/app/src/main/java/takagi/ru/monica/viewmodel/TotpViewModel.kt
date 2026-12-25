@@ -24,6 +24,7 @@ import takagi.ru.monica.keepass.KeePassSecureItemDeleteExecutor
 import takagi.ru.monica.keepass.KeePassSecureItemUpdateExecutor
 import takagi.ru.monica.keepass.KeePassTotpProjectionMatcher
 import takagi.ru.monica.bitwarden.BitwardenHistoricalRepairStateHelper
+import takagi.ru.monica.bitwarden.BitwardenWireTime
 import takagi.ru.monica.bitwarden.SecureItemBitwardenTransitionResolver
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.data.Category
@@ -319,9 +320,30 @@ class TotpViewModel internal constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     private fun mergeStoredAndVirtualTotps(
-        storedTotps: List<SecureItem>,
+        storedItems: List<SecureItem>,
         allPasswords: List<PasswordEntry>
     ): List<SecureItem> {
+        // A web edit can turn a standalone OTP into a login, or clear its OTP entirely.
+        // Keep both projections on disk. Only a newer accepted revision of the same
+        // vault/cipher supersedes an older clean projection in the authenticator list.
+        val logins = allPasswords.filter { it.hasBitwardenCipherBinding() }
+            .associateBy { it.bitwardenVaultId to it.bitwardenCipherId }
+        val stalePasswordIds = mutableSetOf<Long>()
+        val storedTotps = storedItems.filter { item ->
+            if (item.bitwardenVaultId == null || item.bitwardenCipherId.isNullOrBlank() ||
+                item.bitwardenLocalModified == true || item.syncStatus != "SYNCED" || item.bitwardenArchiveIntent != null
+            ) return@filter true
+            val login = logins[item.bitwardenVaultId to item.bitwardenCipherId] ?: return@filter true
+            if (login.bitwardenLocalModified) return@filter true
+            val loginRevision = login.bitwardenRevisionDate ?: return@filter true
+            val itemRevision = item.bitwardenRevisionDate ?: return@filter true
+            if (loginRevision == itemRevision) return@filter true
+            val order = runCatching {
+                BitwardenWireTime.parse(loginRevision).compareTo(BitwardenWireTime.parse(itemRevision))
+            }.getOrNull() ?: return@filter true
+            if (order < 0) stalePasswordIds.add(login.id)
+            order <= 0
+        }
         val parsedStored = storedTotps.associate { it.id to parseStoredTotpData(it) }
         val existingKeys = storedTotps.flatMap { item ->
             val data = parsedStored[item.id] ?: return@flatMap emptyList()
@@ -338,10 +360,10 @@ class TotpViewModel internal constructor(
         val nextPasswords = HashMap<Long, Pair<PasswordEntry, TotpData?>>()
         val seenVirtualKeys = mutableSetOf<Long>()
         val virtualTotps = allPasswords.mapNotNull { password ->
+            if (password.id in stalePasswordIds || password.authenticatorKey.isBlank()) return@mapNotNull null
             val cached = passwordTotpSnapshot[password.id]?.takeIf { it.first == password && it.second != null }
                 ?: (password to resolvePasswordAuthenticatorTotp(password))
             nextPasswords[password.id] = cached
-            if (password.authenticatorKey.isBlank()) return@mapNotNull null
             val resolvedTotpData = cached.second
             val identityKey = resolvedTotpData?.let(::buildTotpIdentityKey)
             if ((identityKey != null && takagi.ru.monica.keepass.KeePassTotpDisplaySource.passwordKeys(password)
@@ -397,7 +419,7 @@ class TotpViewModel internal constructor(
             parsedSessionUnlocked = unlocked
         }
         mergeStoredAndVirtualTotps(
-            storedTotps = storedTotps,
+            storedItems = storedTotps,
             allPasswords = allPasswords
         )
     }.flowOn(Dispatchers.Default)
@@ -422,7 +444,7 @@ class TotpViewModel internal constructor(
     ) { query, filter, allTotps, selectedVaultFolderIds ->
         // 首先应用分类过滤
         val categoryFiltered = when (filter) {
-            is TotpCategoryFilter.All -> allTotps
+            is TotpCategoryFilter.All -> collapseLegacyBitwardenBindings(allTotps)
             is TotpCategoryFilter.Local -> allTotps.filter { it.isLocalOnlyItem() }
             is TotpCategoryFilter.Starred -> allTotps.filter { it.isFavorite }
             is TotpCategoryFilter.Uncategorized -> allTotps.filter { 
@@ -512,6 +534,25 @@ class TotpViewModel internal constructor(
 
     val totpItems: StateFlow<List<SecureItem>> = filteredTotpItemsSource
         .stateIn(viewModelScope, allTotpItemsSharingStarted, emptyList())
+
+    // Older password saves also generated an uncategorized local binding without a
+    // replica group. Group it only in All. Local still exposes the original editable row.
+    private fun collapseLegacyBitwardenBindings(items: List<SecureItem>): List<SecureItem> {
+        val logins = items.filter { it.id < 0 && it.bitwardenVaultId != null }.associateBy { -it.id }
+        if (logins.isEmpty()) return items
+        return items.filter { item ->
+            if (item.id <= 0 || !item.isLocalOnlyItem() || item.replicaGroupId != null ||
+                item.categoryId != null || item.notes.isNotEmpty() || item.isFavorite || item.imagePaths.isNotEmpty()
+            ) return@filter true
+            val data = parseStoredTotpData(item) ?: return@filter true
+            val login = logins[data.boundPasswordId ?: return@filter true] ?: return@filter true
+            if (item.title != login.title || data.customIconType != "NONE" || data.link.isNotBlank() ||
+                data.associatedApp.isNotBlank() || data.steamRawJson.isNotEmpty()
+            ) return@filter true
+            val remote = parseStoredTotpData(login) ?: return@filter true
+            buildTotpIdentityKey(data) != buildTotpIdentityKey(remote)
+        }
+    }
 
     // Readiness travels with the parsed snapshot. An initial empty StateFlow
     // value must never be mistaken for a completed empty database query.
@@ -1038,22 +1079,20 @@ class TotpViewModel internal constructor(
         totpData: TotpData,
         isFavorite: Boolean = false,
         preferredTotpId: Long? = null
-    ) {
-        viewModelScope.launch {
-            passwordIds
-                .filter { it > 0L }
-                .distinct()
-                .forEachIndexed { index, passwordId ->
-                    savePasswordBoundTotpInternal(
-                        passwordId = passwordId,
-                        title = title,
-                        notes = notes,
-                        totpData = totpData,
-                        isFavorite = isFavorite,
-                        preferredTotpId = preferredTotpId.takeIf { index == 0 }
-                    )
-                }
-        }
+    ): kotlinx.coroutines.Job = viewModelScope.launch {
+        passwordIds
+            .filter { it > 0L }
+            .distinct()
+            .forEachIndexed { index, passwordId ->
+                savePasswordBoundTotpInternal(
+                    passwordId = passwordId,
+                    title = title,
+                    notes = notes,
+                    totpData = totpData,
+                    isFavorite = isFavorite,
+                    preferredTotpId = preferredTotpId.takeIf { index == 0 }
+                )
+            }
     }
 
     private suspend fun savePasswordBoundTotpInternal(
@@ -1069,8 +1108,18 @@ class TotpViewModel internal constructor(
                 boundPasswordId = passwordId
             )
             val identityKey = buildTotpIdentityKey(normalizedInput)
-            val boundPassword = passwordRepository.getPasswordEntryById(passwordId)
-            val boundTargetScopeKey = boundPassword?.toStorageTarget()?.storageScopeKey()
+            val boundPassword = passwordRepository.getPasswordEntryById(passwordId) ?: return false
+            if (boundPassword.isDeleted) return false
+            val loginOwnsOtp = boundPassword.bitwardenVaultId != null
+            if (loginOwnsOtp) {
+                // The password editor already saved login.totp. A late callback must never
+                // replace a newer key or change the snapshot being reconciled for POST.
+                if (preferredTotpId == null) return true
+                if (resolvePasswordAuthenticatorTotp(boundPassword)?.let(::buildTotpIdentityKey) != identityKey) {
+                    return false
+                }
+            }
+            val boundTargetScopeKey = boundPassword.toStorageTarget().storageScopeKey()
             val existingStoredTotps = repository.getItemsByType(ItemType.TOTP).first()
             val activeStoredItems = existingStoredTotps.mapNotNull { item ->
                 if (item.isDeleted) return@mapNotNull null
@@ -1079,8 +1128,7 @@ class TotpViewModel internal constructor(
                 item to data
             }
             fun Pair<SecureItem, TotpData>.isInBoundPasswordStorage(): Boolean {
-                return boundTargetScopeKey == null ||
-                    first.toStorageTarget().storageScopeKey() == boundTargetScopeKey
+                return first.toStorageTarget().storageScopeKey() == boundTargetScopeKey
             }
 
             val activeBoundItems = activeStoredItems.mapNotNull { (item, data) ->
@@ -1092,6 +1140,13 @@ class TotpViewModel internal constructor(
             }
             val selectedSourceItem = activeStoredItems
                 .firstOrNull { (item, _) -> preferredTotpId != null && item.id == preferredTotpId }
+            if (loginOwnsOtp) {
+                val (source, data) = selectedSourceItem ?: return false
+                if (buildTotpIdentityKey(data) != identityKey) return false
+                if (source.bitwardenVaultId == boundPassword.bitwardenVaultId &&
+                    !source.bitwardenCipherId.isNullOrBlank() && source.bitwardenCipherId == boundPassword.bitwardenCipherId
+                ) return true
+            }
             val preferredItem = selectedSourceItem ?: activeBoundItems.firstOrNull {
                     it.isInBoundPasswordStorage() && buildTotpIdentityKey(it.second) == identityKey
                 }
@@ -1101,14 +1156,15 @@ class TotpViewModel internal constructor(
             val resolvedCategoryId = if (preserveSelectedSourceStorage) {
                 preferredItem?.first?.categoryId
             } else {
-                boundPassword?.categoryId ?: normalizedInput.categoryId
+                boundPassword.categoryId ?: normalizedInput.categoryId
             }
             val resolvedKeepassDatabaseId = if (preserveSelectedSourceStorage) {
                 preferredItem?.first?.keepassDatabaseId
             } else {
-                boundPassword?.keepassDatabaseId ?: normalizedInput.keepassDatabaseId
+                boundPassword.keepassDatabaseId ?: normalizedInput.keepassDatabaseId
             }
-            val resolvedData = normalizedInput.copy(
+            val resolvedData = (selectedSourceItem?.second?.takeIf { loginOwnsOtp } ?: normalizedInput).copy(
+                boundPasswordId = passwordId,
                 categoryId = resolvedCategoryId,
                 keepassDatabaseId = resolvedKeepassDatabaseId
             )
@@ -1124,23 +1180,24 @@ class TotpViewModel internal constructor(
                 keepassGroupPath = if (preserveSelectedSourceStorage) {
                     preferredItem?.first?.keepassGroupPath
                 } else {
-                    boundPassword?.keepassGroupPath
+                    boundPassword.keepassGroupPath
                 },
                 mdbxDatabaseId = if (preserveSelectedSourceStorage) {
                     preferredItem?.first?.mdbxDatabaseId
                 } else {
-                    boundPassword?.mdbxDatabaseId
+                    boundPassword.mdbxDatabaseId
                 },
                 mdbxFolderId = if (preserveSelectedSourceStorage) {
                     preferredItem?.first?.mdbxFolderId
                 } else {
-                    boundPassword?.mdbxFolderId
+                    boundPassword.mdbxFolderId
                 },
                 bitwardenVaultId = preferredItem?.first?.bitwardenVaultId
                     .takeIf { preserveSelectedSourceStorage },
                 bitwardenFolderId = preferredItem?.first?.bitwardenFolderId
                     .takeIf { preserveSelectedSourceStorage },
-                followBoundPasswordStorage = !preserveSelectedSourceStorage
+                followBoundPasswordStorage = !preserveSelectedSourceStorage,
+                passwordAlreadySaved = loginOwnsOtp
             )
             if (savedItemId == null) {
                 Log.e(
@@ -1150,11 +1207,14 @@ class TotpViewModel internal constructor(
                 return false
             }
 
+            if (loginOwnsOtp) return true
             removeOtherBoundTotpsForPassword(
                 keepItemId = savedItemId,
                 passwordId = passwordId
             )
             true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Log.e("TotpViewModel", "savePasswordBoundTotp failed for passwordId=$passwordId", e)
             false
@@ -1165,6 +1225,8 @@ class TotpViewModel internal constructor(
      * 根据ID获取TOTP项目
      */
     suspend fun getTotpItemById(id: Long): SecureItem? {
+        // Wait for Room's first result instead of treating the initial empty UI state as a new OTP.
+        if (id < 0) return allTotpItemsSource.first().firstOrNull { it.id == id }
         val item = repository.getItemById(id) ?: return null
         return repository.normalizeLegacyDetachedKeePassItem(item, ::hasKeePassDatabase)
     }
@@ -1511,6 +1573,7 @@ class TotpViewModel internal constructor(
         bitwardenVaultId: Long?,
         bitwardenFolderId: String?,
         followBoundPasswordStorage: Boolean,
+        passwordAlreadySaved: Boolean = false,
         replicaGroupId: String? = null,
         expectedMdbxRef: String? = null
     ): Long? {
@@ -1707,9 +1770,14 @@ class TotpViewModel internal constructor(
 
         val boundId = updatedTotpData.boundPasswordId
         val authenticatorPayload = TotpDataResolver.toStoredPayload(title, updatedTotpData)
-        if (boundId != null && authenticatorPayload.isNotBlank()) {
-            updatePasswordAuthenticatorKeyForStorage(boundId, authenticatorPayload)
-            passwordRepository.getPasswordEntryById(boundId)?.bitwardenVaultId?.let(::requestBitwardenMutationSync)
+        if (!passwordAlreadySaved && boundId != null && authenticatorPayload.isNotBlank()) {
+            val owner = passwordRepository.getPasswordEntryById(boundId)
+            val alreadyStored = owner?.bitwardenVaultId != null &&
+                resolvePasswordAuthenticatorTotp(owner)?.let(::buildTotpIdentityKey) == buildTotpIdentityKey(updatedTotpData)
+            if (!alreadyStored) {
+                updatePasswordAuthenticatorKeyForStorage(boundId, authenticatorPayload)
+                owner?.bitwardenVaultId?.let(::requestBitwardenMutationSync)
+            }
         }
 
         if (previousBoundId != null && previousBoundId != boundId && previousSecret.isNotBlank()) {
