@@ -84,7 +84,7 @@ internal fun rememberKeePassListRead(
         )
     }
     return KeePassListRead(databaseId,
-        snapshots[databaseId]?.takeIf { completed && visible && !locked && it.lockVersion == (versions[databaseId] ?: 0L) },
+        snapshots[databaseId]?.takeIf { completed && visible && !locked && it.appGeneration == generation && it.lockVersion == (versions[databaseId] ?: 0L) },
         versions, generation, visible, locked, failed,
         retry = { retry++ }, unlock = { showUnlock = true })
 }

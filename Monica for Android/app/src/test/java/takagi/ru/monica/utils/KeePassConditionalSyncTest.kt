@@ -31,6 +31,18 @@ class KeePassConditionalSyncTest {
 
     private suspend fun upload(source: Source) = source.writeWorkingCopy(local, hash(local), hash(base), "v1", "file", strings)
 
+    @Test fun creationReadBackRejectsAStableReplacementBeforeRegistration() = runTest {
+        val source = Source(base)
+        val stat = source.stat()
+        assertArrayEquals(base, source.readStable(stat, "file", strings, base.copyOf()))
+        val replaced = base.copyOf().apply { this[0] = 0 }
+        assertTrue(runCatching { source.readStable(stat, null, strings, replaced) }
+            .exceptionOrNull() is KeePassSourceChangedException)
+        assertTrue(runCatching { source.readStable(stat, "created-id", strings, base) }
+            .exceptionOrNull() is KeePassSourceChangedException)
+        assertTrue(source.conditions.isEmpty())
+    }
+
     @Test fun metadataOnlyChangeUsesTheNewCondition() = runTest {
         val source = Source(base)
         assertEquals("uploaded", upload(source).versionToken)

@@ -20,8 +20,11 @@ enum class WebDavErrorKind {
      */
     RateLimited,
 
-    /** 用户凭据错误 / 无权限：HTTP 401/403。 */
+    /** 凭据未通过认证：HTTP 401。 */
     AuthFailed,
+
+    /** 凭据已识别，但服务器拒绝执行当前操作：HTTP 403。 */
+    PermissionDenied,
 
     /** 目标资源不存在：HTTP 404。 */
     NotFound,

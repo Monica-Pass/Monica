@@ -15,6 +15,41 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OneDriveMdbxProviderTest {
+    @Test fun largeKdbxUploadResumesFromTheServerContinuationRange() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        val payload = ByteArray(3 * 1024 * 1024 + 1) { (it % 251).toByte() }
+        val cacheDirectory = tempDirectory()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody(
+                """{"uploadUrl":"${server.url("/upload-session")}"}"""
+            ))
+            server.enqueue(MockResponse().setResponseCode(202).setBody("""{"nextExpectedRanges":["0-"]}"""))
+            server.enqueue(MockResponse().setResponseCode(201).setBody(driveItemJson("etag-new", payload.size.toLong())))
+            source(server, cacheDirectory).write(payload, "etag-old")
+            server.takeRequest(5, TimeUnit.SECONDS)!!
+            val first = server.takeRequest(20, TimeUnit.SECONDS)!!
+            val resumed = server.takeRequest(20, TimeUnit.SECONDS)!!
+            assertEquals("bytes 0-${payload.size - 1}/${payload.size}", first.getHeader("Content-Range"))
+            assertEquals(first.getHeader("Content-Range"), resumed.getHeader("Content-Range"))
+        } finally {
+            cacheDirectory.deleteRecursively()
+            server.shutdown()
+        }
+    }
+    @Test fun uploadSessionContinuationUsesTheServerOffset() {
+        val cacheDirectory = tempDirectory()
+        try {
+            val source = source(MockWebServer(), cacheDirectory)
+            assertEquals(7L, source.nextExpectedOffset("""{"nextExpectedRanges":["7-"]}""", 10L, 20L))
+            assertEquals(10L, source.nextExpectedOffset("{}", 10L, 20L))
+            assertTrue(runCatching {
+                source.nextExpectedOffset("""{"nextExpectedRanges":["21-"]}""", 10L, 20L)
+            }.isFailure)
+        } finally {
+            cacheDirectory.deleteRecursively()
+        }
+    }
     @Test
     fun createOnlyUsesGraphConflictFailAndBearerToken() = runBlocking {
         val server = MockWebServer()

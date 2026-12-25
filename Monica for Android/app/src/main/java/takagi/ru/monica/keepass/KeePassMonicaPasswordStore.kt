@@ -45,6 +45,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val customFields: Map<Long, List<CustomField>>,
         val secureItems: List<SecureItem>,
         val lockVersion: Long,
+        val appGeneration: Long,
         val passkeys: List<PasskeyEntry>,
         val sourceBrowser: KeePassNativeBrowserSnapshot = browser,
         val passwordProjection: KeePassMonicaPasswordProjection? = null,
@@ -54,20 +55,26 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     private val mutex = Mutex()
     private val snapshots = MutableStateFlow<Map<Long, Snapshot>>(emptyMap())
     val presentationSnapshots = snapshots.asStateFlow()
-    private val listAuthorizations = mutableMapOf<Long, Long>()
+    private data class ListGrant(val version: Long, val generation: Long)
+    private val listAuthorizations = mutableMapOf<Long, ListGrant>()
+
+    private fun Snapshot.isCurrent(): Boolean = SessionManager.isUnlocked.value &&
+        appGeneration == SessionManager.lockGeneration.value &&
+        lockVersion == (KeePassKdbxService.nativeLockVersions.value[browser.databaseId] ?: 0L)
+
+    private fun currentSnapshot(databaseId: Long): Snapshot? =
+        snapshots.value[databaseId]?.takeIf { it.isCurrent() }
 
     // Explicit lock epochs, never decoded-LRU membership, decide whether list access needs authentication.
     fun isListAuthenticationRequired(databaseId: Long): Boolean = synchronized(this) {
         val version = KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L
-        (databaseId in blocked || version > 0L && snapshots.value[databaseId]?.lockVersion != version) &&
-            listAuthorizations[databaseId] != version
+        version > 0L && listAuthorizations[databaseId] != ListGrant(version, SessionManager.lockGeneration.value)
     }
 
     fun authorizeListRead(databaseId: Long, expectedVersion: Long, expectedGeneration: Long) = synchronized(this) {
         check(SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == expectedGeneration)
         check((KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == expectedVersion)
-        listAuthorizations[databaseId] = expectedVersion
-        blocked -= databaseId
+        listAuthorizations[databaseId] = ListGrant(expectedVersion, expectedGeneration)
     }
     private val _fileStates = MutableStateFlow<Map<Long, KeePassFileNotice>>(emptyMap())
     val fileStates = _fileStates.asStateFlow()
@@ -79,17 +86,28 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     private val active = MutableStateFlow<Set<Long>>(emptySet())
     private val identities = mutableMapOf<Long, KeePassNativeEntryIdentity>()
     private val drafts = mutableMapOf<Long, Snapshot>()
+    // Keep only IDs after a lock. A stale editor must not silently adopt a reopened list's revision.
+    private val revokedDraftIds = mutableSetOf<Long>()
+
+    private fun MutableMap<Long, Snapshot>.editorDraft(id: Long): Snapshot? = synchronized(this@KeePassMonicaPasswordStore) {
+        check(id !in revokedDraftIds) { "KeePass draft was locked" }
+        get(id)
+    }
+
+    private fun MutableMap<Long, Snapshot>.beginEdit(id: Long, snapshot: Snapshot) {
+        revokedDraftIds.remove(id)
+        this[id] = snapshot
+    }
     private val secureIdentities = mutableMapOf<Long, KeePassNativeEntryIdentity>()
     private val secureDrafts = mutableMapOf<Long, Snapshot>()
     private val passkeyIdentities = mutableMapOf<Long, KeePassNativeEntryIdentity>()
     private val passkeyDrafts = mutableMapOf<Long, Snapshot>()
     private data class HistoryIdentity(val entry: KeePassNativeEntryIdentity, val index: Int, val revision: String)
     private val historyIdentities = mutableMapOf<Long, HistoryIdentity>()
-    private val blocked = mutableSetOf<Long>()
     val attachmentRows: Flow<Map<AttachmentOwner, List<Attachment>>> = combine(snapshots, SessionManager.isUnlocked,
-        KeePassKdbxService.nativeLockVersions) { data, unlocked, versions ->
+        KeePassKdbxService.nativeLockVersions, SessionManager.lockGeneration) { data, unlocked, _, _ ->
         if (!unlocked) emptyMap() else buildMap {
-            data.values.filter { it.lockVersion == (versions[it.browser.databaseId] ?: 0L) }.forEach { snapshot ->
+            data.values.filter { it.isCurrent() }.forEach { snapshot ->
                 val owners = snapshot.rows.map { AttachmentOwner.password(it.id) to it.keepassEntryUuid } +
                     snapshot.secureItems.map { AttachmentOwner.secureItem(it.id) to it.keepassEntryUuid }
                 owners.forEach { (owner, uuid) ->
@@ -117,7 +135,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     }
 
     suspend fun removeAttachment(owner: AttachmentOwner, ref: String) = mutateAttachments(owner) { identity, revision ->
-        val asset = requireNotNull(snapshots.value[identity.databaseId]).browser.entriesByIdentity[identity]!!.single().attachments
+        val asset = requireNotNull(currentSnapshot(identity.databaseId)).browser.entriesByIdentity[identity]!!.single().attachments
             .first { KeePassAttachmentRef.from(it.hash, it.name).encode() == ref }
         service.deleteNativeAttachment(identity.databaseId, identity.entryUuid, asset.hash, asset.name, revision).getOrThrow()
     }
@@ -125,9 +143,9 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     private suspend fun <T> mutateAttachments(owner: AttachmentOwner, mutation: suspend (KeePassNativeEntryIdentity, String) -> T): T = mutex.withLock {
         val identity = synchronized(this) { requireNotNull(if (owner.kind == AttachmentOwner.Kind.PASSWORD) identities[owner.id] else secureIdentities[owner.id]) }
         requireReadable(identity.databaseId)
-        val before = requireNotNull(snapshots.value[identity.databaseId])
-        val draft = synchronized(this) { if (owner.kind == AttachmentOwner.Kind.PASSWORD) drafts[owner.id] else secureDrafts[owner.id] }
-        check(draft == null || draft.browser.sourceRevision == before.browser.sourceRevision) { "KeePass draft is stale; reload before changing attachments" }
+        val before = requireNotNull(currentSnapshot(identity.databaseId))
+        val draft = if (owner.kind == AttachmentOwner.Kind.PASSWORD) drafts.editorDraft(owner.id) else secureDrafts.editorDraft(owner.id)
+        check(draft == null || (draft.isCurrent() && draft.browser.sourceRevision == before.browser.sourceRevision)) { "KeePass draft is stale; reload before changing attachments" }
         val result = mutation(identity, before.browser.sourceRevision.sha256)
         val after = load(identity.databaseId)
         // Only our own revision-checked attachment mutation may advance an existing form's baseline.
@@ -139,55 +157,57 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         }
         result
     }
-    val activeRows: Flow<Map<Long, List<PasswordEntry>>> = combine(snapshots, active, SessionManager.isUnlocked) { data, ids, unlocked ->
-        ids.associateWith { id -> if (unlocked) data[id]?.rows.orEmpty() else emptyList() }
-    }
-    val activeSecureRows: Flow<Map<Long, List<SecureItem>>> = combine(snapshots, active, SessionManager.isUnlocked) { data, ids, unlocked ->
-        ids.associateWith { id -> if (unlocked) data[id]?.secureItems.orEmpty() else emptyList() }
-    }
-    fun isActive(databaseId: Long): Boolean = databaseId in active.value
-    fun isDatabaseAvailable(databaseId: Long): Boolean = SessionManager.isUnlocked.value && service.isDatabaseUnlocked(databaseId)
-    fun canWriteDatabase(databaseId: Long): Boolean = isDatabaseAvailable(databaseId) && !service.isDatabaseReadOnly(databaseId)
-    val activePasskeys: Flow<Map<Long, List<PasskeyEntry>>> = combine(snapshots, active, SessionManager.isUnlocked) { data, ids, unlocked ->
-        ids.associateWith { id -> if (unlocked) data[id]?.passkeys.orEmpty() else emptyList() }
-    }
+    private fun <T> activeItems(select: (Snapshot) -> List<T>): Flow<Map<Long, List<T>>> =
+        combine(snapshots, active, SessionManager.isUnlocked, KeePassKdbxService.nativeLockVersions,
+            SessionManager.lockGeneration) { data, ids, _, _, _ ->
+            ids.associateWith { id -> data[id]?.takeIf { it.isCurrent() }?.let(select).orEmpty() }
+        }
 
+    val activeRows = activeItems { it.rows }
+    val activeSecureRows = activeItems { it.secureItems }
+    val activePasskeys = activeItems { it.passkeys }
+    fun isActive(databaseId: Long): Boolean = databaseId in active.value
+    fun isDatabaseAvailable(databaseId: Long): Boolean = SessionManager.isUnlocked.value &&
+        !isListAuthenticationRequired(databaseId) && service.isDatabaseUnlocked(databaseId)
+    fun canWriteDatabase(databaseId: Long): Boolean = isDatabaseAvailable(databaseId) && !service.isDatabaseReadOnly(databaseId)
     fun activate(databaseId: Long, enabled: Boolean) {
         active.update { if (enabled) it + databaseId else it - databaseId }
     }
 
-    fun clear(databaseId: Long? = null) {
-        synchronized(this) {
-            if (databaseId == null) {
-                listAuthorizations.clear()
-                snapshots.value = emptyMap()
-                _fileStates.value = emptyMap()
-                drafts.clear()
-                secureDrafts.clear()
-                passkeyDrafts.clear()
-                blocked += identities.values.map { it.databaseId }
-                blocked += secureIdentities.values.map { it.databaseId }
-                blocked += passkeyIdentities.values.map { it.databaseId }
-            } else {
-                listAuthorizations.remove(databaseId)
-                snapshots.update { it - databaseId }
-                _fileStates.update { it - databaseId }
-                drafts.entries.removeAll { it.value.browser.databaseId == databaseId }
-                secureDrafts.entries.removeAll { it.value.browser.databaseId == databaseId }
-                passkeyDrafts.entries.removeAll { it.value.browser.databaseId == databaseId }
-                blocked += databaseId
+    // A delayed lock notification must not discard a fresh read or a new explicit grant.
+    @Synchronized
+    fun discardRevoked() {
+        historyIdentities.entries.removeAll { currentSnapshot(it.value.entry.databaseId) == null }
+        listAuthorizations.entries.removeAll { (id, grant) ->
+            !SessionManager.isUnlocked.value || grant.generation != SessionManager.lockGeneration.value ||
+                grant.version != KeePassKdbxService.nativeLockVersions.value[id]
+        }
+        val revoked = snapshots.value.filterValues { !it.isCurrent() }.keys
+        snapshots.update { it - revoked }
+        _fileStates.update { it - revoked }
+        listOf(drafts, secureDrafts, passkeyDrafts).forEach { map ->
+            map.entries.removeAll { (id, snapshot) ->
+                val revokedDraft = !snapshot.isCurrent()
+                if (revokedDraft) revokedDraftIds.add(id)
+                revokedDraft
             }
+        }
+    }
+
+    @Synchronized
+    fun clear(databaseId: Long) {
+        listAuthorizations.remove(databaseId)
+        historyIdentities.entries.removeAll { it.value.entry.databaseId == databaseId }
+        snapshots.update { it - databaseId }
+        _fileStates.update { it - databaseId }
+        listOf(drafts, secureDrafts, passkeyDrafts).forEach { map ->
+            map.entries.removeAll { it.value.browser.databaseId == databaseId }
         }
     }
 
     private fun requireReadable(databaseId: Long) {
         check(SessionManager.isUnlocked.value) { "Monica is locked" }
-        synchronized(this) {
-            if (databaseId in blocked) {
-                check(service.isDatabaseUnlocked(databaseId)) { "KeePass database is locked" }
-                blocked -= databaseId
-            }
-        }
+        check(!isListAuthenticationRequired(databaseId)) { "KeePass database is locked" }
     }
 
     suspend fun refresh(databaseId: Long): Snapshot = mutex.withLock { load(databaseId) }
@@ -195,8 +215,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     /** Only the visible list polls. Draft baselines remain unchanged so stale editors cannot overwrite it. */
     suspend fun checkForExternalChanges(databaseId: Long): Boolean = mutex.withLock {
         val before = snapshots.value[databaseId] ?: return@withLock false
-        if (!SessionManager.isUnlocked.value || !service.isDatabaseUnlocked(databaseId) ||
-            before.lockVersion != (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L)) return@withLock false
+        if (!before.isCurrent() || !service.isDatabaseUnlocked(databaseId)) return@withLock false
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - (lastSourceChecks[databaseId] ?: 0L) < 1500L) return@withLock false
         lastSourceChecks[databaseId] = now
@@ -232,7 +251,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     suspend fun saveDatabase(databaseId: Long) = mutex.withLock {
         requireReadable(databaseId)
-        val before = snapshots.value[databaseId] ?: load(databaseId)
+        val before = currentSnapshot(databaseId) ?: load(databaseId)
         fileState(databaseId, KeePassFileState.BUSY)
         try {
             service.saveNativeDatabase(databaseId, before.browser.sourceRevision.sha256)
@@ -246,7 +265,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     suspend fun mergeCurrentDatabase(databaseId: Long) = mutex.withLock {
         requireReadable(databaseId)
-        val before = snapshots.value[databaseId] ?: load(databaseId)
+        val before = currentSnapshot(databaseId) ?: load(databaseId)
         fileState(databaseId, KeePassFileState.BUSY)
         try {
             val conflicts = service.synchronizeCurrentNativeDatabase(databaseId, before.browser.sourceRevision.sha256)
@@ -260,7 +279,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     suspend fun mergeDatabase(databaseId: Long, source: android.net.Uri, password: String, keyFile: android.net.Uri?) = mutex.withLock {
         requireReadable(databaseId)
-        val before = snapshots.value[databaseId] ?: load(databaseId)
+        val before = currentSnapshot(databaseId) ?: load(databaseId)
         fileState(databaseId, KeePassFileState.BUSY)
         try {
             val conflicts = service.synchronizeNativeDatabaseFrom(databaseId, source, password, keyFile, before.browser.sourceRevision.sha256)
@@ -273,9 +292,10 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     }
 
     private suspend fun load(databaseId: Long): Snapshot {
+        val generation = SessionManager.lockGeneration.value
         requireReadable(databaseId)
         val lockVersion = KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L
-        val previous = snapshots.value[databaseId]?.takeIf { it.lockVersion == lockVersion }
+        val previous = currentSnapshot(databaseId)
         // Card/document projections also restore encrypted photo files, which may
         // be evicted without changing the original KDBX session. Keep rehydrating them.
         val reusable = previous?.takeIf { snapshot -> snapshot.secureItems.none {
@@ -286,7 +306,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         if (workspace == null) {
             synchronized(this) {
                 requireReadable(databaseId)
-                check((KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
+                check(SessionManager.lockGeneration.value == generation && (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
                 check(previous != null && snapshots.value[databaseId] === previous) { "KeePass snapshot was invalidated while reading" }
                 return previous
             }
@@ -294,7 +314,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val browser = read.sourceBrowser.copy(passwordEntryUuids = workspace.passwords.asSequence()
             .filterNot { it.isInRecycleBin }.map { UUID.fromString(it.entryUuid) }.toHashSet())
         check(workspace.sessionRevision == browser.sourceRevision.sha256) { "KeePass database changed while reading" }
-        check((KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
+        check(SessionManager.lockGeneration.value == generation && (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
         requireReadable(databaseId)
         val tagsById = mutableMapOf<Long, List<String>>()
         val custom = linkedMapOf<Long, List<CustomField>>()
@@ -356,18 +376,20 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 boundNoteId = noteUuid?.let { uuid -> secureRows.singleOrNull { it.itemType == ItemType.NOTE && it.keepassEntryUuid == uuid }?.id } ?: row.boundNoteId)
                 .let { updated -> previousRows[row.id]?.takeIf { it == updated } ?: updated }
         }
-        return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, passkeys, read.sourceBrowser, read.passwordProjection, tagsById).also { snapshot ->
-            synchronized(this) {
-                requireReadable(databaseId)
-                check((KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
-                snapshots.update { it + (databaseId to snapshot) }
-                _fileStates.update { if (databaseId in it) it else it + (databaseId to KeePassFileNotice(KeePassFileState.READY)) }
-            }
+        return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, generation, passkeys, read.sourceBrowser, read.passwordProjection, tagsById).also { snapshot ->
+            SessionManager.publishAtGeneration(generation) {
+                synchronized(this) {
+                    requireReadable(databaseId)
+                    check(snapshot.isCurrent()) { "KeePass database was locked while reading" }
+                    snapshots.update { it + (databaseId to snapshot) }
+                    _fileStates.update { if (databaseId in it) it else it + (databaseId to KeePassFileNotice(KeePassFileState.READY)) }
+                }
+            } ?: error("Monica locked while reading KeePass database")
         }
     }
 
     fun rows(databaseId: Long): Flow<List<PasswordEntry>> = flow {
-        if (snapshots.value[databaseId] == null && SessionManager.isUnlocked.value) {
+        if (snapshots.value[databaseId]?.isCurrent() != true && SessionManager.isUnlocked.value) {
             try { refresh(databaseId) }
             catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
@@ -375,16 +397,17 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 // The visible screen's explicit refresh can publish a valid snapshot later.
             }
         }
-        emitAll(combine(snapshots, SessionManager.isUnlocked, KeePassKdbxService.nativeLockVersions) { data, unlocked, versions ->
-            if (unlocked && data[databaseId]?.lockVersion == (versions[databaseId] ?: 0L)) data[databaseId]?.rows.orEmpty() else emptyList()
+        emitAll(combine(snapshots, SessionManager.isUnlocked, KeePassKdbxService.nativeLockVersions,
+            SessionManager.lockGeneration) { data, unlocked, _, _ ->
+            if (unlocked && data[databaseId]?.isCurrent() == true) data[databaseId]?.rows.orEmpty() else emptyList()
         })
     }
 
     fun get(id: Long, forEdit: Boolean = false): PasswordEntry? = synchronized(this) {
         val identity = identities[id] ?: return null
         val snapshot = snapshots.value[identity.databaseId] ?: return null
-        if (!SessionManager.isUnlocked.value || snapshot.lockVersion != (KeePassKdbxService.nativeLockVersions.value[identity.databaseId] ?: 0L)) return null
-        snapshot.rows.firstOrNull { it.id == id }?.also { if (forEdit) drafts[id] = snapshot }
+        if (!snapshot.isCurrent()) return null
+        snapshot.rows.firstOrNull { it.id == id }?.also { if (forEdit) drafts.beginEdit(id, snapshot) }
     }
 
     /** All credentials loaded by one editor share the primary entry's opening revision. */
@@ -392,12 +415,11 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val origin = drafts[primaryId] ?: return false
         val databaseId = identities[primaryId]?.databaseId ?: return false
         val current = snapshots.value[databaseId] ?: return false
-        if (!SessionManager.isUnlocked.value || origin.lockVersion != current.lockVersion ||
-            origin.lockVersion != (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) ||
+        if (!origin.isCurrent() || !current.isCurrent() ||
             origin.browser.sourceRevision != current.browser.sourceRevision || entryIds.any { id ->
                 identities[id]?.databaseId != databaseId || origin.rows.none { it.id == id }
             }) return false
-        entryIds.forEach { drafts[it] = origin }
+        entryIds.forEach { drafts.beginEdit(it, origin) }
         true
     }
 
@@ -406,14 +428,16 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     fun hasOriginalHistory(id: Long): Boolean = synchronized(this) {
         check(get(id) != null) { "KeePass entry is unavailable" }
         val identity = requireNotNull(identities[id])
-        snapshots.value[identity.databaseId]?.browser?.entriesByIdentity?.get(identity)?.singleOrNull()?.history?.isNotEmpty() == true
+        currentSnapshot(identity.databaseId)?.browser?.entriesByIdentity?.get(identity)?.singleOrNull()?.history?.isNotEmpty() == true
     }
 
     fun getSecure(id: Long, forEdit: Boolean = false): SecureItem? = synchronized(this) {
         val identity = secureIdentities[id] ?: return null
         val snapshot = snapshots.value[identity.databaseId] ?: return null
-        if (!SessionManager.isUnlocked.value || snapshot.lockVersion != (KeePassKdbxService.nativeLockVersions.value[identity.databaseId] ?: 0L)) return null
-        snapshot.secureItems.firstOrNull { it.id == id }?.also { if (forEdit) secureDrafts.putIfAbsent(id, snapshot) }
+        if (!snapshot.isCurrent()) return null
+        snapshot.secureItems.firstOrNull { it.id == id }?.also {
+            if (forEdit && secureDrafts[id]?.isCurrent() != true) secureDrafts.beginEdit(id, snapshot)
+        }
     }
     fun secureFlow(id: Long): Flow<SecureItem?> = combine(snapshots, SessionManager.isUnlocked) { _, _ -> getSecure(id) }
     // Read-only provenance for vault rows. Never persist a synthetic password binding.
@@ -421,21 +445,24 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val identity = passkeyIdentities[row.id] ?: return null
         if (identity.databaseId != row.keepassDatabaseId || !SessionManager.isUnlocked.value) return null
         val snapshot = snapshots.value[identity.databaseId] ?: return null
-        if (snapshot.lockVersion != (KeePassKdbxService.nativeLockVersions.value[identity.databaseId] ?: 0L)) return null
+        if (!snapshot.isCurrent()) return null
         identity.entryUuid.toString()
     }
 
     fun getPasskey(id: Long, forEdit: Boolean = false): PasskeyEntry? = synchronized(this) {
         val identity = passkeyIdentities[id] ?: return null
         val snapshot = snapshots.value[identity.databaseId] ?: return null
-        if (!SessionManager.isUnlocked.value || snapshot.lockVersion != (KeePassKdbxService.nativeLockVersions.value[identity.databaseId] ?: 0L)) return null
-        snapshot.passkeys.firstOrNull { it.id == id }?.also { if (forEdit) passkeyDrafts.putIfAbsent(id, snapshot) }
+        if (!snapshot.isCurrent()) return null
+        snapshot.passkeys.firstOrNull { it.id == id }?.also {
+            if (forEdit && passkeyDrafts[id]?.isCurrent() != true) passkeyDrafts.beginEdit(id, snapshot)
+        }
     }
     suspend fun savePasskey(row: PasskeyEntry) = mutex.withLock {
         val identity = requireNotNull(synchronized(this) { passkeyIdentities[row.id] })
         requireReadable(identity.databaseId)
         check(row.keepassDatabaseId == identity.databaseId && row.mdbxDatabaseId == null && row.bitwardenVaultId == null) { "KeePass passkey ownership changed" }
-        val origin = synchronized(this) { passkeyDrafts[row.id] } ?: requireNotNull(snapshots.value[identity.databaseId])
+        val origin = passkeyDrafts.editorDraft(row.id) ?: requireNotNull(currentSnapshot(identity.databaseId))
+        check(origin.isCurrent()) { "KeePass passkey draft was locked" }
         service.saveMonicaPasskey(identity.databaseId, identity.entryUuid, row, origin.browser.sourceRevision.sha256).getOrThrow()
         load(identity.databaseId)
         synchronized(this) { passkeyDrafts.remove(row.id) }
@@ -444,7 +471,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val identity = requireNotNull(synchronized(this) { passkeyIdentities[row.id] })
         requireReadable(identity.databaseId)
         check(row.keepassDatabaseId == identity.databaseId) { "KeePass passkey ownership changed" }
-        val snapshot = requireNotNull(snapshots.value[identity.databaseId])
+        val snapshot = requireNotNull(currentSnapshot(identity.databaseId))
         if (snapshot.passkeys.none { it.id == row.id }) return@withLock
         service.deleteNativeEntries(identity.databaseId, setOf(identity.entryUuid), KeePassNativeDeleteMode.PERMANENT,
             snapshot.browser.sourceRevision.sha256).getOrThrow()
@@ -453,8 +480,9 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     suspend fun saveSecure(item: SecureItem): SecureItem = mutex.withLock {
         val databaseId = requireNotNull(item.keepassDatabaseId)
         requireReadable(databaseId)
-        val snapshot = snapshots.value[databaseId] ?: load(databaseId)
-        val origin = synchronized(this) { secureDrafts[item.id] } ?: snapshot
+        val snapshot = currentSnapshot(databaseId) ?: load(databaseId)
+        val origin = secureDrafts.editorDraft(item.id) ?: snapshot
+        check(origin.isCurrent()) { "KeePass secure item draft was locked" }
         val identity = synchronized(this) { secureIdentities[item.id] }
         check(item.id == 0L || identity?.databaseId == databaseId) { "KeePass secure item ownership changed" }
         val record = identity?.let { origin.browser.entriesByIdentity[it]?.singleOrNull() }
@@ -473,7 +501,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         requireReadable(databaseId)
         val identity = requireNotNull(synchronized(this) { secureIdentities[item.id] })
         check(identity.databaseId == databaseId && identity.entryUuid.toString() == item.keepassEntryUuid) { "KeePass selection identity changed" }
-        val snapshot = snapshots.value[databaseId] ?: error("KeePass database must be reloaded")
+        val snapshot = currentSnapshot(databaseId) ?: error("KeePass database must be reloaded")
         if (snapshot.secureItems.none { it.id == item.id }) return@withLock
         service.deleteNativeEntries(databaseId, setOf(identity.entryUuid),
             if (recycle) KeePassNativeDeleteMode.RECYCLE_BIN else KeePassNativeDeleteMode.PERMANENT,
@@ -482,7 +510,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     }
 
     fun matchesScope(row: PasswordEntry, scope: KeePassPasswordNativeScope): Boolean = synchronized(this) {
-        val snapshot = snapshots.value[scope.databaseId] ?: return false
+        val snapshot = currentSnapshot(scope.databaseId) ?: return false
         val identity = identities[row.id] ?: return false
         val record = snapshot.browser.entriesByIdentity[identity]?.singleOrNull() ?: return false
         val group = scope.resolveGroup(snapshot.browser)?.identity ?: return false
@@ -501,7 +529,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         if (!SessionManager.isUnlocked.value) return emptyList()
         val identity = identities[id] ?: secureIdentities[id] ?: passkeyIdentities[id] ?: return emptyList()
         val snapshot = snapshots.value[identity.databaseId] ?: return emptyList()
-        if (snapshot.lockVersion != (KeePassKdbxService.nativeLockVersions.value[identity.databaseId] ?: 0L)) return emptyList()
+        if (!snapshot.isCurrent()) return emptyList()
         snapshot.tagsById[id].orEmpty()
     }
 
@@ -512,12 +540,11 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     /** Batch search uses existing snapshot fields without opening files or scanning every row per id. */
     fun accountRemarks(ids: List<Long>): Map<Long, String> = synchronized(this) {
         if (!SessionManager.isUnlocked.value) return emptyMap()
-        val versions = KeePassKdbxService.nativeLockVersions.value
         buildMap {
             for (id in ids) {
                 val database = identities[id]?.databaseId ?: continue
                 val snapshot = snapshots.value[database] ?: continue
-                if (snapshot.lockVersion != (versions[database] ?: 0L)) continue
+                if (!snapshot.isCurrent()) continue
                 val fields = snapshot.customFields[id] ?: continue
                 takagi.ru.monica.data.model.ProjectCredentialGroup.searchRemark(fields)?.let { put(id, it) }
             }
@@ -529,7 +556,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     fun history(id: Long): Flow<List<PasswordHistoryEntry>> = combine(snapshots, SessionManager.isUnlocked) { data, unlocked ->
         val identity = synchronized(this) { identities[id] }
         if (!unlocked || identity == null || get(id) == null) emptyList() else {
-            data[identity.databaseId]?.browser?.entriesByIdentity?.get(identity)?.singleOrNull()?.history.orEmpty()
+            data[identity.databaseId]?.takeIf { it.isCurrent() }?.browser?.entriesByIdentity?.get(identity)?.singleOrNull()?.history.orEmpty()
                 .sortedWith(compareByDescending<KeePassNativeHistoryVersion> { KeePassTransferredHistory.millis(it.nativeEntry) }
                     .thenByDescending { it.index })
                 .map { version ->
@@ -552,8 +579,8 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val selected = synchronized(this) { ids.map { id ->
             val identity = requireNotNull(identities[id]) { "Stale KeePass selection" }
             requireReadable(identity.databaseId)
-            val snapshot = requireNotNull(snapshots.value[identity.databaseId]) { "KeePass database must be reloaded" }
-            check(snapshot.lockVersion == (KeePassKdbxService.nativeLockVersions.value[identity.databaseId] ?: 0L)) { "KeePass selection was locked" }
+            val snapshot = requireNotNull(currentSnapshot(identity.databaseId)) { "KeePass database must be reloaded" }
+            check(snapshot.isCurrent()) { "KeePass selection was locked" }
             check(snapshot.rows.any { it.id == id }) { "KeePass selected password no longer exists" }
             val record = requireNotNull(snapshot.browser.entriesByIdentity[identity]?.singleOrNull())
             check(!record.isInRecycleBin) { "KeePass selected password was deleted" }
@@ -590,9 +617,9 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     suspend fun publishEmbeddedContent(entryId: Long, commit: takagi.ru.monica.data.model.DeferredEmbeddedContentSave.Commit) = mutex.withLock {
         val identity = synchronized(this) { requireNotNull(identities[entryId]) }
         requireReadable(identity.databaseId)
-        val current = requireNotNull(snapshots.value[identity.databaseId])
+        val current = requireNotNull(currentSnapshot(identity.databaseId))
         val origin = synchronized(this) { requireNotNull(drafts[entryId]) }
-        check(origin.lockVersion == current.lockVersion) { "KeePass content destination was locked" }
+        check(origin.isCurrent() && current.isCurrent()) { "KeePass content destination was locked" }
         val originalRecord = requireNotNull(origin.browser.entriesByIdentity[identity]?.singleOrNull())
         val currentRecord = requireNotNull(current.browser.entriesByIdentity[identity]?.singleOrNull())
         check(!currentRecord.isInRecycleBin && originalRecord.parentGroup == currentRecord.parentGroup &&
@@ -616,13 +643,14 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                                    removedIds: List<Long>, fieldsByIndex: List<List<CustomFieldDraft>>? = null): List<PasswordEntry> {
         require(fieldsByIndex == null || fieldsByIndex.size == entries.size)
         requireReadable(databaseId)
-        val snapshot = snapshots.value[databaseId] ?: load(databaseId)
-        val origins = synchronized(this) { entries.mapNotNull { drafts[it.id] } }
+        val snapshot = currentSnapshot(databaseId) ?: load(databaseId)
+        val origins = entries.mapNotNull { drafts.editorDraft(it.id) }
+        check(origins.all { it.isCurrent() }) { "KeePass draft was locked" }
         val revision = origins.firstOrNull()?.browser?.sourceRevision?.sha256 ?: snapshot.browser.sourceRevision.sha256
         check(origins.all { it.browser.sourceRevision.sha256 == revision }) { "KeePass drafts have different source revisions" }
         val prepared = entries.mapIndexed { index, row ->
             check(row.keepassDatabaseId == databaseId && row.mdbxDatabaseId == null && row.bitwardenVaultId == null) { "KeePass ownership changed" }
-            val origin = synchronized(this) { drafts[row.id] } ?: snapshot
+            val origin = drafts.editorDraft(row.id) ?: snapshot
             val identity = synchronized(this) { identities[row.id] }
             check(row.id == 0L || identity?.databaseId == databaseId) { "Stale KeePass UI entry" }
             val record = identity?.let { origin.browser.entriesByIdentity[it]?.singleOrNull() }
@@ -673,7 +701,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     fun requireTransfer(entries: List<PasswordEntry>, removeSource: Boolean): Map<Long, String> = synchronized(this) {
         entries.groupBy { requireNotNull(it.keepassDatabaseId) }.mapValues { (databaseId, rows) ->
             requireReadable(databaseId)
-            val snapshot = requireNotNull(snapshots.value[databaseId]) { "KeePass database must be reloaded" }
+            val snapshot = requireNotNull(currentSnapshot(databaseId)) { "KeePass database must be reloaded" }
             check(rows.all { get(it.id) == it }) { "KeePass selection changed; reload before transferring" }
             val selected = rows.map { requireNotNull(identities[it.id]).entryUuid }.toSet()
             snapshot.browser.entries.filter { it.identity.entryUuid in selected }.forEach(KeePassPortableFields::requireProjectable)
@@ -686,7 +714,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         transferRevisions: Map<Long, String>? = null) = mutex.withLock {
         entries.groupBy { requireNotNull(it.keepassDatabaseId) }.forEach { (databaseId, rows) ->
             requireReadable(databaseId)
-            val snapshot = snapshots.value[databaseId] ?: error("KeePass database must be reloaded")
+            val snapshot = currentSnapshot(databaseId) ?: error("KeePass database must be reloaded")
             if (transferRevisions != null) {
                 check(snapshot.browser.sourceRevision.sha256 == transferRevisions[databaseId] &&
                     rows.all { get(it.id) == it }) { "KeePass source changed after copying; both copies were retained" }
@@ -729,7 +757,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     suspend fun clearHistory(entryId: Long) = mutex.withLock {
         val identity = synchronized(this) { requireNotNull(identities[entryId]) }
         requireReadable(identity.databaseId)
-        var snapshot = snapshots.value[identity.databaseId] ?: error("KeePass database must be reloaded")
+        var snapshot = currentSnapshot(identity.databaseId) ?: error("KeePass database must be reloaded")
         val history = snapshot.browser.entriesByIdentity[identity]?.singleOrNull()?.history.orEmpty()
         history.indices.reversed().forEach { index ->
             service.deleteNativeEntryHistory(identity.databaseId, identity.entryUuid, index,

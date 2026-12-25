@@ -42,6 +42,8 @@ import takagi.ru.monica.utils.KeePassErrorCode
 import takagi.ru.monica.utils.KeePassFieldReferenceResolver
 import takagi.ru.monica.utils.KeePassOperationException
 import takagi.ru.monica.utils.KeePassFormatInspector
+import takagi.ru.monica.utils.KeePassKeyFileStore
+import takagi.ru.monica.utils.readKeePassKeyFileBytes
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.keepass.KeePassTreeNavigation
 import takagi.ru.monica.utils.KeePassPortableSecretExportException
@@ -135,13 +137,14 @@ class KeePassKdbxViewModel {
         sourceUri: Uri,
         kdbxPassword: String,
         keyFileUri: Uri?,
+        keyFileBytes: ByteArray?,
         entryCount: Int,
         creationOptions: KeePassDatabaseCreationOptions
     ): Long {
         val appDb = PasswordDatabase.getDatabase(context)
         val keepassDao = appDb.localKeePassDatabaseDao()
         val securityManager = SecurityManager(context)
-        val encryptedPassword = if (kdbxPassword.isNotBlank()) {
+        val encryptedPassword = if (kdbxPassword.isNotEmpty()) {
             securityManager.encryptData(kdbxPassword)
         } else {
             null
@@ -153,15 +156,6 @@ class KeePassKdbxViewModel {
                 android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
-        }
-        if (keyFileUri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    keyFileUri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-            }
         }
 
         val allDatabases = keepassDao.getAllDatabasesSync()
@@ -176,10 +170,9 @@ class KeePassKdbxViewModel {
 
         return if (existing != null) {
             keepassDao.updateDatabase(
-                existing.copy(
+                KeePassKeyFileStore(context).rebindVerifiedKeyFile(existing, keyFileUri, keyFileBytes).copy(
                     name = displayName,
                     encryptedPassword = encryptedPassword,
-                    keyFileUri = keyFileUri?.toString() ?: existing.keyFileUri,
                     storageLocation = KeePassStorageLocation.EXTERNAL,
                     lastAccessedAt = System.currentTimeMillis(),
                     entryCount = entryCount,
@@ -439,8 +432,7 @@ class KeePassKdbxViewModel {
                 strings = AppLocaleStringResolver(context),
             )
             val keyFileBytes = keyFileUri?.let { uri ->
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw Exception(context.getString(R.string.import_data_error))
+                context.contentResolver.readKeePassKeyFileBytes(uri, context.getString(R.string.import_data_error))
             }
 
             // 2. 创建凭据候选并解码 KDBX（兼容 XML/HEX/RAW keyfile 及历史空密码组合）
@@ -509,6 +501,7 @@ class KeePassKdbxViewModel {
                 sourceUri = sourceUri,
                 kdbxPassword = kdbxPassword,
                 keyFileUri = keyFileUri,
+                keyFileBytes = keyFileBytes,
                 entryCount = keepassCredentialCount,
                 creationOptions = creationOptions
             )

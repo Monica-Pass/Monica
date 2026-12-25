@@ -6,6 +6,8 @@ import app.keemobile.kotpass.database.*
 import app.keemobile.kotpass.database.modifiers.modifyContent
 import app.keemobile.kotpass.database.modifiers.modifyParentGroup
 import app.keemobile.kotpass.models.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
@@ -22,6 +24,61 @@ import java.time.Instant
 import java.util.UUID
 
 class KeePassExternalReloadRegressionTest {
+    @Test fun appUnlockRestoresRegistrationButNeverOverridesExplicitVaultLock() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { model, service, id, _, uri ->
+            val store = requireNotNull(model.monicaKeePassStore)
+            val row = store.refresh(id).rows.first()
+            assertNotNull(store.get(row.id, forEdit = true))
+            SessionManager.markLocked()
+            try {
+                assertNull(store.get(row.id))
+                assertFalse(service.isDatabaseUnlocked(id))
+                withTimeout(5000) { store.presentationSnapshots.first { id !in it } }
+            } finally { SessionManager.markUnlocked() }
+            assertFalse(store.isListAuthenticationRequired(id))
+            assertEquals(300, store.refresh(id).rows.size)
+            val writes = counter(uri, "commits")
+            assertTrue(runCatching { store.save(id, listOf(row.copy(title = "revoked")), emptyMap()) }.isFailure)
+            assertEquals(writes, counter(uri, "commits"))
+            val fresh = requireNotNull(store.get(row.id, forEdit = true))
+            assertEquals("fresh", store.save(id, listOf(fresh.copy(title = "fresh")), emptyMap()).single().title)
+
+            service.lockDatabase(id)
+            val version = KeePassKdbxService.nativeLockVersions.value.getValue(id)
+            val generation = SessionManager.lockGeneration.value
+            assertTrue(store.isListAuthenticationRequired(id))
+            assertTrue(runCatching { store.refresh(id) }.isFailure)
+            assertTrue(runCatching { store.authorizeListRead(id, version - 1, generation) }.isFailure)
+            store.authorizeListRead(id, version, generation)
+            assertEquals(300, store.refresh(id).rows.size)
+            KeePassKdbxService.invalidateProcessCache(id)
+            assertFalse(store.isListAuthenticationRequired(id))
+            SessionManager.markLocked()
+            SessionManager.markUnlocked()
+            assertTrue(store.isListAuthenticationRequired(id))
+            assertTrue(runCatching { store.authorizeListRead(id, version, generation) }.isFailure)
+        }
+    }
+
+    @Test fun readFinishingAfterLockAndUnlockCannotRestoreOldSession() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri -> coroutineScope {
+            val store = KeePassMonicaPasswordStore(service)
+            val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+            KeePassKdbxService.invalidateProcessCache(id)
+            resolver.call(uri, "block-read", uri.toString(), null)
+            val read = async(Dispatchers.IO) { runCatching { store.refresh(id) } }
+            try {
+                withTimeout(10000) { while (counter(uri, "read_blocked") == 0) delay(10) }
+                SessionManager.markLocked()
+                SessionManager.markUnlocked()
+            } finally { resolver.call(uri, "release-read", uri.toString(), null) }
+            assertTrue(read.await().isFailure)
+            assertFalse(service.isDatabaseUnlocked(id))
+            assertNull(store.presentationSnapshots.value[id])
+            assertEquals(300, store.refresh(id).rows.size)
+        } }
+    }
+
     @Test fun subscriptionStartedWhileLockedSurvivesUnlockAndHidesOnDatabaseLock() = runBlocking {
         KeePassDeleteInvestigationTest().scenario { _, service, id, _, _ -> coroutineScope {
             val store = KeePassMonicaPasswordStore(service)

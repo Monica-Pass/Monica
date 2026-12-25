@@ -254,6 +254,7 @@ class AutoBackupWorker(
             return when (classified.kind) {
                 WebDavErrorKind.RateLimited,
                 WebDavErrorKind.AuthFailed,
+                WebDavErrorKind.PermissionDenied,
                 WebDavErrorKind.MethodNotAllowed,
                 WebDavErrorKind.MalformedResponse -> androidx.work.ListenableWorker.Result.success()
                 WebDavErrorKind.Timeout,
@@ -279,6 +280,7 @@ class AutoBackupWorker(
         return when (classified.kind) {
             WebDavErrorKind.RateLimited,
             WebDavErrorKind.AuthFailed,
+            WebDavErrorKind.PermissionDenied,
             WebDavErrorKind.MethodNotAllowed,
             WebDavErrorKind.MalformedResponse -> androidx.work.ListenableWorker.Result.success()
             else -> androidx.work.ListenableWorker.Result.retry()

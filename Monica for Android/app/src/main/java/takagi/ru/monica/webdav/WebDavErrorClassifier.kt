@@ -82,7 +82,8 @@ object WebDavErrorClassifier {
 
     private fun classifySardine(e: SardineException): ClassifiedError {
         return when (e.statusCode) {
-            401, 403 -> ClassifiedError(WebDavErrorKind.AuthFailed, cause = e)
+            401 -> ClassifiedError(WebDavErrorKind.AuthFailed, cause = e)
+            403 -> ClassifiedError(WebDavErrorKind.PermissionDenied, cause = e)
             404 -> ClassifiedError(WebDavErrorKind.NotFound, cause = e)
             405, 501 -> ClassifiedError(WebDavErrorKind.MethodNotAllowed, cause = e)
             429 -> ClassifiedError(WebDavErrorKind.RateLimited, cause = e)

@@ -38,6 +38,67 @@ class KeePassConflictMergeInstrumentedTest {
     private val dao = room.localKeePassDatabaseDao()
     private val pending = room.keepassPendingChangeDao()
 
+    @Test fun failedUploadRecoversUsingRegisteredCredentialsButSkipsConflicts() = runBlocking {
+        scenario {
+            takagi.ru.monica.security.SessionManager.markUnlocked()
+            remote.bytes = baseFile.readBytes()
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertTrue(remote.putConditions.isEmpty())
+            val states = room.keepassRemoteSyncStateDao()
+            states.insertState(requireNotNull(states.getState(id)).copy(
+                syncPhase = KeePassSyncPhase.FAILED, remoteEtag = remote.etag, hasRemoteChanges = false
+            ))
+            dao.updateSyncStatus(id, KeePassSyncStatus.FAILED, "Synthetic failure", null)
+            remote.onRead = {
+                takagi.ru.monica.security.SessionManager.markLocked()
+            }
+            assertTrue(runCatching { service.flushPendingRemoteUpload(id) }.isFailure)
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertTrue(remote.putConditions.isEmpty())
+            assertTrue(requireNotNull(states.getState(id)).hasLocalChanges)
+            remote.onRead = null
+            takagi.ru.monica.security.SessionManager.markUnlocked()
+            // The unlock worker and an explicit flush can reach the same mutex in either order.
+            service.flushPendingRemoteUpload(id)
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertEquals(listOf("\"revision-1\""), remote.putConditions)
+            assertArrayEquals(working.readBytes(), remote.bytes)
+            assertFalse(requireNotNull(states.getState(id)).hasLocalChanges)
+            assertEquals(KeePassSyncStatus.IN_SYNC, dao.getDatabaseById(id)!!.lastSyncStatus)
+        }
+    }
+
+    @Test fun lockDuringConflictResolutionRetainsBothCopies() = runBlocking {
+        scenario {
+            val review = service.inspectCurrentRemoteConflict(id).getOrThrow()
+            val local = working.readBytes()
+            val original = remote.bytes.copyOf()
+            remote.onRead = {
+                takagi.ru.monica.security.SessionManager.markLocked()
+                takagi.ru.monica.security.SessionManager.markUnlocked()
+            }
+            assertTrue(resolve(review).isFailure)
+            assertTrue(remote.putConditions.isEmpty())
+            assertArrayEquals(local, working.readBytes())
+            assertArrayEquals(original, remote.bytes)
+            assertFalse(service.isDatabaseUnlocked(id))
+            assertEquals(KeePassSyncStatus.CONFLICT, dao.getDatabaseById(id)!!.lastSyncStatus)
+        }
+    }
+
+    @Test fun invalidWorkingCopyCannotReplaceTheOnlyReadableRemoteCopy() = runBlocking {
+        scenario {
+            takagi.ru.monica.security.SessionManager.markUnlocked()
+            remote.bytes = baseFile.readBytes()
+            val original = remote.bytes.copyOf()
+            working.writeBytes(byteArrayOf(1, 2, 3))
+            assertTrue(service.syncRemoteDatabase(id).isFailure)
+            assertTrue(remote.putConditions.isEmpty())
+            assertArrayEquals(original, remote.bytes)
+            assertArrayEquals(original, baseFile.readBytes())
+        }
+    }
+
     @Test fun metadataOnlyChangeUploadsLocalCopyAndRepeatedSyncSkipsPut() = runBlocking {
         scenario {
             takagi.ru.monica.security.SessionManager.markUnlocked()
@@ -269,6 +330,7 @@ class KeePassConflictMergeInstrumentedTest {
             val restore = takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
                 .configureLoopbackHttpFixture(context, "http://127.0.0.1/", UUID.randomUUID().toString())
             try {
+                takagi.ru.monica.security.SessionManager.markUnlocked()
                 fixture.initialize()
                 fixture.block()
             } finally {
@@ -361,6 +423,7 @@ class KeePassConflictMergeInstrumentedTest {
 
     private class Remote(@Volatile var bytes: ByteArray) : Dispatcher() {
         @Volatile var etag = "\"revision-1\""
+        @Volatile var onRead: (() -> Unit)? = null
         @Volatile var raceOnPut = false
         @Volatile var failReadAfterWrite = false
         val putConditions = mutableListOf<String?>()
@@ -374,7 +437,10 @@ class KeePassConflictMergeInstrumentedTest {
                     </d:response></d:multistatus>""".trimIndent()
             )
             "GET" -> if (failReadAfterWrite && putConditions.isNotEmpty()) MockResponse().setResponseCode(503)
-                else MockResponse().setResponseCode(200).setBody(Buffer().write(bytes))
+                else {
+                    onRead?.invoke()
+                    MockResponse().setResponseCode(200).setBody(Buffer().write(bytes))
+                }
             "PUT" -> {
                 putConditions += request.getHeader("If-Match")
                 if (raceOnPut) etag = "\"racing-device\""

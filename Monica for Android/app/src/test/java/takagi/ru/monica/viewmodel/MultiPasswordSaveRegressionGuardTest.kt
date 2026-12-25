@@ -768,7 +768,9 @@ class MultiPasswordSaveRegressionGuardTest {
             viewModelSource.contains("ACTIVE_VAULT_PREFS_NAME") &&
                 viewModelSource.contains("ACTIVE_VAULT_ID_KEY") &&
                 viewModelSource.contains("val activeMdbxDatabaseId: StateFlow<Long?>") &&
-                viewModelSource.contains("fun activateMdbxDatabase(databaseId: Long)")
+                viewModelSource.contains("fun activateMdbxDatabase(databaseId: Long, fromList: Boolean = false)") &&
+                viewModelSource.contains("activeVaultPrefs.edit().putLong(ACTIVE_VAULT_ID_KEY, databaseId).apply()") &&
+                viewModelSource.contains("activeVaultPrefs.getLong(ACTIVE_VAULT_ID_KEY, NO_ACTIVE_VAULT_ID)")
         )
         assertTrue(
             "MDBX active preload must be single-vault and cancellable, and only the selected MDBX2 vault may refresh its Room mirror.",
@@ -805,9 +807,9 @@ class MultiPasswordSaveRegressionGuardTest {
             "Password list MDBX filters should also mark the selected vault active, so app startup restores/preloads the user's current vault instead of only working inside the manager.",
             simpleMainSource.contains("is CategoryFilter.MdbxDatabase -> filter.databaseId") &&
                 simpleMainSource.contains("is CategoryFilter.MdbxFolderFilter -> filter.databaseId") &&
-                simpleMainSource.contains("mdbxViewModel.activateMdbxDatabase(databaseId)") &&
+                simpleMainSource.contains("mdbxViewModel.activateMdbxDatabase(databaseId, fromList = true)") &&
                 vaultV2Source.contains("selectedMdbxDatabaseId = remember(storageSelection)") &&
-                vaultV2Source.contains("mdbxViewModel?.activateMdbxDatabase(databaseId)")
+                vaultV2Source.contains("mdbxViewModel?.activateMdbxDatabase(databaseId, fromList = true)")
         )
     }
 
@@ -1027,7 +1029,7 @@ class MultiPasswordSaveRegressionGuardTest {
             remoteUploadWorkerSource.contains("while (drainSteps < MAX_DRAIN_STEPS)") &&
                 remoteUploadWorkerSource.contains("resolveTargetDatabaseId(requestedDatabaseId, skippedDatabaseIds)") &&
                 remoteUploadWorkerSource.contains("requestedDatabaseId = null") &&
-                remoteUploadWorkerSource.contains("ExistingWorkPolicy.KEEP") &&
+                remoteUploadWorkerSource.contains("ExistingWorkPolicy.REPLACE") &&
                 !remoteUploadWorkerSource.contains("ExistingWorkPolicy.APPEND_OR_REPLACE") &&
                 !remoteUploadWorkerSource.contains("private suspend fun enqueueNextPendingIfAny") &&
                 !remoteUploadWorkerSource.substringAfter("is UploadStepResult.Completed ->")

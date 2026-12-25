@@ -179,10 +179,18 @@ class MonicaApplication : Application() {
 
     private fun scheduleKeePassRemoteUploadRecovery() {
         if (!takagi.ru.monica.security.SecureStorageStartup.readyForMaintenance) return
-        runCatching {
-            KeePassRemoteUploadWorker.enqueueIfPending(this)
-        }.onFailure { error ->
-            Log.w(TAG, "Failed to schedule KeePass remote upload recovery", error)
+        startupScope.launch(Dispatchers.IO) {
+            combine(SessionManager.isUnlocked, SessionManager.lockGeneration) { unlocked, generation ->
+                generation.takeIf { unlocked }
+            }.distinctUntilChanged().collectLatest { generation ->
+                if (generation == null) return@collectLatest
+                try {
+                    KeePassRemoteUploadWorker.enqueueIfPending(this@MonicaApplication)
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    Log.w(TAG, "Failed to schedule KeePass remote upload recovery", error)
+                }
+            }
         }
     }
 

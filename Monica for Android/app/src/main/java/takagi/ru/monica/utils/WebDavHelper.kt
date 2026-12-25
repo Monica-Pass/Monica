@@ -1784,6 +1784,9 @@ class WebDavHelper(
             }
             takagi.ru.monica.webdav.WebDavErrorKind.AuthFailed ->
                 context.getString(R.string.webdav_error_auth_failed) + urlHint
+            takagi.ru.monica.webdav.WebDavErrorKind.PermissionDenied ->
+                context.getString(R.string.webdav_connection_failed,
+                    classified?.cause?.message ?: context.getString(R.string.import_data_unknown_error)) + urlHint
             takagi.ru.monica.webdav.WebDavErrorKind.MethodNotAllowed ->
                 context.getString(R.string.webdav_error_method_not_allowed) + urlHint
             takagi.ru.monica.webdav.WebDavErrorKind.NetworkUnreachable,
@@ -5994,7 +5997,8 @@ class WebDavHelper(
                     return false
                 }
                 takagi.ru.monica.webdav.WebDavErrorKind.RateLimited,
-                takagi.ru.monica.webdav.WebDavErrorKind.AuthFailed -> {
+                takagi.ru.monica.webdav.WebDavErrorKind.AuthFailed,
+                takagi.ru.monica.webdav.WebDavErrorKind.PermissionDenied -> {
                     android.util.Log.w(
                         "WebDavHelper",
                         "exists() failed for $url with kind=${classified.kind}"
