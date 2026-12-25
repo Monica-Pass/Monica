@@ -69,7 +69,7 @@ class PasswordStackMotionTest {
             }
     }
 
-    @Test fun dragHandleChangesTheCollapsedCoverOnlyAfterDrop() {
+    @Test fun onlySelectionModeCanReorderAndChangeTheCollapsedCover() {
         var order by mutableStateOf(entries.take(3))
         expanded = true
         ui.setContent {
@@ -77,18 +77,21 @@ class PasswordStackMotionTest {
                 StackedPasswordGroup(order, expanded, StackCardMode.AUTO,
                     onToggleExpand = { expanded = !expanded }, onPasswordClick = { opened = it.id },
                     onSwipeLeft = {}, onSwipeRight = {}, onGroupSwipeRight = {}, onToggleFavorite = {},
-                    isSelectionMode = false, selectedPasswords = emptySet(), onToggleSelection = {},
+                    isSelectionMode = selecting, selectedPasswords = emptySet(), onToggleSelection = {},
                     onOpenMultiPasswordDialog = {}, onLongClick = {}, onReorder = { order = it })
             }
         }
         ui.onNodeWithContentDescription(context.getString(R.string.legacy_ui_cover)).assertDoesNotExist()
+        val grip = ui.onNodeWithContentDescription(context.getString(R.string.entry_content_drag), useUnmergedTree = true)
+        grip.assertDoesNotExist()
         fun move(cancelDrag: Boolean) {
-            val second = ui.onNodeWithTag("password_stack_drag_1", useUnmergedTree = true)
-            val first = ui.onNodeWithTag("password_stack_drag_0", useUnmergedTree = true)
+            val second = ui.onNodeWithText(entries[1].title)
+            val first = ui.onNodeWithText(entries[0].title)
             val distance = first.fetchSemanticsNode().boundsInRoot.center.y -
                 second.fetchSemanticsNode().boundsInRoot.center.y
             second.performTouchInput {
                 down(center)
+                advanceEventTime(viewConfiguration.longPressTimeoutMillis + 150)
                 moveBy(androidx.compose.ui.geometry.Offset(0f, distance * 0.3f), delayMillis = 100)
             }
             ui.waitForIdle()
@@ -99,11 +102,16 @@ class PasswordStackMotionTest {
             second.performTouchInput { if (cancelDrag) cancel() else up() }
             ui.waitForIdle()
         }
+        move(cancelDrag = false)
+        assertEquals(entries.take(3), order)
+        ui.runOnIdle { selecting = true }
         move(cancelDrag = true)
         assertEquals(entries.take(3), order)
         move(cancelDrag = false)
         assertNull(opened)
         assertEquals(listOf(2L, 1L, 3L), order.map { it.id })
+        ui.runOnIdle { selecting = false }
+        grip.assertDoesNotExist()
         ui.onNodeWithContentDescription(context.getString(R.string.collapse)).performClick()
         ui.onNodeWithText(entries[1].title).assertIsDisplayed()
         ui.onNodeWithText(entries[0].title).assertDoesNotExist()
@@ -225,6 +233,8 @@ class PasswordStackMotionTest {
         ui.runOnIdle { assertEquals(1, groupSelections); selecting = false }
         ui.onNodeWithText(entries.first().title).performClick()
         ui.onNodeWithText(entries[1].title).performScrollTo().performClick()
+        ui.onNodeWithContentDescription(context.getString(R.string.entry_content_drag), useUnmergedTree = true)
+            .assertDoesNotExist()
         capture("manual-expanded")
         ui.runOnIdle { assertEquals(entries[1].id, opened) }
     }

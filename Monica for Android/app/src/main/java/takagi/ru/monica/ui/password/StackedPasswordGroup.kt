@@ -388,7 +388,7 @@ fun StackedPasswordGroup(
                                         spacing = 12.dp,
                                         modifier = Modifier.fillMaxWidth().padding(edgeHitWidth, edgeHitHeight),
                                         onOrder = { order -> onReorder?.invoke(order.flatMap(projects::getValue)) },
-                                    ) { id, handle, reorderHandle ->
+                                    ) { id, handle ->
                                         val passwordGroup = projects[id] ?: return@PasswordStackRows
                                         val groupLeadPassword = passwordGroup.first()
                                         takagi.ru.monica.ui.gestures.SwipeActions(
@@ -410,7 +410,6 @@ fun StackedPasswordGroup(
                                                     },
                                                     onLongClick = if (choosing) null else { { onLongClick(password) } },
                                                     onToggleFavorite = { onToggleFavorite(password) },
-                                                    reorderHandle = reorderHandle,
                                                     isSelectionMode = isSelectionMode,
                                                     isSelected = selectedPasswords.contains(password.id),
                                                     isInExpandedGroup = true, // We are inside the expanded container
@@ -447,7 +446,6 @@ fun StackedPasswordGroup(
                                                     },
                                                     onLongClick = if (choosing) null else { { onLongClick(groupLeadPassword) } },
                                                     onToggleFavorite = { passwordGroup.forEach(onToggleFavorite) },
-                                                    reorderHandle = reorderHandle,
                                                     isSelectionMode = isSelectionMode,
                                                     isSelected = isSelectionMode && passwordGroup.any { it.id in selectedPasswords },
                                                     checked = passwordGroup.all { it.id in selectedPasswords },

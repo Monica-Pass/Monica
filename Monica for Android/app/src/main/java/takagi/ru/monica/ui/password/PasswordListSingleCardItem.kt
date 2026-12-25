@@ -37,7 +37,6 @@ internal fun PasswordListSingleCardItem(
     leadingIconOverride: (@Composable () -> Unit)? = null,
     badge: PasswordListCardBadge? = null,
     rowModifier: Modifier = Modifier,
-    reorderHandle: Modifier? = null,
 ) {
     SwipeActions(
         onSwipeLeft = onSwipeLeft,
@@ -51,7 +50,6 @@ internal fun PasswordListSingleCardItem(
             onClick = onClick,
             onLongClick = onLongClick,
             onToggleFavorite = onToggleFavorite,
-            reorderHandle = reorderHandle,
             supportingBadge = null,
             isSelectionMode = isSelectionMode,
             isSelected = isSelected,

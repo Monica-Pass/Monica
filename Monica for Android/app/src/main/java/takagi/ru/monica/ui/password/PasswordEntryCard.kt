@@ -54,7 +54,6 @@ fun PasswordEntryCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = {},
     onToggleFavorite: (() -> Unit)? = null,
-    reorderHandle: Modifier? = null,
     supportingBadge: (@Composable () -> Unit)? = null,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
@@ -367,7 +366,7 @@ fun PasswordEntryCard(
 
                 val hasSourceIcon = entry.isBitwardenEntry() || entry.isKeePassEntry()
                 val hasEndAction = isSelectionMode || onToggleFavorite != null
-                if (hasSourceIcon || reorderHandle != null || hasEndAction) {
+                if (hasSourceIcon || hasEndAction) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -383,14 +382,6 @@ fun PasswordEntryCard(
                             PasswordKeePassSourceIcon()
                         }
 
-                        if (reorderHandle != null) {
-                            Icon(
-                                imageVector = Icons.Default.DragHandle,
-                                contentDescription = stringResource(R.string.entry_content_drag),
-                                modifier = reorderHandle.size(40.dp).padding(9.dp),
-                                tint = cs.onSurfaceVariant,
-                            )
-                        }
                         if (hasEndAction) {
                             PasswordCardEndAction(isSelectionMode, checked, onClick) {
                                 if (onToggleFavorite != null) {

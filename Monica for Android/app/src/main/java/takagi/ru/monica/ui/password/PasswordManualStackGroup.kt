@@ -142,12 +142,11 @@ internal fun PasswordManualStackGroup(
                     spacing = 8.dp,
                     modifier = Modifier.fillMaxWidth(),
                     onOrder = onReorder,
-                ) { id, handle, reorderHandle ->
+                ) { id, handle ->
                     val card = byKey[id] ?: return@PasswordStackRows
                     PasswordListSingleCardItem(
                         entry = card.entry,
                         rowModifier = handle,
-                        reorderHandle = reorderHandle,
                         onClick = {
                             if (isSelectionMode) {
                                 onToggleCardSelection(card)

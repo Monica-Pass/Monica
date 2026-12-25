@@ -1,8 +1,8 @@
 package takagi.ru.monica.ui.password
 
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -33,8 +32,16 @@ internal fun <T : Any> PasswordStackRows(
     modifier: Modifier,
     onOrder: (List<T>) -> Unit,
     enabled: Boolean = true,
-    row: @Composable (T, Modifier, Modifier?) -> Unit,
+    row: @Composable (T, Modifier) -> Unit,
 ) {
+    val arrangement = Arrangement.spacedBy(spacing)
+    if (!choosing) {
+        Column(modifier = modifier, verticalArrangement = arrangement) {
+            keys.forEach { id -> key(id) { row(id, Modifier) } }
+        }
+        return
+    }
+
     val haptic = rememberHapticFeedback()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateFlow.collectAsState()
@@ -46,7 +53,7 @@ internal fun <T : Any> PasswordStackRows(
 
     // The library settles on cancellation too. Discard that animation and its callback
     // when a gesture is interrupted, the list changes, or the screen leaves the foreground.
-    key(keys, choosing, active, cancelled) {
+    key(keys, active, cancelled) {
         val generation = cancelled
         fun move(from: Int, to: Int): Boolean {
             if (!active || lifecycle.currentState != Lifecycle.State.RESUMED || generation != cancelled ||
@@ -61,15 +68,14 @@ internal fun <T : Any> PasswordStackRows(
                     cancelled++
                     cancel()
                 }
-                if (choosing) detectDragGesturesAfterLongPress(start, end, interrupt, drag)
-                else detectDragGestures(start, end, interrupt, drag)
+                detectDragGesturesAfterLongPress(start, end, interrupt, drag)
             }
         }
         ReorderableColumn(
             list = keys,
             onSettle = { from, to -> move(from, to) },
             modifier = modifier,
-            verticalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = arrangement,
         ) { index, id, _ ->
             ReorderableItem {
                 val handle = if (active) Modifier.draggableHandle(
@@ -80,12 +86,8 @@ internal fun <T : Any> PasswordStackRows(
                         if (index > 0) add(CustomAccessibilityAction(moveUp) { move(index, index - 1) })
                         if (index < keys.lastIndex) add(CustomAccessibilityAction(moveDown) { move(index, index + 1) })
                     }
-                } else null
-                key(id) {
-                    val rowModifier = if (choosing && handle != null) handle else Modifier
-                    val grip = if (choosing) null else handle?.testTag("password_stack_drag_$index")
-                    row(id, rowModifier, grip)
-                }
+                } else Modifier
+                key(id) { row(id, handle) }
             }
         }
     }
