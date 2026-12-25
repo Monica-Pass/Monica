@@ -371,13 +371,12 @@ fun TotpCodeCard(
     // Reserve the same text slots even when an entry has no account/issuer.
     // Convert sp through the current density so accessibility font sizes still fit.
     val infoSlotCount = settings.authenticatorCardDisplayFields.distinct().size
-    val headerHeight = with(density) {
+    val minHeaderHeight = with(density) {
         (MaterialTheme.typography.titleMedium.lineHeight.toDp() +
             MaterialTheme.typography.bodySmall.lineHeight.toDp() * infoSlotCount).coerceAtLeast(48.dp)
     }
 
     if (compactTile) {
-        val counterTile = totpData.otpType == OtpType.HOTP
         val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
         val titleStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
         val subtitleStyle = MaterialTheme.typography.labelSmall
@@ -385,10 +384,12 @@ fun TotpCodeCard(
         val codeStyle = LocalTextStyle.current.copy(
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.ExtraBold,
+            lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified,
         )
         val nextStyle = MaterialTheme.typography.titleSmall.copy(
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.SemiBold,
+            lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val actionLabel = stringResource(R.string.generate_next)
@@ -396,45 +397,28 @@ fun TotpCodeCard(
             color = LocalContentColor.current,
             lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified
         )
-        val tileMetrics = remember(textMeasurer, density, titleStyle, subtitleStyle,
-            codeStyle, nextStyle, infoSlotCount) {
-            // Measure real paragraphs: font metrics and accessibility scaling can exceed
-            // lineHeight.toPx(). Use the same header budget even for entries without an account.
-            fun lineHeight(style: androidx.compose.ui.text.TextStyle) = textMeasurer.measure(
+        // Center single-line titles in the same header as titles with an account.
+        // The code and footer then align across the row without a fixed card height.
+        val tileHeaderHeight = remember(textMeasurer, density, titleStyle, subtitleStyle, infoSlotCount) {
+            fun lineHeight(style: TextStyle) = textMeasurer.measure(
                 text = "Ag09", style = style, softWrap = false, maxLines = 1
             ).size.height
-            with(density) {
-                val header = (lineHeight(titleStyle) +
-                    if (infoSlotCount > 0) lineHeight(subtitleStyle) else 0)
-                    .coerceAtLeast(32.dp.roundToPx())
-                val gap = 8.dp.roundToPx()
-                val withoutPreview = 12.dp.roundToPx() * 2 + header + gap +
-                    lineHeight(codeStyle.copy(fontSize = 28.sp))
-                // HOTP uses the next-code footer instead of increasing the tile height.
-                val height = withoutPreview.coerceAtLeast(142.dp.roundToPx())
-                val preview = listOf(nextStyle.fontSize, 11.sp, 8.sp).distinct()
-                    .filter { it <= nextStyle.fontSize }
-                    .map { fontSize -> nextStyle.copy(
-                        fontSize = fontSize,
-                        lineHeight = nextStyle.lineHeight * (fontSize.value / nextStyle.fontSize.value)
-                    ) }
-                    .firstOrNull { withoutPreview + gap + lineHeight(it) <= height }
-                height.toDp() to preview
-            }
+            val subtitleHeight = if (infoSlotCount > 0) lineHeight(subtitleStyle) else 0
+            with(density) { (lineHeight(titleStyle) + subtitleHeight).toDp().coerceAtLeast(32.dp) }
         }
+        // Leave the width-limited current code more prominent than its preview.
+        val previewMaxSize = with(density) { nextStyle.fontSize.toDp().coerceAtMost(16.dp).toSp() }
+        val footerHeight = 34.dp
         MonicaItemCard(
-            modifier = cardInteractionModifier.height(tileMetrics.first),
+            modifier = cardInteractionModifier,
             isSelected = isSelected
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(if (counterTile) 4.dp else 8.dp)
+                modifier = Modifier.fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = tileHeaderHeight),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (settings.iconCardsEnabled) {
@@ -482,15 +466,14 @@ fun TotpCodeCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = item.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
+                            style = titleStyle,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         infoLines.firstOrNull()?.let { line ->
                             Text(
                                 text = line,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = subtitleStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -586,18 +569,20 @@ fun TotpCodeCard(
                     remember { mutableFloatStateOf(1f) }
                 }
 
-                // Preserve the release tile layout; fit the code within its existing width.
+                Spacer(Modifier.height(4.dp))
                 BasicText(
                     text = if (showOtpCode) formatOtpCode(currentCode, totpData.otpType)
                     else formatMaskedOtpCode(currentCode, totpData),
                     modifier = Modifier.fillMaxWidth()
+                        .height(34.dp)
+                        .wrapContentHeight()
                         .graphicsLayer { alpha = expiryAlpha },
                     style = codeStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
                         color = if (remainingSeconds in 1..5) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.primary,
                     ),
                     autoSize = TextAutoSize.StepBased(
-                        minFontSize = 12.sp,
+                        minFontSize = 8.sp,
                         maxFontSize = codeMaxSize,
                     ),
                     softWrap = false,
@@ -608,7 +593,7 @@ fun TotpCodeCard(
                     TextButton(
                         onClick = { onGenerateNext?.invoke(item.id) },
                         enabled = onGenerateNext != null && !isSelectionMode,
-                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        modifier = Modifier.fillMaxWidth().height(footerHeight),
                         contentPadding = PaddingValues(0.dp)
                     ) {
                         BasicText(
@@ -626,16 +611,15 @@ fun TotpCodeCard(
                             maxLines = 1
                         )
                     }
-                } else if (tileMetrics.second != null) {
-                    val previewStyle = requireNotNull(tileMetrics.second)
+                } else {
                     BasicText(
                         text = if (showOtpCode) formatOtpCode(nextCode, totpData.otpType)
                             else formatMaskedOtpCode(nextCode, totpData),
-                        modifier = Modifier.fillMaxWidth(),
-                        style = previewStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                        modifier = Modifier.fillMaxWidth().height(footerHeight).wrapContentHeight(),
+                        style = nextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                         autoSize = TextAutoSize.StepBased(
-                            minFontSize = 8.sp,
-                            maxFontSize = previewStyle.fontSize,
+                            minFontSize = 6.sp,
+                            maxFontSize = previewMaxSize,
                         ),
                         softWrap = false,
                         maxLines = 1
@@ -645,6 +629,12 @@ fun TotpCodeCard(
         }
         return
     }
+
+    val isUnifiedMode =
+        settings.validatorUnifiedProgressBar == UnifiedProgressBarMode.ENABLED &&
+        (totpData.period == 30 || totpData.period == 60) &&
+        totpData.otpType != OtpType.HOTP
+    val cardContentPadding = cardVerticalPadding ?: if (uniformAuthenticatorLayout) 12.dp else 10.dp
 
     MonicaItemCard(
         modifier = cardInteractionModifier,
@@ -686,14 +676,22 @@ fun TotpCodeCard(
             ) {
             Column(
                 modifier = Modifier.padding(
-                    cardVerticalPadding ?: if (uniformAuthenticatorLayout) 12.dp else 10.dp
+                    start = cardContentPadding,
+                    top = cardContentPadding,
+                    end = cardContentPadding,
+                    // Compensate for the space below the large code's baseline.
+                    bottom = if (uniformAuthenticatorLayout && isUnifiedMode) {
+                        (cardContentPadding - progressSectionSpacing).coerceAtLeast(0.dp)
+                    } else {
+                        cardContentPadding
+                    },
                 )
             ) {
             // Standalone cards show identity; embedded credentials already identify the account.
             if (showIdentity) {
             Row(
                 modifier = Modifier.fillMaxWidth().then(
-                    if (uniformAuthenticatorLayout) Modifier.height(headerHeight) else Modifier
+                    if (uniformAuthenticatorLayout) Modifier.heightIn(min = minHeaderHeight) else Modifier
                 ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -1007,18 +1005,17 @@ fun TotpCodeCard(
                     remember { mutableFloatStateOf(1f) }
                 }
                 
-                // 验证码（等宽字体）
-                // 统一进度条模式下放大验证码
-                val isStandardPeriod = totpData.period == 30 || totpData.period == 60
-                val useUnifiedProgressBar = settings.validatorUnifiedProgressBar == UnifiedProgressBarMode.ENABLED
-                val isUnifiedMode = useUnifiedProgressBar && isStandardPeriod && totpData.otpType != OtpType.HOTP
-                
                 val codeFontSize = when {
                     totpData.otpType == OtpType.STEAM -> if (isUnifiedMode) 34.sp else 28.sp
                     isUnifiedMode -> 40.sp
                     else -> 32.sp
                 }
                 
+                val codeSlot = if (uniformAuthenticatorLayout) {
+                    Modifier.height(with(density) { codeFontSize.toDp() }).wrapContentHeight()
+                } else {
+                    Modifier.height(with(density) { (codeFontSize.value + 12).sp.toDp() })
+                }
                 DisableSelection {
                     BasicText(
                         text = if (showOtpCode) {
@@ -1028,13 +1025,16 @@ fun TotpCodeCard(
                         },
                         autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = codeFontSize),
                         maxLines = 1,
-                        modifier = Modifier.weight(1f).height(with(density) { (codeFontSize.value + 12).sp.toDp() }).graphicsLayer {
+                        modifier = Modifier.weight(1f).then(codeSlot).graphicsLayer {
                             // Read animation state in the layer phase so only
                             // the code glyphs redraw during the final seconds.
                             alpha = expiryBlinkAlpha.value
                         },
                         style = TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr, fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.ExtraBold, color = when {
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = if (uniformAuthenticatorLayout) codeFontSize
+                            else androidx.compose.ui.unit.TextUnit.Unspecified,
+                            color = when {
                             totpData.otpType == OtpType.STEAM && hasImmersiveBackground -> immersiveTertiaryColor
                             totpData.otpType != OtpType.HOTP && remainingSeconds <= 5 && hasImmersiveBackground -> immersiveErrorColor
                             hasImmersiveBackground -> immersiveAccentColor
@@ -1140,17 +1140,13 @@ fun TotpCodeCard(
 
             }
             
-            Spacer(modifier = Modifier.height(progressSectionSpacing))
-
-            // 进度条/计数器显示
-            // 判断是否需要隐藏进度条（启用统一进度条模式且是标准周期30s/60s）
-            val isStandardPeriod = totpData.period == 30 || totpData.period == 60
-            val useUnifiedProgressBar = settings.validatorUnifiedProgressBar == UnifiedProgressBarMode.ENABLED
-            val shouldHideProgress = useUnifiedProgressBar && isStandardPeriod && totpData.otpType != OtpType.HOTP
-            
-            if (hasReadableSecret) when (totpData.otpType) {
+            // Embedded cards retain the trailing space their callers configure.
+            val showProgressRow = hasReadableSecret && !isUnifiedMode
+            if (!uniformAuthenticatorLayout || showProgressRow) {
+                Spacer(modifier = Modifier.height(progressSectionSpacing))
+            }
+            if (showProgressRow) when (totpData.otpType) {
                 OtpType.HOTP -> {
-                    // HOTP显示计数器和生成按钮
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1165,7 +1161,7 @@ fun TotpCodeCard(
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
-                        
+
                         if (onGenerateNext != null) {
                             OutlinedButton(
                                 onClick = { onGenerateNext(item.id) },
@@ -1183,47 +1179,41 @@ fun TotpCodeCard(
                     }
                 }
                 else -> {
-                    if (!shouldHideProgress) {
-                        // TOTP/Steam/Yandex/mOTP显示倒计时和进度条（仅在非统一进度条模式或自定义周期时显示）
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val progressColor = if (remainingSeconds <= 5) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val progressColor = if (remainingSeconds <= 5) {
+                            if (hasImmersiveBackground) immersiveErrorColor else MaterialTheme.colorScheme.error
+                        } else {
+                            if (hasImmersiveBackground) immersiveAccentColor else MaterialTheme.colorScheme.primary
+                        }
+
+                        M3EProgressIndicator(
+                            progress = progress,
+                            color = progressColor,
+                            style = settings.validatorProgressBarStyle,
+                            smoothProgress = settings.validatorSmoothProgress,
+                            periodSeconds = totpData.period,
+                            trackColor = if (hasImmersiveBackground) {
+                                Color.White.copy(alpha = 0.28f)
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.weight(1f).then(Modifier.semantics { progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(progress, 0f..1f) })
+                        )
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Text(
+                            text = "${remainingSeconds}s",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (remainingSeconds <= 5) {
                                 if (hasImmersiveBackground) immersiveErrorColor else MaterialTheme.colorScheme.error
                             } else {
-                                if (hasImmersiveBackground) immersiveAccentColor else MaterialTheme.colorScheme.primary
+                                if (hasImmersiveBackground) immersiveSecondaryColor else MaterialTheme.colorScheme.onSurfaceVariant
                             }
-                            
-                            M3EProgressIndicator(
-                                progress = progress,
-                                color = progressColor,
-                                style = settings.validatorProgressBarStyle,
-                                smoothProgress = settings.validatorSmoothProgress,
-                                periodSeconds = totpData.period,
-                                trackColor = if (hasImmersiveBackground) {
-                                    Color.White.copy(alpha = 0.28f)
-                                } else {
-                                    null
-                                },
-                                modifier = Modifier.weight(1f).then(Modifier.semantics { progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(progress, 0f..1f) })
-                            )
-                            
-                            Spacer(modifier = Modifier.width(8.dp))
-                            
-                            Text(
-                                text = "${remainingSeconds}s",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (remainingSeconds <= 5) {
-                                    if (hasImmersiveBackground) immersiveErrorColor else MaterialTheme.colorScheme.error
-                                } else {
-                                    if (hasImmersiveBackground) immersiveSecondaryColor else MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                    } else {
-                        // 统一进度条模式下，不显示任何内容（倒计时已在顶部统一显示）
-                        // 不需要显示任何UI
+                        )
                     }
                 }
             }

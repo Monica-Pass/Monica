@@ -38,18 +38,19 @@ import sh.calvin.reorderable.rememberReorderableLazyGridState
 class AuthenticatorCardGeometryTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun tilesWithoutAccountsDoNotReserveEmptySubtitle() = verify(tile = true, scale = 1f, digits = 6)
-    @Test fun compactTilesShrinkNextBeforeHiding() = verify(tile = true, scale = 1.3f)
-    @Test fun releaseTilesKeepCompleteCodesWithLargeText() = verify(tile = true, scale = 1.5f)
+    @Test fun tilesAlignCodesWithAndWithoutAccounts() = verify(tile = true, scale = 1f, digits = 6)
+    @Test fun compactTilesKeepNextAtMediumText() = verify(tile = true, scale = 1.3f)
+    @Test fun compactTilesKeepBothCodesAtLargeText() = verify(tile = true, scale = 1.5f)
+    @Test fun compactTilesKeepBothCodesAtDoubleText() = verify(tile = true, scale = 2f)
     @Test fun listTitlesDoNotChangeCardHeight() = verify(tile = false, scale = 1f, digits = 6)
     @Test fun largeTextListKeepsCodeOnOneLine() = verify(tile = false, scale = 1.5f)
     @Test fun listReservesBothConfiguredMetadataRows() = verify(tile = false, scale = 1.5f,
         fields = listOf(AuthenticatorCardDisplayField.ISSUER, AuthenticatorCardDisplayField.ACCOUNT_NAME))
 
-    @Test fun mixedHotpTilesKeepOriginalHeight() = verifyMixedTiles(1f)
-    @Test fun mixedHotpTilesKeepOriginalHeightAtMediumText() = verifyMixedTiles(1.3f)
-    @Test fun mixedHotpTilesKeepOriginalHeightAtLargeText() = verifyMixedTiles(1.5f)
-    @Test fun draggingHotpAcrossRowsKeepsOriginalHeights() = verifyMixedTiles(1f, dragHotp = true)
+    @Test fun mixedHotpTilesStayCompact() = verifyMixedTiles(1f)
+    @Test fun mixedHotpTilesStayCompactAtMediumText() = verifyMixedTiles(1.3f)
+    @Test fun mixedHotpTilesStayCompactAtLargeText() = verifyMixedTiles(1.5f)
+    @Test fun draggingHotpAcrossRowsKeepsTileHeights() = verifyMixedTiles(1f, dragHotp = true)
 
     private fun verifyMixedTiles(scale: Float, dragHotp: Boolean = false) {
         val counter = mutableLongStateOf(0L)
@@ -116,16 +117,19 @@ class AuthenticatorCardGeometryTest {
             }
         }
         compose.waitForIdle()
-        val heights = types.indices.map { compose.onNodeWithTag("mixed$it").fetchSemanticsNode().boundsInRoot.height }
-        types.indices.forEach { compose.onNodeWithTag("mixed$it").assertHeightIsEqualTo(142.dp) }
-        heights.forEach { assertEquals("All mixed tiles retain the original size: $heights", heights[0], it, 1f) }
+        // The last row can be partly outside the viewport in landscape.
+        fun tileHeight(index: Int) = compose.onNodeWithTag("mixed$index").fetchSemanticsNode().size.height
+        val heights = types.indices.map(::tileHeight)
+        val maxHeight = if (scale == 1f) 124.dp else 140.dp
+        assertTrue("Mixed tiles stay compact: $heights", heights.first() <= with(compose.density) { maxHeight.roundToPx() })
+        heights.forEach { assertEquals("All mixed tiles align: $heights", heights[0], it) }
         val otpText = SemanticsMatcher("complete OTP") { node ->
             node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.any {
                 it.text.replace(" ", "").matches(Regex("[0-9]{8}|[A-Z2-9]{5}"))
             }
         }
         val codeNodes = compose.onAllNodes(otpText, useUnmergedTree = true)
-        assertTrue("Every current code is visible", codeNodes.fetchSemanticsNodes().size >= types.size)
+        codeNodes.assertCountEquals(types.size * 2 - types.count { it == OtpType.HOTP })
         codeNodes.fetchSemanticsNodes().indices.forEach { index ->
             val layouts = mutableListOf<TextLayoutResult>()
             codeNodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -167,31 +171,31 @@ class AuthenticatorCardGeometryTest {
         compose.runOnIdle { selection.value = true }
         action.assertIsNotEnabled()
         types.indices.forEach { index ->
-            assertEquals("Selection keeps tile geometry", heights[index],
-                compose.onNodeWithTag("mixed$index").fetchSemanticsNode().boundsInRoot.height, 1f)
+            assertEquals("Selection keeps tile geometry", heights[index], tileHeight(index))
         }
         assertEquals(listOf(2L), generatedIds)
         if (dragHotp) {
             fun verifyRows() {
                 compose.waitForIdle()
                 orderedItems.value.chunked(2).forEach { row ->
-                    val bounds = row.map { compose.onNodeWithTag("mixed${it.id}").fetchSemanticsNode().boundsInRoot }
-                    if (bounds.size == 2) {
-                        assertEquals("Row tops align after drag", bounds[0].top, bounds[1].top, 1f)
-                        assertEquals("Row heights align after drag", bounds[0].height, bounds[1].height, 1f)
+                    val nodes = row.map { compose.onNodeWithTag("mixed${it.id}").fetchSemanticsNode() }
+                    if (nodes.size == 2) {
+                        assertEquals("Row tops align after drag", nodes[0].positionInRoot.y, nodes[1].positionInRoot.y, 1f)
+                        assertEquals("Row heights align after drag", nodes[0].size.height, nodes[1].size.height)
                     }
-                    row.forEach { compose.onNodeWithTag("mixed${it.id}").assertHeightIsEqualTo(142.dp) }
+                    row.forEach { assertEquals("Dragging keeps tile height", heights.first(), tileHeight(it.id.toInt())) }
                 }
                 File(context.getExternalFilesDir(null), "authenticator-drag-order.txt")
                     .appendText("order=${orderedItems.value.map { it.id }}\n" +
-                        "heightsPx=${orderedItems.value.map { compose.onNodeWithTag("mixed${it.id}").fetchSemanticsNode().boundsInRoot.height }}\n")
+                        "heightsPx=${orderedItems.value.map { tileHeight(it.id.toInt()) }}\n")
                 action.assertIsNotEnabled()
                 assertEquals("Dragging does not generate another code", listOf(2L), generatedIds)
             }
             fun dragTo(target: Int) {
                 val hotp = compose.onNodeWithTag("mixed2")
-                val distance = compose.onNodeWithTag("mixed$target").fetchSemanticsNode().boundsInRoot.center -
-                    hotp.fetchSemanticsNode().boundsInRoot.center
+                // Aim at the same point on each tile even when the last row is partially visible.
+                val distance = compose.onNodeWithTag("mixed$target").fetchSemanticsNode().positionInRoot -
+                    hotp.fetchSemanticsNode().positionInRoot
                 hotp.performTouchInput {
                     // Start near the title, clear of the menu, checkbox and generation button.
                     down(Offset(center.x * 0.6f, 18.dp.toPx()))
@@ -199,24 +203,74 @@ class AuthenticatorCardGeometryTest {
                     moveBy(distance * 0.6f, 180)
                 }
                 compose.waitForIdle()
-                hotp.performTouchInput { moveBy(distance * 0.5f, 180); up() }
+                hotp.performTouchInput { moveBy(distance * 0.4f, 180) }
+                compose.waitForIdle()
+                hotp.performTouchInput { up() }
                 compose.waitForIdle()
             }
             File(context.getExternalFilesDir(null), "authenticator-drag-order.txt").writeText("")
             dragTo(0)
             compose.waitUntil(10_000) { orderedItems.value.indexOfFirst { it.id == 2L } < 2 }
             verifyRows()
+            // A short viewport cannot show both endpoints of a two-row drag.
+            val lastTile = compose.onNodeWithTag("mixed4").fetchSemanticsNode()
+            if (lastTile.boundsInRoot.height < lastTile.size.height) {
+                dragTo(1)
+                compose.waitUntil(10_000) { orderedItems.value.indexOfFirst { it.id == 2L } in 2..3 }
+                compose.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+                compose.waitForIdle()
+            }
             dragTo(4)
             compose.waitUntil(10_000) { orderedItems.value.indexOfFirst { it.id == 2L } >= 4 }
             verifyRows()
         }
     }
 
+    @Test fun standardProgressFollowsPeriodAndModeAndKeepsEmbeddedSpacing() {
+        val period = mutableStateOf(60)
+        val mode = mutableStateOf(UnifiedProgressBarMode.ENABLED)
+        val embedded = mutableStateOf(false)
+        val spacing = mutableStateOf(4.dp)
+        compose.setContent {
+            MonicaTheme {
+                TotpCodeCard(
+                    item = SecureItem(id = 1L, itemType = ItemType.TOTP, title = "Test", itemData = ""),
+                    parsedTotpData = TotpData(secret = "JBSWY3DPEHPK3PXP", period = period.value),
+                    modifier = Modifier.testTag("standard"),
+                    onCopyCode = {},
+                    uniformAuthenticatorLayout = !embedded.value,
+                    progressSectionSpacing = spacing.value,
+                    sharedTickSeconds = 1_700_000_010L,
+                    appSettings = AppSettings(iconCardsEnabled = false, validatorSmoothProgress = false,
+                        validatorUnifiedProgressBar = mode.value)
+                )
+            }
+        }
+        val progress = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        progress.assertDoesNotExist()
+        compose.runOnIdle { period.value = 45 }
+        progress.assertIsDisplayed()
+        compose.runOnIdle {
+            period.value = 30
+            mode.value = UnifiedProgressBarMode.DISABLED
+        }
+        progress.assertIsDisplayed()
+        compose.runOnIdle {
+            mode.value = UnifiedProgressBarMode.ENABLED
+            embedded.value = true
+        }
+        progress.assertDoesNotExist()
+        val card = compose.onNodeWithTag("standard")
+        val height = card.fetchSemanticsNode().boundsInRoot.height
+        compose.runOnIdle { spacing.value = 12.dp }
+        assertEquals(height + with(compose.density) { 8.dp.toPx() },
+            card.fetchSemanticsNode().boundsInRoot.height, 1f)
+    }
+
     @Test fun hiddenTileMasksCurrentAndNextCodeUntilTapped() {
         compose.setContent {
             val density = LocalDensity.current
-            // Both codes fit at normal text size; the compact preview is intentionally
-            // hidden at large sizes. Do not inherit the shared device's font setting.
+            // Do not inherit the shared device's font setting.
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
                 MonicaTheme {
                     Box(Modifier.width(170.dp)) {
@@ -285,10 +339,13 @@ class AuthenticatorCardGeometryTest {
             "authenticator-${if (tile) "tile" else "list"}-$scale-${fields.size}.png")
         out.outputStream().use { compose.onNodeWithTag("fixture").captureToImage().asAndroidBitmap()
             .compress(Bitmap.CompressFormat.PNG, 100, it) }
-        if (tile) {
-            // Original compact TOTP tile size; equal but inflated tiles are a regression.
-            compose.onNodeWithTag("card0").assertHeightIsEqualTo(142.dp)
-            compose.onNodeWithTag("card1").assertHeightIsEqualTo(142.dp)
+        if (!tile && AuthenticatorCardDisplayField.ACCOUNT_NAME in fields) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText("account@example.test", useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val account = layouts.single()
+            assertTrue("The account row must fit its full line height at scale $scale",
+                !account.didOverflowHeight && account.getLineBottom(0) <= account.size.height)
         }
         val first = compose.onNodeWithTag("card0").fetchSemanticsNode().boundsInRoot
         val second = compose.onNodeWithTag("card1").fetchSemanticsNode().boundsInRoot
@@ -298,11 +355,23 @@ class AuthenticatorCardGeometryTest {
                 .any { it.text.replace(" ", "").matches(Regex("[0-9]{$digits}")) }
         }
         val codes = compose.onAllNodes(numeric, useUnmergedTree = true)
-        val expectedCodes = if (tile && scale >= 1.5f) 2 else 4
-        assertEquals("Current codes remain visible; tight tiles may hide only the preview",
-            expectedCodes, codes.fetchSemanticsNodes().size)
+        val codeNodes = codes.fetchSemanticsNodes()
+        assertEquals("Both cards show the current and next codes", 4, codeNodes.size)
+        listOf(first, second).forEachIndexed { index, card ->
+            val code = codeNodes[index * 2].boundsInRoot
+            with(compose.density) {
+                if (tile) {
+                    val preview = codeNodes[index * 2 + 1].boundsInRoot
+                    assertTrue("The current code stays larger than its preview", code.height > preview.height)
+                    assertTrue("Compact preview gap on card $index", preview.top - code.bottom in 0f..14.dp.toPx())
+                    assertTrue("No empty footer on card $index", card.bottom - preview.bottom in 0f..14.dp.toPx())
+                } else if (scale == 1f) {
+                    assertEquals("Bottom code inset for card $index", 8.dp.toPx(), card.bottom - code.bottom, 2.dp.toPx())
+                }
+            }
+        }
         val baselines = mutableListOf<Float>()
-        repeat(expectedCodes) { i ->
+        repeat(codeNodes.size) { i ->
             val layouts = mutableListOf<TextLayoutResult>()
             codes[i].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertTrue("All digits must fit: node=$i layouts=" + layouts.map {
@@ -310,14 +379,12 @@ class AuthenticatorCardGeometryTest {
             }, layouts.all {
                 it.lineCount == 1 && !it.hasVisualOverflow
             })
-            if (tile && scale == 1.3f && i % 2 == 1) {
-                assertTrue("The preview shrinks before it is hidden",
-                    layouts.single().layoutInput.style.fontSize.value < 14f)
-            }
-            baselines += codes[i].fetchSemanticsNode().boundsInRoot.top + layouts.single().firstBaseline
+            baselines += codeNodes[i].boundsInRoot.top + layouts.single().firstBaseline
         }
-        if (tile) assertTrue("No account means no empty subtitle or forced code alignment",
-            baselines[expectedCodes / 2] < baselines[0] - 1f)
+        if (tile) {
+            assertEquals("Current codes align", baselines[0], baselines[2], 1f)
+            assertEquals("Next codes align", baselines[1], baselines[3], 1f)
+        }
         compose.onNodeWithTag("card1").performClick()
         assertTrue("Copy still returns a complete code", copied.matches(Regex("[0-9]{$digits}")))
     }

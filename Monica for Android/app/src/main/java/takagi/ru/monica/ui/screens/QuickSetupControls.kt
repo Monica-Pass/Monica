@@ -22,6 +22,7 @@ import kotlinx.serialization.json.Json
 import takagi.ru.monica.R
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.AuthenticatorCardDisplayField
+import takagi.ru.monica.data.AuthenticatorLayoutMode
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.data.PasswordEntry
@@ -173,6 +174,8 @@ internal fun AuthenticatorCardLivePreview(
     TotpCodeCard(
         item = previewItem,
         onCopyCode = {},
+        compactTile = settings.authenticatorLayoutMode == AuthenticatorLayoutMode.TILE,
+        uniformAuthenticatorLayout = true,
         appSettings = settings.copy(
             authenticatorCardDisplayFields = selectedFields,
             iconCardsEnabled = settings.iconCardsEnabled && settings.authenticatorPageIconEnabled
