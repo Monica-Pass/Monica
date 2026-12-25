@@ -208,6 +208,8 @@
     <string name="group_mode_note_desc">"Prima riga di nota non vuota"</string>
     <string name="group_mode_website">"Stack per sito web"</string>
     <string name="group_mode_website_desc">"Sito web prima di tutto"</string>
+    <string name="group_mode_account">Raggruppa per account</string>
+    <string name="group_mode_account_desc">Raggruppa le password con lo stesso indirizzo email o numero di telefono</string>
     <string name="website_stack_match_mode_title">"Website stack matching"</string>
     <string name="website_stack_match_mode_desc">"Strict: solo siti web identici stack. Relaxed: stack quando il dominio primario corrisponde."</string>
     <string name="website_stack_match_mode_strict">"Strict"</string>

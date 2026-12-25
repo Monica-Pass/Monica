@@ -208,6 +208,8 @@
     <string name="group_mode_note_desc">Pierwszy niepusty wiersz notatki</string>
     <string name="group_mode_website">Według stron</string>
     <string name="group_mode_website_desc">Najpierw adres strony</string>
+    <string name="group_mode_account">Grupuj według konta</string>
+    <string name="group_mode_account_desc">Grupuj hasła z tym samym adresem e-mail lub numerem telefonu</string>
     <string name="website_stack_match_mode_title">Dopasowanie stron</string>
     <string name="website_stack_match_mode_desc">Ścisłe: tylko identyczne adresy. Luźne: wystarczy wspólna domena główna.</string>
     <string name="website_stack_match_mode_strict">Ścisłe</string>

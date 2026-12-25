@@ -208,6 +208,8 @@
     <string name="group_mode_note_desc">"Primeira linha de nota não vazia"</string>
     <string name="group_mode_website">"Empilhar por site"</string>
     <string name="group_mode_website_desc">"Priorizar o site"</string>
+    <string name="group_mode_account">Empilhar por conta</string>
+    <string name="group_mode_account_desc">Agrupar senhas com o mesmo e-mail ou número de telefone</string>
     <string name="website_stack_match_mode_title">"Correspondência de sites no empilhamento"</string>
     <string name="website_stack_match_mode_desc">"Estrita: só empilha sites idênticos. Flexível: empilha quando o domínio principal coincide."</string>
     <string name="website_stack_match_mode_strict">"Estrita"</string>

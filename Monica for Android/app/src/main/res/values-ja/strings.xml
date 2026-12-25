@@ -2132,6 +2132,8 @@
     <string name="group_mode_note_desc">空でない音符の最初の行</string>
     <string name="group_mode_website">Webサイトごとにスタック</string>
     <string name="group_mode_website_desc">まずはウェブサイト</string>
+    <string name="group_mode_account">アカウント別にまとめる</string>
+    <string name="group_mode_account_desc">メールアドレスまたは電話番号が同じパスワードをまとめます</string>
     <string name="website_stack_match_mode_title">ウェブサイトスタックマッチング</string>
     <string name="website_stack_match_mode_desc">厳密: 同一の Web サイトのみがスタックされます。緩和: プライマリ ドメインが一致するとスタックされます。</string>
     <string name="website_stack_match_mode_strict">厳しい</string>

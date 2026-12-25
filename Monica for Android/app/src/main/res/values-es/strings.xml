@@ -239,6 +239,8 @@
     <string name="group_mode_note_desc">Primera línea de nota que no esté vacía</string>
     <string name="group_mode_website">Apilado por sitio web</string>
     <string name="group_mode_website_desc">Sitio web primero</string>
+    <string name="group_mode_account">Apilar por cuenta</string>
+    <string name="group_mode_account_desc">Agrupar contraseñas con el mismo correo electrónico o número de teléfono</string>
     <string name="website_stack_match_mode_title">Coincidencia de pila de sitios web</string>
     <string name="website_stack_match_mode_desc">Estricto: solo se apilan sitios web idénticos. Relajado: apilar cuando el dominio principal coincida.</string>
     <string name="website_stack_match_mode_strict">Estricto</string>

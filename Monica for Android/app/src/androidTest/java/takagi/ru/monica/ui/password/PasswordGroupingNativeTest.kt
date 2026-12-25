@@ -27,7 +27,7 @@ class PasswordGroupingNativeTest {
                 bitwardenVaultId = if (pair % 2 == 0) null else 7L)
         } + listOf(PasswordEntry(id = 601, title = "Same title", username = "same-account", password = "unused", website = ""),
             PasswordEntry(id = 602, title = "Same title", username = "same-account", password = "unused", website = ""))
-        for (mode in listOf("smart", "title", "website", "folder", "note", "app")) {
+        for (mode in listOf("smart", "title", "website", "folder", "note", "app", "account")) {
             val config = config(mode).copy(effectiveStackCardMode = StackCardMode.ALWAYS_EXPANDED,
                 effectiveNoStackEntryIds = setOf(1L, 4L), effectiveManualStackGroupByEntryId = mapOf(2L to "manual"))
             val fallback = buildKotlinPasswordGroups(entries, config)
@@ -47,7 +47,7 @@ class PasswordGroupingNativeTest {
     @Test fun nativeAndFallbackKeepTheOriginalGroupingAndOrder() {
         for (count in listOf(1, 64, 513)) {
             val entries = fixture(count)
-            for (mode in listOf("title", "smart", "website", "folder", "note", "app")) {
+            for (mode in listOf("title", "smart", "website", "folder", "note", "app", "account")) {
                 for (stack in StackCardMode.entries) {
                     for (match in listOf("strict", "relaxed")) {
                         val config = config(mode).copy(effectiveStackCardMode = stack, websiteStackMatchMode = match,
@@ -65,6 +65,33 @@ class PasswordGroupingNativeTest {
             val local = config("title").copy(isLocalOnlyView = true)
             assertEquals(snapshot(buildLegacyPasswordGroups(entries, local)), snapshot(buildGroupedPasswordsForEntries(entries, local)))
         }
+    }
+
+    @Test fun accountStacksMatchAcrossSitesAndRespectExplicitOverrides() {
+        fun entry(id: Long, username: String = "") = PasswordEntry(
+            id = id, title = "Site $id", website = "https://site$id.example", username = username, password = ""
+        )
+        val email = "alice+work@example.org"
+        val entries = listOf(
+            entry(1, " Alice+Work@Example.ORG "),
+            entry(2, "alias").copy(email = "unused@example.org|$email"),
+            entry(3, "+1 (202) 555-0123"),
+            entry(4).copy(phone = "|123|+12025550123"),
+            entry(5, email), entry(6, email), entry(7, "+12025550123"),
+            entry(8).copy(passwordGroupId = "pair"),
+            entry(9, email).copy(passwordGroupId = "pair"),
+            entry(10, "alice@example.org"), entry(11, "2025550123")
+        ) + (12L..300L).map { entry(it, "alias") }
+        val config = config("account").copy(
+            effectiveNoStackEntryIds = setOf(5L),
+            effectiveManualStackGroupByEntryId = mapOf(6L to "manual", 7L to "manual")
+        )
+        val fallback = buildKotlinPasswordGroups(entries, config)
+        assertEquals(listOf(listOf(1L, 2L, 8L, 9L), listOf(3L, 4L), listOf(6L, 7L)),
+            fallback.values.filter { it.size > 1 }.map { group -> group.map { it.id }.sorted() }.sortedBy { it.first() })
+        assertEquals(entries.map { it.id }, fallback.values.flatten().map { it.id }.sorted())
+        assertEquals(snapshot(fallback), snapshot(requireNotNull(tryBuildNativePasswordGroups(entries, config))))
+        assertEquals(snapshot(fallback), snapshot(buildGroupedPasswordsForEntries(entries, config)))
     }
 
     @Test fun invalidNativeResultsAndOversizedInputsUseTheFallback() {

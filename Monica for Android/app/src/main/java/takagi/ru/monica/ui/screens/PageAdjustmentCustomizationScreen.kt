@@ -406,6 +406,7 @@ fun PasswordCardAdjustmentScreen(
         GroupModeOption("smart", stringResource(R.string.group_mode_smart), stringResource(R.string.group_mode_smart_desc), Icons.Default.Apps),
         GroupModeOption("note", stringResource(R.string.group_mode_note), stringResource(R.string.group_mode_note_desc), Icons.Default.Description),
         GroupModeOption("website", stringResource(R.string.group_mode_website), stringResource(R.string.group_mode_website_desc), Icons.Default.Language),
+        GroupModeOption("account", stringResource(R.string.group_mode_account), stringResource(R.string.group_mode_account_desc), Icons.Default.AccountCircle),
         GroupModeOption("app", stringResource(R.string.group_mode_app), stringResource(R.string.group_mode_app_desc), Icons.Default.Apps),
         GroupModeOption("title", stringResource(R.string.group_mode_title), stringResource(R.string.group_mode_title_desc), Icons.Default.Person),
         GroupModeOption("folder", stringResource(R.string.group_mode_folder), stringResource(R.string.group_mode_folder_desc), Icons.Default.Folder)

@@ -208,6 +208,8 @@
     <string name="group_mode_note_desc">İlk boş olmayan not satırı</string>
     <string name="group_mode_website">Web sitesine göre yığın</string>
     <string name="group_mode_website_desc">Önce web sitesi</string>
+    <string name="group_mode_account">Hesaba göre yığ</string>
+    <string name="group_mode_account_desc">Aynı e-posta adresine veya telefon numarasına sahip parolaları grupla</string>
     <string name="website_stack_match_mode_title">Web sitesi yığını eşleştirme</string>
     <string name="website_stack_match_mode_desc">Katı: yalnızca aynı web siteleri yığını. Rahat: birincil alan eşleştiğinde yığın.</string>
     <string name="website_stack_match_mode_strict">Katı</string>

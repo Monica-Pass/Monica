@@ -208,6 +208,8 @@
     <string name="group_mode_note_desc">取備註首個非空行</string>
     <string name="group_mode_website">按網站堆疊</string>
     <string name="group_mode_website_desc">網站優先</string>
+    <string name="group_mode_account">依帳號堆疊</string>
+    <string name="group_mode_account_desc">將電子郵件地址或手機號碼相同的密碼疊在一起</string>
     <string name="website_stack_match_mode_title">網站堆疊匹配方式</string>
     <string name="website_stack_match_mode_desc">嚴格：僅網址完全一致才堆疊。寬鬆：主域名一致即可堆疊。</string>
     <string name="website_stack_match_mode_strict">嚴格</string>

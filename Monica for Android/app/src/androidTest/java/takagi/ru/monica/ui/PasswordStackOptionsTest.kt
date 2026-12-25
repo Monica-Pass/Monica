@@ -39,9 +39,10 @@ class PasswordStackOptionsTest {
     @Test fun overviewShowsCurrentChoicesAndOnlyTheOpenGroupOffersActions() {
         val changes = mutableListOf<String>()
         var open by mutableStateOf(true)
-        ui.setContent { Host { if (open) PasswordDisplayOptionsSheet(StackCardMode.AUTO, "smart",
+        var mode by mutableStateOf("smart")
+        ui.setContent { Host { if (open) PasswordDisplayOptionsSheet(StackCardMode.AUTO, mode,
             PasswordCardDisplayMode.TITLE_ONLY, { open = false }, { changes += it.name },
-            { changes += it }, { changes += it.name }) } }
+            { mode = it; changes += it }, { changes += it.name }) } }
         listOf(R.string.stack_mode_auto, R.string.group_mode_smart, R.string.display_mode_title_only).forEach {
             header(it).assertIsDisplayed()
         }
@@ -54,12 +55,18 @@ class PasswordStackOptionsTest {
         ui.onAllNodes(radio).assertCountEquals(3)
         radioRow(R.string.display_mode_title_only).assertIsSelected()
         header(R.string.group_mode_menu_title).performScrollTo().performClick()
-        ui.onAllNodes(radio).assertCountEquals(6)
+        ui.onAllNodes(radio).assertCountEquals(7)
         radioRow(R.string.group_mode_smart).assertIsSelected()
+        radioRow(R.string.group_mode_account).performScrollTo().assertIsDisplayed().performClick()
+        ui.waitUntil { !open }
+        ui.runOnIdle { assertEquals(listOf("account"), changes); open = true }
+        header(R.string.group_mode_account).assertIsDisplayed()
+        header(R.string.group_mode_menu_title).performScrollTo().performClick()
+        radioRow(R.string.group_mode_account).performScrollTo().assertIsSelected()
         capture("grouping")
         radioRow(R.string.group_mode_folder).performScrollTo().performClick()
         ui.waitUntil { !open }
-        ui.runOnIdle { assertEquals(listOf("folder"), changes) }
+        ui.runOnIdle { assertEquals(listOf("account", "folder"), changes) }
     }
 
     @Test fun batchDraftCanBeCancelledOrConfirmedAtLargeText() {

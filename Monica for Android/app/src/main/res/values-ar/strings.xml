@@ -208,6 +208,8 @@
     <string name="group_mode_note_desc">أول سطر ملاحظة غير فارغ</string>
     <string name="group_mode_website">المكدس حسب موقع الويب</string>
     <string name="group_mode_website_desc">الموقع أولا</string>
+    <string name="group_mode_account">التكديس حسب الحساب</string>
+    <string name="group_mode_account_desc">تجميع كلمات المرور التي لها عنوان البريد الإلكتروني نفسه أو رقم الهاتف نفسه</string>
     <string name="website_stack_match_mode_title">مطابقة مكدس موقع الويب</string>
     <string name="website_stack_match_mode_desc">صارم: يتم تجميع مواقع الويب المتطابقة فقط. مريح: كومة عندما يتطابق المجال الأساسي.</string>
     <string name="website_stack_match_mode_strict">صارم</string>

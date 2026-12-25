@@ -226,6 +226,8 @@
     <string name="group_mode_note_desc">Первая непустая строка заметки</string>
     <string name="group_mode_website">Группировать по сайту</string>
     <string name="group_mode_website_desc">Сначала сайт</string>
+    <string name="group_mode_account">По учётной записи</string>
+    <string name="group_mode_account_desc">Группировать пароли с одинаковым адресом почты или номером телефона</string>
     <string name="website_stack_match_mode_title">Сопоставление сайтов в стопке</string>
     <string name="website_stack_match_mode_desc">Строгое: только одинаковые сайты группируются. Нестрогое: группировка по основному домену.</string>
     <string name="website_stack_match_mode_strict">Строгое</string>

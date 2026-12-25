@@ -1114,6 +1114,7 @@ internal fun buildKotlinPasswordGroups(
     if (config.isLocalOnlyView) {
         return buildUnstackedPasswordProjectGroups(sourceEntries.sortedBy { it.sortOrder })
     }
+    val accountKeys = config.accountStackKeys(sourceEntries)
     val scoreCache = java.util.IdentityHashMap<List<PasswordEntry>, Int>()
     fun score(passwords: List<PasswordEntry>): Int = scoreCache.getOrPut(passwords) {
         val firstInfo = getPasswordInfoKey(passwords.first())
@@ -1174,7 +1175,8 @@ internal fun buildKotlinPasswordGroups(
                             ?: getGroupKeyForMode(
                                 first,
                                 config.effectiveGroupMode,
-                                config.websiteStackMatchMode
+                                config.websiteStackMatchMode,
+                                accountKeys
                             )
                     }
                 }

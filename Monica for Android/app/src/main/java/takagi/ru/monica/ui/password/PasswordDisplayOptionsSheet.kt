@@ -36,6 +36,7 @@ private val groupingChoices = listOf(
     Choice("smart", R.string.group_mode_smart, R.string.group_mode_smart_desc, Icons.Default.DashboardCustomize),
     Choice("note", R.string.group_mode_note, R.string.group_mode_note_desc, Icons.Default.Description),
     Choice("website", R.string.group_mode_website, R.string.group_mode_website_desc, Icons.Default.Language),
+    Choice("account", R.string.group_mode_account, R.string.group_mode_account_desc, Icons.Default.AccountCircle),
     Choice("app", R.string.group_mode_app, R.string.group_mode_app_desc, Icons.Default.Apps),
     Choice("title", R.string.group_mode_title, R.string.group_mode_title_desc, Icons.Default.Title),
     Choice("folder", R.string.group_mode_folder, R.string.group_mode_folder_desc, Icons.Default.Folder),

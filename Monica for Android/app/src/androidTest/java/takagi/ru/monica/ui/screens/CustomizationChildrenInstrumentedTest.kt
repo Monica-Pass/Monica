@@ -136,6 +136,22 @@ class CustomizationChildrenInstrumentedTest {
     private fun row(title: Int) = compose.onNodeWithText(localized.getString(title))
 
 
+    @Test fun accountStackingPersistsFromNarrowPasswordSettings() {
+        show(dark = true, scale = 2f, width = 320) { PasswordCardAdjustmentScreen(settingsModel) {} }
+        compose.waitUntil(10_000) { settingsModel.settings.value == initial }
+        try {
+            row(R.string.group_mode_menu_title).performScrollTo().performClick()
+            row(R.string.group_mode_account_desc).performScrollTo().assertIsDisplayed()
+            assertNoTextOverflow()
+            capture("account-stack-option")
+            row(R.string.group_mode_account_desc).performClick()
+            compose.waitUntil(10_000) { settingsModel.settings.value.passwordGroupMode == "account" }
+            assertEquals("account", runBlocking { manager.settingsFlow.first() }.passwordGroupMode)
+        } finally {
+            runBlocking { manager.updatePasswordGroupMode(initial.passwordGroupMode) }
+        }
+    }
+
     @Test fun passwordPreviewAndAuthenticatorDependencyPersist() {
         show { PasswordCardAdjustmentScreen(settingsModel) {} }
         compose.waitUntil(10_000) { settingsModel.settings.value == initial }

@@ -209,6 +209,8 @@
     <string name="group_mode_note_desc">取附记首个非空之行。</string>
     <string name="group_mode_website">依网站成叠</string>
     <string name="group_mode_website_desc">以网站为先</string>
+    <string name="group_mode_account">依帳號疊列</string>
+    <string name="group_mode_account_desc">郵址或手機號同者，疊其密碼</string>
     <string name="website_stack_match_mode_title">网站成叠之准</string>
     <string name="website_stack_match_mode_desc">严：网址全同方可成叠。宽：主域名同即可。</string>
     <string name="website_stack_match_mode_strict">严</string>

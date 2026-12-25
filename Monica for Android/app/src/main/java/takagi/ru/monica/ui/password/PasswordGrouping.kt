@@ -56,8 +56,10 @@ fun getPasswordNoteStackLabel(entry: PasswordEntry): String? {
 fun getGroupKeyForMode(
     entry: PasswordEntry,
     mode: String,
-    websiteStackMatchMode: String = WebsiteStackMatchMode.STRICT.storageValue
+    websiteStackMatchMode: String = WebsiteStackMatchMode.STRICT.storageValue,
+    accountStackKeys: Map<Long, String> = emptyMap()
 ): String {
+    if (mode == "account") return accountStackKeys[entry.id] ?: "id-${entry.id}"
     val noteLabel = getPasswordNoteStackLabel(entry)
     val website = normalizeWebsiteForStackGroupKey(entry.website, websiteStackMatchMode)
     val appName = entry.appName.trim()

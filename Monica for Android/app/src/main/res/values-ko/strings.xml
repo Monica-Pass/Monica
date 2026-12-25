@@ -239,6 +239,8 @@
     <string name="group_mode_note_desc">비어 있지 않은 첫 번째 메모 줄</string>
     <string name="group_mode_website">웹사이트별 스택</string>
     <string name="group_mode_website_desc">웹사이트 우선</string>
+    <string name="group_mode_account">계정별로 묶기</string>
+    <string name="group_mode_account_desc">이메일 주소나 전화번호가 같은 비밀번호를 함께 묶습니다</string>
     <string name="website_stack_match_mode_title">웹사이트 스택 일치</string>
     <string name="website_stack_match_mode_desc">엄격: 동일한 웹사이트만 스택됩니다. 완화: 기본 도메인이 일치할 때 스택.</string>
     <string name="website_stack_match_mode_strict">엄격</string>

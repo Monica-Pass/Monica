@@ -239,6 +239,8 @@
     <string name="group_mode_note_desc">Erste nicht leere Notizzeile</string>
     <string name="group_mode_website">Stack nach Website</string>
     <string name="group_mode_website_desc">Website zuerst</string>
+    <string name="group_mode_account">Nach Konto stapeln</string>
+    <string name="group_mode_account_desc">Passwörter mit derselben E-Mail-Adresse oder Telefonnummer gruppieren</string>
     <string name="website_stack_match_mode_title">Website-Stack-Abgleich</string>
     <string name="website_stack_match_mode_desc">Streng: Nur identische Websites werden gestapelt. Entspannt: Stapeln, wenn die primäre Domäne übereinstimmt.</string>
     <string name="website_stack_match_mode_strict">Streng</string>

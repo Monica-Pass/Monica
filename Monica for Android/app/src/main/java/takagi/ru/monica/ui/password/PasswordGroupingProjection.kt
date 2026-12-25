@@ -15,6 +15,7 @@ internal fun tryBuildNativePasswordGroups(
     project: (IntArray) -> IntArray? = RustPasswordGroupingCore::project,
 ): Map<String, List<PasswordEntry>>? {
     if (config.isLocalOnlyView || entries.size !in 1..RustPasswordGroupingCore.MAX_ENTRIES) return null
+    val accountKeys = config.accountStackKeys(entries)
     val infoIds = HashMap<String, Int>()
     val bucketIds = HashMap<String, Int>()
     val outerIds = LinkedHashMap<String, Int>()
@@ -35,7 +36,7 @@ internal fun tryBuildNativePasswordGroups(
         val outerKey = forcedKey ?: if (titleMode) {
             entry.title.ifBlank { config.untitledLabel }
         } else {
-            getGroupKeyForMode(entry, config.effectiveGroupMode, config.websiteStackMatchMode)
+            getGroupKeyForMode(entry, config.effectiveGroupMode, config.websiteStackMatchMode, accountKeys)
         }
         val offset = RustPasswordGroupingCore.HEADER + index * RustPasswordGroupingCore.WIDTH
         batch[offset] = bucketIds.getOrPut(bucketKey) { bucketIds.size }

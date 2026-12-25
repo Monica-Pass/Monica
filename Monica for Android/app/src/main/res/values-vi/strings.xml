@@ -2154,6 +2154,8 @@
     <string name="group_mode_note_desc">Dòng ghi chú đầu tiên không trống</string>
     <string name="group_mode_website">Xếp chồng theo trang web</string>
     <string name="group_mode_website_desc">Trang web đầu tiên</string>
+    <string name="group_mode_account">Xếp chồng theo tài khoản</string>
+    <string name="group_mode_account_desc">Nhóm các mật khẩu có cùng địa chỉ email hoặc số điện thoại</string>
     <string name="website_stack_match_mode_title">So khớp ngăn xếp trang web</string>
     <string name="website_stack_match_mode_desc">Nghiêm ngặt: chỉ xếp chồng các trang web giống hệt nhau. Thoải mái: xếp chồng khi tên miền chính khớp.</string>
     <string name="website_stack_match_mode_strict">Nghiêm ngặt</string>

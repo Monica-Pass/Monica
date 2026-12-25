@@ -208,6 +208,8 @@
     <string name="group_mode_note_desc">Baris catatan pertama yang tidak kosong</string>
     <string name="group_mode_website">Tumpukan berdasarkan situs web</string>
     <string name="group_mode_website_desc">Situs web terlebih dahulu</string>
+    <string name="group_mode_account">Tumpuk berdasarkan akun</string>
+    <string name="group_mode_account_desc">Kelompokkan sandi dengan alamat email atau nomor telepon yang sama</string>
     <string name="website_stack_match_mode_title">Pencocokan tumpukan situs web</string>
     <string name="website_stack_match_mode_desc">Ketat: hanya tumpukan situs web yang identik. Santai: susun ketika domain utama cocok.</string>
     <string name="website_stack_match_mode_strict">Ketat</string>

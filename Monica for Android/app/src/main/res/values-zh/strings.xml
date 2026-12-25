@@ -257,6 +257,8 @@
     <string name="group_mode_note_desc">取备注首个非空行</string>
     <string name="group_mode_website">按网站堆叠</string>
     <string name="group_mode_website_desc">网站优先</string>
+    <string name="group_mode_account">按账号堆叠</string>
+    <string name="group_mode_account_desc">将邮箱或手机号相同的密码叠在一起</string>
     <string name="website_stack_match_mode_title">网站堆叠匹配方式</string>
     <string name="website_stack_match_mode_desc">严格：仅网址完全一致才堆叠。宽松：主域名一致即可堆叠。</string>
     <string name="website_stack_match_mode_strict">严格</string>

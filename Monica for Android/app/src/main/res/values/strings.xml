@@ -239,6 +239,8 @@
     <string name="group_mode_note_desc">First non-empty note line</string>
     <string name="group_mode_website">Stack by website</string>
     <string name="group_mode_website_desc">Website first</string>
+    <string name="group_mode_account">Stack by account</string>
+    <string name="group_mode_account_desc">Group passwords with the same email address or phone number</string>
     <string name="website_stack_match_mode_title">Website stack matching</string>
     <string name="website_stack_match_mode_desc">Strict: only identical websites stack. Relaxed: stack when the primary domain matches.</string>
     <string name="website_stack_match_mode_strict">Strict</string>
