@@ -40,6 +40,27 @@ class WebDavKdbxConditionsTest {
         }
     }
 
+    @Test fun unchangedTagWithDifferentBytesCannotOverwritePeer() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            fun sameTag() = MockResponse().setResponseCode(207).setHeader("Content-Type", "application/xml").setBody("""
+                <d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/file.kdbx</d:href>
+                <d:propstat><d:prop><d:resourcetype/><d:getetag>"v1"</d:getetag><d:getcontentlength>4</d:getcontentlength></d:prop>
+                <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>""".trimIndent())
+            server.enqueue(sameTag())
+            server.enqueue(MockResponse().setBody("peer"))
+            server.enqueue(sameTag())
+            val local = "mine".toByteArray()
+            val failure = runCatching {
+                source(server).writeWorkingCopy(local, WebDavKeePassSupport.sha256Hex(local),
+                    WebDavKeePassSupport.sha256Hex("base".toByteArray()), "\"v1\"", null,
+                    StringResolver { id, _ -> "resource:$id" })
+            }.exceptionOrNull()
+            assertTrue(failure is KeePassSourceChangedException)
+            assertEquals(3, server.requestCount)
+            assertEquals(listOf("PROPFIND", "GET", "PROPFIND"), List(3) { server.takeRequest().method })
+        }
+    }
+
     @Test fun updateRejectsMissingVersionAndPreservesPreconditionAcrossPut() = runBlocking<Unit> {
         MockWebServer().use { server ->
             val file = source(server)

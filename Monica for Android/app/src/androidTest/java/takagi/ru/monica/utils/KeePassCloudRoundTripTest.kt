@@ -75,10 +75,21 @@ class KeePassCloudRoundTripTest {
         create(original)
         val source = sourceFactory()
         assertArrayEquals(original, source.read())
-        val oldVersion = requireNotNull(source.stat().versionToken)
+        val before = source.stat()
+        val oldVersion = requireNotNull(before.versionToken)
+        val baseHash = WebDavKeePassSupport.sha256Hex(original)
+        suspend fun upload(bytes: ByteArray) = source.writeWorkingCopy(
+            bytes, WebDavKeePassSupport.sha256Hex(bytes), baseHash, oldVersion, before.remoteId,
+            AppLocaleStringResolver(context)
+        )
         val edited = payload("edited")
-        source.write(edited, oldVersion)
-        assertTrue("Stale writer must be rejected", runCatching { source.write(payload("stale"), oldVersion) }.isFailure)
+        val receipt = upload(edited)
+        val stale = payload("stale")
+        val conflict = runCatching { upload(stale) }.exceptionOrNull()
+        assertTrue("Stale working copy must be rejected", conflict is takagi.ru.monica.keepass.KeePassSourceChangedException)
+        if (receipt.versionToken != oldVersion) {
+            assertTrue("Stale version must be rejected", runCatching { source.write(stale, oldVersion) }.isFailure)
+        }
         val downloaded = source.read()
         assertArrayEquals(edited, downloaded)
         val entry = KeePassDatabase.decode(downloaded.inputStream(), credentials).content.group.entries.single()

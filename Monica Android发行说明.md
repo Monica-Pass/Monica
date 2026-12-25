@@ -5,7 +5,7 @@
 ## 中文
 
 - 修复 MDBX 验证器在设备无权读取时仍写入、同步后编辑或删除闪退的问题。旧版遗留条目经核对后可移入回收站。
-- 在发起同步的页面显示 KDBX 冲突。远端只有版本号变化时核对内容并按新版本写回，双方都修改时保留冲突。WebDAV 新建文件时防止覆盖同名文件，按服务器和账号遵守明确的等待时间，取消本地固定五分钟封锁。
+- 在发起同步的页面显示 KDBX 冲突。远端只有版本号变化时核对内容并按新版本写回，双方都修改时保留冲突。WebDAV 新建文件时防止覆盖同名文件，上传 KDBX 工作副本前核对文件内容，避免服务器复用版本标记时覆盖他人的修改。取消本地固定五分钟封锁，按服务器和账号遵守明确的等待时间。
 - 减少 Google Drive 新建小型 KDBX 和首次写入时的网络往返，保留回读校验。OneDrive 写回要求远端版本。
 
 - 密码页新增「按账号堆叠」。不同网站或应用的密码可按相同的邮箱或手机号堆叠，支持从用户名、邮箱和手机号字段匹配。手动堆叠和「不堆叠」优先。
@@ -103,7 +103,7 @@
 ## English
 
 - Check MDBX read access before saving an authenticator. Editing or deleting an inaccessible authenticator no longer crashes the app. Verified entries left by an earlier save can be moved to trash.
-- Show KDBX conflicts where sync was requested. Check file contents before retrying a metadata-only version change and preserve conflicting edits. WebDAV creates use a no-overwrite condition. Retry delays now follow server instructions per account and origin, removing the fixed five-minute lockout.
+- Show KDBX conflicts where sync was requested. Check file contents before retrying a metadata-only version change and preserve conflicting edits. WebDAV creates use a no-overwrite condition. Check remote contents before uploading a KDBX working copy to detect edits even when the server reuses a version tag. Retry delays now follow server instructions per account and origin, removing the fixed five-minute lockout.
 - Reduce Google Drive round trips for small KDBX files and first writes while retaining read-back verification. Require a remote version for OneDrive updates.
 
 - The password page can now stack passwords across sites and apps by matching email addresses or phone numbers in the username, email and phone fields. Manual stacks and Never stack take priority.

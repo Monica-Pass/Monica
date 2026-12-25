@@ -75,7 +75,10 @@ internal suspend fun KeePassFileSource.writeWorkingCopy(
     bytes: ByteArray, workingHash: String, baseHash: String?, expectedVersion: String?,
     expectedId: String?, strings: StringResolver
 ): FileSourceWriteResult {
-    if (!expectedVersion.isNullOrBlank() && !baseHash.isNullOrBlank()) {
+    // Some DAV servers derive even strong-looking tags from whole seconds and file size.
+    // A cached tag alone cannot distinguish two same-sized edits within one second.
+    val attemptedWrite = this !is WebDavKeePassFileSource && !expectedVersion.isNullOrBlank() && !baseHash.isNullOrBlank()
+    if (attemptedWrite) {
         try {
             return write(bytes, expectedVersion)
         } catch (changed: KeePassSourceChangedException) {
@@ -87,7 +90,7 @@ internal suspend fun KeePassFileSource.writeWorkingCopy(
     if (hash == workingHash) {
         return FileSourceWriteResult(current.versionToken, current.etag, current.lastModified, current.remoteId, current.driveId)
     }
-    if (hash != baseHash || current.writeVersion == expectedVersion) {
+    if (hash != baseHash || (attemptedWrite && current.writeVersion == expectedVersion)) {
         throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
     }
     return write(bytes, requireNotNull(current.writeVersion))
