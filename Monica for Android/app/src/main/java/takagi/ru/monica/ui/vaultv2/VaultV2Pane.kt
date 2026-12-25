@@ -1645,7 +1645,7 @@ private fun VisibleDatabaseSyncEffects(
 		if (showOverview) return@LaunchedEffect
 		selectedMdbxDatabaseId?.let { databaseId ->
 			if (databaseId in mdbxDatabaseIds) {
-				mdbxViewModel?.activateMdbxDatabase(databaseId)
+				mdbxViewModel?.activateMdbxDatabase(databaseId, fromList = true)
 				passwordViewModel.refreshMdbxFolders(databaseId)
 				mdbxViewModel?.autoSyncVisibleVault(databaseId)
 			}

@@ -78,6 +78,7 @@
 
 ### MDBX 密码库
 
+- 减少刚打开外部 MDBX 库时首次保存密码的等待。打开库期间新增的密码会自动继续写回外部文件，修复部分设备上仍需手动点同步的问题。
 - 开启自动同步后，如果两端同时新增记录，Monica 会在前台继续上传合并结果。遇到短暂断线或部分 WebDAV 网关错误时，会先核对远端再自动重试一次。
 - 从密码列表打开提交历史后，返回时直接过渡到列表，消除中途闪现的管理首页。
 - 更可靠地保存自动同步开关。已开启自动同步的库在更新或重启后，解锁并回到前台就会继续上传待同步的改动。
@@ -171,6 +172,7 @@
 
 ### MDBX vaults
 
+- Reduced the wait when saving the first password after opening an external MDBX vault. Passwords added during refresh now sync to the file automatically, fixing a case where some devices required a manual sync.
 - With automatic sync enabled, Monica now finishes uploading the merge when two devices add entries at the same time. While the app is in the foreground, it also checks the remote copy and retries once after a brief disconnect or a temporary WebDAV gateway error.
 - Returning from commit history to the password list no longer flashes the database manager.
 - Monica now saves the automatic sync setting before confirming the change. Vaults with automatic sync enabled resume pending uploads when you unlock the app in the foreground after an update or restart.

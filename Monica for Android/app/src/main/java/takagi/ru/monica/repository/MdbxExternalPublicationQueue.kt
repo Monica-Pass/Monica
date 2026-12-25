@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.data.*
 import takagi.ru.monica.security.SecurityManager
-import takagi.ru.monica.security.SessionManager
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -26,17 +25,50 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
     }
 
     suspend fun flush(id: Long, afterStage: suspend (String) -> Unit = {}): Boolean = withContext(Dispatchers.IO) {
-        locks.withLock(id) { flushLocked(id, afterStage) }
+        locks.withLock(id) { flushLocked(id, afterStage = afterStage) }
     }
 
-    private suspend fun flushLocked(id: Long, afterStage: suspend (String) -> Unit): Boolean {
-            check(SessionManager.isUnlocked.value && Mdbx2NativeReadSessions.isForeground) { "Unlock to continue publication" }
-            val authorized = mdbxAttachmentAuthorization()
+    // Keep provider I/O off the live vault's write lease, even on the first page refresh.
+    suspend fun refresh(
+        database: LocalMdbxDatabase,
+        authorize: () -> Unit,
+        updateProjection: suspend () -> Unit = {}
+    ): Boolean = withContext(Dispatchers.IO) {
+        val id = database.id
+        val expected = MdbxOperationJournal.source(database)
+        val complete = locks.withLock(id) {
+            authorize()
+            // A recovered upload may predate an independent edit to the external document.
+            if (states.read(database)?.batch != null) flushLocked(id, expected, authorize) {}
+            val published = flushLocked(id, expected, authorize, refresh = true) {}
+            // A save can land while the provider is processing the frozen snapshot.
+            published || flushLocked(id, expected, authorize) {}
+        }
+        // The list may take longer to update than the transfer. Let other writers and the
+        // worker run meanwhile, then settle any late save under the original authorization.
+        authorize()
+        updateProjection()
+        authorize()
+        val current = checkNotNull(dao.getDatabaseById(id))
+        check(MdbxOperationJournal.source(current) == expected) { "MDBX source changed during refresh" }
+        if (complete && current.lastSyncStatus != MdbxSyncStatus.PENDING_UPLOAD.name) return@withContext true
+        locks.withLock(id) { flushLocked(id, expected, authorize) {} }
+    }
+
+    private suspend fun flushLocked(
+        id: Long,
+        expectedSource: String? = null,
+        authorize: () -> Unit = mdbxAttachmentAuthorization(),
+        refresh: Boolean = false,
+        afterStage: suspend (String) -> Unit
+    ): Boolean {
+            authorize()
             val initial = checkNotNull(dao.getDatabaseById(id))
             require(initial.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL)
             val identity = MdbxOperationJournal.source(initial)
+            check(expectedSource == null || identity == expectedSource) { "MDBX source changed during refresh" }
             fun source() {
-                authorized()
+                authorize()
                 val current = checkNotNull(dao.getDatabaseByIdForNativeCheck(id))
                 check(MdbxOperationJournal.source(current) == identity) { "Publication source changed; recovery retained" }
             }
@@ -50,7 +82,7 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
                 if (current.batch == null && noExternalAssets) included = MdbxExternalPublicationBaselines.matching(
                     identity, vault.info().vaultId, checkpoint.native())
                 if (included != null) lineage = MdbxExternalPublicationBaselines.lineage(identity, vault.info().vaultId, checkpoint.native())
-                if (current.batch != null) current else if (current.confirmed?.commits == checkpoint.commits) {
+                if (current.batch != null) current else if (!refresh && current.confirmed?.commits == checkpoint.commits) {
                     source(); dao.updateSyncSuccess(id, MdbxSyncStatus.IN_SYNC.name, System.currentTimeMillis())
                     current
                 } else {
@@ -176,7 +208,10 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
 
     private fun batchDirectory(source: LocalMdbxDatabase, id: String): File {
         require(UUID.fromString(id).toString() == id)
-        return File(states.directory(source), id)
+        // Android may expose the same private directory via /data/user/0 and /data/data.
+        // Record and verify relative names against the same root, including on recovery.
+        val root = states.directory(source).canonicalFile
+        return File(root, id).also { require(it.canonicalFile == it) }
     }
     private fun resolve(directory: File, relative: String): File = File(directory, relative).canonicalFile.also {
         require(it.path.startsWith(directory.canonicalPath + File.separator))

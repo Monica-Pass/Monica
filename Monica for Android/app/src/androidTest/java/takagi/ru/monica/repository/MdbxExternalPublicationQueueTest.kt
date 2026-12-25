@@ -177,6 +177,83 @@ class MdbxExternalPublicationQueueTest : MdbxAutofillFixture() {
         } finally { remote.delete(); context.contentResolver.delete(uri, null, null) }
     }
 
+    @Test fun visibleRefreshPublishesSaveDuringProjection() = runBlocking {
+        val f = external()
+        try {
+            var id = ""
+            assertTrue(queue().refresh(row(f), mdbxAttachmentAuthorization()) {
+                id = save(f, "During projection")
+            })
+            assertTrue(published().contains(id))
+            assertEquals(MdbxSyncStatus.IN_SYNC.name, row(f).lastSyncStatus)
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun reUnlockDuringProjectionRequiresFreshPublicationRequest() = runBlocking {
+        val f = external()
+        try {
+            var id = ""
+            val result = runCatching {
+                queue().refresh(row(f), mdbxAttachmentAuthorization()) {
+                    id = save(f, "Await unlock recovery")
+                    SessionManager.markLocked()
+                    SessionManager.markUnlocked()
+                }
+            }
+            assertTrue(result.isFailure)
+            assertFalse(published().contains(id))
+            assertEquals(MdbxSyncStatus.PENDING_UPLOAD.name, row(f).lastSyncStatus)
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().contains(id))
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun visibleRefreshReadsPeerEditEvenWithConfirmedLocalCheckpoint() = runBlocking {
+        val f = external()
+        val remote = File(context.cacheDir, "refresh-peer-${UUID.randomUUID()}.mdbx")
+        val id = UUID.randomUUID().toString()
+        try {
+            assertTrue(queue().flush(f.databaseId))
+            context.contentResolver.openInputStream(uri)!!.use { input -> remote.outputStream().use { input.copyTo(it) } }
+            val peer = openVault(remote.path, vaultPassword, "external-peer")
+            try {
+                peer.executeWriteOperation(UUID.randomUUID().toString(), "peer", listOf(
+                    MdbxWriteCommand.CreateEntry(id, f.folderId, "login", "Peer edit", LOGIN)))
+            } finally { peer.close() }
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { output -> remote.inputStream().use { it.copyTo(output) } }
+            assertTrue(queue().refresh(row(f), mdbxAttachmentAuthorization()))
+            assertTrue(published().contains(id))
+            assertTrue(repo().nativeBrowser(f.databaseId).objects.containsKey(id))
+        } finally { remote.delete(); context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun changedSnapshotIsRejectedAndOriginalCanResume() = runBlocking {
+        val f = external()
+        try {
+            val id = save(f, "Retained")
+            val states = MdbxPublicationState(context, security)
+            val source = row(f)
+            fun flipFirstByte() {
+                val batch = checkNotNull(states.read(source)?.batch)
+                val snapshot = File(File(states.directory(source), batch.id), "snapshot.mdbx")
+                java.io.RandomAccessFile(snapshot, "rw").use { file ->
+                    val first = file.readUnsignedByte()
+                    file.seek(0)
+                    file.write(first xor 1)
+                }
+            }
+            val error = runCatching {
+                queue().flush(f.databaseId) { if (it == "prepared") flipFirstByte() }
+            }.exceptionOrNull()
+            assertTrue(error is IllegalArgumentException)
+            assertFalse(published().contains(id))
+            assertEquals("prepared", states.read(source)?.batch?.phase)
+            flipFirstByte()
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().contains(id))
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
     @Test fun switchedSourceCannotReceiveEarlierQueuedMaterial() = runBlocking {
         val f = external(); val original = row(f); val other = fixture()
         try {

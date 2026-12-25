@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -519,7 +520,7 @@ class MdbxViewModel(
     internal suspend fun isVaultAvailable(databaseId: Long): Boolean =
         findRegisteredDatabase(databaseId)?.isUsable == true
 
-    fun activateMdbxDatabase(databaseId: Long) {
+    fun activateMdbxDatabase(databaseId: Long, fromList: Boolean = false) {
         viewModelScope.launch {
             val database = withContext(Dispatchers.IO) { databaseDao.getDatabaseById(databaseId) }
             if (database?.isUsable != true) {
@@ -531,6 +532,10 @@ class MdbxViewModel(
                 activeVaultPrefs.edit().putLong(ACTIVE_VAULT_ID_KEY, databaseId).apply()
             }
             withContext(Dispatchers.IO) { databaseDao.updateLastAccessedTime(databaseId) }
+            // Visible external vaults project once after merging. A concurrent management
+            // preload would scan the entire vault twice and compete with the first save.
+            if (fromList && database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL &&
+                database.engineTypeEnum == MdbxEngineType.RUST_MDBX2) return@launch
             preloadActiveMdbxDatabase(databaseId)
         }
     }
@@ -2069,6 +2074,11 @@ class MdbxViewModel(
                 refreshSingleVaultState(databaseId)
                 return@launch
             }
+            if (database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL &&
+                database.engineTypeEnum == MdbxEngineType.RUST_MDBX2) {
+                syncVisibleExternalVault(database)
+                return@launch
+            }
             val shouldSync =
                 database.lastSyncStatus != MdbxSyncStatus.PENDING_UPLOAD.name &&
                 database.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL
@@ -2087,6 +2097,48 @@ class MdbxViewModel(
             if (result !is SyncTaskAwaitResult.Completed) {
                 refreshSingleVaultState(databaseId)
             }
+        }
+    }
+
+    private suspend fun syncVisibleExternalVault(database: LocalMdbxDatabase) {
+        val authorize = runCatching { takagi.ru.monica.repository.mdbxAttachmentAuthorization() }
+            .getOrNull() ?: return
+        val id = database.id
+        val pending = database.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name
+        val result = runMdbxTaskThroughCoordinator(
+            databaseId = id,
+            requestIdPrefix = "mdbx-visible",
+            trigger = SyncTrigger.PAGE_VISIBLE,
+            priority = SyncPriority.PAGE_VISIBLE,
+            mode = SyncMode.SILENT,
+            throttleMs = if (pending) 0L else VISIBLE_MDBX_AUTO_SYNC_THROTTLE_MS,
+            operationName = "sync"
+        ) {
+            val queue = takagi.ru.monica.repository.MdbxExternalPublicationQueue(context, databaseDao, securityManager)
+            var projectionStarted = false
+            val complete = try {
+                queue.refresh(database, authorize) {
+                    projectionStarted = true
+                    importEntriesFromVault(id)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Keep the local list usable when the document provider is unavailable.
+                if (!projectionStarted) runCatching {
+                    authorize()
+                    val current = checkNotNull(databaseDao.getDatabaseById(id))
+                    check(MdbxOperationJournal.source(current) == MdbxOperationJournal.source(database))
+                    importEntriesFromVault(id)
+                }
+                throw error
+            }
+            if (!complete) takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(context, id)
+            val count = vaultStore.getPendingSyncCount(id)
+            _pendingSyncCounts.update { it + (id to count) }
+        }
+        if (pending && (result is SyncTaskAwaitResult.Merged || result is SyncTaskAwaitResult.Skipped)) {
+            takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(context, id)
         }
     }
 

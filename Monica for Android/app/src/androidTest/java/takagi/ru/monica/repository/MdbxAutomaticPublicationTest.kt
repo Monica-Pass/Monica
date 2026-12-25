@@ -1,7 +1,9 @@
 package takagi.ru.monica.repository
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -10,7 +12,9 @@ import org.junit.Test
 import takagi.ru.monica.autofill_ng.MdbxAutofillFixture
 import takagi.ru.monica.data.MdbxSourceType
 import takagi.ru.monica.data.MdbxSyncStatus
+import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.viewmodel.MdbxViewModel
 import uniffi.mdbx_ffi.*
 import java.io.File
 import java.util.UUID
@@ -27,7 +31,17 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
 
     @Test fun backgroundBeforeQueuedPublicationDefersUntilForegroundRecovery() = exercise(false, "background")
 
-    private fun exercise(recoverFromFailure: Boolean, revoke: String? = null) = runBlocking {
+    @Test fun visibleExternalVaultPublishesInterruptedSave() = exercise(open = Open.INTERRUPTED_SAVE)
+
+    @Test fun firstPasswordDuringColdOpenReachesExternalDocument() = exercise(open = Open.COLD)
+
+    private enum class Open { COLD, INTERRUPTED_SAVE }
+
+    private fun exercise(
+        recoverFromFailure: Boolean = false,
+        revoke: String? = null,
+        open: Open? = null
+    ) = runBlocking {
         SessionManager.markUnlocked()
         Mdbx2NativeReadSessions.updateForeground(true)
         val fixture = fixture(mode = MdbxTigaMode.MULTI)
@@ -43,12 +57,60 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
         }
         try {
             context.contentResolver.call(uri, "write-fault", "disabled", null)
+            if (open == Open.COLD) {
+                val seed = openVault(fixture.file.path, vaultPassword, "cold-open-seed")
+                try {
+                    repeat(152) {
+                        seed.executeWriteOperation(UUID.randomUUID().toString(), "seed", List(4) {
+                            MdbxWriteCommand.CreateEntry(UUID.randomUUID().toString(), fixture.folderId, "login", "Synthetic", LOGIN)
+                        })
+                    }
+                } finally { seed.close() }
+            }
             createPortableBackup(fixture.file.path, copy.path)
             context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> copy.inputStream().use { it.copyTo(out) } }
             val row = dao.getDatabaseById(fixture.databaseId)!!
             dao.updateDatabase(row.copy(sourceType = MdbxSourceType.LOCAL_EXTERNAL.name,
                 filePath = uri.toString(), workingCopyPath = fixture.file.path, lastSyncStatus = MdbxSyncStatus.IN_SYNC.name))
             val expected = mutableSetOf(fixture.objectId)
+            if (open != null) {
+                val model = MdbxViewModel(context.applicationContext as android.app.Application, dao,
+                    database.mdbxRemoteSourceDao(), database.passwordEntryDao(), database.secureItemDao(),
+                    database.passkeyDao(), database.attachmentDao(), database.customFieldDao(), security, backgroundOnly = true)
+                try {
+                    val started = android.os.SystemClock.elapsedRealtime()
+                    if (open == Open.INTERRUPTED_SAVE) {
+                        // A process died after its native commit, before it could enqueue publication.
+                        val id = UUID.randomUUID().toString()
+                        val writer = openVault(fixture.file.path, vaultPassword, "interrupted-save")
+                        try {
+                            writer.executeWriteOperation(UUID.randomUUID().toString(), "pending", listOf(
+                                MdbxWriteCommand.CreateEntry(id, fixture.folderId, "login", "Pending", LOGIN)))
+                        } finally { writer.close() }
+                        expected += id
+                        dao.updateSyncStatus(row.id, MdbxSyncStatus.PENDING_UPLOAD.name, null)
+                        model.autoSyncVisibleVault(row.id)
+                    } else {
+                        model.activateMdbxDatabase(row.id, fromList = true)
+                        model.autoSyncVisibleVault(row.id)
+                        delay(350)
+                        val editor = MdbxPasswordEditor(context, database, security)
+                        val draft = PasswordEntry(title = "First password", website = "", username = "", password = "",
+                            mdbxDatabaseId = row.id, mdbxFolderId = fixture.folderId)
+                        val saveStarted = android.os.SystemClock.elapsedRealtime()
+                        val saved = editor.begin().use { editor.saveLocally(row.id, listOf(draft to emptyList())).single() }
+                        expected += requireNotNull(MdbxNativeReference.decode(saved.mdbxNativeRef)).objectId
+                        android.util.Log.i("MdbxOpenTest", "firstSaveMs=${android.os.SystemClock.elapsedRealtime() - saveStarted}")
+                    }
+                    withTimeout(15_000) {
+                        while (model.pendingSyncCounts.value[row.id] == null ||
+                            dao.getDatabaseById(row.id)?.lastSyncStatus != MdbxSyncStatus.IN_SYNC.name) delay(50)
+                    }
+                    assertTrue("The selected document must contain the saved password", readTarget().containsAll(expected))
+                    android.util.Log.i("MdbxOpenTest", "readbackMs=${android.os.SystemClock.elapsedRealtime() - started}")
+                } finally { model.viewModelScope.cancel() }
+                return@runBlocking
+            }
             if (recoverFromFailure) {
                 context.contentResolver.call(uri, "write-fault", "enabled", null)
                 expected += Mdbx2Repository(context, dao, security).saveNativeObjectLocally(fixture.databaseId,

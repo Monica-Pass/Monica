@@ -1122,7 +1122,7 @@ fun SimpleMainScreen(
     LaunchedEffect(selectedMdbxDatabaseId, mdbxDatabases.map { it.id }) {
         selectedMdbxDatabaseId?.let { databaseId ->
             if (mdbxDatabases.any { it.id == databaseId }) {
-                mdbxViewModel.activateMdbxDatabase(databaseId)
+                mdbxViewModel.activateMdbxDatabase(databaseId, fromList = true)
             }
         }
     }
