@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复主密码、项目凭据、模板密钥和云备份输入框在强制 LTR 时未继承 Material Typography 的问题；输入框统一使用 `bodyLarge` 的 16sp 字号和 24sp 行高。[#231](https://github.com/Monica-Pass/Monica/issues/231)
 - 编辑已有银行卡、证件或账单地址时，在「自定义卡面」中点保存即可单独保存卡面。其他修改和新建条目仍需在编辑页保存。
 - 修复卡叠中「数字海报」卡面展开或收起时，右下角图案被横向截断的问题。
 - 优化刚解锁时的 Dock 切页和数据库筛选。保险库首页一次汇总各库的条目数，收起的筛选栏按需加载数据库按钮。
@@ -128,6 +129,7 @@
 
 ## English
 
+- Fix explicit LTR text fields not inheriting Material Typography; master password, credential, template key and cloud backup inputs now use `bodyLarge` with 16sp text and a 24sp line height. [#231](https://github.com/Monica-Pass/Monica/issues/231)
 - When editing an existing bank card, document, or billing address, tapping Save in Customize card face now saves just the face. Save other changes and new entries in the main editor.
 - Fixed the lower-right shape on Poster cards being cut off as cards expand or collapse in a stack.
 - Reduced work when switching Dock tabs and opening database filters just after unlock. The vault home screen now counts entries across databases in one pass, and the collapsed filter row loads buttons as needed.

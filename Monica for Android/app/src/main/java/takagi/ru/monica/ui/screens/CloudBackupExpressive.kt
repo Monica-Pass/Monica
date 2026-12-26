@@ -83,6 +83,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.components.rememberBringIntoViewOnFocusModifier
+import takagi.ru.monica.ui.components.monicaFieldTextStyle
 import kotlin.math.abs
 
 internal val CloudBackupOuterRadius = 24.dp
@@ -503,11 +504,7 @@ internal fun CloudBackupTonalTextField(
             KeyboardType.Email,
             KeyboardType.Uri,
         )
-    val effectiveTextStyle = if (protocolField) {
-        TextStyle(textDirection = TextDirection.Ltr)
-    } else {
-        TextStyle.Default
-    }
+    val effectiveTextStyle = monicaFieldTextStyle(if (protocolField) TextDirection.Ltr else null)
 
     val colors = TextFieldDefaults.colors(
         focusedContainerColor = focusedContainerColor,
