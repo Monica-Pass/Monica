@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -67,23 +69,46 @@ internal fun ImageSubscriptionBrowser(
         catch (_: Exception) { catalogAvailable = false; error = true }
         finally { busy = false }
     }
+    var operation by remember { mutableStateOf<Job?>(null) }
     fun perform(action: suspend () -> Unit) {
-        busy = true; error = false
-        scope.launch {
-            try { action() }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { error = true }
-            finally { busy = false }
+        if (busy) return
+        busy = true
+        error = false
+        operation = scope.launch {
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (isActive) error = true
+            } finally {
+                // A cancelled download may finish after another source has been opened.
+                if (isActive) {
+                    operation = null
+                    busy = false
+                }
+            }
         }
     }
     val active = sources.firstOrNull { it.id == activeId }
-    fun back() { if (!busy) { if (activeId != null) { activeId = null; query = "" } else onDismiss() } }
+    fun back() {
+        operation?.cancel()
+        operation = null
+        if (active == null) {
+            onDismiss()
+        } else {
+            activeId = null
+            query = ""
+            busy = false
+            error = false
+        }
+    }
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BackHandler { back() }
         Scaffold(modifier = Modifier.testTag("image_sources_browser"),
             topBar = {
                 TopAppBar(title = { Text(active?.name ?: stringResource(R.string.image_sources_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = { IconButton(onClick = ::back, enabled = !busy) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.close)) } },
+                    navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.close)) } },
                     actions = {
                         if (active != null) IconButton(enabled = !busy, onClick = {
                             perform { val updated = client.load(active.url, active.name, active.kind, active.id); store.save(updated); sources = store.read() }

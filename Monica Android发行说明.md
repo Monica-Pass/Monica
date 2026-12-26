@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 从订阅中选择卡面或图标时，即使图片仍在加载或订阅正在刷新，也可用左上角箭头或系统返回键取消请求并回到订阅列表。
 - 修复 Bitwarden 登录项保存两步验证码时可能多出本地副本、同步误报失败的问题。编辑绑定的验证码会打开所属登录项，网页端修改或清空验证码后，验证器列表会按同一保险库内的条目修订时间更新。
 
 - 解锁 Monica 后，已接入的 KDBX 库可用保存的凭据重新打开。应用运行期间主动锁定的库仍需验证。重新接入同一路径时核对密钥文件内容，避免沿用旧副本。
@@ -115,6 +116,7 @@
 
 ## English
 
+- When choosing a card face or icon from a subscription, use the back arrow or system Back to cancel a pending download or refresh and return to the subscription list.
 - Fixed duplicate local authenticators and spurious sync failures when saving a Bitwarden login with a two-step verification code. Editing a bound code opens its login. After a web edit or removal, the authenticator list uses the latest synced revision of that item in the same vault.
 
 - After you unlock Monica, registered KDBX databases reopen with saved credentials. A database you manually lock still requires verification during that app session. Reconnecting to the same path checks the key file contents before reusing a saved copy.

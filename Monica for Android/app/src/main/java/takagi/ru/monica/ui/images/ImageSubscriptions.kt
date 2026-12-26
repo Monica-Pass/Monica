@@ -5,16 +5,21 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.AtomicFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -94,22 +99,42 @@ internal class ImageSourceClient(private val context: Context, private val httpC
         return File(cacheDir, "$key.image")
     }
     private data class Download(val bytes: ByteArray, val type: String, val finalUrl: String)
-    private fun download(input: String): Download {
+    private suspend fun <T> readResponse(request: Request, read: (Response) -> T): T =
+        suspendCancellableCoroutine { continuation ->
+            val call = httpClient.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    continuation.resumeWith(Result.failure(e))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    // Keep cancellation connected while the body is still downloading.
+                    continuation.resumeWith(runCatching { response.use(read) })
+                }
+            })
+        }
+
+    private suspend fun download(input: String): Download {
         var target = ImageFeedParser.url(input)
         repeat(6) {
-            httpClient.newCall(Request.Builder().url(target).header("Accept", "application/json,image/png,image/jpeg,image/webp").build()).execute().use { response ->
+            val request = Request.Builder().url(target)
+                .header("Accept", "application/json,image/png,image/jpeg,image/webp").build()
+            val download = readResponse(request) { response ->
                 if (response.code in 300..399) {
                     target = ImageFeedParser.url(response.header("Location") ?: error("Invalid redirect"), target)
-                } else {
-                    check(response.isSuccessful) { "Source unavailable" }
-                    val body = response.body ?: error("Empty response")
-                    val type = body.contentType()?.toString().orEmpty()
-                    val max = if (type.startsWith("image/")) MAX_BYTES else 2L * 1024 * 1024
-                    require(body.contentLength() <= max)
-                    val bytes = body.byteStream().use { CardFaceImageProcessor.readBoundedBytes(it, max) } ?: error("Response too large")
-                    return Download(bytes, type, target)
+                    return@readResponse null
                 }
+                check(response.isSuccessful) { "Source unavailable" }
+                val body = response.body ?: error("Empty response")
+                val type = body.contentType()?.toString().orEmpty()
+                val max = if (type.startsWith("image/")) MAX_BYTES else 2L * 1024 * 1024
+                require(body.contentLength() <= max)
+                val bytes = body.byteStream().use { CardFaceImageProcessor.readBoundedBytes(it, max) }
+                    ?: error("Response too large")
+                Download(bytes, type, target)
             }
+            if (download != null) return download
         }
         error("Too many redirects")
     }
