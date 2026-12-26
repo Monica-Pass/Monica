@@ -84,7 +84,7 @@ internal fun BoxScope.SyncDock(
         }
         settling = scope.launch {
             animate(progress, target, initialVelocity = velocity.coerceIn(-5f, 5f),
-                animationSpec = spring(dampingRatio = .9f, stiffness = 360f)) { value, _ -> progress = value.coerceIn(0f, 1f) }
+                animationSpec = spring(dampingRatio = .82f, stiffness = 410f)) { value, _ -> progress = value.coerceIn(0f, 1f) }
             progress = target
         }
     }
@@ -151,7 +151,7 @@ internal fun BoxScope.SyncDock(
         val height = lerp(56.dp, targetHeight.coerceAtMost(limit), p)
         val distance = with(density) { (contentHeight - 56.dp).coerceIn(100.dp, 210.dp).toPx() }
         val travel by rememberUpdatedState(distance)
-        // A swipe starting on the floating pill should scroll and fling the underlying list.
+        // A downward swipe on the collapsed pill can still scroll Settings.
         val pageScroll = Modifier.scrollable(
             state = settingsScroll,
             orientation = Orientation.Vertical,
@@ -162,28 +162,24 @@ internal fun BoxScope.SyncDock(
             if (searchActive || reviewingLogin) return@pointerInput
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                // Decide once, before the pill moves. A slow swipe is still a list scroll.
                 val slop = viewConfiguration.touchSlop
-                var held = true
                 var start = down
                 var delta = Offset.Zero
                 do {
                     start = awaitPointerEvent().changes.singleOrNull() ?: return@awaitEachGesture
                     if (start.id != down.id || start.isConsumed || !start.pressed) return@awaitEachGesture
                     delta = start.position - down.position
-                    if (start.uptimeMillis - down.uptimeMillis < 180L && delta.getDistance() > slop / 2f) {
-                        held = false
-                    }
                 } while (delta.getDistance() <= slop)
                 val horizontal = abs(delta.x) > abs(delta.y) * 1.25f
-                if (!expanded && !horizontal && !(held && delta.y < 0f)) return@awaitEachGesture
+                if (!expanded && !horizontal && delta.y >= 0f) return@awaitEachGesture
                 start.consume()
                 var displacement = delta * (1f - slop / delta.getDistance())
                 settling?.cancel()
                 dragging = true
                 val origin = progress
-                val span = travel * 1.12f
+                val span = travel
                 val tracker = VelocityTracker()
+                tracker.addPosition(down.uptimeMillis, Offset.Zero)
                 fun update(time: Long) {
                     tracker.addPosition(time, displacement)
                     val distance = if (horizontal) displacement.x * horizontalSign else displacement.y
@@ -205,8 +201,7 @@ internal fun BoxScope.SyncDock(
                     val open = when {
                         !released -> expanded
                         fling -> speed > 0f
-                        expanded -> progress >= .45f
-                        else -> progress > .55f
+                        else -> progress >= .45f
                     }
                     settle(open, if (released) speed else 0f, released)
                 }

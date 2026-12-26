@@ -210,32 +210,16 @@ class SettingsSearchInstrumentedTest {
         val dock = compose.onNodeWithTag("sync_dock")
         val hero = compose.onNodeWithTag("settings_plus_card")
         val before = hero.fetchSemanticsNode().positionInRoot.y
-        val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
         dock.performTouchInput {
+            // Start moving immediately, including a short flick and a slower diagonal drag.
             if (large) {
-                swipe(center, center - Offset(12.dp.toPx(), 120.dp.toPx()), 220)
+                swipe(center, center - Offset(12.dp.toPx(), 120.dp.toPx()), 320)
             } else {
-                down(center)
-                moveTo(center - Offset(0f, touchSlop * .75f), 120L)
-                moveTo(center - Offset(0f, 24.dp.toPx()), 120L)
-                moveTo(center - Offset(0f, 120.dp.toPx()))
-                up()
-            }
-        }
-        compose.onNodeWithTag("sync_overview").assertDoesNotExist()
-        check(hero.fetchSemanticsNode().positionInRoot.y < before)
-        dock.performTouchInput {
-            if (large) {
-                swipe(center, center - Offset(190.dp.toPx(), 0f))
-            } else {
-                down(center)
-                advanceEventTime(210L)
-                moveTo(center - Offset(0f, 30.dp.toPx()))
-                moveTo(center - Offset(0f, 240.dp.toPx()))
-                up()
+                swipe(center, center - Offset(0f, 84.dp.toPx()), 100)
             }
         }
         compose.onNodeWithTag("sync_overview").assertIsDisplayed()
+        assertEquals(before, hero.fetchSemanticsNode().positionInRoot.y, 1f)
         compose.onNodeWithTag("overview_review_login").assertIsDisplayed()
         val steamRequest = compose.onNodeWithTag("overview_review_steam")
         if (!steamRequest.isDisplayed()) steamRequest.performScrollTo()
@@ -243,6 +227,12 @@ class SettingsSearchInstrumentedTest {
         compose.onNodeWithTag("overview_manage").assertExists()
         compose.onNodeWithTag("overview_sync_all").assertExists()
         snapshot("overview")
+        compose.runOnIdle { backDispatcher.onBackPressed() }
+        compose.onNodeWithTag("sync_overview").assertDoesNotExist()
+        hero.performTouchInput { swipe(center, center - Offset(0f, 120.dp.toPx())) }
+        check(hero.fetchSemanticsNode().positionInRoot.y < before)
+        dock.performTouchInput { swipe(center, center - Offset(190.dp.toPx(), 0f)) }
+        compose.onNodeWithTag("sync_overview").assertIsDisplayed()
         compose.runOnIdle { backDispatcher.onBackPressed() }
         compose.onNodeWithTag("sync_overview").assertDoesNotExist()
         openSearch()

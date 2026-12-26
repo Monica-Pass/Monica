@@ -12,7 +12,7 @@
 - MDBX 路径栏和同步按钮上下对齐，状态文字换行时两侧一起增高。
 - 首次打开含大量密码的 MDBX 库时，分批写入本地密码列表，缩短等待列表和同步状态更新的时间。
 - 点击自定义的 Dock 小 FAB 或设置页预览中的小 FAB 时，会按应用的触觉反馈设置轻振。
-- 在设置页从「账号与同步」浮条直接上滑可滚动页面。按住片刻再上拉或向左滑可展开同步概览，展开和收起时有轻微阻尼与触觉反馈。
+- 在设置页直接上滑「账号与同步」浮条即可展开同步概览，无需按住等待。也可横滑展开，展开和收起时均有触觉反馈。
 - Dock 按下时立即显示单层小圆角，松开后平滑变圆。数据库筛选按钮增加触觉反馈，菜单减少首次展开时的动画开销。
 - 开启自动匹配时也可直接点选内置卡面。点选后会关闭自动匹配、立即更新预览并提供触觉反馈。连续切换卡面时只在保存时处理最终选中的图片，避免按钮闪烁和页面跳动。
 - 从订阅中选择卡面或图标时，即使图片仍在加载或订阅正在刷新，也可用左上角箭头或系统返回键取消请求并回到订阅列表。
@@ -135,7 +135,7 @@
 - The MDBX path bar and sync button now match heights and grow together when the status text wraps.
 - When you first open an MDBX vault with many passwords, Monica now updates the local password list in batches so the list and sync status are ready sooner.
 - Custom Dock FABs and their previews now follow the app’s haptic feedback settings when tapped.
-- Swipe up over Accounts and sync to scroll Settings. Pause briefly before dragging up or swipe toward the start edge to open the overview. Opening and closing have gentle resistance and haptic feedback.
+- Swipe up on Accounts and sync in Settings to open the overview without pausing. You can also swipe toward the start edge. Opening and closing provide haptic feedback.
 - Dock items now show one rounded rectangle on press and smoothly round out on release. Database filter buttons give haptic feedback and the menu initializes fewer animations when opening.
 - Tapping a built-in card face turns off automatic matching, updates the preview immediately and gives haptic feedback. Only the final selection is encoded when you save, so switching designs no longer makes the controls flash or shift.
 - When choosing a card face or icon from a subscription, use the back arrow or system Back to cancel a pending download or refresh and return to the subscription list.
