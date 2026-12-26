@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复常用账号模板内容输入框文字偏小的问题：共享输入框恢复 Material Typography 的 16sp 字号与 24sp 行高。[#231](https://github.com/Monica-Pass/Monica/issues/231)
 - 编辑已有银行卡、证件或账单地址时，在「自定义卡面」中点保存即可单独保存卡面。其他修改和新建条目仍需在编辑页保存。
 - 修复卡叠中「数字海报」卡面展开或收起时，右下角图案被横向截断的问题。
 - 优化刚解锁时的 Dock 切页和数据库筛选。保险库首页一次汇总各库的条目数，收起的筛选栏按需加载数据库按钮。
@@ -128,6 +129,7 @@
 
 ## English
 
+- Fix undersized text in the common account template content field by restoring the shared text field's Material Typography metrics (16sp / 24sp). [#231](https://github.com/Monica-Pass/Monica/issues/231)
 - When editing an existing bank card, document, or billing address, tapping Save in Customize card face now saves just the face. Save other changes and new entries in the main editor.
 - Fixed the lower-right shape on Poster cards being cut off as cards expand or collapse in a stack.
 - Reduced work when switching Dock tabs and opening database filters just after unlock. The vault home screen now counts entries across databases in one pass, and the collapsed filter row loads buttons as needed.
