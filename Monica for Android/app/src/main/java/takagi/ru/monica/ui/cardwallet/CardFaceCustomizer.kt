@@ -70,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -608,7 +609,7 @@ private fun EffectSlider(
 ) {
     val colors = MaterialTheme.colorScheme
     val label = stringResource(title)
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val display = if (percentage) java.text.NumberFormat.getPercentInstance(locale).format(value / 100.0)
         else java.text.NumberFormat.getIntegerInstance(locale).format(value)
     Column(Modifier.fillMaxWidth().clip(faceGroupShape(first)).background(colors.surfaceContainer)
