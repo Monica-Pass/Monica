@@ -59,7 +59,7 @@ private fun ApiKeyFields(
                     saveTextState = false, enabled = enabled, maxLines = 2,
                     label = { Text(label) },
                     shape = entryGroupShape(index, keys.size),
-                    textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                    textStyle = monicaFieldTextStyle(androidx.compose.ui.text.style.TextDirection.Ltr),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
@@ -179,7 +179,7 @@ internal fun TemplateCredentialFields(draft: TemplateCredentialDraft, onChange: 
                 supportingText = if (missingApiKey) { { Text(stringResource(R.string.api_key_required)) } } else null,
                 shape = entryGroupShape(index, keys.size), maxLines = if (key.contains("Key")) 5 else 2,
                 modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).testTag("$tagPrefix$key"),
-                textStyle = androidx.compose.ui.text.TextStyle(textDirection = if (secret) androidx.compose.ui.text.style.TextDirection.Ltr else androidx.compose.ui.text.style.TextDirection.Content),
+                textStyle = monicaFieldTextStyle(if (secret) androidx.compose.ui.text.style.TextDirection.Ltr else androidx.compose.ui.text.style.TextDirection.Content),
                 visualTransformation = if (secret && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
                 trailingIcon = {
                     Row {
