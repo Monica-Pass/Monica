@@ -149,12 +149,17 @@ internal fun WalletLettering(
         }
     }
 
-    fun Modifier.unfold(distance: Float = .28f, start: Float = 0f): Modifier {
+    fun Modifier.unfold(
+        distance: Float = .28f,
+        start: Float = 0f,
+        strategy: CompositingStrategy = CompositingStrategy.Auto,
+    ): Modifier {
         if (!moving) return this
         return graphicsLayer {
             val delay = if (bottom() > 0f) maxOf(start, .48f) else start
             val progress = ((1f - folded() - delay) / (1f - delay)).coerceIn(0f, 1f)
             translationY = (bottom() * 2f - 1f) * cardHeight * distance * (1f - progress)
+            compositingStrategy = strategy
             alpha = smoothStackProgress(progress / .65f)
         }
     }
@@ -294,7 +299,10 @@ internal fun WalletLettering(
                         }
                     }
                     FaceLayout.Poster -> {
-                        if (style.autoMatch) Box(Modifier.fillMaxSize().unfold()) { PosterShapes() }
+                        if (style.autoMatch) {
+                            // Let the card clip the oversized burst, not the translated fade layer.
+                            PosterShapes(Modifier.fillMaxSize().unfold(strategy = CompositingStrategy.ModulateAlpha))
+                        }
                         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
                             Row(Modifier.padding(end = reserved), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { if (all) heading(icon = false) }
@@ -362,8 +370,8 @@ internal fun WalletLettering(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PosterShapes() {
-    Box(Modifier.fillMaxSize()) {
+private fun PosterShapes(modifier: Modifier) {
+    Box(modifier) {
         Box(Modifier.align(Alignment.BottomEnd).offset(x = 31.dp, y = 37.dp).size(180.dp)
             .rotate(-12f).background(Color(0xff4b2b54), MaterialShapes.SoftBurst.toShape()))
         Box(Modifier.align(Alignment.TopCenter).offset(x = 20.dp, y = 10.dp).size(width = 37.dp, height = 26.dp)

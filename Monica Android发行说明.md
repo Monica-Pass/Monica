@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复卡叠中「数字海报」卡面展开或收起时，右下角图案被横向截断的问题。
 - 优化刚解锁时的 Dock 切页和数据库筛选。保险库首页一次汇总各库的条目数，收起的筛选栏按需加载数据库按钮。
 - 切换 Dock 页面时顶栏保持原位，列表向下平滑进入。下拉搜索松手后更快回到原位。
 - 修复下拉 KeePass 数据库详情面板时，面板在屏幕顶部附近来回跳动的问题。
@@ -125,6 +126,7 @@
 
 ## English
 
+- Fixed the lower-right shape on Poster cards being cut off as cards expand or collapse in a stack.
 - Reduced work when switching Dock tabs and opening database filters just after unlock. The vault home screen now counts entries across databases in one pass, and the collapsed filter row loads buttons as needed.
 - The top bar stays in place as the incoming list slides down when switching Dock tabs. Pull-to-search now settles faster after release.
 - Fixed a jump near the top of the screen when dragging down the KeePass database details sheet.

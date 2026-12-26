@@ -312,6 +312,36 @@ class WalletStackBrowserTest {
         assertTrue(orders.isEmpty())
     }
 
+    @Test fun posterBurstExtendsToTheCardEdgeWhileUnfolding() {
+        var fold by mutableStateOf(1f)
+        compose.setContent {
+            MaterialTheme {
+                CardFaceArtwork(
+                    previewData = CardFacePreviewData(
+                        title = "",
+                        config = CardFaceConfig(layout = CardFaceLayout.Poster, autoMatch = true),
+                    ),
+                    bitmap = null,
+                    displayMode = CardFaceDisplayMode.ALL,
+                    modifier = Modifier.widthIn(max = 328.dp).fillMaxWidth()
+                        .aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO).testTag("poster"),
+                    folded = { fold },
+                )
+            }
+        }
+        for (fraction in listOf(.55f, 0f, .55f)) {
+            compose.runOnIdle { fold = fraction }
+            val face = compose.onNodeWithTag("poster").captureToImage().asAndroidBitmap()
+            if (fraction == .55f) capture("poster-mid-fold", browser = false)
+            // The burst extends below the moving layer, inside the card's own rounded clip.
+            val inset = face.width / 5
+            val y = (face.height * .91f).toInt()
+            // Only the end side has artwork here, in either layout direction.
+            assertTrue("Clipped burst at fold $fraction",
+                face.getPixel(inset, y) != face.getPixel(face.width - inset, y))
+        }
+    }
+
     @Test fun foldedNumberTravelsBetweenPositionsAndRetracesItsPath() {
         var fold by mutableStateOf(1f)
         compose.setContent {
