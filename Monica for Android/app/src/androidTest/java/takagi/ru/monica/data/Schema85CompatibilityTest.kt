@@ -178,7 +178,8 @@ class Schema85CompatibilityTest {
             Room.databaseBuilder(context, PasswordDatabase::class.java, name).addMigrations(
                 PasswordDatabase.MIGRATION_86_87,
                 PasswordDatabase.MIGRATION_87_88,
-                PasswordDatabase.MIGRATION_88_89
+                PasswordDatabase.MIGRATION_88_89,
+                PasswordDatabase.MIGRATION_89_90
             ).build().use { db ->
                 val sql=db.openHelper.writableDatabase
                 val password=db.passwordEntryDao().insertPasswordEntry(PasswordEntry(id=101,title="password",username="",password="opaque",website=""))

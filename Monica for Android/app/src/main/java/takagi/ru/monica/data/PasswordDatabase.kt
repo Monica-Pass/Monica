@@ -7,6 +7,9 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import takagi.ru.monica.attachments.data.AttachmentDao
 import takagi.ru.monica.attachments.model.Attachment
+import takagi.ru.monica.cloud.data.MonicaCloudDao
+import takagi.ru.monica.cloud.data.MonicaCloudLinkEntity
+import takagi.ru.monica.cloud.data.MonicaCloudPayloadExtrasEntity
 import takagi.ru.monica.data.bitwarden.*
 import takagi.ru.monica.keepass.KeePassPendingChange
 import takagi.ru.monica.keepass.KeePassPendingChangeDao
@@ -48,9 +51,12 @@ import takagi.ru.monica.keepass.KeePassPendingChangeDao
         // KeePass entry-level pending changes
         KeePassPendingChange::class,
         LegacyDedupRecoveryEntity::class,
-        PasskeyTransferState::class
+        PasskeyTransferState::class,
+        // Monica Cloud sync metadata
+        MonicaCloudLinkEntity::class,
+        MonicaCloudPayloadExtrasEntity::class
     ],
-    version = 89,
+    version = 90,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -98,6 +104,9 @@ abstract class PasswordDatabase : RoomDatabase() {
 
     // Attachment DAO（跨来源统一附件元数据）
     abstract fun attachmentDao(): AttachmentDao
+
+    // Monica Cloud sync metadata DAO
+    abstract fun monicaCloudDao(): MonicaCloudDao
     
     companion object {
         @Volatile
@@ -122,6 +131,33 @@ abstract class PasswordDatabase : RoomDatabase() {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS passkey_transfer_states (operation_id TEXT NOT NULL PRIMARY KEY, request_key TEXT NOT NULL, target_database_id INTEGER NOT NULL, completed INTEGER NOT NULL, encrypted_intent TEXT NOT NULL)")
                 database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_passkey_transfer_states_request_key ON passkey_transfer_states(request_key)")
+            }
+        }
+
+        internal val MIGRATION_89_90 = object : androidx.room.migration.Migration(89, 90) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `monica_cloud_links` (" +
+                        "`object_type` TEXT NOT NULL, " +
+                        "`cloud_id` TEXT NOT NULL, " +
+                        "`local_id` INTEGER NOT NULL, " +
+                        "`revision` TEXT NOT NULL, " +
+                        "`content_hash` TEXT NOT NULL, " +
+                        "`is_trashed` INTEGER NOT NULL, " +
+                        "`item_key_enc` TEXT, " +
+                        "PRIMARY KEY(`object_type`, `cloud_id`))"
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_monica_cloud_links_object_type_local_id` " +
+                        "ON `monica_cloud_links` (`object_type`, `local_id`)"
+                )
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `monica_cloud_payload_extras` (" +
+                        "`object_type` TEXT NOT NULL, " +
+                        "`local_id` INTEGER NOT NULL, " +
+                        "`extras_json` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`object_type`, `local_id`))"
+                )
             }
         }
 
@@ -2575,7 +2611,8 @@ abstract class PasswordDatabase : RoomDatabase() {
                         MIGRATION_85_87,
                         MIGRATION_86_87,
                         MIGRATION_87_88,
-                        MIGRATION_88_89
+                        MIGRATION_88_89,
+                        MIGRATION_89_90
                     )
                     // 启用多进程失效通知：IME 跑在 :ime 独立进程，主进程需要
                     // 感知 IME 进程对数据库的修改（例如最近填充时间戳等）。

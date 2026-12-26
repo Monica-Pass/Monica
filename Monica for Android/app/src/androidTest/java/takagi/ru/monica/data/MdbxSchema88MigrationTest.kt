@@ -83,7 +83,7 @@ class MdbxSchema88MigrationTest {
 
     private fun raw(name: String) = SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE)
     private fun current(name: String, migration: Boolean = true) = Room.databaseBuilder(context, PasswordDatabase::class.java, name)
-        .apply { if (migration) addMigrations(PasswordDatabase.MIGRATION_85_87, PasswordDatabase.MIGRATION_86_87, PasswordDatabase.MIGRATION_87_88, PasswordDatabase.MIGRATION_88_89) }.build()
+        .apply { if (migration) addMigrations(PasswordDatabase.MIGRATION_85_87, PasswordDatabase.MIGRATION_86_87, PasswordDatabase.MIGRATION_87_88, PasswordDatabase.MIGRATION_88_89, PasswordDatabase.MIGRATION_89_90) }.build()
     private fun columns(sql: SQLiteDatabase) = rows(sql).keys.associateWith { table ->
         sql.rawQuery("PRAGMA table_info(`$table`)", null).use { cursor -> buildList { while(cursor.moveToNext()) add(cursor.getString(1)) } }
     }
@@ -96,7 +96,7 @@ class MdbxSchema88MigrationTest {
             assertTrue(before.size >= 30)
             current(name).use { db ->
                 val sql = db.openHelper.writableDatabase
-                assertEquals(89, sql.version)
+                assertEquals(90, sql.version)
                 sql.query("SELECT COUNT(*) FROM passkey_transfer_states").use { assertTrue(it.moveToFirst()); assertEquals(0,it.getInt(0)) }
                 for (table in listOf("password_entries", "secure_items", "passkeys")) {
                     sql.query("SELECT mdbx_native_ref FROM $table").use {
@@ -142,9 +142,9 @@ class MdbxSchema88MigrationTest {
     @Test fun futureSchemaRefusesDestructiveDowngrade() {
         val name="mdbx-schema88-future-${UUID.randomUUID()}"
         try {
-            fixture(name,90); val before=raw(name).use { rows(it) }
+            fixture(name,91); val before=raw(name).use { rows(it) }
             current(name).use { assertTrue(runCatching { it.openHelper.writableDatabase }.isFailure) }
-            raw(name).use { assertEquals(90,it.version); assertEquals(before,rows(it)) }
+            raw(name).use { assertEquals(91,it.version); assertEquals(before,rows(it)) }
         } finally { context.deleteDatabase(name) }
     }
 }

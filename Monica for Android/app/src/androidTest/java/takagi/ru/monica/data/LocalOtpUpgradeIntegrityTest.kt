@@ -92,7 +92,7 @@ class LocalOtpUpgradeIntegrityTest {
                         PasswordDatabase.MIGRATION_81_82, PasswordDatabase.MIGRATION_82_83,
                         PasswordDatabase.MIGRATION_83_84, PasswordDatabase.MIGRATION_84_85,
                         PasswordDatabase.MIGRATION_85_87, PasswordDatabase.MIGRATION_87_88,
-                        PasswordDatabase.MIGRATION_88_89,
+                        PasswordDatabase.MIGRATION_88_89, PasswordDatabase.MIGRATION_89_90,
                     ).build()
                 try {
                     assertEquals(samples, upgraded.secureItemDao().getItemsByIds(samples.map { it.id }).sortedBy { it.id })
