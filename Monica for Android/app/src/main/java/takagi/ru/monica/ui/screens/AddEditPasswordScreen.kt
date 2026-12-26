@@ -15,6 +15,7 @@ import takagi.ru.monica.data.model.ProjectCredentialGroup
 import takagi.ru.monica.ui.components.ProjectCredentialEditor
 import takagi.ru.monica.ui.components.CredentialPasswordActions
 import takagi.ru.monica.ui.components.CredentialNoteField
+import takagi.ru.monica.ui.components.monicaFieldTextStyle
 import androidx.compose.animation.animateContentSize
 import kotlinx.serialization.json.jsonObject
 import takagi.ru.monica.data.model.PasswordContentBlocks
@@ -4078,7 +4079,7 @@ private fun PasswordEntryEditor(
                                                     )
                                                 },
                                                 leadingIcon = { Icon(Icons.Default.Lock, null) },
-                    textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                    textStyle = monicaFieldTextStyle(androidx.compose.ui.text.style.TextDirection.Ltr),
                                                 visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                                                 trailingIcon = {
                                                     CredentialPasswordActions(isPasswordVisible,
