@@ -3799,14 +3799,22 @@ class MdbxViewModel(
         var updated = 0
         var compareMs = 0L
         val importMs = measureTimeMillis {
-            val pendingUpdates = mutableListOf<PasswordEntry>()
             val logins = mutableListOf<Pair<MdbxStoredVaultEntry, JSONObject>>()
-            suspend fun flushPasswordUpdates() {
-                if (pendingUpdates.isEmpty()) return
-                // Decryption and comparison run outside Room. Recheck the original rows in
-                // the write transaction so a concurrent save cannot be overwritten.
+            suspend fun commitPasswordBatch(inserts: List<PasswordEntry>, pendingUpdates: List<PasswordEntry>): List<Long> {
+                if (inserts.isEmpty() && pendingUpdates.isEmpty()) return emptyList()
+                // Prepare ciphertext outside Room. Recheck both new and existing identities
+                // inside the transaction in case the editor saved while we were preparing.
+                var insertedIds = emptyList<Long>()
                 passwordEntryDao.commitLocalPasswordSave {
-                    val current = passwordEntryDao.getPasswordsByIds(pendingUpdates.map { it.id }).associateBy { it.id }
+                    checkSession()
+                    if (inserts.isNotEmpty()) {
+                        val entryIds = inserts.map { requireNotNull(it.replicaGroupId) }
+                        check(!passwordEntryDao.hasActiveMdbxPasswords(databaseId, entryIds)) {
+                            strings.get(R.string.mdbx_native_failed)
+                        }
+                    }
+                    val current = if (pendingUpdates.isEmpty()) emptyMap() else
+                        passwordEntryDao.getPasswordsByIds(pendingUpdates.map { it.id }).associateBy { it.id }
                     check(pendingUpdates.all { current[it.id] == existingPasswordsByEntryId.getValue(requireNotNull(it.replicaGroupId)) }) {
                         strings.get(R.string.mdbx_native_failed)
                     }
@@ -3822,9 +3830,14 @@ class MdbxViewModel(
                         })
                     }
                     if (changed.isNotEmpty()) passwordEntryDao.updatePasswordEntries(changed)
-                    updated += pendingUpdates.size
+                    if (inserts.isNotEmpty()) {
+                        insertedIds = passwordEntryDao.insertPasswordEntries(inserts)
+                        check(insertedIds.size == inserts.size && insertedIds.all { it > 0 })
+                    }
+                    checkSession()
                 }
-                pendingUpdates.clear()
+                updated += pendingUpdates.size
+                return insertedIds
             }
             entries.filter { stored -> !stored.deleted || runCatching { JSONObject(stored.payloadJson).let {
                 !it.optBoolean("device_sync_staging") && it.optLong("deleted_at", -1) != 0L
@@ -3859,24 +3872,27 @@ class MdbxViewModel(
                 compared += matches.size
                 var cursor = 0
                 checkSession()
-                val children = batch.mapIndexed { index, (stored, payload) ->
+                val (inserts, updates) = batch.mapIndexedNotNull { index, (stored, payload) ->
                     val existing = existingPasswordsByEntryId[stored.entryId]
-                    val passwordId = importPasswordEntry(
+                    preparePasswordEntry(
                         databaseId = databaseId,
                         stored = stored,
                         payload = payload,
                         existing = existing,
                         plainPassword = passwords[index],
                         passwordMatches = existing != null && matches[cursor++],
-                        nativeFolderIds = nativeFolderIds,
-                        pendingUpdates = pendingUpdates
+                        nativeFolderIds = nativeFolderIds
                     )
+                }.partition { it.id == 0L }
+                // Room returns IDs in insertion order. Only new rows consume an ID.
+                val insertedIds = commitPasswordBatch(inserts, updates).iterator()
+                checkSession()
+                val children = batch.map { (stored, payload) ->
+                    val passwordId = existingPasswordsByEntryId[stored.entryId]?.id ?: insertedIds.next()
                     importedPasswordIds[stored.entryId] = passwordId
                     importedPasswordIds[nativeKey(stored)] = passwordId
                     passwordId to payload
                 }
-                flushPasswordUpdates()
-                checkSession()
                 restorePasswordChildren(children)
             }
             checkSession()
@@ -4277,16 +4293,15 @@ class MdbxViewModel(
         }
     }
 
-    private suspend fun importPasswordEntry(
+    private fun preparePasswordEntry(
         databaseId: Long,
         stored: MdbxStoredVaultEntry,
         payload: JSONObject,
         existing: PasswordEntry?,
         plainPassword: String,
         passwordMatches: Boolean,
-        nativeFolderIds: Set<String>?,
-        pendingUpdates: MutableList<PasswordEntry>
-    ): Long {
+        nativeFolderIds: Set<String>?
+    ): PasswordEntry? {
         val entry = PasswordEntry(
             id = existing?.id ?: 0L,
             title = stored.title,
@@ -4333,17 +4348,12 @@ class MdbxViewModel(
             isGroupCover = existing?.isGroupCover ?: false
         ).let { takagi.ru.monica.repository.MdbxPasswordContentFields.readInto(payload, it, existing) }
             .copy(isDeleted = stored.deleted, deletedAt = if(stored.deleted) existing?.deletedAt ?: Date() else null)
-        if (existing == null) return passwordEntryDao.insertPasswordEntry(entry)
-        if (!passwordMatches || !existing.matchesMdbxMetadata(entry)) {
-            // A fresh process/lock reference is metadata, not a password change.
-            pendingUpdates += if (passwordMatches && takagi.ru.monica.security.LocalCipherEnvelope.format(existing.password) ==
-                takagi.ru.monica.security.LocalCipherEnvelope.Format.MDK) {
-                entry
-            } else {
-                entry.copy(password = securityManager.encryptData(plainPassword))
-            }
-        }
-        return existing.id
+        if (existing == null) return entry
+        if (passwordMatches && existing.matchesMdbxMetadata(entry)) return null
+        // A fresh process/lock reference is metadata, not a password change.
+        if (passwordMatches && takagi.ru.monica.security.LocalCipherEnvelope.format(existing.password) ==
+            takagi.ru.monica.security.LocalCipherEnvelope.Format.MDK) return entry
+        return entry.copy(password = securityManager.encryptData(plainPassword))
     }
 
     private suspend fun restorePasswordChildren(children: List<Pair<Long, JSONObject>>) {

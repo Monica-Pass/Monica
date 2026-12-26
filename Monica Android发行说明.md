@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 首次打开含大量密码的 MDBX 库时，分批写入本地密码列表，缩短等待列表和同步状态更新的时间。
 - 点击自定义的 Dock 小 FAB 或设置页预览中的小 FAB 时，会按应用的触觉反馈设置轻振。
 - 在设置页从「账号与同步」浮条直接上滑可滚动页面。按住片刻再上拉或向左滑可展开同步概览，展开和收起时有轻微阻尼与触觉反馈。
 - Dock 按下时立即显示单层小圆角，松开后平滑变圆。数据库筛选按钮增加触觉反馈，菜单减少首次展开时的动画开销。
@@ -120,6 +121,7 @@
 
 ## English
 
+- When you first open an MDBX vault with many passwords, Monica now updates the local password list in batches so the list and sync status are ready sooner.
 - Custom Dock FABs and their previews now follow the app’s haptic feedback settings when tapped.
 - Swipe up over Accounts and sync to scroll Settings. Pause briefly before dragging up or swipe toward the start edge to open the overview. Opening and closing have gentle resistance and haptic feedback.
 - Dock items now show one rounded rectangle on press and smoothly round out on release. Database filter buttons give haptic feedback and the menu initializes fewer animations when opening.

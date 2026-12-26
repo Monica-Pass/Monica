@@ -592,6 +592,11 @@ interface PasswordEntryDao {
     @Query("SELECT * FROM password_entries WHERE mdbx_database_id = :databaseId AND isDeleted = 0 AND isArchived = 0")
     suspend fun getByMdbxDatabaseIdSync(databaseId: Long): List<PasswordEntry>
 
+    @Query("""SELECT EXISTS(SELECT 1 FROM password_entries
+        WHERE mdbx_database_id = :databaseId AND replica_group_id IN (:entryIds)
+        AND isDeleted = 0 AND isArchived = 0)""")
+    suspend fun hasActiveMdbxPasswords(databaseId: Long, entryIds: List<String>): Boolean
+
     @Query("""
         SELECT * FROM password_entries
         WHERE mdbx_database_id = :databaseId AND replica_group_id IS NOT NULL

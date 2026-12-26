@@ -649,7 +649,7 @@ class MdbxAndroidIntegrationGuardTest {
                 folderIdFromPayloadBody.contains("if (explicitFolderId != null) return explicitFolderId")
         )
 
-        val importPasswordBody = viewModelSource.substringAfter("private suspend fun importPasswordEntry(")
+        val importPasswordBody = viewModelSource.substringAfter("private fun preparePasswordEntry(")
             .substringBefore("private suspend fun restoreCustomFields(")
         val importSecureItemBody = viewModelSource.substringAfter("private suspend fun importSecureItem(")
             .substringBefore("private fun remapImportedTotpBinding(")

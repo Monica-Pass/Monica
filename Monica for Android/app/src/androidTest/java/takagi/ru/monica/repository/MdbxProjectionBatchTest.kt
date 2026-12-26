@@ -10,15 +10,19 @@ import org.junit.Assert.*
 import org.junit.Test
 import takagi.ru.monica.autofill_ng.MdbxAutofillFixture
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.PasswordEntryDao
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.viewmodel.MdbxViewModel
+import uniffi.mdbx_ffi.MdbxWriteCommand
+import uniffi.mdbx_ffi.openVault
+import java.util.UUID
 
 class MdbxProjectionBatchTest : MdbxAutofillFixture() {
     override val useAppDatabaseForNativeWriters = true
-    private fun model() = MdbxViewModel(
+    private fun model(passwords: PasswordEntryDao = database.passwordEntryDao()) = MdbxViewModel(
         context.applicationContext as android.app.Application, database.localMdbxDatabaseDao(),
-        database.mdbxRemoteSourceDao(), database.passwordEntryDao(), database.secureItemDao(),
+        database.mdbxRemoteSourceDao(), passwords, database.secureItemDao(),
         database.passkeyDao(), database.attachmentDao(), database.customFieldDao(), security, backgroundOnly = true
     )
 
@@ -65,6 +69,70 @@ class MdbxProjectionBatchTest : MdbxAutofillFixture() {
             assertTrue(history.getHistoryByEntryIdSync(id).isEmpty())
         } finally {
             models.forEach { it.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun mixedBatchKeepsChildrenOnTheirNativePasswordsAcrossRefreshes() = runBlocking {
+        SessionManager.markUnlocked()
+        Mdbx2NativeReadSessions.updateForeground(true)
+        val vault = fixture()
+        val dao = database.passwordEntryDao()
+        val original = dao.insertPasswordEntry(PasswordEntry(title = "Old", website = "", username = "",
+            password = security.encryptData("old"), mdbxDatabaseId = vault.databaseId, replicaGroupId = vault.objectId))
+        val ids = List(3) { UUID.randomUUID().toString() }
+        val writer = openVault(vault.file.path, vaultPassword, "mixed-batch")
+        try {
+            writer.executeWriteOperation(UUID.randomUUID().toString(), "seed", ids.map { id ->
+                MdbxWriteCommand.CreateEntry(id, vault.folderId, "login", "Synthetic",
+                    """{"password_plain":"$id","custom_fields":[{"title":"Field","value":"$id"}],
+                        "password_history":[{"password":"old-$id","lastUsedAt":123}]}""")
+            })
+        } finally { writer.close() }
+        val model = model()
+        try {
+            model.refreshManagerProjection(vault.databaseId)
+            val rows = dao.getByMdbxDatabaseIdSync(vault.databaseId)
+            assertEquals(4, rows.size)
+            val existing = rows.single { it.replicaGroupId == vault.objectId }
+            assertEquals(original, existing.id)
+            assertEquals("native-secret", security.decryptData(existing.password))
+            for (id in ids) {
+                val row = rows.single { it.replicaGroupId == id }
+                assertEquals(id, security.decryptData(row.password))
+                assertEquals(id, database.customFieldDao().getFieldsByEntryIdSync(row.id).single().value)
+                val history = database.passwordHistoryDao().getHistoryByEntryIdSync(row.id).single()
+                assertEquals("old-$id", security.decryptData(history.password))
+            }
+            model.refreshManagerProjection(vault.databaseId)
+            assertEquals(rows.sortedBy { it.id }, dao.getByMdbxDatabaseIdSync(vault.databaseId).sortedBy { it.id })
+        } finally { model.viewModelScope.cancel() }
+    }
+
+    @Test fun editorInsertAfterProjectionScanSurvivesBatchCommit() = runBlocking {
+        SessionManager.markUnlocked()
+        Mdbx2NativeReadSessions.updateForeground(true)
+        val vault = fixture()
+        val dao = database.passwordEntryDao()
+        val saved = PasswordEntry(
+            title = "Saved by editor", website = "", username = "",
+            password = security.encryptData("editor"), mdbxDatabaseId = vault.databaseId,
+            replicaGroupId = vault.objectId
+        )
+        var savedId = 0L
+        val model = model(object : PasswordEntryDao by dao {
+            override suspend fun commitLocalPasswordSave(block: suspend () -> Unit) {
+                // Place the competing write deterministically between the scan and the transaction.
+                savedId = dao.insertPasswordEntry(saved)
+                dao.commitLocalPasswordSave(block)
+            }
+        })
+        try {
+            val result = runCatching { model.refreshManagerProjection(vault.databaseId) }
+            assertTrue(result.exceptionOrNull() is IllegalStateException)
+            assertTrue(savedId > 0)
+            assertEquals(saved.copy(id = savedId), dao.getByMdbxDatabaseIdSync(vault.databaseId).single())
+        } finally {
+            model.viewModelScope.cancel()
         }
     }
 
