@@ -47,10 +47,11 @@ internal val LocalWalletDetailMotion = staticCompositionLocalOf<WalletDetailMoti
 @Composable
 internal fun Modifier.walletDetailFieldEntrance(): Modifier {
     val motion = LocalWalletDetailMotion.current ?: return this
-    return graphicsLayer {
-        val progress = smoothStackProgress((motion.contentProgress() - 0.32f) / 0.68f)
-        alpha = progress
-        translationY = 8.dp.toPx() * (1f - progress)
+    return graphicsLayer { clip = true }.graphicsLayer {
+        val progress = smoothStackProgress((motion.contentProgress() - 0.48f) / 0.52f)
+        // The tile is already measured. Reveal its contents from behind the upper edge.
+        translationY = -minOf(size.height * 0.45f, 40.dp.toPx()) * (1f - progress)
+        alpha = smoothStackProgress(progress * 2.5f)
     }
 }
 
@@ -86,12 +87,8 @@ internal fun Modifier.walletDetailDrag(
             stackMotion.onBounds(Rect(left, position.y, left + width, position.y + width / CardFaceImageProcessor.CARD_ASPECT_RATIO))
         }.graphicsLayer { alpha = if (stackMotion.showHero()) 1f else 0f }
     } else Modifier.zIndex(1f).graphicsLayer {
-        val currentOffset = if (motionEnabled) pull.offset else 0f
-        val progress = (currentOffset / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
-        val scale = 1f - 0.03f * progress
-        translationY = currentOffset
-        scaleX = scale
-        scaleY = scale
+        // Keep the glyphs at their resting scale throughout a standalone pull and rebound.
+        translationY = if (motionEnabled) pull.offset else 0f
     }
     // Measure gestures in the stationary parent, outside the translated card layer.
     return pointerInput(scroll, stackMotion != null, pull, motionEnabled) {

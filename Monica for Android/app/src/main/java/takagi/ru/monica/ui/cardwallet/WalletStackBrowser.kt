@@ -878,6 +878,9 @@ internal fun WalletStackBrowser(
                             label = "wallet_stack_slot",
                         )
 
+                        // Reserve the last part of the gesture for handing off two aligned faces.
+                        fun cardTravelProgress() = if (showingDetail) (reveal / 0.95f).coerceAtMost(1f) else reveal
+
                         fun Modifier.cardLayer(overlay: Boolean): Modifier = graphicsLayer {
                             val progress = expansion.value
                             val travel = smoothStackProgress(progress / 0.65f)
@@ -891,8 +894,7 @@ internal fun WalletStackBrowser(
                             val layeredSlotY = deckTop + animatedSlot * gap
                             val layeredAnchorY = deckTop + anchorSlot * gap
 
-                            // Reserve the end of the gesture for blending two aligned faces.
-                            val cardTravel = if (showingDetail) (reveal / 0.95f).coerceAtMost(1f) else reveal
+                            val cardTravel = cardTravelProgress()
                             val pose = walletStackRevealPose(
                                 slot = slot,
                                 selectedSlot = selectedSlot,
@@ -1023,7 +1025,8 @@ internal fun WalletStackBrowser(
                                     card, Modifier.fillMaxSize(),
                                     folded = {
                                         val spread = smoothStackProgress((expansion.value - 0.32f) / 0.68f)
-                                        abs(coveredEdge()) * spread * (1f - reveal)
+                                        val unfold = if (slot == extractingSlot) cardTravelProgress() else 0f
+                                        abs(coveredEdge()) * spread * (1f - unfold)
                                     },
                                     bottom = { if (coveredEdge() < 0f) 1f else 0f },
                                 )

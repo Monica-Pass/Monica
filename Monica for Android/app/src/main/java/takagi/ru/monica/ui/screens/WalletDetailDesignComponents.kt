@@ -227,7 +227,7 @@ internal fun WalletDetailContentColumn(
 
 /**
  * Top card-face showcase preserving the exact card preview artwork while framing it with
- * subtle depth, press physics, and a compact metadata/customization strip directly beneath.
+ * subtle depth and a compact metadata/customization strip directly beneath.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -245,14 +245,6 @@ internal fun WalletHeroCardStage(
     pull: WalletDetailPull = remember { WalletDetailPull() },
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val animate = !LocalReduceAnimations.current && LocalExpansionAnimationsEnabled.current
-    val cardInteraction = remember { MutableInteractionSource() }
-    val cardPressed by cardInteraction.collectIsPressedAsState()
-    val cardScale by animateFloatAsState(
-        targetValue = if (cardPressed && enabled) 0.985f else 1f,
-        animationSpec = if (animate) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
-        label = "walletHeroCardScale",
-    )
 
     Column(
         modifier = modifier.fillMaxWidth().zIndex(1f),
@@ -266,14 +258,9 @@ internal fun WalletHeroCardStage(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
-                .walletDetailDrag(scrollState, onNavigateBack, pull)
-                .graphicsLayer {
-                    scaleX = cardScale
-                    scaleY = cardScale
-                },
+                .walletDetailDrag(scrollState, onNavigateBack, pull),
             shape = BankCardShape,
             shadowElevation = 4.dp,
-            interactionSource = cardInteraction,
         ) {
             CardFaceArtwork(
                 previewData = previewData,

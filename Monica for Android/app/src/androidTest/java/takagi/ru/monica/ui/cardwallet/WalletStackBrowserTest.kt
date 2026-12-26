@@ -5,11 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +57,10 @@ import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.WalletStack
 import takagi.ru.monica.data.model.BankCardData
+import takagi.ru.monica.data.model.CardFaceConfig
+import takagi.ru.monica.data.model.CardFaceDisplayMode
+import takagi.ru.monica.data.model.CardFaceLayout
+import takagi.ru.monica.ui.screens.WalletHeroCardStage
 
 @RunWith(AndroidJUnit4::class)
 class WalletStackBrowserTest {
@@ -135,7 +141,9 @@ class WalletStackBrowserTest {
                             },
                             detailContent = if (!inlineDetail) null else { card, back ->
                                 if (detailReady != null) {
-                                    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(20.dp)) {
+                                    // The test detail has no scroller. Leave room for its field even in landscape.
+                                    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().padding(20.dp)
+                                        .wrapContentWidth().widthIn(max = 320.dp)) {
                                         if (detailReady()) {
                                             Box(Modifier.fillMaxWidth().aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
                                                 .testTag("detail_face").walletDetailDrag(rememberScrollState(), back).background(Color.Red))
@@ -304,6 +312,43 @@ class WalletStackBrowserTest {
         assertTrue(orders.isEmpty())
     }
 
+    @Test fun foldedNumberTravelsBetweenPositionsAndRetracesItsPath() {
+        var fold by mutableStateOf(1f)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.widthIn(max = 328.dp).fillMaxWidth().aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
+                    .background(Color.Black).testTag("lettering")) {
+                    WalletLettering(
+                        pass = CardFacePreviewData(title = "Demo", identifier = "1234567890123456"),
+                        style = CardFaceConfig(displayMode = CardFaceDisplayMode.CARD_NUMBER_ONLY),
+                        ink = Color.White, accent = Color.White, shadow = null,
+                        reservedTopEndWidth = 0.dp, folded = { fold }, bottom = { 1f },
+                    )
+                }
+            }
+        }
+        // The number is the only ink. Two labels cross-fading at opposite edges would
+        // leave the middle empty, even if their combined center of mass were correct.
+        fun numberY(fraction: Float): Float {
+            compose.runOnIdle { fold = fraction }
+            val face = compose.onNodeWithTag("lettering").captureToImage().asAndroidBitmap()
+            val pixels = IntArray(face.width * face.height)
+            face.getPixels(pixels, 0, face.width, 0, 0, face.width, face.height)
+            val rows = (0 until face.height).filter { y ->
+                (0 until face.width).any { x -> android.graphics.Color.red(pixels[y * face.width + x]) > 80 }
+            }
+            assertTrue("Number disappeared at fold $fraction", rows.isNotEmpty())
+            assertTrue("Number split at fold $fraction", rows.last() - rows.first() < face.height / 4)
+            return (rows.first() + rows.last()) / (2f * face.height)
+        }
+        val edge = numberY(1f)
+        val middle = numberY(.5f)
+        val open = numberY(0f)
+        assertTrue(edge > middle + .15f && middle > open + .15f)
+        assertEquals(middle, numberY(.5f), .02f)
+        assertEquals(open, numberY(0f), .02f)
+    }
+
     @Test fun lateDetailKeepsTheCardOpaqueWhileFieldsFadeIn() {
         var ready by mutableStateOf(false)
         showBrowser(count = 2, inlineDetail = true, detailReady = { ready })
@@ -320,7 +365,7 @@ class WalletStackBrowserTest {
                     android.graphics.Color.red(pixel) >= 180 && android.graphics.Color.green(pixel) <= 10 &&
                         android.graphics.Color.blue(pixel) <= 10
                 }
-                assertTrue("Expected an opaque card, found $redPixels red pixels in ${image.width}x${image.height}", redPixels > image.width / 4)
+                assertTrue("Expected an opaque card, found $redPixels red pixels in ${image.width}x${image.height}", redPixels > minOf(image.width, image.height) / 4)
                 return image
             }
             compose.mainClock.advanceTimeByFrame()
@@ -372,6 +417,55 @@ class WalletStackBrowserTest {
         card.assertIsDisplayed()
         assertEquals(2L, focused.get())
         assertEquals(1, detailOpens.get())
+        assertEquals(0, dismissals.get())
+    }
+
+    @Test fun standaloneBankNumberKeepsItsPositionDuringPullAndRebound() {
+        val pull = WalletDetailPull()
+        val config = CardFaceConfig(layout = CardFaceLayout.Bank)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
+                    WalletHeroCardStage(
+                        scrollState = rememberScrollState(), onNavigateBack = { dismissals.incrementAndGet() },
+                        previewData = CardFacePreviewData(title = "Demo", identifier = "1234567890123456", config = config),
+                        config = config, bitmap = null, enabled = true, showCustomizeChip = false,
+                        onCustomizeClick = {}, typeBadge = {}, modifier = Modifier.widthIn(max = 360.dp).testTag("stage"),
+                        pull = pull,
+                    )
+                }
+            }
+        }
+        val root = compose.onRoot()
+        val stage = compose.onNodeWithTag("stage").fetchSemanticsNode().boundsInRoot
+        val height = stage.width / CardFaceImageProcessor.CARD_ASPECT_RATIO
+        // Only the number is bright in this band between the heading and the divider.
+        fun numberSpan(): IntRange {
+            val image = root.captureToImage().asAndroidBitmap()
+            val top = stage.top + pull.offset
+            val rows = (top + height * .48f).toInt()..(top + height * .79f).toInt()
+            val columns = (0 until image.width).filter { x ->
+                rows.any { y -> android.graphics.Color.green(image.getPixel(x, y)) > 180 }
+            }
+            assertTrue("Missing card number", columns.isNotEmpty())
+            return columns.first()..columns.last()
+        }
+        val resting = numberSpan()
+        root.performTouchInput {
+            down(stage.center)
+            moveBy(Offset(0f, stage.height * .3f))
+        }
+        // A fractional translation can shift the first antialiased pixel across the threshold.
+        fun assertAligned(span: IntRange) {
+            assertTrue("Number moved from $resting to $span",
+                abs(resting.first - span.first) <= 1 && abs(resting.last - span.last) <= 1)
+        }
+        assertAligned(numberSpan())
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) assertTrue(pull.offset > 0f)
+        root.performTouchInput { cancel() }
+        compose.waitForIdle()
+        assertEquals(0f, pull.offset, 0f)
+        assertAligned(numberSpan())
         assertEquals(0, dismissals.get())
     }
 
