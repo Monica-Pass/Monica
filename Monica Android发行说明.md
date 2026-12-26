@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复下拉 KeePass 数据库详情面板时，面板在屏幕顶部附近来回跳动的问题。
 - MDBX 路径栏和同步按钮上下对齐，状态文字换行时两侧一起增高。
 - 首次打开含大量密码的 MDBX 库时，分批写入本地密码列表，缩短等待列表和同步状态更新的时间。
 - 点击自定义的 Dock 小 FAB 或设置页预览中的小 FAB 时，会按应用的触觉反馈设置轻振。
@@ -122,6 +123,7 @@
 
 ## English
 
+- Fixed a jump near the top of the screen when dragging down the KeePass database details sheet.
 - The MDBX path bar and sync button now match heights and grow together when the status text wraps.
 - When you first open an MDBX vault with many passwords, Monica now updates the local password list in batches so the list and sync status are ready sooner.
 - Custom Dock FABs and their previews now follow the app’s haptic feedback settings when tapped.

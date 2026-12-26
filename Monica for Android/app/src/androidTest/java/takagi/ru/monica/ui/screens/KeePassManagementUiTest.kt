@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -289,6 +290,35 @@ class KeePassManagementUiTest {
             onRepairPermission = { events += "permission" }, onKeepKeyFileCopy = { events += "key-copy" },
             onExportKeyFileCopy = { events += "key-export" }, onDeleteKeyFileCopy = { events += "key-delete" },
             onOpenNativeManager = { events += "browse" })
+    }
+
+    @Test fun syncingDetailFollowsDownwardDragAndSettlesBack() {
+        // A two-line title puts the expanded sheet close to the status bar on a phone.
+        val database = databases[1].copy(
+            name = "Cloud\nDrive",
+            sourceType = KeePassDatabaseSourceType.REMOTE_WEBDAV,
+            lastSyncStatus = KeePassSyncStatus.SYNCING,
+        )
+        show(shell = false) { Detail(database) }
+        val dialog = compose.onNode(isDialog())
+        val browse = compose.onNodeWithTag("keepass_browse_database")
+        fun buttonTop() = browse.fetchSemanticsNode().boundsInWindow.top
+        val start = buttonTop()
+        val step = with(compose.density) { 4.dp.toPx() }
+        dialog.performTouchInput { down(center) }
+        val positions = List(20) { index ->
+            val distance = if (index % 2 == 0) step * 2 else step / 2
+            dialog.performTouchInput { moveBy(Offset(0f, distance), delayMillis = 32L) }
+            buttonTop()
+        }
+        dialog.performTouchInput {
+            advanceEventTime(200L)
+            up()
+        }
+        assertTrue("Sheet moved against the drag: $positions", positions.zipWithNext().all { (a, b) -> b >= a - 1f })
+        assertTrue("Sheet did not follow the drag: $positions", positions.last() > start + step * 10)
+        assertEquals(start, buttonTop(), 1f)
+        assertTrue(events.isEmpty())
     }
 
     @Test fun detailsKeepStorageActionsConflictsAndRemovalConfirmation() {

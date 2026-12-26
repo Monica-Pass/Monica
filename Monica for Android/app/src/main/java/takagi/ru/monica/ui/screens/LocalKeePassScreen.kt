@@ -759,6 +759,10 @@ internal fun KeePassDatabaseDetailBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = { dismissSheet() },
+        // Reserve the status bar before Material measures the expanded anchor. Otherwise
+        // dragging a nearly full sheet changes its own height as it consumes the top inset.
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = databaseManagementPageBackgroundColor(),
