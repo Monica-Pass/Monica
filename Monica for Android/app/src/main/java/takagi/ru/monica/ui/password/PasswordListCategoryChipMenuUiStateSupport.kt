@@ -43,38 +43,43 @@ internal fun rememberCategoryMenuUiState(): PasswordCategoryMenuUiState {
     var showDeferredFolderSection by remember { mutableStateOf(false) }
     // 初始值用 rememberSaveable 保证进程内旋转等场景不丢失，
     // 同时通过 LaunchedEffect 从 DataStore 读取跨进程持久化的值。
-    var quickFiltersExpanded by rememberSaveable { mutableStateOf(true) }
-    var foldersExpanded by rememberSaveable { mutableStateOf(true) }
+    var quickFiltersExpanded by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var foldersExpanded by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var isExpandedStateLoaded by remember { mutableStateOf(false) }
     var categoryEditMode by remember { mutableStateOf(false) }
     var categoryActionTarget by remember { mutableStateOf<Category?>(null) }
     var renameCategoryTarget by remember { mutableStateOf<Category?>(null) }
     var renameCategoryInput by remember { mutableStateOf("") }
 
+    // Folder availability is independent of preference I/O and animation setup.
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        showDeferredFolderSection = true
+    }
     // 启动时从 DataStore 恢复持久化的展开状态
     LaunchedEffect(Unit) {
         val initialQuickFiltersExpanded = settingsManager.categoryMenuQuickFiltersExpandedFlow.first()
         val initialFoldersExpanded = settingsManager.categoryMenuFoldersExpandedFlow.first()
-        quickFiltersExpanded = initialQuickFiltersExpanded
-        foldersExpanded = initialFoldersExpanded
+        // A tap or a restored choice takes precedence over a late preference read.
+        if (quickFiltersExpanded == null) quickFiltersExpanded = initialQuickFiltersExpanded
+        if (foldersExpanded == null) foldersExpanded = initialFoldersExpanded
         // 等两帧再启用动画：第一帧让 state 变化触发 recompose（此时 animate=false 不播放动画），
         // 第二帧才允许后续用户操作触发动画。
         withFrameNanos { }
         withFrameNanos { }
         isExpandedStateLoaded = true
-        showDeferredFolderSection = true
     }
 
     return PasswordCategoryMenuUiState(
         showDeferredFolderSection = showDeferredFolderSection,
-        quickFiltersExpanded = quickFiltersExpanded,
+        quickFiltersExpanded = quickFiltersExpanded ?: true,
         onQuickFiltersExpandedChange = { newValue ->
             quickFiltersExpanded = newValue
             coroutineScope.launch(Dispatchers.IO) {
                 settingsManager.updateCategoryMenuQuickFiltersExpanded(newValue)
             }
         },
-        foldersExpanded = foldersExpanded,
+        foldersExpanded = foldersExpanded ?: true,
         onFoldersExpandedChange = { newValue ->
             foldersExpanded = newValue
             coroutineScope.launch(Dispatchers.IO) {

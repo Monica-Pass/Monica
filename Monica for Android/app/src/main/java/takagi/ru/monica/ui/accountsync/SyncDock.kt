@@ -4,7 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -20,6 +25,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +37,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.notifications.LoginRequestNotifications
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,7 +46,9 @@ import kotlin.math.abs
 
 @Composable
 internal fun BoxScope.SyncDock(
-    searching: Boolean, searchProgress: Float, bottom: PaddingValues, search: @Composable (Modifier) -> Unit,
+    searching: Boolean, searchProgress: Float, bottom: PaddingValues,
+    settingsScroll: ScrollState,
+    search: @Composable (Modifier) -> Unit,
 ) {
     val host = LocalAccounts.current
     if (host == null) {
@@ -51,7 +60,7 @@ internal fun BoxScope.SyncDock(
     val onReview = LoginRequestNotifications::open
     val onManage = { id: String? -> host.manage(id, accounts.isEmpty()) }
     val onSyncAll = { accounts.filterNot { it.needsLogin }.flatMap { it.vaults }.forEach { it.sync?.invoke() } }
-    val enabled = takagi.ru.monica.ui.components.localExpressiveMotionEnabled()
+    val enabled by rememberUpdatedState(takagi.ru.monica.ui.components.localExpressiveMotionEnabled())
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val horizontalSign = if (rtl) -1f else 1f
@@ -61,7 +70,9 @@ internal fun BoxScope.SyncDock(
     var dragging by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
-    fun settle(open: Boolean, velocity: Float = 0f) {
+    val feedback by rememberUpdatedState(rememberHapticFeedback())
+    fun settle(open: Boolean, velocity: Float = 0f, userAction: Boolean = true) {
+        if (userAction && open != expanded) feedback.performLightClick()
         settling?.cancel()
         if (!open && scroll.value != 0) scope.launch { scroll.scrollTo(0) }
         expanded = open
@@ -73,7 +84,7 @@ internal fun BoxScope.SyncDock(
         }
         settling = scope.launch {
             animate(progress, target, initialVelocity = velocity.coerceIn(-5f, 5f),
-                animationSpec = spring(dampingRatio = .82f, stiffness = 410f)) { value, _ -> progress = value.coerceIn(0f, 1f) }
+                animationSpec = spring(dampingRatio = .9f, stiffness = 360f)) { value, _ -> progress = value.coerceIn(0f, 1f) }
             progress = target
         }
     }
@@ -81,7 +92,7 @@ internal fun BoxScope.SyncDock(
     val active = expanded || dragging || p > 0f
     val reviewingLogin = LoginRequestNotifications.review != null
     LaunchedEffect(reviewingLogin) {
-        if (reviewingLogin && active) settle(false)
+        if (reviewingLogin && active) settle(false, userAction = false)
     }
     BackHandler(active) { settle(false) }
     val count = notices.sumOf { it.count }
@@ -140,34 +151,65 @@ internal fun BoxScope.SyncDock(
         val height = lerp(56.dp, targetHeight.coerceAtMost(limit), p)
         val distance = with(density) { (contentHeight - 56.dp).coerceIn(100.dp, 210.dp).toPx() }
         val travel by rememberUpdatedState(distance)
-        val settleNow by rememberUpdatedState(::settle)
-        val gesture = Modifier.pointerInput(searching, reviewingLogin, enabled, rtl) {
-            if (searching || reviewingLogin) return@pointerInput
-            val tracker = VelocityTracker()
-            var displacement = Offset.Zero
-            var axis = 0
-            var span = 1f
-            detectDragGestures(
-                onDragStart = {
-                    settling?.cancel()
-                    span = travel
-                    axis = 0
-                    dragging = true
-                    tracker.resetTracking()
-                    displacement = Offset.Zero
-                },
-                onDragCancel = { settleNow(expanded, 0f) },
-                onDragEnd = {
+        // A swipe starting on the floating pill should scroll and fling the underlying list.
+        val pageScroll = Modifier.scrollable(
+            state = settingsScroll,
+            orientation = Orientation.Vertical,
+            reverseDirection = true,
+            enabled = !active && !searchActive && !reviewingLogin,
+        )
+        val gesture = Modifier.pointerInput(searchActive, reviewingLogin, settingsScroll, rtl) {
+            if (searchActive || reviewingLogin) return@pointerInput
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                // Decide once, before the pill moves. A slow swipe is still a list scroll.
+                val slop = viewConfiguration.touchSlop
+                var held = true
+                var start = down
+                var delta = Offset.Zero
+                do {
+                    start = awaitPointerEvent().changes.singleOrNull() ?: return@awaitEachGesture
+                    if (start.id != down.id || start.isConsumed || !start.pressed) return@awaitEachGesture
+                    delta = start.position - down.position
+                    if (start.uptimeMillis - down.uptimeMillis < 180L && delta.getDistance() > slop / 2f) {
+                        held = false
+                    }
+                } while (delta.getDistance() <= slop)
+                val horizontal = abs(delta.x) > abs(delta.y) * 1.25f
+                if (!expanded && !horizontal && !(held && delta.y < 0f)) return@awaitEachGesture
+                start.consume()
+                var displacement = delta * (1f - slop / delta.getDistance())
+                settling?.cancel()
+                dragging = true
+                val origin = progress
+                val span = travel * 1.12f
+                val tracker = VelocityTracker()
+                fun update(time: Long) {
+                    tracker.addPosition(time, displacement)
+                    val distance = if (horizontal) displacement.x * horizontalSign else displacement.y
+                    progress = (origin - distance / span).coerceIn(0f, 1f)
+                }
+                update(start.uptimeMillis)
+                var released = false
+                try {
+                    released = drag(start.id) { change ->
+                        displacement += change.positionChange()
+                        change.consume()
+                        update(change.uptimeMillis)
+                    }
+                } finally {
                     val v = tracker.calculateVelocity()
-                    val speed = -(if (axis == 1) v.x * horizontalSign else v.y) / span
-                    settleNow(if (abs(speed) > 2.8f) speed > 0 else progress > .45f, speed)
-                },
-            ) { change, delta ->
-                if (axis == 0) axis = if (abs(delta.x) > abs(delta.y)) 1 else 2
-                displacement += delta
-                tracker.addPosition(change.uptimeMillis, displacement)
-                change.consume()
-                progress = (progress - (if (axis == 1) delta.x * horizontalSign else delta.y) / span).coerceIn(0f, 1f)
+                    val speed = -(if (horizontal) v.x * horizontalSign else v.y) / span
+                    // A fast flick still needs meaningful travel. Cancellation returns quietly.
+                    val fling = abs(speed) > 2.8f && abs(progress - origin) >= .2f
+                    val open = when {
+                        !released -> expanded
+                        fling -> speed > 0f
+                        expanded -> progress >= .45f
+                        else -> progress > .55f
+                    }
+                    settle(open, if (released) speed else 0f, released)
+                }
             }
         }
         Box(Modifier.padding(end = gap * (1f - p)).size(width, height)
@@ -180,7 +222,7 @@ internal fun BoxScope.SyncDock(
                 shape = RoundedCornerShape(lerp(28.dp, 32.dp, p))
                 clip = true
             }.background(lerp(colors.secondaryContainer, colors.surfaceContainerHigh, p))
-            .then(gesture).testTag("sync_dock")) {
+            .then(pageScroll).then(gesture).testTag("sync_dock")) {
 
 
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
@@ -202,7 +244,10 @@ internal fun BoxScope.SyncDock(
                         if (!searching) expand(expandLabel) { settle(true); true }
                     }
                     .clickable(interactions, ripple(), enabled = !searching, role = Role.Button,
-                        onClick = { event?.let { onReview(it.service) } ?: onManage(null) })
+                        onClick = {
+                            feedback.performLightClick()
+                            event?.let { onReview(it.service) } ?: onManage(null)
+                        })
                     .padding(end = 13.dp), contentAlignment = Alignment.CenterEnd) {
                     if (count > 0 && !searchActive) {
                         Badge(Modifier.graphicsLayer {

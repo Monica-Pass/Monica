@@ -817,7 +817,7 @@ fun SettingsScreen(
 
             // Layer 2: Floating Search FAB <-> Gaussian-Blurred Bottom Search Dock.
             Box(Modifier.align(Alignment.BottomCenter).readableWidth().fillMaxSize()) {
-                SyncDock(settingsSearchOpen, expandProgress.value, dockPadding) { dockModifier ->
+                SyncDock(settingsSearchOpen, expandProgress.value, dockPadding, scrollState) { dockModifier ->
                     SettingsFloatingSearchDock(
                         searchOpen = settingsSearchOpen,
                         expandProgress = expandProgress,

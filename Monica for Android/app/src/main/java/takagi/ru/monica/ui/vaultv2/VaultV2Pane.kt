@@ -134,6 +134,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.screens.key
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.screens.toTrashScopeFilter
@@ -3617,7 +3618,7 @@ fun VaultV2Pane(
 						}
 					}
 					if (!state.isArchiveView) {
-						IconButton(onClick = { isStorageFilterSheetVisible = true }) {
+						IconButton(onClick = hapticClick { isStorageFilterSheetVisible = true }) {
 							Icon(
 								imageVector = Icons.Default.Folder,
 								contentDescription = stringResource(R.string.category),

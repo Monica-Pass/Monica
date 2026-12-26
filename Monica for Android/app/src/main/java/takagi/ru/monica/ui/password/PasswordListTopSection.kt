@@ -48,6 +48,7 @@ import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.bitwarden.ui.UnlockVaultDialog
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
@@ -252,7 +253,7 @@ internal fun PasswordListTopSection(
                 }
 
                 if (!isArchiveView) {
-                    IconButton(onClick = { onCategorySheetVisibleChange(true) }) {
+                    IconButton(onClick = hapticClick { onCategorySheetVisibleChange(true) }) {
                         Icon(
                             imageVector = Icons.Default.Folder,
                             contentDescription = stringResource(R.string.category),

@@ -94,6 +94,7 @@ import takagi.ru.monica.ui.category.rememberCategoryManagementState
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.res.stringResource
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.components.M3IdentityVerifyDialog
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
 import takagi.ru.monica.ui.components.ExpressiveTopBar
@@ -538,22 +539,12 @@ fun NoteListScreen(
                 searchHint = stringResource(R.string.search),
                 onActionPillBoundsChanged = { bounds -> categoryPillBoundsInWindow = bounds },
                 actions = {
-                    if (settings.categorySelectionUiMode == takagi.ru.monica.data.CategorySelectionUiMode.CHIP_MENU) {
-                        IconButton(onClick = { isCategorySheetVisible = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Folder,
-                                contentDescription = stringResource(R.string.category),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = { isCategorySheetVisible = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Folder,
-                                contentDescription = stringResource(R.string.category),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                    IconButton(onClick = hapticClick { isCategorySheetVisible = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Folder,
+                            contentDescription = stringResource(R.string.category),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     // 搜索按钮
                     IconButton(onClick = { isSearchExpanded = true }) {

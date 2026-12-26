@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -31,7 +32,7 @@ class LoginReviewEntryTest {
 
     private fun expandOverview() {
         compose.onNodeWithTag("sync_dock").performTouchInput {
-            swipe(center, center - Offset(0f, 210.dp.toPx()))
+            swipe(center, center - Offset(170.dp.toPx(), 0f))
         }
         compose.onNodeWithTag("sync_overview").assertIsDisplayed()
     }
@@ -45,7 +46,7 @@ class LoginReviewEntryTest {
             compose.setContent {
                 CompositionLocalProvider(LocalAccounts provides host) {
                     MonicaTheme {
-                        Box { SyncDock(false, 0f, PaddingValues(0.dp)) {} }
+                        Box { SyncDock(false, 0f, PaddingValues(0.dp), rememberScrollState()) {} }
                         LoginRequestNotifications.Observe(browser, autoOpen, requestId = if (autoOpen) "second" else "first") { dismiss ->
                             LoginApprovalSheet(LoginService.Bitwarden, dismiss) { Text("Browser review") }
                         }
@@ -81,7 +82,7 @@ class LoginReviewEntryTest {
                 CompositionLocalProvider(LocalAccounts provides host, LocalDensity provides Density(density, 1.5f)) {
                     MonicaTheme {
                         Box(Modifier.size(320.dp, 260.dp)) {
-                            SyncDock(false, 0f, PaddingValues(0.dp)) {}
+                            SyncDock(false, 0f, PaddingValues(0.dp), rememberScrollState()) {}
                         }
                         LoginRequestNotifications.Observe(browser, false) { Text("Browser review") }
                         LoginRequestNotifications.Observe(steam, false) { dismiss ->

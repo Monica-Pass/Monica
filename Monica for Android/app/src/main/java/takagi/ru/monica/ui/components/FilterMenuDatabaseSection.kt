@@ -61,19 +61,22 @@ internal fun <T> FilterMenuDatabaseSection(
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     var width by remember { mutableStateOf(0) }
-    Column(modifier.fillMaxWidth().onSizeChanged { width = it.width },
+    val largeList = items.size > EagerDatabaseChipLimit
+    val measureWidth = if (largeList) Modifier.onSizeChanged { width = it.width } else Modifier
+    Column(modifier.fillMaxWidth().then(measureWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterMenuSectionHeader(stringResource(R.string.category_selection_menu_databases),
             showExpanded, if (collapsible) ({ expanded = !expanded }) else null,
             Modifier.testTag(if (collapsible) "database_expand_toggle" else "database_static_header"))
         // Retain virtualization for unusually large database lists.
-        if (items.size > EagerDatabaseChipLimit) {
+        if (largeList) {
             DatabaseFilterChipContent(items, showExpanded, isSelected, onSelect,
                 availableWidth = width.takeIf { it > 0 }?.let { with(density) { it.toDp() } })
         } else {
             val chip: @Composable (DatabaseFilterChipItem<T>) -> Unit = { item ->
                 MonicaExpressiveFilterChip(isSelected(item.value), { onSelect(item.value) },
                     item.label, leadingIcon = item.icon, statusDotColor = item.statusDotColor,
+                    animated = false,
                     modifier = Modifier.testTag("database_filter_" + item.key))
             }
             // Keep one animated viewport when replacing the single row with

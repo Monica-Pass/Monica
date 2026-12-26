@@ -86,6 +86,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.DockEntry as Entry
 import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.haptic.hapticClick
 
 @Composable
 internal fun DockStage(
@@ -576,7 +577,7 @@ private fun MiniSlotFab(
     val description = "$slotName, $valueLabel"
 
     Surface(
-        onClick = onClick,
+        onClick = hapticClick(onClick),
         interactionSource = interactionSource,
         shape = RoundedCornerShape(cornerRadius),
         color = containerColor,

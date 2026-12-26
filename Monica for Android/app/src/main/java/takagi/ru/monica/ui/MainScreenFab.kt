@@ -274,7 +274,7 @@ internal fun BoxScope.MainScreenFabOverlay(
                                 .combinedClickable(
                                     interactionSource = backToTopInteractionSource,
                                     indication = null,
-                                    onClick = onBackToTop,
+                                    onClick = hapticClick(onBackToTop),
                                     onLongClick = {
                                         if (currentTab != BottomNavItem.VaultV2) {
                                             onFastScrollStripVisibleChange(true)

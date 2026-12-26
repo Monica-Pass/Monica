@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import takagi.ru.monica.R
 import takagi.ru.monica.data.DockEntry
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.main.navigation.fullLabelRes
 import takagi.ru.monica.ui.main.navigation.toBottomNavItem
 import takagi.ru.monica.ui.screens.rememberSearchImeBottom
@@ -89,7 +90,7 @@ internal fun DockAction(entry: DockEntry, searchEndOffset: Dp = 0.dp, onClick: (
     val close = search?.expanded?.value == true
     val position = if (search != null) Modifier.aboveSearchKeyboard(close, searchEndOffset) else Modifier
     SmallFloatingActionButton(
-        onClick = search?.toggle?.value ?: onClick,
+        onClick = hapticClick(search?.toggle?.value ?: onClick),
         modifier = position.testTag("shortcut_${entry.name}"),
         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,

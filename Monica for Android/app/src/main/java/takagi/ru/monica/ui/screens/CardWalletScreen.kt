@@ -102,6 +102,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.bitwarden.sync.isUserVisibleSyncInProgress
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.sync.VaultSyncStatus
@@ -891,20 +892,11 @@ fun CardWalletScreen(
             searchHint = stringResource(R.string.topbar_search_hint),
             onActionPillBoundsChanged = { bounds -> categoryPillBoundsInWindow = bounds },
             actions = {
-                if (appSettings.categorySelectionUiMode == takagi.ru.monica.data.CategorySelectionUiMode.CHIP_MENU) {
-                    IconButton(onClick = { showCategoryFilterDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = stringResource(R.string.category)
-                        )
-                    }
-                } else {
-                    IconButton(onClick = { showCategoryFilterDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = stringResource(R.string.category)
-                        )
-                    }
+                IconButton(onClick = hapticClick { showCategoryFilterDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Folder,
+                        contentDescription = stringResource(R.string.category)
+                    )
                 }
                 IconButton(onClick = { isSearchExpanded = true }) {
                     Icon(

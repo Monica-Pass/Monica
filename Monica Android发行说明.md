@@ -4,6 +4,9 @@
 
 ## 中文
 
+- 点击自定义的 Dock 小 FAB 或设置页预览中的小 FAB 时，会按应用的触觉反馈设置轻振。
+- 在设置页从「账号与同步」浮条直接上滑可滚动页面。按住片刻再上拉或向左滑可展开同步概览，展开和收起时有轻微阻尼与触觉反馈。
+- Dock 按下时立即显示单层小圆角，松开后平滑变圆。数据库筛选按钮增加触觉反馈，菜单减少首次展开时的动画开销。
 - 开启自动匹配时也可直接点选内置卡面。点选后会关闭自动匹配、立即更新预览并提供触觉反馈。连续切换卡面时只在保存时处理最终选中的图片，避免按钮闪烁和页面跳动。
 - 从订阅中选择卡面或图标时，即使图片仍在加载或订阅正在刷新，也可用左上角箭头或系统返回键取消请求并回到订阅列表。
 - 修复 Bitwarden 登录项保存两步验证码时可能多出本地副本、同步误报失败的问题。编辑绑定的验证码会打开所属登录项，网页端修改或清空验证码后，验证器列表会按同一保险库内的条目修订时间更新。
@@ -117,6 +120,9 @@
 
 ## English
 
+- Custom Dock FABs and their previews now follow the app’s haptic feedback settings when tapped.
+- Swipe up over Accounts and sync to scroll Settings. Pause briefly before dragging up or swipe toward the start edge to open the overview. Opening and closing have gentle resistance and haptic feedback.
+- Dock items now show one rounded rectangle on press and smoothly round out on release. Database filter buttons give haptic feedback and the menu initializes fewer animations when opening.
 - Tapping a built-in card face turns off automatic matching, updates the preview immediately and gives haptic feedback. Only the final selection is encoded when you save, so switching designs no longer makes the controls flash or shift.
 - When choosing a card face or icon from a subscription, use the back arrow or system Back to cancel a pending download or refresh and return to the subscription list.
 - Fixed duplicate local authenticators and spurious sync failures when saving a Bitwarden login with a two-step verification code. Editing a bound code opens its login. After a web edit or removal, the authenticator list uses the latest synced revision of that item in the same vault.

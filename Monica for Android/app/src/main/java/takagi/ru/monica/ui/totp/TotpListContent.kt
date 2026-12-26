@@ -164,6 +164,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.bitwarden.sync.isUserVisibleSyncInProgress
 import takagi.ru.monica.bitwarden.ui.BitwardenAutoSyncEffect
 import takagi.ru.monica.repository.KeePassCompatibilityBridge
@@ -722,22 +723,12 @@ fun TotpListContent(
             onActionPillBoundsChanged = { bounds -> ui.categoryPillBoundsInWindow.value = bounds },
             actions = {
                 // 分类选择按钮
-                if (appSettings.categorySelectionUiMode == takagi.ru.monica.data.CategorySelectionUiMode.CHIP_MENU) {
-                    IconButton(onClick = { isCategorySheetVisible = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = stringResource(R.string.category),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    IconButton(onClick = { isCategorySheetVisible = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = stringResource(R.string.category),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                IconButton(onClick = hapticClick { isCategorySheetVisible = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Folder,
+                        contentDescription = stringResource(R.string.category),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 // 搜索按钮
                 IconButton(onClick = { isSearchExpanded = true }) {

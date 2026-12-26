@@ -207,7 +207,34 @@ class SettingsSearchInstrumentedTest {
         show(dark = true, large = large, dock = true)
         compose.onNodeWithTag("sync_manage").assertIsDisplayed()
         snapshot("dock")
-        compose.onNodeWithTag("sync_dock").performTouchInput { swipe(center, center - Offset(0f, 240.dp.toPx())) }
+        val dock = compose.onNodeWithTag("sync_dock")
+        val hero = compose.onNodeWithTag("settings_plus_card")
+        val before = hero.fetchSemanticsNode().positionInRoot.y
+        val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        dock.performTouchInput {
+            if (large) {
+                swipe(center, center - Offset(12.dp.toPx(), 120.dp.toPx()), 220)
+            } else {
+                down(center)
+                moveTo(center - Offset(0f, touchSlop * .75f), 120L)
+                moveTo(center - Offset(0f, 24.dp.toPx()), 120L)
+                moveTo(center - Offset(0f, 120.dp.toPx()))
+                up()
+            }
+        }
+        compose.onNodeWithTag("sync_overview").assertDoesNotExist()
+        check(hero.fetchSemanticsNode().positionInRoot.y < before)
+        dock.performTouchInput {
+            if (large) {
+                swipe(center, center - Offset(190.dp.toPx(), 0f))
+            } else {
+                down(center)
+                advanceEventTime(210L)
+                moveTo(center - Offset(0f, 30.dp.toPx()))
+                moveTo(center - Offset(0f, 240.dp.toPx()))
+                up()
+            }
+        }
         compose.onNodeWithTag("sync_overview").assertIsDisplayed()
         compose.onNodeWithTag("overview_review_login").assertIsDisplayed()
         val steamRequest = compose.onNodeWithTag("overview_review_steam")
