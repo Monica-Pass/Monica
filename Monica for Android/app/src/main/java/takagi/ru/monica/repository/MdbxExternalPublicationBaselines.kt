@@ -5,7 +5,7 @@ import uniffi.mdbx_ffi.MdbxIncrementalSyncCheckpoint
 /** Bounded, non-secret optimization hints; recovery never depends on this process cache. */
 internal object MdbxExternalPublicationBaselines {
     private data class Baseline(val vaultId: String, val commits: String, val deltas: String,
-        val fingerprint: StreamFingerprint, val lineage: String = java.util.UUID.randomUUID().toString())
+        val fingerprint: StreamFingerprint?, val lineage: String = java.util.UUID.randomUUID().toString())
     private val values = LinkedHashMap<String, Baseline>(32, 0.75f, true)
 
     @Synchronized fun matching(source: String, vaultId: String, beforeMutation: MdbxIncrementalSyncCheckpoint?): StreamFingerprint? {
@@ -39,6 +39,16 @@ internal object MdbxExternalPublicationBaselines {
     }
 
     @Synchronized fun invalidate(source: String) { values.remove(source) }
+
+    // A cold snapshot can have no prior document proof. Still track guarded local
+    // appends so reconciliation can apply its delta without replaying all history.
+    @Synchronized fun trackSnapshot(source: String, vaultId: String, checkpoint: MdbxIncrementalSyncCheckpoint): String {
+        lineage(source, vaultId, checkpoint)?.let { return it }
+        val value = Baseline(vaultId, checkpoint.commitInventory, checkpoint.deltaInventory, null)
+        values[source] = value
+        while (values.size > 32) values.remove(values.keys.first())
+        return value.lineage
+    }
 
     @Synchronized fun lineage(source: String, vaultId: String, checkpoint: MdbxIncrementalSyncCheckpoint): String? =
         values[source]?.takeIf { it.vaultId == vaultId && it.commits == checkpoint.commitInventory &&

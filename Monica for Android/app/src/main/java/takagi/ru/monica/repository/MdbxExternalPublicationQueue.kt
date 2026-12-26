@@ -28,6 +28,22 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
         locks.withLock(id) { flushLocked(id, afterStage = afterStage) }
     }
 
+    // A recovered batch or an edit during provider I/O can leave a newer revision pending.
+    // Keep the original session and source for each pass, including WorkManager retries.
+    suspend fun drain(
+        database: LocalMdbxDatabase,
+        authorize: () -> Unit = mdbxAttachmentAuthorization()
+    ): Boolean = withContext(Dispatchers.IO) {
+        authorize()
+        val expected = MdbxOperationJournal.source(database)
+        locks.withLock(database.id) {
+            repeat(3) {
+                if (flushLocked(database.id, expected, authorize) {}) return@withLock true
+            }
+            false
+        }
+    }
+
     // Keep provider I/O off the live vault's write lease, even on the first page refresh.
     suspend fun refresh(
         database: LocalMdbxDatabase,
@@ -39,8 +55,19 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
         val complete = locks.withLock(id) {
             authorize()
             // A recovered upload may predate an independent edit to the external document.
-            if (states.read(database)?.batch != null) flushLocked(id, expected, authorize) {}
-            val published = flushLocked(id, expected, authorize, refresh = true) {}
+            val initial = states.read(database)
+            val current = if (initial?.batch != null) {
+                flushLocked(id, expected, authorize) {}
+                states.read(database)
+            } else initial
+            // Check the document outside the native lease. Saves during this read will be
+            // included in the snapshot, and publication still rechecks the target under lock.
+            val observed = if (current?.confirmed != null && current.batch == null) {
+                check(MdbxOperationJournal.source(checkNotNull(dao.getDatabaseById(id))) == expected)
+                authorize()
+                storage.fingerprintUri(android.net.Uri.parse(database.filePath))
+            } else null
+            val published = flushLocked(id, expected, authorize, refresh = true, observed = observed) {}
             // A save can land while the provider is processing the frozen snapshot.
             published || flushLocked(id, expected, authorize) {}
         }
@@ -60,6 +87,7 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
         expectedSource: String? = null,
         authorize: () -> Unit = mdbxAttachmentAuthorization(),
         refresh: Boolean = false,
+        observed: StreamFingerprint? = null,
         afterStage: suspend (String) -> Unit
     ): Boolean {
             authorize()
@@ -81,11 +109,12 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
                 val noExternalAssets = vault.listExternalBlobReferences(null, 1u).let { it.items.isEmpty() && it.nextCursor == null }
                 if (current.batch == null && noExternalAssets) included = MdbxExternalPublicationBaselines.matching(
                     identity, vault.info().vaultId, checkpoint.native())
-                if (included != null) lineage = MdbxExternalPublicationBaselines.lineage(identity, vault.info().vaultId, checkpoint.native())
-                if (current.batch != null) current else if (!refresh && current.confirmed?.commits == checkpoint.commits) {
+                val unchanged = observed != null && included?.sameAs(observed) == true
+                if (current.batch != null) current else if ((!refresh || unchanged) && current.confirmed?.commits == checkpoint.commits) {
                     source(); dao.updateSyncSuccess(id, MdbxSyncStatus.IN_SYNC.name, System.currentTimeMillis())
                     current
                 } else {
+                    lineage = MdbxExternalPublicationBaselines.trackSnapshot(identity, current.vaultId, checkpoint.native())
                     val batchId = UUID.randomUUID().toString()
                     val directory = batchDirectory(row, batchId)
                     check(directory.mkdirs())
@@ -94,7 +123,13 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
                     vault.createBackup(snapshot.path)
                     MdbxExternalPublicationBaselines.observedRead(identity, vault.info().vaultId,
                         checkpoint.native(), vault.incrementalSyncCheckpoint())
-                    current.copy(batch = MdbxPublicationState.Batch(batchId, checkpoint, materials(directory)))
+                    val files = materials(directory)
+                    // Even without a prior confirmation, a byte-identical frozen backup already
+                    // includes the document. The provider rechecks it under its own write lock.
+                    if (noExternalAssets && included == null) {
+                        included = files.single { it.relative == snapshot.name }.fingerprint()
+                    }
+                    current.copy(batch = MdbxPublicationState.Batch(batchId, checkpoint, files))
                         .also { source(); states.write(row, it) }
                 }
             }
@@ -169,12 +204,12 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
                     val published = checkNotNull(state.batch?.published)
                     val current = MdbxPublicationState.Checkpoint(vault.incrementalSyncCheckpoint())
                     source()
-                    val fingerprint = state.batch?.upload?.let { upload ->
-                        StreamFingerprint(upload.bytes, upload.sha256.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
-                    }
+                    val fingerprint = state.batch?.upload?.fingerprint()
                     if (fingerprint != null) MdbxExternalPublicationBaselines.verified(identity, state.vaultId, current.native(), fingerprint)
-                    states.write(row, state.copy(confirmed = published, batch = null))
+                    val confirmed = state.copy(confirmed = published, batch = null)
+                    states.write(row, confirmed)
                     val complete = current.commits == published.commits
+                    if (complete && fingerprint != null) states.rememberDocument(row, confirmed, current, fingerprint)
                     dao.updateSyncSuccess(id, if (complete) MdbxSyncStatus.IN_SYNC.name else MdbxSyncStatus.PENDING_UPLOAD.name,
                         System.currentTimeMillis())
                     complete
@@ -216,6 +251,9 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
     private fun resolve(directory: File, relative: String): File = File(directory, relative).canonicalFile.also {
         require(it.path.startsWith(directory.canonicalPath + File.separator))
     }
+    private fun MdbxPublicationState.Material.fingerprint() =
+        StreamFingerprint(bytes, sha256.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
+
     private fun material(directory: File, file: File): MdbxPublicationState.Material {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->

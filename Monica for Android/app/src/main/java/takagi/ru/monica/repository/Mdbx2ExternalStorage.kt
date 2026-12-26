@@ -421,7 +421,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
         }
     }
 
-    private fun fingerprintUri(uri: Uri): StreamFingerprint =
+    internal fun fingerprintUri(uri: Uri): StreamFingerprint =
         resolver.openInputStream(uri)?.buffered()?.use(::fingerprint)
             ?: throw IllegalStateException("Cannot read external MDBX2 file")
 

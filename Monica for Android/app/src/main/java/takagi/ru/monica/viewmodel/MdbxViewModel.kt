@@ -545,8 +545,12 @@ class MdbxViewModel(
         removedAttachmentIds: Set<String> = emptySet(), targetCollectionId: String? = null): String =
         mdbx2Repository.saveNativeObjectLocally(databaseId, original, title, type, payload, uploads, removedAttachmentIds, targetCollectionId)
 
-    internal suspend fun publishExternalEdits(databaseId: Long): Boolean =
-        takagi.ru.monica.repository.MdbxExternalPublicationQueue(context, databaseDao, securityManager).flush(databaseId)
+    internal suspend fun publishExternalEdits(databaseId: Long): Boolean {
+        val authorize = takagi.ru.monica.repository.mdbxAttachmentAuthorization()
+        val database = checkNotNull(databaseDao.getDatabaseById(databaseId))
+        return takagi.ru.monica.repository.MdbxExternalPublicationQueue(context, databaseDao, securityManager)
+            .drain(database, authorize)
+    }
 
     internal suspend fun deleteNativeObject(databaseId: Long, original: takagi.ru.monica.repository.MdbxNativeObjectDetail) =
         mdbx2Repository.deleteNativeObject(databaseId, original)
@@ -2114,32 +2118,38 @@ class MdbxViewModel(
             throttleMs = if (pending) 0L else VISIBLE_MDBX_AUTO_SYNC_THROTTLE_MS,
             operationName = "sync"
         ) {
-            val queue = takagi.ru.monica.repository.MdbxExternalPublicationQueue(context, databaseDao, securityManager)
-            var projectionStarted = false
-            val complete = try {
-                queue.refresh(database, authorize) {
-                    projectionStarted = true
-                    importEntriesFromVault(id)
-                }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                // Keep the local list usable when the document provider is unavailable.
-                if (!projectionStarted) runCatching {
-                    authorize()
-                    val current = checkNotNull(databaseDao.getDatabaseById(id))
-                    check(MdbxOperationJournal.source(current) == MdbxOperationJournal.source(database))
-                    importEntriesFromVault(id)
-                }
-                throw error
-            }
-            if (!complete) takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(context, id)
+            refreshExternalVault(database, authorize)
             val count = vaultStore.getPendingSyncCount(id)
             _pendingSyncCounts.update { it + (id to count) }
         }
         if (pending && (result is SyncTaskAwaitResult.Merged || result is SyncTaskAwaitResult.Skipped)) {
             takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(context, id)
         }
+    }
+
+    private suspend fun refreshExternalVault(database: LocalMdbxDatabase, authorize: () -> Unit): Boolean {
+        val id = database.id
+        val queue = takagi.ru.monica.repository.MdbxExternalPublicationQueue(context, databaseDao, securityManager)
+        var projectionStarted = false
+        val complete = try {
+            queue.refresh(database, authorize) {
+                projectionStarted = true
+                importEntriesFromVault(id)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // Keep the local list usable when the document provider is unavailable.
+            if (!projectionStarted) runCatching {
+                authorize()
+                val current = checkNotNull(databaseDao.getDatabaseById(id))
+                check(MdbxOperationJournal.source(current) == MdbxOperationJournal.source(database))
+                importEntriesFromVault(id)
+            }
+            throw error
+        }
+        if (!complete) takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(context, id)
+        return complete
     }
 
     private suspend fun runMdbxSyncThroughCoordinator(
@@ -4782,8 +4792,8 @@ class MdbxViewModel(
         if (database.engineTypeEnum == MdbxEngineType.RUST_MDBX2) {
             when {
                 database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL -> {
-                    mdbx2Repository.refreshExternalWorkingCopy(databaseId)
-                    importEntriesFromVault(databaseId)
+                    val authorize = takagi.ru.monica.repository.mdbxAttachmentAuthorization()
+                    check(refreshExternalVault(database, authorize)) { context.getString(R.string.mdbx_saved_pending_sync) }
                     return
                 }
                 database.isRemoteSource() -> {

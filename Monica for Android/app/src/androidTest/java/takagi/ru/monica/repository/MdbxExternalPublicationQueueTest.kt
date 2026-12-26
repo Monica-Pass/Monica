@@ -59,6 +59,21 @@ class MdbxExternalPublicationQueueTest : MdbxAutofillFixture() {
         } finally { fault(false); context.contentResolver.delete(uri, null, null) }
     }
 
+    @Test fun automaticDrainPublishesFirstPasswordBehindInterruptedRefresh() = runBlocking {
+        val f = external()
+        try {
+            val interrupted = runCatching {
+                queue().flush(f.databaseId) { if (it == "published") error("Interrupted refresh") }
+            }
+            assertTrue(interrupted.isFailure)
+            val id = save(f, "First password")
+            assertFalse(published().contains(id))
+            assertTrue(queue().drain(row(f)))
+            assertTrue(published().contains(id))
+            assertEquals(MdbxSyncStatus.IN_SYNC.name, row(f).lastSyncStatus)
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
     @Test fun publicationOfBatchNDoesNotAcknowledgeLaterLocalCommit() = runBlocking {
         val f = external()
         try {
@@ -208,6 +223,49 @@ class MdbxExternalPublicationQueueTest : MdbxAutofillFixture() {
         } finally { context.contentResolver.delete(uri, null, null) }
     }
 
+    @Test fun coldRefreshDoesNotRewriteAnUnchangedDocumentBeforeTheFirstEdit() = runBlocking {
+        val f = external()
+        try {
+            assertTrue(queue().flush(f.databaseId))
+            val source = MdbxOperationJournal.source(row(f))
+            Mdbx2NativeReadSessions.clear()
+            MdbxExternalPublicationBaselines.invalidate(source)
+            // A read-only provider is sufficient for checking an unchanged document.
+            fault(true)
+            try {
+                assertTrue(queue().refresh(row(f), mdbxAttachmentAuthorization()))
+            } finally { fault(false) }
+            val first = save(f, "First after cold refresh")
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().contains(first))
+        } finally { fault(false); context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun damagedDocumentHintFallsBackToReconciliation() = runBlocking {
+        val f = external()
+        try {
+            assertTrue(queue().flush(f.databaseId))
+            val hint = File(context.cacheDir, "mdbx-publication/${f.databaseId}.enc")
+            assertTrue(hint.isFile)
+            val encrypted = hint.readText()
+            assertTrue(security.looksLikeMonicaCiphertext(encrypted))
+            Mdbx2NativeReadSessions.clear()
+            val database = row(f)
+            val states = MdbxPublicationState(context, security)
+            val state = checkNotNull(states.read(database))
+            val checkpoint = checkNotNull(state.confirmed).native()
+            MdbxExternalPublicationBaselines.invalidate(state.source)
+            hint.writeText(security.decryptData(encrypted))
+            states.restoreDocument(database, state, checkpoint)
+            assertNull(MdbxExternalPublicationBaselines.matching(state.source, state.vaultId, checkpoint))
+            hint.writeText("incomplete")
+            val first = save(f, "First with damaged hint")
+            assertTrue(queue().refresh(row(f), mdbxAttachmentAuthorization()))
+            assertTrue(published().containsAll(listOf(f.objectId, first)))
+            assertEquals(MdbxSyncStatus.IN_SYNC.name, row(f).lastSyncStatus)
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
     @Test fun visibleRefreshReadsPeerEditEvenWithConfirmedLocalCheckpoint() = runBlocking {
         val f = external()
         val remote = File(context.cacheDir, "refresh-peer-${UUID.randomUUID()}.mdbx")
@@ -221,6 +279,8 @@ class MdbxExternalPublicationQueueTest : MdbxAutofillFixture() {
                     MdbxWriteCommand.CreateEntry(id, f.folderId, "login", "Peer edit", LOGIN)))
             } finally { peer.close() }
             context.contentResolver.openOutputStream(uri, "wt")!!.use { output -> remote.inputStream().use { it.copyTo(output) } }
+            Mdbx2NativeReadSessions.clear()
+            MdbxExternalPublicationBaselines.invalidate(MdbxOperationJournal.source(row(f)))
             assertTrue(queue().refresh(row(f), mdbxAttachmentAuthorization()))
             assertTrue(published().contains(id))
             assertTrue(repo().nativeBrowser(f.databaseId).objects.containsKey(id))

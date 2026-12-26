@@ -35,7 +35,11 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
 
     @Test fun firstPasswordDuringColdOpenReachesExternalDocument() = exercise(open = Open.COLD)
 
-    private enum class Open { COLD, INTERRUPTED_SAVE }
+    @Test fun firstPasswordAfterReopeningVerifiedDocumentPublishesAutomatically() = exercise(open = Open.REOPEN)
+
+    @Test fun manualSyncAfterReopenDoesNotRewriteUnchangedDocument() = exercise(open = Open.MANUAL)
+
+    private enum class Open { COLD, REOPEN, MANUAL, INTERRUPTED_SAVE }
 
     private fun exercise(
         recoverFromFailure: Boolean = false,
@@ -57,7 +61,7 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
         }
         try {
             context.contentResolver.call(uri, "write-fault", "disabled", null)
-            if (open == Open.COLD) {
+            if (open == Open.COLD || open == Open.REOPEN) {
                 val seed = openVault(fixture.file.path, vaultPassword, "cold-open-seed")
                 try {
                     repeat(152) {
@@ -73,12 +77,31 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
             dao.updateDatabase(row.copy(sourceType = MdbxSourceType.LOCAL_EXTERNAL.name,
                 filePath = uri.toString(), workingCopyPath = fixture.file.path, lastSyncStatus = MdbxSyncStatus.IN_SYNC.name))
             val expected = mutableSetOf(fixture.objectId)
+            if (open == Open.REOPEN || open == Open.MANUAL) {
+                val queue = MdbxExternalPublicationQueue(context, dao, security)
+                assertTrue(queue.flush(row.id))
+                Mdbx2NativeReadSessions.clear()
+                MdbxExternalPublicationBaselines.invalidate(MdbxOperationJournal.source(dao.getDatabaseById(row.id)!!))
+            }
             if (open != null) {
                 val model = MdbxViewModel(context.applicationContext as android.app.Application, dao,
                     database.mdbxRemoteSourceDao(), database.passwordEntryDao(), database.secureItemDao(),
                     database.passkeyDao(), database.attachmentDao(), database.customFieldDao(), security, backgroundOnly = true)
                 try {
                     val started = android.os.SystemClock.elapsedRealtime()
+                    if (open == Open.MANUAL) {
+                        context.contentResolver.call(uri, "write-fault", "enabled", null)
+                        try {
+                            model.syncVault(row.id)
+                            withTimeout(15_000) {
+                                while (model.operationState.value is MdbxViewModel.OperationState.Idle ||
+                                    model.operationState.value is MdbxViewModel.OperationState.Loading) delay(50)
+                            }
+                            assertTrue(model.operationState.value is MdbxViewModel.OperationState.Success)
+                            assertEquals(expected, readTarget())
+                        } finally { context.contentResolver.call(uri, "write-fault", "disabled", null) }
+                        return@runBlocking
+                    }
                     if (open == Open.INTERRUPTED_SAVE) {
                         // A process died after its native commit, before it could enqueue publication.
                         val id = UUID.randomUUID().toString()
@@ -107,7 +130,7 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
                             dao.getDatabaseById(row.id)?.lastSyncStatus != MdbxSyncStatus.IN_SYNC.name) delay(50)
                     }
                     assertTrue("The selected document must contain the saved password", readTarget().containsAll(expected))
-                    android.util.Log.i("MdbxOpenTest", "readbackMs=${android.os.SystemClock.elapsedRealtime() - started}")
+                    android.util.Log.i("MdbxOpenTest", "open=$open readbackMs=${android.os.SystemClock.elapsedRealtime() - started}")
                 } finally { model.viewModelScope.cancel() }
                 return@runBlocking
             }

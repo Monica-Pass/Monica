@@ -8,19 +8,18 @@ import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.*
 import takagi.ru.monica.repository.*
 import takagi.ru.monica.security.SecurityManager
-import takagi.ru.monica.security.SessionManager
 import java.util.concurrent.TimeUnit
 
 /** SAF does not necessarily need connectivity. Native preparation waits for an authorized foreground. */
 class MdbxExternalPublishWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        if (!SessionManager.isUnlocked.value || !Mdbx2NativeReadSessions.isForeground) return Result.success()
+        val authorize = runCatching { mdbxAttachmentAuthorization() }.getOrNull() ?: return Result.success()
         val id = inputData.getLong("database", -1)
         val dao = PasswordDatabase.getDatabase(applicationContext).localMdbxDatabaseDao()
         val row = dao.getDatabaseById(id) ?: return Result.success()
         if (!eligible(row) || MdbxOperationJournal.source(row) != inputData.getString("source")) return Result.success()
         return try {
-            if (MdbxExternalPublicationQueue(applicationContext, dao, SecurityManager(applicationContext)).flush(id))
+            if (MdbxExternalPublicationQueue(applicationContext, dao, SecurityManager(applicationContext)).drain(row, authorize))
                 Result.success() else Result.retry()
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { if (runAttemptCount < 6) Result.retry() else Result.failure() }
@@ -34,24 +33,14 @@ class MdbxExternalPublishWorker(context: Context, params: WorkerParameters) : Co
             row.engineTypeEnum == MdbxEngineType.RUST_MDBX2 && row.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL
         fun enqueue(context: Context, id: Long) {
             val app = context.applicationContext
-            if (SessionManager.isUnlocked.value && Mdbx2NativeReadSessions.isForeground) {
-                val generation = SessionManager.lockGeneration.value
-                val foregroundGeneration = Mdbx2NativeReadSessions.foregroundGeneration
+            val authorize = runCatching { mdbxAttachmentAuthorization() }.getOrNull()
+            if (authorize != null) {
                 foreground.enqueue(id) {
-                    if (SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
-                        Mdbx2NativeReadSessions.isForeground && Mdbx2NativeReadSessions.foregroundGeneration == foregroundGeneration) {
-                        val dao = PasswordDatabase.getDatabase(app).localMdbxDatabaseDao()
-                        val row = dao.getDatabaseById(id)
-                        if (row != null && eligible(row)) {
-                            val queue = MdbxExternalPublicationQueue(app, dao, SecurityManager(app))
-                            // Recovery may first settle an older frozen batch. Drain the newer
-                            // local commit promptly too; sustained edits retain a queued successor.
-                            for (pass in 0 until 3) {
-                                if (SessionManager.lockGeneration.value != generation ||
-                                    Mdbx2NativeReadSessions.foregroundGeneration != foregroundGeneration) break
-                                if (queue.flush(id)) break
-                            }
-                        }
+                    authorize()
+                    val dao = PasswordDatabase.getDatabase(app).localMdbxDatabaseDao()
+                    val row = dao.getDatabaseById(id)
+                    if (row != null && eligible(row)) {
+                        MdbxExternalPublicationQueue(app, dao, SecurityManager(app)).drain(row, authorize)
                     }
                 }
             }

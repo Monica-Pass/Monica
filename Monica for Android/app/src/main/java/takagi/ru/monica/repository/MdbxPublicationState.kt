@@ -36,6 +36,45 @@ internal class MdbxPublicationState(context: Context, private val security: Secu
     @Serializable data class State(val source: String, val vaultId: String,
         val confirmed: Checkpoint? = null, val batch: Batch? = null, val version: Int = 1)
 
+    // Keep this optional hint separate from the v1 journal so older clients can still
+    // recover pending batches. Only the verified document and exact local revision match.
+    @Serializable private data class VerifiedDocument(
+        val source: String, val vaultId: String, val checkpointDigest: String,
+        val length: Long, val digest: ByteArray
+    )
+    private val cache = File(context.cacheDir, "mdbx-publication")
+
+    private fun checkpointDigest(checkpoint: Checkpoint) =
+        MdbxOperationJournal.digest(Json.encodeToString(checkpoint))
+
+    fun rememberDocument(row: LocalMdbxDatabase, state: State, checkpoint: Checkpoint, target: StreamFingerprint) {
+        if (state.batch != null || state.confirmed?.commits != checkpoint.commits) return
+        val document = VerifiedDocument(state.source, state.vaultId, checkpointDigest(checkpoint), target.length, target.digest)
+        try {
+            val encrypted = security.encryptData(Json.encodeToString(document))
+            if (cache.isDirectory || cache.mkdirs()) File(cache, "${row.id}.enc").writeText(encrypted)
+        } catch (_: Exception) {
+            // A missing or interrupted cache write just requires a normal merge next time.
+        }
+    }
+
+    fun restoreDocument(row: LocalMdbxDatabase, state: State, checkpoint: MdbxIncrementalSyncCheckpoint) {
+        if (state.batch != null || state.confirmed?.commits != checkpoint.commitInventory ||
+            MdbxExternalPublicationBaselines.matching(state.source, state.vaultId, checkpoint) != null) return
+        val file = File(cache, "${row.id}.enc")
+        if (file.length() !in 1L..4096L) return
+        val document = try {
+            val encrypted = file.readText()
+            if (!security.looksLikeMonicaCiphertext(encrypted)) return
+            Json.decodeFromString<VerifiedDocument>(security.decryptData(encrypted))
+        } catch (_: Exception) { return }
+        if (document.source == state.source && document.vaultId == state.vaultId &&
+            document.checkpointDigest == checkpointDigest(Checkpoint(checkpoint))) {
+            MdbxExternalPublicationBaselines.verified(state.source, state.vaultId, checkpoint,
+                StreamFingerprint(document.length, document.digest))
+        }
+    }
+
     fun directory(source: LocalMdbxDatabase): File = File(directory, "${source.id}/${MdbxOperationJournal.source(source)}")
     private fun atomic(source: LocalMdbxDatabase) = AtomicFile(File(directory(source), "state.json.enc"))
     private fun readUnlocked(source: LocalMdbxDatabase): State? {
@@ -74,7 +113,7 @@ internal class MdbxPublicationState(context: Context, private val security: Secu
     fun confirm(source: LocalMdbxDatabase, vaultId: String, checkpoint: MdbxIncrementalSyncCheckpoint) = locked(source) {
         val state = readUnlocked(source) ?: State(MdbxOperationJournal.source(source), vaultId)
         check(state.vaultId == vaultId)
-        writeUnlocked(source, state.copy(confirmed = Checkpoint(checkpoint)))
+        state.copy(confirmed = Checkpoint(checkpoint)).also { writeUnlocked(source, it) }
     }
     companion object { private val locks = ConcurrentHashMap<String, Any>() }
 }

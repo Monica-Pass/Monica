@@ -452,7 +452,7 @@ internal class Mdbx2VaultSessionExecutor(
         // Merge under the native file lease. Never replace an independently committed working copy.
         MdbxExternalPublicationQueue(appContext, databaseDao, securityManager).withRequiredWrite(databaseId) {
             withPublicationVault(databaseId) { row, vault ->
-                publishExternal(row, resolveLocalFile(row), vault)
+                publishExternal(row, resolveLocalFile(row), vault, vault.incrementalSyncCheckpoint())
             }
         }
     }
@@ -519,8 +519,12 @@ internal class Mdbx2VaultSessionExecutor(
                 }
                 val before = if (mutating) vault.incrementalSyncCheckpoint() else null
                 val statusBefore = requireDatabase(database.id)
-                if (mutating && database.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL)
-                    publicationState.ensure(database, vault.info().vaultId)
+                if (mutating && database.sourceTypeEnum != MdbxSourceType.LOCAL_INTERNAL) {
+                    val state = publicationState.ensure(database, vault.info().vaultId)
+                    if (database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL) {
+                        publicationState.restoreDocument(database, state, checkNotNull(before))
+                    }
+                }
                 // Persist before entering native, so a failed post-commit checkpoint or process
                 // termination cannot leave a remote/external vault falsely marked IN_SYNC.
                 if (mutating && MdbxPublicationBoundary.mode != MdbxPublicationBoundary.Mode.TRANSPORT &&
@@ -810,11 +814,14 @@ internal class Mdbx2VaultSessionExecutor(
                 )
             }
             verify()
-            if (localVault != null && vaultId != null && hasNoExternalAssets) {
-                MdbxExternalPublicationBaselines.verified(source, vaultId,
-                    localVault.incrementalSyncCheckpoint(), publication.fingerprint)
+            if (localVault != null && vaultId != null) {
+                val checkpoint = localVault.incrementalSyncCheckpoint()
+                val state = publicationState.confirm(database, vaultId, checkpoint)
+                if (hasNoExternalAssets) {
+                    MdbxExternalPublicationBaselines.verified(source, vaultId, checkpoint, publication.fingerprint)
+                    publicationState.rememberDocument(database, state, checkNotNull(state.confirmed), publication.fingerprint)
+                } else MdbxExternalPublicationBaselines.invalidate(source)
             } else MdbxExternalPublicationBaselines.invalidate(source)
-            if (localVault != null) publicationState.confirm(database, localVault.info().vaultId, localVault.incrementalSyncCheckpoint())
             databaseDao.updateSyncSuccess(
                 databaseId = database.id,
                 status = takagi.ru.monica.data.MdbxSyncStatus.IN_SYNC.name,
