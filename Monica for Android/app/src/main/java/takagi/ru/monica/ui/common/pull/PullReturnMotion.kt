@@ -58,7 +58,7 @@ internal class PullReturnMotion(private val focusDistance: Float) {
         running = true
         job = scope.launch {
             animate(offset, 0f, initialVelocity = initial,
-                animationSpec = spring(dampingRatio = 1f, stiffness = 169f, visibilityThreshold = 0.45f),
+                animationSpec = spring(dampingRatio = 1f, stiffness = 484f, visibilityThreshold = 0.45f),
             ) { value, _ ->
                 update(value.coerceAtLeast(0f))
                 if (value <= focusDistance) openPendingSearch()

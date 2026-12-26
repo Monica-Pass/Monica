@@ -6,7 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -183,7 +183,7 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
     val read = keePassFileActions?.listRead
     val inset = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
     Box(Modifier.fillMaxWidth().then(if (motion) Modifier.animateContentSize(
-        animationSpec = tween(260, easing = FastOutSlowInEasing), alignment = Alignment.TopStart
+        animationSpec = tween(300, easing = EaseInOutSine), alignment = Alignment.TopStart
     ) else Modifier)) {
         if (!visible) return@Box
         // Dispose the entire path, including outgoing content, as soon as access is revoked.

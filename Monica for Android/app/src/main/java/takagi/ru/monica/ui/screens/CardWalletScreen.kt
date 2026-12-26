@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
@@ -1091,7 +1092,7 @@ fun CardWalletScreen(
         val contentPullOffset = currentOffset.toInt()
 
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().then(LocalDockListMotion.current)) {
                 PullSearchHint(
                     currentOffset = currentOffset,
                     triggerDistance = searchTriggerDistance,

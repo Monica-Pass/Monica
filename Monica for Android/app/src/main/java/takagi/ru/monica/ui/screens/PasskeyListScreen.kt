@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.password.rememberKeePassTags
 import takagi.ru.monica.ui.password.KeePassEntryTags
 import androidx.compose.animation.core.animateFloatAsState
@@ -989,7 +990,7 @@ fun PasskeyListScreen(
             val contentPullOffset = currentOffset.toInt()
             PullSearchHint(currentOffset = currentOffset, triggerDistance = searchTriggerDistance)
 
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().then(LocalDockListMotion.current)) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (isLoading) {
                         Box(

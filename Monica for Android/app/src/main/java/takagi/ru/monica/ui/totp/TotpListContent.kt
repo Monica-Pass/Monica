@@ -944,7 +944,7 @@ fun TotpListContent(
 
         val contentPullOffset = if (enableBitwardenPullSync) 0 else pullAction.currentOffset.toInt()
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().then(LocalDockListMotion.current)) {
             PullSearchHint(currentOffset = pullAction.currentOffset, triggerDistance = searchTriggerDistance)
             // TOTP列表
             if (!parsedTotpState.isReady) {

@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -437,7 +438,7 @@ fun SendScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth().then(LocalDockListMotion.current)) {
                     PullSearchHint(currentOffset = currentOffset, triggerDistance = triggerDistance)
                     when {
                         // 没有任何已连接 Vault：保留原"未连接"提示

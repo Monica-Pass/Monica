@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -99,6 +100,7 @@ fun NoteListContent(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .then(LocalDockListMotion.current)
     ) {
         PullSearchHint(currentOffset = currentOffset, triggerDistance = searchTriggerDistance)
         when (initialRenderState) {

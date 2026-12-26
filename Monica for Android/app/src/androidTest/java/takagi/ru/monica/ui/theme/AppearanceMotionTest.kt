@@ -2,6 +2,9 @@ package takagi.ru.monica.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +23,12 @@ import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.data.ColorScheme as Palette
 import takagi.ru.monica.ui.AuthenticatorPasskeyAnimatedContent
+import takagi.ru.monica.ui.LocalDockListMotion
+import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumb
+import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumbBanner
+import takagi.ru.monica.ui.components.ExpressiveTopBar
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.viewmodel.CategoryFilter
 import takagi.ru.monica.ui.main.navigation.BottomNavItem
 
 class AppearanceMotionTest {
@@ -90,8 +98,47 @@ class AppearanceMotionTest {
         ui.runOnIdle {
             assertNotEquals(first, colors.background)
             assertEquals(Color.Black, colors.background)
-            assertEquals(Color(0xFF242424), colors.surfaceContainerLow)
+            assertEquals(Color(0xFF222222), colors.surfaceContainerLow)
         }
+    }
+
+    @Test fun dockKeepsToolbarFixedWhileTheListAndLateBreadcrumbSettleDownward() {
+        var tab by mutableStateOf<BottomNavItem>(BottomNavItem.Authenticator)
+        var showPath by mutableStateOf(false)
+        val path = listOf(PasswordQuickFolderBreadcrumb("test", "Folder", CategoryFilter.All, true))
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            AuthenticatorPasskeyAnimatedContent(tab) { page ->
+                Column(Modifier.fillMaxSize()) {
+                    ExpressiveTopBar("Monica", "", {}, false, {}, modifier = Modifier.testTag("bar"))
+                    if (page == BottomNavItem.Passwords) {
+                        PasswordQuickFolderBreadcrumbBanner(path, CategoryFilter.All, {}, visible = showPath)
+                    }
+                    LazyColumn(Modifier.fillMaxSize().then(LocalDockListMotion.current)) {
+                        items(100) { Box(Modifier.size(56.dp).testTag("row-$it")) }
+                    }
+                }
+            }
+        }
+        fun top(tag: String) = ui.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+        val bar = top("bar")
+        val resting = top("row-0")
+        fun switchTo(target: BottomNavItem): List<Float> {
+            ui.runOnIdle { tab = target }
+            return List(26) { frame ->
+                if (frame == 2 && target == BottomNavItem.Passwords) ui.runOnIdle { showPath = true }
+                ui.mainClock.advanceTimeByFrame()
+                assertEquals(bar, top("bar"), 0.01f)
+                top("row-0")
+            }.also { positions ->
+                assertTrue(positions.toString(), positions.first() < resting)
+                assertTrue(positions.toString(), positions.distinct().size >= 12)
+                assertTrue(positions.toString(), positions.zipWithNext().all { (a, b) -> b >= a })
+                assertEquals(positions.last(), positions[positions.lastIndex - 1], 0.01f)
+            }
+        }
+        assertTrue(switchTo(BottomNavItem.Passwords).last() > resting)
+        assertEquals(resting, switchTo(BottomNavItem.Authenticator).last(), 0.01f)
     }
 
     @Test fun dockShowsOnlyIncomingPageAndKeepsItsStateAcrossRapidSwitches() {
@@ -108,12 +155,15 @@ class AppearanceMotionTest {
                         var text by rememberSaveable { mutableStateOf("") }
                         DisposableEffect(item) { active.add(item); onDispose { active.remove(item) } }
                         SideEffect { edit = { text = "draft" }; currentText = text }
-                        Box(Modifier.size(80.dp).background(Color.Black))
+                        Box(Modifier.size(80.dp).then(LocalDockListMotion.current).background(Color.Black))
                     }
                 }
             }
         }
-        fun red() = ui.onNodeWithTag("dock").captureToImage().toPixelMap()[30, 30].red
+        fun red(): Float {
+            val pixels = ui.onNodeWithTag("dock").captureToImage().toPixelMap()
+            return pixels[30, pixels.height - 4].red
+        }
         assertEquals(0f, red(), .005f)
         ui.runOnIdle { edit(); tab = BottomNavItem.Notes }
         ui.mainClock.advanceTimeByFrame()

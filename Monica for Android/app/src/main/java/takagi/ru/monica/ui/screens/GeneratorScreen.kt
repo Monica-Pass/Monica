@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
@@ -607,6 +608,7 @@ fun GeneratorScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .then(LocalDockListMotion.current)
                     .padding(horizontal = 16.dp),
                 state = listState,
                 contentPadding = PaddingValues(bottom = 96.dp),

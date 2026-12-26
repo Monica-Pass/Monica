@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 切换 Dock 页面时顶栏保持原位，列表向下平滑进入。下拉搜索松手后更快回到原位。
 - 修复下拉 KeePass 数据库详情面板时，面板在屏幕顶部附近来回跳动的问题。
 - MDBX 路径栏和同步按钮上下对齐，状态文字换行时两侧一起增高。
 - 首次打开含大量密码的 MDBX 库时，分批写入本地密码列表，缩短等待列表和同步状态更新的时间。
@@ -123,6 +124,7 @@
 
 ## English
 
+- The top bar stays in place as the incoming list slides down when switching Dock tabs. Pull-to-search now settles faster after release.
 - Fixed a jump near the top of the screen when dragging down the KeePass database details sheet.
 - The MDBX path bar and sync button now match heights and grow together when the status text wraps.
 - When you first open an MDBX vault with many passwords, Monica now updates the local password list in batches so the list and sync status are ready sooner.

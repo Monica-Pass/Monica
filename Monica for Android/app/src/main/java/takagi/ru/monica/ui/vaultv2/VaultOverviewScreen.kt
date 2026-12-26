@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -232,7 +233,7 @@ internal fun VaultOverviewScreen(
         } else if (snapshot == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().then(LocalDockListMotion.current)) {
                 key(currentScope, snapshot.accessibleSources) {
                     MonicaPageContent(
                         pageKey = searchExpanded,

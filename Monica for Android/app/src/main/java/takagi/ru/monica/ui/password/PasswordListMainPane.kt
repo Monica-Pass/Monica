@@ -146,7 +146,7 @@ internal fun PasswordListMainPane(
                 databaseLockStatus = databaseLockStatus
             )
 
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().then(LocalDockListMotion.current)) {
                 val transition = keePassFileActions?.listTransition
                 if (transition == null) PullSearchHint(currentOffset = pullAction.currentOffset, triggerDistance = triggerDistance)
                 KeePassRetainedList(keePassFileActions?.listRead, transition,

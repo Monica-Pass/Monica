@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -4028,6 +4029,7 @@ fun VaultV2Pane(
 				modifier = Modifier
 					.weight(1f)
 					.fillMaxWidth()
+					.then(LocalDockListMotion.current)
 					.then(if (listTransition == null) listInteractionModifier else Modifier),
 			) {
 			PullSearchHint(

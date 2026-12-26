@@ -148,9 +148,11 @@ class PullToSearchInteractionTest {
         compose.mainClock.advanceTimeBy(128)
         val returning = listTop()
         assertTrue("rest=$resting returning=$returning pulled=$pulled", returning > resting && returning < pulled)
-        compose.mainClock.advanceTimeBy(800)
-        assertTrue(listTop() == resting)
+        // The list should hand focus to search by 224 ms and finish within 416 ms.
+        compose.mainClock.advanceTimeBy(96)
         compose.runOnIdle { assertTrue(expanded) }
+        compose.mainClock.advanceTimeBy(192)
+        assertTrue(listTop() == resting)
     }
 
     @Test

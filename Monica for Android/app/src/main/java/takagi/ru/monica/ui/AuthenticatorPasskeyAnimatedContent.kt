@@ -5,24 +5,35 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOutQuad
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.ui.Modifier
+import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
+import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import takagi.ru.monica.ui.main.navigation.BottomNavItem
 import takagi.ru.monica.ui.navigation.parallaxEnterFromLeft
 import takagi.ru.monica.ui.navigation.parallaxExitToLeft
 import takagi.ru.monica.ui.navigation.slideInFromRight
 import takagi.ru.monica.ui.navigation.slideOutToRight
+
+// Applied below page-owned toolbars and pinned status rows, once per list viewport.
+internal val LocalDockListMotion = compositionLocalOf<Modifier> { Modifier }
 
 @Composable
 internal fun AuthenticatorPasskeyAnimatedContent(
@@ -32,11 +43,30 @@ internal fun AuthenticatorPasskeyAnimatedContent(
 ) {
     val saveableStateHolder = rememberSaveableStateHolder()
 
-    val motion = LocalExpansionAnimationsEnabled.current
+    val motion = localExpressiveMotionEnabled()
     // Remember the last committed tab without recomposing or replaying the first screen.
     val lastTab = remember { arrayOf(currentTab) }
-    val entering = remember(currentTab) { lastTab[0] != currentTab && motion }
+    var entering by remember(currentTab, motion) {
+        val previous = lastTab[0]
+        val directional = previous.isAuthenticatorPasskeyTab() && currentTab.isAuthenticatorPasskeyTab()
+        mutableStateOf(motion && previous != currentTab && !directional)
+    }
     SideEffect { lastTab[0] = currentTab }
+    val listMotion = if (entering) {
+        val progress = remember(currentTab) { Animatable(0f) }
+        HighRefreshDuringMotion(active = true, enabled = motion)
+        LaunchedEffect(progress) {
+            progress.animateTo(1f, tween(280, easing = EaseOutQuad))
+            entering = false
+        }
+        remember(progress) {
+            Modifier.clipToBounds().graphicsLayer {
+                // Only invalidate the layer, never remeasure the list for an entry frame.
+                translationY = -16.dp.toPx() * (1f - progress.value)
+            }
+        }
+    } else Modifier
+
     if (currentTab.isAuthenticatorPasskeyTab()) {
         AnimatedContent(
             targetState = currentTab,
@@ -61,24 +91,19 @@ internal fun AuthenticatorPasskeyAnimatedContent(
             label = "authenticator_passkey_switch",
             content = { targetTab ->
                 saveableStateHolder.SaveableStateProvider(targetTab.key) {
-                    content(targetTab)
+                    CompositionLocalProvider(LocalDockListMotion provides listMotion) {
+                        content(targetTab)
+                    }
                 }
             }
         )
     } else {
         key(currentTab.key) {
-            val progress = remember { Animatable(if (entering && motion) 0f else 1f) }
-            LaunchedEffect(motion) {
-                if (!motion) progress.snapTo(1f)
-                else if (progress.value < 1f) progress.animateTo(1f, tween(160))
-            }
-            Box(modifier.graphicsLayer {
-                val remaining = if (motion) 1f - progress.value else 0f
-                alpha = 1f - 0.16f * remaining
-                translationY = 6.dp.toPx() * remaining
-            }) {
+            Box(modifier) {
                 saveableStateHolder.SaveableStateProvider(currentTab.key) {
-                    content(currentTab)
+                    CompositionLocalProvider(LocalDockListMotion provides listMotion) {
+                        content(currentTab)
+                    }
                 }
             }
         }

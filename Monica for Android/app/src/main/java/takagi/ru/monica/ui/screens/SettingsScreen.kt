@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.accountsync.SyncDock
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 
@@ -434,6 +435,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .readableWidth()
+                        .then(LocalDockListMotion.current)
                         .nestedScroll(securityPullState.nestedScrollConnection)
                         .verticalScroll(scrollState, enabled = !settingsSearchOpen)
                         .then(if (settingsSearchOpen) Modifier.clearAndSetSemantics { } else Modifier)

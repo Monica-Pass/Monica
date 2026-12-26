@@ -1,5 +1,6 @@
 package takagi.ru.monica.steam.ui
 
+import takagi.ru.monica.ui.LocalDockListMotion
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material3.FilterChipDefaults
@@ -1577,7 +1578,7 @@ fun SteamScreen(
             if (detailAccount == null) dockActions(::refreshCurrentSection, scanAction) else scanAction()
         }
     ) { contentPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().then(LocalDockListMotion.current)) {
             SteamAdaptiveContent(
                 isCompactWidth = isCompactWidth,
                 selectedSection = selectedSection,
