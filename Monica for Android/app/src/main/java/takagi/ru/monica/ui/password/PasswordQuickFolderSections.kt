@@ -19,8 +19,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
@@ -264,10 +267,15 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
                     PasswordQuickStatusMode.KEEPASS_SYNC -> keePassSyncState?.let { QuickStatusKeePassSyncBar(it) }
                     PasswordQuickStatusMode.BITWARDEN_SYNC -> bitwardenSyncState?.let { QuickStatusBitwardenSyncBar(it) }
                     PasswordQuickStatusMode.BREADCRUMB -> Row(
-                        Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth().syncRowHeight(mdbxSyncState),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PasswordQuickFolderBreadcrumbPath(path, currentFilter, onNavigate, Modifier.weight(1f), slow = slow)
-                        mdbxSyncState?.let { MdbxPathSyncActions(it) }
+                        PasswordQuickFolderBreadcrumbPath(
+                            path, currentFilter, onNavigate,
+                            Modifier.weight(1f).syncPathHeight(mdbxSyncState), slow = slow,
+                        )
+                        mdbxSyncState?.let { MdbxPathSyncActions(it, Modifier.fillMaxHeight()) }
                     }
                 }
             }
@@ -397,6 +405,13 @@ private fun buildQuickStatusSourceLabel(
     return titles.joinToString(separator = "/").ifBlank { stringResource(R.string.legacy_ui_current_location) }
 }
 
+// Only paired rows need intrinsic measurement. Wrapped sync labels can set the row height.
+internal fun Modifier.syncRowHeight(sync: MdbxPathSyncState?): Modifier =
+    if (sync == null) this else height(IntrinsicSize.Min)
+
+internal fun Modifier.syncPathHeight(sync: MdbxPathSyncState?): Modifier =
+    if (sync == null) this else fillMaxHeight()
+
 @Composable
 internal fun PasswordQuickFolderBreadcrumbPath(
     breadcrumbs: List<PasswordQuickFolderBreadcrumb>,
@@ -409,7 +424,7 @@ internal fun PasswordQuickFolderBreadcrumbPath(
     val motion = localExpressiveMotionEnabled()
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier = modifier.clip(RoundedCornerShape(14.dp))
+        modifier = modifier.testTag("quick-folder-path").clip(RoundedCornerShape(14.dp))
             .background(colors.surfaceVariant.copy(alpha = 0.35f))
             .heightIn(min = 42.dp).padding(horizontal = horizontalContentPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -492,7 +507,7 @@ internal fun PasswordQuickFolderBreadcrumbPath(
 }
 
 @Composable
-internal fun MdbxPathSyncActions(state: MdbxPathSyncState) {
+internal fun MdbxPathSyncActions(state: MdbxPathSyncState, modifier: Modifier = Modifier) {
     key(state.databaseId) {
         val backgroundSyncing by remember(state.databaseId) {
             val target = SyncTarget.MdbxVault(state.databaseId)
@@ -501,7 +516,7 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState) {
             }.distinctUntilChanged()
         }.collectAsState(initial = false)
         CompositionLocalProvider(LocalExpansionAnimationsEnabled provides localExpressiveMotionEnabled()) {
-            MdbxSyncCapsule(state, busy = state.isSyncing || backgroundSyncing)
+            MdbxSyncCapsule(state, busy = state.isSyncing || backgroundSyncing, modifier = modifier)
         }
     }
 }

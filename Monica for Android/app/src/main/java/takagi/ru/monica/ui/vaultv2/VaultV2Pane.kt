@@ -36,6 +36,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -202,6 +203,8 @@ import takagi.ru.monica.ui.buildMdbxFolderPathLabel
 import takagi.ru.monica.ui.buildQuickFolderBreadcrumbs
 import takagi.ru.monica.ui.MdbxPathSyncActions
 import takagi.ru.monica.ui.MdbxPathSyncState
+import takagi.ru.monica.ui.syncPathHeight
+import takagi.ru.monica.ui.syncRowHeight
 import takagi.ru.monica.ui.mdbxPathPendingSyncCount
 import takagi.ru.monica.ui.mdbxPathShouldFlushPendingUpload
 import takagi.ru.monica.ui.PasswordQuickFilterChipCallbacks
@@ -5172,6 +5175,7 @@ internal fun VaultV2QuickStatusBar(
 		databaseLockStatus = databaseLockStatus,
 	) { path, slow ->
 		QuickStatusBar(
+			modifier = Modifier.syncRowHeight(mdbxSyncState),
 			itemSpacing = 4.dp,
 			indicator = {
 				VaultV2QuickStatusIndicator(currentSectionLabel = currentSectionLabel, dateSort = dateSort)
@@ -5183,12 +5187,12 @@ internal fun VaultV2QuickStatusBar(
 					slow = slow,
 					currentFilter = currentFilter,
 					onNavigateFilter = onNavigateFilter,
-					modifier = Modifier.weight(1f)
+					modifier = Modifier.weight(1f).syncPathHeight(mdbxSyncState)
 				)
 			},
 			actions = {
 				mdbxSyncState?.let { state ->
-					MdbxPathSyncActions(state = state)
+					MdbxPathSyncActions(state = state, modifier = Modifier.fillMaxHeight())
 				}
 			}
 		)

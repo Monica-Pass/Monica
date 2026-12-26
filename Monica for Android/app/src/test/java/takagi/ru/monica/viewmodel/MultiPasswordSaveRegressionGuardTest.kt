@@ -1551,7 +1551,7 @@ class MultiPasswordSaveRegressionGuardTest {
                 vaultV2Source.contains("fun VaultV2QuickStatusBar(") &&
                 vaultV2Source.contains("QuickStatusBar(") &&
                 vaultV2Source.contains("VaultV2BreadcrumbPath(") &&
-                vaultV2Source.contains("MdbxPathSyncActions(state = state)") &&
+                vaultV2Source.contains("MdbxPathSyncActions(state = state, modifier = Modifier.fillMaxHeight())") &&
                 !vaultV2Source.contains("private fun VaultV2NavigationBanner(")
         )
         assertTrue(
@@ -1559,7 +1559,7 @@ class MultiPasswordSaveRegressionGuardTest {
             quickFolderSectionsSource.contains("data class MdbxPathSyncState") &&
                 quickFolderSectionsSource.contains("fun MdbxPathSyncActions") &&
                 quickFolderSectionsSource.contains("mdbxPathPendingSyncCount") &&
-                quickFolderSectionsSource.contains("MdbxSyncCapsule(state, busy = state.isSyncing || backgroundSyncing)") &&
+                quickFolderSectionsSource.contains("MdbxSyncCapsule(state, busy = state.isSyncing || backgroundSyncing, modifier = modifier)") &&
                 capsuleSource.contains("rememberBitwardenVaultMotion(expanded)") &&
                 capsuleSource.contains("stringResource(R.string.legacy_ui_unsynced_count, state.pendingCount)")
         )

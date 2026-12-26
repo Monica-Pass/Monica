@@ -26,11 +26,17 @@ import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.R
 import takagi.ru.monica.data.MdbxSyncStatus
+import takagi.ru.monica.ui.vaultv2.VaultV2QuickStatusBar
+import takagi.ru.monica.viewmodel.CategoryFilter
 
 class MdbxSyncIndicatorTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun breadcrumbSyncButtonStaysAtTrailingEdgeDuringStatusChanges() {
+    @Test fun breadcrumbSyncButtonStaysAtTrailingEdgeDuringStatusChanges() = checkPathAndSync(vault = false)
+
+    @Test fun vaultPathAndSyncStayAlignedDuringStatusChanges() = checkPathAndSync(vault = true)
+
+    private fun checkPathAndSync(vault: Boolean) {
         val pending = mutableStateOf(0)
         val status = mutableStateOf(MdbxSyncStatus.IN_SYNC)
         val direction = mutableStateOf(androidx.compose.ui.unit.LayoutDirection.Ltr)
@@ -46,11 +52,16 @@ class MdbxSyncIndicatorTest {
             ) {
                 MaterialTheme {
                     androidx.compose.foundation.layout.Box(Modifier.width(320.dp)) {
-                        PasswordQuickFolderBreadcrumbBanner(
-                            listOf(PasswordQuickFolderBreadcrumb("fixture", "Synthetic MDBX", takagi.ru.monica.viewmodel.CategoryFilter.All, true)),
-                            takagi.ru.monica.viewmodel.CategoryFilter.All, {},
-                            MdbxPathSyncState(-100, pending.value, false, status.value.name) { clicks++ }
-                        )
+                        val path = listOf(PasswordQuickFolderBreadcrumb("fixture", "Synthetic MDBX", CategoryFilter.All, true))
+                        val sync = MdbxPathSyncState(-100, pending.value, false, status.value.name) { clicks++ }
+                        if (vault) {
+                            VaultV2QuickStatusBar(
+                                false, "Synthetic MDBX", "S", path, CategoryFilter.All,
+                                sync, null, null, {}, null,
+                            )
+                        } else {
+                            PasswordQuickFolderBreadcrumbBanner(path, CategoryFilter.All, {}, sync)
+                        }
                     }
                 }
             }
@@ -74,11 +85,16 @@ class MdbxSyncIndicatorTest {
                         assertEquals("Status animation must not move the action", original.center.x, current.center.x, 1f)
                     }
                     compose.mainClock.advanceTimeBy(700)
-                    val width = button.fetchSemanticsNode().boundsInRoot.width
+                    val bounds = button.fetchSemanticsNode().boundsInRoot
+                    val path = compose.onNodeWithTag("quick-folder-path").fetchSemanticsNode().boundsInRoot
+                    assertEquals("Path and sync top at $next ($layout, $fontScale)", path.top, bounds.top, 1f)
+                    assertEquals("Path and sync bottom at $next ($layout, $fontScale)", path.bottom, bounds.bottom, 1f)
+                    val width = bounds.width
                     if (next == MdbxSyncStatus.IN_SYNC) assertEquals(idleWidth, width, 1f)
                     else assertTrue("The status should expand towards the path", width > idleWidth)
                     if (layout == androidx.compose.ui.unit.LayoutDirection.Ltr && fontScale == 1f) {
-                        File(compose.activity.cacheDir, "mdbx-anchor-${next.name}.png").outputStream().use {
+                        val prefix = if (vault) "mdbx-vault-anchor" else "mdbx-anchor"
+                        File(compose.activity.cacheDir, "$prefix-${next.name}.png").outputStream().use {
                             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
                         }
                     }

@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -77,7 +78,7 @@ private val MdbxSyncStatus.isError: Boolean
 private val MaxStatusWidth = 104.dp
 
 @Composable
-internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean) {
+internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean, modifier: Modifier) {
     val status = when {
         busy -> MdbxSyncStatus.SYNCING
         state.lastSyncStatus == MdbxSyncStatus.CONFLICT.name -> MdbxSyncStatus.CONFLICT
@@ -125,7 +126,7 @@ internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean) {
         else -> colors.onPrimaryContainer
     }, colorSpec, label = "sync label")
     Row(
-        modifier = Modifier
+        modifier = modifier
             .graphicsLayer {
                 val open = reveal.spatialProgress()
                 val radius = vaultLerpFloat(16f, if (status.isError) 11f else 16f, open)
@@ -145,7 +146,7 @@ internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean) {
                 role = Role.Button,
                 onClick = state.onSync,
             )
-            .padding(2.dp),
+            .padding(horizontal = 7.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (reveal.retainsBody) {
@@ -191,8 +192,11 @@ private fun SyncLabel(
             Text(label, textModifier, color = ink, style = style)
         },
     ) { children, constraints ->
-        val current = children.last().measure(constraints)
-        val old = if (children.size > 1) children.first().measure(constraints) else null
+        // The row queries height at the animated width. Wrap only at MaxStatusWidth,
+        // even on the first frame when the visible part of the label is still zero.
+        val labelConstraints = constraints.copy(maxWidth = Constraints.Infinity)
+        val current = children.last().measure(labelConstraints)
+        val old = if (children.size > 1) children.first().measure(labelConstraints) else null
         val fraction = if (old != null) syncing.spatialProgress() else 1f
         val open = reveal.spatialProgress()
         val naturalWidth = vaultLerpFloat((old ?: current).width.toFloat(), current.width.toFloat(), fraction)

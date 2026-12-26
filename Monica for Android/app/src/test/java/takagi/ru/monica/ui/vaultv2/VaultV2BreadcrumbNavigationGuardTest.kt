@@ -12,7 +12,7 @@ class VaultV2BreadcrumbNavigationGuardTest {
         val pane = source("ui/vaultv2/VaultV2Pane.kt")
         val sharedBreadcrumbs = source("ui/password/PasswordQuickFolderSections.kt")
         val statusBar = pane
-            .substringAfter("private fun VaultV2QuickStatusBar(")
+            .substringAfter("internal fun VaultV2QuickStatusBar(")
             .substringBefore("private fun VaultV2QuickStatusIndicator(")
         val breadcrumbPath = pane
             .substringAfter("private fun VaultV2BreadcrumbPath(")
@@ -27,7 +27,7 @@ class VaultV2BreadcrumbNavigationGuardTest {
         assertTrue(sharedBreadcrumbs.contains("internal fun PasswordQuickFolderBreadcrumbPath("))
         assertTrue(sharedBreadcrumbs.contains("clickable(enabled = !crumb.isCurrent)"))
         assertTrue(sharedBreadcrumbs.contains("onNavigate(crumb.targetFilter)"))
-        assertTrue(pane.contains("IconButton(onClick = { isStorageFilterSheetVisible = true })"))
+        assertTrue(pane.contains("IconButton(onClick = hapticClick { isStorageFilterSheetVisible = true })"))
     }
 
     @Test
