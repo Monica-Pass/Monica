@@ -14,7 +14,7 @@ use jni::JNIEnv;
 use monica_rust_crypto::{
     derive_argon2id, derive_keepass_aes, derive_keepass_argon2, derive_pbkdf2_sha256,
 };
-use search::{filter_metadata_batch, SearchQuery};
+use search::{filter_ime_batch, filter_metadata_batch, filter_normalized_batch, SearchQuery};
 use zeroize::Zeroizing;
 
 const RUST_CORE_VERSION: &str = "monica-rust-jni/0.5.0-kdf";
@@ -246,6 +246,44 @@ pub extern "system" fn Java_takagi_ru_monica_rustcore_RustPasswordListCore_nativ
 }
 
 #[no_mangle]
+pub extern "system" fn Java_takagi_ru_monica_rustcore_RustPasswordListCore_nativeFilterImeTerms(
+    env: JNIEnv,
+    _class: JClass,
+    metadata: JByteArray,
+    terms: JByteArray,
+) -> jintArray {
+    filter_prepared(&env, &metadata, &terms, filter_ime_batch).unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_takagi_ru_monica_rustcore_RustPasswordListCore_nativeFilterNormalized(
+    env: JNIEnv,
+    _class: JClass,
+    metadata: JByteArray,
+    query: JByteArray,
+) -> jintArray {
+    filter_prepared(&env, &metadata, &query, filter_normalized_batch)
+        .unwrap_or(std::ptr::null_mut())
+}
+
+fn filter_prepared(
+    env: &JNIEnv,
+    metadata: &JByteArray,
+    query: &JByteArray,
+    filter: fn(&[u8], &[u8]) -> Option<Vec<i32>>,
+) -> Option<jintArray> {
+    // Reject oversized arrays before making either native copy.
+    let size = env.get_array_length(metadata).ok()?;
+    let query_size = env.get_array_length(query).ok()?;
+    if !(8..=search::MAX_BYTES).contains(&size) || !(1..=search::MAX_BYTES).contains(&query_size) {
+        return None;
+    }
+    let metadata = env.convert_byte_array(metadata).ok()?;
+    let query = env.convert_byte_array(query).ok()?;
+    index_array(env, &filter(&metadata, &query)?)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_takagi_ru_monica_rustcore_RustBitwardenKdfCore_nativeDerivePbkdf2Sha256(
     mut env: JNIEnv,
     _class: JClass,
@@ -280,13 +318,19 @@ pub extern "system" fn Java_takagi_ru_monica_rustcore_RustBitwardenKdfCore_nativ
 fn filter_indices(env: &mut JNIEnv, metadata: &JByteArray, query: &JString) -> Option<jintArray> {
     // One JNI copy replaces five object arrays plus up to 5*N element/string
     // lookups. The parser then borrows UTF-8 slices directly from this buffer.
+    if !(8..=search::MAX_BYTES).contains(&env.get_array_length(metadata).ok()?) {
+        return None;
+    }
     let metadata = env.convert_byte_array(metadata).ok()?;
     let query: String = env.get_string(query).ok()?.into();
     let query = SearchQuery::new(&query);
     let selected = filter_metadata_batch(&metadata, &query)?;
+    index_array(env, &selected)
+}
 
+fn index_array(env: &JNIEnv, selected: &[i32]) -> Option<jintArray> {
     let output: JIntArray<'_> = env.new_int_array(selected.len() as i32).ok()?;
-    env.set_int_array_region(&output, 0, &selected).ok()?;
+    env.set_int_array_region(&output, 0, selected).ok()?;
     Some(output.into_raw())
 }
 

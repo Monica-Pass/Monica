@@ -11,8 +11,8 @@ import takagi.ru.monica.data.ItemType
 internal object BitwardenAuthenticatorCsv {
     private val base32 = Regex("[A-Z2-7]+={0,6}")
 
-    fun read(reader: BufferedReader): DataExportImportManager.CsvImportResult {
-        val header = CsvRecords.read(reader)?.removePrefix("\uFEFF")
+    fun read(reader: BufferedReader): DataExportImportManager.CsvImportResult = CsvRecordStream(reader).use { stream ->
+        val header = stream.read()?.removePrefix("\uFEFF")
             ?: throw IllegalArgumentException("Empty authenticator CSV")
         val columns = CsvRecords.fields(header).map { it.trim().lowercase(Locale.ROOT) }
         require(columns.size == columns.distinct().size &&
@@ -26,7 +26,7 @@ internal object BitwardenAuthenticatorCsv {
         var records = 0
         val now = System.currentTimeMillis()
         while (true) {
-            val record = CsvRecords.read(reader) ?: break
+            val record = stream.read() ?: break
             if (record.isBlank()) continue
             require(++records <= 50_000) { "Too many authenticator CSV records" }
             val item = runCatching {
@@ -51,7 +51,7 @@ internal object BitwardenAuthenticatorCsv {
             }.getOrNull()
             if (item == null) rejected++ else items += item
         }
-        return DataExportImportManager.CsvImportResult(items, rejected)
+        DataExportImportManager.CsvImportResult(items, rejected)
     }
 
     private fun validateParameters(uri: String) {

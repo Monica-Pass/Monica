@@ -154,8 +154,9 @@ class KeePassPasswordNativeInstrumentedTest {
                 compose.waitUntil(15_000) { compose.onAllNodesWithText("Synthetic 0").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("Synthetic 0").performClick()
                 compose.onNodeWithContentDescription(context.getString(R.string.edit)).performClick()
-                compose.onNodeWithTag("native_entry_editor").assertIsDisplayed()
-                compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Native UI saved")
+                val titleField = hasSetTextAction() and hasText("Synthetic 0")
+                compose.onNodeWithTag("native_entry_editor").assertIsDisplayed().performScrollToNode(titleField)
+                compose.onNode(titleField).performTextReplacement("Native UI saved")
                 compose.onNodeWithContentDescription(context.getString(R.string.save)).performClick()
                 compose.waitUntil(15_000) { compose.onAllNodesWithTag("native_entry_editor").fetchSemanticsNodes().isEmpty() }
                 assertEquals("Native UI saved", service.openNativeBrowser(id).getOrThrow().entries.single {

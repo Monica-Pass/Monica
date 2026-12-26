@@ -84,7 +84,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -395,18 +394,7 @@ fun PasswordListContent(
                 val scoped = withContext(Dispatchers.Default) {
                     viewModel.filterNativeListRows(snapshot.rows, nativeScope, "")
                 }
-                var search: (suspend (String) -> List<PasswordEntry>)? = null
-                viewModel.searchQuery.collectLatest { term ->
-                    if (term.isBlank()) {
-                        search = null
-                        value = scoped
-                    } else {
-                        value = withContext(Dispatchers.Default) {
-                            val prepared = search ?: viewModel.prepareNativeListSearch(scoped).also { search = it }
-                            prepared(term)
-                        }
-                    }
-                }
+                viewModel.nativeListSearch(scoped, snapshot).collect { value = it }
             }
         }.value
     }

@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import takagi.ru.monica.attachments.model.Attachment
@@ -281,6 +282,12 @@ interface AttachmentDao {
     ): Int
 
     // ---------------------------------------------------------------- 写入
+
+    /** Replace one owner's projection using the same database as the injected DAO. */
+    @Transaction
+    suspend fun commitMdbxAttachmentProjection(block: suspend () -> Unit) {
+        block()
+    }
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(attachment: Attachment): Long

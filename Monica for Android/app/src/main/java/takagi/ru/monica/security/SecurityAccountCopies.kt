@@ -4,6 +4,17 @@ import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.PasswordOwnership
 import takagi.ru.monica.data.resolveOwnership
 import java.net.URI
+import java.security.MessageDigest
+
+/** Same lowercase SHA-256 key used by the duplicate and breach indexes. */
+internal fun analysisPasswordHash(password: String): String {
+    val bytes = password.toByteArray()
+    return try {
+        MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
+    } finally {
+        bytes.fill(0)
+    }
+}
 
 private data class AccountIdentity(
     val username: String,

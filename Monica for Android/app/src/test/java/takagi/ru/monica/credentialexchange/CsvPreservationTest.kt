@@ -1,12 +1,80 @@
 package takagi.ru.monica.credentialexchange
 
 import java.io.StringReader
+import java.io.StringWriter
+import java.nio.charset.CharacterCodingException
+import takagi.ru.monica.util.CsvRecordStream
 import org.junit.Assert.*
 import org.junit.Test
 import takagi.ru.monica.util.CsvPasswordData
 import takagi.ru.monica.util.CsvRecords
 
 class CsvPreservationTest {
+    @Test fun byteStreamRejectsMalformedOrTruncatedUtf8AndPreservesLiteralReplacementCharacter() {
+        val prefix = "site," + "a".repeat(32762)
+        val valid = prefix + "🔑\uFFFD"
+        CsvRecordStream(CsvRecords.utf8Reader(valid.byteInputStream())).use {
+            assertEquals(valid, it.read())
+            assertNull(it.read())
+        }
+        for (suffix in listOf(byteArrayOf(0xc3.toByte(), 0x28), byteArrayOf(0xe2.toByte(), 0x82.toByte()))) {
+            val input = (prefix.toByteArray() + suffix).inputStream()
+            assertThrows(CharacterCodingException::class.java) {
+                CsvRecordStream(CsvRecords.utf8Reader(input)).use { it.read() }
+            }
+        }
+    }
+
+    @Test fun legacyBackupAllowsPaddingOnlyOutsideQuotedFields() {
+        val record = " \t\"Site\" ,  u  ,\"  p,\"\"w\"\"  \" \t,  ,\"a\r\nb\" "
+        assertEquals(listOf("Site", "  u  ", "  p,\"w\"  ", "  ", "a\r\nb"),
+            CsvRecords.fields(record, allowQuotePadding = true))
+        assertThrows(IllegalArgumentException::class.java) { CsvRecords.fields(record) }
+        for (invalid in listOf("\"p\" junk", "p \"word\"", "\"p\" \"word\"", "\"p\"\r")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                CsvRecords.fields(invalid, allowQuotePadding = true)
+            }
+        }
+    }
+
+    @Test fun streamedRowsMatchOriginalAcrossCrLfQuoteAndSurrogateBoundaries() {
+        val prefix = "x".repeat(32767)
+        val data = listOf(prefix + "\r\n\n\rA\rB", prefix + "🔑,end", "\"" + prefix.drop(1) + "\"\"a\r\nb\"\n,",
+            "\r\n\r\r\nend,", "", "a,\"b\n\nc\",d\r\n")
+        for (text in data) {
+            val control = StringReader(text).buffered()
+            CsvRecordStream(StringReader(text).buffered()).use { input ->
+                do {
+                    val expected = CsvRecords.read(control)
+                    assertEquals(expected, input.read())
+                } while (expected != null)
+            }
+        }
+    }
+
+    @Test fun streamedWriterPreservesBareCrQuotesWhitespaceAndEmptyFields() {
+        val fields = arrayOf("plain", "\r", "embedded\rline", "a\nb", "  ", "\"a,b\"", "", "")
+        val output = StringWriter()
+        output.buffered().use { CsvRecords.writeRow(it, *fields) }
+        CsvRecordStream(StringReader(output.toString()).buffered()).use {
+            assertEquals(fields.toList(), CsvRecords.fields(it.read()!!))
+            assertNull(it.read())
+        }
+    }
+
+    @Test fun streamRejectsUnfinishedQuotesAndOversizeRecords() {
+        for (text in listOf("\"broken\r\n", "x".repeat(CsvRecords.MAX_RECORD_CHARS + 1))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                CsvRecordStream(StringReader(text).buffered()).use { it.read() }
+            }
+        }
+        val limit = "x".repeat(CsvRecords.MAX_RECORD_CHARS)
+        CsvRecordStream(StringReader(limit + "\r\n").buffered()).use {
+            assertEquals(limit, it.read())
+            assertNull(it.read())
+        }
+    }
+
     @Test fun csvAndIntermediateFormatPreserveSpacesDelimitersUnicodeAndBothLineEndings() {
         val expected = listOf("  Alice;admin:1  ", " ;password:x,\"Y\"\r\n行二\n🔑  ", "https://example.com/a;b?q=x:y", "")
         val csv = expected.joinToString(",") { "\"${it.replace("\"", "\"\"")}\"" } + "\r\nnext,row\r\n"

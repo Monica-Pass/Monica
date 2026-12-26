@@ -1,0 +1,191 @@
+package takagi.ru.monica.utils
+
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import takagi.ru.monica.autofill_ng.MdbxAutofillFixture
+import takagi.ru.monica.data.BackupPreferences
+import takagi.ru.monica.data.CustomField
+import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.repository.PasswordRepository
+import takagi.ru.monica.repository.SecureItemRepository
+
+class PasswordArchiveIntegrityTest : MdbxAutofillFixture() {
+    override val useAppDatabaseForNativeWriters = true
+    private val helper by lazy { WebDavHelper(context) }
+    private val dao get() = database.passwordEntryDao()
+    private val fields get() = database.customFieldDao()
+    private val archives = mutableListOf<File>()
+    private var prepared = false
+    private val secret = "  synthetic,密码\"\r\n  "
+    private val note = "before\r\n[MonicaMeta] a=b\n"
+    private val title = "Archive-Integrity-Fixture"
+    private val header = "name,url,username,password,note"
+
+    @Before fun requireDisposablePackage() {
+        check(context.packageName.matches(Regex("takagi[.]ru[.]monica[.]rustlab[0-9]+[.]pickertest")))
+        check(InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName)
+        prepared = true
+    }
+
+    @After fun removeFixture() = runBlocking<Unit> {
+        archives.forEach { it.delete() }
+        if (prepared) {
+            dao.getAllPasswordEntriesSync().filter { it.title == title }.forEach { dao.deletePasswordEntry(it) }
+        }
+    }
+
+    private suspend fun seed(): List<PasswordEntry> = List(2) { index ->
+        // Identical scalar fields must not coalesce these two owners during replacement.
+        val entry = PasswordEntry(title = title, website = "https://a.invalid", username = " u ",
+            password = security.encryptData(secret), notes = note)
+        val id = dao.insertPasswordEntry(entry)
+        fields.insert(CustomField(entryId = id, title = "custom", value = "unicode,汉字\"\n$index", isProtected = true))
+        entry.copy(id = id)
+    }
+
+    private suspend fun export(rows: List<PasswordEntry>): File {
+        val backup = helper.createBackupZip(rows, emptyList(),
+            BackupPreferences(includePasskeys = false, includeImages = false, includeTrashAndHistory = false),
+            allowBackupEncryption = false).getOrThrow().first
+        archives += backup
+        return backup
+    }
+
+    private fun zip(entries: Map<String, ByteArray>): File {
+        val file = File.createTempFile("archive-integrity-", ".zip", context.cacheDir)
+        archives += file
+        ZipOutputStream(file.outputStream()).use { output ->
+            entries.forEach { (name, bytes) ->
+                output.putNextEntry(ZipEntry(name))
+                output.write(bytes)
+                output.closeEntry()
+            }
+        }
+        return file
+    }
+
+    private fun contents(file: File) = ZipFile(file).use { archive ->
+        archive.entries().asSequence().filterNot { it.isDirectory }.associate { entry ->
+            entry.name to archive.getInputStream(entry).use { it.readBytes() }
+        }
+    }
+
+    private suspend fun assertOriginals(rows: List<PasswordEntry>) {
+        check(dao.getAllPasswordEntriesSync().size == rows.size)
+        rows.forEachIndexed { index, row ->
+            check(dao.getPasswordEntryById(row.id)?.password == row.password)
+            val field = fields.getFieldsByEntryIdSync(row.id).single()
+            check(field.isProtected && field.value == "unicode,汉字\"\n$index")
+        }
+    }
+
+    private suspend fun reject(file: File, rows: List<PasswordEntry>) {
+        val result = helper.restoreFromBackupFile(file, overwrite = true, restoreMonicaConfig = false)
+        result.getOrNull()?.content?.portableAttachments?.close()
+        check(result.isFailure)
+        assertOriginals(rows)
+    }
+
+    private suspend fun roundTrip(csvOnly: Boolean) {
+        val backup = export(seed())
+        val file = if (csvOnly) {
+            val csv = contents(backup).entries.single { it.key.endsWith("_password.csv") }
+            zip(mapOf("passwords.csv" to csv.value))
+        } else backup
+        val result = helper.restoreFromBackupFile(file, overwrite = true, restoreMonicaConfig = false).getOrThrow()
+        check(result.content.customFieldsMap.size == 2)
+        val stats = BackupRestoreApplier.applyRestoreResult(context, result, PasswordRepository(dao),
+            SecureItemRepository(database.secureItemDao()), true, "ArchiveIntegrity")
+        check(stats.passwordImported == 2 && stats.passwordFailed == 0)
+        val restored = dao.getAllPasswordEntriesSync()
+        check(restored.size == 2)
+        val values = restored.map { row ->
+            check(row.username == " u " && row.notes == note && security.decryptData(row.password) == secret)
+            val field = fields.getFieldsByEntryIdSync(row.id).single()
+            check(field.title == "custom" && field.isProtected)
+            field.value
+        }
+        check(values.toSet() == setOf("unicode,汉字\"\n0", "unicode,汉字\"\n1"))
+    }
+
+    @Test fun fullZipPreservesFieldOwners() = runBlocking { roundTrip(false) }
+
+    @Test fun csvOnlyPreservesFieldOwners() = runBlocking { roundTrip(true) }
+
+    @Test fun repeatedCsvMergeRespectsFieldValuesAndProtection() = runBlocking {
+        val rows = seed()
+        val csv = contents(export(rows)).entries.single { it.key.endsWith("_password.csv") }
+        val file = zip(mapOf("passwords.csv" to csv.value))
+        dao.deletePasswordEntry(rows.last())
+        repeat(2) { attempt ->
+            val result = helper.restoreFromBackupFile(file, overwrite = false, restoreMonicaConfig = false).getOrThrow()
+            val stats = BackupRestoreApplier.applyRestoreResult(context, result, PasswordRepository(dao),
+                SecureItemRepository(database.secureItemDao()), true, "ArchiveIntegrity")
+            check(stats.passwordImported == 1 - attempt && stats.passwordFailed == 0)
+            val owners = dao.getAllPasswordEntriesSync()
+            check(owners.size == 2)
+            val values = owners.map { owner ->
+                val field = fields.getFieldsByEntryIdSync(owner.id).single()
+                check(field.isProtected)
+                field.value
+            }
+            check(values.toSet() == setOf("unicode,汉字\"\n0", "unicode,汉字\"\n1"))
+        }
+    }
+
+    @Test fun missingMembersAndDuplicateOwnersBlockReplacement() = runBlocking {
+        val rows = seed()
+        val all = contents(export(rows))
+        val keys = all.keys.filter { "/passwords/" in it && it.endsWith(".json") }
+        check(keys.size == 2 && "monica_passwords.json" in all)
+        val missing = all - keys.last()
+        reject(zip(missing), rows)
+        reject(zip(missing - "monica_passwords.json"), rows)
+        reject(zip(all - keys.toSet()), rows)
+        reject(zip(all + (keys.last() to all.getValue(keys.first()))), rows)
+        reject(zip(all + (keys.last() to "{".toByteArray())), rows)
+        val dbManifest = """{"version":1,"passwordCount":2,"nativeTokenCount":0}"""
+        reject(zip(mapOf("database_export.json" to dbManifest.toByteArray(),
+            "passwords/entry.json" to all.getValue(keys.first()))), rows)
+        val legacy = helper.restoreFromBackupFile(zip(all - "monica_passwords.json"),
+            overwrite = true, restoreMonicaConfig = false).getOrThrow()
+        legacy.content.portableAttachments.use { check(legacy.content.passwords.size == 2) }
+    }
+
+    @Test fun malformedRowsNeverAuthorizeMixedReplacement() = runBlocking {
+        val rows = seed()
+        val valid = "$header\r\nFirst,a,u,p,ok\r\n"
+        val invalid = listOf(
+            (valid + "Broken,b,u").toByteArray(),
+            (valid + "Broken,b,u,p").toByteArray(),
+            (valid + "Broken,b,u,p,").toByteArray() + byteArrayOf(0xC3.toByte()),
+            "$header,custom_fields\r\nBroken,b,u,p,n,{".toByteArray(),
+            "$header,custom_fields\r\nBroken,b,u,p,n".toByteArray(),
+            "name,url,username,note\r\nBroken,b,u,n".toByteArray(),
+            header.toByteArray(),
+        )
+        val noteJson = """{"id":1,"title":"Fixture-Note","itemData":"text"}""".toByteArray()
+        invalid.forEach { reject(zip(mapOf("passwords.csv" to it, "notes/one.json" to noteJson)), rows) }
+        reject(zip(mapOf("passwords.csv" to valid.toByteArray(), "Monica_a_password.csv" to valid.toByteArray())), rows)
+    }
+
+    @Test fun ordinaryTextAndNonstandardColumnOrderSurvive() = runBlocking {
+        val notes = listOf("user text [MonicaMeta] test=value", "user\r\n\r\n[MonicaMeta]test=value",
+            "user\n\n[MonicaMeta]isFavorite=no|createdAt=1|updatedAt=1|sortOrder=0|isGroupCover=true")
+        val csv = "\uFEFFname,url,password,username,note\r\n" +
+            notes.joinToString("\r\n") { "Site,a,\" \" , u ,\"$it\"" }
+        val result = helper.restoreFromBackupFile(zip(mapOf("passwords.csv" to csv.toByteArray())),
+            overwrite = true, restoreMonicaConfig = false).getOrThrow()
+        result.content.portableAttachments.use {
+            check(result.content.passwords.map { it.notes } == notes)
+            check(result.content.passwords.all { it.password == " " && it.username == " u " })
+        }
+    }
+}

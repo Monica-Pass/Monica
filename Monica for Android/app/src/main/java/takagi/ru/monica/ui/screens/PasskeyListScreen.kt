@@ -180,13 +180,18 @@ fun PasskeyListScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    val passwords by (passwordViewModel?.allPasswords ?: flowOf(emptyList())).collectAsState(initial = emptyList())
+    // Binding references and the picker only need metadata. Avoid decrypting every password on entry.
+    val passwords = passwordViewModel?.allPasswordsForUi?.collectAsState()?.value.orEmpty()
     val passwordMap = remember(passwords) { passwords.associateBy { it.id } }
-    val categories by database.categoryDao().getAllCategories().collectAsState(initial = emptyList())
-    val keepassDatabases by database.localKeePassDatabaseDao().getAllDatabases().collectAsState(initial = emptyList())
-    val mdbxDatabases by database.localMdbxDatabaseDao().getAvailableDatabases().collectAsState(initial = emptyList())
+    val categories by remember(database) { database.categoryDao().getAllCategories() }
+        .collectAsState(initial = emptyList())
+    val keepassDatabases by remember(database) { database.localKeePassDatabaseDao().getAllDatabases() }
+        .collectAsState(initial = emptyList())
+    val mdbxDatabases by remember(database) { database.localMdbxDatabaseDao().getAvailableDatabases() }
+        .collectAsState(initial = emptyList())
     val bitwardenRepository = remember { BitwardenRepository.getInstance(context) }
-    val bitwardenVaults by database.bitwardenVaultDao().getAllVaultsFlow().collectAsState(initial = emptyList())
+    val bitwardenVaults by remember(database) { database.bitwardenVaultDao().getAllVaultsFlow() }
+        .collectAsState(initial = emptyList())
     val securityManager = takagi.ru.monica.ui.rememberUiSecurityManager()
     val keepassBridge = remember {
         KeePassCompatibilityBridge(
@@ -215,10 +220,9 @@ fun PasskeyListScreen(
     }
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
 
-    val bindingPasskeys = remember(passwords, searchQuery) {
-        val rawList = passwords.flatMap { password ->
-            val bindings = PasskeyBindingCodec.decodeList(password.passkeyBindings)
-            bindings.map { binding ->
+    val bindingReferences = remember(passwords) {
+        passwords.asSequence().filter { it.passkeyBindings.isNotBlank() }.flatMap { password ->
+            PasskeyBindingCodec.decodeList(password.passkeyBindings).asSequence().map { binding ->
                 val createdAt = password.createdAt.time
                 val lastUsedAt = maxOf(createdAt, password.updatedAt.time)
                 PasskeyEntry(
@@ -250,12 +254,13 @@ fun PasskeyListScreen(
                     passkeyMode = PasskeyEntry.MODE_LEGACY
                 )
             }
-        }
-
+        }.toList()
+    }
+    val bindingPasskeys = remember(bindingReferences, searchQuery) {
         if (searchQuery.isBlank()) {
-            rawList
+            bindingReferences
         } else {
-            rawList.filter { passkey ->
+            bindingReferences.filter { passkey ->
                 passkey.rpId.contains(searchQuery, ignoreCase = true) ||
                     passkey.rpName.contains(searchQuery, ignoreCase = true) ||
                     passkey.userName.contains(searchQuery, ignoreCase = true) ||
@@ -302,9 +307,10 @@ fun PasskeyListScreen(
     var pendingDeletePasskey by remember { mutableStateOf<PasskeyEntry?>(null) }
     val savedCategoryFilterState by viewModel.categoryFilter.collectAsState()
     val hasRestoredCategoryFilter by viewModel.isCategoryFilterReady.collectAsState()
-    LaunchedEffect(hasRestoredCategoryFilter, savedCategoryFilterState, keepassDatabases.map { it.id }) {
+    val keepassIds = remember(keepassDatabases) { keepassDatabases.map { it.id } }
+    LaunchedEffect(hasRestoredCategoryFilter, savedCategoryFilterState, keepassIds) {
         if (hasRestoredCategoryFilter && takagi.ru.monica.passkey.PasskeyPageSyncPolicy.keePassDatabaseIds(
-                savedCategoryFilterState, keepassDatabases.map { it.id }
+                savedCategoryFilterState, keepassIds
             ).isNotEmpty()) {
             delay(1_200L)
             viewModel.refreshKeePassPasskeys(trigger = "PASSKEY_PAGE_ENTER")
@@ -382,6 +388,7 @@ fun PasskeyListScreen(
         { passkey -> boundPasswordForPasskey(passkey)?.isFavorite == true }
     }
     val categoryFilteredPasskeys = remember(combinedPasskeys, selectedCategoryFilter, passwordMap) {
+        if (selectedCategoryFilter == UnifiedCategoryFilterSelection.All) return@remember combinedPasskeys
         combinedPasskeys.filter { passkey ->
             val effectiveVaultId = effectiveBitwardenVaultId(passkey)
             val effectiveFolderId = effectiveBitwardenFolderId(passkey)
@@ -1241,7 +1248,7 @@ fun PasskeyListScreen(
     PasswordEntryPickerBottomSheet(
         visible = passkeyToBind != null,
         title = stringResource(R.string.select_password_to_bind),
-        passwords = passwords.filter { !it.isDeleted && !it.isArchived },
+        passwords = remember(passwords) { passwords.filter { !it.isDeleted && !it.isArchived } },
         selectedEntryId = passkeyToBind?.boundPasswordId,
         onDismiss = { passkeyToBind = null },
         onSelect = { password ->

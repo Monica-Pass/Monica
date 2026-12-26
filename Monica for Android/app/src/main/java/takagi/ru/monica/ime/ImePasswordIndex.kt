@@ -22,18 +22,28 @@ internal class ImePasswordIndex(
     }
 
     private val metadata by lazy {
-        RustPasswordListCore.prepareSearch(searchFields.map { fields ->
+        RustPasswordListCore.prepareSearch(searchFields.size) { index ->
+            val fields = searchFields[index]
             RustPasswordListCore.SearchRow(fields[0], fields[1], fields[2], fields[3], fields[4])
-        })
+        }
     }
 
     fun query(rawQuery: String, scope: MonicaImeDatabaseScope = MonicaImeDatabaseScope.All,
         sortMode: MonicaImePasswordSortMode = MonicaImePasswordSortMode.ALPHABETICAL,
         activePackageName: String = ""): List<MonicaImePasswordEntry> {
         val query = ImeSearchQuery(rawQuery)
-        val nativeMatches = if (query.terms.isNotEmpty() && alphabetical.size >= 256) nativeMatches(query) else null
-        val matches = alphabetical.filterIndexed { index, entry ->
-            entry.matchesImeScope(scope) && (nativeMatches?.get(index) ?: query.matchesNormalized(searchFields[index]))
+        val indices = if (query.terms.isNotEmpty() && alphabetical.size >= 256) {
+            RustPasswordListCore.filterImeTerms(metadata, query.terms)
+        } else null
+        val matches = if (indices == null) {
+            alphabetical.filterIndexed { index, entry ->
+                entry.matchesImeScope(scope) && query.matchesNormalized(searchFields[index])
+            }
+        } else buildList(indices.size) {
+            for (index in indices) {
+                val entry = alphabetical[index]
+                if (entry.matchesImeScope(scope)) add(entry)
+            }
         }
         if (sortMode == MonicaImePasswordSortMode.ALPHABETICAL) return matches
         // Stable sorting preserves the precomputed alphabetical/id order within each priority.
@@ -41,17 +51,6 @@ internal class ImePasswordIndex(
             entry to imeEntryMatchesPackage(entry.packageName, entry.website, entry.title, activePackageName)
         }.sortedWith(compareByDescending<Pair<MonicaImePasswordEntry, Boolean>> { it.second }
             .thenByDescending { it.first.isFavorite }).map { it.first }
-    }
-
-    private fun nativeMatches(query: ImeSearchQuery): BooleanArray? {
-        val matches = BooleanArray(alphabetical.size) { true }
-        for (term in query.terms) {
-            val indices = RustPasswordListCore.filterIndices(metadata, term) ?: return null
-            val termMatches = BooleanArray(alphabetical.size)
-            indices.forEach { termMatches[it] = true }
-            matches.indices.forEach { matches[it] = matches[it] && termMatches[it] }
-        }
-        return matches
     }
 }
 

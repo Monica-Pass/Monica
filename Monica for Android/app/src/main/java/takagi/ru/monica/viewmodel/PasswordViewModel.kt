@@ -15,6 +15,8 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import takagi.ru.monica.bitwarden.BitwardenMutationStateHelper
@@ -118,6 +120,8 @@ import takagi.ru.monica.util.TotpDataResolver
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -741,7 +745,7 @@ class PasswordViewModel internal constructor(
         rows: List<PasswordEntry>, scope: takagi.ru.monica.keepass.KeePassPasswordNativeScope, query: String,
     ): List<PasswordEntry> {
         val store = monicaKeePassStore ?: return emptyList()
-        val scoped = rows.filter { !it.isArchived && !it.isDeleted && store.matchesScope(it, scope) }
+        val scoped = store.filterScope(rows, scope)
         val term = query.trim().lowercase()
         if (term.isEmpty()) return scoped
         return scoped.filter { row ->
@@ -755,14 +759,28 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    internal suspend fun prepareNativeListSearch(rows: List<PasswordEntry>): suspend (String) -> List<PasswordEntry> {
-        val generation = SessionManager.lockGeneration.value
-        val text = PasswordSearchSnapshot.prepare(rows)
-        val fields = PasswordSearchSnapshot.fields(nativeSearchFields(rows))
-        return { term ->
-            text.filter(rows, fields, term).takeIf {
-                SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation
-            }.orEmpty()
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal fun nativeListSearch(
+        rows: List<PasswordEntry>,
+        snapshot: takagi.ru.monica.keepass.KeePassMonicaPasswordStore.Snapshot? = null,
+    ): Flow<List<PasswordEntry>> {
+        val generation = snapshot?.appGeneration ?: SessionManager.lockGeneration.value
+        fun isCurrent() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+            (snapshot == null || monicaKeePassStore?.isPublished(snapshot) == true)
+        return combine(
+            searchTerms, SessionManager.isUnlocked, SessionManager.lockGeneration,
+            KeePassKdbxService.nativeLockVersions, monicaKeePassStore?.presentationSnapshots ?: flowOf(emptyMap()),
+        ) { term, _, _, _, _ ->
+            if (isCurrent()) term.isNotEmpty() else null
+        }.distinctUntilChanged().flatMapLatest { searching ->
+            when (searching) {
+                true -> searchRows(rows, generation)
+                false -> flowOf(rows)
+                null -> flowOf(emptyList())
+            }
+        }.flowOn(Dispatchers.Default).map { matches ->
+            // Recheck on the receiving side of the dispatcher buffer.
+            if (isCurrent()) matches else emptyList()
         }
     }
 
@@ -779,6 +797,7 @@ class PasswordViewModel internal constructor(
         }
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun searchRows(
         rows: List<PasswordEntry>, generation: Long, previewMainFields: Boolean = false,
     ): Flow<List<PasswordEntry>> = flow {
@@ -795,16 +814,23 @@ class PasswordViewModel internal constructor(
         // immediately, but only report no results once all searchable fields are available.
         val available: Flow<Map<Long, List<String>>?> = fields
         val updates = if (previewMainFields) available.onStart { emit(null) } else available
-        emitAll(combine(updates, searchTerms.filter { it.isNotEmpty() }) { values, term -> values to term }
-            .mapLatest { (values, term) ->
-                val matches = snapshot.filter(rows, values.orEmpty(), term)
-                when {
-                    !SessionManager.isUnlocked.value || generation != SessionManager.lockGeneration.value -> emptyList()
-                    term != searchQuery.value.trim() -> null
-                    values == null && matches.isEmpty() -> null
-                    else -> matches
-                }
-            }.filterNotNull())
+        emitAll(updates.distinctUntilChanged().transformLatest { values ->
+            coroutineScope {
+                // The first keystroke can use Kotlin immediately. A new field snapshot,
+                // scope or session cancels both the packer and its query collector.
+                val packing = values?.let { async(Dispatchers.Default) { snapshot.prepareNative(it) } }
+                emitAll(searchTerms.filter { it.isNotEmpty() }.mapLatest { term ->
+                    val native = packing?.takeIf { it.isCompleted }?.await()
+                    val matches = snapshot.filter(rows, values.orEmpty(), term, native)
+                    when {
+                        !SessionManager.isUnlocked.value || generation != SessionManager.lockGeneration.value -> emptyList()
+                        term != searchQuery.value.trim() -> null
+                        values == null && matches.isEmpty() -> null
+                        else -> matches
+                    }
+                }.filterNotNull())
+            }
+        })
     }
 
     private val passwordEntriesSource: Flow<List<PasswordEntry>> = combine(
@@ -824,7 +850,7 @@ class PasswordViewModel internal constructor(
                 flowOf(emptyList())
             } else if (nativeScope != null && monicaKeePassStore != null) {
                 val scoped = monicaKeePassStore.rows(nativeScope.databaseId).map { rows ->
-                    rows.filter { !it.isArchived && !it.isDeleted && monicaKeePassStore.matchesScope(it, nativeScope) }
+                    monicaKeePassStore.filterScope(rows, nativeScope)
                 }.catch { error ->
                     if (error is kotlinx.coroutines.CancellationException) throw error
                     Log.w("PasswordViewModel", "KeePass original-vault read failed: ${error.javaClass.simpleName}")
@@ -839,7 +865,10 @@ class PasswordViewModel internal constructor(
                 }
                 // Sync status updates can invalidate Room without changing the searchable rows.
                 val mdbx = filter is CategoryFilter.MdbxDatabase || filter is CategoryFilter.MdbxFolderFilter
-                val changes = if (mdbx) scoped.distinctUntilChanged() else scoped
+                // KeePass tags and fields live outside PasswordEntry and can change independently.
+                val changes = scoped.distinctUntilChanged { old, new ->
+                    old == new && new.none { it.keepassDatabaseId != null }
+                }
                 changes.flatMapLatest {
                     searchRows(it, checkNotNull(request.generation), previewMainFields = mdbx)
                 }
@@ -1019,31 +1048,25 @@ class PasswordViewModel internal constructor(
     // window before starting CPU/I/O-heavy maintenance.
     init {
         if (runStartupMaintenance) viewModelScope.launch {
-            combine(
-                passwordEntriesReady,
-                allPasswordsForUiReady,
-                categoriesReady,
-            ) { entriesReady, lookupReady, categoryListReady ->
-                entriesReady && lookupReady && categoryListReady
+            val ready = combine(passwordEntriesReady, allPasswordsForUiReady, categoriesReady) { entries, lookup, categories ->
+                entries && lookup && categories
             }
-                .filter { it }
-                .first()
-
-            kotlinx.coroutines.delay(1500L)
-
-            viewModelScope.launch(Dispatchers.IO) {
-                runCatching {
-                    repairLegacyDetachedKeePassEntries()
-                    repairLegacyOwnershipConflicts()
-                }.onFailure { error ->
-                    Log.w("PasswordViewModel", "Deferred password maintenance failed", error)
-                }
-            }
-            viewModelScope.launch(Dispatchers.Default) {
-                runCatching { warmupBitwardenOfflineSecretCache() }
-                    .onFailure { error ->
-                        Log.w("PasswordViewModel", "Deferred Bitwarden cache warmup failed", error)
+            val foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it == Lifecycle.State.RESUMED }
+            runPasswordMaintenanceWhenReady(ready, foreground, SessionManager.isUnlocked, SessionManager.lockGeneration) { generation ->
+                withContext(Dispatchers.IO) {
+                    try {
+                        val entries = repository.getAllPasswordEntries().first()
+                        val detached = repairLegacyDetachedKeePassEntries(entries, generation)
+                        val current = if (detached) repository.getAllPasswordEntries().first() else entries
+                        val refresh = repairLegacyOwnershipConflicts(current, generation)
+                        val warm = if (refresh) repository.getAllPasswordEntries().first() else current
+                        withContext(Dispatchers.Default) { warmupBitwardenOfflineSecretCache(warm, generation) }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Log.w("PasswordViewModel", "Deferred password maintenance failed", error)
                     }
+                }
             }
         }
     }
@@ -1557,52 +1580,61 @@ class PasswordViewModel internal constructor(
         return entries.size
     }
 
-    private suspend fun warmupBitwardenOfflineSecretCache() {
-        val entries = repository.getAllPasswordEntries().first()
-        rememberDecodedBitwardenSecrets(entries)
-    }
-
-    private fun rememberDecodedBitwardenSecrets(entries: List<PasswordEntry>): Int {
-        val cache = bitwardenOfflineSecretCache ?: return 0
-        var warmedCount = 0
+    private suspend fun warmupBitwardenOfflineSecretCache(entries: List<PasswordEntry>, generation: Long) {
+        val cache = bitwardenOfflineSecretCache ?: return
+        val context = currentCoroutineContext()
         entries.forEach { entry ->
             if (!entry.hasBitwardenCipherBinding() || entry.password.isBlank()) return@forEach
+            context.ensureActive()
+            if (!SessionManager.isUnlocked.value || generation != SessionManager.lockGeneration.value) return
             val decoded = decodePasswordOrNull(entry.password)
             if (!decoded.isNullOrBlank()) {
+                context.ensureActive()
+                if (!SessionManager.isUnlocked.value || generation != SessionManager.lockGeneration.value) return
                 cache.remember(entry, decoded)
-                warmedCount += 1
             }
         }
-        return warmedCount
     }
 
-    private suspend fun repairLegacyDetachedKeePassEntries() {
-        val entries = repository.getAllPasswordEntries().first()
-        val staleIds = mutableListOf<Long>()
-        entries.forEach { entry ->
-            if (isLegacyDetachedKeePassEntry(entry)) {
-                staleIds += entry.id
-            }
-        }
-        if (staleIds.isEmpty()) return
+    private suspend fun repairLegacyDetachedKeePassEntries(entries: List<PasswordEntry>, generation: Long): Boolean {
+        val candidates = entries.filter { isLegacyDetachedKeePassEntry(it) }
+        if (candidates.isEmpty()) return false
 
-        repository.updateKeePassDatabaseForPasswords(staleIds, null)
+        val detached = commitLocalPasswordSave(generation) {
+            val staleIds = candidates.mapNotNull { entry ->
+                entry.id.takeIf { repository.readPasswordHistoryOwner(it) == entry && isLegacyDetachedKeePassEntry(entry) }
+            }
+            staleIds.chunked(500).forEach { repository.updateKeePassDatabaseForPasswords(it, null) }
+            staleIds.size
+        }
         Log.i(
             "PasswordViewModel",
-            "Detached legacy KeePass-local password bindings: count=${staleIds.size}"
+            "Detached legacy KeePass-local password bindings: count=$detached"
         )
+        return true
     }
 
-    private suspend fun repairLegacyOwnershipConflicts() {
-        val entries = repository.getAllPasswordEntries().first()
+    private suspend fun repairLegacyOwnershipConflicts(entries: List<PasswordEntry>, generation: Long): Boolean {
         var repairedCount = 0
+        var refresh = false
 
         entries.forEach { entry ->
             if (!entry.hasOwnershipConflict()) return@forEach
-            val normalized = normalizeLegacyOwnershipConflictEntry(entry)
-            if (normalized != entry) {
-                repairedCount++
+            currentCoroutineContext().ensureActive()
+            // The initial scan may have suspended for many rows. Compare the Room
+            // snapshot before writing and keep native vault work outside Room.
+            val nativeKeePass = takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(entry.id)
+            val normalized = if (entry.mdbxDatabaseId != null || nativeKeePass) {
+                val current = if (nativeKeePass) repository.getPasswordEntryById(entry.id)
+                    else repository.readPasswordHistoryOwner(entry.id)
+                check(SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation)
+                if (current == entry) normalizeLegacyOwnershipConflictEntry(entry) else null
+            } else commitLocalPasswordSave(generation) {
+                if (repository.readPasswordHistoryOwner(entry.id) == entry) normalizeLegacyOwnershipConflictEntry(entry)
+                else null
             }
+            if (normalized != entry) refresh = true
+            if (normalized != null && normalized != entry) repairedCount++
         }
 
         if (repairedCount > 0) {
@@ -1611,6 +1643,7 @@ class PasswordViewModel internal constructor(
                 "Repaired legacy ownership conflicts: count=$repairedCount"
             )
         }
+        return refresh
     }
 
     private suspend fun normalizeLegacyOwnershipMetadata(entry: PasswordEntry): PasswordEntry {

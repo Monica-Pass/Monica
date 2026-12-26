@@ -161,7 +161,11 @@ class PasswordRepository(
         val room = passwordEntryDao.getActiveEntries().withoutExternalSteamMaFileEntries()
         val native = monicaKeePassStore ?: return room
         return kotlinx.coroutines.flow.combine(room, native.activeRows) { entries, nativeRows ->
-            entries.filterNot { it.keepassDatabaseId in nativeRows.keys } + nativeRows.values.flatten().filterNot { it.isArchived || it.isDeleted }
+            if (nativeRows.isEmpty()) return@combine entries
+            buildList(entries.size + nativeRows.values.sumOf { it.size }) {
+                entries.filterNotTo(this) { it.keepassDatabaseId in nativeRows.keys }
+                nativeRows.values.forEach { rows -> rows.filterNotTo(this) { it.isArchived || it.isDeleted } }
+            }
         }
     }
 
@@ -215,10 +219,8 @@ class PasswordRepository(
         groupUuid: String? = null
     ): Flow<List<PasswordEntry>> {
         monicaKeePassStore?.let { native ->
-            return native.rows(databaseId).map { rows -> rows.filter { row ->
-                !row.isArchived && !row.isDeleted && native.matchesScope(row,
-                    takagi.ru.monica.keepass.KeePassPasswordNativeScope(databaseId, groupPath, groupUuid))
-            } }
+            val scope = takagi.ru.monica.keepass.KeePassPasswordNativeScope(databaseId, groupPath, groupUuid)
+            return native.rows(databaseId).map { rows -> native.filterScope(rows, scope) }
         }
         return passwordEntryDao.getPasswordEntriesByKeePassGroup(databaseId, groupPath, groupUuid)
             .withoutExternalSteamMaFileEntries()

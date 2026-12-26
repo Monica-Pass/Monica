@@ -75,10 +75,20 @@ class ImeVaultLoadInstrumentedTest {
         assertNotNull("The x86_64 build must exercise the production Rust library",
             RustPasswordListCore.filterIndices(native, "bitwarden"))
         val index = ImePasswordIndex(entries)
-        listOf("bitwarden", "ALICE25 bitwarden", "中文", "ΔΣ", "example fixture", "missing", " ").forEach { query ->
-            assertEquals(query, entries.filter { imePasswordEntryMatchesQuery(it, query) }.map { it.id }.toSet(),
-                index.query(query).map { it.id }.toSet())
+        val sorted = index.query("")
+        listOf("bitwarden", "ALICE25 bitwarden", "中文", "ΔΣ", "example fixture", "missing", " ",
+            "中文\tΔΣ  alice25", "mail mail", "mail 中文").forEach { query ->
+            val terms = ImeSearchQuery(query).terms
+            if (terms.isNotEmpty()) {
+                val expected = entries.indices.filter { imePasswordEntryMatchesQuery(entries[it], query) }
+                assertArrayEquals(query, expected.toIntArray(), RustPasswordListCore.filterImeTerms(native, terms))
+            }
+            assertEquals(query, sorted.filter { imePasswordEntryMatchesQuery(it, query) }, index.query(query))
         }
+        val longQuery = List(65) { "mail" }
+        assertNull(RustPasswordListCore.filterImeTerms(native, longQuery))
+        assertEquals(index.query("mail"), index.query(longQuery.joinToString(" ")))
+        assertTrue(index.query("mail fixture", MonicaImeDatabaseScope.Mdbx(42L)).isEmpty())
     }
 
     @Test fun passwordOtpUsesTheLatestKeyWithoutLoadingWideNotes() = runBlocking {

@@ -32,11 +32,46 @@ import takagi.ru.monica.data.bitwarden.BitwardenFolder
 import takagi.ru.monica.data.bitwarden.BitwardenSend
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.ServerTransport
 import takagi.ru.monica.security.SessionManager
 
 /** Synthetic captured leases with real /sync, Room rollback and MDK-encrypted Send cache. */
 @RunWith(AndroidJUnit4::class)
 class BitwardenSyncPublicationInstrumentedTest {
+    @Test fun largeFolderSnapshotKeepsUnchangedRowsAndRechecksNameAndRevision() = scenario {
+        val dao = database.bitwardenFolderDao()
+        val incoming = List(400) { remoteFolder.copy(id = UUID.randomUUID().toString()) }
+        val rows = incoming.map { folder ->
+            BitwardenFolder(vaultId = vault.id, bitwardenFolderId = folder.id, name = "Synthetic folder",
+                encryptedName = folder.name, revisionDate = folder.revisionDate, lastSyncedAt = 1L)
+        }
+        dao.upsertAll(rows)
+        val before = dao.getFoldersByVault(vault.id).associateBy { it.bitwardenFolderId }
+        val control = kotlin.system.measureNanoTime {
+            for (folder in incoming) check(dao.getFolderByBitwardenId(folder.id) == before[folder.id])
+        }
+        val batch = kotlin.system.measureNanoTime {
+            val snapshot = dao.getFoldersByVault(vault.id).associateBy { it.bitwardenFolderId }
+            for (folder in incoming) check(snapshot[folder.id] == before[folder.id])
+        }
+        android.util.Log.i("MonicaBatch", "folders400 oldNs=$control snapshotNs=$batch")
+        val changes = incoming.toMutableList()
+        changes[0] = changes[0].copy(name = BitwardenCrypto.encryptString("Updated", key))
+        changes[1] = changes[1].copy(revisionDate = "2026-11-06T00:00:00Z")
+        changes.removeAt(2)
+        changes.add(remoteFolder)
+        enqueue(folders = changes)
+        val result = service { action -> action() }.fullSync(vault, token, key)
+        assertTrue(result.toString(), result is SyncResult.Success)
+        val after = dao.getFoldersByVault(vault.id).associateBy { it.bitwardenFolderId }
+        assertEquals(400, after.size)
+        assertEquals("Updated", after.getValue(incoming[0].id).name)
+        assertEquals(changes[1].revisionDate, after.getValue(incoming[1].id).revisionDate)
+        assertFalse(incoming[2].id in after)
+        assertEquals("Synthetic folder", after.getValue(remoteFolder.id).name)
+        for (folder in incoming.drop(3)) assertEquals(before[folder.id], after[folder.id])
+    }
+
     @Test fun interruptedDownloadRetriesOnlyTheReadAndPublishesTheCompleteSnapshot() = scenario {
         interruptDownload()
         enqueue(folders = listOf(remoteFolder))
@@ -229,8 +264,24 @@ class BitwardenSyncPublicationInstrumentedTest {
     }
 
     private fun scenario(block: suspend Fixture.() -> Unit) = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val enableLoopback = InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName &&
+            context.packageName.endsWith(".pickertest") && !ServerTransport.httpAllowed(context)
         val fixture = Fixture()
-        try { fixture.initialize(); fixture.block() } finally { fixture.close() }
+        try {
+            if (enableLoopback) ServerTransport.setHttp(context, true)
+            try {
+                fixture.initialize()
+                fixture.block()
+            } finally {
+                fixture.close()
+            }
+        } finally {
+            if (enableLoopback) {
+                ServerTransport.setHttp(context, false)
+                check(context.getSharedPreferences("webdav_config", android.content.Context.MODE_PRIVATE).edit().commit())
+            }
+        }
     }
 
     private class Fixture {

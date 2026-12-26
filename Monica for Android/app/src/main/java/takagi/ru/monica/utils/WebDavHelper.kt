@@ -61,6 +61,8 @@ import takagi.ru.monica.steam.importer.SteamMaFileBackupCodec
 import takagi.ru.monica.steam.importer.SteamMaFileParser
 import takagi.ru.monica.steam.importer.SteamMaFilePayload
 import takagi.ru.monica.util.TotpDataResolver
+import takagi.ru.monica.util.CsvRecordStream
+import takagi.ru.monica.util.CsvRecords
 import takagi.ru.monica.util.DataExportImportManager
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -2226,6 +2228,7 @@ class WebDavHelper(
                     try {
                         exportPasswordsToCSV(filteredPasswords, passwordsCsvFile, allCustomFieldsMap)
                     } catch (e: Exception) {
+                        passwordsCsvFile.delete()
                         android.util.Log.w("WebDavHelper", "CSV backup failed: ${e.javaClass.simpleName}")
                     }
 
@@ -2570,6 +2573,11 @@ class WebDavHelper(
                             .put("id", item.id).put("type", "passkey").put("title", item.title).put("reason", item.reason)) }
                         val manifest = org.json.JSONObject().put("schemaVersion", 1).put("complete", false).put("skippedItems", omitted)
                         addBytesToZip(zipOut, manifest.toString().toByteArray(Charsets.UTF_8), "monica_partial_backup.json")
+                    }
+                    if (preferences.includePasswords && filteredPasswords.isNotEmpty()) {
+                        val manifest = org.json.JSONObject().put("schemaVersion", 1)
+                            .put("passwordCount", filteredPasswords.size)
+                        addBytesToZip(zipOut, manifest.toString().toByteArray(), "monica_passwords.json")
                     }
                     if (foldersRootDir.exists()) {
                         addDirectoryToZip(zipOut, foldersRootDir, "folders")
@@ -3199,49 +3207,20 @@ class WebDavHelper(
                     val displayName = entry.title.ifBlank { entry.website.ifBlank { entry.username } }
                     
                     // 序列化自定义字段为JSON
-                    val customFieldsJson = try {
-                        val fields = customFieldsMap[entry.id] ?: emptyList()
-                        if (fields.isEmpty()) {
-                            ""
-                        } else {
-                            json.encodeToString(
-                                kotlinx.serialization.builtins.ListSerializer(CustomFieldBackupEntry.serializer()),
-                                fields
-                            )
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.w("WebDavHelper", "Failed to serialize custom fields for entry ${entry.id}")
-                        ""
-                    }
-                    
-                    val row = listOf(
-                        escapeCsvField(displayName),
-                        escapeCsvField(entry.website),
-                        escapeCsvField(entry.username),
-                        escapeCsvField(entry.password),
-                        escapeCsvField(buildPasswordNoteWithMetadata(entry)),
-                        escapeCsvField(entry.email),
-                        escapeCsvField(entry.phone),
-                        escapeCsvField(customFieldsJson)
+                    val fields = customFieldsMap[entry.id].orEmpty()
+                    val customFieldsJson = if (fields.isEmpty()) "" else json.encodeToString(
+                        kotlinx.serialization.builtins.ListSerializer(CustomFieldBackupEntry.serializer()), fields
                     )
-                    writer.write(row.joinToString(","))
-                    writer.newLine()
+
+                    CsvRecords.writeRow(
+                        writer, displayName, entry.website, entry.username, entry.password,
+                        buildPasswordNoteWithMetadata(entry), entry.email, entry.phone, customFieldsJson
+                    )
                 }
             }
         }
     }
-    
-    /**
-     * 转义CSV字段
-     */
-    private fun escapeCsvField(field: String): String {
-        return if (field.contains(",") || field.contains("\"") || field.contains("\n")) {
-            "\"${field.replace("\"", "\"\"")}\""
-        } else {
-            field
-        }
-    }
-    
+
     private suspend fun createSteamMaFileBackups(
         securityManager: SecurityManager
     ): List<SteamMaFileBackupEntry> {
@@ -3389,6 +3368,13 @@ class WebDavHelper(
     }
 
     private class RestoreParsedEntries {
+        val pendingCustomFields = mutableMapOf<Long, List<CustomFieldBackupEntry>>()
+        val passwordPaths = mutableSetOf<String>()
+        var passwordManifestSeen = false
+        val passwordIds = mutableSetOf<Long>()
+        var expectedPasswordCount: Int? = null
+        var duplicatePasswordCsv = false
+
         val passwordsWithMetadata = mutableListOf<Pair<PasswordEntry, String?>>()  // ✅ 存储密码和分类名称
         val notesWithMetadata = mutableListOf<Pair<DataExportImportManager.ExportItem, String?>>()
         val noteFolders = mutableMapOf<String, MutableSet<String?>>()
@@ -3500,8 +3486,7 @@ class WebDavHelper(
                 "restore_keepass_${System.nanoTime()}",
             )
 
-            try {
-                val entries = RestoreParsedEntries()
+            RestoreParsedEntries().let { entries ->
                 with(entries) {
                     // 3. 解压ZIP文件并读取JSON/CSV、密码历史和图片
                     progress.report(TransferProgress(TransferPhase.READING))
@@ -3553,6 +3538,35 @@ class WebDavHelper(
 
                     takagi.ru.monica.transfer.NativeTokenBackupAssets.validateArchive(
                         expectedNativeTokenCount, nativeTokenFileCount, nativeTokens)
+
+                    // Validate all password sources before any database or category is restored.
+                    try {
+                        require(!duplicatePasswordCsv && backupPasswordCount == restoredPasswordCount)
+                        val jsonCount = passwordPaths.size
+                        expectedPasswordCount?.let { require(it == jsonCount) }
+                        passwordsCsvFile?.let { csvFile ->
+                            if (jsonCount == 0) {
+                                val imported = importPasswordsFromCSV(csvFile)
+                                require(expectedPasswordCount == null)
+                                require(imported.passwords.none { it.id in passwordIds })
+                                passwords.addAll(imported.passwords)
+                                pendingCustomFields.putAll(imported.customFields)
+                                backupPasswordCount += imported.passwords.size
+                                restoredPasswordCount += imported.passwords.size
+                            } else if (expectedPasswordCount == null) {
+                                // Legacy archives have no count manifest. Check their redundant CSV
+                                // without retaining a second list of decrypted passwords.
+                                require(readPasswordCsv(csvFile) == jsonCount)
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        if (overwrite) return Result.failure(Exception(strings.get(R.string.backup_parse_replace_blocked)))
+                        warnings.add(strings.get(R.string.backup_report_parse_failed, "JSON/CSV"))
+                    } finally {
+                        passwordsCsvFile?.delete()
+                    }
 
                     restoreStagedKeePassDatabases(
                         metadataById = pendingKeePassMetadata,
@@ -3742,24 +3756,6 @@ class WebDavHelper(
 
                     }
 
-                    // 5. 向后兼容：如果没有JSON密码，使用CSV（支持旧版本备份）
-                    passwordsCsvFile?.let { csvFile ->
-                        if (passwords.isEmpty() && csvFile.exists()) {
-                            android.util.Log.d("WebDavHelper", "No JSON passwords found, using CSV for backward compatibility")
-                            try {
-                                val csvPasswords = importPasswordsFromCSV(csvFile)
-                                backupPasswordCount = csvPasswords.size
-                                passwords.addAll(csvPasswords)
-                                restoredPasswordCount = csvPasswords.size
-                                android.util.Log.d("WebDavHelper", "Restored ${csvPasswords.size} passwords from CSV")
-                            } catch (e: Exception) {
-                                android.util.Log.e("WebDavHelper", "Failed to import passwords from CSV: ${e.javaClass.simpleName}")
-                                warnings.add(strings.get(R.string.import_data_failed_with_reason, e.message ?: strings.get(R.string.import_data_unknown_error)))
-                            }
-                        }
-                        csvFile.delete()
-                    }
-
                     // P0修复：生成详细报告
                     if (backupPasswordCount == 0) {
                         backupPasswordCount = passwords.size
@@ -3887,10 +3883,6 @@ class WebDavHelper(
                             payloads = payloads, temporaryFiles = cleanup))))
                         .also { state.handedOff = true }
                 }
-            } finally {
-                // 清除临时存储的自定义字段，避免内存泄漏
-                pendingCustomFields.clear()
-                // The workspace owns all deferred CSVs, partial entries and decrypted ZIPs.
             }
         }
     }
@@ -3917,6 +3909,18 @@ class WebDavHelper(
                 val keePassEntry = KeePassBackupEntryPolicy.parse(normalizedEntryName)
 
                 when {
+                    normalizedEntryName == "monica_passwords.json" || normalizedEntryName == "database_export.json" -> {
+                        require(!passwordManifestSeen && (normalizedEntryName == "database_export.json") == isDatabaseExport)
+                        passwordManifestSeen = true
+                        require(tempFile.length() <= 64 * 1024)
+                        val manifest = Json.parseToJsonElement(tempFile.readText()).jsonObject
+                        if (!isDatabaseExport) {
+                            require(manifest["schemaVersion"].toString() == "1" && "passwordCount" in manifest)
+                        }
+                        expectedPasswordCount = manifest["passwordCount"]?.let { count ->
+                            count.toString().toInt().also { require(it >= 0) }
+                        }
+                    }
                     isDatabaseExport && entryName == "native_api_tokens.json" -> {
                         nativeTokenFileCount++
                         if (expectedNativeTokenCount != null) require(normalizedEntryName == "native_api_tokens.json") {
@@ -3938,6 +3942,7 @@ class WebDavHelper(
                             val backup = Json { ignoreUnknownKeys = true }.decodeFromString<PasswordBackupEntry>(row.toString())
                             val restored = restorePasswordAsMonicaLocal(backup).copy(isDeleted = true,
                                 deletedAt = row.optLong("deletedAt").takeIf { it > 0L }?.let(::Date))
+                            require(passwordIds.add(backup.id))
                             passwordsWithMetadata += restored to backup.categoryName
                             if (backup.customFields.isNotEmpty()) pendingCustomFields[backup.id] = backup.customFields
                             backupPasswordCount++
@@ -3976,7 +3981,8 @@ class WebDavHelper(
                     // 优先收集JSON格式的密码文件
                     normalizedEntryName.contains("/passwords/") || normalizedEntryName.startsWith("passwords/") -> {
                         backupPasswordCount++
-                        val result = restorePasswordFromJson(tempFile)
+                        require(passwordPaths.add(normalizedEntryName))
+                        val result = restorePasswordFromJson(tempFile, entries)
                         if (result != null) {
                             passwordsWithMetadata.add(result)  // ✅ 存储密码、分类名称和TOTP密钥
                             restoredPasswordCount++
@@ -3992,16 +3998,8 @@ class WebDavHelper(
                     // 保存CSV文件路径，稍后处理（向后兼容）
                     entryName.equals("passwords.csv", ignoreCase = true) ||
                         (entryName.startsWith("Monica_", ignoreCase = true) && entryName.endsWith("_password.csv", ignoreCase = true)) -> {
-                        // 只在没有JSON密码时才使用CSV
-                        if (passwordsCsvFile == null) {
-                            passwordsCsvFile = tempFile
-                            // 标记不需要删除，因为要留到后面处理
-                            // 但要注意在这个when块结束后 tempFile会被删除，所以这里需要复制一份或者不删除
-                            // 这里的逻辑稍微调整下：如果不立即处理，就不删除 tempFile
-                        } else {
-                            // 已经有一个了，这个忽略
-                            tempFile.delete()
-                        }
+                        if (passwordsCsvFile == null) passwordsCsvFile = tempFile
+                        else duplicatePasswordCsv = true
                     }
                     entryName.equals("secure_items.csv", ignoreCase = true) ||
                         entryName.equals("backup.csv", ignoreCase = true) ||
@@ -5155,77 +5153,88 @@ class WebDavHelper(
         }
     }
     
-    /**
-     * 从CSV文件导入密码
-     */
-    private fun importPasswordsFromCSV(file: File): List<PasswordEntry> {
+    internal data class ImportedPasswords(
+        val passwords: List<PasswordEntry>,
+        val customFields: Map<Long, List<CustomFieldBackupEntry>>,
+    )
+
+    internal fun importPasswordsFromCSV(file: File): ImportedPasswords {
         val passwords = mutableListOf<PasswordEntry>()
-        
-        file.bufferedReader(Charsets.UTF_8).use { reader ->
-            var firstLine = reader.readLine()
-            
-            // 跳过BOM标记
-            if (firstLine?.startsWith("\uFEFF") == true) {
-                firstLine = firstLine.substring(1)
-            }
-            var format = PasswordCsvFormat.UNKNOWN
-            var isHeader = false
-            if (firstLine != null) {
-                val fields = splitCsvLine(firstLine)
-                format = detectPasswordCsvFormat(fields)
-                isHeader = when (format) {
-                    PasswordCsvFormat.APP_EXPORT -> fields.map { it.lowercase(Locale.getDefault()) }.let {
-                        it.contains("type") && it.contains("data")
-                    }
-                    PasswordCsvFormat.CHROME -> fields.map { it.lowercase(Locale.getDefault()) }.let {
-                        it.contains("name") && it.contains("password") && it.contains("username")
-                    }
-                    PasswordCsvFormat.LEGACY -> fields.map { it.lowercase(Locale.getDefault()) }.let {
-                        it.contains("title") && it.contains("password")
-                    }
-                    PasswordCsvFormat.UNKNOWN -> false
-                }
-                if (!isHeader && firstLine.isNotBlank()) {
-                    parsePasswordEntry(firstLine, format)?.let { passwords.add(it) }
-                }
-            }
-            reader.forEachLine { line ->
-                if (line.isNotBlank()) {
-                    parsePasswordEntry(line, format)?.let { passwords.add(it) }
-                }
-            }
+        val fields = mutableMapOf<Long, List<CustomFieldBackupEntry>>()
+        val ids = mutableSetOf<Long>()
+        readPasswordCsv(file) { row, custom ->
+            // CSV rows without source IDs must stay distinct until Room has assigned real IDs.
+            val entry = if (row.id == 0L) row.copy(id = -1L - passwords.size) else row
+            require(ids.add(entry.id))
+            passwords.add(entry)
+            if (custom.isNotEmpty()) fields[entry.id] = custom
         }
-        
-        return passwords
+        return ImportedPasswords(passwords, fields)
     }
 
-    /**
-     * 从JSON文件恢复密码
-     * @return Pair of (PasswordEntry, categoryName) - categoryName用于创建/查找分类
-     */
-    /**
-     * 从JSON文件恢复密码条目（包含自定义字段）
-     * @return Pair<PasswordEntry, categoryName>
-     */
-    private fun restorePasswordFromJson(file: File): Pair<PasswordEntry, String?>? {
-        return try {
-            val content = file.readText(Charsets.UTF_8)
-            val json = Json { ignoreUnknownKeys = true }
-            val backup = json.decodeFromString<PasswordBackupEntry>(content)
-            val entry = restorePasswordAsMonicaLocal(backup)
-            // 临时存储自定义字段到全局 map（将在恢复时使用）
-            if (backup.customFields.isNotEmpty()) {
-                pendingCustomFields[backup.id] = backup.customFields
+    private fun readPasswordCsv(
+        file: File,
+        accept: ((PasswordEntry, List<CustomFieldBackupEntry>) -> Unit)? = null,
+    ): Int {
+        var count = 0
+        CsvRecordStream(CsvRecords.utf8Reader(file.inputStream())).use { reader ->
+            val first = generateSequence { reader.read() }.first { it.isNotBlank() }.removePrefix("\uFEFF")
+            val fields = CsvRecords.fields(first, allowQuotePadding = true)
+            val format = detectPasswordCsvFormat(fields)
+            val header = fields.map { it.trim().lowercase(Locale.ROOT) }
+            val chromeColumns = listOf("name", "url", "username", "password", "note", "email", "phone", "custom_fields")
+            if (format == PasswordCsvFormat.UNKNOWN) {
+                require(header.take(3) != chromeColumns.take(3))
+            } else {
+                require(header.distinct().size == header.size)
             }
-            Pair(entry, backup.categoryName)
+            val indexes = if (format == PasswordCsvFormat.CHROME) chromeColumns.map(header::indexOf) else null
+            val customIndex = when (format) {
+                PasswordCsvFormat.UNKNOWN -> if (fields.size == 8) 7 else -1
+                else -> header.indexOf("custom_fields")
+            }
+
+            fun parse(row: List<String>) {
+                require(row.size == fields.size)
+                if (format == PasswordCsvFormat.APP_EXPORT && row[1] != "PASSWORD") {
+                    require(row.size >= 9 && ItemType.entries.any { it.name == row[1] })
+                    return
+                }
+                val normalized = indexes?.map { row.getOrNull(it).orEmpty() } ?: row
+                val entry = requireNotNull(parsePasswordEntry(normalized, format))
+                val value = row.getOrNull(customIndex).orEmpty()
+                val custom = if (value.isEmpty()) emptyList()
+                    else Json.decodeFromString<List<CustomFieldBackupEntry>>(value)
+                accept?.invoke(entry, custom)
+                count++
+            }
+
+            if (format == PasswordCsvFormat.UNKNOWN) parse(fields)
+            while (true) {
+                val record = reader.read() ?: break
+                if (record.isNotBlank()) parse(CsvRecords.fields(record, allowQuotePadding = true))
+            }
+        }
+        require(count > 0)
+        return count
+    }
+
+    private fun restorePasswordFromJson(
+        file: File,
+        entries: RestoreParsedEntries,
+    ): Pair<PasswordEntry, String?>? {
+        return try {
+            val content = CsvRecords.utf8Reader(file.inputStream()).use { it.readText() }
+            val backup = Json { ignoreUnknownKeys = true }.decodeFromString<PasswordBackupEntry>(content)
+            val entry = restorePasswordAsMonicaLocal(backup)
+            require(entries.passwordIds.add(backup.id))
+            if (backup.customFields.isNotEmpty()) entries.pendingCustomFields[backup.id] = backup.customFields
+            entry to backup.categoryName
         } catch (e: Exception) {
             android.util.Log.w("WebDavHelper", "Failed to parse password JSON: ${e.javaClass.simpleName}")
             null
         }
     }
-    
-    // 临时存储待恢复的自定义字段（原始ID -> 字段列表）
-    private val pendingCustomFields = mutableMapOf<Long, List<CustomFieldBackupEntry>>()
 
     private fun normalizePasswordHistoryForBackup(
         entry: PasswordHistoryEntry,
@@ -5566,7 +5575,7 @@ class WebDavHelper(
     }
 
     private fun detectPasswordCsvFormat(fields: List<String>): PasswordCsvFormat {
-        val lowered = fields.map { it.lowercase(Locale.getDefault()) }
+        val lowered = fields.map { it.trim().lowercase(Locale.ROOT) }
         return when {
             lowered.contains("type") && lowered.contains("data") && 
             lowered.contains("id") -> PasswordCsvFormat.APP_EXPORT
@@ -5577,13 +5586,17 @@ class WebDavHelper(
         }
     }
 
-    private fun parsePasswordEntry(line: String, format: PasswordCsvFormat): PasswordEntry? {
-        val fields = splitCsvLine(line)
+    private fun parsePasswordEntry(fields: List<String>, format: PasswordCsvFormat): PasswordEntry? {
         return when (format) {
             PasswordCsvFormat.APP_EXPORT -> parseAppPasswordFields(fields)
             PasswordCsvFormat.CHROME -> parseChromePasswordFields(fields)
             PasswordCsvFormat.LEGACY -> parseLegacyPasswordFields(fields)
-            PasswordCsvFormat.UNKNOWN -> parseAppPasswordFields(fields) ?: parseLegacyPasswordFields(fields) ?: parseChromePasswordFields(fields)
+            PasswordCsvFormat.UNKNOWN -> when {
+                fields.getOrNull(1) == "PASSWORD" && fields.size >= 9 -> parseAppPasswordFields(fields)
+                fields.size >= 11 -> parseLegacyPasswordFields(fields)
+                fields.size in 4..8 -> parseChromePasswordFields(fields)
+                else -> null
+            }
         }
     }
 
@@ -5601,6 +5614,7 @@ class WebDavHelper(
                 val categoryId = fields.getOrNull(9)?.toLongOrNull()
                 // Parse Data string (username:x;password:y;...)
                 val dataMap = parsePasswordDataString(dataStr)
+                require("password" in dataMap)
                 
                 PasswordEntry(
                     id = id, // Preserve ID!
@@ -5668,8 +5682,8 @@ class WebDavHelper(
                 val now = Date()
                 val title = fields.getOrNull(0)?.trim().orEmpty()
                 val website = fields.getOrNull(1)?.trim().orEmpty()
-                val username = fields.getOrNull(2)?.trim().orEmpty()
-                val password = fields.getOrNull(3)?.trim().orEmpty()
+                val username = fields[2]
+                val password = fields[3]
                 val rawNote = fields.getOrNull(4) ?: ""
                 val (note, metadata) = extractNoteAndMetadata(rawNote)
                 val createdAt = metadata["createdAt"]?.toLongOrNull()?.let(::Date) ?: now
@@ -5720,27 +5734,28 @@ class WebDavHelper(
     }
 
     private fun extractNoteAndMetadata(noteRaw: String): Pair<String, Map<String, String>> {
-        val normalised = noteRaw.replace("\r\n", "\n")
-        val markerIndex = normalised.indexOf(PASSWORD_META_MARKER)
+        val markerIndex = noteRaw.lastIndexOf(PASSWORD_META_MARKER)
         if (markerIndex < 0) {
             return noteRaw to emptyMap()
         }
-        val baseNote = normalised.substring(0, markerIndex).trimEnd('\n', '\r')
-        val metaPart = normalised.substring(markerIndex + PASSWORD_META_MARKER.length)
-        val metadata = metaPart.split('|')
-            .mapNotNull {
-                val trimmed = it.trim()
-                if (trimmed.isEmpty()) return@mapNotNull null
-                val parts = trimmed.split('=', limit = 2)
-                if (parts.size == 2) parts[0] to parts[1] else null
-            }
-            .toMap()
-        return baseNote to metadata
-    }
-
-    private fun splitCsvLine(line: String): List<String> {
-        return line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)".toRegex())
-            .map { it.trim().removeSurrounding("\"").replace("\"\"", "\"") }
+        val prefix = noteRaw.substring(0, markerIndex)
+        val baseNote = when {
+            prefix.isEmpty() -> ""
+            prefix.endsWith("\r\n\r\n") -> prefix.dropLast(4)
+            prefix.endsWith("\n\n") -> prefix.dropLast(2)
+            else -> return noteRaw to emptyMap()
+        }
+        val parts = noteRaw.substring(markerIndex + PASSWORD_META_MARKER.length).split('|')
+        val keys = listOf("isFavorite", "createdAt", "updatedAt", "sortOrder", "isGroupCover")
+        if (parts.size != keys.size || parts.indices.any { !parts[it].startsWith(keys[it] + "=") }) {
+            return noteRaw to emptyMap()
+        }
+        val values = parts.map { it.substringAfter('=') }
+        if (values[0].toBooleanStrictOrNull() == null || values[1].toLongOrNull() == null ||
+            values[2].toLongOrNull() == null || values[3].toIntOrNull() == null ||
+            values[4].toBooleanStrictOrNull() == null
+        ) return noteRaw to emptyMap()
+        return baseNote to keys.zip(values).toMap()
     }
 
     private fun normalizeBackupIconValue(iconType: String, iconValue: String?): String? {

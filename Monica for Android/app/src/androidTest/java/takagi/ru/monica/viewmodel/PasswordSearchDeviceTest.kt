@@ -1,5 +1,6 @@
 package takagi.ru.monica.viewmodel
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -11,11 +12,16 @@ import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.utils.AppLocaleStringResolver
 
 class PasswordSearchDeviceTest {
     @Test fun scopedSearchHandlesLargeListsAndFieldOnlyEdits() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        org.junit.Assume.assumeTrue(context.packageName.endsWith(".localedebug"))
+        val isolatedLab = context.packageName.matches(Regex("takagi[.]ru[.]monica[.]rustlab[0-9]+[.]pickertest")) &&
+            InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName
+        org.junit.Assume.assumeTrue(context.packageName.endsWith(".localedebug") || isolatedLab)
         check(SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready)
         val db = PasswordDatabase.getDatabase(context)
         val dao = db.passwordEntryDao()
@@ -52,6 +58,43 @@ class PasswordSearchDeviceTest {
                 assertEquals(ids.last(), snapshot.filter(rows, PasswordSearchSnapshot.fields(next), "%_").single().id)
                 assertEquals(listOf(ids.last()), repo.searchEntryIdsByFieldContent("_"))
             } finally { incoming.cancel() }
+            val model = PasswordViewModel(PasswordRepository(dao, categoryDao = db.categoryDao()),
+                SecurityManager(context), customFieldRepository = repo, strings = AppLocaleStringResolver(context),
+                runStartupMaintenance = false)
+            SessionManager.markUnlocked()
+            try {
+                model.updateSearchQuery("25%_")
+                val scoped = model.nativeListSearch(rows).produceIn(this)
+                val main = model.passwordEntries.produceIn(this)
+                try {
+                    suspend fun expect(id: Long?) = withTimeout(10_000) {
+                        for (results in listOf(main, scoped)) {
+                            results.receiveAsFlow().first { matches ->
+                                if (id == null) matches.isEmpty() else matches.singleOrNull()?.id == id
+                            }
+                        }
+                    }
+                    expect(ids.last())
+                    model.updateSearchQuery("value99")
+                    model.updateSearchQuery("value998")
+                    expect(ids[998])
+                    fields.insert(CustomField(entryId = ids[8], title = "new", value = "field-only-edit"))
+                    model.updateSearchQuery("field-only-edit")
+                    expect(ids[8])
+                    fields.deleteByEntryId(ids[8])
+                    expect(null)
+                    model.updateSearchQuery("25%_")
+                    expect(ids.last())
+                    SessionManager.markLocked()
+                    expect(null)
+                } finally {
+                    main.cancel()
+                    scoped.cancel()
+                }
+            } finally {
+                model.viewModelScope.cancel()
+                SessionManager.markLocked()
+            }
             suspend fun candidates(domain: String?): Set<Long> {
                 val hint = requireNotNull(AutofillRoomHint.forTarget(domain, "com.example.demo", "École"))
                 return dao.getScopedRoomAutofillCandidates("ALL", null, hint.needle, hint.byPackage, hint.label)

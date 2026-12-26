@@ -1262,6 +1262,66 @@ class Mdbx2Repository(
             vault.diagnosticsSummary().entryCount.toLong()
         }
 
+    private fun projectionRevision(source: LocalMdbxDatabase, vault: MdbxVault): MdbxProjectionRevisionGate.Revision {
+        requireMdbxAppReplicaAllowed(source)
+        val revision = vault.getVaultRevision()
+        return MdbxProjectionRevisionGate.Revision(
+            MdbxOperationJournal.source(source), revision.vaultId, MdbxPasswordGroupIndex.epoch(),
+            revision.branches.associate { it.branchId to it.headCommitId }
+        )
+    }
+
+    internal suspend fun projectionRevision(databaseId: Long) =
+        sessions.withNativeReadVault(databaseId) { source, vault -> projectionRevision(source, vault) }
+
+    /** Scan authenticated summaries first. A partial set must never enter orphan handling. */
+    internal suspend fun readLoginDelta(
+        databaseId: Long,
+        revision: MdbxProjectionRevisionGate.Revision,
+        previous: Map<String, MdbxProjectionRevisionGate.Login>,
+    ): List<MdbxStoredVaultEntry>? = sessions.withNativeReadVault(databaseId) { source, vault ->
+        if (projectionRevision(source, vault) != revision) return@withNativeReadVault null
+        if (vault.listAllDeletedObjectSummaries(null, 1u, null).items.isNotEmpty()) return@withNativeReadVault null
+        val seen = HashSet<String>()
+        val changed = mutableListOf<uniffi.mdbx_ffi.MdbxObjectSummary>()
+        for (project in vault.listAllProjects()) {
+            var cursor: String? = null
+            do {
+                val page = vault.listObjectSummaries(project.collectionId, null, 200u, cursor)
+                for (summary in page.items) {
+                    if (summary.deleted || summary.objectTypeId != "login" || summary.payloadSchemaVersion != 1u ||
+                        !seen.add(summary.objectId)) return@withNativeReadVault null
+                    val old = previous[summary.objectId]
+                    if (old?.revision != summary.headCommitId || old.collection != summary.collectionId) changed += summary
+                    if (changed.size > 100 || seen.size > MdbxPasswordGroupIndex.MAX_OBJECTS) return@withNativeReadVault null
+                }
+                cursor = page.nextCursor
+            } while (cursor != null)
+        }
+        if (!seen.containsAll(previous.keys) || changed.size >= seen.size) {
+            return@withNativeReadVault null
+        }
+        val aliases = previous.values.mapTo(mutableSetOf()) { it.alias }
+        val entries = changed.map { summary ->
+            val record = vault.revealObjectWithLimits(summary.objectId,
+                uniffi.mdbx_ffi.MdbxObjectDisclosureLimits(4uL * 1024uL * 1024uL)).`object`
+                ?: return@withNativeReadVault null
+            if (record.deleted || record.objectTypeId != "login" || record.payloadSchemaVersion != 1u ||
+                record.collectionId != summary.collectionId || record.objectId != summary.objectId) return@withNativeReadVault null
+            val stored = uniffi.mdbx_ffi.EntryRecord(record.objectId, record.collectionId, record.objectTypeId,
+                record.title, record.payloadJson, false).toStoredEntry()
+            val old = previous[record.objectId]
+            if (old != null && old.alias != stored.entryId) return@withNativeReadVault null
+            if (old == null && !aliases.add(stored.entryId)) return@withNativeReadVault null
+            if (stored.entryId != record.objectId && (stored.entryId in seen || record.objectId in aliases)) {
+                return@withNativeReadVault null
+            }
+            stored.copy(nativeRef = MdbxNativeReference.from(databaseId, revision.vault, summary).encode())
+        }
+        check(projectionRevision(source, vault) == revision) { "MDBX changed during incremental read; retry" }
+        entries
+    }
+
     override suspend fun readStoredEntries(databaseId: Long): List<MdbxStoredVaultEntry> =
         sessions.withNativeReadVault(databaseId) { database, vault ->
             requireMdbxAppReplicaAllowed(database)
@@ -1694,7 +1754,11 @@ class Mdbx2Repository(
     }
 
     /** Repair only values this installation can authenticate, preserving the complete native payload. */
-    internal suspend fun repairReadablePasswordCiphertexts(databaseId: Long): Int {
+    internal suspend fun repairReadablePasswordCiphertexts(
+        databaseId: Long,
+        projection: List<MdbxStoredVaultEntry>? = null,
+        onUnresolved: () -> Unit = {},
+    ): Int {
         val database = databaseDao.getDatabaseById(databaseId) ?: error("MDBX database not found")
         // This legacy app-ciphertext repair scans plaintext payloads. Glitter has no
         // app replica and must never enter that path, even before a sync or while locked.
@@ -1707,7 +1771,7 @@ class Mdbx2Repository(
         val before = if (database.isRemoteSource()) currentRevision() else null
         if (before != null && before == cleanRemoteRevision) return 0
         var clean = true
-        val candidates = readStoredEntries(databaseId).filter { !it.deleted && it.entryType == "login" }
+        val candidates = (projection ?: readStoredEntries(databaseId)).filter { !it.deleted && it.entryType == "login" }
         var repaired = 0
         for (stored in candidates) {
             val payload = runCatching { Json.parseToJsonElement(stored.payloadJson).jsonObject }.getOrNull()
@@ -1738,6 +1802,7 @@ class Mdbx2Repository(
                 repaired++
             }
         }
+        if (!clean) onUnresolved()
         if (clean && before != null && currentRevision() == before) cleanRemoteRevision = before
         return repaired
     }

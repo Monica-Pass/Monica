@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -111,6 +112,7 @@ import takagi.ru.monica.repository.MdbxMigrationVerification
 import takagi.ru.monica.repository.MdbxRepository
 import takagi.ru.monica.repository.MdbxNativeReference
 import takagi.ru.monica.repository.MdbxRepositoryRouter
+import takagi.ru.monica.repository.MdbxProjectionRevisionGate
 import takagi.ru.monica.repository.toPreview
 import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.repository.MdbxOperationJournal
@@ -497,6 +499,9 @@ class MdbxViewModel(
     private companion object {
         // Page preload and the sync worker use different ViewModels for the same Room rows.
         private val projectionLocks = ConcurrentHashMap<Long, Mutex>()
+        private val projectionRevisionGate = MdbxProjectionRevisionGate().also { gate ->
+            Mdbx2NativeReadSessions.onRevoke(gate::clear)
+        }
         const val ACTIVE_VAULT_PREFS_NAME = "mdbx_active_vault"
         const val ACTIVE_VAULT_ID_KEY = "last_active_mdbx_database_id"
         const val NO_ACTIVE_VAULT_ID = -1L
@@ -3717,16 +3722,49 @@ class MdbxViewModel(
         // Unsupported prerelease vaults must not create ordinary app replicas.
         if (database.tigaModeEnum == MdbxTigaMode.GLITTER ||
             MdbxClientModePolicy.isEnvelope(database.encryptedPassword)) return
-        var entries: List<MdbxStoredVaultEntry> = emptyList()
-        val readMs = measureTimeMillis {
-            if (database.engineTypeEnum == MdbxEngineType.RUST_MDBX2 &&
-                database.sourceTypeEnum == MdbxSourceType.LOCAL_INTERNAL) {
-                mdbx2Repository.repairReadablePasswordCiphertexts(databaseId)
-            }
-            entries = vaultStore.readStoredEntries(databaseId)
-        }
+        val prior = projectionRevisionGate.take(databaseId)
+        val canReuse = database.engineTypeEnum == MdbxEngineType.RUST_MDBX2 &&
+            SessionManager.isUnlocked.value && Mdbx2NativeReadSessions.isForeground
+        val revision = if (canReuse) mdbx2Repository.projectionRevision(databaseId) else null
         val nativeFolderIds = if (database.engineTypeEnum == MdbxEngineType.RUST_MDBX2)
             vaultStore.listFolders(databaseId).mapTo(mutableSetOf()) { it.folderId } else null
+        var expectedRoom = revision?.let { MdbxProjectionRevisionGate.stamp(roomDatabase) }
+        var carried = emptyMap<String, MdbxProjectionRevisionGate.Login>()
+        var entries: List<MdbxStoredVaultEntry>
+        var reusable = revision != null
+        val readMs = measureTimeMillis {
+            val delta = if (revision != null && prior != null &&
+                prior.revision.copy(heads = revision.heads) == revision &&
+                prior.folders == nativeFolderIds && prior.room == expectedRoom) {
+                if (revision == prior.revision) emptyList()
+                else mdbx2Repository.readLoginDelta(databaseId, revision, prior.logins)
+            } else null
+            checkSession()
+            if (delta != null && prior != null && prior.room == MdbxProjectionRevisionGate.stamp(roomDatabase)) {
+                val changed = delta.mapTo(hashSetOf()) { it.entryId }
+                carried = prior.logins.filterValues { it.alias !in changed }
+                entries = delta
+            } else {
+                entries = vaultStore.readStoredEntries(databaseId)
+            }
+            if (database.engineTypeEnum == MdbxEngineType.RUST_MDBX2 &&
+                database.sourceTypeEnum == MdbxSourceType.LOCAL_INTERNAL && entries.isNotEmpty()) {
+                var unresolved = false
+                val repaired = mdbx2Repository.repairReadablePasswordCiphertexts(databaseId, entries) { unresolved = true }
+                // A concurrent edit or removal can skip a repair without incrementing the count.
+                if (repaired > 0 || unresolved) {
+                    checkSession()
+                    reusable = false
+                    carried = emptyMap()
+                    entries = vaultStore.readStoredEntries(databaseId)
+                }
+            }
+        }
+        checkSession()
+        if (revision != null && carried.isNotEmpty()) {
+            check(revision == mdbx2Repository.projectionRevision(databaseId)) { "MDBX changed during incremental read; retry" }
+            MdbxDiagLogger.append("[MDBX][projection-delta] databaseId=$databaseId reused=${carried.size} read=${entries.size}")
+        }
         val payloadByEntryId = mutableMapOf<String, JSONObject>()
         val importedPasswordIds = mutableMapOf<String, Long>()
         val importedSecureItemIds = mutableMapOf<String, Long>()
@@ -3748,6 +3786,11 @@ class MdbxViewModel(
                 }
             }
         val nativeEntryIds = entries.mapTo(mutableSetOf()) { it.entryId }
+        for ((objectId, login) in carried) {
+            nativeEntryIds += login.alias
+            importedPasswordIds[login.alias] = login.roomId
+            importedPasswordIds[objectId] = login.roomId
+        }
         val existingPasswordsByEntryId = normalizeLegacyMdbxPasswordRows(
             databaseId = databaseId,
             remoteRoomIdsByEntryId = remotePasswordRoomIdsByEntryId,
@@ -3771,7 +3814,10 @@ class MdbxViewModel(
             ?: nativePasskeysByCredential[row.credentialId]?.singleOrNull()?.let(::nativeKey) ?: "passkey:${row.credentialId}"
         val existingPasskeysByEntryId = passkeyDao.getByMdbxDatabaseId(databaseId)
             .groupBy(::passkeyKey).mapNotNull { (key, rows) -> rows.singleOrNull()?.let { key to it } }.toMap()
-        val activePasswordEntryIds = mutableSetOf<String>()
+        val activePasswordEntryIds = carried.values.mapTo(mutableSetOf()) { it.alias }
+        check(carried.values.all { existingPasswordsByEntryId[it.alias]?.id == it.roomId }) {
+            "Local projection changed during incremental read; retry"
+        }
         val activeSecureItemEntryIds = mutableSetOf<String>()
         val activePasskeyEntryIds = mutableSetOf<String>()
         val deletedPasswordEntryIds = entries
@@ -3800,13 +3846,19 @@ class MdbxViewModel(
         var compareMs = 0L
         val importMs = measureTimeMillis {
             val logins = mutableListOf<Pair<MdbxStoredVaultEntry, JSONObject>>()
-            suspend fun commitPasswordBatch(inserts: List<PasswordEntry>, pendingUpdates: List<PasswordEntry>): List<Long> {
-                if (inserts.isEmpty() && pendingUpdates.isEmpty()) return emptyList()
+            suspend fun commitPasswordBatch(
+                inserts: List<PasswordEntry>,
+                pendingUpdates: List<PasswordEntry>,
+                restoreChildren: suspend (List<Long>) -> Unit,
+            ) {
                 // Prepare ciphertext outside Room. Recheck both new and existing identities
                 // inside the transaction in case the editor saved while we were preparing.
                 var insertedIds = emptyList<Long>()
                 passwordEntryDao.commitLocalPasswordSave {
                     checkSession()
+                    // Only accept changes made by our own writer transaction. A local edit
+                    // between batches must not become part of a successful checkpoint.
+                    if (reusable && expectedRoom != MdbxProjectionRevisionGate.stamp(roomDatabase)) reusable = false
                     if (inserts.isNotEmpty()) {
                         val entryIds = inserts.map { requireNotNull(it.replicaGroupId) }
                         check(!passwordEntryDao.hasActiveMdbxPasswords(databaseId, entryIds)) {
@@ -3833,11 +3885,14 @@ class MdbxViewModel(
                     if (inserts.isNotEmpty()) {
                         insertedIds = passwordEntryDao.insertPasswordEntries(inserts)
                         check(insertedIds.size == inserts.size && insertedIds.all { it > 0 })
+                        check(securityManager.isDataReadCurrent(generation)) { "Vault changed during projection" }
                     }
+                    checkSession()
+                    restoreChildren(insertedIds)
+                    if (reusable) expectedRoom = MdbxProjectionRevisionGate.stamp(roomDatabase)
                     checkSession()
                 }
                 updated += pendingUpdates.size
-                return insertedIds
             }
             entries.filter { stored -> !stored.deleted || runCatching { JSONObject(stored.payloadJson).let {
                 !it.optBoolean("device_sync_staging") && it.optLong("deleted_at", -1) != 0L
@@ -3870,6 +3925,10 @@ class MdbxViewModel(
                 val matches = securityManager.matchesStoredPasswords(comparisons, generation)
                 compareMs += android.os.SystemClock.elapsedRealtime() - compareStart
                 compared += matches.size
+                val newPasswords = passwords.filterIndexed { index, _ ->
+                    batch[index].first.entryId !in existingPasswordsByEntryId
+                }
+                val encryptedInserts = securityManager.encryptProjectionPasswords(newPasswords, generation).iterator()
                 var cursor = 0
                 checkSession()
                 val (inserts, updates) = batch.mapIndexedNotNull { index, (stored, payload) ->
@@ -3879,21 +3938,23 @@ class MdbxViewModel(
                         stored = stored,
                         payload = payload,
                         existing = existing,
+                        storedPassword = existing?.password ?: encryptedInserts.next(),
                         plainPassword = passwords[index],
                         passwordMatches = existing != null && matches[cursor++],
                         nativeFolderIds = nativeFolderIds
                     )
                 }.partition { it.id == 0L }
                 // Room returns IDs in insertion order. Only new rows consume an ID.
-                val insertedIds = commitPasswordBatch(inserts, updates).iterator()
-                checkSession()
-                val children = batch.map { (stored, payload) ->
-                    val passwordId = existingPasswordsByEntryId[stored.entryId]?.id ?: insertedIds.next()
-                    importedPasswordIds[stored.entryId] = passwordId
-                    importedPasswordIds[nativeKey(stored)] = passwordId
-                    passwordId to payload
+                commitPasswordBatch(inserts, updates) { ids ->
+                    val insertedIds = ids.iterator()
+                    val children = batch.map { (stored, payload) ->
+                        val passwordId = existingPasswordsByEntryId[stored.entryId]?.id ?: insertedIds.next()
+                        importedPasswordIds[stored.entryId] = passwordId
+                        importedPasswordIds[nativeKey(stored)] = passwordId
+                        passwordId to payload
+                    }
+                    restorePasswordChildren(children)
                 }
-                restorePasswordChildren(children)
             }
             checkSession()
             entries.filter { it.entryId in payloadByEntryId }.forEach { stored ->
@@ -3990,10 +4051,22 @@ class MdbxViewModel(
             importAttachmentsFromVault(
                 databaseId = databaseId,
                 importedPasswordIds = importedPasswordIds,
-                importedSecureItemIds = importedSecureItemIds
+                importedSecureItemIds = importedSecureItemIds,
+                checkSession = checkSession
             )
         }
         checkSession()
+        if (reusable && revision != null && revision == mdbx2Repository.projectionRevision(databaseId)) {
+            val logins = MdbxProjectionRevisionGate.logins(carried, entries, importedPasswordIds)
+            if (logins != null) {
+                val stamp = MdbxProjectionRevisionGate.stamp(roomDatabase)
+                checkSession()
+                if (stamp == expectedRoom && nativeFolderIds != null) {
+                    projectionRevisionGate.complete(databaseId,
+                        MdbxProjectionRevisionGate.Checkpoint(revision, stamp, logins, nativeFolderIds))
+                }
+            }
+        }
         MdbxDiagLogger.append(
             "[MDBX][perf][importEntriesFromVault] databaseId=$databaseId entries=${entries.size} active=${entries.count { !it.deleted }} passwords=${importedPasswordIds.values.distinct().size} secureItems=${importedSecureItemIds.size} readMs=$readMs compared=$compared updated=$updated compareMs=$compareMs importMs=$importMs attachmentMs=$attachmentMs"
         )
@@ -4298,6 +4371,7 @@ class MdbxViewModel(
         stored: MdbxStoredVaultEntry,
         payload: JSONObject,
         existing: PasswordEntry?,
+        storedPassword: String,
         plainPassword: String,
         passwordMatches: Boolean,
         nativeFolderIds: Set<String>?
@@ -4307,7 +4381,7 @@ class MdbxViewModel(
             title = stored.title,
             website = payload.optString("website"),
             username = payload.optString("username"),
-            password = existing?.password ?: securityManager.encryptData(plainPassword),
+            password = storedPassword,
             notes = payload.optString("notes"),
             appPackageName = payload.optStringPreservingExisting(
                 primaryKey = "app_package_name",
@@ -4664,13 +4738,13 @@ class MdbxViewModel(
     private suspend fun importAttachmentsFromVault(
         databaseId: Long,
         importedPasswordIds: Map<String, Long>,
-        importedSecureItemIds: Map<String, Long>
+        importedSecureItemIds: Map<String, Long>,
+        checkSession: () -> Unit
     ) {
         if (importedPasswordIds.isEmpty() && importedSecureItemIds.isEmpty()) return
         val native = databaseDao.getDatabaseById(databaseId)?.engineTypeEnum == MdbxEngineType.RUST_MDBX2
         val attachments = vaultStore.readStoredAttachments(databaseId)
-        val dir = File(context.filesDir, "secure_attachments")
-        dir.mkdirs()
+        checkSession()
         val ownerByEntryId = buildMap {
             importedPasswordIds.forEach { (entryId, roomId) ->
                 put(entryId, AttachmentOwner.password(roomId))
@@ -4681,7 +4755,6 @@ class MdbxViewModel(
         }
         val activeAttachmentsByOwner = attachments
             .filterNot { it.deleted }
-            .filter { !it.wrappedCek.isNullOrBlank() }
             .mapNotNull { stored ->
                 val entryId = stored.entryId ?: stored.projectId
                 ownerByEntryId[entryId]?.let { owner -> owner to stored }
@@ -4699,64 +4772,91 @@ class MdbxViewModel(
             attachmentDao.secureItemsWithActiveAttachments(ids).mapTo(ownersToCheck) { AttachmentOwner.secureItem(it) }
         }
         ownersToCheck.forEach { owner ->
+            checkSession()
             val remoteAttachments = activeAttachmentsByOwner[owner].orEmpty()
-            val localAttachments = when (owner.kind) {
-                AttachmentOwner.Kind.PASSWORD -> attachmentDao.getActiveByParent(owner.id)
-                AttachmentOwner.Kind.SECURE_ITEM -> attachmentDao.getActiveBySecureItem(owner.id)
-            }
+            val localAttachments = activeAttachments(owner)
             // An upload/delete recovery intent is not a disposable display projection.
             if (localAttachments.any { it.mdbxPendingAction != null }) return@forEach
-            if ((!native || localAttachments.map { it.mdbxAttachmentId }.sortedBy { it } ==
+            if (localAttachments.all { attachmentStorage.exists(it.localPath) && !it.wrappedCek.isNullOrBlank() } &&
+                (!native || localAttachments.map { it.mdbxAttachmentId }.sortedBy { it } ==
                     remoteAttachments.map { it.attachmentId }.sorted()) && localAttachments.matchesMdbxAttachments(remoteAttachments)) {
                 return@forEach
             }
 
-            when (owner.kind) {
-                AttachmentOwner.Kind.PASSWORD -> attachmentDao.purgeByParent(owner.id)
-                AttachmentOwner.Kind.SECURE_ITEM -> attachmentDao.purgeBySecureItem(owner.id)
-            }
-            remoteAttachments.forEach remoteLoop@{ stored ->
-                val wrappedCek = stored.wrappedCek ?: return@remoteLoop
-                val localWrappedCek = runCatching {
-                    MdbxAttachmentCekPayload.toLocalWrappedCek(
-                        storedValue = wrappedCek,
-                        wrapBase64 = securityManager::encryptData
-                    )
-                }.getOrNull() ?: return@remoteLoop
-                val relativePath = "${UUID.randomUUID()}.enc"
-                File(dir, relativePath).writeBytes(stored.blob)
-                attachmentDao.insert(
-                    Attachment(
-                        id = 0L,
-                        parentPasswordId = owner.passwordId,
-                        parentSecureItemId = owner.secureItemId,
-                        source = AttachmentSource.LOCAL.name,
-                        mdbxAttachmentId = if (native) stored.attachmentId else null,
-                        fileName = stored.fileName,
-                        mimeType = stored.mimeType.ifBlank { "application/octet-stream" },
-                        sizeBytes = stored.originalSize,
-                        sha256Hex = stored.contentHash,
-                        wrappedCek = localWrappedCek,
-                        localPath = relativePath,
-                        bitwardenAttachmentId = null,
-                        bitwardenUrl = null,
-                        bitwardenFileKeyEnc = null,
-                        keepassBinaryRef = null,
-                        downloadState = AttachmentDownloadState.DOWNLOADED.name,
-                        createdAt = stored.createdAtMillis,
-                        updatedAt = stored.updatedAtMillis,
-                        isDeleted = false,
-                        deletedAt = null
-                    )
-                )
-            }
+            replaceAttachmentProjection(owner, localAttachments, remoteAttachments, native, checkSession)
         }
         if (secureItemBatches.isEmpty()) return
         val imageSupport = takagi.ru.monica.attachments.LegacyImageAttachmentSupport(context)
         val attachmentFacade = takagi.ru.monica.attachments.AttachmentContainer.facade(context)
         for (ids in secureItemBatches) {
             for (item in secureItemDao.getItemsByIds(ids)) {
+                checkSession()
                 if (item.imagePaths.isNotBlank()) imageSupport.restoreMissing(item, attachmentFacade)
+            }
+        }
+    }
+
+    private suspend fun activeAttachments(owner: AttachmentOwner): List<Attachment> = when (owner.kind) {
+        AttachmentOwner.Kind.PASSWORD -> attachmentDao.getActiveByParent(owner.id)
+        AttachmentOwner.Kind.SECURE_ITEM -> attachmentDao.getActiveBySecureItem(owner.id)
+    }
+
+    private suspend fun replaceAttachmentProjection(
+        owner: AttachmentOwner,
+        previous: List<Attachment>,
+        remote: List<MdbxStoredAttachment>,
+        native: Boolean,
+        checkSession: () -> Unit
+    ) {
+        val stagedPaths = mutableListOf<String>()
+        try {
+            val replacements = remote.map { stored ->
+                checkSession()
+                val wrappedCek = MdbxAttachmentCekPayload.toLocalWrappedCek(
+                    storedValue = checkNotNull(stored.wrappedCek).also { check(it.isNotBlank()) },
+                    wrapBase64 = securityManager::encryptData
+                )
+                val path = attachmentStorage.writeImportedCiphertext(stored.blob)
+                stagedPaths.add(path)
+                Attachment(
+                    parentPasswordId = owner.passwordId,
+                    parentSecureItemId = owner.secureItemId,
+                    source = AttachmentSource.LOCAL.name,
+                    mdbxAttachmentId = if (native) stored.attachmentId else null,
+                    fileName = stored.fileName,
+                    mimeType = stored.mimeType.ifBlank { "application/octet-stream" },
+                    sizeBytes = stored.originalSize,
+                    sha256Hex = stored.contentHash,
+                    wrappedCek = wrappedCek,
+                    localPath = path,
+                    downloadState = AttachmentDownloadState.DOWNLOADED.name,
+                    createdAt = stored.createdAtMillis,
+                    updatedAt = stored.updatedAtMillis
+                )
+            }
+            attachmentDao.commitMdbxAttachmentProjection {
+                checkSession()
+                // A concurrent upload or deletion may have registered its intent during file IO.
+                check(activeAttachments(owner) == previous) { "Attachment projection changed" }
+                previous.forEach { check(attachmentDao.deleteById(it.id) == 1) }
+                replacements.forEach { check(attachmentDao.insert(it) > 0L) }
+                checkSession()
+            }
+        } catch (failure: Throwable) {
+            // Cancellation can be delivered while returning from an already committed Room transaction.
+            withContext(NonCancellable) {
+                runCatching { deleteUnreferencedAttachmentFiles(stagedPaths) }
+                    .onFailure { failure.addSuppressed(it) }
+            }
+            throw failure
+        }
+        deleteUnreferencedAttachmentFiles(previous.mapNotNull { it.localPath })
+    }
+
+    private suspend fun deleteUnreferencedAttachmentFiles(paths: List<String>) {
+        for (path in paths.distinct()) {
+            if (path.endsWith(".enc") && File(path).name == path && attachmentDao.countByLocalPath(path) == 0) {
+                attachmentStorage.delete(path)
             }
         }
     }

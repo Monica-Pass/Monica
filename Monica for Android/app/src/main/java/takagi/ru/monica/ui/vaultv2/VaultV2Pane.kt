@@ -1530,10 +1530,10 @@ private fun VaultV2Item.filterTags(
     passwordTags[passwordEntry.id] ?: nativeTags(keepassTags)
 } else nativeTags(keepassTags)
 
-internal fun buildVaultV2VisibleListState(
+internal fun prepareVaultV2Candidates(
 	allItems: List<VaultV2Item>,
 	config: VaultV2VisibleListConfig,
-): VaultV2VisibleListState {
+): List<VaultV2Item> {
 	val filteredItems = allItems.asSequence().filter { !config.nativeOnly || it.nativeToken != null }.filter { item ->
 		item.matchesStorageFilter(
 			selection = config.storageSelection,
@@ -1564,15 +1564,28 @@ internal fun buildVaultV2VisibleListState(
 			)
 		) return@filter false
 
-		val tags = item.filterTags(config.passwordTags, config.keepassTags)
-		if (!tags.containsAll(config.selectedTags)) return@filter false
-		config.normalizedQuery.isBlank() || tags.any {
-			it.contains(config.normalizedQuery, ignoreCase = true)
-		} || item.searchableValues.any { value ->
-			value.contains(config.normalizedQuery, ignoreCase = true)
-        } || item.passwordEntry?.id?.let { config.accountRemarks[it]?.contains(config.normalizedQuery, ignoreCase = true) } == true
+		config.selectedTags.isEmpty() || item.filterTags(config.passwordTags, config.keepassTags).containsAll(config.selectedTags)
 	}.toList()
-	val sortedItems = collapseVaultV2PasswordProjects(sortVaultV2Items(filteredItems, config.sort))
+	return sortVaultV2Items(filteredItems, config.sort)
+}
+
+internal fun buildVaultV2VisibleListState(
+	allItems: List<VaultV2Item>,
+	config: VaultV2VisibleListConfig,
+): VaultV2VisibleListState = searchVaultV2Candidates(prepareVaultV2Candidates(allItems, config), config)
+
+internal fun searchVaultV2Candidates(
+	candidates: List<VaultV2Item>,
+	config: VaultV2VisibleListConfig,
+): VaultV2VisibleListState {
+	val query = config.normalizedQuery
+	val matches = if (query.isBlank()) candidates else candidates.filter { item ->
+		item.searchableValues.any { it.contains(query, ignoreCase = true) } ||
+			item.filterTags(config.passwordTags, config.keepassTags).any { it.contains(query, ignoreCase = true) } ||
+			item.passwordEntry?.id?.let { config.accountRemarks[it]?.contains(query, ignoreCase = true) } == true
+	}
+	// A matching project member may differ from the unfiltered cover.
+	val sortedItems = collapseVaultV2PasswordProjects(matches)
 	val sectionedItems = buildVaultV2SortedSections(sortedItems, config.sort)
 	var itemStartIndex = 0
 	var lazyIndex = 0
@@ -1608,15 +1621,11 @@ internal fun buildVaultV2DisplayListState(
 private fun buildVaultV2DisplayListStateFromItems(
 	allItemsRaw: List<VaultV2Item>,
 	config: VaultV2VisibleListConfig,
-): VaultV2DisplayListState {
-	return VaultV2DisplayListState(
-		allItemsRaw = allItemsRaw,
-		visibleListState = buildVaultV2VisibleListState(
-			allItems = allItemsRaw,
-			config = config,
-		),
-	)
-}
+	candidates: List<VaultV2Item> = prepareVaultV2Candidates(allItemsRaw, config),
+): VaultV2DisplayListState = VaultV2DisplayListState(
+	allItemsRaw = allItemsRaw,
+	visibleListState = searchVaultV2Candidates(candidates, config),
+)
 
 // Composition may reuse a prepared snapshot, but must never build a cold list.
 internal fun seedVaultV2DisplayListState(
@@ -3129,6 +3138,14 @@ fun VaultV2Pane(
 			)
 		}
 	}
+	// Keep the ordered, scoped rows only for this composition. Notes and decrypted
+	// remarks stay in Kotlin and do not participate in the native metadata batch.
+	val candidateConfig = remember(visibleListConfig) {
+		visibleListConfig.copy(normalizedQuery = "", accountRemarks = emptyMap())
+	}
+	val sortedCandidates = remember(mergedItems, candidateConfig) {
+		lazy(LazyThreadSafetyMode.SYNCHRONIZED) { prepareVaultV2Candidates(mergedItems.value, candidateConfig) }
+	}
 	val displayListStateAsync = rememberVaultV2AsyncComputedValue(
 		enabled = !showOverview,
 		computationKey = mergedItems to visibleListConfig,
@@ -3138,6 +3155,7 @@ fun VaultV2Pane(
 		buildVaultV2DisplayListStateFromItems(
 			allItemsRaw = mergedItems.value,
 			config = visibleListConfig,
+			candidates = sortedCandidates.value,
 		)
 	}
 	var displayedListState by remember(computedSnapshotKey) {
@@ -3240,9 +3258,14 @@ fun VaultV2Pane(
 	}
 	// This page always shows individual rows, independently of password-page stack settings.
 	val unknownSortDate = stringResource(R.string.vault_sort_unknown_date)
-	val sectionedItems = remember(showOverview, filteredItems, appSettings.vaultListSort, unknownSortDate) {
-		if (showOverview) emptyList() else buildVaultV2SortedSections(filteredItems, appSettings.vaultListSort)
-			.map { (title, items) -> title.ifEmpty { unknownSortDate } to items }
+	val sectionedItems = remember(showOverview, useHierarchicalLayout, baseSectionedItems,
+		filteredItems, appSettings.vaultListSort, unknownSortDate) {
+		val sections = when {
+			showOverview -> emptyList()
+			useHierarchicalLayout -> buildVaultV2SortedSections(filteredItems, appSettings.vaultListSort)
+			else -> baseSectionedItems
+		}
+		sections.map { (title, items) -> title.ifEmpty { unknownSortDate } to items }
 	}
     val listTransition = rememberKeePassListTransition(
         nativeListRead,
@@ -3338,6 +3361,7 @@ fun VaultV2Pane(
 
 	val selectedItems by remember(selectionCandidates, allItems) {
 		derivedStateOf {
+			if (selectedKeys.isEmpty()) return@derivedStateOf emptyList()
 			val keySet = selectedKeys.toSet()
 			expandVaultV2ProjectSelection(selectionCandidates.filter { it.key in keySet }, allItems)
 		}

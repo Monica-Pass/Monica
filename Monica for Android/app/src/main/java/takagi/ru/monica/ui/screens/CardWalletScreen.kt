@@ -101,6 +101,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.haptic.hapticClick
@@ -277,13 +278,13 @@ fun CardWalletScreen(
     val appSettings by settingsManager.settingsFlow.collectAsState(
         initial = AppSettings(biometricEnabled = false)
     )
-    val savedCategoryFilterState by settingsManager
-        .categoryFilterStateFlow(SettingsManager.CategoryFilterScope.CARD_WALLET)
-        .collectAsState(initial = null)
     val database = remember { PasswordDatabase.getDatabase(context) }
-    val categories by database.categoryDao().getAllCategories().collectAsState(initial = emptyList<Category>())
-    val keepassDatabases by database.localKeePassDatabaseDao().getAllDatabases().collectAsState(initial = emptyList())
-    val mdbxDatabases by database.localMdbxDatabaseDao().getAvailableDatabases().collectAsState(initial = emptyList())
+    val categories by remember(database) { database.categoryDao().getAllCategories() }
+        .collectAsState(initial = emptyList<Category>())
+    val keepassDatabases by remember(database) { database.localKeePassDatabaseDao().getAllDatabases() }
+        .collectAsState(initial = emptyList())
+    val mdbxDatabases by remember(database) { database.localMdbxDatabaseDao().getAvailableDatabases() }
+        .collectAsState(initial = emptyList())
     val bitwardenRepository = remember { BitwardenRepository.getInstance(context) }
     val keepassBridge = remember {
         KeePassCompatibilityBridge(
@@ -326,7 +327,8 @@ fun CardWalletScreen(
     val preparedWalletState by rememberPreparedWallet(
         parsedCardsState, parsedDocumentsState, parsedBillingAddressesState
     )
-    val bitwardenVaults by database.bitwardenVaultDao().getAllVaultsFlow().collectAsState(initial = emptyList())
+    val bitwardenVaults by remember(database) { database.bitwardenVaultDao().getAllVaultsFlow() }
+        .collectAsState(initial = emptyList())
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var isSearchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -433,15 +435,13 @@ fun CardWalletScreen(
         }
     }
 
-    LaunchedEffect(savedCategoryFilterState, hasRestoredCategoryFilter) {
+    LaunchedEffect(settingsManager) {
         if (hasRestoredCategoryFilter) return@LaunchedEffect
-        // If state was already restored from SaveableStateRegistry, do not override it.
-        if (selectedCategoryFilter != UnifiedCategoryFilterSelection.All) {
-            hasRestoredCategoryFilter = true
-            return@LaunchedEffect
+        val persisted = settingsManager.categoryFilterStateFlow(SettingsManager.CategoryFilterScope.CARD_WALLET).first()
+        // A restored selection or a user action during the read takes precedence.
+        if (selectedCategoryFilter == UnifiedCategoryFilterSelection.All) {
+            selectedCategoryFilter = decodeCardWalletCategoryFilter(persisted)
         }
-        val persisted = savedCategoryFilterState ?: return@LaunchedEffect
-        selectedCategoryFilter = decodeCardWalletCategoryFilter(persisted)
         hasRestoredCategoryFilter = true
     }
 

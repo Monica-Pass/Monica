@@ -3,11 +3,32 @@ package takagi.ru.monica.utils
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryValue
 import java.util.Locale
+import takagi.ru.monica.rustcore.RustPasswordListCore
 
-internal data class KeePassEntryResolutionContext(
-    val entries: List<Entry>,
-    val entriesByNormalizedUuid: Map<String, List<Entry>>
-)
+internal class KeePassEntryResolutionContext(val entries: List<Entry>) {
+    // Most databases contain no UUID references. Keep the first match for duplicate IDs.
+    val firstByUuid by lazy {
+        buildMap<String, Entry> {
+            for (entry in this@KeePassEntryResolutionContext.entries) {
+                putIfAbsent(entry.uuid.toString().replace("-", ""), entry)
+            }
+        }
+    }
+
+    // Only literal, unprotected ASCII titles have identical folding for every visited set.
+    val titleSearch by lazy {
+        if (entries.size < 256) return@lazy null
+        val titles = ArrayList<String>(entries.size)
+        for (entry in entries) {
+            val title = (entry.fields["Title"] as? EntryValue.Plain)?.content ?: return@lazy null
+            if (title.any { it > '\u007f' || it == '{' }) return@lazy null
+            titles.add(title.lowercase(Locale.ROOT))
+        }
+        RustPasswordListCore.prepareSearch(titles.size) { index ->
+            RustPasswordListCore.SearchRow(titles[index], "", "", "", "")
+        }.takeIf { it.nativeEligible }
+    }
+}
 
 internal object KeePassFieldReferenceResolver {
     private const val MAX_DEPTH = 8
@@ -25,17 +46,13 @@ internal object KeePassFieldReferenceResolver {
     fun hasExpression(text: String) = '{' in text && (refPattern.containsMatchIn(text) || localPattern.containsMatchIn(text))
 
     fun buildContext(entries: Iterable<Entry>): KeePassEntryResolutionContext {
-        val entryList = entries.toList()
-        return KeePassEntryResolutionContext(
-            entries = entryList,
-            entriesByNormalizedUuid = entryList.groupBy { normalizeUuid(it.uuid.toString()) }
-        )
+        return KeePassEntryResolutionContext(entries.toList())
     }
 
     fun getRawFieldValue(entry: Entry, key: String): String {
-        return extractContent(entry.fields[key] ?: entry.fields.entries.firstOrNull {
-            key in standardFieldNames && it.key.equals(key, ignoreCase = true)
-        }?.value)
+        entry.fields[key]?.let { return extractContent(it) }
+        if (key !in standardFieldNames) return ""
+        return extractContent(entry.fields.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value)
     }
 
     fun getFieldValue(
@@ -90,7 +107,7 @@ internal object KeePassFieldReferenceResolver {
         visited: Set<String>,
         depth: Int
     ): String {
-        if (rawValue.isBlank() || depth >= MAX_DEPTH || !rawValue.contains('{')) {
+        if (depth >= MAX_DEPTH || '{' !in rawValue) {
             return rawValue
         }
         val withLocalFields = localPattern.replace(rawValue) { match ->
@@ -154,8 +171,15 @@ internal object KeePassFieldReferenceResolver {
         depth: Int
     ): Entry? {
         if (searchText.isBlank()) return null
+        if (searchCode == 'T' && searchText.all { it <= '\u007f' }) {
+            context.titleSearch?.let { prepared ->
+                RustPasswordListCore.filterNormalized(prepared, searchText.lowercase(Locale.ROOT))?.let { matches ->
+                    return matches.firstOrNull()?.let(context.entries::get)
+                }
+            }
+        }
         return when (searchCode) {
-            'I' -> context.entriesByNormalizedUuid[normalizeUuid(searchText)]?.firstOrNull()
+            'I' -> context.firstByUuid[normalizeUuid(searchText)]
             'T', 'U', 'P', 'A', 'N', 'O' -> context.entries.firstOrNull { entry ->
                 resolveSearchValues(entry, searchCode, context, visited, depth).any { candidateValue ->
                     candidateValue.contains(searchText, ignoreCase = true)

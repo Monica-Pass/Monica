@@ -84,6 +84,23 @@ class VaultV2VisibleListStateTest {
         assertEquals(listOf(native), buildVaultV2VisibleListState(listOf(local, native), options).filteredItems)
     }
 
+    @Test fun cachedCandidatesKeepAllSourcesAndApplyLateRemarksPerQuery() {
+        val local = passwordItem("password:1", "Alpha", 10)
+        val base = requireNotNull(local.passwordEntry)
+        val rows = listOf(local,
+            local.copy(key = "kdbx", passwordEntry = base.copy(id = -2, keepassDatabaseId = 8)),
+            local.copy(key = "mdbx", passwordEntry = base.copy(id = 3, mdbxDatabaseId = 8)),
+            local.copy(key = "bitwarden", passwordEntry = base.copy(id = 4, bitwardenVaultId = 8)))
+        val filter = config(setOf(PasswordPageContentType.PASSWORD))
+        val prepared = prepareVaultV2Candidates(rows, filter)
+        assertEquals(4, prepared.size)
+        val query = filter.copy(normalizedQuery = "PRIVATE REMARK")
+        assertEquals(emptyList<VaultV2Item>(), searchVaultV2Candidates(prepared, query).filteredItems)
+        val loaded = query.copy(accountRemarks = mapOf(3L to "private remark"))
+        assertEquals(listOf(rows[2]), searchVaultV2Candidates(prepared, loaded).filteredItems)
+        assertEquals(4, searchVaultV2Candidates(prepared, filter).filteredItems.size)
+    }
+
     private fun config(
         displayedTypes: Set<PasswordPageContentType>,
         query: String = "",

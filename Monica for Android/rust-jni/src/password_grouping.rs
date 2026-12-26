@@ -104,7 +104,29 @@ pub(crate) fn project(batch: &[i32]) -> Option<Vec<i32>> {
             position,
         );
     }
-    outer_order.sort_unstable_by_key(|&key| order_keys[key]);
+    if title_mode {
+        // Kotlin has already ranked distinct UTF-16 titles. Visit those ranks once,
+        // distributing groups into the six favorite/card-type score bins.
+        let mut by_rank = filled(count, None)?;
+        for &key in &outer_order {
+            let rank = order_keys[key].1 as usize;
+            if by_rank[rank].replace(key).is_some() {
+                return None;
+            }
+        }
+        let mut bins: [Vec<usize>; 6] = Default::default();
+        for key in by_rank.into_iter().flatten() {
+            let Reverse(score) = order_keys[key].0;
+            let bin = if score >= 10 { score - 8 } else { score - 1 };
+            let group = &mut bins[bin as usize];
+            group.try_reserve(1).ok()?;
+            group.push(key);
+        }
+        outer_order.clear();
+        outer_order.extend(bins.into_iter().rev().flatten());
+    } else {
+        outer_order.sort_unstable_by_key(|&key| order_keys[key]);
+    }
     let mut output = Vec::new();
     output
         .try_reserve_exact(count + outer_order.len() * 2 + 2)
@@ -149,6 +171,17 @@ mod tests {
             project(&batch(&rows, false, true)),
             Some(vec![1, 3, 1, 1, 1, 2, 2, 2, 3, 0, 1, 0])
         );
+    }
+
+    #[test]
+    fn title_rank_gaps_are_valid_but_duplicate_group_ranks_are_rejected() {
+        let mut rows = [[0, 0, 0, 2, 8, 0], [1, 1, 1, 0, 9, 0], [0, 0, 2, 1, 10, 0]];
+        assert_eq!(
+            project(&batch(&rows, false, true)),
+            Some(vec![1, 2, 0, 2, 0, 2, 1, 1, 1])
+        );
+        rows[1][3] = 2;
+        assert_eq!(project(&batch(&rows, false, true)), None);
     }
 
     #[test]

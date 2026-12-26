@@ -68,9 +68,13 @@ internal class BitwardenDownloadSnapshot private constructor(
         }
 
         private fun JsonObject.uniqueField(name: String): JsonElement? {
-            val fields = entries.filter { it.key.equals(name, ignoreCase = true) }
-            require(fields.size <= 1) { "Ambiguous sync field" }
-            return fields.singleOrNull()?.value
+            var match: JsonElement? = null
+            for ((key, value) in entries) {
+                if (!key.equals(name, ignoreCase = true)) continue
+                require(match == null) { "Ambiguous sync field" }
+                match = value
+            }
+            return match
         }
     }
 }

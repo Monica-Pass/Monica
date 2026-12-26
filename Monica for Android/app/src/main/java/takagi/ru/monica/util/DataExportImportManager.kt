@@ -14,7 +14,6 @@ import takagi.ru.monica.utils.AppLocaleStringResolver
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.StringReader
-import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
@@ -87,7 +86,7 @@ class DataExportImportManager(private val context: Context) {
         try {
             val input = context.contentResolver.openInputStream(inputUri)
                 ?: return@withContext Result.failure(Exception(strings.get(R.string.import_csv_file_unreadable)))
-            val report = input.bufferedReader(Charsets.UTF_8).use(BitwardenAuthenticatorCsv::read)
+            val report = CsvRecords.utf8Reader(input).use(BitwardenAuthenticatorCsv::read)
             if (report.items.isEmpty()) {
                 Result.failure(Exception(strings.get(R.string.import_csv_no_data_found)))
             } else Result.success(report)
@@ -121,19 +120,11 @@ class DataExportImportManager(private val context: Context) {
                 ?: return@withContext Result.failure(Exception(strings.get(R.string.import_csv_file_unreadable)))
             
             inputStream.use { input ->
-                // 尝试UTF-8，如果失败则尝试GBK
-                val reader = try {
-                    BufferedReader(InputStreamReader(input, Charsets.UTF_8))
-                } catch (e: Exception) {
-                    android.util.Log.w("DataImport", "UTF-8解码失败，尝试GBK", e)
-                    BufferedReader(InputStreamReader(input, Charset.forName("GBK")))
-                }
-                
-                reader.use { 
-                    var firstLine = readCsvRecord(reader)?.removePrefix("\uFEFF")
+                CsvRecordStream(CsvRecords.utf8Reader(input)).use { records ->
+                    var firstLine = records.read()?.removePrefix("\uFEFF")
                     while (firstLine != null && firstLine.isBlank()) {
                         require(++lineCount < 50_000) { "Too many CSV records" }
-                        firstLine = readCsvRecord(reader)
+                        firstLine = records.read()
                     }
                     if (firstLine == null) {
                         return@withContext Result.failure(Exception(strings.get(R.string.import_csv_file_empty)))
@@ -167,7 +158,7 @@ class DataExportImportManager(private val context: Context) {
                             CsvFormat.PASSWORD_KEYBOARD -> {
                                 val firstLineFields = parseCsvLine(firstLine)
                                 val headerLine = if (isPasswordKeyboardSignature(firstLineFields)) {
-                                    readCsvRecord(reader)
+                                    records.read()
                                 } else {
                                     firstLine
                                 }
@@ -186,7 +177,6 @@ class DataExportImportManager(private val context: Context) {
                             if (csvFormat == CsvFormat.CHROME_PASSWORD && !isHeaderlessChromeRow(fields)) {
                                 return@withContext Result.failure(Exception(strings.get(R.string.import_csv_invalid_format)))
                             }
-                            android.util.Log.d("DataImport", "第一行字段数: ${fields.size}")
                             val item = createExportItemFromFormat(
                                 fields = fields,
                                 format = csvFormat,
@@ -209,7 +199,7 @@ class DataExportImportManager(private val context: Context) {
                     // 读取剩余数据行
                     var record: String?
                     while (true) {
-                        record = readCsvRecord(reader)
+                        record = records.read()
                         if (record == null) break
                         require(lineCount < 50_000) { "Too many CSV records" }
                         val currentLine = record
@@ -217,7 +207,6 @@ class DataExportImportManager(private val context: Context) {
                         if (currentLine.isNotBlank()) {
                             try {
                                 val fields = parseCsvLine(currentLine)
-                                android.util.Log.d("DataImport", "第${lineCount}行字段数: ${fields.size}")
                                 val item = createExportItemFromFormat(
                                     fields = fields,
                                     format = csvFormat,
@@ -1304,11 +1293,6 @@ class DataExportImportManager(private val context: Context) {
             timestamp
         }
     }
-
-    /**
-     * 读取一条完整的CSV记录，支持包含换行的带引号字段
-     */
-    private fun readCsvRecord(reader: BufferedReader): String? = CsvRecords.read(reader)
 
     private fun parseCsvLine(line: String): List<String> = CsvRecords.fields(line)
 

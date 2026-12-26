@@ -473,69 +473,67 @@ internal fun filterPreStackPasswordEntries(
     contentTypeFilterTypes: Set<PasswordPageContentType>,
     contentBlockTypes: Map<Long, Set<PasswordPageContentType>> = emptyMap()
 ): List<PasswordEntry> {
-    var filtered = passwordEntries.filter { it.id !in deletedItemIds }
-
-    if (quickFoldersEnabledForCurrentFilter) {
-        filtered = applyQuickFolderRootVisibility(
-            entries = filtered,
-            currentFilter = currentFilter
-        )
-    }
-
-    if (quickFilterFavorite && PasswordListQuickFilterItem.FAVORITE in configuredQuickFilterItems) {
-        filtered = filtered.filter { it.isFavorite }
-    }
-    if (quickFilter2fa && PasswordListQuickFilterItem.TWO_FA in configuredQuickFilterItems) {
-        filtered = filtered.filter { it.hasBoundAuthenticator() }
-    }
-    if (quickFilterNotes && PasswordListQuickFilterItem.NOTES in configuredQuickFilterItems) {
-        filtered = filtered.filter { it.notes.isNotBlank() }
-    }
-    if (quickFilterPasskey && PasswordListQuickFilterItem.PASSKEY in configuredQuickFilterItems) {
-        filtered = filtered.filter { it.hasBoundPasskey() }
-    }
-    if (quickFilterBoundNote && PasswordListQuickFilterItem.NOTE in configuredQuickFilterItems) {
-        filtered = filtered.filter { it.hasBoundNote() }
-    }
-    if (quickFilterAttachments && PasswordListQuickFilterItem.ATTACHMENTS in configuredQuickFilterItems) {
-        filtered = filtered.filter { it.id in activeAttachmentParentIds }
-    }
-    if (quickFilterWifi) {
-        filtered = filtered.filter { it.isWifiEntry() }
-    }
-    if (quickFilterSshKey) {
-        filtered = filtered.filter { it.isSshKeyEntry() }
-    }
-    if (quickFilterBarcode) {
-        filtered = filtered.filter { it.isBarcodeEntry() }
-    }
-    if (quickFilterUncategorized && PasswordListQuickFilterItem.UNCATEGORIZED in configuredQuickFilterItems) {
-        filtered = filtered.filter { entry ->
-            when (val filter = currentFilter) {
-                is CategoryFilter.KeePassDatabase ->
-                    entry.keepassDatabaseId == filter.databaseId &&
-                        entry.keepassGroupPath?.trim().isNullOrBlank()
-                is CategoryFilter.BitwardenVault ->
-                    entry.bitwardenVaultId == filter.vaultId &&
-                        entry.bitwardenFolderId?.trim().isNullOrBlank()
-                else -> entry.categoryId == null
+    val candidates = if (quickFoldersEnabledForCurrentFilter) {
+        applyQuickFolderRootVisibility(passwordEntries, currentFilter)
+    } else passwordEntries
+    val predicates = buildList<(PasswordEntry) -> Boolean> {
+        if (deletedItemIds.isNotEmpty()) add { it.id !in deletedItemIds }
+        if (quickFilterFavorite && PasswordListQuickFilterItem.FAVORITE in configuredQuickFilterItems) {
+            add { it.isFavorite }
+        }
+        if (quickFilter2fa && PasswordListQuickFilterItem.TWO_FA in configuredQuickFilterItems) {
+            add { it.hasBoundAuthenticator() }
+        }
+        if (quickFilterNotes && PasswordListQuickFilterItem.NOTES in configuredQuickFilterItems) {
+            add { it.notes.isNotBlank() }
+        }
+        if (quickFilterPasskey && PasswordListQuickFilterItem.PASSKEY in configuredQuickFilterItems) {
+            add { it.hasBoundPasskey() }
+        }
+        if (quickFilterBoundNote && PasswordListQuickFilterItem.NOTE in configuredQuickFilterItems) {
+            add { it.hasBoundNote() }
+        }
+        if (quickFilterAttachments && PasswordListQuickFilterItem.ATTACHMENTS in configuredQuickFilterItems) {
+            add { it.id in activeAttachmentParentIds }
+        }
+        if (quickFilterWifi) {
+            add { it.isWifiEntry() }
+        }
+        if (quickFilterSshKey) {
+            add { it.isSshKeyEntry() }
+        }
+        if (quickFilterBarcode) {
+            add { it.isBarcodeEntry() }
+        }
+        if (quickFilterUncategorized && PasswordListQuickFilterItem.UNCATEGORIZED in configuredQuickFilterItems) {
+            add { entry ->
+                when (val filter = currentFilter) {
+                    is CategoryFilter.KeePassDatabase ->
+                        entry.keepassDatabaseId == filter.databaseId &&
+                            entry.keepassGroupPath?.trim().isNullOrBlank()
+                    is CategoryFilter.BitwardenVault ->
+                        entry.bitwardenVaultId == filter.vaultId &&
+                            entry.bitwardenFolderId?.trim().isNullOrBlank()
+                    else -> entry.categoryId == null
+                }
+            }
+        }
+        if (quickFilterLocalOnly && PasswordListQuickFilterItem.LOCAL_ONLY in configuredQuickFilterItems) {
+            add {
+                it.isLocalOnlyEntry()
+            }
+        }
+        if (quickFilterNeverStack && PasswordListQuickFilterItem.NEVER_STACK in configuredQuickFilterItems) {
+            add { it.id in effectiveNoStackEntryIds }
+        }
+        if (hasActiveContentTypeFilter) {
+            add { entry ->
+                entry.matchesLinkedAggregateContentTypes(contentTypeFilterTypes, contentBlockTypes[entry.id].orEmpty())
             }
         }
     }
-    if (quickFilterLocalOnly && PasswordListQuickFilterItem.LOCAL_ONLY in configuredQuickFilterItems) {
-        filtered = filtered.filter {
-            it.isLocalOnlyEntry()
-        }
-    }
-    if (quickFilterNeverStack && PasswordListQuickFilterItem.NEVER_STACK in configuredQuickFilterItems) {
-        filtered = filtered.filter { it.id in effectiveNoStackEntryIds }
-    }
-    if (hasActiveContentTypeFilter) {
-        filtered = filtered.filter { entry ->
-            entry.matchesLinkedAggregateContentTypes(contentTypeFilterTypes, contentBlockTypes[entry.id].orEmpty())
-        }
-    }
-    return filtered
+    if (predicates.isEmpty()) return candidates
+    return candidates.filter { entry -> predicates.all { matches -> matches(entry) } }
 }
 
 // Keeps aggregate-card state assembly outside the main password list composable.

@@ -6,6 +6,13 @@ import org.junit.Test
 import takagi.ru.monica.data.PasswordEntry
 
 class SecurityAccountCopiesTest {
+    @Test fun duplicateKeysMatchExistingIndexForUtf8AndLeadingZeros() {
+        for (text in listOf("", "abc", "synthetic-中文", " 🔑\u0000\n ", "fixture".repeat(100))) {
+            val bytes = java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
+            assertEquals(bytes.joinToString("") { "%02x".format(it) }, analysisPasswordHash(text))
+        }
+    }
+
     private val local = PasswordEntry(id = 1, title = "Personal", username = "alice",
         website = "https://example.test/", password = "synthetic-local-envelope")
     private val remote = local.copy(id = 2, title = "Imported", bitwardenVaultId = 7, bitwardenCipherId = "remote",

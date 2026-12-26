@@ -36,13 +36,14 @@ abstract class MdbxAutofillFixture {
     @Before fun prepare() = runBlocking {
         val user = android.os.Process.myUid() / 100000
         val arguments = InstrumentationRegistry.getArguments()
-        val isolatedOwner = user == 0 &&
-            context.packageName.matches(Regex("takagi\\.ru\\.monica\\.autofilllandscape(main|fd)334\\.scrollfix")) &&
+        val disposablePackage = context.packageName.matches(Regex("takagi[.]ru[.]monica[.]rustlab[0-9]+[.]pickertest")) ||
+            context.packageName.matches(Regex("takagi\\.ru\\.monica\\.autofilllandscape(main|fd)334\\.scrollfix"))
+        val isolatedOwner = user == 0 && disposablePackage &&
             arguments.getString("isolatedPackage") == context.packageName
         check(isolatedOwner || (user > 0 && arguments.getString("autofillBatchUser") == user.toString()))
         if (isolatedOwner) {
             // MuMu may route guest ActivityScenario launches to user 0. This opt-in only permits
-            // the two disposable UI-test application IDs, never the installed product package.
+            // disposable test application IDs, never the installed product package.
             val appDb = PasswordDatabase.getDatabase(context)
             check(appDb.passwordEntryDao().getAllPasswordEntriesSync().isEmpty())
             check(appDb.secureItemDao().getAllItemsIncludingArchived().first().isEmpty())

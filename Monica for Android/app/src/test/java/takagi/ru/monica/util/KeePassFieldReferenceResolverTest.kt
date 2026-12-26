@@ -9,6 +9,15 @@ import org.junit.Test
 import takagi.ru.monica.utils.KeePassFieldReferenceResolver as Resolver
 
 class KeePassFieldReferenceResolverTest {
+    @Test fun repeatedUuidAndDynamicTitlesKeepOriginalFirstMatch() {
+        val first = entry("Title" to "{S:Alias}", "Alias" to "中文 Site", "UserName" to "first")
+        val other = entry("Title" to "Site", "UserName" to "other").copy(uuid = first.uuid)
+        val context = Resolver.buildContext(listOf(first) + List(300) { other })
+        assertNull(context.titleSearch)
+        assertEquals("first", Resolver.resolveValue("{REF:U@T:Site}", other, context))
+        assertEquals("first", Resolver.resolveValue("{REF:U@I:${first.uuid.toString().uppercase()}}", other, context))
+    }
+
     @Test fun presentPasswordAlwaysWinsOverAliasesAndOtherProtectedFields() {
         for (key in listOf("Password", "password", "PASSWORD")) {
             for (password in listOf("", " \t ", "password", "PIN", "密码")) {

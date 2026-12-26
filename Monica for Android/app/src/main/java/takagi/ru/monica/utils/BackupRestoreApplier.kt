@@ -161,6 +161,9 @@ object BackupRestoreApplier {
         android.util.Log.d(logTag, "Restore report issues: ${restoreResult.report.hasIssues()}")
 
         val passwordIdMap = mutableMapOf<Long, Long>()
+        // Fields are written after references have been remapped. Compare pending fields
+        // as well as committed ones when two rows share the same login.
+        val newLocalFields = mutableMapOf<Long, List<CustomFieldBackupEntry>>()
         val database = PasswordDatabase.getDatabase(context)
         val sourcePasswordCounts = passwords.groupingBy { it.id }.eachCount()
         val sourceSecureItemCounts = secureItems.groupingBy { it.id }.eachCount()
@@ -207,10 +210,20 @@ object BackupRestoreApplier {
                     )
                 val importedFields = content.customFieldsMap[password.id].orEmpty()
                 val existingEntry = if (destinationWriter != null) destinationWriter.findPassword(snapshot, importedFields, isDeleted = password.isDeleted)
-                    // A linked backup project needs its own password and note; never append a
-                    // restored relationship to a pre-existing password selected by scalar matching.
-                    else if (password.boundNoteId != null) null
-                    else PasswordImportDuplicateResolver.findMatchingEntry(passwordRepository, securityManager, snapshot, localOnlyDedup)
+                    // Replacement preserves each source identity, including identical logins.
+                    // A linked project must also own its password and note during merge.
+                    else if (restoreResult.overwriteLocal || password.boundNoteId != null) null
+                    else PasswordImportDuplicateResolver.findMatchingEntry(
+                        passwordRepository, securityManager, snapshot, localOnlyDedup,
+                        includeCandidate = { candidate ->
+                            val fields = newLocalFields[candidate.id]
+                                ?: database.customFieldDao().getFieldsByEntryIdSync(candidate.id).map {
+                                    CustomFieldBackupEntry(it.title, it.value, it.isProtected)
+                                }
+                            fields == importedFields
+                        },
+                        deletedOnly = password.isDeleted,
+                    )
                 if (existingEntry == null) {
                     val encryptedImportedPassword = encryptImportedPasswordForDisplay(
                         password.password, securityManager, logTag,
@@ -232,6 +245,9 @@ object BackupRestoreApplier {
                         ?: passwordRepository.insertPasswordEntry(importedEntry)
                     if (newId > 0) {
                         passwordIdMap[originalId] = newId
+                        if (destinationWriter == null && importedFields.isNotEmpty()) {
+                            newLocalFields[newId] = importedFields
+                        }
                         if (destinationWriter == null && password.boundNoteId != null) {
                             ordinaryBoundPasswords[newId] = password
                         } else passwordCount++
@@ -317,7 +333,9 @@ object BackupRestoreApplier {
             content.customFieldsMap.forEach { (originalId, fields) ->
                 val newId = passwordIdMap[originalId]
                 if (newId != null && fields.isNotEmpty() &&
-                    (destinationWriter == null || (destinationWriter.isNewPassword(newId) && restoredFieldIds.add(newId)))) {
+                    (destinationWriter?.isNewPassword(newId) ?: (newId in newLocalFields)) &&
+                    restoredFieldIds.add(newId)
+                ) {
                     try {
                         fields.forEachIndexed { index, fieldBackup ->
                             val customField = CustomField(

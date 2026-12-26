@@ -51,7 +51,12 @@ class KeePassVaultRowTest {
                 val otp = snapshot.secureItems.single { it.itemType == ItemType.TOTP }
                 for (rowId in listOf(target.id, otp.id, passkey.id)) assertEquals(labels, store.tags(rowId))
                 assertEquals(listOf(target), model.filterNativeListRows(snapshot.rows, KeePassPasswordNativeScope(id), "WORK-220"))
-                assertEquals(listOf(target), model.prepareNativeListSearch(snapshot.rows)("work-220"))
+                model.updateSearchQuery("work-220")
+                val search = model.nativeListSearch(snapshot.rows, snapshot)
+                assertEquals(listOf(target), search.first())
+                val stale = snapshot.rows.map { if (it.id == target.id) it.copy(title = "Old title") else it }
+                assertTrue(store.filterScope(stale, KeePassPasswordNativeScope(id)).isEmpty())
+                model.updateSearchQuery("")
                 val context = InstrumentationRegistry.getInstrumentation().targetContext
                 val security = SecurityManager(context)
                 fun bytes() = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
@@ -80,7 +85,9 @@ class KeePassVaultRowTest {
                         }
                     }
                 }
-                compose.onNodeWithText("work-220 · Passkey", useUnmergedTree = true).assertIsDisplayed()
+                labels.forEach { label ->
+                    compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+                }
                 compose.onNodeWithTag("vault_item_${row.key}").assertIsDisplayed()
                 compose.onNodeWithTag("vault_passkey_${row.key}").performClick()
                 compose.runOnIdle {
@@ -117,6 +124,7 @@ class KeePassVaultRowTest {
                 assertEquals(mapOf(42L to otherFile.keepassEntryUuid), matches.first())
                 assertArrayEquals(before, bytes())
                 store.clear(id)
+                assertTrue(search.first().isEmpty())
                 assertNull(store.passkeyEntryUuid(passkey))
                 assertTrue(store.tags(target.id).isEmpty())
                 assertTrue(store.tags(passkey.id).isEmpty())

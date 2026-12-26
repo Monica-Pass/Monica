@@ -1589,13 +1589,7 @@ class SecurityManager private constructor(
         }
         
         if (mdk != null && mdk.isNotEmpty()) {
-            val key = SecretKeySpec(mdk, "AES")
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, key)
-            val iv = cipher.iv
-            val enc = cipher.doFinal(data.toByteArray())
-            val combined = iv + enc
-            return DATA_PREFIX_MDK + android.util.Base64.encodeToString(combined, android.util.Base64.NO_WRAP)
+            return encryptMdkValue(data, SecretKeySpec(mdk, "AES"))
         }
         
         check(!isMasterPasswordSet()) { "Vault key required for recoverable encryption" }
@@ -1605,6 +1599,28 @@ class SecurityManager private constructor(
             hasLoggedMdkFallbackEncryption = true
         }
         return encryptDataCompat(data)
+    }
+
+    private fun encryptMdkValue(data: String, key: SecretKey): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val combined = cipher.iv + cipher.doFinal(data.toByteArray(Charsets.UTF_8))
+        return DATA_PREFIX_MDK + android.util.Base64.encodeToString(combined, android.util.Base64.NO_WRAP)
+    }
+
+    // A projection batch shares the store validation, never a cipher or IV. Only use a
+    // key that is already unlocked. Other installations follow the normal single-row path.
+    internal fun encryptProjectionPasswords(values: List<String>, generation: Long): List<String> {
+        require(values.size <= 100)
+        if (values.isEmpty()) return emptyList()
+        check(isDataReadCurrent(generation)) { "Vault changed before password projection" }
+        val key = processCachedMdk?.takeIf { it.isNotEmpty() }?.let { SecretKeySpec(it, "AES") }
+        val encrypted = values.map { value ->
+            check(runtimeKeyGeneration.get() == generation) { "Vault changed during password projection" }
+            if (key == null) encryptData(value) else encryptMdkValue(value, key)
+        }
+        check(isDataReadCurrent(generation)) { "Vault changed during password projection" }
+        return encrypted
     }
 
     /**

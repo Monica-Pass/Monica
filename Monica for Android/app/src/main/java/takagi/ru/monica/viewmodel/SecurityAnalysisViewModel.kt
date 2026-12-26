@@ -41,7 +41,7 @@ import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.utils.PasswordStrengthAnalyzer
 import takagi.ru.monica.utils.PasskeySupportCatalog
 import takagi.ru.monica.utils.PwnedPasswordsChecker
-import java.security.MessageDigest
+import takagi.ru.monica.security.analysisPasswordHash
 
 /**
  * 实时安全分析 ViewModel
@@ -344,7 +344,7 @@ class SecurityAnalysisViewModel(
         val passwordHash = if (canReusePasswordMetrics) {
             previous?.passwordHash
         } else {
-            if (decryptedPassword.isNullOrBlank()) null else hashPassword(decryptedPassword)
+            if (decryptedPassword.isNullOrBlank()) null else analysisPasswordHash(decryptedPassword)
         }
 
         val strengthBucket = if (canReusePasswordMetrics) {
@@ -362,7 +362,7 @@ class SecurityAnalysisViewModel(
         val domain = if (canReuseUrlMetrics) {
             previous?.domain
         } else {
-            entry.website.takeIf { it.isNotBlank() }?.let(::extractDomain)?.takeIf { it.isNotBlank() }
+            normalizedUrl?.substringBefore('/')?.takeIf { it.isNotBlank() }
         }
 
         val supports2FA = if (canReuseUrlMetrics) {
@@ -483,6 +483,7 @@ class SecurityAnalysisViewModel(
             )
             .toList()
 
+        val signinDomains = passkeySupportedDomains.toHashSet()
         val inactivePasskeyAccounts = cachedEntriesById.values
             .asSequence()
             .filter { cached -> inScope(cached.entry.id) && !cached.domain.isNullOrBlank() }
@@ -495,7 +496,7 @@ class SecurityAnalysisViewModel(
                 }
                 val matchedDomain = passkeySupportCatalog.findMatchingDomain(
                     host = cached.domain.orEmpty(),
-                    signinDomains = passkeySupportedDomains
+                    signinDomains = signinDomains
                 ) ?: return@mapNotNull null
                 InactivePasskeyAccount(
                     entry = cached.entry,
@@ -747,17 +748,7 @@ class SecurityAnalysisViewModel(
     }
 
     private fun hasInlinePasskeyBinding(entry: PasswordEntry): Boolean {
-        return PasskeyBindingCodec.decodeList(entry.passkeyBindings).isNotEmpty()
-    }
-
-    /**
-     * 哈希密码用于分组（不用于安全目的）
-     */
-    private fun hashPassword(password: String): String {
-        val bytes = password.toByteArray()
-        val md = MessageDigest.getInstance("SHA-256")
-        val digest = md.digest(bytes)
-        return digest.joinToString("") { "%02x".format(it) }
+        return entry.passkeyBindings.isNotBlank() && PasskeyBindingCodec.decodeList(entry.passkeyBindings).isNotEmpty()
     }
 
     private fun normalizeUrl(url: String): String {
@@ -766,11 +757,6 @@ class SecurityAnalysisViewModel(
             .removePrefix("https://")
             .removePrefix("www.")
             .trimEnd('/')
-    }
-
-    private fun extractDomain(url: String): String {
-        val normalized = normalizeUrl(url)
-        return normalized.split("/").firstOrNull() ?: ""
     }
 
     private fun buildScopedIdSet(

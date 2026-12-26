@@ -6201,7 +6201,7 @@ class KeePassKdbxService(
             hasPassword = password.isNotBlank(),
             hasUrl = url.isNotBlank(),
             hasNotes = notes.isNotBlank(),
-            fieldNames = entry.fields.keys.sorted()
+            fieldNames = if (skipReason == null) emptyList() else entry.fields.keys.sorted()
         )
 
         val title = getStandardTitle(entry, resolutionContext)
@@ -6343,7 +6343,9 @@ class KeePassKdbxService(
             "MonicaSsoRefId"
         ).toLongOrNull()
         val customFields = extractKeePassCustomFieldsForPasswordEntry(
-            entry.fields.map { (key, value) ->
+            entry.fields.mapNotNull { (key, value) ->
+                // Standard fields were resolved above. They cannot be portable wrappers or custom fields.
+                if (key in KeePassFieldRegistry.standardFields) return@mapNotNull null
                 KeePassRawStringField(
                     key = key,
                     value = getFieldValue(entry, key, resolutionContext),

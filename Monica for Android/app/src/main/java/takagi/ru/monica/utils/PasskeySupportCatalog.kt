@@ -40,6 +40,18 @@ class PasskeySupportCatalog(
         }
     }
 
+    // The asset is ordered longest first. Walk host labels in that same order.
+    internal fun findMatchingDomain(host: String, signinDomains: Set<String>): String? {
+        var suffix = normalizeDomain(host) ?: return null
+        while (suffix.isNotEmpty()) {
+            if (suffix in signinDomains) return suffix
+            val dot = suffix.indexOf('.')
+            if (dot < 0) break
+            suffix = suffix.substring(dot + 1)
+        }
+        return null
+    }
+
     private fun loadSigninDomains(): List<String> {
         val raw = context.assets.open(PASSKEYS_ASSET_FILE)
             .bufferedReader()

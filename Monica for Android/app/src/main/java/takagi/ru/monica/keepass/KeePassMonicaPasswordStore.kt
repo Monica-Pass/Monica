@@ -65,6 +65,8 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     private fun currentSnapshot(databaseId: Long): Snapshot? =
         snapshots.value[databaseId]?.takeIf { it.isCurrent() }
 
+    fun isPublished(snapshot: Snapshot): Boolean = currentSnapshot(snapshot.browser.databaseId) == snapshot
+
     // Explicit lock epochs, never decoded-LRU membership, decide whether list access needs authentication.
     fun isListAuthenticationRequired(databaseId: Long): Boolean = synchronized(this) {
         val version = KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L
@@ -509,13 +511,26 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         load(databaseId)
     }
 
-    fun matchesScope(row: PasswordEntry, scope: KeePassPasswordNativeScope): Boolean = synchronized(this) {
-        val snapshot = currentSnapshot(scope.databaseId) ?: return false
-        val identity = identities[row.id] ?: return false
-        val record = snapshot.browser.entriesByIdentity[identity]?.singleOrNull() ?: return false
-        val group = scope.resolveGroup(snapshot.browser)?.identity ?: return false
-        !record.isInRecycleBin && record.parentGroup in snapshot.browser.descendantGroupIdentities(group) &&
-            (!scope.starred || row.isFavorite) && (!scope.uncategorized || record.parentGroup == snapshot.browser.rootGroup.identity)
+    fun filterScope(rows: List<PasswordEntry>, scope: KeePassPasswordNativeScope): List<PasswordEntry> {
+        if (rows.isEmpty()) return emptyList()
+        val snapshot = currentSnapshot(scope.databaseId) ?: return emptyList()
+        // A refresh can reuse an entry ID while changing its fields or moving it to another group.
+        if (rows != snapshot.rows) return emptyList()
+        val browser = snapshot.browser
+        val group = scope.resolveGroup(browser)?.identity ?: return emptyList()
+        val groups = browser.descendantGroupIdentities(group)
+        // Resolve the subtree once, then read the mutable identity map under the store lock.
+        val matches = synchronized(this) {
+            if (currentSnapshot(scope.databaseId) !== snapshot) return emptyList()
+            rows.filter { row ->
+                if (row.isArchived || row.isDeleted || (scope.starred && !row.isFavorite)) return@filter false
+                val identity = identities[row.id] ?: return@filter false
+                val record = browser.entriesByIdentity[identity]?.singleOrNull() ?: return@filter false
+                !record.isInRecycleBin && record.parentGroup in groups &&
+                    (!scope.uncategorized || record.parentGroup == browser.rootGroup.identity)
+            }
+        }
+        return if (currentSnapshot(scope.databaseId) === snapshot) matches else emptyList()
     }
 
     /** The portable passkey row has only a path; its native entry carries the actual parent UUID. */

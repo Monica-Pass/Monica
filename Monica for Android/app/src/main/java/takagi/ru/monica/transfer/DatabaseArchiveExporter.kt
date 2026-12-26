@@ -80,7 +80,7 @@ internal class DatabaseArchiveExporter(context: Context) {
                 }
                 fun count() { progress.report(TransferProgress(TransferPhase.PACKING, ++written, total)) }
                 write("database_export.json", JSONObject().put("version", 1).put("source", source.kind.name)
-                    .put("nativeTokenCount", tokens.size).toString())
+                    .put("passwordCount", passwords.size).put("nativeTokenCount", tokens.size).toString())
                 if (preferences.includeWebDavConfig) {
                     WebDavHelper(context).writeFileExportConfiguration(zip, password)
                 }

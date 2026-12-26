@@ -58,6 +58,7 @@
 - 改善 Android 自动填充对内嵌网页的识别。系统提供具体网页输入框时按该字段选择表单，跳过可识别的 Cloudflare Turnstile 验证控件和隐藏响应字段。无障碍填充在网页写入失败后不再模拟点击，并减少对浏览器页面的重复扫描。
 ### 启动与多库列表
 
+- 减少启动和切换 Dock 时重复加载的数据，优化大型密码库的搜索、分组、键盘列表和安全分析。切库或锁定后会丢弃过期的搜索结果。
 - 更新密码列表和保险库的文件夹状态栏。路径可连续展开和收起，同库快速切换目录时保留原路径，等待较久时在末端显示加载提示。同步、批量操作和锁定状态使用统一样式，MDBX 同步按钮可展开显示进度或异常。
 - 简化登录页布局计算，提前生成内置图标索引，减少解锁时的资源争用。
 - 打开“全部”时，分批读取 MDBX 库中的 API 令牌，优先处理手动选择的库。独立的本地密码条目可以跳过重复项分组。
@@ -65,6 +66,7 @@
 
 ### Bitwarden 与 Vaultwarden 安全
 
+- 同步时减少重复查询文件夹。修复接收 Bitwarden Send 期间会话失效可能导致应用崩溃的问题，保留原有的加密内容。
 - 修复 Vaultwarden 省略密钥标识时新建验证器一直等待确认的问题。同步时可认回已有条目，发送前超时可再次上传，仍待确认的条目可在同步队列核对后重试。 [#230](https://github.com/Monica-Pass/Monica/issues/230)
 - 开发者设置新增 HTTP 明文连接和 HTTPS 自签名证书两个开关，默认关闭。连接 WebDAV 或登录自部署 Bitwarden 时可按提示开启，首次信任或更换证书时需核对指纹。升级时会为已使用 HTTP 的用户保留连接能力。
 - 使用 AES-GCM 加密保存在本机的账号密钥、访问令牌和刷新令牌。升级后解锁 Monica 时会自动迁移旧记录。恢复加密备份时，会在当前设备上重新加密这些数据。
@@ -83,6 +85,7 @@
 
 ### 局域网同步与备份恢复
 
+- 修复旧版 CSV 引号外空格导致密码漏恢复的问题，保留受保护的自定义字段和包含内部标记的普通备注。替换本地数据前检查密码列和备份数量，发现列缺失或数量不符时阻止覆盖。
 - 修复部分 Steam 和其他验证器同步到新设备后无法再次备份的问题。接收前会检查旧同步包中的设备专属密文，遇到无法读取的字段时保留原记录。已同步到本机且无法解密的旧记录仍需从可读取的原设备或有效备份恢复。
 - 补齐验证器自定义图标和回收站图片的备份。缺少所需文件时，WebDAV 会在上传前停止。修复已归档密码的时间识别，并减少重复恢复和回同步产生的重复笔记与文件夹。
 
@@ -108,6 +111,7 @@
 
 ### MDBX 密码库
 
+- 减少重复刷新时的读取和写入。附件更新中断时保留原文件和关联，重试后再切换到新附件。修复重复别名和并发编辑可能导致列表与原库不一致的问题。
 - 重新打开外部 MDBX 库时，核对本地修订和外部文件内容，跳过未变化文件的重复合并与写回。恢复中断的同步后，自动同步和手动同步都会继续写回期间新增的密码，减少首次保存后的等待。
 - 开启自动同步后，如果两端同时新增记录，Monica 会在前台继续上传合并结果。遇到短暂断线或部分 WebDAV 网关错误时，会先核对远端再自动重试一次。
 - 从密码列表打开提交历史后，返回时直接过渡到列表，消除中途闪现的管理首页。
@@ -182,6 +186,7 @@
 - Improved Android autofill in embedded web pages. Monica uses the field identified by Android to select the form and skips recognized Cloudflare Turnstile widgets and hidden response fields. Accessibility fill no longer simulates a click after a failed web input write, and browser scans do less repeated work.
 ### Startup and multi-vault lists
 
+- Reduced repeated loading at startup and when switching Dock tabs. Improved search, grouping, keyboard lists and security analysis for large vaults. Stale search results are discarded when you lock or switch vaults.
 - Updated the folder bar in the password and vault lists. Breadcrumbs expand and retract smoothly. Switching folders in the same database keeps the path visible and shows a loading indicator only for longer waits. Sync, batch operations and lock notices share a layout, and the MDBX sync button expands to show activity or errors.
 - Simplified login screen layout and indexed bundled icons at build time to reduce resource contention when unlocking.
 - The All view now reads API tokens from MDBX vaults in small batches, prioritizing the vault you select. Independent local passwords skip duplicate grouping.
@@ -189,6 +194,7 @@
 
 ### Bitwarden and Vaultwarden security
 
+- Reduced repeated folder lookups during sync. Fixed a crash when a session expired while downloading Bitwarden Sends, preserving the previous encrypted content.
 - Fixed new authenticator entries getting stuck when Vaultwarden omits the wrapping key ID. Sync can now match earlier uploads and retry after a timeout before transmission. You can also review and retry unresolved entries in the sync queue. [#230](https://github.com/Monica-Pass/Monica/issues/230)
 - Developer settings now have separate HTTP and self-signed HTTPS switches, both off by default. WebDAV and self-hosted Bitwarden prompt when needed. Verify the fingerprint before trusting a new or changed certificate. Upgrades preserve existing HTTP connections.
 - Monica now encrypts account keys, access tokens and refresh tokens on this device with AES-GCM. Unlock Monica after updating to migrate existing records. Restoring an encrypted backup re-encrypts these credentials on the destination device.
@@ -207,6 +213,7 @@
 
 ### Nearby sync and backup restore
 
+- Restoring older CSV backups now accepts spaces outside quotes and preserves protected custom fields and ordinary notes containing metadata markers. Before replacing local data, Monica checks password columns and available counts to catch incomplete rows and missing files.
 - Fixed a problem that prevented some Steam and other authenticator entries from being backed up after sync. Monica checks older transfers for device-specific encrypted fields before merging and preserves unreadable records. Previously synced records that cannot be decrypted still require a readable source device or a valid backup.
 - Backups now include uploaded authenticator icons and images in the trash. WebDAV stops before upload if required files are missing. Fixed timestamp handling for archived passwords and reduced duplicate notes and folders after repeated restores and syncs.
 
@@ -232,6 +239,7 @@
 
 ### MDBX vaults
 
+- Reduced repeated reads and writes during refresh. Interrupted attachment updates now keep the previous file and its link until a retry succeeds. Fixed inconsistencies caused by duplicate aliases and concurrent edits.
 - Reopening an external MDBX vault now checks the local revision and the file contents to avoid merging and rewriting an unchanged file. After recovering an interrupted sync, both automatic and manual sync continue with passwords saved in the meantime, reducing the wait after the first save.
 - With automatic sync enabled, Monica now finishes uploading the merge when two devices add entries at the same time. While the app is in the foreground, it also checks the remote copy and retries once after a brief disconnect or a temporary WebDAV gateway error.
 - Returning from commit history to the password list no longer flashes the database manager.

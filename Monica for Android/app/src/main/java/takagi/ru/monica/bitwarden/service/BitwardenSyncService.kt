@@ -450,7 +450,6 @@ class BitwardenSyncService(
         var unconfirmedCreates = 0
         fun progress() = SyncResult.Success(foldersAdded, ciphersAdded, ciphersUpdated,
             conflictIds.size, skippedDueToLocalDirty, confirmedRejections.size, unconfirmedCreates)
-        var sendsSynced = 0
         var failedOrganizationCiphers = 0
         var failedPersonalCiphers = 0
         var failedOtherRecords = snapshot.unreadable.size
@@ -465,16 +464,27 @@ class BitwardenSyncService(
             } else {
                 null
             }
-        val retainedCipherIds = (snapshot.cipherIds - snapshot.restrictedCipherIds).toMutableSet()
+        val retainedCipherIds = snapshot.cipherIds.toMutableSet().apply {
+            removeAll(snapshot.restrictedCipherIds)
+        }
 
         try {
             snapshot.unreadable.forEach { (kind, id) ->
                 issues?.record(id, kind, SyncIssuePhase.DOWNLOAD, SyncIssueReason.UNSUPPORTED)
             }
             // 1. 同步文件夹
+            // Read one vault snapshot for large syncs. Changed rows still go through the
+            // global ownership check and compare-before-publish inside the transaction.
+            val unchangedFolders = if (response.folders.size >= 32) {
+                requireCurrent()
+                folderDao.getFoldersByVault(vault.id).associateBy { it.bitwardenFolderId }
+            } else emptyMap()
             response.folders.forEach { folderApi ->
                 try {
                     requireCurrent()
+                    val cached = unchangedFolders[folderApi.id]
+                    if (cached != null && cached.revisionDate == folderApi.revisionDate &&
+                        cached.encryptedName == folderApi.name) return@forEach
                     val existingFolder = folderDao.getFolderByBitwardenId(folderApi.id)
                     check(existingFolder == null || existingFolder.vaultId == vault.id) { "Folder belongs to another vault" }
                     if (existingFolder != null &&
@@ -681,35 +691,9 @@ class BitwardenSyncService(
                 }
             }
 
-            // 4. 同步 Sends
-            response.sends?.forEach { sendApi ->
-                try {
-                    val synced = syncSend(vault, sendApi, symmetricKey, requireCurrent)
-                    if (synced) {
-                        sendsSynced++
-                    } else {
-                        failedOtherRecords++
-                        issues?.record(sendApi.id, SyncIssueKind.SEND, SyncIssuePhase.DOWNLOAD, SyncIssueReason.DECRYPTION)
-                    }
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    requireCurrent()
-                    failedOtherRecords++
-                    issues?.record(sendApi.id, SyncIssueKind.SEND, SyncIssuePhase.DOWNLOAD, SyncIssueReason.from(e.message))
-                    android.util.Log.w(TAG, "Failed to sync send ${sendApi.id}: ${e.message}")
-                }
-            }
-            snapshot.sendIds?.let { ids ->
-                // 双重保护：保留 is_dirty=1 行（写后读不一致）+ 本次 sync 之后落地的行（兜底）
-                sendDao.deleteNotInCaptured(
-                    vault, ids, syncStartedAtMs, requireCurrent,
-                    withPublication = { action -> publishTransport(vault, symmetricKey, requireCurrent, action) },
-                )
-            }
-
-            if (sendsSynced > 0) {
-                android.util.Log.i(TAG, "Sends synced: $sendsSynced")
-            }
+            failedOtherRecords += syncDownloadedSends(
+                vault, snapshot, symmetricKey, issues, syncStartedAtMs, requireCurrent
+            )
 
             requireCurrent()
             BitwardenDiagLogger.append(
@@ -756,6 +740,45 @@ class BitwardenSyncService(
     private fun CipherSyncResult.isAcceptedProjection(): Boolean =
         this is CipherSyncResult.Added || this is CipherSyncResult.Updated ||
             this is CipherSyncResult.Skipped && kind == CipherSkip.UNCHANGED
+
+    private suspend fun syncDownloadedSends(
+        vault: BitwardenVault,
+        snapshot: BitwardenDownloadSnapshot,
+        symmetricKey: SymmetricCryptoKey,
+        issues: BitwardenSyncIssues.Session?,
+        syncStartedAtMs: Long,
+        requireCurrent: () -> Unit,
+    ): Int {
+        var failed = 0
+        var synced = 0
+        for (send in snapshot.response.sends.orEmpty()) {
+            val reason = try {
+                if (syncSend(vault, send, symmetricKey, requireCurrent)) {
+                    synced++
+                    continue
+                }
+                SyncIssueReason.DECRYPTION
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SyncIssueReason.from(e.message)
+            }
+            // A revoked publication must abort the snapshot before recording a
+            // per-Send failure or pruning any previously cached envelopes.
+            requireCurrent()
+            failed++
+            issues?.record(send.id, SyncIssueKind.SEND, SyncIssuePhase.DOWNLOAD, reason)
+        }
+        requireCurrent()
+        snapshot.sendIds?.let { ids ->
+            sendDao.deleteNotInCaptured(
+                vault, ids, syncStartedAtMs, requireCurrent,
+                withPublication = { action -> publishTransport(vault, symmetricKey, requireCurrent, action) },
+            )
+        }
+        if (synced > 0) android.util.Log.i(TAG, "Sends synced: $synced")
+        return failed
+    }
 
     private suspend fun syncSend(
         vault: BitwardenVault,

@@ -92,6 +92,25 @@ class AttachmentStorage(private val context: Context, private val scope: Scope =
         )
     }
 
+    /** Called on the projection IO dispatcher. Keep the new ciphertext out of orphan cleanup. */
+    internal fun writeImportedCiphertext(blob: ByteArray): String {
+        val relative = "${UUID.randomUUID()}.enc"
+        val target = File(storageDir, relative)
+        check(target.createNewFile()) { "Attachment path already exists" }
+        writtenThisProcess.add(relative)
+        try {
+            target.outputStream().use { stream ->
+                stream.write(blob)
+                stream.fd.sync()
+            }
+            return relative
+        } catch (failure: Throwable) {
+            target.delete()
+            writtenThisProcess.remove(relative)
+            throw failure
+        }
+    }
+
     /**
      * 打开一个已存在的 `<uuid>.enc` 文件用于流式解密读取。
      *

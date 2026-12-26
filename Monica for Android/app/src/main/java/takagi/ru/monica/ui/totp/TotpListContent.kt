@@ -246,9 +246,12 @@ fun TotpListContent(
             initialResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         )
     }
-    val keepassDatabases by ui.database.localKeePassDatabaseDao().getAllDatabases().collectAsState(initial = emptyList())
-    val mdbxDatabases by ui.database.localMdbxDatabaseDao().getAvailableDatabases().collectAsState(initial = emptyList())
-    val bitwardenVaults by ui.database.bitwardenVaultDao().getAllVaultsFlow().collectAsState(initial = emptyList())
+    val keepassDatabases by remember(ui.database) { ui.database.localKeePassDatabaseDao().getAllDatabases() }
+        .collectAsState(initial = emptyList())
+    val mdbxDatabases by remember(ui.database) { ui.database.localMdbxDatabaseDao().getAvailableDatabases() }
+        .collectAsState(initial = emptyList())
+    val bitwardenVaults by remember(ui.database) { ui.database.bitwardenVaultDao().getAllVaultsFlow() }
+        .collectAsState(initial = emptyList())
     val getKeePassGroups: (Long) -> kotlinx.coroutines.flow.Flow<List<takagi.ru.monica.utils.KeePassGroupInfo>> = remember(ui) {
         { databaseId ->
             val flow = ui.keepassGroupFlows.getOrPut(databaseId) {
@@ -267,11 +270,6 @@ fun TotpListContent(
     val totpItems = remember(parsedTotpItems) { parsedTotpItems.map { it.item } }
     val totpDataById = remember(parsedTotpItems) { parsedTotpItems.associate { it.item.id to it.totpData } }
     val searchQuery by viewModel.searchQuery.collectAsState()
-    // The list only needs titles for bound-password delete messaging. Use the
-    // metadata-only stream so entering the authenticator does not decrypt every
-    // password just to build this lookup map.
-    val passwords by viewModel.passwordTitles.collectAsState(initial = emptyList())
-    val passwordMap = remember(passwords) { passwords.associateBy { it.id } }
     val haptic = rememberHapticFeedback()
     var isSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var showTopActionsMenu by ui.showTopActionsMenu
@@ -477,10 +475,10 @@ fun TotpListContent(
         }
     }
 
-    fun buildBoundDeleteImpacts(items: List<SecureItem>): List<BoundTotpDeleteImpact> {
+    fun buildBoundDeleteImpacts(items: List<SecureItem>, titles: Map<Long, String>): List<BoundTotpDeleteImpact> {
         return items.mapNotNull { item ->
             val passwordId = boundPasswordIdFor(item) ?: return@mapNotNull null
-            val passwordTitle = passwordMap[passwordId]?.title
+            val passwordTitle = titles[passwordId]
                 ?: screenStrings.get(R.string.bound_totp_delete_missing_password, passwordId)
             BoundTotpDeleteImpact(
                 authenticatorTitle = item.title,
@@ -1380,7 +1378,7 @@ private fun TotpDeleteConfirmDialogs(
     totpItems: List<SecureItem>,
     viewModel: takagi.ru.monica.viewmodel.TotpViewModel,
     onDeleteTotp: (takagi.ru.monica.data.SecureItem) -> Unit,
-    buildImpacts: (List<SecureItem>) -> List<BoundTotpDeleteImpact>,
+    buildImpacts: (List<SecureItem>, Map<Long, String>) -> List<BoundTotpDeleteImpact>,
     context: android.content.Context,
     coroutineScope: kotlinx.coroutines.CoroutineScope,
     biometricHelper: BiometricHelper,
@@ -1395,9 +1393,16 @@ private fun TotpDeleteConfirmDialogs(
         )
     }
 
+    // Only a pending warning needs the title projection. A pending Room read is
+    // distinct from a completed lookup with a missing password.
+    val titles = if (pendingBoundSingleDeleteState.value != null || pendingBoundBatchDeleteState.value.isNotEmpty()) {
+        val passwords by viewModel.passwordTitles.collectAsState(initial = null)
+        remember(passwords) { passwords?.associate { it.id to it.title } }
+    } else null
+
     pendingBoundSingleDeleteState.value?.let { item ->
         BoundTotpDeleteWarningDialog(
-            impacts = buildImpacts(listOf(item)),
+            impacts = titles?.let { buildImpacts(listOf(item), it) },
             isBatch = false,
             onDismiss = {
                 pendingBoundSingleDeleteState.value = null
@@ -1413,7 +1418,7 @@ private fun TotpDeleteConfirmDialogs(
     if (pendingBoundBatchDeleteState.value.isNotEmpty()) {
         val pendingItems = pendingBoundBatchDeleteState.value
         BoundTotpDeleteWarningDialog(
-            impacts = buildImpacts(pendingItems),
+            impacts = titles?.let { buildImpacts(pendingItems, it) },
             isBatch = true,
             onDismiss = {
                 pendingBoundBatchDeleteState.value = emptyList()
@@ -1492,7 +1497,7 @@ private data class BoundTotpDeleteImpact(
 
 @Composable
 private fun BoundTotpDeleteWarningDialog(
-    impacts: List<BoundTotpDeleteImpact>,
+    impacts: List<BoundTotpDeleteImpact>?,
     isBatch: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
@@ -1536,7 +1541,8 @@ private fun BoundTotpDeleteWarningDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                impacts.forEach { impact ->
+                if (impacts == null) CircularProgressIndicator()
+                impacts.orEmpty().forEach { impact ->
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -1564,6 +1570,7 @@ private fun BoundTotpDeleteWarningDialog(
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
+                enabled = impacts != null,
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.error
                 )
