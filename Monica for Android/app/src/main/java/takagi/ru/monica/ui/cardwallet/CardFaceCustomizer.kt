@@ -96,6 +96,7 @@ import takagi.ru.monica.data.model.CardFaceDisplayMode
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.components.MonicaSlider
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 
 data class CardFaceEditResult(
@@ -169,35 +170,46 @@ fun CardFaceCustomizer(
     LaunchedEffect(initialBitmap) {
         if (preparedBytes == null && config.imageAttachmentName != null && config.imageAttachmentName == initialConfig?.imageAttachmentName) preview = initialBitmap
     }
-    fun removeImage() {
+    fun setArtwork(artwork: PendingArtwork?, bytes: ByteArray? = null, autoMatch: Boolean = false) {
         preparedBytes?.fill(0)
-        preparedBytes = null
-        preview = null
-        imageOrigin = null
-        config = config.copy(imageAttachmentName = null)
+        preparedBytes = bytes
+        preview = artwork?.bitmap
+        imageOrigin = artwork?.origin
+        config = config.copy(
+            imageAttachmentName = artwork?.let { CardFaceAttachment.newFileName() },
+            autoMatch = autoMatch
+        )
         imageError = null
     }
 
-    fun prepareImage(source: PendingArtwork, region: CardCropGeometry) {
+    fun prepareImage(bitmap: Bitmap, region: CardCropGeometry, onPrepared: (CardFaceImageProcessor.Prepared) -> Unit) {
         if (isSaving || isProcessing || !imageSelectionAllowed) return
         imageError = null
         isProcessing = true
         scope.launch {
             try {
-                CardFaceImageProcessor.crop(source.bitmap, region).onSuccess { prepared ->
-                    preparedBytes?.fill(0)
-                    preparedBytes = prepared.bytes
-                    preview = prepared.preview
-                    val fileName = CardFaceAttachment.newFileName()
-                    config = config.copy(imageAttachmentName = fileName, autoMatch = false)
-                    imageOrigin = source.origin
-                    cropSource = null
-                }.onFailure { imageError = R.string.card_face_image_invalid }
+                CardFaceImageProcessor.crop(bitmap, region)
+                    .onSuccess(onPrepared)
+                    .onFailure { imageError = R.string.card_face_image_invalid }
             } finally {
                 isProcessing = false
             }
         }
     }
+
+    fun applyChanges() {
+        val bitmap = preview
+        if (imageOrigin is ArtworkOrigin.BuiltIn && bitmap != null) {
+            // Preview templates immediately and encode only the final selection.
+            prepareImage(bitmap, CardCropGeometry.centered(bitmap.width, bitmap.height)) { prepared ->
+                onApply(CardFaceEditResult(config, prepared.bytes, prepared.preview))
+            }
+        } else {
+            // The editor owns its buffer; the caller receives an independent copy.
+            onApply(CardFaceEditResult(config, preparedBytes?.copyOf(), bitmap))
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         isProcessing = true
@@ -236,7 +248,12 @@ fun CardFaceCustomizer(
             if (source != null) {
                 CardFaceCropper(source.bitmap, isProcessing, imageError,
                     onCancel = { cropSource = null },
-                    onConfirm = { region -> prepareImage(source, region) })
+                    onConfirm = { region ->
+                        prepareImage(source.bitmap, region) { prepared ->
+                            setArtwork(source.copy(bitmap = prepared.preview), prepared.bytes)
+                            cropSource = null
+                        }
+                    })
             } else Scaffold(
                 topBar = {
                     TopAppBar(
@@ -250,10 +267,7 @@ fun CardFaceCustomizer(
                         },
                         actions = {
                             Button(
-                                onClick = {
-                                    // The editor owns its buffer; the caller receives an independent copy.
-                                    onApply(CardFaceEditResult(config, preparedBytes?.copyOf(), preview))
-                                },
+                                onClick = ::applyChanges,
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 modifier = Modifier.padding(end = 8.dp),
                                 enabled = !isProcessing && !isSaving
@@ -299,15 +313,7 @@ fun CardFaceCustomizer(
                                                 imageError = null
                                             }
                                         }
-                                        BuiltInDesigns(active, canSelect) { artwork ->
-                                            if (artwork == null) {
-                                                removeImage()
-                                                config = config.copy(autoMatch = false)
-                                            } else {
-                                                val bitmap = artwork.bitmap
-                                                prepareImage(artwork, CardCropGeometry.centered(bitmap.width, bitmap.height))
-                                            }
-                                        }
+                                        BuiltInDesigns(active, canSelect) { setArtwork(it) }
                                         Spacer(Modifier.height(10.dp))
                                         ArtworkSource(Icons.Rounded.Subscriptions, R.string.image_sources_choose, null,
                                             first = true, enabled = canSelect, active = active == ArtworkOrigin.Subscription) {
@@ -325,7 +331,7 @@ fun CardFaceCustomizer(
                                             Text(imageSelectionWarning, color = MaterialTheme.colorScheme.error)
                                         }
                                         if (config.imageAttachmentName != null) {
-                                            TextButton(onClick = ::removeImage, enabled = editable,
+                                            TextButton(onClick = { setArtwork(null, autoMatch = config.autoMatch) }, enabled = editable,
                                                 modifier = Modifier.align(Alignment.CenterHorizontally)) {
                                                 Icon(Icons.Default.DeleteOutline, null, Modifier.size(18.dp))
                                                 Spacer(Modifier.width(8.dp))
@@ -389,11 +395,10 @@ private fun BuiltInDesigns(active: ArtworkOrigin?, enabled: Boolean, onSelect: (
     LaunchedEffect(selectedIndex) {
         if (selectedIndex < 0) return@LaunchedEffect
         val layout = strip.layoutInfo
-        val fullyVisible = layout.visibleItemsInfo.any {
-            it.index == selectedIndex && it.offset >= layout.viewportStartOffset &&
-                it.offset + it.size <= layout.viewportEndOffset
-        }
-        if (!fullyVisible) {
+        val tile = layout.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
+        if (tile == null) {
+            strip.scrollToItem(selectedIndex)
+        } else if (tile.offset < layout.viewportStartOffset || tile.offset + tile.size > layout.viewportEndOffset) {
             if (motion) strip.animateScrollToItem(selectedIndex) else strip.scrollToItem(selectedIndex)
         }
     }
@@ -430,10 +435,8 @@ private fun BuiltInDesigns(active: ArtworkOrigin?, enabled: Boolean, onSelect: (
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { template ->
                             TemplateTile(template, active == ArtworkOrigin.BuiltIn(template), enabled,
-                                Modifier.weight(1f).testTag("wallet_template_${template?.ordinal ?: "solid"}")) { artwork ->
-                                showAll = false
-                                onSelect(artwork)
-                            }
+                                Modifier.weight(1f).testTag("wallet_template_${template?.ordinal ?: "solid"}"),
+                                onDismiss = { showAll = false }, onSelect = onSelect)
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
@@ -446,7 +449,7 @@ private fun BuiltInDesigns(active: ArtworkOrigin?, enabled: Boolean, onSelect: (
 @Composable
 private fun TemplateTile(
     template: WalletFaceTemplate?, active: Boolean, enabled: Boolean, modifier: Modifier,
-    onSelect: (PendingArtwork?) -> Unit,
+    onSelect: (PendingArtwork?) -> Unit, onDismiss: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val direction = LocalLayoutDirection.current
@@ -455,9 +458,12 @@ private fun TemplateTile(
         else stringResource(R.string.card_face_template_number, template.ordinal + 1)
     val shape = RoundedCornerShape(15.dp)
     Box(modifier.aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO).clip(shape)
-        .selectable(active, enabled = enabled, role = Role.RadioButton) {
-            onSelect(template?.let { PendingArtwork(it.render(painter, direction), ArtworkOrigin.BuiltIn(it)) })
-        }
+        .selectable(active, enabled = enabled, role = Role.RadioButton, onClick = hapticClick {
+            if (!active) {
+                onSelect(template?.let { PendingArtwork(it.render(painter, direction), ArtworkOrigin.BuiltIn(it)) })
+            }
+            onDismiss()
+        })
         .semantics { contentDescription = label }
         .then(if (active) Modifier.border(2.dp, colors.primary, shape) else Modifier).padding(4.dp)) {
         val background = Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))

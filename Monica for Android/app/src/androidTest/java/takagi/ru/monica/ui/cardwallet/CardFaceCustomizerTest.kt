@@ -20,10 +20,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -133,19 +134,18 @@ class CardFaceCustomizerTest {
         autoMatch.assertIsOn()
         compose.onNodeWithContentDescription(previewContext.getString(R.string.card_face_stack_preview))
             .assertDoesNotExist()
+        // In landscape the horizontal strip is below the fold of the vertical editor.
+        compose.onNodeWithText(previewContext.getString(R.string.image_sources_choose)).performScrollTo()
         val sunset = compose.onNodeWithTag("wallet_template_strip_${WalletFaceTemplate.Sunset.ordinal}")
         sunset.performScrollTo().assertIsDisplayed().performTouchInput { click() }
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText(previewContext.getString(R.string.card_face_processing))
-                .fetchSemanticsNodes().isEmpty()
-        }
         sunset.assertIsSelected()
         autoMatch.assertIsOff()
+        compose.onNodeWithText(previewContext.getString(R.string.card_face_processing)).assertDoesNotExist()
+        compose.onNodeWithText(previewContext.getString(R.string.save)).assertIsEnabled()
+        scrollToTop()
         compose.onNodeWithText("MONICA USER").assertIsDisplayed()
         capture("manual")
-        compose.onNodeWithText(previewContext.getString(R.string.save)).activate()
-        compose.waitForIdle()
-        val result = requireNotNull(applied.get())
+        val result = saveArtwork()
         assertFalse(requireNotNull(result.config).autoMatch)
         assertTrue(requireNotNull(result.imageBytes).isNotEmpty())
     }
@@ -154,20 +154,56 @@ class CardFaceCustomizerTest {
         showEditor()
         compose.onNodeWithText(previewContext.getString(R.string.card_face_templates)).performScrollTo().activate()
         compose.onNodeWithTag("wallet_template_0").performScrollTo().activate()
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText(previewContext.getString(R.string.card_face_processing))
-                .fetchSemanticsNodes().isEmpty()
-        }
         compose.onNodeWithText(previewContext.getString(R.string.card_style_content)).activate()
         compose.onNodeWithText(previewContext.getString(R.string.cardholder_name)).performScrollTo().activate()
         scrollToTop()
         compose.onAllNodesWithText("MONICA USER").assertCountEquals(0)
-        compose.onNodeWithText(previewContext.getString(R.string.save)).activate()
-        compose.waitForIdle()
-        val result = requireNotNull(applied.get())
+        val result = saveArtwork()
         assertTrue(requireNotNull(result.config).hideFooterStart)
         assertTrue(requireNotNull(result.imageBytes).isNotEmpty())
         assertEquals(1280, requireNotNull(result.previewBitmap).width)
+    }
+
+    @Test fun builtInDesignCanBeSelectedFromAllTemplatesWhileAutoMatchIsOn() {
+        showEditor(withImage = false)
+        val autoMatch = compose.onNodeWithText(previewContext.getString(R.string.card_style_match))
+        autoMatch.assertIsOn()
+        compose.onNodeWithText(previewContext.getString(R.string.card_face_templates)).performScrollTo().activate()
+        val bank = compose.onNodeWithTag("wallet_template_" + WalletFaceTemplate.Bank.ordinal)
+        bank.performScrollTo().activate()
+        autoMatch.assertIsOff()
+        compose.onNodeWithTag("wallet_template_strip_" + WalletFaceTemplate.Bank.ordinal).assertIsSelected()
+        scrollToTop()
+        compose.onNodeWithText("MONICA USER").assertIsDisplayed()
+        val result = saveArtwork()
+        assertFalse(requireNotNull(result.config).autoMatch)
+        assertTrue(requireNotNull(result.imageBytes).isNotEmpty())
+    }
+
+    @Test fun reEnablingAutoMatchThenSwitchingTemplatesSavesOnlyTheLastChoice() {
+        showEditor(withImage = false)
+        val autoMatch = compose.onNodeWithText(previewContext.getString(R.string.card_style_match))
+        val sunset = compose.onNodeWithTag("wallet_template_strip_" + WalletFaceTemplate.Sunset.ordinal)
+        val dusk = compose.onNodeWithTag("wallet_template_strip_" + WalletFaceTemplate.Dusk.ordinal)
+        sunset.performScrollTo().activate()
+        autoMatch.assertIsOff().activate()
+        autoMatch.assertIsOn()
+        dusk.activate()
+        dusk.assertIsSelected().activate()
+        autoMatch.assertIsOff()
+        compose.onNodeWithText(previewContext.getString(R.string.card_face_processing)).assertDoesNotExist()
+        val result = saveArtwork()
+        assertFalse(requireNotNull(result.config).autoMatch)
+        val bytes = requireNotNull(result.imageBytes)
+        val decoded = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val pixel = decoded.getPixel(10, 10)
+        assertTrue(Color.blue(pixel) > Color.red(pixel))
+    }
+
+    private fun saveArtwork(): CardFaceEditResult {
+        compose.onNodeWithText(previewContext.getString(R.string.save)).activate()
+        compose.waitUntil(10_000) { applied.get() != null }
+        return requireNotNull(applied.get())
     }
 
     @Test fun layoutAndEffectsSaveWithoutAnImage() {
@@ -222,7 +258,8 @@ class CardFaceCustomizerTest {
     }
 
     private fun scrollToTop() {
-        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -10_000f) }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -10_000f) }
         compose.waitForIdle()
     }
 
