@@ -333,7 +333,7 @@ object CardWalletDataCodec {
         }
     }
 
-    private fun parseEmbeddedCardFace(obj: JsonObject): CardFaceConfig? {
+    internal fun parseEmbeddedCardFace(obj: JsonObject): CardFaceConfig? {
         val element = obj["cardFace"] ?: obj["card_face"] ?: return null
         return runCatching {
             when (element) {

@@ -2,6 +2,14 @@ package takagi.ru.monica.ui.cardwallet
 
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import takagi.ru.monica.attachments.model.AttachmentError
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,8 +134,10 @@ fun CardFaceEditSection(
     imageSelectionAllowed: Boolean = true,
     imageSelectionWarning: String? = null,
     compact: Boolean = false,
+    saveExisting: (suspend (SecureItem, CardFaceConfig?, ByteArray?) -> SecureItem)? = null,
+    onSavingChange: (Boolean) -> Unit = {},
 ) {
-    var showCustomizer by remember { mutableStateOf(false) }
+    var showCustomizer by remember(state) { mutableStateOf(false) }
     val bitmap = rememberCardFaceBitmap(
         item = state.item,
         imageAttachmentName = state.config?.imageAttachmentName,
@@ -138,24 +148,81 @@ fun CardFaceEditSection(
         config = state.config,
         bitmap = bitmap,
         previewData = previewData,
-        enabled = enabled,
+        enabled = enabled && (saveExisting == null || state.item != null),
         onClick = { showCustomizer = true },
         modifier = modifier,
         compact = compact,
     )
     if (showCustomizer) {
-        CardFaceCustomizer(
-            title = previewData.title,
+        CardFaceEditorDialog(
+            state = state,
             previewData = previewData,
-            initialConfig = state.config,
-            initialBitmap = bitmap,
-            initialImageBytes = state.imageBytes,
+            bitmap = bitmap,
             imageSelectionAllowed = imageSelectionAllowed,
             imageSelectionWarning = imageSelectionWarning,
+            saveExisting = saveExisting,
+            onSavingChange = onSavingChange,
             onDismiss = { showCustomizer = false },
-            onApply = { result -> state.apply(result); showCustomizer = false }
         )
     }
+}
+
+@Composable
+internal fun CardFaceEditorDialog(
+    state: CardFaceEditorState,
+    previewData: CardFacePreviewData,
+    bitmap: Bitmap?,
+    imageSelectionAllowed: Boolean,
+    imageSelectionWarning: String?,
+    saveExisting: (suspend (SecureItem, CardFaceConfig?, ByteArray?) -> SecureItem)?,
+    onSavingChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember(state) { mutableStateOf(false) }
+    CardFaceCustomizer(
+        title = previewData.title,
+        previewData = previewData,
+        initialConfig = state.config,
+        initialBitmap = bitmap,
+        initialImageBytes = state.imageBytes,
+        imageSelectionAllowed = imageSelectionAllowed,
+        imageSelectionWarning = imageSelectionWarning,
+        isSaving = saving,
+        onDismiss = onDismiss,
+        onApply = { result ->
+            if (saveExisting == null) {
+                state.apply(result)
+                onDismiss()
+            } else if (saving) {
+                result.imageBytes?.fill(0)
+            } else {
+                saving = true
+                onSavingChange(true)
+                scope.launch {
+                    try {
+                        val item = requireNotNull(state.item)
+                        val saved = withContext(Dispatchers.IO) {
+                            saveExisting(item, result.config, result.imageBytes)
+                        }
+                        state.load(saved, result.config)
+                        onDismiss()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        val message = if (error is AttachmentError.PremiumRequired)
+                            R.string.card_face_bitwarden_premium_required else R.string.card_face_save_failed
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    } finally {
+                        result.imageBytes?.fill(0)
+                        saving = false
+                        onSavingChange(false)
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable

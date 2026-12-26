@@ -199,17 +199,14 @@ fun AddEditBillingAddressScreen(
         hasAppliedInitialStorage = true
     }
 
-    var expectedMdbxRef by remember(addressId) { mutableStateOf<String?>(null) }
-
     LaunchedEffect(addressId, embeddedDraft?.id) {
         if (addressId != null || embeddedDraft != null) {
-            if (hasLoadedExistingFields) return@LaunchedEffect
             (embeddedDraft?.displayItem() ?: withContext(Dispatchers.IO) { viewModel.getAddressById(requireNotNull(addressId)) })?.let { item ->
                 val parsedData = withContext(Dispatchers.Default) {
                     viewModel.parseAddressData(item.itemData)
                 } ?: BillingAddressData()
-                expectedMdbxRef = item.mdbxNativeRef
                 cardFaceEditor.load(item, parsedData.cardFace)
+                if (hasLoadedExistingFields) return@LaunchedEffect
                 isDefault = parsedData.isDefault
                 editorSectionOrder = parsedData.editorSectionOrder
                 title = item.title
@@ -324,7 +321,7 @@ fun AddEditBillingAddressScreen(
                         ).await()
                     } else {
                         viewModel.updateAddress(
-                            expectedMdbxRef = expectedMdbxRef,
+                            expectedMdbxRef = cardFaceEditor.item?.mdbxNativeRef,
                             id = currentId, title = effectiveTitle, addressData = addressData,
                             notes = notes, isFavorite = isFavorite,
                             imagePaths = cardFaceEditor.item?.imagePaths.orEmpty(),
@@ -433,8 +430,10 @@ fun AddEditBillingAddressScreen(
             ItemEditorIdentity(title, { title = it }, stringResource(R.string.title), Icons.Default.Home)
 
             CardFaceEditSection(
-                    compact = true,
+                compact = true,
                 state = cardFaceEditor,
+                saveExisting = if (addressId != null && embeddedDraft == null) viewModel::saveCardFace else null,
+                onSavingChange = { isSaving = it },
                 previewData = billingAddressCardFacePreviewData(effectiveTitle, addressData),
                 enabled = !isSaving,
                 overrideBitmap = embeddedBitmap

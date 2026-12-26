@@ -87,6 +87,11 @@ class BankCardViewModel internal constructor(
     private val bitwardenRepository = context?.let { BitwardenRepository.getInstance(it.applicationContext) }
     private val cardFaceAttachmentManager = CardFaceAttachmentManager(repository, attachmentFacade, bitwardenRepository)
 
+    suspend fun saveCardFace(item: SecureItem, config: CardFaceConfig?, imageBytes: ByteArray?): SecureItem =
+        cardFaceAttachmentManager.saveExistingFace(
+            item, config, imageBytes, requireNotNull(securityManager), transferContext, keepassSecureItemUpdateExecutor
+        )
+
     private fun requestBitwardenMutationSync(vaultId: Long?) {
         vaultId?.let { bitwardenRepository?.requestLocalMutationSync(it) }
     }

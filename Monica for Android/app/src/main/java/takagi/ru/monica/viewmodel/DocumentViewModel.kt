@@ -31,6 +31,7 @@ import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.LocalKeePassDatabaseDao
 import takagi.ru.monica.data.SecureItem
+import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.data.SecureItemOwnership
 import takagi.ru.monica.data.asMonicaLocalCopy
 import takagi.ru.monica.data.hasOwnershipConflict
@@ -85,6 +86,11 @@ class DocumentViewModel internal constructor(
         attachmentFacade = attachmentFacade,
         bitwardenRepository = bitwardenRepository
     )
+
+    suspend fun saveCardFace(item: SecureItem, config: CardFaceConfig?, imageBytes: ByteArray?): SecureItem =
+        cardFaceAttachmentManager.saveExistingFace(
+            item, config, imageBytes, requireNotNull(securityManager), transferContext, keepassSecureItemUpdateExecutor
+        )
 
     private fun requestBitwardenMutationSync(vaultId: Long?) {
         vaultId?.let { bitwardenRepository?.requestLocalMutationSync(it) }

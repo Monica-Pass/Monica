@@ -55,14 +55,12 @@ import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.CommonAccountPreferences
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordDatabase
-import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.data.model.BankCardData
 import takagi.ru.monica.data.model.BillingAddress
 import takagi.ru.monica.data.model.CardBrandDetector
 import takagi.ru.monica.data.model.CardWalletDataCodec
 import takagi.ru.monica.data.model.CardType
-import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.data.model.StorageTarget
 import takagi.ru.monica.data.model.normalizedStorageTargets
 import takagi.ru.monica.data.model.formatForDisplay
@@ -83,11 +81,10 @@ import takagi.ru.monica.ui.components.MonicaExpressiveFilterChip
 import takagi.ru.monica.ui.components.buildMultiStorageTarget
 import takagi.ru.monica.ui.components.rememberCommonNameSuggestionState
 import takagi.ru.monica.ui.cardwallet.CardBrandIcon
-import takagi.ru.monica.ui.cardwallet.BankCardFaceArtwork
 import takagi.ru.monica.ui.cardwallet.CardFaceEditorEntry
 import takagi.ru.monica.ui.cardwallet.bankCardFacePreviewData
-import takagi.ru.monica.ui.cardwallet.CardFaceCustomizer
-import takagi.ru.monica.ui.cardwallet.CardFaceEditResult
+import takagi.ru.monica.ui.cardwallet.CardFaceEditorDialog
+import takagi.ru.monica.ui.cardwallet.rememberCardFaceEditorState
 import takagi.ru.monica.ui.cardwallet.CardFaceImageProcessor
 import takagi.ru.monica.ui.cardwallet.rememberCardFaceBitmap
 import takagi.ru.monica.ui.cardwallet.resolveCardWalletInitialStorageTarget
@@ -189,13 +186,10 @@ fun AddEditBankCardScreen(
     var hasBillingAddress by remember { mutableStateOf(false) }
     var billingAddress by remember { mutableStateOf(BillingAddress()) }
     var customFields by rememberSaveable(stateSaver = takagi.ru.monica.ui.components.EntryFieldDraftSaver) { mutableStateOf<List<CustomFieldDraft>>(emptyList()) }
-    var cardFaceConfig by remember { mutableStateOf<CardFaceConfig?>(null) }
-    var originalCardFaceConfig by remember { mutableStateOf<CardFaceConfig?>(null) }
-    var pendingCardFaceBytes by remember { mutableStateOf<ByteArray?>(null) }
-    var pendingCardFacePreview by remember { mutableStateOf<Bitmap?>(null) }
-    var showCardFaceCustomizer by remember { mutableStateOf(false) }
+    val cardFaceEditor = rememberCardFaceEditorState(cardId)
+    var showCardFaceCustomizer by remember(cardFaceEditor) { mutableStateOf(false) }
     val pendingAttachmentDrafts = remember { mutableStateListOf<AttachmentPendingDraft>() }
-    var existingCardItem by remember(cardId) { mutableStateOf<SecureItem?>(null) }
+    val existingCardItem = cardFaceEditor.item.takeIf { embeddedDraft == null }
     var shouldLoadCommonNameAnalysis by rememberSaveable { mutableStateOf(false) }
 
     // 防止重复点击保存按钮
@@ -390,20 +384,20 @@ fun AddEditBankCardScreen(
     // 如果是添加模式，重置表单字段（防止保留上次添加的数据）
     LaunchedEffect(cardId, embeddedDraft?.id) {
         if (cardId != null || embeddedDraft != null) {
-            if (hasLoadedExistingCardFields) return@LaunchedEffect
             withContext(Dispatchers.IO) {
                 embeddedDraft?.displayItem()?.copy(imagePaths = Json.encodeToString(listOf(
                     embeddedDraft.assets.firstOrNull { it.role == takagi.ru.monica.data.model.EmbeddedWalletContent.AssetRole.FRONT }?.name.orEmpty(),
                     embeddedDraft.assets.firstOrNull { it.role == takagi.ru.monica.data.model.EmbeddedWalletContent.AssetRole.BACK }?.name.orEmpty())))
                     ?: viewModel.getCardById(requireNotNull(cardId))
             }?.let { item ->
-                existingCardItem = if (embeddedDraft == null) item else null
                 val parsedImagePaths = withContext(Dispatchers.Default) {
                     parseSecureItemImagePaths(item.imagePaths)
                 }
                 val parsedCardData = withContext(Dispatchers.Default) {
                     viewModel.parseCardData(item.itemData)
                 }
+                cardFaceEditor.load(item, parsedCardData?.cardFace)
+                if (hasLoadedExistingCardFields) return@LaunchedEffect
                 title = item.title
                 notes = item.notes
                 isFavorite = item.isFavorite
@@ -442,8 +436,6 @@ fun AddEditBankCardScreen(
                     customerServicePhone = data.customerServicePhone
                     if (editorSectionOrder.isEmpty()) editorSectionOrder = data.editorSectionOrder
                     customFields = CardWalletDataCodec.customFieldsToDrafts(data.customFields)
-                    cardFaceConfig = data.cardFace
-                    originalCardFaceConfig = data.cardFace
                     if (data.billingAddress.isNotBlank()) {
                         billingAddress = CardWalletDataCodec.parseBillingAddress(data.billingAddress)
                         hasBillingAddress = !billingAddress.isEmpty()
@@ -458,7 +450,6 @@ fun AddEditBankCardScreen(
             }
         } else if (!newDraftInitialized) {
             newDraftInitialized = true
-            existingCardItem = null
             hasLoadedExistingCardFields = false
             currentReplicaGroupId = null
             existingReplicaTargetKeys = emptySet()
@@ -493,11 +484,6 @@ fun AddEditBankCardScreen(
             billingAddress = BillingAddress()
             customFields = emptyList()
             editorSectionOrder = emptyList()
-            cardFaceConfig = null
-            originalCardFaceConfig = null
-            pendingCardFaceBytes?.fill(0)
-            pendingCardFaceBytes = null
-            pendingCardFacePreview = null
             frontImageFileName = null
             backImageFileName = null
         }
@@ -543,8 +529,11 @@ fun AddEditBankCardScreen(
         } else {
             listOf(currentItem.toStorageTarget())
         }
-        setSelectedStorageTargets(selectedTargets)
-        existingReplicaTargetKeys = selectedTargets.map(StorageTarget::stableKey).toSet()
+        val persistedKeys = selectedTargets.map(StorageTarget::stableKey).toSet()
+        if (persistedKeys != existingReplicaTargetKeys) {
+            setSelectedStorageTargets(selectedTargets)
+            existingReplicaTargetKeys = persistedKeys
+        }
     }
 
     val nfcFields = takagi.ru.monica.nfc.card.NfcCardFields(cardNumber, expiryMonth, expiryYear,
@@ -571,8 +560,8 @@ fun AddEditBankCardScreen(
     val isExistingCardReady = cardId == null || hasLoadedExistingCardFields
     val displayedCardFaceBitmap = rememberCardFaceBitmap(
         item = existingCardItem,
-        imageAttachmentName = cardFaceConfig?.imageAttachmentName,
-        overrideBitmap = pendingCardFacePreview ?: embeddedBitmap,
+        imageAttachmentName = cardFaceEditor.config?.imageAttachmentName,
+        overrideBitmap = cardFaceEditor.preview ?: embeddedBitmap,
         maxDimension = 1200
     )
     val unsupportedBitwardenCardFaceTarget = selectedStorageTargets
@@ -616,7 +605,7 @@ fun AddEditBankCardScreen(
             customerServicePhone = customerServicePhone,
             customFields = CardWalletDataCodec.draftsToCustomFields(customFields),
             editorSectionOrder = editorSectionOrder,
-            cardFace = cardFaceConfig
+            cardFace = cardFaceEditor.config
         )
     }
     val canSave = nfcTypeConfirmed && isExistingCardReady && (cardNumber.isNotBlank() || embeddedDraft != null) && !isSaving
@@ -629,7 +618,7 @@ fun AddEditBankCardScreen(
                     val data = Json.parseToJsonElement(Json.encodeToString(currentCardData())).jsonObject
                     onEmbeddedSave(takagi.ru.monica.attachments.EmbeddedWalletEditorResult(
                         embeddedDraft.edited(title, notes, data).withFavorite(isFavorite), listOf(frontImageFileName.orEmpty(), backImageFileName.orEmpty()),
-                        pendingAttachmentDrafts.toList(), pendingCardFaceBytes))
+                        pendingAttachmentDrafts.toList(), cardFaceEditor.imageBytes))
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
                 } catch (_: Exception) { Toast.makeText(context, R.string.embedded_copy_failed, Toast.LENGTH_LONG).show()
                 } finally { isSaving = false }
@@ -665,7 +654,7 @@ fun AddEditBankCardScreen(
             .map { it.vaultId }
             .distinct()
 
-        if (pendingCardFaceBytes != null && unsupportedBitwardenCardFaceTarget != null) {
+        if (cardFaceEditor.imageBytes != null && unsupportedBitwardenCardFaceTarget != null) {
             isSaving = false
             Toast.makeText(
                 context,
@@ -693,7 +682,7 @@ fun AddEditBankCardScreen(
             isFavorite = isFavorite,
             imagePaths = imagePathsJson,
             targets = effectiveTargets,
-            cardFaceImageBytes = pendingCardFaceBytes,
+            cardFaceImageBytes = cardFaceEditor.imageBytes,
             onPrimaryCreated = { workingCardId = it },
             onPrimarySaved = if (shouldFlushAttachmentDrafts) {
                 { newId ->
@@ -739,8 +728,7 @@ fun AddEditBankCardScreen(
             onComplete = { result ->
                 isSaving = false
                 if (result.isSuccess) {
-                    pendingCardFaceBytes?.fill(0)
-                    pendingCardFaceBytes = null
+                    cardFaceEditor.clearPendingBytes()
                     onNavigateBack()
                 } else {
                     val message = if (result.exceptionOrNull() is AttachmentError.PremiumRequired)
@@ -881,8 +869,8 @@ fun AddEditBankCardScreen(
                 hideManagedCardFaces = true,
                 excludedFileNames = KeePassSecureItemPhotoAttachments.managedFileNames(ItemType.BANK_CARD) +
                     listOfNotNull(
-                        cardFaceConfig?.imageAttachmentName,
-                        originalCardFaceConfig?.imageAttachmentName
+                        cardFaceEditor.config?.imageAttachmentName,
+                        cardFaceEditor.originalConfig?.imageAttachmentName
                     )
             )
         },
@@ -943,19 +931,19 @@ fun AddEditBankCardScreen(
                     takagi.ru.monica.ui.cardwallet.CardFaceArtwork(
                         previewData = bankCardFacePreviewData(title.ifBlank { stringResource(R.string.bank_card_default_title) }, currentCardData()),
                         bitmap = displayedCardFaceBitmap,
-                        displayMode = cardFaceConfig?.displayMode ?: takagi.ru.monica.data.model.CardFaceDisplayMode.ALL,
+                        displayMode = cardFaceEditor.config?.displayMode ?: takagi.ru.monica.data.model.CardFaceDisplayMode.ALL,
                         modifier = Modifier.fillMaxWidth().aspectRatio(CardFaceImageProcessor.CARD_ASPECT_RATIO)
                             .clip(RoundedCornerShape(24.dp)).clickable(enabled = !isSaving) { showCardFaceCustomizer = true })
                 } else CardFaceEditorEntry(
                     compact = true,
-                    config = cardFaceConfig,
+                    config = cardFaceEditor.config,
                     bitmap = displayedCardFaceBitmap,
                     previewData = bankCardFacePreviewData(
                         title.ifBlank { stringResource(R.string.bank_card_default_title) },
                         currentCardData()
                     ),
                     onClick = { showCardFaceCustomizer = true },
-                    enabled = !isSaving
+                    enabled = !isSaving && (cardId == null || existingCardItem != null)
                 )
 
                 // Basic Information
@@ -1160,24 +1148,19 @@ fun AddEditBankCardScreen(
     }
 
     if (showCardFaceCustomizer) {
-        CardFaceCustomizer(
-            title = title.ifBlank { stringResource(R.string.bank_card_default_title) },
-            cardData = currentCardData(),
-            initialConfig = cardFaceConfig,
-            initialBitmap = displayedCardFaceBitmap,
-            initialImageBytes = pendingCardFaceBytes,
+        CardFaceEditorDialog(
+            state = cardFaceEditor,
+            previewData = bankCardFacePreviewData(
+                title.ifBlank { stringResource(R.string.bank_card_default_title) }, currentCardData()
+            ),
+            bitmap = displayedCardFaceBitmap,
             imageSelectionAllowed = unsupportedBitwardenCardFaceTarget == null,
             imageSelectionWarning = unsupportedBitwardenCardFaceTarget?.let {
                 stringResource(R.string.card_face_bitwarden_premium_required)
             },
+            saveExisting = if (cardId != null && embeddedDraft == null) viewModel::saveCardFace else null,
+            onSavingChange = { isSaving = it },
             onDismiss = { showCardFaceCustomizer = false },
-            onApply = { result: CardFaceEditResult ->
-                pendingCardFaceBytes?.fill(0)
-                pendingCardFaceBytes = result.imageBytes
-                pendingCardFacePreview = result.previewBitmap
-                cardFaceConfig = result.config
-                showCardFaceCustomizer = false
-            }
         )
     }
 

@@ -53,7 +53,6 @@ import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.CommonAccountPreferences
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordDatabase
-import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.data.CustomFieldDraft
 import takagi.ru.monica.data.model.CardWalletDataCodec
@@ -187,7 +186,6 @@ fun AddEditDocumentScreen(
     var showDocumentTypeMenu by remember { mutableStateOf(false) }
     var customFields by rememberSaveable(stateSaver = takagi.ru.monica.ui.components.EntryFieldDraftSaver) { mutableStateOf<List<CustomFieldDraft>>(emptyList()) }
     val pendingAttachmentDrafts = remember { mutableStateListOf<AttachmentPendingDraft>() }
-    var existingDocumentItem by remember(documentId) { mutableStateOf<SecureItem?>(null) }
     var showCommonNamePicker by rememberSaveable { mutableStateOf(false) }
     var shouldLoadCommonNameAnalysis by rememberSaveable { mutableStateOf(false) }
 
@@ -195,6 +193,7 @@ fun AddEditDocumentScreen(
     var isSaving by remember { mutableStateOf(false) }
     var workingDocumentId by remember(documentId) { mutableStateOf(documentId) }
     val cardFaceEditor = rememberCardFaceEditorState(documentId)
+    val existingDocumentItem = cardFaceEditor.item.takeIf { embeddedDraft == null }
     var showDocumentNumber by remember { mutableStateOf(false) }
 
     // 图片路径管理
@@ -373,14 +372,12 @@ fun AddEditDocumentScreen(
     // 如果是添加模式，重置表单字段（防止保留上次添加的数据）
     LaunchedEffect(documentId, embeddedDraft?.id) {
         if (documentId != null || embeddedDraft != null) {
-            if (hasLoadedExistingDocumentFields) return@LaunchedEffect
             withContext(Dispatchers.IO) {
                 embeddedDraft?.displayItem()?.copy(imagePaths = Json.encodeToString(listOf(
                     embeddedDraft.assets.firstOrNull { it.role == EmbeddedWalletContent.AssetRole.FRONT }?.name.orEmpty(),
                     embeddedDraft.assets.firstOrNull { it.role == EmbeddedWalletContent.AssetRole.BACK }?.name.orEmpty())))
                     ?: documentId?.let { viewModel.getDocumentById(it) }
             }?.let { item ->
-                existingDocumentItem = if (embeddedDraft == null) item else null
                 val parsedImagePaths = withContext(Dispatchers.Default) {
                     parseSecureItemImagePaths(item.imagePaths)
                 }
@@ -388,6 +385,7 @@ fun AddEditDocumentScreen(
                     embeddedEditor?.data ?: viewModel.parseDocumentData(item.itemData)
                 }
                 cardFaceEditor.load(item, parsedDocumentData?.cardFace)
+                if (hasLoadedExistingDocumentFields) return@LaunchedEffect
                 title = item.title
                 notes = item.notes
                 isFavorite = item.isFavorite
@@ -446,7 +444,6 @@ fun AddEditDocumentScreen(
             }
         } else if (!newDraftInitialized) {
             newDraftInitialized = true
-            existingDocumentItem = null
             hasLoadedExistingDocumentFields = false
             currentReplicaGroupId = null
             existingReplicaTargetKeys = emptySet()
@@ -535,8 +532,11 @@ fun AddEditDocumentScreen(
         } else {
             listOf(currentItem.toStorageTarget())
         }
-        setSelectedStorageTargets(selectedTargets)
-        existingReplicaTargetKeys = selectedTargets.map(StorageTarget::stableKey).toSet()
+        val persistedKeys = selectedTargets.map(StorageTarget::stableKey).toSet()
+        if (persistedKeys != existingReplicaTargetKeys) {
+            setSelectedStorageTargets(selectedTargets)
+            existingReplicaTargetKeys = persistedKeys
+        }
     }
 
     val unsupportedCardFaceTarget = selectedStorageTargets
@@ -923,6 +923,8 @@ fun AddEditDocumentScreen(
                 CardFaceEditSection(
                     compact = true,
                     state = cardFaceEditor,
+                    saveExisting = if (documentId != null && embeddedDraft == null) viewModel::saveCardFace else null,
+                    onSavingChange = { isSaving = it },
                     overrideBitmap = embeddedBitmap,
                     previewData = documentCardFacePreviewData(title, currentDocumentData()),
                     enabled = !isSaving,

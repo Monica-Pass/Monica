@@ -23,6 +23,7 @@ import takagi.ru.monica.credentialexchange.ImportDestination
 import takagi.ru.monica.credentialexchange.ImportDestinationKind
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.SecureItem
+import takagi.ru.monica.data.model.CardFaceConfig
 import takagi.ru.monica.data.asMonicaLocalCopy
 import takagi.ru.monica.data.hasOwnershipConflict
 import takagi.ru.monica.data.model.BillingAddressData
@@ -45,6 +46,11 @@ class BillingAddressViewModel(
     private val transferContext = context?.applicationContext
     private val attachmentFacade = context?.applicationContext?.let(AttachmentContainer::facade)
     private val cardFaceAttachmentManager = CardFaceAttachmentManager(repository, attachmentFacade, null)
+
+    suspend fun saveCardFace(item: SecureItem, config: CardFaceConfig?, imageBytes: ByteArray?): SecureItem =
+        cardFaceAttachmentManager.saveExistingFace(
+            item, config, imageBytes, requireNotNull(securityManager), transferContext
+        )
 
     private val safeLogTitle = "账单地址"
 

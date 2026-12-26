@@ -1,17 +1,27 @@
 package takagi.ru.monica.attachments
 
-import kotlinx.coroutines.Dispatchers
+import android.content.Context
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import takagi.ru.monica.attachments.facade.AttachmentFacade
 import takagi.ru.monica.attachments.model.AttachmentError
 import takagi.ru.monica.attachments.model.AttachmentOwner
 import takagi.ru.monica.attachments.model.AttachmentSource
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+import takagi.ru.monica.bitwarden.service.BitwardenTransferGuard
+import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.CardFaceAttachment
 import takagi.ru.monica.data.model.CardFaceConfig
+import takagi.ru.monica.data.model.CardWalletDataCodec
+import takagi.ru.monica.keepass.KeePassSecureItemUpdateExecutor
 import takagi.ru.monica.repository.SecureItemRepository
+import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
 import java.util.Date
 
 internal fun shouldCleanupPreviousCardFaceAttachment(
@@ -46,13 +56,94 @@ class CardFaceAttachmentManager(
         }
     }
 
+    /** Save only the face on an existing owner. Never serialize the editor's other drafts. */
+    internal suspend fun saveExistingFace(
+        expected: SecureItem,
+        config: CardFaceConfig?,
+        imageBytes: ByteArray?,
+        security: SecurityManager,
+        context: Context?,
+        keepass: KeePassSecureItemUpdateExecutor? = null,
+    ): SecureItem {
+        val generation = SessionManager.lockGeneration.value
+        val vaultId = expected.bitwardenVaultId
+        val vaultGeneration = vaultId?.let { requireNotNull(bitwardenRepository).getVaultSessionGeneration(it) }
+        fun checkSession() {
+            check(SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation)
+            if (vaultId != null) {
+                check(bitwardenRepository != null && bitwardenRepository.isVaultUnlocked(vaultId) &&
+                    bitwardenRepository.getVaultSessionGeneration(vaultId) == vaultGeneration)
+            }
+        }
+        fun payload(item: SecureItem) = Json.parseToJsonElement(
+            security.decryptDataIfMonicaCiphertext(item.itemData)
+        ).jsonObject
+        checkSession()
+        val original = payload(expected)
+        suspend fun readOwner(): SecureItem {
+            checkSession()
+            val item = requireNotNull(repository.getItemById(expected.id))
+            check(!item.isDeleted && item.itemType == expected.itemType &&
+                item.keepassDatabaseId == expected.keepassDatabaseId && item.keepassEntryUuid == expected.keepassEntryUuid &&
+                item.bitwardenVaultId == vaultId && item.bitwardenCipherId == expected.bitwardenCipherId &&
+                item.mdbxDatabaseId == expected.mdbxDatabaseId)
+            check(item.mdbxDatabaseId == null || (expected.mdbxNativeRef != null && item.mdbxNativeRef == expected.mdbxNativeRef))
+            check(payload(item) == original)
+            return item
+        }
+        var owner = readOwner()
+        BitwardenTransferGuard.requirePortable(context, owner, vaultId, copy = false)
+        val oldName = CardWalletDataCodec.parseEmbeddedCardFace(original)?.imageAttachmentName
+        val newName = config?.imageAttachmentName
+        val fields = original.toMutableMap()
+        fields.remove("card_face")
+        if (config == null) fields.remove("cardFace")
+        else fields["cardFace"] = Json.parseToJsonElement(CardWalletDataCodec.encodeCardFaceConfig(config))
+        val encrypted = security.encryptDataLegacyCompat(JsonObject(fields).toString())
+
+        // New artwork has its own UUID. Keep the previous image readable until the owner commits.
+        if (imageBytes != null) {
+            require(newName != null && newName != oldName && CardFaceAttachment.isManagedFileName(newName))
+            requireUploadAllowed(vaultId)
+            checkSession()
+            update(owner.id, config, imageBytes, previousAttachmentName = null, staging = true).getOrThrow()
+            owner = readOwner()
+        } else {
+            require(newName == null || newName == oldName)
+        }
+        val changed = owner.copy(
+            itemData = encrypted,
+            updatedAt = Date(),
+            bitwardenLocalModified = vaultId != null || owner.bitwardenLocalModified,
+            syncStatus = if (vaultId != null) "PENDING" else owner.syncStatus,
+        )
+        checkSession()
+        if (owner.keepassDatabaseId != null) {
+            requireNotNull(keepass).syncUpdatedItem(owner, changed, repository::updateItem).getOrThrow()
+        } else {
+            repository.updateItem(changed)
+        }
+        checkSession()
+        if (oldName != null && oldName != newName && vaultId == null && CardFaceAttachment.isManagedFileName(oldName)) {
+            // Cleanup is best-effort once the new face is committed. Bitwarden cleans up on sync.
+            update(owner.id, null, null, oldName)
+        }
+        vaultId?.let { bitwardenRepository?.requestLocalMutationSync(it) }
+        val saved = requireNotNull(repository.getItemById(owner.id))
+        checkSession()
+        check(!saved.isDeleted && CardWalletDataCodec.parseEmbeddedCardFace(payload(saved)) ==
+            CardWalletDataCodec.parseEmbeddedCardFace(JsonObject(fields)))
+        return saved
+    }
+
     suspend fun update(
         secureItemId: Long,
         config: CardFaceConfig?,
         imageBytes: ByteArray?,
         previousAttachmentName: String?,
         sourceItemId: Long? = null,
-        ownerBackendChanged: Boolean = false
+        ownerBackendChanged: Boolean = false,
+        staging: Boolean = false,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         var copiedBytes: ByteArray? = null
         try {
@@ -150,6 +241,7 @@ class CardFaceAttachmentManager(
                             }
                     }
 
+                    if (staging) return@runCatching Unit
                     if (item.bitwardenVaultId != null && source == AttachmentSource.LOCAL) {
                         repository.updateItem(
                             item.copy(

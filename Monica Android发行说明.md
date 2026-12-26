@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 编辑已有银行卡、证件或账单地址时，在「自定义卡面」中点保存即可单独保存卡面。其他修改和新建条目仍需在编辑页保存。
 - 修复卡叠中「数字海报」卡面展开或收起时，右下角图案被横向截断的问题。
 - 优化刚解锁时的 Dock 切页和数据库筛选。保险库首页一次汇总各库的条目数，收起的筛选栏按需加载数据库按钮。
 - 切换 Dock 页面时顶栏保持原位，列表向下平滑进入。下拉搜索松手后更快回到原位。
@@ -126,6 +127,7 @@
 
 ## English
 
+- When editing an existing bank card, document, or billing address, tapping Save in Customize card face now saves just the face. Save other changes and new entries in the main editor.
 - Fixed the lower-right shape on Poster cards being cut off as cards expand or collapse in a stack.
 - Reduced work when switching Dock tabs and opening database filters just after unlock. The vault home screen now counts entries across databases in one pass, and the collapsed filter row loads buttons as needed.
 - The top bar stays in place as the incoming list slides down when switching Dock tabs. Pull-to-search now settles faster after release.

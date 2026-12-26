@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -18,6 +19,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.*
 import takagi.ru.monica.data.model.*
 import takagi.ru.monica.repository.Mdbx2NativeReadSessions
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.LocalUiSecurityManager
 import takagi.ru.monica.ui.screens.*
 import takagi.ru.monica.utils.AppLocaleStringResolver
@@ -154,6 +156,120 @@ class UnifiedWalletEditorsDeviceTest {
         assertEquals(original, saved)
     }
 
+    private fun customizeFace(artwork: Boolean = false, cancel: Boolean = false) {
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.waitUntil(15000) {
+            compose.onAllNodes(hasText(text(R.string.card_face_customize)) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text(R.string.card_face_customize)).performClick()
+        if (artwork) {
+            compose.onNodeWithText(text(R.string.card_face_templates)).performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithTag("wallet_template_0").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        } else {
+            compose.onNodeWithText(text(R.string.card_style_content)).performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithText(text(R.string.card_face_display_hidden)).performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+        }
+        val action = if (cancel) compose.onNodeWithContentDescription(text(R.string.close))
+            else compose.onNodeWithText(text(R.string.save))
+        action.performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(30000) { compose.onAllNodesWithText(text(R.string.card_style_content)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun newFaceWaitsForCreationThenOnlyArtworkCommitsBeforeEditorSave() {
+        val target = runBlocking { fixture.mdbx() }
+        var closed by mutableStateOf(false)
+        var reopenId by mutableStateOf<Long?>(null)
+        compose.setContent { CompositionLocalProvider(LocalUiSecurityManager provides fixture.security) { EditorTheme {
+            key(reopenId) { AddEditBankCardScreen(bank, cardId = reopenId, initialStorageExplicit = true,
+                initialMdbxDatabaseId = target.databaseId, onNavigateBack = { closed = true }) }
+        } } }
+        compose.onNodeWithTag("item_editor_title").performTextInput(fixture.prefix)
+        walletScroll("bank_item_editor", "entry_payment_number")
+        compose.onNodeWithTag("entry_payment_number").performTextInput("4242424242424242")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        walletScroll("bank_item_editor", "item_editor_title")
+        customizeFace()
+        fun rows() = runBlocking { fixture.db.secureItemDao().getAllItems().first().filter { it.title.startsWith(fixture.prefix) } }
+        assertTrue(rows().isEmpty())
+        save()
+        compose.waitUntil(30000) { closed }
+        val item = rows().single()
+        assertEquals(CardFaceDisplayMode.HIDDEN, bank.parseCardData(item.itemData)?.cardFace?.displayMode)
+        compose.runOnIdle {
+            closed = false
+            reopenId = item.id
+        }
+        compose.waitUntil(15000) { compose.onAllNodesWithText(fixture.prefix).fetchSemanticsNodes().isNotEmpty() }
+        val draft = fixture.prefix + " draft"
+        compose.onNodeWithTag("item_editor_title").performTextReplacement(draft)
+        customizeFace(artwork = true)
+        assertFalse(closed)
+        compose.onNodeWithTag("item_editor_title").assertTextContains(draft)
+        val persisted = runBlocking { requireNotNull(bank.getCardById(item.id)) }
+        assertEquals(fixture.prefix, persisted.title)
+        val image = requireNotNull(bank.parseCardData(persisted.itemData)?.cardFace?.imageAttachmentName)
+        runBlocking {
+            Mdbx2NativeReadSessions.clear()
+            assertTrue(fixture.mdbx.readStoredEntries(target.databaseId).any { !it.deleted && it.payloadJson.contains(image) })
+            val stored = fixture.mdbx.readStoredAttachments(target.databaseId).single { !it.deleted }
+            assertEquals(image, stored.fileName)
+            assertTrue(stored.originalSize > 0)
+        }
+        save()
+        compose.waitUntil(30000) { closed }
+        val saved = rows().single()
+        assertEquals(draft, saved.title)
+        assertEquals(image, bank.parseCardData(saved.itemData)?.cardFace?.imageAttachmentName)
+        runBlocking {
+            val stored = fixture.mdbx.readStoredAttachments(target.databaseId).single { !it.deleted }
+            assertEquals(image, stored.fileName)
+        }
+    }
+
+    @Test fun existingDocumentFacePreservesUnknownFieldsAndDoesNotCloseEditor() {
+        val original = DocumentData(DocumentType.PASSPORT, "TEST-12345", "SYNTHETIC PERSON")
+        val raw = CardWalletDataCodec.encodeDocumentData(original).dropLast(1) + ""","future":42}"""
+        val id = runBlocking { fixture.db.secureItemDao().insertItem(SecureItem(itemType = ItemType.DOCUMENT,
+            title = fixture.prefix, itemData = raw)) }
+        compose.setContent { CompositionLocalProvider(LocalUiSecurityManager provides fixture.security) { EditorTheme {
+            AddEditDocumentScreen(document, documentId = id, onNavigateBack = { fail("Unexpected navigation") })
+        } } }
+        customizeFace(cancel = true)
+        assertEquals(raw, runBlocking { document.getDocumentById(id)?.itemData })
+        customizeFace()
+        val saved = runBlocking { requireNotNull(document.getDocumentById(id)) }
+        assertEquals(CardFaceDisplayMode.HIDDEN, document.parseDocumentData(saved.itemData)?.cardFace?.displayMode)
+        assertTrue(fixture.security.decryptDataIfMonicaCiphertext(saved.itemData).contains(""""future":42"""))
+        val stale = runBlocking {
+            runCatching { document.saveCardFace(saved.copy(itemData = raw), null, null) }
+        }
+        assertTrue(stale.isFailure)
+        SessionManager.markLocked()
+        try {
+            val locked = runBlocking { runCatching { document.saveCardFace(saved, null, null) } }
+            assertTrue(locked.isFailure)
+        } finally {
+            SessionManager.markUnlocked()
+        }
+        assertEquals(saved.itemData, runBlocking { document.getDocumentById(id)?.itemData })
+    }
+
+    @Test fun existingBillingFaceIsSavedWithoutSubmittingAddress() {
+        val original = BillingAddressData(fullName = "SYNTHETIC NAME", streetAddress = "Test street")
+        val id = runBlocking { fixture.db.secureItemDao().insertItem(SecureItem(itemType = ItemType.BILLING_ADDRESS,
+            title = fixture.prefix, itemData = CardWalletDataCodec.encodeBillingAddressData(original))) }
+        compose.setContent { EditorTheme {
+            AddEditBillingAddressScreen(billing, addressId = id, onNavigateBack = { fail("Unexpected navigation") })
+        } }
+        customizeFace()
+        val saved = runBlocking { requireNotNull(billing.getAddressById(id)) }
+        val data = requireNotNull(billing.parseAddressData(saved.itemData))
+        assertEquals(CardFaceDisplayMode.HIDDEN, data.cardFace?.displayMode)
+        assertEquals(original, data.copy(cardFace = null))
+    }
+
     @Test fun bankNewHiddenFieldAndNotesSurviveMdbxFileAndEditorReopen() {
         val target = runBlocking { fixture.mdbx() }
         var closed by mutableStateOf(false)
@@ -288,17 +404,27 @@ class UnifiedWalletEditorsDeviceTest {
         } }
         compose.waitUntil(15000) { compose.onAllNodesWithText("SYNTHETIC NAME").fetchSemanticsNodes().isNotEmpty() }
         capture("billing-dark-large-font")
+        walletScroll("billing_item_editor", "wallet_content_name_parts")
+        compose.onNodeWithTag("wallet_content_name_parts").performClick()
         input(R.string.document_first_name_label, "Edited independent name")
-        add("contact")
+        add("contact", wallet = "billing_item_editor")
         compose.onNodeWithTag("entry_contact_email_0").performScrollTo().performTextInput("synthetic@example.invalid")
-        add("custom_text")
-        input(R.string.custom_field_name_placeholder, "Delivery")
+        add("custom_text", wallet = "billing_item_editor")
+        compose.onNodeWithTag("wallet_custom_name_0").performTextInput("Delivery")
         input(R.string.custom_field_value, "At reception")
+        closeWalletContent()
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        walletScroll("billing_item_editor", "item_editor_title")
+        customizeFace()
+        val faceOnly = runBlocking { requireNotNull(billing.getAddressById(id)) }
+        val persisted = requireNotNull(billing.parseAddressData(faceOnly.itemData))
+        assertEquals(CardFaceDisplayMode.HIDDEN, persisted.cardFace?.displayMode)
+        assertEquals(original, persisted.copy(cardFace = null))
         save()
         compose.waitUntil(30000) { closed }
         val item = runBlocking { requireNotNull(fixture.secureItems.getItemById(id)) }
         val data = requireNotNull(CardWalletDataCodec.parseBillingAddressData(item.itemData, fixture.security::decryptDataIfMonicaCiphertext))
-        assertEquals(original.copy(firstName = "Edited independent name", email = "synthetic@example.invalid", customFields = data.customFields), data)
+        assertEquals(persisted.copy(firstName = "Edited independent name", email = "synthetic@example.invalid", customFields = data.customFields), data)
         assertEquals("At reception", data.customFields.single().value)
         assertFalse(data.customFields.single().isProtected())
     }
