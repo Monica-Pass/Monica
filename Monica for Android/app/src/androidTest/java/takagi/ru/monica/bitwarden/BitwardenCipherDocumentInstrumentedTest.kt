@@ -7,6 +7,12 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.first
+import okhttp3.RequestBody.Companion.toRequestBody
+import takagi.ru.monica.bitwarden.api.BitwardenApiFactory
+import takagi.ru.monica.bitwarden.crypto.BitwardenV2Registration
+import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+import takagi.ru.monica.bitwarden.sync.BitwardenSyncQueueSnapshot
+import takagi.ru.monica.bitwarden.sync.queueIdentity
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import okhttp3.mockwebserver.*
@@ -1365,6 +1371,147 @@ class BitwardenCipherDocumentInstrumentedTest {
         }
     }
 
+    @Test fun totpTimeoutBeforeBodyAllowsRetryButLostReplyReconcilesWithoutAnotherPost(): Unit = runBlocking {
+        scenario {
+            val items = db.secureItemDao()
+            val row = insertStandaloneOtp()
+            val receipts = BitwardenCreateReceipts(db)
+            val dao = db.bitwardenPendingOperationDao()
+            val local = requireNotNull(items.getItemById(row))
+            val request = requireNotNull(CipherUploadProcessor(context).walletRequest(local, key))
+            val wire = BitwardenSealedCipher.create(BitwardenCipherUploadProtocol.create(request, account, key), key)
+            val http = okhttp3.Request.Builder().url("https://example.invalid/ciphers").post(wire.toString().toRequestBody()).build()
+            for (writeBody in listOf(false, true)) {
+                val op = receipts.begin(vault, row, "TOTP", wire) { true }
+                try {
+                    receipts.send(op) {
+                        BitwardenApiFactory.sendCipherOnce(http) { outgoing ->
+                            if (writeBody) requireNotNull(outgoing.body).writeTo(okio.Buffer())
+                            throw java.net.SocketTimeoutException()
+                        }
+                    }
+                    fail("Expected a timeout")
+                } catch (_: java.net.SocketTimeoutException) { }
+                assertEquals(writeBody, dao.hasCreateReceipt(vault.id, row, "TOTP"))
+            }
+            acceptLoginCreate = true
+            service.uploadLocalEntries(vault, token, key)
+            assertEquals(0, attemptedPosts)
+            val reply = JsonObject(wire - "encryptedFor" + mapOf("id" to JsonPrimitive("recovered"),
+                "revisionDate" to JsonPrimitive(revision1)))
+            remote["recovered"] = reply
+            items.update(local.copy(title = "New local edit"))
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val recovered = requireNotNull(items.getItemById(row))
+            assertEquals("recovered", recovered.bitwardenCipherId)
+            assertEquals("New local edit", recovered.title)
+            assertTrue(recovered.bitwardenLocalModified == true)
+            assertTrue(dao.pendingCreateReceipts(vault.id).isEmpty())
+            service.uploadLocalEntries(vault, token, key)
+            assertEquals(0, attemptedPosts)
+        }
+    }
+
+    @Test fun explicitTotpRetryChecksAccountAndCompleteReadbackBeforeReleasingOneReceipt(): Unit = runBlocking {
+        scenario {
+            val row = insertStandaloneOtp()
+            val local = requireNotNull(db.secureItemDao().getItemById(row))
+            val request = requireNotNull(CipherUploadProcessor(context).walletRequest(local, key))
+            val wire = BitwardenSealedCipher.create(BitwardenCipherUploadProtocol.create(request, account, key), key)
+            val dao = db.bitwardenPendingOperationDao()
+            val op = BitwardenCreateReceipts(db).begin(vault, row, "TOTP", wire) { true }
+            val queue = BitwardenSyncQueueSnapshot(vault.id, vault.queueIdentity(), repository.getVaultSessionGeneration(vault.id),
+                SessionManager.lockGeneration.value, locked = false, items = dao.observeQueueRecords(vault.id).first())
+            assertEquals("local:secure:$row", queue.items.single { it.queueKey == "operation:$op" }.itemId)
+            assertFalse(repository.retrySecureCreate(queue.copy(lockGeneration = -1), op, row))
+            assertFalse(repository.retrySecureCreate(queue.copy(identity = "another"), op, row))
+            remote["broken"] = buildJsonObject { put("id", "broken") }
+            assertFalse(repository.retrySecureCreate(queue, op, row))
+            remote.clear()
+            remote["found"] = JsonObject(wire + mapOf("id" to JsonPrimitive("found"), "revisionDate" to JsonPrimitive(revision1)))
+            assertTrue(repository.retrySecureCreate(queue, op, row))
+            assertTrue(dao.hasCreateReceipt(vault.id, row, "TOTP"))
+            remote.clear()
+            assertTrue(repository.retrySecureCreate(queue, op, row))
+            assertFalse(dao.hasCreateReceipt(vault.id, row, "TOTP"))
+            assertEquals(local, db.secureItemDao().getItemById(row))
+            acceptLoginCreate = true
+            repeat(2) { service.uploadLocalEntries(vault, token, key) }
+            assertEquals(1, attemptedPosts)
+            assertEquals("created-1", db.secureItemDao().getItemById(row)?.bitwardenCipherId)
+        }
+    }
+
+    @Test fun lostTotpReplyIsReconciledInTheSameSync(): Unit = runBlocking {
+        scenario {
+            val row = insertStandaloneOtp()
+            acceptLoginCreate = true
+            loseCreateReply = true
+            val result = repository.sync(vault.id) as BitwardenRepository.SyncResult.Success
+            assertEquals(0, result.uploadFailedCount)
+            assertEquals("created-1", db.secureItemDao().getItemById(row)?.bitwardenCipherId)
+            assertTrue(db.bitwardenPendingOperationDao().pendingCreateReceipts(vault.id).isEmpty())
+            assertEquals(1, attemptedPosts)
+        }
+    }
+
+    @Test fun sealedTotpRecoversAfterOlderClientDownloadedSeparateCacheRow(): Unit = runBlocking {
+        scenario(modern = true) {
+            val items = db.secureItemDao()
+            val first = insertStandaloneOtp()
+            acceptLoginCreate = true
+            val uploaded = repository.sync(vault.id) as BitwardenRepository.SyncResult.Success
+            assertEquals(0, uploaded.uploadFailedCount)
+            assertEquals("created-1", items.getItemById(first)?.bitwardenCipherId)
+            assertTrue(remote.getValue("created-1").containsKey("data"))
+            assertFalse(remote.getValue("created-1").containsKey("encryptedByKeyId"))
+
+            // Recreate the older client's state: a returned cipher was imported separately
+            // before it could be matched to the original offline row by its encrypted digest.
+            val row = insertStandaloneOtp()
+            val local = requireNotNull(items.getItemById(row))
+            val request = requireNotNull(CipherUploadProcessor(context).walletRequest(local, key))
+            val wire = BitwardenSealedCipher.create(BitwardenCipherUploadProtocol.create(request, account, key), key)
+            remote["older"] = JsonObject(wire - "encryptedByKeyId" - "encryptedFor" + mapOf(
+                "id" to JsonPrimitive("older"), "revisionDate" to JsonPrimitive(revision1)))
+            assertTrue(service.fullSync(vault, token, key) is SyncResult.Success)
+            val cached = requireNotNull(items.getByBitwardenCipherIdInVault(vault.id, "older"))
+            val op = BitwardenCreateReceipts(db).begin(vault, row, "TOTP", wire) { true }
+            val dao = db.bitwardenPendingOperationDao()
+            val queue = BitwardenSyncQueueSnapshot(vault.id, vault.queueIdentity(), repository.getVaultSessionGeneration(vault.id),
+                SessionManager.lockGeneration.value, locked = false, items = dao.observeQueueRecords(vault.id).first())
+            val original = remote.getValue("older")
+            for (invalid in listOf(original - "key", original + ("encryptedByKeyId" to JsonPrimitive("0".repeat(32))))) {
+                remote["older"] = JsonObject(invalid)
+                assertFalse(repository.retrySecureCreate(queue, op, row))
+                assertTrue(dao.hasCreateReceipt(vault.id, row, "TOTP"))
+            }
+            remote["older"] = original
+            val edited = local.copy(title = "Edited offline")
+            items.update(edited)
+            assertTrue(repository.sync(vault.id) is BitwardenRepository.SyncResult.Error)
+            assertEquals(edited, items.getItemById(row))
+            assertEquals(cached, items.getItemById(cached.id))
+            assertEquals(1, attemptedPosts)
+            assertTrue(repository.getVaultCacheRiskSummary(vault.id).hasRisk)
+            repository.clearVaultLocalCache(vault.id, BitwardenRepository.CacheClearMode.SAFE_ONLY_SYNCED)
+            assertEquals(edited, items.getItemById(row))
+            val recovered = repository.sync(vault.id) as BitwardenRepository.SyncResult.Success
+            assertEquals(0, recovered.uploadFailedCount)
+            assertEquals(1, attemptedPosts)
+            assertTrue(db.bitwardenPendingOperationDao().pendingCreateReceipts(vault.id).isEmpty())
+            val bound = requireNotNull(items.getByBitwardenCipherIdInVault(vault.id, "older"))
+            assertEquals(row, bound.id)
+            assertEquals(edited.title, bound.title)
+            assertTrue(bound.bitwardenLocalModified)
+        }
+    }
+
+    private suspend fun Fixture.insertStandaloneOtp() = db.secureItemDao().insert(takagi.ru.monica.data.SecureItem(
+        itemType = takagi.ru.monica.data.ItemType.TOTP, title = "Synthetic standalone",
+        itemData = security.encryptData(buildJsonObject { put("secret", "JBSWY3DPEHPK3PXP") }.toString()),
+        bitwardenVaultId = vault.id, syncStatus = "PENDING"))
+
     @Test fun loginAndStandaloneOtpCreateOnceAndSurviveRepeatedPulls(): Unit = runBlocking {
         scenario {
             val otp = "JBSWY3DPEHPK3PXP"
@@ -1853,7 +2000,7 @@ class BitwardenCipherDocumentInstrumentedTest {
         }
     }
 
-    private suspend fun scenario(block: suspend Fixture.() -> Unit) {
+    private suspend fun scenario(modern: Boolean = false, block: suspend Fixture.() -> Unit) {
         val enableLoopback = InstrumentationRegistry.getArguments().getString("isolatedPackage") == context.packageName &&
             !ServerTransport.httpAllowed(context)
         val unlocked = SessionManager.isUnlocked.value
@@ -1865,7 +2012,7 @@ class BitwardenCipherDocumentInstrumentedTest {
         try {
             if (enableLoopback) ServerTransport.setHttp(context, true)
             MockWebServer().use { server ->
-                val fixture = Fixture(server)
+                val fixture = Fixture(server, modern)
                 try { fixture.initialize(); fixture.block() } finally { fixture.close() }
             }
         } finally {
@@ -1881,10 +2028,24 @@ class BitwardenCipherDocumentInstrumentedTest {
         }
     }
 
-    private inner class Fixture(private val server: MockWebServer) {
+    private inner class Fixture(private val server: MockWebServer, private val modern: Boolean) {
         val account = UUID.randomUUID().toString()
         val token = "synthetic-document-token"
-        val key = SymmetricCryptoKey(ByteArray(32) { (it + 1).toByte() }, ByteArray(32) { (it + 33).toByte() })
+        private var accountKeys: JsonObject? = null
+        val key = if (modern) newAccountKey() else
+            SymmetricCryptoKey(ByteArray(32) { (it + 1).toByte() }, ByteArray(32) { (it + 33).toByte() })
+
+        private fun newAccountKey(): SymmetricCryptoKey {
+            val email = "$account@example.invalid"
+            val password = "Synthetic registration only"
+            val registration = BitwardenV2Registration.request(email, token, password, null)
+            accountKeys = registration.getValue("accountKeys").jsonObject
+            val wrapped = registration.getValue("masterPasswordUnlock").jsonObject.getValue("masterKeyWrappedUserKey")
+            val master = BitwardenCrypto.deriveMasterKeyArgon2(password, email, 6, 32, 4)
+            val stretched = try { BitwardenCrypto.stretchMasterKey(master) } finally { master.fill(0) }
+            return try { BitwardenCrypto.decryptSymmetricKey(wrapped.jsonPrimitive.content, stretched) }
+            finally { stretched.clear() }
+        }
         val security = SecurityManager(context)
         var active = true
         var revokeOnCipherGet = false
@@ -1895,6 +2056,7 @@ class BitwardenCipherDocumentInstrumentedTest {
         val revision2 = "2026-11-04T01:00:00Z"
         var attemptedPosts = 0
         var acceptLoginCreate = false
+        var loseCreateReply = false
         @Volatile var interruptedSyncReads = 0
         var syncOverride: String? = null
         var syncTransform: (JsonObject) -> JsonObject = { it }
@@ -1927,12 +2089,19 @@ class BitwardenCipherDocumentInstrumentedTest {
                         if (acceptLoginCreate) {
                             val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
                             val id = "created-$attemptedPosts"
-                            val created = JsonObject(body + ("id" to JsonPrimitive(id)) + ("revisionDate" to JsonPrimitive(revision2)))
+                            val returned = if (modern) body - "encryptedFor" - "encryptedByKeyId" else body
+                            val created = JsonObject(returned + ("id" to JsonPrimitive(id)) + ("revisionDate" to JsonPrimitive(revision2)))
                             remote[id] = created
+                            if (loseCreateReply) return ok(created.toString()).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
                             return ok(created.toString())
                         }
                     }
-                    val profile = """{"id":"$account","email":"${vault.email}","securityStamp":"synthetic-stamp"}"""
+                    val profile = buildJsonObject {
+                        put("id", account)
+                        put("email", vault.email)
+                        put("securityStamp", "synthetic-stamp")
+                        accountKeys?.let { put("accountKeys", it) }
+                    }.toString()
                     if (path == "/accounts/profile") return ok(profile)
                     if (path == "/sync" && interruptedSyncReads > 0) {
                         interruptedSyncReads--

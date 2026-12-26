@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">Keine ausstehenden lokalen Änderungen.</string>
     <string name="bitwarden_queue_locked">Entsperren Sie dieses Konto, um ausstehende Elemente anzuzeigen.</string>
     <string name="bitwarden_queue_loading_error">Ausstehende Elemente konnten nicht gelesen werden. Öffnen Sie diese Seite erneut, um es noch einmal zu versuchen.</string>
+    <string name="bitwarden_queue_retry_create_warning">Prüfe zuerst den Web-Tresor. Versuche es nur erneut, wenn der Eintrag fehlt. Sonst kann ein Duplikat entstehen.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Warten auf Serverbestätigung</string>
     <string name="bitwarden_queue_idle">Keine Synchronisierung läuft</string>
 </resources>

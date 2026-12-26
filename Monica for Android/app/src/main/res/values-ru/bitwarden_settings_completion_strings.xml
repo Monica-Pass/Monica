@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">Нет локальных изменений, ожидающих синхронизации.</string>
     <string name="bitwarden_queue_locked">Разблокируйте этот аккаунт, чтобы просмотреть ожидающие элементы.</string>
     <string name="bitwarden_queue_loading_error">Не удалось прочитать ожидающие элементы. Откройте эту страницу заново, чтобы повторить попытку.</string>
+    <string name="bitwarden_queue_retry_create_warning">Сначала проверьте веб-хранилище. Повторите попытку только при отсутствии записи, чтобы не создать дубликат.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Ожидание подтверждения сервера</string>
     <string name="bitwarden_queue_idle">Нет выполняющихся задач синхронизации</string>
 </resources>

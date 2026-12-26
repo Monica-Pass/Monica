@@ -100,6 +100,26 @@ class BitwardenSyncQueueInstrumentedTest {
         assertNotEquals(SyncTriggerReason.MANUAL, f.model.syncStatusByVault.value[f.second]?.lastTriggerReason)
     }
 
+    @Test fun pendingTotpRetryRequiresConfirmationAndDismissesOnLock() = withFixture { f ->
+        val dao = f.database.bitwardenPendingOperationDao()
+        val row = runBlocking { f.database.secureItemDao().insert(SecureItem(title = "Synthetic OTP", itemType = ItemType.TOTP,
+            itemData = "{}", bitwardenVaultId = f.first, syncStatus = "PENDING")) }
+        val op = runBlocking { dao.insert(BitwardenPendingOperation(vaultId = f.first, entryId = row,
+            itemType = "TOTP", operationType = "CONFIRM_CREATE", targetType = "CIPHER", payloadJson = "{}", status = "IN_PROGRESS")) }
+        compose.setContent { MonicaTheme { Surface { BitwardenSyncQueueScreen(f.model) {} } } }
+        val tag = "bitwarden_queue_item_operation:$op"
+        compose.waitUntil(10000) { f.model.syncQueueByVault.value[f.first]?.items?.any { it.queueKey == "operation:$op" } == true }
+        compose.onNodeWithTag("bitwarden_real_sync_queue").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(tag).performClick()
+        compose.onNodeWithTag("bw_confirm_retry_create").assertIsDisplayed()
+        compose.onNodeWithText(f.context.getString(takagi.ru.monica.R.string.cancel)).performClick()
+        compose.onNodeWithTag("bw_confirm_retry_create").assertDoesNotExist()
+        compose.onNodeWithTag(tag).performClick()
+        runBlocking { f.repository.forceLock(f.first) }
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("bw_confirm_retry_create").fetchSemanticsNodes().isEmpty() }
+        assertTrue(runBlocking { dao.hasCreateReceipt(f.first, row, "TOTP") })
+    }
+
     @Test fun savedConflictOpensWithoutInMemoryReportAndLockDismissesConfirmation() = withFixture { f ->
         val conflict = runBlocking { f.saveConflict() }
         assertNull(f.repository.syncIssueReports.value[f.first])
@@ -408,6 +428,7 @@ class BitwardenSyncQueueInstrumentedTest {
                 reports.clear(id)
                 context.getSharedPreferences("credential_import_attachments_v1", 0).edit().remove("vault:$id").commit()
                 database.bitwardenPendingOperationDao().deleteByVault(id)
+                database.secureItemDao().deleteAllByBitwardenVaultId(id)
                 database.bitwardenConflictBackupDao().deleteByVault(id)
                 database.bitwardenSendDao().deleteByVault(id)
             }

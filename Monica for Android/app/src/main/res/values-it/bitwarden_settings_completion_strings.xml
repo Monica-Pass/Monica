@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">Nessuna modifica locale in attesa di sincronizzazione.</string>
     <string name="bitwarden_queue_locked">Sblocca questo account per vedere gli elementi in attesa.</string>
     <string name="bitwarden_queue_loading_error">Impossibile leggere gli elementi in attesa. Riapri questa pagina per riprovare.</string>
+    <string name="bitwarden_queue_retry_create_warning">Controlla prima la cassaforte web. Riprova solo se manca la voce, per evitare duplicati.</string>
     <string name="bitwarden_queue_awaiting_confirmation">In attesa di conferma dal server</string>
     <string name="bitwarden_queue_idle">Nessuna sincronizzazione in corso</string>
 </resources>

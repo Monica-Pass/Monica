@@ -65,6 +65,12 @@ internal object BitwardenCipherDocument {
             key in keys && !present(sent[key]) && value is JsonArray && value.isEmpty()
         })
         val normalized = normalizeEmpty(expected, actual, setOf("collectionIds", "attachments", "passwordHistory")).toMutableMap()
+        // Vaultwarden checks the wrapping key ID on input but does not echo it. The sealed
+        // payload and the randomly wrapped item key must still match the request exactly.
+        if (!present(actual["encryptedByKeyId"]) && present(expected["encryptedByKeyId"]) &&
+            !present(expected["organizationId"]) && present(expected["key"]) && BitwardenSealedCipher.isSealedData(expected["data"])) {
+            normalized["encryptedByKeyId"] = expected.getValue("encryptedByKeyId")
+        }
         // Vaultwarden emits these unused alternate types even for a freshly created login.
         // Any populated section or unrecognized key still has to match exactly.
         for (name in listOf("bankAccount", "driversLicense", "passport")) {

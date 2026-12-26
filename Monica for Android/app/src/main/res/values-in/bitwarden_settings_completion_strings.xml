@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">Tidak ada perubahan lokal yang menunggu sinkronisasi.</string>
     <string name="bitwarden_queue_locked">Buka kunci akun ini untuk melihat item yang tertunda.</string>
     <string name="bitwarden_queue_loading_error">Tidak dapat membaca item yang tertunda. Buka kembali halaman ini untuk mencoba lagi.</string>
+    <string name="bitwarden_queue_retry_create_warning">Periksa brankas web terlebih dahulu. Coba lagi hanya jika item tidak ada agar tidak membuat duplikat.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Menunggu konfirmasi server</string>
     <string name="bitwarden_queue_idle">Tidak ada tugas sinkronisasi yang berjalan</string>
 </resources>

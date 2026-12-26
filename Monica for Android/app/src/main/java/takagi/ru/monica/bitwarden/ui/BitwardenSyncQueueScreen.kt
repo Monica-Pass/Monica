@@ -1,6 +1,7 @@
 package takagi.ru.monica.bitwarden.ui
 
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.ui.components.entryGroupShape
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
@@ -39,6 +40,10 @@ fun BitwardenSyncQueueScreen(
     val unlocked by SessionManager.isUnlocked.collectAsState()
     val lockGeneration by SessionManager.lockGeneration.collectAsState()
     var issueVaultId by remember(lockGeneration, unlocked) { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
+    var retry by remember(lockGeneration, unlocked) {
+        mutableStateOf<Pair<BitwardenSyncQueueSnapshot, BitwardenSyncQueueRecord>?>(null)
+    }
     val conflicts by viewModel.conflicts.collectAsState()
     var compareId by remember(lockGeneration, unlocked) { mutableStateOf<Long?>(null) }
 
@@ -127,11 +132,40 @@ fun BitwardenSyncQueueScreen(
                         }
                     }
                     itemsIndexed(rows, key = { _, row -> "${vault.id}:${row.queueKey}" }) { index, row ->
-                        QueueRecordRow(row, first = index == 0, last = index == rows.lastIndex)
+                        val canRetry = row.operation == "CONFIRM_CREATE" && row.status == "IN_PROGRESS" &&
+                            row.itemId.startsWith("local:secure:") && status?.isRunning != true && report?.running != true
+                        QueueRecordRow(row, first = index == 0, last = index == rows.lastIndex,
+                            onRetry = if (canRetry) ({ retry = requireNotNull(snapshot) to row }) else null)
                     }
                 }
                 item(key = "gap:${vault.id}") { Spacer(Modifier.height(12.dp)) }
             }
+        }
+    }
+    retry?.let { (queue, row) ->
+        if (unlocked && viewModel.isSyncQueueCurrent(queue) && snapshots[queue.vaultId]?.items?.contains(row) == true) {
+            var running by remember(queue, row) { mutableStateOf(false) }
+            var failed by remember(queue, row) { mutableStateOf(false) }
+            AlertDialog(
+                onDismissRequest = { if (!running) retry = null },
+                title = { Text(row.title ?: stringResource(R.string.bitwarden_queue_awaiting_confirmation)) },
+                text = { Column {
+                    Text(stringResource(R.string.bitwarden_queue_retry_create_warning))
+                    if (failed) Text(stringResource(R.string.bitwarden_management_operation_failed), color = MaterialTheme.colorScheme.error)
+                } },
+                confirmButton = {
+                    TextButton(enabled = !running, modifier = Modifier.testTag("bw_confirm_retry_create"), onClick = {
+                        running = true
+                        scope.launch {
+                            if (viewModel.retrySecureCreate(queue, row)) retry = null else failed = true
+                            running = false
+                        }
+                    }) {
+                        if (running) CircularProgressIndicator(Modifier.size(20.dp)) else Text(stringResource(R.string.retry))
+                    }
+                },
+                dismissButton = { TextButton(enabled = !running, onClick = { retry = null }) { Text(stringResource(R.string.cancel)) } },
+            )
         }
     }
     ConflictReview(viewModel, compareId, onNavigateToItem) { compareId = null }
@@ -149,7 +183,7 @@ fun BitwardenSyncQueueScreen(
 }
 
 @Composable
-private fun QueueRecordRow(row: BitwardenSyncQueueRecord, first: Boolean, last: Boolean) {
+private fun QueueRecordRow(row: BitwardenSyncQueueRecord, first: Boolean, last: Boolean, onRetry: (() -> Unit)?) {
     val kind = when (row.kind) {
         "ATTACHMENT" -> R.string.bitwarden_sync_issue_kind_attachment
         "SEND" -> R.string.bitwarden_sync_issue_kind_send
@@ -161,18 +195,20 @@ private fun QueueRecordRow(row: BitwardenSyncQueueRecord, first: Boolean, last: 
         "CREATE" -> R.string.bitwarden_sync_issue_phase_create
         "DELETE" -> R.string.bitwarden_sync_issue_phase_delete
         "RESTORE" -> R.string.bitwarden_sync_issue_phase_restore
-        "CONFIRM" -> R.string.bitwarden_queue_awaiting_confirmation
+        "CONFIRM", "CONFIRM_CREATE" -> R.string.bitwarden_queue_awaiting_confirmation
         else -> R.string.bitwarden_sync_issue_phase_update
     }
     val state = when (row.status) {
         "FAILED" -> R.string.sync_status_failed_short
-        "IN_PROGRESS" -> R.string.sync_status_syncing_short
+        "IN_PROGRESS" -> if (row.operation == "CONFIRM_CREATE") R.string.sync_status_pending_short
+            else R.string.sync_status_syncing_short
         else -> R.string.sync_status_pending_short
     }
     BitwardenSettingRow(row.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.bitwarden_sync_issues_no_title),
         Icons.Outlined.CloudUpload, first = first, last = last,
         supporting = stringResource(kind) + " · " + stringResource(operation) + " · " + stringResource(state) +
             "\n" + stringResource(R.string.bitwarden_sync_issues_id, row.itemId),
+        onClick = onRetry, trailingBadge = if (onRetry != null) stringResource(R.string.retry) else null,
         modifier = Modifier.testTag("bitwarden_queue_item_${row.queueKey}"))
 }
 

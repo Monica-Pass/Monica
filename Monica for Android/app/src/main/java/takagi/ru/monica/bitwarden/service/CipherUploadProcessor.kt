@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.service
 
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -61,6 +62,21 @@ class CipherUploadProcessor(
     private val transportIsActive: ((BitwardenVault) -> Boolean)? = null,
     private val degradationSink: BitwardenMappingDegradationSink? = null,
 ) {
+    private fun readCreatedCipher(wire: JsonObject, body: okhttp3.ResponseBody): CipherApiResponse {
+        val source = BitwardenCipherDocument.read(body)
+        val created = BitwardenCipherDocument.decode(source)
+        check(created.type == wire.getValue("type").jsonPrimitive.int) { "Create response type mismatch" }
+        check(created.organizationId.isNullOrBlank()) { "Create response has unexpected owner" }
+        check(created.deletedDate == null) { "Created cipher is deleted" }
+        check(created.revisionDate.isNotBlank()) { "Create response missing revision" }
+        check(created.edit != false && created.viewPassword != false) { "Created cipher has restricted access" }
+        if (BitwardenSealedCipher.isSealedData(wire["data"])) {
+            check(BitwardenCipherDocument.confirmsCreate(wire, source)) { "Sealed create response differs from request" }
+            check(BitwardenCipherDocument.canProject(created)) { "Invalid sealed create response format" }
+        }
+        return created
+    }
+
     private val cipherSourceStore = BitwardenCipherSourceStore(context)
     private fun requireActive(vault: BitwardenVault, key: SymmetricCryptoKey) {
         check(sessionIsActive?.invoke(vault.id, key) != false && transportIsActive?.invoke(vault) != false) { "Vault session changed; local data retained" }
@@ -200,16 +216,7 @@ class CipherUploadProcessor(
                 return UploadItemResult.Error("Create cipher failed: ${response.code()}")
             }
             
-            val createdCipher = response.body()?.let { body ->
-                val source = BitwardenCipherDocument.read(body)
-                val created = BitwardenCipherDocument.decode(source)
-                check(created.type == wire.getValue("type").jsonPrimitive.int && created.organizationId.isNullOrBlank() &&
-                    created.deletedDate == null && created.revisionDate.isNotBlank() && created.edit != false && created.viewPassword != false)
-                if (BitwardenSealedCipher.isSealedData(wire["data"])) {
-                    check(BitwardenCipherDocument.confirmsCreate(wire, source) && BitwardenCipherDocument.canProject(created))
-                }
-                created
-            }
+            val createdCipher = response.body()?.let { readCreatedCipher(wire, it) }
             if (createdCipher == null) {
                 captureRawExchange(
                     vaultId = vault.id,
@@ -247,7 +254,7 @@ class CipherUploadProcessor(
             database.withTransaction {
                 requireActive(vault, symmetricKey)
                 val current = requireNotNull(secureItemDao.getItemById(item.id))
-                check(current.bitwardenVaultId == vault.id)
+                check(current.bitwardenVaultId == vault.id) { "Create target account changed" }
                 val updated = BitwardenCreateReceipts.acknowledge(item, current, createdCipher.id,
                     createdCipher.revisionDate, cardFaceAttachmentResult.isSuccess)
                 secureItemDao.update(updated)
@@ -645,16 +652,7 @@ class CipherUploadProcessor(
                 return fail("Create cipher failed: ${response.code()}")
             }
             
-            val createdCipher = response.body()?.let { body ->
-                val source = BitwardenCipherDocument.read(body)
-                val created = BitwardenCipherDocument.decode(source)
-                check(created.type == wire.getValue("type").jsonPrimitive.int && created.organizationId.isNullOrBlank() &&
-                    created.deletedDate == null && created.revisionDate.isNotBlank() && created.edit != false && created.viewPassword != false)
-                if (BitwardenSealedCipher.isSealedData(wire["data"])) {
-                    check(BitwardenCipherDocument.confirmsCreate(wire, source) && BitwardenCipherDocument.canProject(created))
-                }
-                created
-            }
+            val createdCipher = response.body()?.let { readCreatedCipher(wire, it) }
             if (createdCipher == null) {
                 captureRawExchange(
                     vaultId = vault.id,
@@ -825,19 +823,37 @@ class CipherUploadProcessor(
         var uploaded = 0
         var failed = 0
         
+        // Count failed uploads here, but let the pull settle uncertain POSTs before reporting them.
+        val operations = database.bitwardenPendingOperationDao()
+        val receiptsByItem = operations.pendingCreateReceipts(vault.id).associateBy { it.entryId to it.itemType }
+        val awaiting = mutableSetOf<Long>()
+        val errors = mutableMapOf<SecureItem, String>()
         for (item in pending) {
-            val result = uploadSecureItem(vault, item, accessToken, symmetricKey)
-            when (result) {
+            val receipt = receiptsByItem[item.id to BitwardenCreateReceipts.kind(item)]
+            if (receipt != null) {
+                awaiting += receipt.id
+                failed++
+                continue
+            }
+            when (val result = uploadSecureItem(vault, item, accessToken, symmetricKey)) {
                 is UploadItemResult.Success -> uploaded++
                 is UploadItemResult.Error -> {
                     failed++
-                    issues?.record(item.bitwardenCipherId ?: "secure-item:${item.id}", SyncIssueKind.CIPHER,
-                        SyncIssuePhase.CREATE, SyncIssueReason.from(result.message), item.title)
+                    errors[item] = result.message
                 }
             }
         }
+        if (errors.isNotEmpty()) {
+            val unconfirmed = operations.pendingCreateReceipts(vault.id).associateBy { it.entryId to it.itemType }
+            for ((item, message) in errors) {
+                val receipt = unconfirmed[item.id to BitwardenCreateReceipts.kind(item)]
+                if (receipt != null) awaiting += receipt.id
+                else issues?.record("secure-item:${item.id}", SyncIssueKind.CIPHER,
+                    SyncIssuePhase.CREATE, SyncIssueReason.from(message), item.title)
+            }
+        }
         
-        return BatchUploadResult(uploaded = uploaded, failed = failed, total = pending.size)
+        return BatchUploadResult(uploaded = uploaded, failed = failed, total = pending.size, awaitingCreates = awaiting)
     }
 
     /**
@@ -1691,6 +1707,7 @@ data class BatchUploadResult(
     val total: Int,
     val conflictCipherIds: Set<String> = emptySet(),
     val revisionRejectedIds: Set<String> = emptySet(),
+    val awaitingCreates: Set<Long> = emptySet(),
 ) {
     val success: Boolean get() = failed == 0
 }

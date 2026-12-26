@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">No hay cambios locales pendientes de sincronizar.</string>
     <string name="bitwarden_queue_locked">Desbloquee esta cuenta para ver los elementos pendientes.</string>
     <string name="bitwarden_queue_loading_error">No se pudieron leer los elementos pendientes. Vuelva a abrir esta página para reintentarlo.</string>
+    <string name="bitwarden_queue_retry_create_warning">Comprueba primero la caja fuerte web. Vuelve a intentarlo solo si falta el elemento para evitar duplicados.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Esperando confirmación del servidor</string>
     <string name="bitwarden_queue_idle">No hay ninguna sincronización en curso</string>
 </resources>

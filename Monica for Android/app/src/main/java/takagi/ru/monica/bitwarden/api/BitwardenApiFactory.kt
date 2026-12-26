@@ -160,7 +160,12 @@ object BitwardenApiFactory {
             val request = chain.request().newBuilder().removeHeader("Referer")
             BitwardenTransportPolicy.referer(environment)?.let { request.header("Referer", it) }
             environment.headers.forEach { request.header(it.name, it.value) }
-            chain.proceed(singleAttemptBody(request.build()))
+            val outgoing = request.build()
+            if (outgoing.method == "POST" && outgoing.url.pathSegments.last() == "ciphers") {
+                sendCipherOnce(outgoing, chain::proceed)
+            } else {
+                chain.proceed(singleAttemptBody(outgoing))
+            }
         })
         return builder.build()
     }
@@ -182,16 +187,36 @@ object BitwardenApiFactory {
                 chain.proceed(singleAttemptBody(original))
             }.build()
 
+    // The account client disables redirects and transport retries. Once writing starts,
+    // even a timeout before the first response byte may mean the server committed.
+    internal class UnsentCipherTimeout(cause: java.net.SocketTimeoutException) :
+        java.net.SocketTimeoutException("Timeout before cipher upload") {
+        init { initCause(cause) }
+    }
+
+    internal fun sendCipherOnce(request: okhttp3.Request, proceed: (okhttp3.Request) -> okhttp3.Response): okhttp3.Response {
+        var writing = false
+        return try {
+            proceed(singleAttemptBody(request) { writing = true })
+        } catch (timeout: java.net.SocketTimeoutException) {
+            if (writing) throw timeout
+            throw UnsentCipherTimeout(timeout)
+        }
+    }
+
     /** Only the typed authenticated adapter may retry a verified 401. OkHttp must not replay
      * a write for connection failure, a 503 Retry-After response or another follow-up. Each explicit
      * Retrofit retry constructs a new request; signed transfers are never retried here. */
-    internal fun singleAttemptBody(request: okhttp3.Request): okhttp3.Request {
+    internal fun singleAttemptBody(request: okhttp3.Request, beforeWrite: () -> Unit = {}): okhttp3.Request {
         val body = request.body ?: return request
         return request.newBuilder().method(request.method, object : okhttp3.RequestBody() {
             override fun contentType() = body.contentType()
             override fun contentLength() = body.contentLength()
             override fun isOneShot() = true
-            override fun writeTo(sink: okio.BufferedSink) = body.writeTo(sink)
+            override fun writeTo(sink: okio.BufferedSink) {
+                beforeWrite()
+                body.writeTo(sink)
+            }
         }).build()
     }
 

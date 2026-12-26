@@ -178,6 +178,7 @@ internal fun SyncIssueReason.label() = when (this) {
     SyncIssueReason.REJECTED -> R.string.bitwarden_sync_issue_reason_rejected
     SyncIssueReason.ATTACHMENT -> R.string.bitwarden_sync_issue_reason_attachment
     SyncIssueReason.PENDING_PARENT -> R.string.bitwarden_sync_issue_reason_pending_parent
+    SyncIssueReason.AWAITING_CREATE -> R.string.bitwarden_queue_awaiting_confirmation
     SyncIssueReason.PARTIAL_CUSTOM_FIELDS -> R.string.bitwarden_sync_issue_reason_partial_custom_fields
     SyncIssueReason.UNREADABLE_CUSTOM_FIELDS -> R.string.bitwarden_sync_issue_reason_unreadable_custom_fields
 }

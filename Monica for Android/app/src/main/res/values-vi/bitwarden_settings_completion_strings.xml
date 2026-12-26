@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">Không có thay đổi cục bộ đang chờ đồng bộ.</string>
     <string name="bitwarden_queue_locked">Mở khóa tài khoản này để xem các mục đang chờ.</string>
     <string name="bitwarden_queue_loading_error">Không thể đọc các mục đang chờ. Hãy mở lại trang này để thử lại.</string>
+    <string name="bitwarden_queue_retry_create_warning">Hãy kiểm tra kho trên web trước. Chỉ thử lại nếu mục này chưa có để tránh tạo bản trùng lặp.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Đang chờ máy chủ xác nhận</string>
     <string name="bitwarden_queue_idle">Không có tác vụ đồng bộ đang chạy</string>
 </resources>

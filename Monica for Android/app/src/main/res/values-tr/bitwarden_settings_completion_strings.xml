@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">Senkronizasyonu bekleyen yerel değişiklik yok.</string>
     <string name="bitwarden_queue_locked">Bekleyen öğeleri görüntülemek için bu hesabın kilidini açın.</string>
     <string name="bitwarden_queue_loading_error">Bekleyen öğeler okunamadı. Tekrar denemek için bu sayfayı yeniden açın.</string>
+    <string name="bitwarden_queue_retry_create_warning">Önce web kasasını kontrol edin. Yinelenen kayıt oluşturmamak için yalnızca öğe eksikse tekrar deneyin.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Sunucu onayı bekleniyor</string>
     <string name="bitwarden_queue_idle">Senkronizasyon görevi çalışmıyor</string>
 </resources>

@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">Brak lokalnych zmian oczekujących na synchronizację.</string>
     <string name="bitwarden_queue_locked">Odblokuj to konto, aby zobaczyć oczekujące elementy.</string>
     <string name="bitwarden_queue_loading_error">Nie udało się odczytać oczekujących elementów. Otwórz tę stronę ponownie, aby spróbować jeszcze raz.</string>
+    <string name="bitwarden_queue_retry_create_warning">Najpierw sprawdź sejf w przeglądarce. Ponów próbę tylko wtedy, gdy brakuje wpisu, aby uniknąć duplikatu.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Oczekiwanie na potwierdzenie serwera</string>
     <string name="bitwarden_queue_idle">Brak uruchomionego zadania synchronizacji</string>
 </resources>

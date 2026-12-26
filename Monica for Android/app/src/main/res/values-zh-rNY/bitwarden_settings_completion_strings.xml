@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">没有等待同步的本地更改</string>
     <string name="bitwarden_queue_locked">解锁此账号后查看待同步项目</string>
     <string name="bitwarden_queue_loading_error">无法读取待同步项目，请重新打开此页面重试</string>
+    <string name="bitwarden_queue_retry_create_warning">请先查看网页版密码库。确认没有这条记录后再重试，以免重复创建。</string>
     <string name="bitwarden_queue_awaiting_confirmation">等待服务器确认</string>
     <string name="bitwarden_queue_idle">当前没有同步任务</string>
 </resources>

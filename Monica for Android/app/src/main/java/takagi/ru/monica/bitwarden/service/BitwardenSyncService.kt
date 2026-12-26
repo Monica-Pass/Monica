@@ -233,6 +233,7 @@ class BitwardenSyncService(
         precedingWriteFailures: Int = 0,
         precedingConflictIds: Set<String> = emptySet(),
         revisionRejectedIds: Set<String> = emptySet(),
+        awaitingCreates: Set<Long> = emptySet(),
     ): SyncResult = withContext(Dispatchers.IO) {
         val profileAppGeneration = takagi.ru.monica.security.SessionManager.lockGeneration.value
         val requireCurrent: () -> Unit = {
@@ -372,7 +373,7 @@ class BitwardenSyncService(
             // 处理同步数据
             requireCurrent()
             val result = processSyncResponse(identifiedVault, snapshot, symmetricKey, issues, requireCurrent,
-                precedingWriteFailures, precedingConflictIds, revisionRejectedIds)
+                precedingWriteFailures, precedingConflictIds, revisionRejectedIds, awaitingCreates)
             if (result is SyncResult.Error) return@withContext result
             applied = result as? SyncResult.Success
             
@@ -428,6 +429,7 @@ class BitwardenSyncService(
         precedingWriteFailures: Int,
         precedingConflictIds: Set<String>,
         revisionRejectedIds: Set<String>,
+        awaitingCreates: Set<Long>,
     ): SyncResult {
         requireCurrent()
         val response = snapshot.response
@@ -445,8 +447,9 @@ class BitwardenSyncService(
         val conflictIds = precedingConflictIds.toMutableSet()
         val confirmedRejections = mutableSetOf<String>()
         var skippedDueToLocalDirty = 0
+        var unconfirmedCreates = 0
         fun progress() = SyncResult.Success(foldersAdded, ciphersAdded, ciphersUpdated,
-            conflictIds.size, skippedDueToLocalDirty, confirmedRejections.size)
+            conflictIds.size, skippedDueToLocalDirty, confirmedRejections.size, unconfirmedCreates)
         var sendsSynced = 0
         var failedOrganizationCiphers = 0
         var failedPersonalCiphers = 0
@@ -513,7 +516,7 @@ class BitwardenSyncService(
             }
 
             // 2. 同步 Ciphers (使用新的多类型处理器)
-            val recovered = receipts.matches(vault, snapshot)
+            val recovered = receipts.matches(vault, snapshot, symmetricKey)
             response.ciphers.forEach { cipherApi ->
                 suspend fun report(reason: SyncIssueReason, kind: SyncIssueKind = SyncIssueKind.CIPHER) {
                     if (issues != null) issues.record(cipherApi.id, kind, SyncIssuePhase.DOWNLOAD, reason,
@@ -718,7 +721,19 @@ class BitwardenSyncService(
                 BitwardenDiagLogger.append("Bitwarden format rejections: " +
                     formatRejections.entries.joinToString(",") { "${it.key.name}=${it.value}" })
             }
-            val failures = failedPersonalCiphers + failedOtherRecords + (precedingWriteFailures - confirmedRejections.size).coerceAtLeast(0)
+            if (awaitingCreates.isNotEmpty()) {
+                for (receipt in pendingOpDao.pendingCreateReceipts(vault.id)) {
+                    if (receipt.id !in awaitingCreates) continue
+                    val item = receipt.entryId?.let { secureItemDao.getItemById(it) } ?: continue
+                    if (item.bitwardenVaultId != vault.id || item.isDeleted || item.bitwardenCipherId != null) continue
+                    unconfirmedCreates++
+                    issues?.record("local:secure:${item.id}", SyncIssueKind.CIPHER, SyncIssuePhase.CREATE,
+                        SyncIssueReason.AWAITING_CREATE, item.title)
+                }
+            }
+            requireCurrent()
+            val failures = failedPersonalCiphers + failedOtherRecords + unconfirmedCreates +
+                (precedingWriteFailures - confirmedRejections.size).coerceAtLeast(0)
             val result = when {
                 failures > 0 -> SyncResult.Error(strings.get(R.string.bitwarden_sync_incomplete_items,
                     failures + failedOrganizationCiphers), progress())
@@ -1327,7 +1342,8 @@ class BitwardenSyncService(
         UploadResult.Success(
             uploaded = uploaded,
             failed = failed,
-            authRequiredFailures = authRequiredFailures
+            authRequiredFailures = authRequiredFailures,
+            awaitingCreates = secureResult.awaitingCreates
         )
     }
 
@@ -2859,6 +2875,7 @@ sealed class SyncResult {
         val conflictsDetected: Int,
         val skippedDueToLocalDirty: Int,
         val confirmedWriteConflicts: Int = 0,
+        val unconfirmedCreates: Int = 0,
     ) : SyncResult()
     
     data class Error(val message: String, val partial: Success? = null) : SyncResult()
@@ -2890,6 +2907,7 @@ sealed class UploadResult {
         val authRequiredFailures: Int = 0,
         val conflictCipherIds: Set<String> = emptySet(),
         val revisionRejectedIds: Set<String> = emptySet(),
+        val awaitingCreates: Set<Long> = emptySet(),
     ) : UploadResult()
     data class Error(val message: String) : UploadResult()
 }

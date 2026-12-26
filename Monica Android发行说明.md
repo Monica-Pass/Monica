@@ -65,6 +65,7 @@
 
 ### Bitwarden 与 Vaultwarden 安全
 
+- 修复 Vaultwarden 省略密钥标识时新建验证器一直等待确认的问题。同步时可认回已有条目，发送前超时可再次上传，仍待确认的条目可在同步队列核对后重试。 [#230](https://github.com/Monica-Pass/Monica/issues/230)
 - 开发者设置新增 HTTP 明文连接和 HTTPS 自签名证书两个开关，默认关闭。连接 WebDAV 或登录自部署 Bitwarden 时可按提示开启，首次信任或更换证书时需核对指纹。升级时会为已使用 HTTP 的用户保留连接能力。
 - 使用 AES-GCM 加密保存在本机的账号密钥、访问令牌和刷新令牌。升级后解锁 Monica 时会自动迁移旧记录。恢复加密备份时，会在当前设备上重新加密这些数据。
 
@@ -188,6 +189,7 @@
 
 ### Bitwarden and Vaultwarden security
 
+- Fixed new authenticator entries getting stuck when Vaultwarden omits the wrapping key ID. Sync can now match earlier uploads and retry after a timeout before transmission. You can also review and retry unresolved entries in the sync queue. [#230](https://github.com/Monica-Pass/Monica/issues/230)
 - Developer settings now have separate HTTP and self-signed HTTPS switches, both off by default. WebDAV and self-hosted Bitwarden prompt when needed. Verify the fingerprint before trusting a new or changed certificate. Upgrades preserve existing HTTP connections.
 - Monica now encrypts account keys, access tokens and refresh tokens on this device with AES-GCM. Unlock Monica after updating to migrate existing records. Restoring an encrypted backup re-encrypts these credentials on the destination device.
 

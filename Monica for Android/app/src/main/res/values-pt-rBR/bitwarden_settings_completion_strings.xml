@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">Não há alterações locais aguardando sincronização.</string>
     <string name="bitwarden_queue_locked">Desbloqueie esta conta para ver os itens pendentes.</string>
     <string name="bitwarden_queue_loading_error">Não foi possível ler os itens pendentes. Abra esta página novamente para tentar de novo.</string>
+    <string name="bitwarden_queue_retry_create_warning">Confira primeiro o cofre na Web. Tente novamente apenas se o item não estiver lá, para evitar duplicatas.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Aguardando confirmação do servidor</string>
     <string name="bitwarden_queue_idle">Nenhuma tarefa de sincronização em andamento</string>
 </resources>

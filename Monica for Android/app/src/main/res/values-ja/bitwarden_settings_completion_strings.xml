@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">同期待ちのローカル変更はありません。</string>
     <string name="bitwarden_queue_locked">同期待ちの項目を表示するには、このアカウントのロックを解除してください。</string>
     <string name="bitwarden_queue_loading_error">同期待ちの項目を読み取れませんでした。このページを開き直して再度お試しください。</string>
+    <string name="bitwarden_queue_retry_create_warning">先に Web 保管庫を確認してください。重複を防ぐため、項目が見つからない場合のみ再試行してください。</string>
     <string name="bitwarden_queue_awaiting_confirmation">サーバーの確認待ち</string>
     <string name="bitwarden_queue_idle">実行中の同期タスクはありません</string>
 </resources>

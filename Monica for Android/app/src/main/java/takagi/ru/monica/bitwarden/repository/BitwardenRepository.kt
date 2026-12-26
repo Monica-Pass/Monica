@@ -63,6 +63,10 @@ import takagi.ru.monica.bitwarden.api.CipherApiResponse
 import takagi.ru.monica.bitwarden.api.CipherAttachmentApiData
 import takagi.ru.monica.bitwarden.crypto.BitwardenOrganizationKeys
 import takagi.ru.monica.bitwarden.service.BitwardenCipherDocument
+import takagi.ru.monica.bitwarden.service.BitwardenCreateReceipts
+import takagi.ru.monica.bitwarden.service.BitwardenDownloadSnapshot
+import takagi.ru.monica.bitwarden.sync.BitwardenSyncQueueSnapshot
+import takagi.ru.monica.bitwarden.sync.queueIdentity
 import takagi.ru.monica.bitwarden.service.BitwardenConflictResolution
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.bitwarden.api.FolderCreateRequest
@@ -2127,8 +2131,10 @@ class BitwardenRepository(
                     is takagi.ru.monica.bitwarden.service.UploadResult.Success -> uploadResult.uploaded
                     else -> 0
                 }
+                val awaitingCreates = (uploadResult as? takagi.ru.monica.bitwarden.service.UploadResult.Success)
+                    ?.awaitingCreates.orEmpty()
                 val uploadFailedCount = when (uploadResult) {
-                    is takagi.ru.monica.bitwarden.service.UploadResult.Success -> uploadResult.failed
+                    is takagi.ru.monica.bitwarden.service.UploadResult.Success -> uploadResult.failed - awaitingCreates.size
                     else -> 1
                 }
 
@@ -2143,7 +2149,8 @@ class BitwardenRepository(
                 val writeFailures = queuedWrites.failed + uploadFailedCount + modifiedUploadFailedCount
                 val result = syncService.fullSync(identifiedVault, accessToken, symmetricKey, issueSession,
                     precedingWriteFailures = writeFailures, precedingConflictIds = conflictIds,
-                    revisionRejectedIds = queuedWrites.revisionRejectedIds + modifiedUploadResult?.revisionRejectedIds.orEmpty())
+                    revisionRejectedIds = queuedWrites.revisionRejectedIds + modifiedUploadResult?.revisionRejectedIds.orEmpty(),
+                    awaitingCreates = awaitingCreates)
 
                 // Incomplete pulls must not advance the last successful sync timestamp.
                 if (result is ServiceSyncResult.Success) {
@@ -2162,7 +2169,7 @@ class BitwardenRepository(
                     )
                 }
                 val totalUploadedCount = uploadedCount + modifiedUploadedCount
-                val totalUploadFailedCount = writeFailures - progress.confirmedWriteConflicts
+                val totalUploadFailedCount = writeFailures - progress.confirmedWriteConflicts + progress.unconfirmedCreates
                 val appliedChangeCount = progress.ciphersAdded + progress.ciphersUpdated + totalUploadedCount + queuedWrites.completed
                 val availableOfflineCount = getAvailableOfflineSecretCount(vaultId)
                 val overallResult = when {
@@ -2272,7 +2279,7 @@ class BitwardenRepository(
 
         return VaultCacheRiskSummary(
             vaultId = vaultId,
-            pendingOperationCount = pendingOperations.size,
+            pendingOperationCount = pendingOperations.size + pendingOpDao.pendingCreateReceipts(vaultId).size,
             passwordLocalModifiedCount = passwordLocalModified.size,
             secureItemLocalModifiedCount = secureLocalModified.size,
             unresolvedConflictCount = unresolvedConflicts.size
@@ -3655,6 +3662,36 @@ class BitwardenRepository(
     private suspend fun getAvailableOfflineSecretCount(vaultId: Long): Int {
         return passwordEntryDao.getBitwardenEntriesCount(vaultId)
     }
+
+    internal suspend fun retrySecureCreate(queue: BitwardenSyncQueueSnapshot, operationId: Long, row: Long): Boolean =
+        withContext(Dispatchers.IO) {
+            val id = queue.vaultId
+            try {
+                syncMutexForVault(id).withLock {
+                    val vault = requireNotNull(vaultDao.getVaultById(id))
+                    val key = requireNotNull(symmetricKeyCache[id])
+                    val token = requireNotNull(accessTokenCache[id])
+                    fun current() = SessionManager.isUnlocked.value && queue.lockGeneration == SessionManager.lockGeneration.value &&
+                        queue.vaultGeneration == getVaultSessionGeneration(id) && symmetricKeyCache[id] === key &&
+                        isAccessTokenCurrent(id, token) && isTransportCurrent(vault)
+                    check(!queue.locked && !vault.isLocked && queue.identity == vault.queueIdentity() && current())
+                    val response = apiManager.getVaultApi(vault).syncSource("Bearer $token")
+                    if (!response.isSuccessful) {
+                        response.errorBody()?.close()
+                        return@withLock false
+                    }
+                    val source = BitwardenCipherDocument.read(requireNotNull(response.body()), sync = true)
+                    val snapshot = BitwardenDownloadSnapshot.decode(source)
+                    check(validateBitwardenSessionProfile(id, token, snapshot.response.profile, ::current))
+                    BitwardenCreateReceipts(database).retrySecureCreate(vault, operationId, row, snapshot, key, ::current)
+                    current()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+        }
 
     private fun syncMutexForVault(vaultId: Long): Mutex {
         val existing = vaultSyncMutexes[vaultId]

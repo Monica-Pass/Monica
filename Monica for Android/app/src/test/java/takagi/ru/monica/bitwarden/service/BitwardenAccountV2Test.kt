@@ -102,6 +102,39 @@ class BitwardenAccountV2Test {
         key.clear(); stretched.clear(); master.fill(0)
     }
 
+    @Test fun vaultwardenSealedTotpCanOmitOnlyTheWrappingKeyHint() {
+        val key = user()
+        try {
+            key.verifyAccount(profile())
+            val request = CipherCreateRequest(type = 1, name = Crypto.encryptString("Example", key), encryptedFor = account,
+                login = CipherLoginApiData(totp = Crypto.encryptString("JBSWY3DPEHPK3PXP", key)))
+            val wire = BitwardenSealedCipher.create(request, key)
+            val reply = buildJsonObject {
+                (wire - "encryptedFor" - "encryptedByKeyId").forEach { (name, value) -> put(name, value) }
+                put("id", "server-id")
+                put("revisionDate", "2026-12-26T00:00:00Z")
+                put("name", JsonNull)
+                put("login", JsonNull)
+                put("bankAccount", JsonNull)
+                put("driversLicense", JsonNull)
+                put("passport", JsonNull)
+                putJsonArray("collectionIds") {}
+                putJsonObject("permissions") { put("delete", true); put("restore", true) }
+            }
+            assertTrue(BitwardenCipherDocument.canProject(BitwardenCipherDocument.decode(reply)))
+            assertTrue(BitwardenCipherDocument.confirmsCreate(wire, reply))
+            val saved = BitwardenCreateReceipts.fingerprint(account, wire)
+            val hint = BitwardenCipherKeyResolver.legacyWrappingKeyId(key)
+            assertNotEquals(saved, BitwardenCreateReceipts.fingerprint(account, reply))
+            assertEquals(saved, BitwardenCreateReceipts.fingerprint(account, reply, hint))
+            assertNotEquals(saved, BitwardenCreateReceipts.fingerprint(account, reply, "different"))
+            for (field in listOf("encryptedByKeyId", "key", "data", "encryptedFor")) {
+                val different = JsonObject(reply + (field to JsonPrimitive("other")))
+                assertFalse(field, BitwardenCipherDocument.confirmsCreate(wire, different))
+            }
+        } finally { key.clear() }
+    }
+
     @Test fun sealedPersonalCreatesRequireVerifiedAccountAndHaveIndependentKeys() {
         val key = user()
         fun enc(text: String) = Crypto.encryptString(text, key)

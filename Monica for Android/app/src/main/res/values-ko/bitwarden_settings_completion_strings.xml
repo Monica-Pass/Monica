@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">동기화 대기 중인 로컬 변경 사항이 없습니다.</string>
     <string name="bitwarden_queue_locked">대기 중인 항목을 보려면 이 계정의 잠금을 해제하세요.</string>
     <string name="bitwarden_queue_loading_error">대기 중인 항목을 읽지 못했습니다. 이 페이지를 다시 열어 재시도하세요.</string>
+    <string name="bitwarden_queue_retry_create_warning">먼저 웹 보관함을 확인하세요. 중복 생성을 방지하려면 항목이 없을 때만 다시 시도하세요.</string>
     <string name="bitwarden_queue_awaiting_confirmation">서버 확인 대기 중</string>
     <string name="bitwarden_queue_idle">실행 중인 동기화 작업 없음</string>
 </resources>

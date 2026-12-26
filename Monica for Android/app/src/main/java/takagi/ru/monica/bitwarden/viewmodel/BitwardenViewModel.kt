@@ -1148,6 +1148,17 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         requestSyncWithStartupGrace(vaultId, SyncTriggerReason.REMOTE_NOTIFICATION, isStillValid = isStillValid)
     }
 
+    internal suspend fun retrySecureCreate(queue: takagi.ru.monica.bitwarden.sync.BitwardenSyncQueueSnapshot,
+        row: takagi.ru.monica.data.bitwarden.BitwardenSyncQueueRecord): Boolean {
+        if (!isSyncQueueCurrent(queue) || row !in queue.items || row.operation != "CONFIRM_CREATE") return false
+        val operation = row.queueKey.removePrefix("operation:").toLongOrNull() ?: return false
+        val item = row.itemId.removePrefix("local:secure:").toLongOrNull() ?: return false
+        if (evaluateNetworkGate() != NetworkGateResult.ALLOWED) return false
+        if (!repository.retrySecureCreate(queue, operation, item) || !isSyncQueueCurrent(queue)) return false
+        requestManualSync(queue.vaultId)
+        return true
+    }
+
     fun requestManualSync(vaultId: Long) {
         requestSyncWithStartupGrace(
             vaultId = vaultId,

@@ -485,7 +485,9 @@ interface BitwardenPendingOperationDao {
         FROM bitwarden_sends WHERE vault_id = :vaultId AND is_dirty = 1
         UNION ALL
         SELECT 'operation:' || op.id,
-               COALESCE(op.bitwarden_cipher_id, 'local:operation:' || op.id),
+               CASE WHEN op.operation_type = 'CONFIRM_CREATE' AND s.id IS NOT NULL
+                          AND s.isDeleted = 0 AND s.bitwarden_cipher_id IS NULL
+                    THEN 'local:secure:' || s.id ELSE COALESCE(op.bitwarden_cipher_id, 'local:operation:' || op.id) END,
                CASE WHEN op.item_type = 'PASSWORD' THEN p.title ELSE s.title END,
                CASE WHEN op.item_type = 'PASSKEY' THEN 'PASSKEY' ELSE op.target_type END,
                op.operation_type, op.status

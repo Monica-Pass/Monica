@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">沒有等待同步的本機變更</string>
     <string name="bitwarden_queue_locked">解鎖此帳號後查看待同步項目</string>
     <string name="bitwarden_queue_loading_error">無法讀取待同步項目，請重新開啟此頁面重試</string>
+    <string name="bitwarden_queue_retry_create_warning">請先查看網頁版保管庫。確認找不到此項目後再重試，以免重複建立。</string>
     <string name="bitwarden_queue_awaiting_confirmation">等待伺服器確認</string>
     <string name="bitwarden_queue_idle">目前沒有同步工作</string>
 </resources>

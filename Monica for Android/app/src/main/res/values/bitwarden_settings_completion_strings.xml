@@ -9,6 +9,7 @@
     <string name="bitwarden_queue_empty_local">No local changes awaiting sync.</string>
     <string name="bitwarden_queue_locked">Unlock this account to view pending items.</string>
     <string name="bitwarden_queue_loading_error">Could not read pending items. Reopen this page to try again.</string>
+    <string name="bitwarden_queue_retry_create_warning">Check the web vault first. Retry only if the item is missing. Otherwise you may create a duplicate.</string>
     <string name="bitwarden_queue_awaiting_confirmation">Waiting for server confirmation</string>
     <string name="bitwarden_queue_idle">No sync task running</string>
 </resources>
