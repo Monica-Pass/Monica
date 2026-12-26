@@ -5,8 +5,9 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,7 +59,6 @@ internal fun <T> FilterMenuDatabaseSection(
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val showExpanded = !collapsible || expanded
     val animate = LocalExpansionAnimationsEnabled.current
-    val scroll = rememberScrollState()
     val density = LocalDensity.current
     var width by remember { mutableStateOf(0) }
     val largeList = items.size > EagerDatabaseChipLimit
@@ -73,6 +73,8 @@ internal fun <T> FilterMenuDatabaseSection(
             DatabaseFilterChipContent(items, showExpanded, isSelected, onSelect,
                 availableWidth = width.takeIf { it > 0 }?.let { with(density) { it.toDp() } })
         } else {
+            // Retain the horizontal position across expansion, but only compose visible sources.
+            val rowState = rememberLazyListState()
             val chip: @Composable (DatabaseFilterChipItem<T>) -> Unit = { item ->
                 MonicaExpressiveFilterChip(isSelected(item.value), { onSelect(item.value) },
                     item.label, leadingIcon = item.icon, statusDotColor = item.statusDotColor,
@@ -86,9 +88,12 @@ internal fun <T> FilterMenuDatabaseSection(
                 if (showExpanded) FlowRow(Modifier.fillMaxWidth().testTag("database_expanded"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)) {
                     items.forEach { key(it.key) { chip(it) } }
-                } else Row(Modifier.fillMaxWidth().horizontalScroll(scroll).testTag("database_row"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)) {
-                    items.forEach { key(it.key) { chip(it) } }
+                } else LazyRow(
+                    modifier = Modifier.fillMaxWidth().testTag("database_row"),
+                    state = rowState,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(items, key = { it.key }) { chip(it) }
                 }
             }
         }

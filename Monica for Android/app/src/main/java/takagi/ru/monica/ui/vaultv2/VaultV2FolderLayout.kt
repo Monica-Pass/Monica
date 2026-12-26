@@ -315,12 +315,24 @@ private fun buildVaultV2SourceRows(
     includeExternalSources: Boolean,
     vaultRemarks: Map<String, String> = emptyMap(),
 ): List<VaultV2FolderRowModel> = buildList {
+    // Count once per snapshot. Source IDs are independent across storage providers.
+    var localCount = 0
+    val keepassCounts = mutableMapOf<Long, Int>()
+    val bitwardenCounts = mutableMapOf<Long, Int>()
+    val mdbxCounts = mutableMapOf<Long, Int>()
+    for (item in allItems) {
+        if (item.isLocalOnly()) localCount++
+        if (!includeExternalSources) continue
+        item.keepassDatabaseId()?.let { keepassCounts[it] = keepassCounts.getOrDefault(it, 0) + 1 }
+        item.bitwardenVaultId()?.let { bitwardenCounts[it] = bitwardenCounts.getOrDefault(it, 0) + 1 }
+        item.mdbxDatabaseId()?.let { mdbxCounts[it] = mdbxCounts.getOrDefault(it, 0) + 1 }
+    }
     add(
         VaultV2FolderRowModel(
             key = "hierarchy:source:local",
             title = localSourceTitle,
             sourceName = "Monica",
-            itemCount = allItems.count(VaultV2Item::isLocalOnly),
+            itemCount = localCount,
             targetFilter = CategoryFilter.Local,
             kind = VaultV2FolderRowKind.LOCAL_SOURCE,
         )
@@ -333,7 +345,7 @@ private fun buildVaultV2SourceRows(
                 key = "hierarchy:source:keepass:${database.id}",
                 title = database.name.ifBlank { "KeePass" },
                 sourceName = "KeePass",
-                itemCount = allItems.count { it.keepassDatabaseId() == database.id },
+                itemCount = keepassCounts[database.id] ?: 0,
                 targetFilter = CategoryFilter.KeePassDatabase(database.id),
                 kind = VaultV2FolderRowKind.KEEPASS_SOURCE,
             )
@@ -345,7 +357,7 @@ private fun buildVaultV2SourceRows(
                 key = "hierarchy:source:bitwarden:${vault.id}",
                 title = vault.displayLabel(vaultRemarks),
                 sourceName = "Bitwarden",
-                itemCount = allItems.count { it.bitwardenVaultId() == vault.id },
+                itemCount = bitwardenCounts[vault.id] ?: 0,
                 targetFilter = CategoryFilter.BitwardenVault(vault.id),
                 kind = VaultV2FolderRowKind.BITWARDEN_SOURCE,
             )
@@ -357,7 +369,7 @@ private fun buildVaultV2SourceRows(
                 key = "hierarchy:source:mdbx:${database.id}",
                 title = database.name.ifBlank { "MDBX" },
                 sourceName = "MDBX",
-                itemCount = allItems.count { it.mdbxDatabaseId() == database.id },
+                itemCount = mdbxCounts[database.id] ?: 0,
                 targetFilter = CategoryFilter.MdbxDatabase(database.id),
                 kind = VaultV2FolderRowKind.MDBX_SOURCE,
             )

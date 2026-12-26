@@ -35,11 +35,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -114,7 +115,10 @@ internal fun FolderMark(
         }
     }
 
-    val morph = remember(fromMode, toMode) { Morph(fromMode.polygon(), toMode.polygon()) }
+    val morph = remember(fromMode, toMode) {
+        if (fromMode == toMode) null else Morph(fromMode.polygon(), toMode.polygon())
+    }
+    val staticPath = if (morph == null) toMode.polygon().toPath() else null
     val effectsSpec = if (motion) motionScheme.fastEffectsSpec<Float>() else snap()
 
     val fillAlpha by animateFloatAsState(
@@ -141,9 +145,9 @@ internal fun FolderMark(
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "folderMarkBreath",
-        ).value
+        )
     } else {
-        0f
+        null
     }
 
     val face: FolderMarkFace = if (busy && motion) {
@@ -155,49 +159,55 @@ internal fun FolderMark(
     Box(
         modifier = Modifier
             .size(28.dp)
-            .drawBehind {
+            .drawWithCache {
                 val strokePx = 1.2.dp.toPx()
                 val diameter = (minOf(size.width, size.height) - strokePx).coerceAtLeast(1f)
-                val path = morph.toPath(morphProgress.value.coerceIn(0f, 1f))
+                val path = if (staticPath != null) {
+                    Path().apply { addPath(staticPath) }
+                } else {
+                    requireNotNull(morph).toPath(morphProgress.value.coerceIn(0f, 1f))
+                }
                 path.transform(Matrix().apply { scale(diameter, diameter) })
                 val bounds = path.getBounds()
                 path.translate(size.center - bounds.center)
 
-                rotate(degrees = badgeRotation.value, pivot = center) {
-                    drawPath(
-                        path = path,
-                        color = ink.copy(alpha = ink.alpha * fillAlpha),
-                    )
-                    if (contourAlpha > 0.005f) {
-                        val contourStrength = if (motion && !busy) 0.30f + 0.26f * breath else 0.46f
+                onDrawBehind {
+                    rotate(degrees = badgeRotation.value, pivot = center) {
                         drawPath(
                             path = path,
-                            color = ink.copy(alpha = ink.alpha * contourAlpha * contourStrength),
-                            style = Stroke(width = strokePx),
+                            color = ink.copy(alpha = ink.alpha * fillAlpha),
+                        )
+                        if (contourAlpha > 0.005f) {
+                            val contourStrength = if (breath != null) 0.30f + 0.26f * breath.value else 0.46f
+                            drawPath(
+                                path = path,
+                                color = ink.copy(alpha = ink.alpha * contourAlpha * contourStrength),
+                                style = Stroke(width = strokePx),
+                            )
+                        }
+                    }
+
+                    if (staticBusy) {
+                        val arcStroke = 1.8.dp.toPx()
+                        val arcInset = 1.4.dp.toPx()
+                        val arcDiameter = (minOf(size.width, size.height) - arcInset * 2f).coerceAtLeast(1f)
+                        val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
+                        drawCircle(
+                            color = ink.copy(alpha = ink.alpha * if (attention) 0.30f else 0.22f),
+                            radius = arcDiameter / 2f,
+                            center = center,
+                            style = Stroke(width = arcStroke),
+                        )
+                        drawArc(
+                            color = ink,
+                            startAngle = -90f,
+                            sweepAngle = 245f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = Size(arcDiameter, arcDiameter),
+                            style = Stroke(width = arcStroke, cap = StrokeCap.Round),
                         )
                     }
-                }
-
-                if (staticBusy) {
-                    val arcStroke = 1.8.dp.toPx()
-                    val arcInset = 1.4.dp.toPx()
-                    val arcDiameter = (minOf(size.width, size.height) - arcInset * 2f).coerceAtLeast(1f)
-                    val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
-                    drawCircle(
-                        color = ink.copy(alpha = ink.alpha * if (attention) 0.30f else 0.22f),
-                        radius = arcDiameter / 2f,
-                        center = center,
-                        style = Stroke(width = arcStroke),
-                    )
-                    drawArc(
-                        color = ink,
-                        startAngle = -90f,
-                        sweepAngle = 245f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = Size(arcDiameter, arcDiameter),
-                        style = Stroke(width = arcStroke, cap = StrokeCap.Round),
-                    )
                 }
             },
         contentAlignment = Alignment.Center,
@@ -221,6 +231,8 @@ internal fun FolderMark(
             when (target) {
                 FolderMarkFace.LiveBusy -> {
                     LoadingIndicator(
+                        // Each pair builds a Morph on first composition, even for a brief loading state.
+                        polygons = remember { listOf(MaterialShapes.Circle, MaterialShapes.Cookie4Sided) },
                         modifier = Modifier
                             .size(22.dp)
                             .clearAndSetSemantics {},

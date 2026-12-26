@@ -6,8 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import takagi.ru.monica.data.Category
 import takagi.ru.monica.data.ItemType
+import takagi.ru.monica.data.LocalKeePassDatabase
+import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.SecureItem
+import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
 import takagi.ru.monica.ui.PasswordQuickFolderNode
 import takagi.ru.monica.ui.PasswordQuickFolderShortcut
@@ -15,6 +18,40 @@ import takagi.ru.monica.ui.components.UnifiedCategoryFilterSelection
 import takagi.ru.monica.viewmodel.CategoryFilter
 
 class VaultV2FolderLayoutTest {
+
+    @Test
+    fun allSourcesCountInOnePassWithIndependentProviderIdsAndEmptyDatabases() {
+        val items = listOf(
+            secureItem(1, "Local", null),
+            passwordItem(2, "A", keepassDatabaseId = 7),
+            passwordItem(3, "B", keepassDatabaseId = 7),
+            passwordItem(4, "C", mdbxDatabaseId = 7),
+            passwordItem(5, "D", bitwardenVaultId = 7),
+        )
+        var reads = 0
+        val counted = object : AbstractList<VaultV2Item>() {
+            override val size = items.size
+            override fun get(index: Int): VaultV2Item {
+                reads++
+                return items[index]
+            }
+        }
+        val result = buildVaultV2HierarchicalContent(
+            storageSelection = UnifiedCategoryFilterSelection.All,
+            allItems = counted,
+            filteredItems = emptyList(),
+            folderShortcuts = emptyList(),
+            quickFolderNodes = emptyList(),
+            keepassDatabases = listOf(LocalKeePassDatabase(7, "A", "a"), LocalKeePassDatabase(8, "Empty", "b")),
+            bitwardenVaults = listOf(BitwardenVault(id = 7, email = "test@example.com")),
+            mdbxDatabases = listOf(LocalMdbxDatabase(7, "C", "c")),
+            selectedMdbxFolders = emptyList(),
+            localSourceTitle = "Local",
+            includeExternalSources = true,
+        )
+        assertEquals(listOf(1, 2, 0, 1, 1), result.folderRows.map { it.itemCount })
+        assertEquals(items.size, reads)
+    }
 
     @Test
     fun `all root contains storage source rows and no direct items`() {
@@ -190,6 +227,7 @@ class VaultV2FolderLayoutTest {
         keepassGroupPath: String? = null,
         mdbxDatabaseId: Long? = null,
         mdbxFolderId: String? = null,
+        bitwardenVaultId: Long? = null,
     ): VaultV2Item {
         val entry = PasswordEntry(
             id = id,
@@ -202,6 +240,8 @@ class VaultV2FolderLayoutTest {
             keepassGroupPath = keepassGroupPath,
             mdbxDatabaseId = mdbxDatabaseId,
             mdbxFolderId = mdbxFolderId,
+            bitwardenVaultId = bitwardenVaultId,
+            bitwardenCipherId = bitwardenVaultId?.let { "fixture-cipher-$id" },
         )
         return VaultV2Item(
             key = "password:$id",

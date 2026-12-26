@@ -105,6 +105,7 @@ class UnifiedFilterMenusTest {
             snapshot("unified-$profile")
             compose.onNodeWithText("Work").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(UnifiedCategoryFilterSelection.Custom(1), selection) }
+            compose.onNodeWithTag("database_row").performScrollToKey("mdbx:77")
             compose.onNodeWithTag("database_filter_mdbx:77").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(UnifiedCategoryFilterSelection.MdbxDatabaseFilter(77), selection) }
         }

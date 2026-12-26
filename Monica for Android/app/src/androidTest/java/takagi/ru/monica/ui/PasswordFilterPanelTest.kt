@@ -234,6 +234,8 @@ class PasswordFilterPanelTest {
         databases = (1..16).map { LocalKeePassDatabase(id = it.toLong(), name = "Vault $it", filePath = "test-$it") }
         show()
         val row = compose.onNodeWithTag("database_row")
+        compose.onNodeWithTag("database_filter_keepass:16").assertDoesNotExist()
+        row.performScrollToKey("keepass:16")
         compose.onNodeWithTag("database_filter_keepass:16").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(CategoryFilter.KeePassDatabase(16L), filter.value) }
         compose.onNodeWithTag("database_expand_toggle").performClick()
@@ -272,6 +274,7 @@ class PasswordFilterPanelTest {
             assertEquals("Database scroll viewport uses the whole content width", content.right - inset, row.right, 2f)
             assertEquals(content.left + inset, row.left, 2f)
             snapshot("density-${(value * 100).toInt()}")
+            compose.onNodeWithTag("database_row").performScrollToKey("keepass:16")
             compose.onNodeWithTag("database_filter_keepass:16").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(CategoryFilter.KeePassDatabase(16L), filter.value) }
         }

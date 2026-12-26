@@ -1049,10 +1049,12 @@ fun SimpleMainScreen(
         currentTab == BottomNavItem.VaultV2 ||
         selectedPasskey != null ||
         pendingPasskeyDelete != null
-    val isQuickAccessDataNeeded = appSettings.passwordListQuickAccessEnabled || showPasswordQuickAccessSheet
-    val shouldCollectAllPasswords = isQuickAccessDataNeeded || isPasskeyDataNeeded
+    // The vault list observes its own metadata. Keep passkey lookups ready on the
+    // passkey page without rebuilding an index whenever the vault tab opens.
+    val needsBoundPassword = selectedPasskey?.boundPasswordId != null || pendingPasskeyDelete?.boundPasswordId != null
+    val shouldCollectAllPasswords = showPasswordQuickAccessSheet || currentTab == BottomNavItem.Passkey || needsBoundPassword
     val allPasswords = if (shouldCollectAllPasswords) {
-        passwordViewModel.allPasswordsForUi.collectAsState(initial = emptyList()).value
+        passwordViewModel.allPasswordsForUi.collectAsState().value
     } else {
         emptyList()
     }
@@ -1067,17 +1069,14 @@ fun SimpleMainScreen(
             }
         }
     }
-    val passwordQuickAccessStats = if (isQuickAccessDataNeeded) {
-        passwordQuickAccessManager.statsFlow.collectAsState(initial = emptyMap()).value
-    } else {
-        emptyMap()
-    }
-    val passwordQuickAccessItems = remember(
-        allPasswords,
-        passwordQuickAccessStats,
-        isQuickAccessDataNeeded
-    ) {
-        if (!isQuickAccessDataNeeded) {
+    val quickAccessStats = if (appSettings.passwordListQuickAccessEnabled || showPasswordQuickAccessSheet) {
+        passwordQuickAccessManager.statsFlow.collectAsState(
+            initial = emptyMap(), context = kotlinx.coroutines.Dispatchers.Default,
+        )
+    } else null
+    val passwordQuickAccessStats = if (showPasswordQuickAccessSheet) quickAccessStats?.value.orEmpty() else emptyMap()
+    val passwordQuickAccessItems = remember(allPasswords, passwordQuickAccessStats) {
+        if (passwordQuickAccessStats.isEmpty()) {
             emptyList()
         } else {
             allPasswords.mapNotNull { entry ->
@@ -1097,18 +1096,15 @@ fun SimpleMainScreen(
         rankFrequentPasswordQuickAccessItems(passwordQuickAccessItems)
     }
     val localPasskeys = if (isPasskeyDataNeeded) {
-        passkeyViewModel.allPasskeys.collectAsState(initial = emptyList()).value
+        passkeyViewModel.allPasskeys.collectAsState().value
     } else {
         emptyList()
     }
     val passkeyTotalCount = localPasskeys.size
-    val passkeyBoundCount = localPasskeys.count { it.boundPasswordId != null }
-    val passwordById = remember(allPasswords, isPasskeyDataNeeded) {
-        if (isPasskeyDataNeeded) {
-            allPasswords.associateBy { it.id }
-        } else {
-            emptyMap()
-        }
+    val passkeyBoundCount = remember(localPasskeys) { localPasskeys.count { it.boundPasswordId != null } }
+    val passwordById = remember(allPasswords, selectedPasskey?.boundPasswordId, pendingPasskeyDelete?.boundPasswordId) {
+        val ids = setOfNotNull(selectedPasskey?.boundPasswordId, pendingPasskeyDelete?.boundPasswordId)
+        if (ids.isEmpty()) emptyMap() else allPasswords.filter { it.id in ids }.associateBy { it.id }
     }
     val keepassDatabases by localKeePassViewModel.allDatabases.collectAsState()
     val mdbxDatabases by mdbxViewModel.availableDatabases.collectAsState()

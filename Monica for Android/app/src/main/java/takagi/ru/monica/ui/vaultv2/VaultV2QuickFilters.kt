@@ -1,25 +1,21 @@
 package takagi.ru.monica.ui.vaultv2
 
-import takagi.ru.monica.ui.screens.NativeTokenListUi
-import takagi.ru.monica.ui.screens.NativeTokenFilterChip
-import takagi.ru.monica.ui.screens.rememberNativeTokenList
-
-
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.data.PasswordListQuickFilterItem
 import takagi.ru.monica.ui.PasswordQuickFilterChipCallbacks
 import takagi.ru.monica.ui.PasswordQuickFilterChipItem
 import takagi.ru.monica.ui.PasswordQuickFilterChipState
+import takagi.ru.monica.ui.screens.NativeTokenListUi
 import takagi.ru.monica.ui.shouldShowQuickFilterItem
 
 @Composable
@@ -30,19 +26,16 @@ internal fun VaultV2QuickFilterRow(
     chipCallbacks: PasswordQuickFilterChipCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(top = 2.dp, bottom = 0.dp),
+    val visibleItems = remember(configuredQuickFilterItems, chipState.aggregateVisibleTypes) {
+        configuredQuickFilterItems.filter { shouldShowQuickFilterItem(it, chipState.aggregateVisibleTypes) }
+    }
+    LazyRow(
+        modifier = modifier.fillMaxWidth().padding(top = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-
-        VaultV2QuickFilterChips(
-            configuredQuickFilterItems = configuredQuickFilterItems,
-            chipState = chipState,
-            chipCallbacks = chipCallbacks,
-        )
+        items(visibleItems, key = { it.name }) { item ->
+            VaultV2QuickFilterChip(item, chipState, chipCallbacks)
+        }
     }
 }
 
@@ -59,50 +52,47 @@ internal fun VaultV2QuickFilterFlow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        VaultV2QuickFilterChips(
-            configuredQuickFilterItems = configuredQuickFilterItems,
-            chipState = chipState,
-            chipCallbacks = chipCallbacks,
-        )
+        configuredQuickFilterItems.forEach { item ->
+            if (shouldShowQuickFilterItem(item, chipState.aggregateVisibleTypes)) {
+                VaultV2QuickFilterChip(item, chipState, chipCallbacks)
+            }
+        }
     }
 }
 
 @Composable
-private fun VaultV2QuickFilterChips(
-    configuredQuickFilterItems: List<PasswordListQuickFilterItem>,
+private fun VaultV2QuickFilterChip(
+    item: PasswordListQuickFilterItem,
     chipState: PasswordQuickFilterChipState,
     chipCallbacks: PasswordQuickFilterChipCallbacks,
 ) {
-    configuredQuickFilterItems.forEach { item ->
-        if (!shouldShowQuickFilterItem(item, chipState.aggregateVisibleTypes)) return@forEach
-        PasswordQuickFilterChipItem(
-            item = item,
-            categoryEditMode = false,
-            quickFilterFavorite = chipState.favorite,
-            onQuickFilterFavoriteChange = chipCallbacks.onFavoriteChange,
-            quickFilter2fa = chipState.twoFa,
-            onQuickFilter2faChange = chipCallbacks.onTwoFaChange,
-            quickFilterNotes = chipState.notes,
-            onQuickFilterNotesChange = chipCallbacks.onNotesChange,
-            quickFilterPasskey = chipState.passkey,
-            onQuickFilterPasskeyChange = chipCallbacks.onPasskeyChange,
-            quickFilterBoundNote = chipState.boundNote,
-            onQuickFilterBoundNoteChange = chipCallbacks.onBoundNoteChange,
-            quickFilterAttachments = chipState.attachments,
-            onQuickFilterAttachmentsChange = chipCallbacks.onAttachmentsChange,
-            quickFilterUncategorized = chipState.uncategorized,
-            onQuickFilterUncategorizedChange = chipCallbacks.onUncategorizedChange,
-            quickFilterLocalOnly = chipState.localOnly,
-            onQuickFilterLocalOnlyChange = chipCallbacks.onLocalOnlyChange,
-            quickFilterManualStackOnly = chipState.manualStackOnly,
-            onQuickFilterManualStackOnlyChange = chipCallbacks.onManualStackOnlyChange,
-            quickFilterNeverStack = chipState.neverStack,
-            onQuickFilterNeverStackChange = chipCallbacks.onNeverStackChange,
-            quickFilterUnstacked = chipState.unstacked,
-            onQuickFilterUnstackedChange = chipCallbacks.onUnstackedChange,
-            aggregateSelectedTypes = chipState.aggregateSelectedTypes,
-            aggregateVisibleTypes = chipState.aggregateVisibleTypes,
-            onToggleAggregateType = chipCallbacks.onToggleAggregateType,
-        )
-    }
+    PasswordQuickFilterChipItem(
+        item = item,
+        categoryEditMode = false,
+        quickFilterFavorite = chipState.favorite,
+        onQuickFilterFavoriteChange = chipCallbacks.onFavoriteChange,
+        quickFilter2fa = chipState.twoFa,
+        onQuickFilter2faChange = chipCallbacks.onTwoFaChange,
+        quickFilterNotes = chipState.notes,
+        onQuickFilterNotesChange = chipCallbacks.onNotesChange,
+        quickFilterPasskey = chipState.passkey,
+        onQuickFilterPasskeyChange = chipCallbacks.onPasskeyChange,
+        quickFilterBoundNote = chipState.boundNote,
+        onQuickFilterBoundNoteChange = chipCallbacks.onBoundNoteChange,
+        quickFilterAttachments = chipState.attachments,
+        onQuickFilterAttachmentsChange = chipCallbacks.onAttachmentsChange,
+        quickFilterUncategorized = chipState.uncategorized,
+        onQuickFilterUncategorizedChange = chipCallbacks.onUncategorizedChange,
+        quickFilterLocalOnly = chipState.localOnly,
+        onQuickFilterLocalOnlyChange = chipCallbacks.onLocalOnlyChange,
+        quickFilterManualStackOnly = chipState.manualStackOnly,
+        onQuickFilterManualStackOnlyChange = chipCallbacks.onManualStackOnlyChange,
+        quickFilterNeverStack = chipState.neverStack,
+        onQuickFilterNeverStackChange = chipCallbacks.onNeverStackChange,
+        quickFilterUnstacked = chipState.unstacked,
+        onQuickFilterUnstackedChange = chipCallbacks.onUnstackedChange,
+        aggregateSelectedTypes = chipState.aggregateSelectedTypes,
+        aggregateVisibleTypes = chipState.aggregateVisibleTypes,
+        onToggleAggregateType = chipCallbacks.onToggleAggregateType,
+    )
 }
