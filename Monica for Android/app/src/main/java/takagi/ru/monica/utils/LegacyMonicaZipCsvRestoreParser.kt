@@ -1,12 +1,11 @@
 package takagi.ru.monica.utils
 
-import takagi.ru.monica.R
-
-import takagi.ru.monica.util.DataExportImportManager
-import java.io.BufferedReader
 import java.io.File
-import java.io.FileInputStream
-import java.io.InputStreamReader
+import java.io.IOException
+import takagi.ru.monica.R
+import takagi.ru.monica.data.ItemType
+import takagi.ru.monica.util.CsvRecords
+import takagi.ru.monica.util.DataExportImportManager
 
 internal enum class LegacyMonicaSecureCsvRole {
     GENERIC_SECURE,
@@ -15,171 +14,123 @@ internal enum class LegacyMonicaSecureCsvRole {
     CARDS_DOCS_ONLY
 }
 
+internal data class LegacyCsvFailure(val record: Int, val type: ItemType?, val reason: String)
+
 internal data class LegacyMonicaCsvParseResult(
     val items: List<DataExportImportManager.ExportItem>,
-    val warnings: List<String>
+    val failures: List<LegacyCsvFailure>
 )
 
 internal object LegacyMonicaZipCsvRestoreParser {
+    private val columns = listOf(
+        "ID", "Type", "Title", "Data", "Notes", "IsFavorite", "ImagePaths", "CreatedAt", "UpdatedAt",
+        "CategoryId", "KeePassDatabaseId", "KeePassGroupPath", "BitwardenVaultId", "BitwardenFolderId"
+    )
+    private const val REQUIRED_COLUMNS = 9
+
+    private val optionalIds = intArrayOf(9, 10, 12)
+
     fun parseSecureItems(
         file: File,
         role: LegacyMonicaSecureCsvRole,
-        strings: StringResolver
+        strings: StringResolver,
+        sourceName: String = file.name,
     ): LegacyMonicaCsvParseResult {
         val items = mutableListOf<DataExportImportManager.ExportItem>()
-        val warnings = mutableListOf<String>()
+        val failures = mutableListOf<LegacyCsvFailure>()
+        val fixedType = when (role) {
+            LegacyMonicaSecureCsvRole.NOTES_ONLY -> ItemType.NOTE
+            LegacyMonicaSecureCsvRole.TOTP_ONLY -> ItemType.TOTP
+            else -> null
+        }
+        var record = 0
+        var width: Int? = null
+        fun fail(type: ItemType? = fixedType, reason: String = strings.get(R.string.backup_report_parse_failed, "CSV")) {
+            failures += LegacyCsvFailure(record, type, reason)
+        }
 
-        BufferedReader(InputStreamReader(FileInputStream(file), Charsets.UTF_8)).use { reader ->
-            var recordIndex = 0
-            var firstRecord = readCsvRecord(reader) ?: return LegacyMonicaCsvParseResult(emptyList(), emptyList())
-            firstRecord = firstRecord.removePrefix("\uFEFF")
-
-            var currentRecord: String? = firstRecord
-            var hasConsumedHeader = false
-            while (currentRecord != null) {
-                recordIndex++
-                val fields = parseCsvLine(currentRecord)
-                if (!hasConsumedHeader && isAppExportHeader(fields)) {
-                    hasConsumedHeader = true
-                    currentRecord = readCsvRecord(reader)
+        CsvRecords.utf8Reader(file.inputStream()).use { reader ->
+            while (true) {
+                record++
+                // Once record boundaries are lost, only the already completed rows are safe to merge.
+                val raw = try {
+                    CsvRecords.read(reader) ?: break
+                } catch (_: IOException) {
+                    fail()
+                    break
+                } catch (_: IllegalArgumentException) {
+                    fail()
+                    break
+                }
+                val line = if (record == 1) raw.removePrefix("\uFEFF") else raw
+                if (line.isBlank()) continue
+                val fields = try {
+                    CsvRecords.fields(line, allowQuotePadding = true)
+                } catch (_: IllegalArgumentException) {
+                    fail()
                     continue
                 }
-                hasConsumedHeader = true
-
-                if (fields.size < 9) {
-                    warnings += strings.get(R.string.backup_legacy_csv_missing_fields, file.name, recordIndex)
-                    currentRecord = readCsvRecord(reader)
+                if (width == null && fields.first().trim().equals("ID", ignoreCase = true)) {
+                    if (fields.size !in REQUIRED_COLUMNS..columns.size ||
+                        fields.indices.any { !fields[it].trim().equals(columns[it], ignoreCase = true) }
+                    ) {
+                        fail(null)
+                        break
+                    }
+                    width = fields.size
                     continue
                 }
 
-                val baseItem = DataExportImportManager.ExportItem(
-                    id = fields[0].toLongOrNull() ?: 0,
-                    itemType = fields[1],
+                val type = fixedType ?: SecureItemRestoreTypeResolver.resolve(
+                    fields.getOrNull(1), fields.getOrNull(3).orEmpty(), sourceName
+                )
+                if (fields.size < (width ?: REQUIRED_COLUMNS)) {
+                    fail(type, strings.get(R.string.backup_legacy_csv_missing_fields, sourceName, record))
+                    continue
+                }
+                if (fields.size > columns.size || (width != null && fields.size != width)) {
+                    fail(type)
+                    continue
+                }
+                if (role == LegacyMonicaSecureCsvRole.CARDS_DOCS_ONLY &&
+                    type != ItemType.BANK_CARD && type != ItemType.DOCUMENT
+                ) {
+                    fail(null, strings.get(R.string.backup_legacy_csv_unrecognized_card, sourceName, record))
+                    continue
+                }
+                val id = fields[0].trim().toLongOrNull()
+                val created = fields[7].trim().toLongOrNull()
+                val updated = fields[8].trim().toLongOrNull()
+                val favorite = fields[5].trim().lowercase().toBooleanStrictOrNull()
+                if (type == null || id == null || created == null || updated == null || favorite == null ||
+                    fields[3].isBlank() || optionalIds.any { index ->
+                        val value = fields.getOrNull(index)?.trim()
+                        !value.isNullOrEmpty() && value.toLongOrNull() == null
+                    }
+                ) {
+                    fail(type)
+                    continue
+                }
+                if (width == null) width = fields.size
+                items += DataExportImportManager.ExportItem(
+                    id = id,
+                    itemType = type.name,
                     title = fields[2],
                     itemData = fields[3],
                     notes = fields[4],
-                    isFavorite = fields[5].toBoolean(),
+                    isFavorite = favorite,
                     imagePaths = fields[6],
-                    createdAt = fields[7].toLongOrNull() ?: System.currentTimeMillis(),
-                    updatedAt = fields[8].toLongOrNull() ?: System.currentTimeMillis(),
-                    categoryId = fields.getOrNull(9)?.toLongOrNull(),
-                    keepassDatabaseId = fields.getOrNull(10)?.toLongOrNull(),
+                    createdAt = created,
+                    updatedAt = updated,
+                    categoryId = fields.getOrNull(9)?.trim()?.toLongOrNull(),
+                    keepassDatabaseId = fields.getOrNull(10)?.trim()?.toLongOrNull(),
                     keepassGroupPath = fields.getOrNull(11)?.takeIf { it.isNotBlank() },
-                    bitwardenVaultId = fields.getOrNull(12)?.toLongOrNull(),
+                    bitwardenVaultId = fields.getOrNull(12)?.trim()?.toLongOrNull(),
                     bitwardenFolderId = fields.getOrNull(13)?.takeIf { it.isNotBlank() }
                 )
-
-                val normalizedItem = when (role) {
-                    LegacyMonicaSecureCsvRole.NOTES_ONLY -> {
-                        baseItem.copy(itemType = "NOTE")
-                    }
-
-                    LegacyMonicaSecureCsvRole.TOTP_ONLY -> {
-                        baseItem.copy(itemType = "TOTP")
-                    }
-
-                    LegacyMonicaSecureCsvRole.CARDS_DOCS_ONLY -> {
-                        val resolved = SecureItemRestoreTypeResolver.resolve(
-                            rawType = baseItem.itemType,
-                            itemData = baseItem.itemData,
-                            sourceFileName = file.name
-                        )
-                        if (resolved == takagi.ru.monica.data.ItemType.BANK_CARD ||
-                            resolved == takagi.ru.monica.data.ItemType.DOCUMENT
-                        ) {
-                            baseItem.copy(itemType = resolved.name)
-                        } else {
-                            warnings += strings.get(R.string.backup_legacy_csv_unrecognized_card, file.name, recordIndex)
-                            null
-                        }
-                    }
-
-                    LegacyMonicaSecureCsvRole.GENERIC_SECURE -> {
-                        val resolved = SecureItemRestoreTypeResolver.resolve(
-                            rawType = baseItem.itemType,
-                            itemData = baseItem.itemData,
-                            sourceFileName = file.name
-                        )
-                        if (resolved != null) {
-                            baseItem.copy(itemType = resolved.name)
-                        } else {
-                            baseItem
-                        }
-                    }
-                }
-
-                if (normalizedItem != null) {
-                    items += normalizedItem
-                }
-
-                currentRecord = readCsvRecord(reader)
             }
         }
-
-        return LegacyMonicaCsvParseResult(items = items, warnings = warnings)
-    }
-
-    private fun isAppExportHeader(fields: List<String>): Boolean {
-        if (fields.size < 4) return false
-        return fields[0].equals("ID", ignoreCase = true) &&
-            fields[1].equals("Type", ignoreCase = true) &&
-            fields[2].equals("Title", ignoreCase = true) &&
-            fields[3].equals("Data", ignoreCase = true)
-    }
-
-    private fun readCsvRecord(reader: BufferedReader): String? {
-        val builder = StringBuilder()
-        var line = reader.readLine() ?: return null
-        builder.append(line)
-        var inQuotes = hasUnclosedQuotes(builder.toString())
-
-        while (inQuotes) {
-            line = reader.readLine() ?: break
-            builder.append('\n').append(line)
-            inQuotes = hasUnclosedQuotes(builder.toString())
-        }
-
-        return builder.toString()
-    }
-
-    private fun hasUnclosedQuotes(text: String): Boolean {
-        var inQuotes = false
-        var index = 0
-        while (index < text.length) {
-            val char = text[index]
-            when {
-                char == '"' && inQuotes && index + 1 < text.length && text[index + 1] == '"' -> index++
-                char == '"' -> inQuotes = !inQuotes
-            }
-            index++
-        }
-        return inQuotes
-    }
-
-    private fun parseCsvLine(line: String): List<String> {
-        val fields = mutableListOf<String>()
-        val current = StringBuilder()
-        var inQuotes = false
-        var index = 0
-
-        while (index < line.length) {
-            val char = line[index]
-            when {
-                char == '"' && inQuotes && index + 1 < line.length && line[index + 1] == '"' -> {
-                    current.append('"')
-                    index++
-                }
-                char == '"' -> inQuotes = !inQuotes
-                char == ',' && !inQuotes -> {
-                    fields += current.toString().trim()
-                    current.clear()
-                }
-                else -> current.append(char)
-            }
-            index++
-        }
-
-        fields += current.toString().trim()
-        return fields
+        if (items.isEmpty() && failures.isEmpty()) fail(null)
+        return LegacyMonicaCsvParseResult(items, failures)
     }
 }

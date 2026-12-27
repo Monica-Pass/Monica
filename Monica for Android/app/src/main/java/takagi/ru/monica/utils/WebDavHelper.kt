@@ -3345,7 +3345,7 @@ class WebDavHelper(
         val warnings = mutableListOf<String>()
         var backupPasswordCount = 0
         var backupNoteCount = 0
-        var backupTotpCount = 0 // 目前没有统计CSV中的TOTP，可以在CSV导入时统计，这里先保留变量
+        var backupTotpCount = 0
         var backupCardCount = 0
         var backupDocCount = 0
         var backupBillingAddressCount = 0
@@ -3364,6 +3364,12 @@ class WebDavHelper(
         var missingPasskeyPrivateKeyCount = 0
         var restoredSteamMaFileCount = 0
         var detectedMonicaConfigEntries = emptyList<String>()
+        val csvFailures = mutableMapOf<ItemType, Int>()
+
+        fun recordCsvFailure(type: ItemType?, source: String, reason: String) {
+            failedItems += FailedItem(0, "CSV", source, reason)
+            if (type != null) csvFailures[type] = csvFailures.getOrDefault(type, 0) + 1
+        }
 
     }
 
@@ -3404,8 +3410,56 @@ class WebDavHelper(
 
         // 临时存储CSV文件路径，延后处理
         var passwordsCsvFile: File? = null
-        val secureCsvFiles = mutableListOf<File>()
+        val secureCsvFiles = linkedMapOf<File, String>()
 
+    }
+
+    private fun readLegacySecureItems(
+        entries: RestoreParsedEntries,
+        counters: RestoreReadCounters,
+    ): List<DataExportImportManager.ExportItem> {
+        // Validate every legacy source, including types also supplied by JSON, before any writes.
+        val legacySecureItems = mutableListOf<DataExportImportManager.ExportItem>()
+        val jsonBackedTypes = buildSet {
+            if (entries.notesWithMetadata.isNotEmpty()) add(ItemType.NOTE)
+            if (entries.totpWithMetadata.isNotEmpty()) add(ItemType.TOTP)
+            if (entries.bankCardsWithMetadata.isNotEmpty()) add(ItemType.BANK_CARD)
+            if (entries.documentsWithMetadata.isNotEmpty()) add(ItemType.DOCUMENT)
+        }
+        for ((csvFile, entryName) in entries.secureCsvFiles) {
+            val role = when {
+                entryName.endsWith("_notes.csv", true) -> LegacyMonicaSecureCsvRole.NOTES_ONLY
+                entryName.endsWith("_totp.csv", true) -> LegacyMonicaSecureCsvRole.TOTP_ONLY
+                entryName.endsWith("_cards_docs.csv", true) -> LegacyMonicaSecureCsvRole.CARDS_DOCS_ONLY
+                else -> LegacyMonicaSecureCsvRole.GENERIC_SECURE
+            }
+            try {
+                val parsed = LegacyMonicaZipCsvRestoreParser.parseSecureItems(csvFile, role, strings, entryName)
+                for (failure in parsed.failures) {
+                    counters.recordCsvFailure(failure.type, "$entryName #${failure.record}", failure.reason)
+                }
+                for (item in parsed.items) {
+                    val type = ItemType.valueOf(item.itemType)
+                    if (type in jsonBackedTypes) continue
+                    try {
+                        legacySecureItems += sanitizeSecureExportItemForMonicaRestore(
+                            normalizeRestoredTotpItem(item), entryName
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        counters.recordCsvFailure(type, entryName, strings.get(R.string.backup_report_parse_failed, "CSV"))
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                counters.recordCsvFailure(null, entryName, strings.get(R.string.backup_report_parse_failed, "CSV"))
+            } finally {
+                csvFile.delete()
+            }
+        }
+        return legacySecureItems
     }
 
     private suspend fun readRestoreBackupFile(
@@ -3568,57 +3622,8 @@ class WebDavHelper(
                         passwordsCsvFile?.delete()
                     }
 
-                    // 导入旧版 CSV（向后兼容）：放到扫描结束后统一处理，避免与 JSON 顺序耦合
-                    val legacySecureItems = mutableListOf<DataExportImportManager.ExportItem>()
-                    if (secureCsvFiles.isNotEmpty()) {
-                        secureCsvFiles.forEach { csvFile ->
-                            try {
-                                val role = when {
-                                    csvFile.name.endsWith("_notes.csv", ignoreCase = true) ->
-                                        LegacyMonicaSecureCsvRole.NOTES_ONLY
-                                    csvFile.name.endsWith("_totp.csv", ignoreCase = true) ->
-                                        LegacyMonicaSecureCsvRole.TOTP_ONLY
-                                    csvFile.name.endsWith("_cards_docs.csv", ignoreCase = true) ->
-                                        LegacyMonicaSecureCsvRole.CARDS_DOCS_ONLY
-                                    else ->
-                                        LegacyMonicaSecureCsvRole.GENERIC_SECURE
-                                }
-                                val parseResult = LegacyMonicaZipCsvRestoreParser.parseSecureItems(csvFile, role, strings = strings)
-                                warnings.addAll(parseResult.warnings)
-
-                                val jsonBackedTypes = buildSet {
-                                    if (notesWithMetadata.isNotEmpty()) add(ItemType.NOTE)
-                                    if (totpWithMetadata.isNotEmpty()) add(ItemType.TOTP)
-                                    if (bankCardsWithMetadata.isNotEmpty()) add(ItemType.BANK_CARD)
-                                    if (documentsWithMetadata.isNotEmpty()) add(ItemType.DOCUMENT)
-                                }
-                                val normalizedImported = parseResult.items
-                                    .map(::normalizeRestoredTotpItem)
-                                    .map { item ->
-                                        sanitizeSecureExportItemForMonicaRestore(
-                                            item = item,
-                                            sourceFileName = csvFile.name
-                                        )
-                                    }
-                                legacySecureItems.addAll(
-                                    normalizedImported.filterNot { importedItem ->
-                                        SecureItemRestoreTypeResolver.resolve(
-                                            rawType = importedItem.itemType,
-                                            itemData = importedItem.itemData,
-                                            sourceFileName = csvFile.name
-                                        ) in jsonBackedTypes
-                                    }
-                                )
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                warnings.add(strings.get(R.string.backup_csv_import_failed, csvFile.name, e.message ?: strings.get(R.string.import_data_unknown_error)))
-                            } finally {
-                                csvFile.delete()
-                            }
-                        }
-
-                    }
+                    val legacySecureItems = readLegacySecureItems(entries, counters)
+                    val legacyNotes = legacySecureItems.count { it.itemType == ItemType.NOTE.name }
 
                     if (overwrite) {
                         if (failedItems.isNotEmpty()) {
@@ -3801,10 +3806,12 @@ class WebDavHelper(
 
                     val backupCounts = ItemCounts(
                         passwords = backupPasswordCount,
-                        notes = backupNoteCount,
-                        totp = totpItems,
-                        bankCards = if (backupCardCount > 0) backupCardCount else cardItems,
-                        documents = if (backupDocCount > 0) backupDocCount else docItems,
+                        notes = backupNoteCount + legacyNotes + csvFailures.getOrDefault(ItemType.NOTE, 0),
+                        totp = maxOf(backupTotpCount, totpItems) + csvFailures.getOrDefault(ItemType.TOTP, 0),
+                        bankCards = (if (backupCardCount > 0) backupCardCount else cardItems) +
+                            csvFailures.getOrDefault(ItemType.BANK_CARD, 0),
+                        documents = (if (backupDocCount > 0) backupDocCount else docItems) +
+                            csvFailures.getOrDefault(ItemType.DOCUMENT, 0),
                         billingAddresses = if (backupBillingAddressCount > 0) backupBillingAddressCount else billingAddressItems,
                         paymentAccounts = if (backupPaymentAccountCount > 0) backupPaymentAccountCount else paymentAccountItems,
                         passkeys = backupPasskeyCount,
@@ -3814,7 +3821,7 @@ class WebDavHelper(
 
                     val restoredCounts = ItemCounts(
                         passwords = passwords.size,
-                        notes = restoredNoteCount,
+                        notes = restoredNoteCount + legacyNotes,
                         totp = totpItems,
                         bankCards = if (restoredCardCount > 0) restoredCardCount else cardItems,
                         documents = if (restoredDocCount > 0) restoredDocCount else docItems,
@@ -4011,7 +4018,7 @@ class WebDavHelper(
                         (entryName.startsWith("Monica_", ignoreCase = true) && entryName.endsWith("_totp.csv", ignoreCase = true)) ||
                         (entryName.startsWith("Monica_", ignoreCase = true) && entryName.endsWith("_cards_docs.csv", ignoreCase = true)) ||
                         (entryName.startsWith("Monica_", ignoreCase = true) && entryName.endsWith("_notes.csv", ignoreCase = true)) -> {
-                        secureCsvFiles.add(tempFile)
+                        secureCsvFiles[tempFile] = entryName
                     }
                     normalizedEntryName.contains("/notes/") || normalizedEntryName.startsWith("notes/") -> {
                         backupNoteCount++

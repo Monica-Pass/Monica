@@ -12,6 +12,7 @@ import org.junit.Test
 import takagi.ru.monica.autofill_ng.MdbxAutofillFixture
 import takagi.ru.monica.data.BackupPreferences
 import takagi.ru.monica.data.CustomField
+import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.repository.SecureItemRepository
@@ -177,6 +178,33 @@ class PasswordArchiveIntegrityTest : MdbxAutofillFixture() {
         reject(zip(mapOf("passwords.csv" to valid.toByteArray(), "Monica_a_password.csv" to valid.toByteArray())), rows)
     }
 
+    @Test fun incompleteLegacyMergeCannotBeReusedForReplacement() = runBlocking {
+        val originals = seed()
+        val csv = "ID,Type,Title,Data,Notes,IsFavorite,ImagePaths,CreatedAt,UpdatedAt\n" +
+            "1,NOTE,Readable,synthetic,,false,,1,1\n2,NOTE,truncated"
+        val file = zip(mapOf("Monica_old_notes.csv" to csv.toByteArray()))
+        reject(file, originals)
+        val items = database.secureItemDao()
+        val repository = SecureItemRepository(items)
+        suspend fun apply(overwrite: Boolean): RestoreApplyStats {
+            val parsed = helper.restoreFromBackupFile(file, overwrite = false, restoreMonicaConfig = false).getOrThrow()
+            return BackupRestoreApplier.applyRestoreResult(context, parsed.copy(overwriteLocal = overwrite),
+                PasswordRepository(dao), repository, true, "ArchiveIntegrity")
+        }
+        try {
+            val rejected = runCatching { apply(true) }.exceptionOrNull()
+            check(rejected is IllegalArgumentException && rejected.message == "Incomplete backup cannot replace local data")
+            assertOriginals(originals)
+            check(items.getActiveLocalItemsByTypeSync(ItemType.NOTE).isEmpty())
+            check(apply(false).secureItemImported == 1)
+            check(items.getActiveLocalItemsByTypeSync(ItemType.NOTE).single().title == "Readable")
+            assertOriginals(originals)
+        } finally {
+            items.getActiveLocalItemsByTypeSync(ItemType.NOTE).filter { it.title == "Readable" }
+                .forEach { items.deleteItem(it) }
+        }
+    }
+
     @Test fun replacementChecksPasswordsBeforeApplyingCategoriesAndFiles() = runBlocking {
         val rows = seed()
         val categoryDao = database.categoryDao()
@@ -197,6 +225,9 @@ class PasswordArchiveIntegrityTest : MdbxAutofillFixture() {
             reject(zip(payloads + ("passwords.csv" to "$header\ntruncated,row".toByteArray())), rows)
             reject(zip(payloads), rows)
             reject(zip(payloads + ("notes/invalid.json" to "{".toByteArray())), rows)
+            val brokenCsv = "1,NOTE,First,text,,false,,1,1\n2,NOTE,truncated".toByteArray()
+            val validJson = """{"id":1,"title":"First","itemData":"text"}""".toByteArray()
+            reject(zip(payloads + mapOf("notes/one.json" to validJson, "Monica_old_notes.csv" to brokenCsv)), rows)
             val changed = files.filterValues { it.readText() != "original" }.keys
             val inserted = categoryDao.findByNameForRestore(name).isNotEmpty()
             check(!inserted && changed.isEmpty()) { "Rejected archive inserted category=$inserted, changed $changed" }

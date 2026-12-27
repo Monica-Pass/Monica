@@ -5,6 +5,7 @@ import takagi.ru.monica.localization.xmlTestStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import takagi.ru.monica.utils.LegacyMonicaCsvParseResult
 import takagi.ru.monica.utils.LegacyMonicaSecureCsvRole
 import takagi.ru.monica.utils.LegacyMonicaZipCsvRestoreParser
 import java.io.File
@@ -29,7 +30,7 @@ class LegacyMonicaZipCsvRestoreParserTest {
         )
 
         assertEquals(listOf("BANK_CARD", "DOCUMENT"), result.items.map { it.itemType })
-        assertTrue(result.warnings.isEmpty())
+        assertTrue(result.failures.isEmpty())
         file.delete()
     }
 
@@ -52,5 +53,64 @@ class LegacyMonicaZipCsvRestoreParserTest {
         assertEquals(1, result.items.size)
         assertEquals("NOTE", result.items.first().itemType)
         file.delete()
+    }
+
+    private fun parse(
+        text: String,
+        role: LegacyMonicaSecureCsvRole = LegacyMonicaSecureCsvRole.GENERIC_SECURE,
+        suffix: ByteArray = byteArrayOf(),
+    ): LegacyMonicaCsvParseResult {
+        val file = File.createTempFile("legacy-secure", ".csv")
+        return try {
+            file.writeBytes(text.toByteArray() + suffix)
+            LegacyMonicaZipCsvRestoreParser.parseSecureItems(file, role, xmlTestStrings("en"))
+        } finally {
+            file.delete()
+        }
+    }
+
+    private val header = "ID,Type,Title,Data,Notes,IsFavorite,ImagePaths,CreatedAt,UpdatedAt"
+    private val valid = "1,NOTE,First,text,,false,,1,1"
+
+    @Test fun missingColumnsAreFailuresEvenWithOtherReadableRows() {
+        for (role in LegacyMonicaSecureCsvRole.entries) {
+            val row = valid.replace("NOTE", "BANK_CARD")
+            val result = parse("$header\n$row\n2,NOTE,short\n$row", role)
+            assertEquals(2, result.items.size)
+            assertEquals(3, result.failures.single().record)
+        }
+    }
+
+    @Test fun damagedRecordsCannotBeSilentlyRepaired() {
+        for (bad in listOf(
+            "2,NOTE,short",
+            "2,NOTE,t,\"closed\"junk,,false,,1,1",
+            "2,NOTE,t,text,,false,,1,1,\"unterminated",
+            "2,NOTE,t,text,,false,,1,1,extra",
+            "2,NOTE,t,text,,false,,1,broken",
+            "2,UNKNOWN,t,{},,false,,1,1",
+            ",,,,,,,,",
+        )) {
+            val result = parse("$header\n$valid\n$bad")
+            assertEquals(listOf("First"), result.items.map { it.title })
+            assertEquals(3, result.failures.single().record)
+        }
+        assertTrue(parse("$header,CategoryId\n$valid").failures.isNotEmpty())
+        assertTrue(parse(header.replace("Notes", "Title") + "\n$valid").failures.isNotEmpty())
+        assertTrue(parse("$valid\n2,NOTE,t,data,,false,,1,1", suffix = byteArrayOf(0xc3.toByte())).failures.isNotEmpty())
+        assertTrue(parse("").failures.isNotEmpty())
+    }
+
+    @Test fun preservesOlderHeadersQuotedWhitespaceNewlinesAndEscapedQuotes() {
+        val extra = ",CategoryId,KeePassDatabaseId,KeePassGroupPath,BitwardenVaultId,BitwardenFolderId"
+        val row = "1,NOTE, \" First \" ,\"one,\"\"two\"\"\r\nthree\",\" note \",true,,1,2,7,8,Folder,9,abc"
+        val result = parse("\uFEFF$header$extra\r\n$row\r\n")
+        assertTrue(result.failures.isEmpty())
+        val item = result.items.single()
+        assertEquals(" First ", item.title)
+        assertEquals("one,\"two\"\r\nthree", item.itemData)
+        assertEquals(" note ", item.notes)
+        assertEquals(7L, item.categoryId)
+        assertEquals("First", parse(valid).items.single().title)
     }
 }
