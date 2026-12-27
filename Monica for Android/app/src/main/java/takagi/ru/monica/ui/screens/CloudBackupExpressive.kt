@@ -65,7 +65,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -83,6 +82,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.components.rememberBringIntoViewOnFocusModifier
+import takagi.ru.monica.ui.components.monicaFieldTextStyle
 import kotlin.math.abs
 
 internal val CloudBackupOuterRadius = 24.dp
@@ -503,11 +503,7 @@ internal fun CloudBackupTonalTextField(
             KeyboardType.Email,
             KeyboardType.Uri,
         )
-    val effectiveTextStyle = if (protocolField) {
-        TextStyle(textDirection = TextDirection.Ltr)
-    } else {
-        TextStyle.Default
-    }
+    val effectiveTextStyle = monicaFieldTextStyle(if (protocolField) TextDirection.Ltr else null)
 
     val colors = TextFieldDefaults.colors(
         focusedContainerColor = focusedContainerColor,
