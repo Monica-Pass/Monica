@@ -68,11 +68,23 @@ class TotpPasswordBindingRegressionGuardTest {
                 !screensSource.contains("\"add_edit_totp/-1\"")
         )
         assertTrue(
-            "Virtual IDs must wait for the first database result and route Bitwarden edits to the owning Login.",
+            "Virtual IDs must wait for the first database result through the editor loader.",
             totpViewModelSource.contains("if (id < 0) return allTotpItemsSource.first().firstOrNull { it.id == id }") &&
-                addEditTotpRouteBody.contains("if (totpId == 0L) null else totpViewModel.getTotpItemById(totpId)") &&
-                addEditTotpRouteBody.contains("if (totpId < 0 && item == null)") &&
-                addEditTotpRouteBody.contains("if (totpId < 0 && item?.bitwardenVaultId != null)") &&
+                totpViewModelSource.substringAfter("fun loadTotpForEditor(")
+                    .substringBefore("} catch").contains("requireNotNull(getTotpItemById(id))") &&
+                addEditTotpRouteBody.contains("if (totpId == 0L) null else totpViewModel.loadTotpForEditor(totpId)")
+        )
+        val missingItemBranch = addEditTotpRouteBody
+            .substringAfter("if (totpId != 0L && item == null) {", "")
+            .substringBefore("}")
+        assertTrue(
+            "A failed lookup for any existing ID must leave the editor without creating a new item.",
+            missingItemBranch.contains("navController.popBackStack()") &&
+                missingItemBranch.contains("return@LaunchedEffect")
+        )
+        assertTrue(
+            "Virtual Bitwarden edits must open the owning Login.",
+            addEditTotpRouteBody.contains("if (totpId < 0 && item?.bitwardenVaultId != null)") &&
                 addEditTotpRouteBody.contains("Screen.AddEditPassword.createRoute(-totpId)") &&
                 addEditTotpRouteBody.contains("totpId = if (totpId > 0) totpId else null")
         )

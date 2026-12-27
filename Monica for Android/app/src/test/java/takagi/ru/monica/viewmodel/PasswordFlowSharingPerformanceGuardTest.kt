@@ -29,13 +29,19 @@ class PasswordFlowSharingPerformanceGuardTest {
     @Test
     fun allAndArchivedRoomFlowsAreSharedAcrossUiAndDecryptedConsumers() {
         val source = passwordViewModelSource()
+        // Startup maintenance takes one-shot snapshots, not long-lived Room subscriptions.
         val flowSection = source.substringAfter("private val rawAllPasswordsSource")
             .substringBefore("private fun dedupeSmart(")
+            .replace("repository.getAllPasswordEntries().first()", "")
 
-        assertEquals(1, flowSection.countOccurrences("repository.getAllPasswordEntries()"))
-        assertEquals(1, flowSection.countOccurrences("repository.getArchivedEntries()"))
-        assertTrue(flowSection.contains("rawAllPasswordsSource"))
-        assertTrue(flowSection.contains("rawArchivedPasswordsSource"))
+        for (getter in listOf("repository.getAllPasswordEntries()", "repository.getArchivedEntries()")) {
+            assertEquals(getter, 1, flowSection.countOccurrences(getter))
+            assertTrue("$getter must be shared", flowSection.contains("$getter.shareIn("))
+        }
+        assertTrue(flowSection.contains("allPasswordsSource: Flow<List<PasswordEntry>> = rawAllPasswordsSource"))
+        assertTrue(flowSection.contains("allPasswordsForUiSource: Flow<List<PasswordEntry>> = rawAllPasswordsSource"))
+        assertTrue(flowSection.contains("archivedPasswords: StateFlow<List<PasswordEntry>> = rawArchivedPasswordsSource"))
+        assertTrue(flowSection.contains("archivedPasswordsForUiSource: Flow<List<PasswordEntry>> = rawArchivedPasswordsSource"))
     }
 
     private fun passwordViewModelSource(): String = projectFile(
