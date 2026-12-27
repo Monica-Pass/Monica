@@ -6,7 +6,9 @@ import app.keemobile.kotpass.models.DatabaseContent
 import app.keemobile.kotpass.models.Meta
 import app.keemobile.kotpass.models.XmlContext
 import app.keemobile.kotpass.xml.FormatXml.Tags
+import org.redundent.kotlin.xml.Node
 import org.redundent.kotlin.xml.PrintOptions
+import org.redundent.kotlin.xml.TextElement
 import org.redundent.kotlin.xml.XmlVersion
 import org.redundent.kotlin.xml.parse
 import org.redundent.kotlin.xml.xml
@@ -53,7 +55,82 @@ object DefaultXmlContentParser : XmlContentParser {
         content: DatabaseContent,
         pretty: Boolean
     ): String {
-        return xml(Tags.Document, XmlEncoding, XmlVersion.V10) {
+        return buildDocument(context, content).toString(
+            PrintOptions(
+                pretty = pretty,
+                singleLineTextElements = true
+            )
+        )
+    }
+
+    fun marshalCompactContentPreservingText(context: XmlContext.Encode, content: DatabaseContent): String {
+        val document = buildDocument(context, content)
+        return buildString {
+            append("<?xml version=\"1.0\" encoding=\"$XmlEncoding\"?>")
+            appendNode(document)
+        }
+    }
+
+    // The Kotpass mapping emits nodes and text only. Serialize that tree in order so
+    // protected field values stay aligned with the inner stream and whitespace survives.
+    private fun StringBuilder.appendNode(node: Node) {
+        append('<').append(node.nodeName)
+        node.attributes.forEach { (name, value) ->
+            append(' ').append(name).append("=\"")
+            appendEscaped(value.toString(), attribute = true)
+            append('"')
+        }
+        val children = node.children
+        if (children.isEmpty()) {
+            append("/>")
+            return
+        }
+        append('>')
+        for (child in children) {
+            when (child) {
+                is Node -> appendNode(child)
+                is TextElement -> appendEscaped(child.text)
+                else -> error("Unsupported KeePass XML element")
+            }
+        }
+        append("</").append(node.nodeName).append('>')
+    }
+
+    private fun StringBuilder.appendEscaped(text: String, attribute: Boolean = false) {
+        var start = 0
+        var index = 0
+        while (index < text.length) {
+            val character = text[index]
+            val replacement = when (character) {
+                '<' -> "&lt;"
+                '>' -> "&gt;"
+                '&' -> "&amp;"
+                '"' -> "&quot;"
+                '\'' -> "&apos;"
+                '\r' -> "&#13;"
+                '\t' -> if (attribute) "&#9;" else null
+                '\n' -> if (attribute) "&#10;" else null
+                in '\u007f'..'\u0084', in '\u0086'..'\u009f' -> "&#" + character.code + ";"
+                in '\uD800'..'\uDBFF' -> {
+                    require(text.getOrNull(index + 1)?.isLowSurrogate() == true) { "Invalid XML surrogate pair" }
+                    index++
+                    null
+                }
+                in '\u0000'..'\u001f', in '\uDC00'..'\uDFFF', '\ufffe', '\uffff' ->
+                    throw IllegalArgumentException("Invalid XML 1.0 character")
+                else -> null
+            }
+            if (replacement != null) {
+                append(text, start, index).append(replacement)
+                start = index + 1
+            }
+            index++
+        }
+        append(text, start, text.length)
+    }
+
+    private fun buildDocument(context: XmlContext.Encode, content: DatabaseContent): Node =
+        xml(Tags.Document, XmlEncoding, XmlVersion.V10) {
             addElement(content.meta.marshal(context))
             Tags.Root {
                 addElement(content.group.marshal(context))
@@ -63,11 +140,5 @@ object DefaultXmlContentParser : XmlContentParser {
                     }
                 }
             }
-        }.toString(
-            PrintOptions(
-                pretty = pretty,
-                singleLineTextElements = true
-            )
-        )
-    }
+        }
 }

@@ -1,18 +1,29 @@
 package takagi.ru.monica.keepass
 
 import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.cryptography.format.BaseCiphers
 import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.decode
 import app.keemobile.kotpass.database.decodeFromXml
 import app.keemobile.kotpass.database.encode
+import app.keemobile.kotpass.database.encodeWithOverlappedContent
 import app.keemobile.kotpass.database.header.KdfParameters
+import app.keemobile.kotpass.database.modifiers.binaries
+import app.keemobile.kotpass.database.modifiers.modifyBinaries
 import app.keemobile.kotpass.database.modifiers.modifyParentGroup
+import app.keemobile.kotpass.models.BinaryData
+import app.keemobile.kotpass.models.BinaryReference
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryFields
 import app.keemobile.kotpass.models.EntryValue
 import app.keemobile.kotpass.models.Meta
 import java.io.ByteArrayOutputStream
+import java.security.SecureRandom
+import java.util.Random
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
@@ -28,6 +39,7 @@ class KeePassXmlContentParserTest {
         "Whitespace" to EntryValue.Plain(" \t\r\n "),
         "Protected" to EntryValue.Encrypted(EncryptedValue.fromString(" secret \r\n ")),
         "Notes" to EntryValue.Plain("\nfirst\r\nsecond\n"),
+        "<>&\"'" to EntryValue.Plain("<&>\"' \uD83D\uDD11 \u0086 \u009f ]]>"),
     ), tags = listOf("project:internal", "work"))
 
     @Test fun encryptedKdbx3And4RetainExactTextProtectionTagsAndHistory() {
@@ -56,6 +68,54 @@ class KeePassXmlContentParserTest {
             }
             assertEquals(source.tags, actual.history.single().tags)
         }
+    }
+
+    @Test fun unrepresentableXmlTextFailsBeforeWritingAnyBytes() {
+        for (invalid in listOf("\u0000", "\uD800", "\uDC00", "\uFFFF")) {
+            val database = database(false).modifyParentGroup { copy(notes = "before" + invalid + "after") }
+            val output = ByteArrayOutputStream()
+            assertThrows(IllegalArgumentException::class.java) {
+                database.encode(output, KeePassXmlContentParser)
+            }
+            assertEquals(0, output.size())
+        }
+    }
+
+    @Test fun overlappingAndRejectedExecutorsPreserveTheEncryptedFile() {
+        val accepted = Executors.newSingleThreadExecutor()
+        val rejected = Executor { throw RejectedExecutionException() }
+        try {
+            for (version3 in listOf(true, false)) {
+                val binary = BinaryData.Uncompressed(false, byteArrayOf(1, 2, 3))
+                val withAttachment = source.copy(binaries = listOf(BinaryReference(binary.hash, "proof.bin")))
+                val database = database(version3)
+                    .modifyBinaries { it + (binary.hash to binary) }
+                    .modifyParentGroup { copy(entries = listOf(withAttachment.copy(history = listOf(withAttachment)))) }
+                val serial = ByteArrayOutputStream().also {
+                    database.encode(it, KeePassXmlContentParser, random = FixtureRandom())
+                }.toByteArray()
+                for (executor in listOf(accepted, rejected)) {
+                    val overlapped = ByteArrayOutputStream().also {
+                        database.encodeWithOverlappedContent(it, KeePassXmlContentParser, BaseCiphers.entries, FixtureRandom(), executor)
+                    }.toByteArray()
+                    assertArrayEquals(serial, overlapped)
+                    val decoded = KeePassDatabase.decode(overlapped.inputStream(), credentials, contentParser = KeePassXmlContentParser)
+                    val entry = decoded.content.group.entries.single()
+                    assertEquals(source.fields.getValue("Protected").content, entry.fields.getValue("Protected").content)
+                    val reference = entry.history.single().binaries.single()
+                    assertEquals("proof.bin", reference.name)
+                    assertArrayEquals(binary.rawContent, decoded.binaries.getValue(reference.hash).getContent())
+                }
+            }
+        } finally {
+            accepted.shutdownNow()
+        }
+    }
+
+    private class FixtureRandom : SecureRandom() {
+        private val fixture = Random(7L)
+
+        override fun nextBytes(bytes: ByteArray) = fixture.nextBytes(bytes)
     }
 
     @Test fun literalXmlKeepsCdataChunksEntitiesAndEmptyPluginValues() {

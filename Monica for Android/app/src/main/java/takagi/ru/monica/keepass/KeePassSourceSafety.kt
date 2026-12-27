@@ -46,9 +46,7 @@ internal object KeePassSourceSafety {
             }
         }
         return KeePassSourceRevision(
-            sha256 = digest.digest().joinToString(separator = "") { byte ->
-                "%02x".format(byte.toInt() and 0xff)
-            },
+            sha256 = digest.digest().toHexString(),
             sizeBytes = size
         )
     }
@@ -72,9 +70,7 @@ internal object KeePassSourceSafety {
             size += read
         }
         return KeePassSourceRevision(
-            sha256 = digest.digest().joinToString(separator = "") { byte ->
-                "%02x".format(byte.toInt() and 0xff)
-            },
+            sha256 = digest.digest().toHexString(),
             sizeBytes = size,
         )
     }
@@ -109,7 +105,7 @@ internal object KeePassSourceSafety {
     private fun sha256(bytes: ByteArray): String {
         return MessageDigest.getInstance("SHA-256")
             .digest(bytes)
-            .joinToString(separator = "") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            .toHexString()
     }
 }
 
@@ -192,30 +188,13 @@ internal class KeePassRecoveryStore(
         }
         val timestamp = nowProvider().toEpochMilli()
         val staging = File(databaseDir, ".recovery-$timestamp-${System.nanoTime()}.tmp")
-        val digest = MessageDigest.getInstance("SHA-256")
-        var size = 0L
         try {
-            FileOutputStream(staging).use { output ->
-                input.use { source ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        val read = source.read(buffer)
-                        if (read < 0) break
-                        if (read == 0) continue
-                        output.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
-                        size += read
-                    }
-                }
+            val revision = FileOutputStream(staging).use { output ->
+                val copied = input.use { KeePassSourceSafety.copyAndRevision(it, output) }
                 output.flush()
                 output.fd.sync()
+                copied
             }
-            val revision = KeePassSourceRevision(
-                sha256 = digest.digest().joinToString(separator = "") { byte ->
-                    "%02x".format(byte.toInt() and 0xff)
-                },
-                sizeBytes = size,
-            )
             val destination = File(
                 databaseDir,
                 "recovery-$timestamp-${revision.sha256.take(12)}.kdbx",

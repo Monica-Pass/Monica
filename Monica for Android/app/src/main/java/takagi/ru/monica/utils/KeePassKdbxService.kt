@@ -98,6 +98,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -347,7 +349,7 @@ internal fun encodeKeePassDatabaseArtifactFile(
     destination: File,
 ): KeePassSourceRevision {
     FileOutputStream(destination).use { output ->
-        KeePassCodecSupport.encode(keePassDatabase, output)
+        KeePassCodecSupport.encodeArtifact(keePassDatabase, output)
     }
     return KeePassSourceSafety.revisionOf(destination)
 }
@@ -6890,7 +6892,9 @@ class KeePassKdbxService(
         mutation: (LoadedDatabase) -> MutationPlan<T>
     ): T {
         val request = nativeRecordCountCache.capture(databaseId)
+        val mutationContext = currentCoroutineContext()
         val checkMutation: () -> Unit = {
+            mutationContext.ensureActive()
             if (request.authorized) checkSyncSession(request)
             checkWriteAuthorization?.invoke()
         }
@@ -6918,6 +6922,7 @@ class KeePassKdbxService(
                 plan.result
             } catch (e: Exception) {
                 invalidateLoadedDatabaseCache(databaseId)
+                if (e is CancellationException) throw e
                 throw logMutationFailure("mutateDatabase", databaseId, e)
             }
         }
@@ -7452,6 +7457,7 @@ class KeePassKdbxService(
                     targetRevision = encodedRevision,
                     expectedSourceRevision = expectedSourceRevision,
                     checkBeforeCommit = checkBeforeCommit,
+                    preflightSource = verifySourceBeforeWrite,
                 )
             }
             var resolvedSourceEtag = sourceEtag
@@ -8222,24 +8228,27 @@ class KeePassKdbxService(
         targetRevision: KeePassSourceRevision,
         expectedSourceRevision: KeePassSourceRevision?,
         checkBeforeCommit: (() -> Unit)? = null,
+        preflightSource: Boolean = true,
     ) {
         val uri = Uri.parse(database.resolvedActiveFilePath())
-        val originalRevision = openExternalInputStream(uri)?.use(KeePassSourceSafety::revisionOf)
-            ?: throw IOException(strings.get(R.string.storage_error_read_database))
-        expectedSourceRevision?.let { expected ->
-            KeePassSourceSafety.requireUnchanged(
-                expectedRevision = expected,
-                currentRevision = originalRevision,
-                sourceLabel = uri.toString(),
-                strings = strings,
-            )
+        // The verified recovery copy hashes the live document immediately before replacement.
+        // A separate preflight is needed for strict writes or when there is no known revision.
+        val originalRevision = if (preflightSource || expectedSourceRevision == null) {
+            val current = openExternalInputStream(uri)?.use(KeePassSourceSafety::revisionOf)
+                ?: throw IOException(strings.get(R.string.storage_error_read_database))
+            if (expectedSourceRevision != null) {
+                KeePassSourceSafety.requireUnchanged(expectedSourceRevision, current, uri.toString(), strings)
+            }
+            current
+        } else {
+            expectedSourceRevision
         }
         val recoveryCopy = openExternalInputStream(uri)?.use { input ->
             recoveryStore.create(database.id, input)
         } ?: throw IOException(strings.get(R.string.storage_error_recovery_copy))
         KeePassSourceSafety.requireUnchanged(
             expectedRevision = originalRevision,
-            currentRevision = KeePassSourceSafety.revisionOf(recoveryCopy.file),
+            currentRevision = recoveryCopy.revision,
             sourceLabel = uri.toString(),
             strings = strings,
         )

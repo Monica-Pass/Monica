@@ -42,6 +42,13 @@ class KeePassMonicaEditorUiTest {
                 .modifyParentGroup { copy(entries = entries.map { it.copy(customIconUuid = customIconUuid) }) }
         }) { model, service, id, room, uri ->
             val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val comparing = InstrumentationRegistry.getArguments().getString("compareKeePassDx") == "true"
+            if (comparing) {
+                val fixture = java.io.File(context.cacheDir, COMPARISON_FIXTURE)
+                context.contentResolver.openInputStream(uri)!!.use { source ->
+                    fixture.outputStream().use { destination -> source.copyTo(destination) }
+                }
+            }
             val security = SecurityManager(context)
             val dao = PasswordDatabase.getDatabase(context).localKeePassDatabaseDao()
             val libraries = LocalKeePassViewModel(context.applicationContext as android.app.Application, dao, security)
@@ -83,6 +90,7 @@ class KeePassMonicaEditorUiTest {
                     fun commits(): Int = context.contentResolver.query(uri, arrayOf("commits"), null, null, null)!!.use {
                         it.moveToFirst(); it.getInt(0)
                     }
+                    setSaveComparisonReadDelay(context.contentResolver, uri)
                     val commitsBeforeSave = commits()
                     // Invoke the same semantics action used by performClick, but time the
                     // handler and navigation callback separately from Compose idle waits.
@@ -121,6 +129,7 @@ class KeePassMonicaEditorUiTest {
                     assertTrue(room.passwordEntryDao().getPasswordEntriesByKeePassDatabaseSync(id).isEmpty())
                     val saved = service.openNativeBrowser(id).getOrThrow().entry(
                         KeePassNativeEntryIdentity(id, UUID.fromString(row.keepassEntryUuid)))!!
+                    if (comparing) assertComparisonKdf(context.contentResolver, uri)
                     assertEquals(customIconUuid, saved.customIconUuid)
                     assertArrayEquals(customIconBytes, saved.customIcon!!.data)
                     compose.runOnIdle { visible.value = true }

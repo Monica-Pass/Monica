@@ -236,6 +236,96 @@ class KeePassExternalReloadRegressionTest {
         }
     }
 
+    @Test fun editorSaveRejectsAChangeDiscoveredWhileCreatingTheRecoveryCopy() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
+            val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+            val store = KeePassMonicaPasswordStore(service)
+            val row = store.refresh(id).rows.first()
+            val draft = requireNotNull(store.get(row.id, forEdit = true))
+            val credentials = Credentials.from(EncryptedValue.fromString("Synthetic KDBX deletion test"))
+            val original = resolver.openInputStream(uri)!!.use { KeePassDatabase.decode(it, credentials) }
+            val replacement = java.io.ByteArrayOutputStream().use { output ->
+                original.modifyParentGroup { copy(entries = entries.dropLast(1)) }.encode(output)
+                output.toByteArray()
+            }
+            resolver.call(uri, "replace-on-read", uri.toString(), android.os.Bundle().apply {
+                putByteArray("bytes", replacement)
+                putInt("read", 1)
+            })
+            val writes = counter(uri, "commits")
+            val result = runCatching { store.save(id, listOf(draft.copy(title = "Stale draft")), emptyMap()) }
+            assertTrue(result.exceptionOrNull()?.hasKeePassSourceChangedCause() == true)
+            assertEquals(writes, counter(uri, "commits"))
+            assertArrayEquals(replacement, resolver.openInputStream(uri)!!.use { it.readBytes() })
+        }
+    }
+
+    @Test fun cancellationDuringRecoveryReadPreventsEditorCommit() = runBlocking {
+        assertInterruptedSavePreservesSource { save -> save.cancel() }
+    }
+
+    @Test fun lockAndUnlockDuringRecoveryReadPreventsEditorCommit() = runBlocking {
+        assertInterruptedSavePreservesSource {
+            SessionManager.markLocked()
+            SessionManager.markUnlocked()
+        }
+    }
+
+    private suspend fun assertInterruptedSavePreservesSource(interrupt: (kotlinx.coroutines.Job) -> Unit) = coroutineScope {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
+            val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+            val store = KeePassMonicaPasswordStore(service)
+            val row = store.refresh(id).rows.first()
+            val draft = requireNotNull(store.get(row.id, forEdit = true))
+            val original = resolver.openInputStream(uri)!!.use { it.readBytes() }
+            val commits = counter(uri, "commits")
+            resolver.call(uri, "block-read", uri.toString(), null)
+            val save = async(Dispatchers.IO) {
+                runCatching { store.save(id, listOf(draft.copy(title = "Interrupted edit")), emptyMap()) }
+            }
+            try {
+                withTimeout(10000) { while (counter(uri, "read_blocked") == 0) delay(10) }
+                interrupt(save)
+            } finally {
+                resolver.call(uri, "release-read", uri.toString(), null)
+                save.join()
+            }
+            assertTrue(save.isCancelled || save.await().isFailure)
+            assertEquals(commits, counter(uri, "commits"))
+            assertArrayEquals(original, resolver.openInputStream(uri)!!.use { it.readBytes() })
+        }
+    }
+
+    @Test fun editorSaveReadsTheRecoverySourceAndTheCommittedFileOnceEach() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
+            val store = KeePassMonicaPasswordStore(service)
+            val row = store.refresh(id).rows.first()
+            val draft = requireNotNull(store.get(row.id, forEdit = true))
+            val reads = counter(uri, "reads")
+            val writes = counter(uri, "commits")
+            val saved = store.save(id, listOf(draft.copy(title = "Verified editor change")), emptyMap()).single()
+            assertEquals("Verified editor change", saved.title)
+            assertEquals(reads + 2, counter(uri, "reads"))
+            assertEquals(writes + 1, counter(uri, "commits"))
+        }
+    }
+
+    @Test fun externalReloadAfterSaveReflectsDeletedPasswords() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
+            val store = KeePassMonicaPasswordStore(service)
+            val before = store.refresh(id)
+            val draft = requireNotNull(store.get(before.rows.first().id, forEdit = true))
+            store.save(id, listOf(draft.copy(title = "Saved by Monica")), emptyMap())
+            assertEquals(300, store.refresh(id).rows.size)
+
+            externalDelete(uri)
+            assertTrue(store.checkForExternalChanges(id))
+            val reloaded = store.refresh(id)
+            assertTrue(reloaded.rows.isEmpty())
+            assertTrue(requireNotNull(reloaded.passwordProjection).passwords.isEmpty())
+        }
+    }
+
     @Test fun explicitSaveWritesOnceAndPreservesDatabaseParameters() = runBlocking {
         KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
             val store = KeePassMonicaPasswordStore(service)

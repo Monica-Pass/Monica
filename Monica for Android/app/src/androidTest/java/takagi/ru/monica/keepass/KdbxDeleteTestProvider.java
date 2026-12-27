@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Disposable local content-URI files; never references user-selected documents. */
 public final class KdbxDeleteTestProvider extends ContentProvider {
+    private final ConcurrentHashMap<String, Integer> readDelaysMs = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicInteger> reads = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicInteger> writes = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicInteger> commits = new ConcurrentHashMap<>();
@@ -64,6 +65,8 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         File f = file(uri);
         if (!mode.contains("w")) {
+            int delayMs = readDelaysMs.getOrDefault(f.getName(), 0);
+            if (delayMs > 0) android.os.SystemClock.sleep(delayMs);
             AtomicInteger blockCountdown = blockReadCountdown.get(f.getName());
             if (blockCountdown != null && blockCountdown.decrementAndGet() == 0) {
                 blockReadCountdown.remove(f.getName());
@@ -122,6 +125,12 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
     @Override public Bundle call(String method, String arg, Bundle extras) {
         File f = file(Uri.parse(arg));
         switch (method) {
+            case "set-read-delay":
+                int delayMs = extras == null ? 0 : extras.getInt("delayMs");
+                if (delayMs < 0 || delayMs > 1000) throw new IllegalArgumentException("Invalid fixture delay");
+                if (delayMs == 0) readDelaysMs.remove(f.getName());
+                else readDelaysMs.put(f.getName(), delayMs);
+                break;
             case "block-read":
                 int read = extras == null ? 1 : extras.getInt("read", 1);
                 if (read < 1) throw new IllegalArgumentException("Positive read ordinal required");
@@ -151,5 +160,9 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
     }
     @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
     @Override public int update(Uri uri, ContentValues values, String s, String[] a) { throw new UnsupportedOperationException(); }
-    @Override public int delete(Uri uri, String s, String[] a) { return file(uri).delete() ? 1 : 0; }
+    @Override public int delete(Uri uri, String s, String[] a) {
+        File fixture = file(uri);
+        readDelaysMs.remove(fixture.getName());
+        return fixture.delete() ? 1 : 0;
+    }
 }
