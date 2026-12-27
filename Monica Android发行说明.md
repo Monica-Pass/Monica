@@ -18,6 +18,7 @@
 - 在设置页直接上滑「账号与同步」浮条即可展开同步概览，无需按住等待。也可横滑展开，展开和收起时均有触觉反馈。
 - Dock 按下时立即显示单层小圆角，松开后平滑变圆。数据库筛选按钮增加触觉反馈，菜单减少首次展开时的动画开销。
 - 切换语言后，卡面编辑器里的亮度、模糊和字体调节数值会按新语言的格式显示。
+- 内置卡面的“查看全部”面板现在直接展开，仅列表可滚动，避免上滑展开时干扰卡面点选。可用关闭按钮或系统返回退出。
 - 开启自动匹配时也可直接点选内置卡面。点选后会关闭自动匹配、立即更新预览并提供触觉反馈。连续切换卡面时只在保存时处理最终选中的图片，避免按钮闪烁和页面跳动。
 - 从订阅中选择卡面或图标时，即使图片仍在加载或订阅正在刷新，也可用左上角箭头或系统返回键取消请求并回到订阅列表。
 - 修复 Bitwarden 登录项保存两步验证码时可能多出本地副本、同步误报失败的问题。编辑绑定的验证码会打开所属登录项，网页端修改或清空验证码后，验证器列表会按同一保险库内的条目修订时间更新。
@@ -150,6 +151,7 @@
 - Swipe up on Accounts and sync in Settings to open the overview without pausing. You can also swipe toward the start edge. Opening and closing provide haptic feedback.
 - Dock items now show one rounded rectangle on press and smoothly round out on release. Database filter buttons give haptic feedback and the menu initializes fewer animations when opening.
 - The card face editor now updates the number format for brightness, blur and font controls when you switch languages.
+- The built-in card face gallery now opens fully expanded. Only the list scrolls, so dragging the panel no longer interferes with taps. Use the close button or Back to exit.
 - Tapping a built-in card face turns off automatic matching, updates the preview immediately and gives haptic feedback. Only the final selection is encoded when you save, so switching designs no longer makes the controls flash or shift.
 - When choosing a card face or icon from a subscription, use the back arrow or system Back to cancel a pending download or refresh and return to the subscription list.
 - Fixed duplicate local authenticators and spurious sync failures when saving a Bitwarden login with a two-step verification code. Editing a bound code opens its login. After a web edit or removal, the authenticator list uses the latest synced revision of that item in the same vault.

@@ -35,6 +35,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
@@ -164,6 +165,54 @@ class CardFaceCustomizerTest {
         assertTrue(requireNotNull(result.config).hideFooterStart)
         assertTrue(requireNotNull(result.imageBytes).isNotEmpty())
         assertEquals(1280, requireNotNull(result.previewBitmap).width)
+    }
+
+    @Test fun swipeGalleryThenTapLibraryAndReopenSelectedDesign() {
+        showEditor(withImage = false)
+        fun openGallery() {
+            compose.onNodeWithText(previewContext.getString(R.string.card_face_templates))
+                .performScrollTo().assertIsDisplayed().performTouchInput { click() }
+        }
+        fun tile(template: WalletFaceTemplate) = compose.onNodeWithTag("wallet_template_" + template.ordinal)
+        openGallery()
+        val transit = tile(WalletFaceTemplate.Transit)
+        transit.performScrollTo().performTouchInput { click() }
+        transit.assertDoesNotExist()
+        openGallery()
+        transit.assertIsSelected()
+        val sunset = tile(WalletFaceTemplate.Sunset)
+        sunset.performScrollTo().performTouchInput { click() }
+        sunset.assertDoesNotExist()
+        compose.onNodeWithTag("wallet_template_strip_" + WalletFaceTemplate.Sunset.ordinal).assertIsSelected()
+        compose.onNodeWithTag("wallet_template_strip_" + WalletFaceTemplate.Transit.ordinal)
+            .performScrollTo().performTouchInput { click() }
+        openGallery()
+        val library = tile(WalletFaceTemplate.Library)
+        transit.assertIsSelected().performScrollTo().assertIsDisplayed()
+        // Tap promptly after an upward swipe, without waiting for animations to settle.
+        compose.mainClock.autoAdvance = false
+        try {
+            transit.performTouchInput {
+                swipe(center, center.copy(y = center.y - height * 2.5f), durationMillis = 180)
+            }
+            compose.mainClock.advanceTimeBy(112)
+            library.assertIsDisplayed().performTouchInput { click() }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        library.assertDoesNotExist()
+        compose.onNodeWithTag("wallet_template_strip_" + WalletFaceTemplate.Library.ordinal).assertIsSelected()
+        openGallery()
+        library.assertIsSelected()
+        compose.onNodeWithTag("wallet_template_close").performTouchInput { click() }
+        library.assertDoesNotExist()
+        openGallery()
+        library.assertIsSelected().performScrollTo().performTouchInput { click() }
+        library.assertDoesNotExist()
+        val saved = saveArtwork()
+        assertTrue(requireNotNull(saved.imageBytes).isNotEmpty())
+        val pixel = requireNotNull(saved.previewBitmap).getPixel(10, 10)
+        assertTrue(Color.red(pixel) > Color.blue(pixel))
     }
 
     @Test fun builtInDesignCanBeSelectedFromAllTemplatesWhileAutoMatchIsOn() {

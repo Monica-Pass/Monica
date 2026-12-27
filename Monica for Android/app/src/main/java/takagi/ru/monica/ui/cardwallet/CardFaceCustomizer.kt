@@ -51,6 +51,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -428,9 +430,26 @@ private fun BuiltInDesigns(active: ArtworkOrigin?, enabled: Boolean, onSelect: (
         }
     }
     if (showAll) {
-        ModalBottomSheet(onDismissRequest = { showAll = false }) {
-            Text(stringResource(R.string.card_face_templates), Modifier.padding(horizontal = 20.dp),
-                style = MaterialTheme.typography.titleLarge)
+        // Keep the gallery stationary so only its list handles vertical gestures.
+        ModalBottomSheet(
+            onDismissRequest = { showAll = false },
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+            sheetGesturesEnabled = false,
+            dragHandle = null,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.card_face_templates), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = { showAll = false }, modifier = Modifier.testTag("wallet_template_close")) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
+                }
+            }
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()).selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 builtInTemplates.chunked(2).forEach { pair ->
