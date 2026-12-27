@@ -13,6 +13,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import takagi.ru.monica.data.*
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.ServerTransport
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -254,6 +255,8 @@ class CloudFullBackupSafetyInstrumentedTest {
                 }
                 MockWebServer().use { server ->
                     server.start()
+                    ServerTransport.setHttp(context, true)
+                    ServerTransport.attach(context)
                     val webdav = WebDavHelper(context)
                     field(webdav, "serverUrl", server.url("/").toString().trimEnd('/'))
                     field(webdav, "sardine", com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine())
@@ -331,7 +334,11 @@ class CloudFullBackupSafetyInstrumentedTest {
                 downloaded.writeBytes(archive.readBytes().copyOf(archive.length().toInt() / 2))
                 assertTrue(archiveHelper.restoreFromBackupFile(downloaded, "synthetic archive password",
                     restoreMonicaConfig = false, importDataOnly = true).isFailure)
-            } finally { archive.delete(); downloaded.delete() }
+            } finally {
+                ServerTransport.attach(base)
+                archive.delete()
+                downloaded.delete()
+            }
         }
     }
 }

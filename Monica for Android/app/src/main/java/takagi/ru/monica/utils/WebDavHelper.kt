@@ -3553,10 +3553,8 @@ class WebDavHelper(
                                 pendingCustomFields.putAll(imported.customFields)
                                 backupPasswordCount += imported.passwords.size
                                 restoredPasswordCount += imported.passwords.size
-                            } else if (expectedPasswordCount == null) {
-                                // Legacy archives have no count manifest. Check their redundant CSV
-                                // without retaining a second list of decrypted passwords.
-                                require(readPasswordCsv(csvFile) == jsonCount)
+                            } else {
+                                require(readPasswordCsv(csvFile, compareWith = entries) == jsonCount)
                             }
                         }
                     } catch (e: CancellationException) {
@@ -5174,6 +5172,7 @@ class WebDavHelper(
 
     private fun readPasswordCsv(
         file: File,
+        compareWith: RestoreParsedEntries? = null,
         accept: ((PasswordEntry, List<CustomFieldBackupEntry>) -> Unit)? = null,
     ): Int {
         var count = 0
@@ -5184,14 +5183,49 @@ class WebDavHelper(
             val header = fields.map { it.trim().lowercase(Locale.ROOT) }
             val chromeColumns = listOf("name", "url", "username", "password", "note", "email", "phone", "custom_fields")
             if (format == PasswordCsvFormat.UNKNOWN) {
-                require(header.take(3) != chromeColumns.take(3))
+                // A damaged or reordered header must not become the first credential.
+                val labels = chromeColumns + listOf("title", "website", "notes", "type", "data", "id")
+                require(header.distinct().count { it in labels } < 2)
             } else {
                 require(header.distinct().size == header.size)
+                // The two older decoders use positions, not a column lookup.
+                when (format) {
+                    PasswordCsvFormat.APP_EXPORT -> require(header.take(4) == listOf("id", "type", "title", "data"))
+                    PasswordCsvFormat.LEGACY -> require(header.indexOf("title") == 1 &&
+                        header.indexOf("username") == 3 && header.indexOf("password") == 4)
+                    else -> Unit
+                }
             }
-            val indexes = if (format == PasswordCsvFormat.CHROME) chromeColumns.map(header::indexOf) else null
+            val indexes = if (format == PasswordCsvFormat.CHROME) {
+                require("note" !in header || "notes" !in header)
+                chromeColumns.map { column ->
+                    header.indexOf(if (column == "note" && "notes" in header) "notes" else column)
+                }
+            } else null
             val customIndex = when (format) {
                 PasswordCsvFormat.UNKNOWN -> if (fields.size == 8) 7 else -1
                 else -> header.indexOf("custom_fields")
+            }
+
+            // Consume a multiset, since ZIP order is independent of CSV order and identical
+            // logins may have different field owners. Older exports have no custom field column.
+            data class CopyKey(
+                val name: String, val url: String, val username: String, val password: String,
+                val notes: String?, val email: String?, val phone: String?,
+                val custom: List<CustomFieldBackupEntry>?,
+            )
+            fun key(entry: PasswordEntry, custom: List<CustomFieldBackupEntry>) = CopyKey(
+                entry.title.ifBlank { entry.website.ifBlank { entry.username } }.trim(),
+                entry.website.trim(), entry.username, entry.password,
+                entry.notes.takeIf { "note" in header || "notes" in header },
+                entry.email.trim().takeIf { "email" in header },
+                entry.phone.trim().takeIf { "phone" in header },
+                custom.takeIf { customIndex >= 0 },
+            )
+            val remaining = compareWith?.let { entries ->
+                entries.passwordsWithMetadata.asSequence().map { it.first }.filterNot { it.isDeleted }
+                    .groupingBy { key(it, entries.pendingCustomFields[it.id].orEmpty()) }
+                    .eachCountTo(mutableMapOf())
             }
 
             fun parse(row: List<String>) {
@@ -5205,6 +5239,12 @@ class WebDavHelper(
                 val value = row.getOrNull(customIndex).orEmpty()
                 val custom = if (value.isEmpty()) emptyList()
                     else Json.decodeFromString<List<CustomFieldBackupEntry>>(value)
+                require(entry.hasBackupContent() || custom.isNotEmpty())
+                if (remaining != null) {
+                    val copy = key(entry, custom)
+                    val left = requireNotNull(remaining[copy])
+                    if (left == 1) remaining.remove(copy) else remaining[copy] = left - 1
+                }
                 accept?.invoke(entry, custom)
                 count++
             }
@@ -5214,10 +5254,20 @@ class WebDavHelper(
                 val record = reader.read() ?: break
                 if (record.isNotBlank()) parse(CsvRecords.fields(record, allowQuotePadding = true))
             }
+            require(remaining.isNullOrEmpty())
         }
         require(count > 0)
         return count
     }
+
+    // The serializer omits defaults. A passwordless login is valid, but an empty
+    // object, an ID alone or a row of delimiters must not authorize replacement.
+    private fun PasswordEntry.hasBackupContent() =
+        title.isNotBlank() || username.isNotEmpty() || password.isNotEmpty() ||
+            website.isNotBlank() || email.isNotBlank() || phone.isNotBlank() || notes.isNotEmpty() ||
+            passkeyBindings.isNotEmpty() || ssoProvider.isNotEmpty() || wifiMetadata.isNotEmpty() ||
+            sshKeyData.isNotEmpty() || authenticatorKey.isNotEmpty() || appPackageName.isNotBlank() ||
+            boundNoteId != null || creditCardNumber.isNotEmpty() || addressLine.isNotBlank()
 
     private fun restorePasswordFromJson(
         file: File,
@@ -5227,6 +5277,7 @@ class WebDavHelper(
             val content = CsvRecords.utf8Reader(file.inputStream()).use { it.readText() }
             val backup = Json { ignoreUnknownKeys = true }.decodeFromString<PasswordBackupEntry>(content)
             val entry = restorePasswordAsMonicaLocal(backup)
+            require(entry.hasBackupContent() || backup.customFields.isNotEmpty())
             require(entries.passwordIds.add(backup.id))
             if (backup.customFields.isNotEmpty()) entries.pendingCustomFields[backup.id] = backup.customFields
             entry to backup.categoryName

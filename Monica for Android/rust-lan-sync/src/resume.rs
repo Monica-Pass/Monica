@@ -419,6 +419,7 @@ impl Partial {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(super) fn discard(self) -> Result<()> {
         std::fs::remove_file(&self.path).map_err(|_| "storage_remove_failed")
     }

@@ -2,8 +2,8 @@
 //! An invitation is a one-session, 256-bit secret and must never be advertised or logged.
 
 mod assets;
-mod exact_json;
 mod discovery;
+mod exact_json;
 mod network;
 mod peering;
 mod replica;

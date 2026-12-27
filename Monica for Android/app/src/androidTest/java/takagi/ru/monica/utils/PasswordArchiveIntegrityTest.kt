@@ -169,11 +169,55 @@ class PasswordArchiveIntegrityTest : MdbxAutofillFixture() {
             "$header,custom_fields\r\nBroken,b,u,p,n,{".toByteArray(),
             "$header,custom_fields\r\nBroken,b,u,p,n".toByteArray(),
             "name,url,username,note\r\nBroken,b,u,n".toByteArray(),
+            "$header\r\n,,,,".toByteArray(),
             header.toByteArray(),
         )
         val noteJson = """{"id":1,"title":"Fixture-Note","itemData":"text"}""".toByteArray()
         invalid.forEach { reject(zip(mapOf("passwords.csv" to it, "notes/one.json" to noteJson)), rows) }
         reject(zip(mapOf("passwords.csv" to valid.toByteArray(), "Monica_a_password.csv" to valid.toByteArray())), rows)
+    }
+
+    @Test fun incompleteHeadersCannotBecomePasswordRows() = runBlocking {
+        val rows = seed()
+        for (csv in listOf(
+            "username,name,url,note\nu,Site,https://a.invalid,hello",
+            "name,url,password,note\nSite,https://a.invalid,secret,hello",
+            "name,url,username,passwrod,notes\nSite,https://a.invalid,u,secret,hello",
+        )) reject(zip(mapOf("passwords.csv" to csv.toByteArray())), rows)
+    }
+
+    @Test fun emptyPasswordObjectsCannotSatisfyTheManifestCount() = runBlocking {
+        val rows = seed()
+        val all = contents(export(rows))
+        val key = all.keys.first { "/passwords/" in it }
+        val empty = all + (key to "{}".toByteArray())
+        reject(zip(empty.filterKeys { !it.endsWith(".csv") }), rows)
+        reject(zip(empty), rows)
+    }
+
+    @Test fun conflictingPasswordCopiesBlockReplacementEvenWithMatchingCounts() = runBlocking {
+        val rows = seed()
+        val all = contents(export(rows))
+        val key = all.keys.first { "/passwords/" in it }
+        for (name in listOf("password", "customFields", "notes")) {
+            val changed = org.json.JSONObject(all.getValue(key).decodeToString()).apply { remove(name) }
+            val damaged = all + (key to changed.toString().toByteArray())
+            reject(zip(damaged), rows)
+            reject(zip(damaged - "monica_passwords.json"), rows)
+        }
+    }
+
+    @Test fun legacyRowsAndPasswordlessLoginsRemainReadable() = runBlocking {
+        val csv = "Site,https://a.invalid,user,,notes here\nSecond,https://b.invalid,user,secret,other"
+        val result = helper.restoreFromBackupFile(zip(mapOf("passwords.csv" to csv.toByteArray())),
+            overwrite = true, restoreMonicaConfig = false).getOrThrow()
+        result.content.portableAttachments.use {
+            check(result.content.passwords.map { it.password } == listOf("", "secret"))
+        }
+        val row = """{"id":12,"title":"Passwordless","username":"user"}"""
+        val json = helper.restoreFromBackupFile(zip(mapOf("passwords/a.json" to row.toByteArray())),
+            overwrite = true, restoreMonicaConfig = false).getOrThrow()
+        json.content.portableAttachments.use { check(json.content.passwords.single().password.isEmpty()) }
     }
 
     @Test fun ordinaryTextAndNonstandardColumnOrderSurvive() = runBlocking {

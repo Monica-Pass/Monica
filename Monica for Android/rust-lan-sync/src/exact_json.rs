@@ -16,6 +16,7 @@ pub fn from_str(input: &str) -> serde_json::Result<Value> {
     from_raw(raw, 0)
 }
 
+#[cfg(test)]
 pub fn from_slice(input: &[u8]) -> serde_json::Result<Value> {
     let raw: &RawValue = serde_json::from_slice(input)?;
     from_raw(raw, 0)
@@ -44,6 +45,15 @@ fn from_raw(raw: &RawValue, depth: usize) -> serde_json::Result<Value> {
         }
         _ => serde_json::from_str(raw.get()),
     }
+}
+
+/// Decode opaque replica data as raw JSON so literal private serde marker keys stay objects.
+pub(crate) fn deserialize<'de, D>(deserializer: D) -> Result<Value, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Box::<RawValue>::deserialize(deserializer)?;
+    from_str(raw.get()).map_err(serde::de::Error::custom)
 }
 
 #[cfg(test)]
@@ -90,10 +100,4 @@ mod tests {
         assert!(from_slice(&[0xff]).is_err());
         assert!(from_str(&format!("{}0{}", "[".repeat(128), "]".repeat(128))).is_err());
     }
-}
-
-/// Decode opaque replica data as raw JSON so literal private serde marker keys stay objects.
-pub(crate) fn deserialize<'de,D>(deserializer:D)->Result<Value,D::Error> where D:serde::Deserializer<'de> {
- let raw=Box::<RawValue>::deserialize(deserializer)?;
- from_str(raw.get()).map_err(serde::de::Error::custom)
 }

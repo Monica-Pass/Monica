@@ -21,8 +21,8 @@ pub fn derive_keepass_aes(key: &[u8], seed: &[u8], rounds: u64) -> Result<[u8; 3
         cipher.encrypt_blocks(&mut blocks);
     }
     let mut digest = Sha256::new();
-    digest.update(&blocks[0]);
-    digest.update(&blocks[1]);
+    digest.update(blocks[0].as_slice());
+    digest.update(blocks[1].as_slice());
     let result = digest.finalize().into();
     for block in &mut blocks {
         block.as_mut_slice().zeroize();

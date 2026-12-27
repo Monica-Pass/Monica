@@ -15,6 +15,7 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
@@ -59,6 +60,7 @@ class CardFaceCustomizerTest {
     @get:Rule val compose = createComposeRule()
     private val appContext get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val configuration get() = Configuration(appContext.resources.configuration).apply { setLocale(Locale.SIMPLIFIED_CHINESE) }
+    private val editorConfiguration by lazy { mutableStateOf(configuration) }
     private val previewContext get() = appContext.createConfigurationContext(configuration)
     private val applied = AtomicReference<CardFaceEditResult>()
 
@@ -74,7 +76,7 @@ class CardFaceCustomizerTest {
             CompositionLocalProvider(
                 LocalContext provides localized,
                 LocalResources provides localized.resources,
-                LocalConfiguration provides configuration,
+                LocalConfiguration provides editorConfiguration.value,
                 LocalActivityResultRegistryOwner provides pickerOwner
             ) {
                 MonicaTheme(darkTheme = false) {
@@ -204,6 +206,23 @@ class CardFaceCustomizerTest {
         compose.onNodeWithText(previewContext.getString(R.string.save)).activate()
         compose.waitUntil(10_000) { applied.get() != null }
         return requireNotNull(applied.get())
+    }
+
+    @Test fun effectPercentageUpdatesWhenOnlyTheConfigurationLocaleChanges() {
+        showEditor(withImage = false)
+        compose.onNodeWithText(previewContext.getString(R.string.card_style_match)).activate()
+        compose.onNodeWithText(previewContext.getString(R.string.card_style_effects)).activate()
+        val slider = compose.onNodeWithContentDescription(previewContext.getString(R.string.card_style_brightness))
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(82f) }
+        fun assertPercentage(locale: Locale) {
+            val expected = java.text.NumberFormat.getPercentInstance(locale).format(0.82)
+            assertEquals(expected, slider.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        }
+        assertPercentage(Locale.SIMPLIFIED_CHINESE)
+        compose.runOnIdle {
+            editorConfiguration.value = configuration.apply { setLocale(Locale.FRANCE) }
+        }
+        assertPercentage(Locale.FRANCE)
     }
 
     @Test fun layoutAndEffectsSaveWithoutAnImage() {

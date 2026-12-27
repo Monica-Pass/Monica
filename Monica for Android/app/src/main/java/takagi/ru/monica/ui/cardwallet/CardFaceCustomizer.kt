@@ -70,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -154,6 +155,7 @@ fun CardFaceCustomizer(
     onApply: (CardFaceEditResult) -> Unit
 ) {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     var config by remember { mutableStateOf(initialConfig ?: CardFaceConfig()) }
     var tab by remember { mutableStateOf(FaceTab.Design) }
@@ -341,14 +343,14 @@ fun CardFaceCustomizer(
                                     }
                                     FaceTab.Effects -> {
                                         EffectSlider(R.string.card_style_brightness, Icons.Rounded.Brightness6,
-                                            config.brightness, 50f..150f, true, editable) { config = config.copy(brightness = it) }
+                                            config.brightness, 50f..150f, true, editable, locale) { config = config.copy(brightness = it) }
                                         EffectSlider(R.string.card_style_blur, Icons.Rounded.BlurOn,
-                                            config.blur, 0f..100f, false, editable) { config = config.copy(blur = it) }
+                                            config.blur, 0f..100f, false, editable, locale) { config = config.copy(blur = it) }
                                         TextButton(enabled = editable, onClick = { config = config.copy(brightness = 100, blur = 0) }) {
                                             Text(stringResource(R.string.card_style_reset_effects))
                                         }
                                     }
-                                    FaceTab.Info -> FaceInformation(previewData, config, editable) { config = it }
+                                    FaceTab.Info -> FaceInformation(previewData, config, editable, locale) { config = it }
                                 }
                             }
                         }
@@ -508,7 +510,8 @@ private fun FaceTabs(tab: FaceTab, showTabIcons: Boolean, select: (FaceTab) -> U
 
 @Composable
 private fun FaceInformation(
-    previewData: CardFacePreviewData, current: CardFaceConfig, editable: Boolean, update: (CardFaceConfig) -> Unit,
+    previewData: CardFacePreviewData, current: CardFaceConfig, editable: Boolean, locale: java.util.Locale,
+    update: (CardFaceConfig) -> Unit,
 ) {
     val choices = listOf(
         stringResource(R.string.card_face_display_all),
@@ -524,9 +527,9 @@ private fun FaceInformation(
         Text(stringResource(R.string.card_style_font), Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         EffectSlider(R.string.card_style_weight, Icons.Rounded.FormatBold, current.weight, 300f..900f,
-            first = true, enabled = editable, steps = 11, percentage = false) { update(current.copy(weight = it)) }
+            first = true, enabled = editable, locale = locale, steps = 11, percentage = false) { update(current.copy(weight = it)) }
         EffectSlider(R.string.card_style_width, Icons.Rounded.SwapHoriz, current.width, 50f..150f,
-            first = false, enabled = editable, steps = 9) { update(current.copy(width = it)) }
+            first = false, enabled = editable, locale = locale, steps = 9) { update(current.copy(width = it)) }
         Spacer(Modifier.height(10.dp))
     }
     if (current.displayMode == CardFaceDisplayMode.ALL) {
@@ -603,12 +606,12 @@ private fun faceGroupShape(first: Boolean) = RoundedCornerShape(
 @Composable
 private fun EffectSlider(
     title: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, value: Int,
-    range: ClosedFloatingPointRange<Float>, first: Boolean, enabled: Boolean, steps: Int = 0, percentage: Boolean = true,
+    range: ClosedFloatingPointRange<Float>, first: Boolean, enabled: Boolean, locale: java.util.Locale,
+    steps: Int = 0, percentage: Boolean = true,
     change: (Int) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val label = stringResource(title)
-    val locale = LocalContext.current.resources.configuration.locales[0]
     val display = if (percentage) java.text.NumberFormat.getPercentInstance(locale).format(value / 100.0)
         else java.text.NumberFormat.getIntegerInstance(locale).format(value)
     Column(Modifier.fillMaxWidth().clip(faceGroupShape(first)).background(colors.surfaceContainer)

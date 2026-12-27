@@ -14,6 +14,7 @@
 - 点击自定义的 Dock 小 FAB 或设置页预览中的小 FAB 时，会按应用的触觉反馈设置轻振。
 - 在设置页直接上滑「账号与同步」浮条即可展开同步概览，无需按住等待。也可横滑展开，展开和收起时均有触觉反馈。
 - Dock 按下时立即显示单层小圆角，松开后平滑变圆。数据库筛选按钮增加触觉反馈，菜单减少首次展开时的动画开销。
+- 切换语言后，卡面编辑器里的亮度、模糊和字体调节数值会按新语言的格式显示。
 - 开启自动匹配时也可直接点选内置卡面。点选后会关闭自动匹配、立即更新预览并提供触觉反馈。连续切换卡面时只在保存时处理最终选中的图片，避免按钮闪烁和页面跳动。
 - 从订阅中选择卡面或图标时，即使图片仍在加载或订阅正在刷新，也可用左上角箭头或系统返回键取消请求并回到订阅列表。
 - 修复 Bitwarden 登录项保存两步验证码时可能多出本地副本、同步误报失败的问题。编辑绑定的验证码会打开所属登录项，网页端修改或清空验证码后，验证器列表会按同一保险库内的条目修订时间更新。
@@ -85,7 +86,7 @@
 
 ### 局域网同步与备份恢复
 
-- 修复旧版 CSV 引号外空格导致密码漏恢复的问题，保留受保护的自定义字段和包含内部标记的普通备注。替换本地数据前检查密码列和备份数量，发现列缺失或数量不符时阻止覆盖。
+- 修复旧版 CSV 引号外空格导致密码漏恢复的问题，保留受保护的自定义字段和包含内部标记的普通备注。替换本地数据前检查密码列和记录数量。表头缺列、密码记录为空或 JSON 与 CSV 中的登录信息、备注或自定义字段不一致时，停止覆盖。
 - 修复部分 Steam 和其他验证器同步到新设备后无法再次备份的问题。接收前会检查旧同步包中的设备专属密文，遇到无法读取的字段时保留原记录。已同步到本机且无法解密的旧记录仍需从可读取的原设备或有效备份恢复。
 - 补齐验证器自定义图标和回收站图片的备份。缺少所需文件时，WebDAV 会在上传前停止。修复已归档密码的时间识别，并减少重复恢复和回同步产生的重复笔记与文件夹。
 
@@ -142,6 +143,7 @@
 - Custom Dock FABs and their previews now follow the app’s haptic feedback settings when tapped.
 - Swipe up on Accounts and sync in Settings to open the overview without pausing. You can also swipe toward the start edge. Opening and closing provide haptic feedback.
 - Dock items now show one rounded rectangle on press and smoothly round out on release. Database filter buttons give haptic feedback and the menu initializes fewer animations when opening.
+- The card face editor now updates the number format for brightness, blur and font controls when you switch languages.
 - Tapping a built-in card face turns off automatic matching, updates the preview immediately and gives haptic feedback. Only the final selection is encoded when you save, so switching designs no longer makes the controls flash or shift.
 - When choosing a card face or icon from a subscription, use the back arrow or system Back to cancel a pending download or refresh and return to the subscription list.
 - Fixed duplicate local authenticators and spurious sync failures when saving a Bitwarden login with a two-step verification code. Editing a bound code opens its login. After a web edit or removal, the authenticator list uses the latest synced revision of that item in the same vault.
@@ -213,7 +215,7 @@
 
 ### Nearby sync and backup restore
 
-- Restoring older CSV backups now accepts spaces outside quotes and preserves protected custom fields and ordinary notes containing metadata markers. Before replacing local data, Monica checks password columns and available counts to catch incomplete rows and missing files.
+- Restoring older CSV backups now accepts spaces outside quotes and preserves protected custom fields and ordinary notes containing metadata markers. Monica stops replacement if a password column or record is missing, a record is empty, or the JSON and CSV copies disagree on credentials, notes or custom fields.
 - Fixed a problem that prevented some Steam and other authenticator entries from being backed up after sync. Monica checks older transfers for device-specific encrypted fields before merging and preserves unreadable records. Previously synced records that cannot be decrypted still require a readable source device or a valid backup.
 - Backups now include uploaded authenticator icons and images in the trash. WebDAV stops before upload if required files are missing. Fixed timestamp handling for archived passwords and reduced duplicate notes and folders after repeated restores and syncs.
 
