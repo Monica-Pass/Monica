@@ -35,6 +35,16 @@ class SteamLoginSafetyTest {
     private var beginError = 1
     private var codeError = 1
     private var addError = 29
+    private var activationStatus = 2L
+    private var activated = true
+    private var wantMore = false
+    private var onFinalize: () -> Unit = {}
+    private val saved = mutableListOf<Pair<Long?, Boolean>>()
+    private val enrollment = SteamLoginImportService.Enrollment({ true }) { draft, id, pending ->
+        check(draft.payload.steamGuardJson.contains("fixture-recovery"))
+        saved += id to pending
+        7L
+    }
     private var needsCode = false
     private var incomplete = false
     private var offline = false
@@ -67,7 +77,22 @@ class SteamLoginSafetyTest {
                 body.writeString(4, "fixture.$sub.test")
                 body.writeString(3, "fixture")
             }
-            "AddAuthenticator" -> result = addError
+            "AddAuthenticator" -> {
+                result = addError
+                if (result == 1) {
+                    body.writeBytes(1, ByteArray(20) { it.toByte() })
+                    body.writeFixed64(2, 42)
+                    body.writeString(3, "fixture-recovery")
+                    body.writeVarint(10, 1)
+                    body.writeVarint(12, 3)
+                }
+            }
+            "FinalizeAddAuthenticator" -> {
+                onFinalize()
+                body.writeBool(1, activated)
+                body.writeBool(2, wantMore)
+                body.writeVarint(4, activationStatus)
+            }
             "RemoveAuthenticatorViaChallengeStart" -> Unit
             "RemoveAuthenticatorViaChallengeContinue" -> result = 84
             else -> error("Unexpected request $method")
@@ -141,9 +166,99 @@ class SteamLoginSafetyTest {
         val transfer = attempts.map { it.await() }.filterIsInstance<LoginResult.ChallengeRequired>().single()
         assertEquals(1, calls.count { it == "AddAuthenticator" })
         assertEquals(1, calls.count { it == "RemoveAuthenticatorViaChallengeStart" })
-        assertTrue(service.submitSteamGuardCode(transfer.pendingSessionId, "demo", transfer.challenges.single().confirmationType) is LoginResult.Failure)
+        assertTrue(service.submitSteamGuardCode(transfer.pendingSessionId, "demo", transfer.challenges.single().confirmationType, enrollment) is LoginResult.Failure)
         assertEquals(1, calls.count { it == "RemoveAuthenticatorViaChallengeContinue" })
         assertFalse(calls.contains("GenerateAccessTokenForApp"))
+    }
+
+    private suspend fun emailActivation(): LoginResult.ChallengeRequired {
+        addError = 1
+        val consent = service.beginLogin("demo", "fixture") as LoginResult.ChallengeRequired
+        val challenge = service.confirmAuthenticatorImport(consent.pendingSessionId) as LoginResult.ChallengeRequired
+        check(SteamLoginImportService.isAddAuthenticatorEmailActivationType(challenge.challenges.single().confirmationType))
+        return challenge
+    }
+
+    @Test fun completedEmailActivationWithStatusTwoIsConsumedOnce() = runBlocking {
+        val challenge = emailActivation()
+        onFinalize = { check(saved == listOf(null to true)) }
+        val ready = submit(challenge)
+        assertTrue(ready is LoginResult.ReadyForImport)
+        assertTrue((ready as LoginResult.ReadyForImport).payload.steamGuardJson.contains("\"fully_enrolled\":true"))
+        assertEquals(7L, ready.localAccountId)
+        assertEquals(listOf(null to true, 7L to false), saved)
+        assertTrue(submit(challenge) is LoginResult.Failure)
+        assertEquals(1, calls.count { it == "FinalizeAddAuthenticator" })
+    }
+
+    private suspend fun submit(
+        challenge: LoginResult.ChallengeRequired,
+        store: SteamLoginImportService.Enrollment? = enrollment
+    ) = service.submitSteamGuardCode(
+        challenge.pendingSessionId, "fixture", challenge.challenges.single().confirmationType, store
+    )
+
+    @Test fun localFailureCancellationAndLockPreventActivation() = runBlocking {
+        val missingStore = emailActivation()
+        assertTrue(submit(missingStore, null) is LoginResult.Failure)
+        assertTrue(submit(missingStore) is LoginResult.Failure)
+        val broken = SteamLoginImportService.Enrollment({ true }) { _, _, _ -> error("disk full") }
+        assertTrue(submit(emailActivation(), broken) is LoginResult.Failure)
+        var unlocked = true
+        val locking = SteamLoginImportService.Enrollment({ unlocked }) { _, _, _ -> unlocked = false; 7L }
+        assertTrue(submit(emailActivation(), locking) is LoginResult.Failure)
+        val challenge = emailActivation()
+        val cancelled = SteamLoginImportService.Enrollment({ true }) { _, _, _ ->
+            service.clearPendingSession(challenge.pendingSessionId)
+            7L
+        }
+        assertTrue(submit(challenge, cancelled) is LoginResult.Failure)
+        assertFalse(calls.contains("FinalizeAddAuthenticator"))
+    }
+
+    @Test fun failedOrIncompleteResponseKeepsRecoveryAndCannotReplay() = runBlocking {
+        for (scenario in listOf("denied", "more", "timeout", "unknown", "locked", "write")) {
+            saved.clear()
+            calls.clear()
+            val challenge = emailActivation()
+            activated = scenario != "denied"
+            wantMore = scenario == "more"
+            activationStatus = if (scenario == "unknown") 99L else 2L
+            var current = true
+            onFinalize = {
+                if (scenario == "timeout") throw IOException("timeout")
+                if (scenario == "locked") current = false
+            }
+            val writer = SteamLoginImportService.Enrollment({ current }) { result, id, pending ->
+                if (!pending && scenario == "write") error("failed completion")
+                enrollment.save(result, id, pending)
+            }
+            val result = submit(challenge, writer) as LoginResult.Failure
+            assertFalse(scenario, result.retryable)
+            assertTrue(scenario, submit(challenge) is LoginResult.Failure)
+            assertEquals(listOf(null to true), saved)
+            assertEquals(1, calls.count { it == "FinalizeAddAuthenticator" })
+        }
+    }
+
+    @Test fun cancellationDuringActivationConsumesChallenge() = runBlocking {
+        val challenge = emailActivation()
+        onFinalize = { throw kotlinx.coroutines.CancellationException("cancelled") }
+        val failure = runCatching { submit(challenge) }.exceptionOrNull()
+        assertTrue(failure is kotlinx.coroutines.CancellationException)
+        onFinalize = {}
+        assertTrue(submit(challenge) is LoginResult.Failure)
+        assertEquals(listOf(null to true), saved)
+        assertEquals(1, calls.count { it == "FinalizeAddAuthenticator" })
+    }
+
+    @Test fun correctedInvalidCodeReusesRecoveryRow() = runBlocking {
+        val challenge = emailActivation()
+        activationStatus = 89
+        assertTrue((submit(challenge) as LoginResult.Failure).retryable)
+        activationStatus = 1
+        assertTrue(submit(challenge) is LoginResult.ReadyForImport)
+        assertEquals(listOf(null to true, 7L to true, 7L to false), saved)
     }
 
     @Test fun rateLimitedEnrollmentStopsAfterOneAttempt() = runBlocking {

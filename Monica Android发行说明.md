@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复 Steam 邮箱激活成功却提示失败的问题。在线新建或迁入的令牌只保存到本地，完成后可手动移到其他库。新建时先加密保存并回读令牌，再提交激活码。若结果不明，可在本地查看标为「待确认激活」的令牌。
 - 修复常用账号模板内容文字偏小的问题。共享输入框现在跟随主题，默认字号为 16sp，行高为 24sp。 [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232)
 - 主密码、密码编辑、项目凭据、模板密钥和云备份输入框在从左到右显示时也会保留主题字号和行高。 [#233](https://github.com/Monica-Pass/Monica/pull/233)
 - 编辑已有银行卡、证件或账单地址时，在「自定义卡面」中点保存即可单独保存卡面。其他修改和新建条目仍需在编辑页保存。
@@ -135,6 +136,7 @@
 
 ## English
 
+- Fixed a Steam email activation error that could discard a successfully activated authenticator. Online setup and transfers now save to the local vault only. You can move the authenticator afterward. Monica encrypts and verifies new authenticators before submitting the activation code. If the result is unclear, look for “Pending activation” in the local vault.
 - Fixed small text in the common account template editor. Shared input fields now follow the theme, with 16sp text and a 24sp line height by default. [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232)
 - Master password, password editor, project credential, template key and cloud backup fields now retain the theme’s font size and line height when displaying left-to-right text. [#233](https://github.com/Monica-Pass/Monica/pull/233)
 - When editing an existing bank card, document, or billing address, tapping Save in Customize card face now saves just the face. Save other changes and new entries in the main editor.

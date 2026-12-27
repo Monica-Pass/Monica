@@ -12,4 +12,8 @@
     <string name="steam_step_transfer_caution">이전 후에는 기존 인증기의 코드가 무효화되며 Steam에서 거래 및 장터 이용을 일시적으로 제한할 수 있습니다.</string>
     <string name="steam_guard_consent_action">추가 또는 이전</string>
     <string name="steam_online_generate_qr">QR 코드 생성</string>
+    <string name="steam_enrollment_local_only">온라인으로 새로 만들거나 이전한 인증기는 다른 보관함에 저장하지 못해 로그인할 수 없게 되는 일을 방지하기 위해 로컬 보관함에만 저장됩니다. 완료 후 다른 보관함으로 직접 옮길 수 있습니다.</string>
+    <string name="steam_activation_pending_name">활성화 확인 대기 중 · %1$s</string>
+    <string name="steam_activation_save_failed">로컬 사본을 확인할 수 없어 활성화를 중단했습니다.</string>
+    <string name="steam_activation_check_local">다시 시도하기 전에 Steam 화면의 로컬 보관함에서 인증 코드를 확인하세요.</string>
 </resources>

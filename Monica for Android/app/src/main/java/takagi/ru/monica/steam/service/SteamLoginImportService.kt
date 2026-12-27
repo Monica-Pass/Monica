@@ -149,6 +149,7 @@ class SteamLoginImportService internal constructor(
         val addRefreshToken: String? = null,
         val addPayload: SteamGuardPayload? = null,
         val addValidateSmsCode: Boolean = true,
+        var pendingLocalId: Long? = null,
         val replaceAccessToken: String? = null,
         val replaceRefreshToken: String? = null
     )
@@ -203,7 +204,8 @@ class SteamLoginImportService internal constructor(
             val steamId: String,
             val payload: SteamGuardPayload,
             val accessToken: String,
-            val refreshToken: String?
+            val refreshToken: String?,
+            val localAccountId: Long? = null
         ) : LoginResult()
 
         data class Failure(
@@ -457,10 +459,16 @@ class SteamLoginImportService internal constructor(
         }
     }
 
-    suspend fun submitSteamGuardCode(
+    internal class Enrollment(
+        val isCurrent: () -> Boolean,
+        val save: suspend (result: LoginResult.ReadyForImport, pendingId: Long?, pending: Boolean) -> Long
+    )
+
+    internal suspend fun submitSteamGuardCode(
         pendingSessionId: String,
         code: String,
-        confirmationType: Int
+        confirmationType: Int,
+        enrollment: Enrollment? = null
     ): LoginResult = submitOnce {
         withContext(Dispatchers.IO) {
             if (pendingSessionId.isBlank()) {
@@ -477,21 +485,10 @@ class SteamLoginImportService internal constructor(
                 if (session.flow == AuthFlow.AWAITING_CONSENT || session.flow == AuthFlow.AUTH_API_QR) {
                     return@runCatching LoginResult.Failure(strings.get(R.string.steam_message_session_invalid), false)
                 }
-                if (session.flow == AuthFlow.ADD_AUTHENTICATOR_FINALIZE) {
-                    logDiag("submit guard code flow=add_finalize")
-                    val finalizeResult = finalizeAddAuthenticator(session, code.trim())
-                    if (finalizeResult is LoginResult.ReadyForImport) {
-                        pendingSessions.remove(pendingSessionId)
-                    }
-                    return@runCatching finalizeResult
-                }
-                if (session.flow == AuthFlow.REPLACE_EXISTING_AUTHENTICATOR) {
-                    logDiag("submit guard code flow=replace_existing")
-                    val replaceResult = continueReplaceAuthenticatorFlow(session, code.trim())
-                    if (replaceResult is LoginResult.ReadyForImport) {
-                        pendingSessions.remove(pendingSessionId)
-                    }
-                    return@runCatching replaceResult
+                if (session.flow == AuthFlow.ADD_AUTHENTICATOR_FINALIZE ||
+                    session.flow == AuthFlow.REPLACE_EXISTING_AUTHENTICATOR
+                ) {
+                    return@runCatching submitEnrollment(pendingSessionId, session, code.trim(), enrollment)
                 }
 
                 logDiag("submit guard code flow=auth_api type=$confirmationType")
@@ -1520,9 +1517,63 @@ class SteamLoginImportService internal constructor(
         )
     }
 
+    private suspend fun submitEnrollment(
+        id: String,
+        session: PendingAuthSession,
+        code: String,
+        enrollment: Enrollment?
+    ): LoginResult {
+        fun expired() = LoginResult.Failure(strings.get(R.string.steam_message_session_expired), false)
+        var removeOnExit = true
+        val result: LoginResult
+        try {
+            if (enrollment == null) return expired()
+            fun current() = pendingSessions[id] === session && enrollment.isCurrent()
+            currentCoroutineContext().ensureActive()
+            if (!current()) return expired()
+            result = if (session.flow == AuthFlow.ADD_AUTHENTICATOR_FINALIZE) {
+                logDiag("submit guard code flow=add_finalize")
+                finalizeAddAuthenticator(session, code) { draft ->
+                    if (!current()) return@finalizeAddAuthenticator false
+                    session.pendingLocalId = enrollment.save(draft, session.pendingLocalId, true)
+                    current()
+                }
+            } else {
+                // Transfers only return the new key in the final response.
+                logDiag("submit guard code flow=replace_existing")
+                continueReplaceAuthenticatorFlow(session, code)
+            }
+            currentCoroutineContext().ensureActive()
+            if (!current()) return expired()
+            if (result is LoginResult.Failure && result.retryable) {
+                removeOnExit = false
+                return result
+            }
+            if (!pendingSessions.remove(id, session)) return expired()
+            removeOnExit = false
+        } finally {
+            // An interrupted or expired activation cannot be submitted again.
+            if (removeOnExit) pendingSessions.remove(id, session)
+        }
+        if (result !is LoginResult.ReadyForImport) return result
+        return try {
+            val localId = enrollment.save(result, session.pendingLocalId, false)
+            currentCoroutineContext().ensureActive()
+            if (enrollment.isCurrent()) result.copy(localAccountId = localId) else expired()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            logDiag("local enrollment completion failed")
+            val message = if (session.pendingLocalId != null) R.string.steam_activation_check_local
+                else R.string.steam_import_failed
+            LoginResult.Failure(strings.get(message), false)
+        }
+    }
+
     private suspend fun finalizeAddAuthenticator(
         session: PendingAuthSession,
-        activationCode: String
+        activationCode: String,
+        persist: suspend (LoginResult.ReadyForImport) -> Boolean
     ): LoginResult {
         if (activationCode.isBlank()) {
             return LoginResult.Failure(strings.get(R.string.steam_message_code_required), retryable = false)
@@ -1536,9 +1587,24 @@ class SteamLoginImportService internal constructor(
         val sharedSecret = payload.sharedSecretOrNull()
             ?: return LoginResult.Failure(strings.get(R.string.steam_message_activation_data), retryable = false)
 
+        val draft = LoginResult.ReadyForImport(
+            session.steamId, payload, session.addImportAccessToken ?: accessToken, session.addRefreshToken
+        )
+        fun uncertain() = LoginResult.Failure(strings.get(R.string.steam_activation_check_local), false)
         logDiag("finalize add authenticator start validateSms=${session.addValidateSmsCode}")
         repeat(2) { attempt ->
             currentCoroutineContext().ensureActive()
+            // Verify the committed encrypted copy before every irreversible request.
+            val saved = try {
+                persist(draft)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                logDiag("local enrollment verification failed")
+                false
+            }
+            currentCoroutineContext().ensureActive()
+            if (!saved) return LoginResult.Failure(strings.get(R.string.steam_activation_save_failed), false)
             val authTime = System.currentTimeMillis() / 1000L
             val authenticatorCode = SteamTotp.generateAuthCode(sharedSecret, authTime)
             val request = SteamProtoWriter().apply {
@@ -1560,15 +1626,13 @@ class SteamLoginImportService internal constructor(
                 ).parse()
             } catch (error: SteamApiException) {
                 logDiag("finalize add authenticator failed eResult=${error.eResult ?: "unknown"}")
-                return LoginResult.Failure(
-                    mapEresultToMessage(error.eResult)
-                        ?: error.message
-                        ?: strings.get(R.string.steam_message_activation_failed)
-                )
+                if (error.eResult == 89) return LoginResult.Failure(strings.get(R.string.steam_message_activation_code_invalid))
+                return uncertain()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 logDiag("finalize add authenticator exception type=${error.javaClass.simpleName}")
-                android.util.Log.e(TAG, "finalizeAddAuthenticator failed: ${error.message}", error)
-                return LoginResult.Failure(error.message ?: strings.get(R.string.steam_message_activation_failed))
+                return uncertain()
             }
 
             val success = fields[1]?.asBool ?: false
@@ -1578,19 +1642,12 @@ class SteamLoginImportService internal constructor(
             if (status == 89) {
                 return LoginResult.Failure(strings.get(R.string.steam_message_activation_code_invalid))
             }
-            if (success && !wantMore && status in listOf(0, 1)) {
-                return LoginResult.ReadyForImport(
-                    steamId = session.steamId,
-                    payload = payload.markFullyEnrolled(),
-                    accessToken = session.addImportAccessToken ?: accessToken,
-                    refreshToken = session.addRefreshToken
-                )
+            // Finalize can report status 2 on completed email activation. AddAuthenticator
+            // and the HTTP x-eresult header have separate error semantics.
+            if (success && !wantMore && status in 0..2) {
+                return draft.copy(payload = payload.markFullyEnrolled())
             }
-            if (!wantMore || status !in listOf(0, 1, 88)) {
-                return LoginResult.Failure(
-                    mapTwoFactorStatusToMessage(status) ?: strings.get(R.string.steam_message_activation_status, status)
-                )
-            }
+            if (!wantMore || status !in listOf(0, 1, 88)) return uncertain()
             // Steam may explicitly require the next time step. Never resend the same code in a loop.
             if (attempt == 0) {
                 val nextStep = authTime + SteamTotp.secondsRemaining(authTime)
@@ -1598,7 +1655,7 @@ class SteamLoginImportService internal constructor(
             }
         }
 
-        return LoginResult.Failure(strings.get(R.string.steam_message_sequential_codes))
+        return uncertain()
     }
 
     private fun SteamGuardPayload.sharedSecretOrNull(): String? {

@@ -12,4 +12,8 @@
     <string name="steam_step_transfer_caution">移轉後，舊驗證器的動態碼會失效，Steam 可能暫時限制交易和市集操作。</string>
     <string name="steam_guard_consent_action">新增或移轉</string>
     <string name="steam_online_generate_qr">產生 QR 碼</string>
+    <string name="steam_enrollment_local_only">線上新增或移入的權杖只能儲存到本機，以免其他資料庫寫入失敗導致無法登入。完成後可手動將權杖移到其他資料庫。</string>
+    <string name="steam_activation_pending_name">待確認啟用 · %1$s</string>
+    <string name="steam_activation_save_failed">無法驗證本機儲存的權杖，已停止啟用。</string>
+    <string name="steam_activation_check_local">請先在 Steam 頁面的本機資料庫查看權杖，驗證動態碼後再決定是否重試。</string>
 </resources>

@@ -3,6 +3,7 @@ package takagi.ru.monica.viewmodel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import takagi.ru.monica.steam.data.SteamAccountRepository
+import takagi.ru.monica.steam.data.localSteamEnrollment
 import takagi.ru.monica.steam.data.SteamDatabase
 import takagi.ru.monica.utils.BackupContentScope
 
@@ -1139,7 +1140,12 @@ class DataExportImportViewModel(
         customName: String? = null
     ): SteamLoginImportState {
         return runSteamLoginStep(customName) {
-            steamLoginImportService.submitSteamGuardCode(pendingSessionId, code, confirmationType)
+            steamLoginImportService.submitSteamGuardCode(
+                pendingSessionId, code, confirmationType,
+                localSteamEnrollment(strings, customName, keepSession = false) {
+                    SteamAccountRepository(SteamDatabase.getDatabase(context).steamAccountDao(), securityManager)
+                }
+            )
         }
     }
 
@@ -1188,7 +1194,7 @@ class DataExportImportViewModel(
                         SteamLoginImportState.Imported(count = count)
                     },
                     onFailure = { error ->
-                        SteamLoginImportState.Failure(error.message ?: strings.get(R.string.import_data_error))
+                        SteamLoginImportState.Failure(strings.get(R.string.steam_activation_check_local), false)
                     }
                 )
             }

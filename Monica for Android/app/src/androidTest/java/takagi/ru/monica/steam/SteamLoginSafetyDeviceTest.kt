@@ -242,6 +242,8 @@ class SteamLoginSafetyDeviceTest {
         compose.onNodeWithContentDescription("备注（可选）").performTextInput("note")
         compose.onNodeWithContentDescription("第三方登录风险").performClick()
         compose.onAllNodes(isDialog()).assertCountEquals(1)
+        compose.onNodeWithText("只能保存到本地", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("手动将令牌移到其他库", substring = true).assertIsDisplayed()
         compose.onNodeWithText("确定").performScrollTo().performClick()
         compose.onNodeWithText("player").assertIsDisplayed()
         val password = compose.onNodeWithContentDescription("密码").fetchSemanticsNode().config

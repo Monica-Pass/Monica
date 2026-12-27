@@ -686,8 +686,14 @@ fun SteamScreen(
         }
     }
 
+    // A provisional local row appears before activation. Dismissing its dialog
+    // would cancel the request and discard a retryable code challenge.
+    LaunchedEffect(uiState.lastEnrolledAccountId) {
+        if (uiState.lastEnrolledAccountId != null) addAccountMethod = null
+    }
     LaunchedEffect(uiState.accounts.size) {
-        if (uiState.accounts.isNotEmpty()) {
+        if (uiState.accounts.isNotEmpty() && addAccountMethod != SteamAddAccountMethod.LOGIN &&
+            addAccountMethod != SteamAddAccountMethod.QR_LOGIN) {
             showAddAccountDialog = false
             addAccountMethod = null
         }

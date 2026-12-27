@@ -34,6 +34,12 @@ interface SteamAccountDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertCopy(account: SteamAccountEntity): Long
 
+    @Transaction
+    suspend fun completeEnrollment(expected: SteamAccountEntity, completed: SteamAccountEntity) {
+        check(expected.id == completed.id && getById(expected.id) == expected)
+        update(completed)
+    }
+
     @Query("UPDATE steam_accounts SET categoryId = :categoryId WHERE id = :id")
     suspend fun moveToCategory(id: Long, categoryId: Long?)
 

@@ -12,4 +12,8 @@
     <string name="steam_step_transfer_caution">Après le transfert, les anciens codes ne fonctionneront plus. Steam peut limiter temporairement les échanges et le marché.</string>
     <string name="steam_guard_consent_action">Ajouter ou transférer</string>
     <string name="steam_online_generate_qr">Générer un code QR</string>
+    <string name="steam_enrollment_local_only">Les authentificateurs créés ou transférés en ligne sont enregistrés uniquement dans le coffre local pour éviter de perdre l’accès en cas d’échec d’écriture dans un autre coffre. Vous pouvez ensuite les déplacer manuellement.</string>
+    <string name="steam_activation_pending_name">Activation à confirmer · %1$s</string>
+    <string name="steam_activation_save_failed">Impossible de vérifier la copie locale. Activation interrompue.</string>
+    <string name="steam_activation_check_local">Vérifiez le code de l’entrée Steam du coffre local avant de réessayer.</string>
 </resources>

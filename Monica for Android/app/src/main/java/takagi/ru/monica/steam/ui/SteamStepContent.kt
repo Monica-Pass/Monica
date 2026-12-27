@@ -223,6 +223,17 @@ internal fun SteamRiskStep() {
             staggerIndex = 1,
         )
         StepNoticeTile(
+            text = stringResource(R.string.steam_enrollment_local_only),
+            icon = Icons.Rounded.Lock,
+            polygon = MaterialShapes.Cookie9Sided,
+            containerColor = baseColor,
+            textColor = colorScheme.onSurface,
+            badgeContainer = colorScheme.primaryContainer,
+            badgeContent = colorScheme.onPrimaryContainer,
+            slot = SteamFieldSlot.MIDDLE,
+            staggerIndex = 2,
+        )
+        StepNoticeTile(
             text = stringResource(R.string.steam_step_risk_alternative),
             icon = Icons.Rounded.Key,
             polygon = MaterialShapes.Cookie6Sided,
@@ -231,7 +242,7 @@ internal fun SteamRiskStep() {
             badgeContainer = colorScheme.secondary,
             badgeContent = colorScheme.onSecondary,
             slot = SteamFieldSlot.BOTTOM,
-            staggerIndex = 2,
+            staggerIndex = 3,
             emphasized = true,
         )
     }
@@ -296,7 +307,8 @@ internal fun SteamTransferStep(steamId: String) {
             emphasized = true,
         )
         StepNoticeTile(
-            text = stringResource(R.string.steam_step_transfer_intro),
+            text = stringResource(R.string.steam_step_transfer_intro) + "\n" +
+                stringResource(R.string.steam_enrollment_local_only),
             icon = Icons.Rounded.Sync,
             polygon = MaterialShapes.Clover4Leaf,
             containerColor = baseColor,

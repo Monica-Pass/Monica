@@ -43,6 +43,7 @@ import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.steam.core.SteamTotp
 import takagi.ru.monica.steam.data.SteamAccount
 import takagi.ru.monica.steam.data.SteamAccountRepository
+import takagi.ru.monica.steam.data.localSteamEnrollment
 import takagi.ru.monica.steam.data.requireSafeMaFileImport
 import takagi.ru.monica.steam.data.SteamBitwardenAccountRecord
 import takagi.ru.monica.steam.data.SteamBitwardenAccountStore
@@ -178,6 +179,7 @@ data class SteamUiState(
     val selectedConfirmationIds: Set<String> = emptySet(),
     val inventoryMarket: SteamInventoryMarketUiState = SteamInventoryMarketUiState(),
     val loginBusy: Boolean = false,
+    val lastEnrolledAccountId: Long? = null,
     val pendingLoginChallenge: SteamLoginChallengeUi? = null,
     val pendingQrLoginChallenge: SteamQrLoginChallengeUi? = null,
     val pendingMaFileSteamIdRequest: SteamMaFileSteamIdRequestUi? = null,
@@ -682,13 +684,23 @@ class SteamViewModel(
         }
     }
 
+    private fun prepareLocalEnrollment(): Boolean {
+        val state = _uiState.value
+        if (!SessionManager.isUnlocked.value || state.loginBusy || transferInProgress ||
+            state.pendingLoginChallenge != null) return false
+        if (state.storageSource != SteamStorageSource.Local || state.folderId != null) {
+            selectFolderFilter(SteamFolderFilter(SteamStorageSource.Local))
+        }
+        return true
+    }
+
     fun beginSteamLogin(
         userName: String,
         password: String,
         displayName: String = "",
         credentialEntryId: Long? = null
     ) {
-        if (_uiState.value.pendingLoginChallenge != null) return
+        if (!prepareLocalEnrollment()) return
         launchLogin {
             clearPendingLoginTarget()
             pendingLoginDisplayName = displayName.trim().takeIf { it.isNotBlank() }
@@ -736,7 +748,7 @@ class SteamViewModel(
     }
 
     fun beginSteamQrLogin(displayName: String = "") {
-        if (_uiState.value.pendingLoginChallenge != null) return
+        if (!prepareLocalEnrollment()) return
         launchLogin {
             pendingLoginPollJob?.cancel()
             pendingLoginPollJob?.join()
@@ -772,7 +784,10 @@ class SteamViewModel(
             handleLoginResult(loginImportService.submitSteamGuardCode(
                 pendingSessionId = challenge.pendingSessionId,
                 code = code,
-                confirmationType = challenge.confirmationType
+                confirmationType = challenge.confirmationType,
+                enrollment = localSteamEnrollment(AppLocaleStringResolver(appContext), pendingLoginDisplayName) {
+                    repository
+                }
             ))
         }
     }
@@ -1979,15 +1994,10 @@ class SteamViewModel(
                 R.string.steam_steamid_completion_done
             }
         }
-        val payload = parser.parseSteamGuardJson(
-            steamId = result.steamId,
-            deviceId = result.payload.deviceId,
-            steamGuardJson = result.payload.steamGuardJson,
-            accessToken = result.accessToken,
-            refreshToken = result.refreshToken,
-            displayNameOverride = displayNameOverride
-        )
-        saveMaFilePayload(payload)
+        // The enrollment writer already verified the new local row. Never upsert it
+        // by SteamID into the selected vault or an older copy of this authenticator.
+        val id = checkNotNull(result.localAccountId)
+        _uiState.value = _uiState.value.copy(lastEnrolledAccountId = id)
         return R.string.steam_account_imported
     }
 

@@ -1,6 +1,8 @@
 package takagi.ru.monica.steam.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -27,11 +29,23 @@ class SteamAccountRepository(
     }
 
     suspend fun upsertFromMaFile(payload: SteamMaFilePayload, protectImport: Boolean = false): Long {
-        val now = System.currentTimeMillis()
         val existing = findExistingBySteamId(payload.steamId)
         if (protectImport && existing != null) decryptEntity(existing).requireSafeMaFileImport(payload)
+        val entity = encryptedPayload(payload, existing)
+        val id = if (existing == null) {
+            dao.insert(entity)
+        } else {
+            dao.update(entity)
+            existing.id
+        }
+        if (entity.selected) dao.selectAccount(id)
+        return id
+    }
+
+    private suspend fun encryptedPayload(payload: SteamMaFilePayload, existing: SteamAccountEntity?): SteamAccountEntity {
+        val now = System.currentTimeMillis()
         val shouldSelect = existing?.selected ?: (dao.count() == 0)
-        val entity = SteamAccountEntity(
+        return SteamAccountEntity(
             id = existing?.id ?: 0L,
             steamId = encrypt(payload.steamId),
             accountName = encrypt(payload.accountName),
@@ -51,14 +65,54 @@ class SteamAccountRepository(
             updatedAt = now,
             categoryId = existing?.categoryId
         )
+    }
 
-        val id = if (existing == null) {
-            dao.insert(entity)
-        } else {
-            dao.update(entity)
-            existing.id
+    // One new row per enrollment. An older authenticator can have the same SteamID.
+    // Retry only against the exact recovery row and never overwrite a later edit.
+    internal suspend fun saveEnrollment(
+        payload: SteamMaFilePayload,
+        pendingId: Long?,
+        pending: Boolean,
+        verifiedDraft: SteamMaFilePayload? = null,
+        isCurrent: () -> Boolean
+    ): Long {
+        suspend fun checkSession() {
+            currentCoroutineContext().ensureActive()
+            check(isCurrent())
         }
-        if (shouldSelect) dao.selectAccount(id)
+        checkSession()
+        val previous = pendingId?.let { checkNotNull(dao.getById(it)) }
+        if (previous != null) {
+            val saved = decryptEntity(previous)
+            check(saved.steamId == payload.steamId && saved.deviceId == payload.deviceId &&
+                saved.sharedSecret == payload.sharedSecret && saved.revocationCode == payload.revocationCode &&
+                saved.identitySecret == payload.identitySecret && saved.tokenGid == payload.tokenGid &&
+                saved.accessToken == null && saved.refreshToken == null && saved.steamLoginSecure == null)
+            val expected = if (pending) payload else checkNotNull(verifiedDraft)
+            check(saved.rawSteamGuardJson == expected.rawJson && saved.displayName == expected.displayName &&
+                saved.accountName == expected.accountName)
+            if (pending) {
+                checkSession()
+                return previous.id
+            }
+        }
+        val encrypted = encryptedPayload(payload, previous)
+        checkSession()
+        val id = if (previous == null) {
+            dao.insertCopy(encrypted)
+        } else {
+            dao.completeEnrollment(previous, encrypted)
+            previous.id
+        }
+        checkSession()
+        val row = checkNotNull(dao.getById(id))
+        check(row == encrypted.copy(id = id))
+        val saved = decryptEntity(row)
+        check(saved.steamId == payload.steamId && saved.sharedSecret == payload.sharedSecret &&
+            saved.deviceId == payload.deviceId && saved.revocationCode == payload.revocationCode &&
+            saved.identitySecret == payload.identitySecret && saved.rawSteamGuardJson == payload.rawJson &&
+            saved.accessToken == payload.accessToken && saved.refreshToken == payload.refreshToken)
+        checkSession()
         return id
     }
 
