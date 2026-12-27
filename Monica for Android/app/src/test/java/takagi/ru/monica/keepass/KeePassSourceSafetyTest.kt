@@ -49,6 +49,25 @@ class KeePassSourceSafetyTest {
     }
 
     @Test
+    fun onlyAnIncompletePrefixQualifiesForRepair() {
+        val file = Files.createTempFile("monica-write", ".kdbx").toFile()
+        try {
+            val encoded = ByteArray(20000) { it.toByte() }
+            file.writeBytes(encoded)
+            fun matches(bytes: ByteArray) = KeePassSourceSafety.isIncompleteWrite(bytes.inputStream(), file)
+
+            assertTrue(matches(byteArrayOf()))
+            assertTrue(matches(encoded.copyOf(8192)))
+            assertTrue(matches(encoded.copyOf(encoded.size - 1)))
+            assertFalse(matches(encoded))
+            assertFalse(matches(encoded + 1.toByte()))
+            assertFalse(matches(encoded.copyOf(12000).apply { this[lastIndex] = 0 }))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun changedSourceRevisionIsRejectedBeforeWrite() {
         val expected = KeePassSourceSafety.revisionOf("encrypted-kdbx-v1".encodeToByteArray())
 

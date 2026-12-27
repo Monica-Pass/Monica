@@ -184,6 +184,7 @@ import takagi.ru.monica.keepass.KeePassNativeEntryTransferPayload
 import takagi.ru.monica.keepass.KeePassRecycleBinPolicy
 import takagi.ru.monica.keepass.KeePassRecoveryStore
 import takagi.ru.monica.keepass.KeePassRecoveryRecord
+import takagi.ru.monica.keepass.KeePassRecoveryCopy
 import takagi.ru.monica.keepass.KeePassSourceRevision
 import takagi.ru.monica.keepass.KeePassSourceChangedException
 import takagi.ru.monica.keepass.KeePassSourceSafety
@@ -7243,8 +7244,9 @@ class KeePassKdbxService(
     private fun openUriStreamSource(uri: Uri, missingMessage: String): DatabaseStreamSource {
         val temporary = File.createTempFile("keepass-source-", ".kdbx", context.cacheDir)
         try {
-            val input = openExternalInputStream(uri) ?: throw FileNotFoundException(missingMessage)
-            val revision = copyStreamAndRevision(input, temporary.outputStream())
+            val revision = openExternalInputStream(uri)?.use { input ->
+                temporary.outputStream().use { output -> KeePassSourceSafety.copyAndRevision(input, output) }
+            } ?: throw FileNotFoundException(missingMessage)
             return DatabaseStreamSource(
                 openStream = { temporary.inputStream() },
                 header = readFileHeader(temporary),
@@ -7292,32 +7294,6 @@ class KeePassKdbxService(
             val count = input.read(buffer)
             return if (count <= 0) ByteArray(0) else buffer.copyOf(count)
         }
-    }
-
-    /** Streams a source to a destination while hashing both sides. */
-    private fun copyStreamAndRevision(input: InputStream, output: OutputStream): KeePassSourceRevision {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var size = 0L
-        input.use { source ->
-            output.use { target ->
-                while (true) {
-                    val read = source.read(buffer)
-                    if (read < 0) break
-                    if (read == 0) continue
-                    target.write(buffer, 0, read)
-                    digest.update(buffer, 0, read)
-                    size += read
-                }
-                target.flush()
-            }
-        }
-        return KeePassSourceRevision(
-            sha256 = digest.digest().joinToString(separator = "") { byte ->
-                "%02x".format(byte.toInt() and 0xff)
-            },
-            sizeBytes = size
-        )
     }
 
     private fun resolveCredentials(password: String, keyFileBytes: ByteArray?): CredentialsResolution {
@@ -8244,53 +8220,65 @@ class KeePassKdbxService(
             expectedSourceRevision
         }
         val recoveryCopy = openExternalInputStream(uri)?.use { input ->
-            recoveryStore.create(database.id, input)
+            recoveryStore.create(database.id, input) { revision ->
+                KeePassSourceSafety.requireUnchanged(originalRevision, revision, uri.toString(), strings)
+            }
         } ?: throw IOException(strings.get(R.string.storage_error_recovery_copy))
-        KeePassSourceSafety.requireUnchanged(
-            expectedRevision = originalRevision,
-            currentRevision = recoveryCopy.revision,
-            sourceLabel = uri.toString(),
-            strings = strings,
-        )
-        // Deliberately outside the write/rollback try: authorization failure must never
-        // rewrite an untouched source with a recovery copy. Keep that encrypted copy.
-        checkBeforeCommit?.invoke()
-        var writeCompleted = false
-        try {
-            writeExternalFile(uri, encodedFile)
-            writeCompleted = true
-            val writtenRevision = openExternalInputStream(uri)?.use(KeePassSourceSafety::revisionOf)
-                ?: throw IOException(strings.get(R.string.storage_error_verify_database))
-            if (writtenRevision != targetRevision) {
-                throw IOException(strings.get(R.string.storage_error_write_verification))
-            }
-            if (!recoveryStore.deleteVerified(recoveryCopy)) {
-                Log.w(TAG, "Verified KeePass recovery copy could not be removed: ${recoveryCopy.file}")
-            }
-            recoveryStore.prune(database.id)
-        } catch (e: Exception) {
-            // A complete write followed by different/unreadable contents may be another
-            // application's save. Never overwrite it with our older recovery copy.
-            if (writeCompleted) {
-                Log.e(TAG, "External KeePass verification failed; preserved current file and recovery copy", e)
-                throw normalizeError(e)
-            }
-            val restored = runCatching {
-                writeExternalFile(uri, recoveryCopy.file)
-                val restoredRevision = openExternalInputStream(uri)?.use(KeePassSourceSafety::revisionOf)
-                if (restoredRevision != originalRevision) {
-                    throw IOException(strings.get(R.string.storage_error_rollback_verification))
+
+        encodedFile.inputStream().use { input ->
+            checkBeforeCommit?.invoke()
+            val output = openExternalOutputStream(uri) {
+                // A rejected open can block while another client saves or the session locks.
+                val current = openExternalInputStream(uri)?.use(KeePassSourceSafety::revisionOf)
+                    ?: throw IOException(strings.get(R.string.storage_error_read_database))
+                KeePassSourceSafety.requireUnchanged(originalRevision, current, uri.toString(), strings)
+                checkBeforeCommit?.invoke()
+            } ?: throw IOException(strings.get(R.string.storage_error_write_database))
+            try {
+                output.use {
+                    input.copyTo(it)
+                    it.flush()
                 }
-            }.isSuccess
-            if (restored) {
-                recoveryStore.deleteVerified(recoveryCopy)
-            } else {
-                Log.e(
-                    TAG,
-                    "External KeePass restore failed; retained recovery copy at ${recoveryCopy.file}"
-                )
+            } catch (error: IOException) {
+                restoreInterruptedWrite(uri, encodedFile, recoveryCopy, checkBeforeCommit)
+                throw normalizeError(error)
             }
-            throw normalizeError(e)
+        }
+
+        val writtenRevision = openExternalInputStream(uri)?.use(KeePassSourceSafety::revisionOf)
+            ?: throw IOException(strings.get(R.string.storage_error_verify_database))
+        if (writtenRevision != targetRevision) {
+            throw IOException(strings.get(R.string.storage_error_write_verification))
+        }
+        if (!recoveryStore.deleteVerified(recoveryCopy)) {
+            Log.w(TAG, "Verified KeePass recovery copy could not be removed: ${recoveryCopy.file}")
+        }
+        recoveryStore.prune(database.id)
+    }
+
+    private fun restoreInterruptedWrite(
+        uri: Uri,
+        encodedFile: File,
+        recoveryCopy: KeePassRecoveryCopy,
+        checkBeforeCommit: (() -> Unit)?,
+    ) {
+        // A failed close may still have committed the whole file. Preserve complete,
+        // unreadable or unrelated contents and leave the verified copy for recovery.
+        fun checkInterrupted() {
+            check(openExternalInputStream(uri)?.use { KeePassSourceSafety.isIncompleteWrite(it, encodedFile) } == true)
+            checkBeforeCommit?.invoke()
+        }
+        try {
+            check(recoveryStore.verify(recoveryCopy))
+            recoveryCopy.file.inputStream().use { input ->
+                checkInterrupted()
+                writeUriCopyVerified(uri, input, recoveryCopy.revision, ::checkInterrupted)
+            }
+            recoveryStore.deleteVerified(recoveryCopy)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "External KeePass recovery copy retained after write failure", error)
         }
     }
 
@@ -8301,11 +8289,12 @@ class KeePassKdbxService(
         } ?: throw IOException(strings.get(R.string.storage_error_write_database))
     }
 
-    private fun openExternalOutputStream(uri: Uri) =
+    private fun openExternalOutputStream(uri: Uri, beforeRetry: () -> Unit = {}): OutputStream? =
         try {
             context.contentResolver.openOutputStream(uri, "wt")
         } catch (e: Exception) {
             if (e !is FileNotFoundException && e !is UnsupportedOperationException && e !is IllegalArgumentException) throw e
+            beforeRetry()
             context.contentResolver.openOutputStream(uri, "rwt")
         }
 
@@ -8348,13 +8337,6 @@ class KeePassKdbxService(
         } catch (error: Exception) {
             Result.failure(normalizeError(error))
         }
-    }
-
-    private fun writeExternalFile(uri: Uri, sourceFile: File) {
-        openExternalOutputStream(uri)?.use { output ->
-            sourceFile.inputStream().use { input -> input.copyTo(output) }
-            output.flush()
-        } ?: throw IOException(strings.get(R.string.storage_error_write_database))
     }
 
     internal suspend fun resolveCurrentRemoteConflict(
@@ -8682,8 +8664,9 @@ class KeePassKdbxService(
         uri: Uri,
         input: InputStream,
         expectedRevision: KeePassSourceRevision,
+        beforeRetry: () -> Unit = {},
     ) {
-        openExternalOutputStream(uri)?.use { output ->
+        openExternalOutputStream(uri, beforeRetry)?.use { output ->
             val copiedRevision = KeePassSourceSafety.copyAndRevision(input, output)
             output.flush()
             if (copiedRevision != expectedRevision) {

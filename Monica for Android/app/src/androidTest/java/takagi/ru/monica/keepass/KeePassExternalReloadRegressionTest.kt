@@ -237,26 +237,91 @@ class KeePassExternalReloadRegressionTest {
     }
 
     @Test fun editorSaveRejectsAChangeDiscoveredWhileCreatingTheRecoveryCopy() = runBlocking {
+        assertOtherWriterSurvives("replace-on-read")
+    }
+
+    @Test fun fallbackMustNotOverwriteAChangeDuringOpen() = runBlocking {
+        assertOtherWriterSurvives("fail-next-write", "unsupported")
+    }
+
+    @Test fun deniedOpenMustNotTriggerRollback() = runBlocking {
+        assertOtherWriterSurvives("fail-next-write", "denied")
+    }
+
+    @Test fun brokenStreamMustNotRollBackAnotherWriter() = runBlocking {
+        assertOtherWriterSurvives("fail-next-write", "broken-stream")
+    }
+
+    private suspend fun assertOtherWriterSurvives(command: String, failure: String? = null) {
         KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
             val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
             val store = KeePassMonicaPasswordStore(service)
             val row = store.refresh(id).rows.first()
             val draft = requireNotNull(store.get(row.id, forEdit = true))
             val credentials = Credentials.from(EncryptedValue.fromString("Synthetic KDBX deletion test"))
-            val original = resolver.openInputStream(uri)!!.use { KeePassDatabase.decode(it, credentials) }
+            val before = resolver.openInputStream(uri)!!.use { it.readBytes() }
+            val original = before.inputStream().use { KeePassDatabase.decode(it, credentials) }
             val replacement = java.io.ByteArrayOutputStream().use { output ->
                 original.modifyParentGroup { copy(entries = entries.dropLast(1)) }.encode(output)
                 output.toByteArray()
             }
-            resolver.call(uri, "replace-on-read", uri.toString(), android.os.Bundle().apply {
+            resolver.call(uri, command, uri.toString(), android.os.Bundle().apply {
                 putByteArray("bytes", replacement)
                 putInt("read", 1)
+                putString("failure", failure)
             })
             val writes = counter(uri, "commits")
             val result = runCatching { store.save(id, listOf(draft.copy(title = "Stale draft")), emptyMap()) }
-            assertTrue(result.exceptionOrNull()?.hasKeePassSourceChangedCause() == true)
-            assertEquals(writes, counter(uri, "commits"))
             assertArrayEquals(replacement, resolver.openInputStream(uri)!!.use { it.readBytes() })
+            assertTrue(result.isFailure)
+            if (failure == null || failure == "unsupported") {
+                assertTrue(result.exceptionOrNull()?.hasKeePassSourceChangedCause() == true)
+            }
+            if (failure == null) {
+                assertEquals(writes, counter(uri, "commits"))
+                assertTrue(service.listRecoveryCopies(id).isEmpty())
+            } else {
+                assertEquals(writes + 1, counter(uri, "commits"))
+                val backup = service.listRecoveryCopies(id).single()
+                assertTrue(backup.verified)
+                assertArrayEquals(before, backup.file.readBytes())
+            }
+        }
+    }
+
+    @Test fun brokenStreamAfterTruncationRestoresTheOriginalBytes() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
+            val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+            val store = KeePassMonicaPasswordStore(service)
+            val row = store.refresh(id).rows.first()
+            val draft = requireNotNull(store.get(row.id, forEdit = true))
+            val before = resolver.openInputStream(uri)!!.use { it.readBytes() }
+            val writes = counter(uri, "commits")
+            resolver.call(uri, "fail-next-write", uri.toString(), android.os.Bundle().apply {
+                putString("failure", "broken-stream")
+                putByteArray("bytes", byteArrayOf())
+            })
+            assertTrue(runCatching { store.save(id, listOf(draft.copy(title = "Interrupted")), emptyMap()) }.isFailure)
+            assertArrayEquals(before, resolver.openInputStream(uri)!!.use { it.readBytes() })
+            assertEquals(writes + 2, counter(uri, "commits"))
+        }
+    }
+
+    @Test fun unsupportedWriteModeRetriesAnUnchangedDocument() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
+            val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+            val store = KeePassMonicaPasswordStore(service)
+            val row = store.refresh(id).rows.first()
+            val draft = requireNotNull(store.get(row.id, forEdit = true))
+            val writes = counter(uri, "commits")
+            resolver.call(uri, "fail-next-write", uri.toString(), android.os.Bundle().apply {
+                putString("failure", "unsupported")
+            })
+            store.save(id, listOf(draft.copy(title = "Fallback edit")), emptyMap())
+            assertEquals(writes + 2, counter(uri, "commits"))
+            val credentials = Credentials.from(EncryptedValue.fromString("Synthetic KDBX deletion test"))
+            val saved = resolver.openInputStream(uri)!!.use { KeePassDatabase.decode(it, credentials) }
+            assertTrue(saved.content.group.entries.any { it.fields.title?.content == "Fallback edit" })
         }
     }
 
@@ -271,7 +336,21 @@ class KeePassExternalReloadRegressionTest {
         }
     }
 
-    private suspend fun assertInterruptedSavePreservesSource(interrupt: (kotlinx.coroutines.Job) -> Unit) = coroutineScope {
+    @Test fun cancellationDuringFallbackReadPreventsRetry() = runBlocking {
+        assertInterruptedSavePreservesSource(fallback = true) { it.cancel() }
+    }
+
+    @Test fun lockDuringFallbackReadPreventsRetry() = runBlocking {
+        assertInterruptedSavePreservesSource(fallback = true) {
+            SessionManager.markLocked()
+            SessionManager.markUnlocked()
+        }
+    }
+
+    private suspend fun assertInterruptedSavePreservesSource(
+        fallback: Boolean = false,
+        interrupt: (kotlinx.coroutines.Job) -> Unit,
+    ) = coroutineScope {
         KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
             val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
             val store = KeePassMonicaPasswordStore(service)
@@ -279,7 +358,14 @@ class KeePassExternalReloadRegressionTest {
             val draft = requireNotNull(store.get(row.id, forEdit = true))
             val original = resolver.openInputStream(uri)!!.use { it.readBytes() }
             val commits = counter(uri, "commits")
-            resolver.call(uri, "block-read", uri.toString(), null)
+            if (fallback) {
+                resolver.call(uri, "fail-next-write", uri.toString(), android.os.Bundle().apply {
+                    putString("failure", "unsupported")
+                })
+            }
+            resolver.call(uri, "block-read", uri.toString(), android.os.Bundle().apply {
+                putInt("read", if (fallback) 2 else 1)
+            })
             val save = async(Dispatchers.IO) {
                 runCatching { store.save(id, listOf(draft.copy(title = "Interrupted edit")), emptyMap()) }
             }
@@ -291,7 +377,7 @@ class KeePassExternalReloadRegressionTest {
                 save.join()
             }
             assertTrue(save.isCancelled || save.await().isFailure)
-            assertEquals(commits, counter(uri, "commits"))
+            assertEquals(if (fallback) commits + 1 else commits, counter(uri, "commits"))
             assertArrayEquals(original, resolver.openInputStream(uri)!!.use { it.readBytes() })
         }
     }

@@ -119,8 +119,8 @@ class KeePassWriteCachePerformanceGuardTest {
             .substringBefore("private fun writeExternalBytes(")
 
         assertTrue(externalBody.contains("val current = openExternalInputStream(uri)?.use(KeePassSourceSafety::revisionOf)"))
-        assertTrue(externalBody.contains("currentRevision = recoveryCopy.revision"))
-        assertTrue(externalBody.contains("recoveryStore.create(database.id, input)"))
+        assertTrue(externalBody.contains("recoveryStore.create(database.id, input) { revision ->"))
+        assertTrue(externalBody.contains("requireUnchanged(originalRevision, revision, uri.toString(), strings)"))
         assertFalse(externalBody.contains("originalBytes"))
     }
 

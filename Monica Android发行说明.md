@@ -24,6 +24,7 @@
 - 修复 Bitwarden 登录项保存两步验证码时可能多出本地副本、同步误报失败的问题。编辑绑定的验证码会打开所属登录项，网页端修改或清空验证码后，验证器列表会按同一保险库内的条目修订时间更新。
 
 - 解锁 Monica 后，已接入的 KDBX 库可用保存的凭据重新打开。应用运行期间主动锁定的库仍需验证。重新接入同一路径时核对密钥文件内容，避免沿用旧副本。
+- 通过系统文件管理器编辑 KDBX 时，常规保存减少一次整库读取，并保留写后校验。更换写入模式前会重新检查文件，写入失败时保留其他应用写入的新版本和加密恢复副本。
 - 锁定 Monica 后，之前打开的 KDBX 编辑页和冲突处理页不能继续写入。解锁后重试有本地改动的失败上传，保留待处理的冲突。
 - 在 WebDAV 和 OneDrive 新建 KDBX 后核对读回的文件内容，防止误接入被其他设备替换的同名文件。
 - 修复 MDBX 验证器在设备无权读取时仍写入、同步后编辑或删除闪退的问题。旧版遗留条目经核对后可移入回收站。
@@ -158,6 +159,7 @@
 - Fixed duplicate local authenticators and spurious sync failures when saving a Bitwarden login with a two-step verification code. Editing a bound code opens its login. After a web edit or removal, the authenticator list uses the latest synced revision of that item in the same vault.
 
 - After you unlock Monica, registered KDBX databases reopen with saved credentials. A database you manually lock still requires verification during that app session. Reconnecting to the same path checks the key file contents before reusing a saved copy.
+- Saving KDBX edits through the system file picker now takes one fewer full read and still verifies the saved file. Monica rechecks the file before retrying in another write mode and preserves another app’s changes and an encrypted recovery copy if the write fails.
 - Locking Monica stops earlier KDBX editors and conflict reviews from writing changes. Unlocking retries failed uploads with local changes and leaves conflicts for review.
 - Verify newly created KDBX files on WebDAV and OneDrive before connecting them so a replacement at the same path cannot be registered by mistake.
 - Check MDBX read access before saving an authenticator. Editing or deleting an inaccessible authenticator no longer crashes the app. Verified entries left by an earlier save can be moved to trash.

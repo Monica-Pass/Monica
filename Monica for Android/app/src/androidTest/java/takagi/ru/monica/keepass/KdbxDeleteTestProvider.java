@@ -23,6 +23,7 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
     private final ConcurrentHashMap<String, Long> commitStarted = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> writeOpened = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> writeFinished = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Bundle> writeFaults = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Boolean> denied = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, java.util.concurrent.CountDownLatch> barriers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Boolean> blocked = new ConcurrentHashMap<>();
@@ -95,6 +96,23 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
         if (mode.contains("t")) {
             commitStarted.put(f.getName(), android.os.SystemClock.elapsedRealtime());
             commits.computeIfAbsent(f.getName(), k -> new AtomicInteger()).incrementAndGet();
+            Bundle fault = writeFaults.remove(f.getName());
+            if (fault != null) {
+                byte[] replacement = fault.getByteArray("bytes");
+                if (replacement != null) {
+                    try (java.io.FileOutputStream output = new java.io.FileOutputStream(f)) {
+                        output.write(replacement);
+                    } catch (java.io.IOException error) {
+                        throw new AssertionError(error);
+                    }
+                }
+                switch (fault.getString("failure", "")) {
+                    case "unsupported": throw new FileNotFoundException("Unsupported write mode");
+                    case "denied": throw new SecurityException("Permission revoked");
+                    case "broken-stream": return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+                    default: throw new AssertionError("Unknown write fault");
+                }
+            }
             if (denied.containsKey(f.getName())) throw new FileNotFoundException("Injected write denial");
             java.util.concurrent.CountDownLatch barrier = barriers.get(f.getName());
             if (barrier != null) {
@@ -148,6 +166,7 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
                 replaceReadCountdown.put(f.getName(), new AtomicInteger(extras.getInt("read", 2)));
                 break;
             case "arm-other-writer": takeover.put(f.getName(), extras.getByteArray("bytes")); break;
+            case "fail-next-write": writeFaults.put(f.getName(), new Bundle(extras)); break;
             case "deny-write": denied.put(f.getName(), true); break;
             case "block-next-write": barriers.put(f.getName(), new java.util.concurrent.CountDownLatch(1)); break;
             case "release-write":

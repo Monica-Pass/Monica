@@ -75,6 +75,24 @@ internal object KeePassSourceSafety {
         )
     }
 
+    /** Only a truncated document can qualify for repair after an interrupted write. */
+    fun isIncompleteWrite(current: InputStream, encoded: File): Boolean {
+        val actual = ByteArray(DEFAULT_BUFFER_SIZE)
+        val expected = ByteArray(DEFAULT_BUFFER_SIZE)
+        java.io.DataInputStream(encoded.inputStream()).use { source ->
+            var remaining = encoded.length()
+            while (remaining > 0) {
+                val count = current.read(actual)
+                if (count < 0) return true
+                if (count >= remaining) return false
+                source.readFully(expected, 0, count)
+                if ((0 until count).any { actual[it] != expected[it] }) return false
+                remaining -= count
+            }
+            return false
+        }
+    }
+
     fun requireUnchanged(
         expectedRevision: KeePassSourceRevision,
         currentBytes: ByteArray,
@@ -180,7 +198,11 @@ internal class KeePassRecoveryStore(
         return copy
     }
 
-    fun create(databaseId: Long, input: InputStream): KeePassRecoveryCopy {
+    fun create(
+        databaseId: Long,
+        input: InputStream,
+        validateSource: (KeePassSourceRevision) -> Unit = {},
+    ): KeePassRecoveryCopy {
         require(databaseId > 0) { "Recovery copy requires a database id" }
         val databaseDir = File(rootDir, databaseId.toString())
         if (!databaseDir.exists() && !databaseDir.mkdirs()) {
@@ -191,6 +213,7 @@ internal class KeePassRecoveryStore(
         try {
             val revision = FileOutputStream(staging).use { output ->
                 val copied = input.use { KeePassSourceSafety.copyAndRevision(it, output) }
+                validateSource(copied)
                 output.flush()
                 output.fd.sync()
                 copied
