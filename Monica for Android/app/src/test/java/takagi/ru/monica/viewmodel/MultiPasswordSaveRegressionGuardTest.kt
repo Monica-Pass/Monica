@@ -3221,24 +3221,32 @@ class MultiPasswordSaveRegressionGuardTest {
             "app/src/main/java/takagi/ru/monica/utils/WebDavHelper.kt"
         ).readSourceText()
         val restoreBody = webDavHelperSource.substringAfter("suspend fun restoreFromBackupFile(")
-            .substringBefore("/**\n     * 下载并恢复备份")
-        val beforeZipScan = restoreBody.substringBefore("ZipInputStream(FileInputStream(zipFile)).use")
-        val afterRestoreCounts = restoreBody.substringAfter("val restoredCounts = ItemCounts(")
-            .substringBefore("val report = RestoreReport(")
-
+            .substringBefore("suspend fun downloadAndRestoreBackup(")
         assertFalse(
-            "Replace-local restore must not clear existing local data before the backup zip has been parsed. A corrupt or empty WebDAV backup could otherwise erase user data.",
-            beforeZipScan.contains("deleteAllLocalPasswordEntries()") ||
-                beforeZipScan.contains("deleteAllLocalItemsByType") ||
-                beforeZipScan.contains("deleteAllLocalPasskeys()")
+            "Only the transactional apply phase may clear local records.",
+            restoreBody.contains("deleteAllLocalPasswordEntries()") ||
+                restoreBody.contains("deleteAllLocalItemsByType") ||
+                restoreBody.contains("deleteAllLocalPasskeys()") ||
+                restoreBody.contains("clearLocalDataForOverwriteRestore")
         )
+        val scanned = restoreBody.indexOf("processRestoreBackupEntry(")
+        val compared = restoreBody.indexOf("readPasswordCsv(csvFile, compareWith = entries)")
+        val validation = restoreBody.indexOf("if (overwrite) {", compared)
+        val writes = restoreBody.indexOf("for ((file, write) in pendingWrites)")
         assertTrue(
-            "Parsing must validate and defer replacement until the transactional apply phase.",
-            afterRestoreCounts.contains("val hasRestorableCoreData") &&
-                afterRestoreCounts.contains("failedItems.isNotEmpty()") &&
-                afterRestoreCounts.contains("!hasRestorableCoreData") &&
-                restoreBody.contains("overwriteLocal = overwrite") &&
-                !restoreBody.contains("clearLocalDataForOverwriteRestore")
+            "Read and compare the archive before validating replacement and applying staged writes.",
+            scanned >= 0 && compared > scanned && validation > compared && writes > validation &&
+                restoreBody.indexOf("restoreStagedKeePassDatabases(") > writes
+        )
+        val checks = restoreBody.substring(validation, writes)
+        assertTrue(
+            "Reject incomplete or empty replacements before writing files, settings or folders.",
+            checks.contains("failedItems.isNotEmpty()") &&
+                checks.contains("backup_parse_replace_blocked") &&
+                checks.contains("val hasRestorableCoreData") &&
+                checks.contains("!hasRestorableCoreData") &&
+                checks.contains("backup_empty_replace_blocked") &&
+                restoreBody.contains("overwriteLocal = overwrite")
         )
         val replacement = projectFile("app/src/main/java/takagi/ru/monica/utils/LocalBackupReplacement.kt").readSourceText()
         assertTrue(replacement.contains("database.withTransaction") && replacement.contains("currentCoroutineContext().ensureActive()"))

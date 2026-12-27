@@ -177,6 +177,42 @@ class PasswordArchiveIntegrityTest : MdbxAutofillFixture() {
         reject(zip(mapOf("passwords.csv" to valid.toByteArray(), "Monica_a_password.csv" to valid.toByteArray())), rows)
     }
 
+    @Test fun replacementChecksPasswordsBeforeApplyingCategoriesAndFiles() = runBlocking {
+        val rows = seed()
+        val categoryDao = database.categoryDao()
+        val name = "archive-" + java.util.UUID.randomUUID()
+        val files = mapOf(
+            "password_icons/$name.png" to File(context.filesDir, "password_icons/$name.png"),
+            "attachments/$name.enc" to File(context.filesDir, "secure_attachments/$name.enc"),
+            "folders/images/$name.enc" to File(context.filesDir, "secure_images/$name.enc"),
+        )
+        val category = """[{"name":"$name"}]""".toByteArray()
+        val payloads = files.keys.associateWith { "replacement".toByteArray() } + ("categories.json" to category)
+        check(categoryDao.findByNameForRestore(name).isEmpty() && files.values.none { it.exists() })
+        try {
+            files.values.forEach {
+                it.parentFile!!.mkdirs()
+                it.writeText("original")
+            }
+            reject(zip(payloads + ("passwords.csv" to "$header\ntruncated,row".toByteArray())), rows)
+            reject(zip(payloads), rows)
+            reject(zip(payloads + ("notes/invalid.json" to "{".toByteArray())), rows)
+            val changed = files.filterValues { it.readText() != "original" }.keys
+            val inserted = categoryDao.findByNameForRestore(name).isNotEmpty()
+            check(!inserted && changed.isEmpty()) { "Rejected archive inserted category=$inserted, changed $changed" }
+
+            val valid = zip(payloads + ("passwords.csv" to "$header\nSite,a,u,p,notes".toByteArray()))
+            val result = helper.restoreFromBackupFile(valid, overwrite = true, restoreMonicaConfig = false).getOrThrow()
+            result.content.portableAttachments.use {
+                check(categoryDao.findByNameForRestore(name).size == 1)
+                check(files.values.all { it.readText() == "replacement" })
+            }
+        } finally {
+            files.values.forEach { it.delete() }
+            categoryDao.findByNameForRestore(name).forEach { categoryDao.delete(it) }
+        }
+    }
+
     @Test fun incompleteHeadersCannotBecomePasswordRows() = runBlocking {
         val rows = seed()
         for (csv in listOf(

@@ -86,7 +86,7 @@
 
 ### 局域网同步与备份恢复
 
-- 修复旧版 CSV 引号外空格导致密码漏恢复的问题，保留受保护的自定义字段和包含内部标记的普通备注。替换本地数据前检查密码列和记录数量。表头缺列、密码记录为空或 JSON 与 CSV 中的登录信息、备注或自定义字段不一致时，停止覆盖。
+- 修复旧版 CSV 引号外空格导致密码漏恢复的问题，保留受保护的自定义字段和包含内部标记的普通备注。恢复分类、图标、图片和附件前先检查密码记录。表头缺列、密码记录为空或 JSON 与 CSV 中的登录信息、备注或自定义字段不一致时，停止覆盖。
 - 修复部分 Steam 和其他验证器同步到新设备后无法再次备份的问题。接收前会检查旧同步包中的设备专属密文，遇到无法读取的字段时保留原记录。已同步到本机且无法解密的旧记录仍需从可读取的原设备或有效备份恢复。
 - 补齐验证器自定义图标和回收站图片的备份。缺少所需文件时，WebDAV 会在上传前停止。修复已归档密码的时间识别，并减少重复恢复和回同步产生的重复笔记与文件夹。
 
@@ -215,7 +215,7 @@
 
 ### Nearby sync and backup restore
 
-- Restoring older CSV backups now accepts spaces outside quotes and preserves protected custom fields and ordinary notes containing metadata markers. Monica stops replacement if a password column or record is missing, a record is empty, or the JSON and CSV copies disagree on credentials, notes or custom fields.
+- Restoring older CSV backups now accepts spaces outside quotes and preserves protected custom fields and ordinary notes containing metadata markers. Monica checks password records before restoring folders, icons, images and attachments. Monica stops replacement if a password column or record is missing, a record is empty, or the JSON and CSV copies disagree on credentials, notes or custom fields.
 - Fixed a problem that prevented some Steam and other authenticator entries from being backed up after sync. Monica checks older transfers for device-specific encrypted fields before merging and preserves unreadable records. Previously synced records that cannot be decrypted still require a readable source device or a valid backup.
 - Backups now include uploaded authenticator icons and images in the trash. WebDAV stops before upload if required files are missing. Fixed timestamp handling for archived passwords and reduced duplicate notes and folders after repeated restores and syncs.
 

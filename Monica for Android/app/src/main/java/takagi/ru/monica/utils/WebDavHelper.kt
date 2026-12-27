@@ -3391,6 +3391,8 @@ class WebDavHelper(
         val passwordHistory = mutableListOf<PasswordHistoryBackupEntry>()
         val nativeTokens = mutableListOf<takagi.ru.monica.transfer.NativeTokenBackup>()
         var nativeTokenFileCount = 0
+        // Keep each write tied to the extracted file owned by this restore's temporary workspace.
+        val pendingWrites = linkedMapOf<File, suspend () -> Unit>()
         val pendingKeePassMetadata = mutableMapOf<Long, KeePassDatabaseBackupEntry>()
         val pendingKeePassKeyFiles = mutableMapOf<Long, ByteArray>()
         val pendingKeePassDatabases = mutableMapOf<Long, File>()
@@ -3522,8 +3524,8 @@ class WebDavHelper(
                                     shouldRestoreMonicaConfig, expectedNativeTokenCount, isEncrypted, keepassRestoreTempDir,
                                     resolvedDecryptPassword, counters, entries, state)
                             } finally {
-                                // 只有当 tempFile 不是 passwordsCsvFile 时才删除
                                 if (
+                                    tempFile !in pendingWrites &&
                                     tempFile != passwordsCsvFile &&
                                     tempFile !in secureCsvFiles &&
                                     tempFile !in pendingPortableAttachmentPayloads.values
@@ -3566,6 +3568,85 @@ class WebDavHelper(
                         passwordsCsvFile?.delete()
                     }
 
+                    // 导入旧版 CSV（向后兼容）：放到扫描结束后统一处理，避免与 JSON 顺序耦合
+                    val legacySecureItems = mutableListOf<DataExportImportManager.ExportItem>()
+                    if (secureCsvFiles.isNotEmpty()) {
+                        secureCsvFiles.forEach { csvFile ->
+                            try {
+                                val role = when {
+                                    csvFile.name.endsWith("_notes.csv", ignoreCase = true) ->
+                                        LegacyMonicaSecureCsvRole.NOTES_ONLY
+                                    csvFile.name.endsWith("_totp.csv", ignoreCase = true) ->
+                                        LegacyMonicaSecureCsvRole.TOTP_ONLY
+                                    csvFile.name.endsWith("_cards_docs.csv", ignoreCase = true) ->
+                                        LegacyMonicaSecureCsvRole.CARDS_DOCS_ONLY
+                                    else ->
+                                        LegacyMonicaSecureCsvRole.GENERIC_SECURE
+                                }
+                                val parseResult = LegacyMonicaZipCsvRestoreParser.parseSecureItems(csvFile, role, strings = strings)
+                                warnings.addAll(parseResult.warnings)
+
+                                val jsonBackedTypes = buildSet {
+                                    if (notesWithMetadata.isNotEmpty()) add(ItemType.NOTE)
+                                    if (totpWithMetadata.isNotEmpty()) add(ItemType.TOTP)
+                                    if (bankCardsWithMetadata.isNotEmpty()) add(ItemType.BANK_CARD)
+                                    if (documentsWithMetadata.isNotEmpty()) add(ItemType.DOCUMENT)
+                                }
+                                val normalizedImported = parseResult.items
+                                    .map(::normalizeRestoredTotpItem)
+                                    .map { item ->
+                                        sanitizeSecureExportItemForMonicaRestore(
+                                            item = item,
+                                            sourceFileName = csvFile.name
+                                        )
+                                    }
+                                legacySecureItems.addAll(
+                                    normalizedImported.filterNot { importedItem ->
+                                        SecureItemRestoreTypeResolver.resolve(
+                                            rawType = importedItem.itemType,
+                                            itemData = importedItem.itemData,
+                                            sourceFileName = csvFile.name
+                                        ) in jsonBackedTypes
+                                    }
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                warnings.add(strings.get(R.string.backup_csv_import_failed, csvFile.name, e.message ?: strings.get(R.string.import_data_unknown_error)))
+                            } finally {
+                                csvFile.delete()
+                            }
+                        }
+
+                    }
+
+                    if (overwrite) {
+                        if (failedItems.isNotEmpty()) {
+                            return Result.failure(Exception(strings.get(R.string.backup_parse_replace_blocked)))
+                        }
+                        // Resolve folder IDs only after the archive is eligible for replacement.
+                        val hasRestorableCoreData =
+                            passwords.isNotEmpty() || passwordsWithMetadata.isNotEmpty() ||
+                                secureItems.isNotEmpty() || legacySecureItems.isNotEmpty() ||
+                                notesWithMetadata.isNotEmpty() || totpWithMetadata.isNotEmpty() ||
+                                bankCardsWithMetadata.isNotEmpty() || documentsWithMetadata.isNotEmpty() ||
+                                billingAddressesWithMetadata.isNotEmpty() || paymentAccountsWithMetadata.isNotEmpty() ||
+                                passkeysWithMetadata.any { it.first.syncStatus != "REFERENCE" } ||
+                                nativeTokens.isNotEmpty() || steamMaFiles.isNotEmpty()
+                        if (!hasRestorableCoreData) {
+                            return Result.failure(Exception(strings.get(R.string.backup_empty_replace_blocked)))
+                        }
+                    }
+
+                    for ((file, write) in pendingWrites) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        try {
+                            write()
+                        } finally {
+                            file.delete()
+                        }
+                    }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     restoreStagedKeePassDatabases(
                         metadataById = pendingKeePassMetadata,
                         keyFilesById = pendingKeePassKeyFiles,
@@ -3705,54 +3786,7 @@ class WebDavHelper(
                         passkeys.addAll(passkeysWithMetadata.map { it.first })
                     }
 
-                    // 导入旧版 CSV（向后兼容）：放到扫描结束后统一处理，避免与 JSON 顺序耦合
-                    if (secureCsvFiles.isNotEmpty()) {
-                        secureCsvFiles.forEach { csvFile ->
-                            try {
-                                val role = when {
-                                    csvFile.name.endsWith("_notes.csv", ignoreCase = true) ->
-                                        LegacyMonicaSecureCsvRole.NOTES_ONLY
-                                    csvFile.name.endsWith("_totp.csv", ignoreCase = true) ->
-                                        LegacyMonicaSecureCsvRole.TOTP_ONLY
-                                    csvFile.name.endsWith("_cards_docs.csv", ignoreCase = true) ->
-                                        LegacyMonicaSecureCsvRole.CARDS_DOCS_ONLY
-                                    else ->
-                                        LegacyMonicaSecureCsvRole.GENERIC_SECURE
-                                }
-                                val parseResult = LegacyMonicaZipCsvRestoreParser.parseSecureItems(csvFile, role, strings = strings)
-                                warnings.addAll(parseResult.warnings)
-
-                                val jsonBackedTypes = buildSet {
-                                    if (notesWithMetadata.isNotEmpty()) add(ItemType.NOTE)
-                                    if (totpWithMetadata.isNotEmpty()) add(ItemType.TOTP)
-                                    if (bankCardsWithMetadata.isNotEmpty()) add(ItemType.BANK_CARD)
-                                    if (documentsWithMetadata.isNotEmpty()) add(ItemType.DOCUMENT)
-                                }
-                                val normalizedImported = parseResult.items
-                                    .map(::normalizeRestoredTotpItem)
-                                    .map { item ->
-                                        sanitizeSecureExportItemForMonicaRestore(
-                                            item = item,
-                                            sourceFileName = csvFile.name
-                                        )
-                                    }
-                                secureItems.addAll(
-                                    normalizedImported.filterNot { importedItem ->
-                                        SecureItemRestoreTypeResolver.resolve(
-                                            rawType = importedItem.itemType,
-                                            itemData = importedItem.itemData,
-                                            sourceFileName = csvFile.name
-                                        ) in jsonBackedTypes
-                                    }
-                                )
-                            } catch (e: Exception) {
-                                warnings.add(strings.get(R.string.backup_csv_import_failed, csvFile.name, e.message ?: strings.get(R.string.import_data_unknown_error)))
-                            } finally {
-                                csvFile.delete()
-                            }
-                        }
-
-                    }
+                    secureItems.addAll(legacySecureItems)
 
                     // P0修复：生成详细报告
                     if (backupPasswordCount == 0) {
@@ -3801,34 +3835,6 @@ class WebDavHelper(
                                 missingPasskeyPrivateKeyCount,
                             )
                         )
-                    }
-
-                    val hasRestorableCoreData =
-                        passwords.isNotEmpty() ||
-                            normalizedSecureItems.isNotEmpty() || nativeTokens.isNotEmpty() ||
-                            passkeys.any { it.syncStatus != "REFERENCE" } ||
-                            steamMaFiles.isNotEmpty()
-
-                    if (overwrite) {
-                        android.util.Log.d(
-                            "WebDavHelper",
-                            "Overwrite restore requested after parse: " +
-                                "passwords=${passwords.size}, secureItems=${normalizedSecureItems.size}, " +
-                                "passkeys=${passkeys.size}, steamMaFiles=${steamMaFiles.size}, " +
-                                "failedItems=${failedItems.size}, warnings=${warnings.size}"
-                        )
-                        if (failedItems.isNotEmpty()) {
-                            return Result.failure(
-                                Exception(strings.get(R.string.backup_parse_replace_blocked))
-                            )
-                        }
-                        if (!hasRestorableCoreData) {
-                            return Result.failure(
-                                Exception(strings.get(R.string.backup_empty_replace_blocked))
-                            )
-                        }
-                        // Defer all local record replacement to the transactional apply phase.
-
                     }
 
                     val report = RestoreReport(
@@ -4148,7 +4154,7 @@ class WebDavHelper(
                             warnings.add(strings.get(R.string.backup_report_restore_failed, strings.get(R.string.password_history_title), e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
-                    entryName.endsWith("_generated_history.json", ignoreCase = true) -> {
+                    entryName.endsWith("_generated_history.json", ignoreCase = true) -> pendingWrites[tempFile] = {
                         // 恢复密码生成历史
                         try {
                             val historyJson = tempFile.readText(Charsets.UTF_8)
@@ -4163,7 +4169,7 @@ class WebDavHelper(
                         }
                     }
                     // ✅ 恢复分类数据
-                    entryName.equals("categories.json", ignoreCase = true) -> {
+                    entryName.equals("categories.json", ignoreCase = true) -> pendingWrites[tempFile] = {
                         restoreCategoriesBackupEntry(tempFile, warnings)
                     }
                     // Ignore the retired timeline entry in older archives; restore other entries normally.
@@ -4171,14 +4177,14 @@ class WebDavHelper(
                         Unit
                     }
                     // ✅ 恢复回收站数据 - 密码
-                    normalizedEntryName.contains("/trash/") && entryName.equals("trash_passwords.json", ignoreCase = true) -> {
+                    normalizedEntryName.contains("/trash/") && entryName.equals("trash_passwords.json", ignoreCase = true) -> pendingWrites[tempFile] = {
                         restoreTrashPasswordsBackupEntry(tempFile, warnings)
                     }
                     // ✅ 恢复回收站数据 - 安全项目
-                    normalizedEntryName.contains("/trash/") && entryName.equals("trash_secure_items.json", ignoreCase = true) -> {
+                    normalizedEntryName.contains("/trash/") && entryName.equals("trash_secure_items.json", ignoreCase = true) -> pendingWrites[tempFile] = {
                         restoreTrashSecureItemsBackupEntry(tempFile, warnings)
                     }
-                    normalizedEntryName.contains("/password_icons/") || normalizedEntryName.startsWith("password_icons/") -> {
+                    normalizedEntryName.contains("/password_icons/") || normalizedEntryName.startsWith("password_icons/") -> pendingWrites[tempFile] = {
                         try {
                             val iconDir = File(context.filesDir, "password_icons")
                             if (!iconDir.exists()) {
@@ -4215,7 +4221,7 @@ class WebDavHelper(
                             warnings.add(strings.get(R.string.backup_report_file_restore_failed, entryName, e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
-                    normalizedEntryName.contains("/attachments/") || normalizedEntryName.startsWith("attachments/") -> {
+                    normalizedEntryName.contains("/attachments/") || normalizedEntryName.startsWith("attachments/") -> pendingWrites[tempFile] = {
                         // 附件恢复：`attachments/<uuid>.enc` + `attachments/attachments_meta.json`
                         // 对应 spec Requirement 9.5 / 9.6
                         // 注意：密码的 id 在恢复时会重新分配，因此这里只落地 blob + 收集元数据，
@@ -4245,7 +4251,7 @@ class WebDavHelper(
                             warnings.add(strings.get(R.string.backup_report_file_restore_failed, entryName, e.message ?: strings.get(R.string.import_data_unknown_error)))
                         }
                     }
-                    normalizedEntryName.contains("/images/") || entryName.endsWith(".enc") -> {
+                    normalizedEntryName.contains("/images/") || entryName.endsWith(".enc") -> pendingWrites[tempFile] = {
                         backupImageCount++
                         // 恢复图片文件
                         try {
@@ -4265,36 +4271,36 @@ class WebDavHelper(
                     }
                     // ✅ 恢复常用账号信息（兼容旧根目录与新的 monica_config 目录）
                     normalizedEntryName == "monica_config/common_account.json" ||
-                        entryName.equals("common_account.json", ignoreCase = true) -> {
+                        entryName.equals("common_account.json", ignoreCase = true) -> pendingWrites[tempFile] = {
                         restoreCommonAccountConfigEntry(tempFile, warnings)
                     }
                     // ✅ 恢复 Monica 自动填充屏蔽字段配置
-                    normalizedEntryName == "monica_config/autofill_blocked_fields.json" -> {
+                    normalizedEntryName == "monica_config/autofill_blocked_fields.json" -> pendingWrites[tempFile] = {
                         restoreAutofillBlockedFieldsEntry(tempFile, warnings)
                     }
-                    normalizedEntryName == "monica_config/autofill_save_blocked_targets.json" -> {
+                    normalizedEntryName == "monica_config/autofill_save_blocked_targets.json" -> pendingWrites[tempFile] = {
                         restoreAutofillSaveBlockedTargetsEntry(tempFile, warnings)
                     }
-                    normalizedEntryName == "monica_config/autofill_blacklist.json" -> {
+                    normalizedEntryName == "monica_config/autofill_blacklist.json" -> pendingWrites[tempFile] = {
                         restoreAutofillBlacklistEntry(tempFile, warnings)
                     }
                     normalizedEntryName == "monica_config/bitwarden_vaults.json" ||
-                        entryName.equals("bitwarden_vaults.json", ignoreCase = true) -> {
+                        entryName.equals("bitwarden_vaults.json", ignoreCase = true) -> pendingWrites[tempFile] = {
                         restoreBitwardenConfigEntry(tempFile, warnings, resolvedDecryptPassword)
                     }
-                    normalizedEntryName == "monica_config/page_adjustment_settings.json" -> {
+                    normalizedEntryName == "monica_config/page_adjustment_settings.json" -> pendingWrites[tempFile] = {
                         restorePageAdjustmentEntry(tempFile, warnings)
                     }
-                    normalizedEntryName == "monica_config/security_questions.json" -> {
+                    normalizedEntryName == "monica_config/security_questions.json" -> pendingWrites[tempFile] = {
                         restoreSecurityQuestionsEntry(tempFile, warnings)
                     }
                     // ✅ 恢复 Monica 旧版聚合配置（兼容 monica_config.json）
-                    normalizedEntryName == "monica_config/monica_config.json" -> {
+                    normalizedEntryName == "monica_config/monica_config.json" -> pendingWrites[tempFile] = {
                         restoreLegacyMonicaConfigEntry(tempFile, warnings, resolvedDecryptPassword)
                     }
                     // ✅ 恢复 WebDAV 连接配置（新文件与旧版 webdav_config.json 均兼容）
                     normalizedEntryName == "monica_config/webdav_connection.json" ||
-                        entryName.equals("webdav_config.json", ignoreCase = true) -> {
+                        entryName.equals("webdav_config.json", ignoreCase = true) -> pendingWrites[tempFile] = {
                         restoreWebDavConnectionEntry(tempFile, warnings, resolvedDecryptPassword)
                     }
                     entryName.equals("keepass_webdav_config.json", ignoreCase = true) -> {
