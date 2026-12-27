@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.SelectionActionSlot
 import takagi.ru.monica.ui.common.selection.SelectionActionBar
 import takagi.ru.monica.ui.components.SwipeableAddFab
 import takagi.ru.monica.data.LocalKeePassDatabase
@@ -711,13 +712,7 @@ private fun TrashItemCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 选择模式下显示复选框，否则显示类型图标
-            if (isSelectionMode) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = { onClick() },
-                    modifier = Modifier.size(24.dp)
-                )
-            } else {
+            SelectionActionSlot(isSelectionMode, isSelected, onClick, size = 44.dp) {
                 // 类型图标
                 Box(
                     modifier = Modifier

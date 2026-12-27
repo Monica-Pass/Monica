@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.SelectionActionSlot
 import takagi.ru.monica.lansync.*
 import takagi.ru.monica.ui.components.GroupedItemDefaults
 import takagi.ru.monica.ui.components.SettingsPanelRow
@@ -125,9 +126,10 @@ internal fun NearbyPairedDevices(peers: List<DeviceSyncPeerState>, forget: (Set<
                                 Text(nearbyPeerStatus(peer), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (selecting) Checkbox(peer.deviceId in selected, { toggle(peer.deviceId) })
-                            else IconButton({ forgetting = listOf(peer.deviceId) }) {
-                                Icon(Icons.Default.LinkOff, stringResource(R.string.device_sync_forget))
+                            SelectionActionSlot(selecting, peer.deviceId in selected, { toggle(peer.deviceId) }) {
+                                IconButton({ forgetting = listOf(peer.deviceId) }) {
+                                    Icon(Icons.Default.LinkOff, stringResource(R.string.device_sync_forget))
+                                }
                             }
                         }
                     }

@@ -29,7 +29,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.ripple
@@ -60,10 +59,12 @@ internal fun WalletSelectionSectionHeader(
     onToggleSelection: () -> Unit,
     onManageStack: () -> Unit,
     modifier: Modifier = Modifier,
-    onToggleExpanded: (() -> Unit)? = null
+    onToggleExpanded: (() -> Unit)? = null,
+    collapsedContent: (@Composable () -> Unit)? = null
 ) {
     if (entry.stack == null || !LocalExpansionAnimationsEnabled.current) {
-        WalletSelectionHeaderContent(entry, selectedIds, onToggleSelection, onManageStack, modifier, onToggleExpanded)
+        if (entry.collapsed && collapsedContent != null) Box(modifier) { collapsedContent() }
+        else WalletSelectionHeaderContent(entry, selectedIds, onToggleSelection, onManageStack, modifier, onToggleExpanded)
         return
     }
     val disclosure = updateTransition(entry.collapsed, label = "wallet stack disclosure")
@@ -77,7 +78,8 @@ internal fun WalletSelectionSectionHeader(
             )
         }
     ) { collapsed ->
-        WalletSelectionHeaderContent(
+        if (collapsed && collapsedContent != null) collapsedContent()
+        else WalletSelectionHeaderContent(
             entry.copy(collapsed = collapsed), selectedIds, onToggleSelection, onManageStack,
             Modifier, onToggleExpanded
         )
@@ -98,11 +100,7 @@ private fun WalletSelectionHeaderContent(
         return
     }
     val selectedCount = entry.cards.count { it.id in selectedIds }
-    val selectionState = when (selectedCount) {
-        0 -> ToggleableState.Off
-        entry.cards.size -> ToggleableState.On
-        else -> ToggleableState.Indeterminate
-    }
+    val selectionState = walletGroupSelectionState(selectedCount, entry.cards.size)
     val title = if (entry.stack == null) {
         stringResource(R.string.wallet_selection_unstacked)
     } else {
@@ -189,53 +187,53 @@ private fun WalletSelectionHeaderContent(
     }
 }
 
-/** Use the identical artwork and aspect ratio as a normal closed stack, without backplates. */
+internal fun walletGroupSelectionState(selected: Int, total: Int) = when (selected) {
+    0 -> ToggleableState.Off
+    total -> ToggleableState.On
+    else -> ToggleableState.Indeterminate
+}
+
+/** The list keeps the same cover and backplate space across selection changes. */
 @Composable
-private fun WalletCollapsedSelectionStack(
+internal fun WalletCollapsedSelectionStack(
     entry: WalletStackListEntry.SelectionHeader,
     selectedIds: Set<Long>,
     onToggleSelection: () -> Unit,
     onManageStack: () -> Unit,
     modifier: Modifier,
-    onToggleExpanded: (() -> Unit)?
+    onToggleExpanded: (() -> Unit)?,
+    selecting: Boolean = true,
+    onOpen: () -> Unit = {},
+    onSelectStack: () -> Unit = {},
+    onCoverBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    coverVisible: Boolean = true,
+    controlsVisible: Boolean = true,
+    reserveBackplates: Boolean = false
 ) {
     val stack = requireNotNull(entry.stack)
     val selectedCount = entry.cards.count { it.id in selectedIds }
-    val state = when (selectedCount) {
-        0 -> ToggleableState.Off
-        entry.cards.size -> ToggleableState.On
-        else -> ToggleableState.Indeterminate
-    }
+    val state = walletGroupSelectionState(selectedCount, entry.cards.size)
     val description = stringResource(
         if (entry.cards.size < stack.memberIds.size) R.string.wallet_selection_visible_group_count
         else R.string.wallet_selection_group_count, selectedCount, entry.cards.size
     )
+    val interaction = if (selecting) {
+        Modifier.testTag("wallet_selection_header_${stack.id}")
+            .semantics { stateDescription = description }
+            .triStateToggleable(state = state, role = Role.Checkbox, onClick = onToggleSelection)
+    } else Modifier
     WalletStackCard(
         entry = WalletStackListEntry.Stack(stack, entry.cards),
-        onClick = onToggleSelection, onLongClick = {}, onManage = null, onCoverBounds = {},
-        showBackplates = false,
-        modifier = modifier.testTag("wallet_selection_header_${stack.id}")
-            .semantics { stateDescription = description }
-            .triStateToggleable(state = state, role = Role.Checkbox, onClick = onToggleSelection),
-        selectionControls = {
-            Row(Modifier.align(Alignment.TopEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onManageStack, modifier = Modifier.testTag("wallet_selection_manage_${stack.id}")) {
-                            Icon(Icons.Default.MoreVert, stringResource(R.string.wallet_stack_manage))
-                        }
-                        Text("$selectedCount / ${entry.cards.size}", style = MaterialTheme.typography.labelMedium)
-                        if (onToggleExpanded != null) IconButton(
-                            onClick = onToggleExpanded,
-                            modifier = Modifier.testTag("wallet_selection_expand_${stack.id}")
-                        ) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.wallet_selection_expand_stack)) }
-                        Box(Modifier.size(48.dp).testTag("wallet_selection_checkbox_${stack.id}"), contentAlignment = Alignment.Center) {
-                            TriStateCheckbox(state, onClick = null)
-                        }
-                    }
-                }
-            }
-        }
+        onClick = onOpen,
+        onLongClick = onSelectStack,
+        onManage = onManageStack,
+        onCoverBounds = onCoverBounds,
+        coverVisible = coverVisible,
+        controlsVisible = controlsVisible,
+        showBackplates = reserveBackplates,
+        modifier = modifier.then(interaction),
+        selectedCount = selectedCount.takeIf { selecting },
+        onExpand = onToggleExpanded
     )
 }
 

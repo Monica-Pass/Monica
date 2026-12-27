@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.selectionRotation
+import takagi.ru.monica.ui.common.selection.selectionModeProgress
 import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.VaultOverviewConfig
@@ -483,7 +485,13 @@ internal fun OverviewItemRow(
                 else Icon(item.type.icon(), null, tint = MaterialTheme.colorScheme.primary)
             }
         },
-        trailingContent = if (selectionMode) ({ Checkbox(checked = selected, onCheckedChange = null) }) else null,
+        trailingContent = {
+            val progress = selectionModeProgress(selectionMode)
+            if (selectionMode || progress.value > 0f) {
+                Checkbox(checked = selected, onCheckedChange = null,
+                    modifier = Modifier.selectionRotation(progress, checkbox = true))
+            }
+        },
         modifier = Modifier.clip(shape)
             .combinedClickable(
                 role = if (selectionMode) Role.Checkbox else Role.Button,

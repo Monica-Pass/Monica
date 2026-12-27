@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.SelectionActionSlot
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.CardWalletDataCodec
 import takagi.ru.monica.data.model.DocumentData
@@ -150,29 +151,23 @@ fun DocumentCard(
                         )
                     }
                     
-                    if (isSelectionMode) {
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = { onClick() },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = MaterialTheme.colorScheme.primary,
-                                uncheckedColor = contentColor.copy(alpha = 0.6f),
-                                checkmarkColor = MaterialTheme.colorScheme.onPrimary
-                            )
-                        )
-                    } else if (onDelete != null) {
-                        // 菜单按钮
-                        var expanded by remember { mutableStateOf(false) }
-                        
+                    if (onDelete != null || isSelectionMode) {
+                        var expanded by remember(isSelectionMode) { mutableStateOf(false) }
                         Box {
-                            IconButton(onClick = { expanded = true }) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = stringResource(R.string.more_options)
-                                )
+                            SelectionActionSlot(
+                                selecting = isSelectionMode,
+                                checked = isSelected,
+                                onToggle = onClick,
+                                colors = CheckboxDefaults.colors(uncheckedColor = contentColor.copy(alpha = 0.6f))
+                            ) {
+                                if (onDelete != null) IconButton(onClick = { expanded = true }) {
+                                    Icon(
+                                        Icons.Default.MoreVert,
+                                        contentDescription = stringResource(R.string.more_options)
+                                    )
+                                }
                             }
-                            
-                            DropdownMenu(
+                            if (onDelete != null && !isSelectionMode) DropdownMenu(
                                 expanded = expanded,
                                 onDismissRequest = { expanded = false }
                             ) {

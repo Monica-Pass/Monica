@@ -272,21 +272,20 @@ fun MultiPasswordEntryCard(
                         if (hasEndAction) {
                             val allFavorited = passwords.all { it.isFavorite }
                             val anyFavorited = passwords.any { it.isFavorite }
-                            if (isSelectionMode) {
-                                if (anyFavorited) {
-                                    Icon(
-                                        Icons.Rounded.Favorite,
-                                        contentDescription = stringResource(R.string.favorite),
-                                        tint = cs.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Checkbox(
-                                    checked = passwords.all { it.id in selectedPasswords },
-                                    onCheckedChange = null
+                            if (isSelectionMode && anyFavorited) {
+                                Icon(
+                                    Icons.Rounded.Favorite,
+                                    contentDescription = stringResource(R.string.favorite),
+                                    tint = cs.primary,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                            } else if (onToggleFavorite != null) {
-                                PasswordFavoriteButton(
+                            }
+                            PasswordCardEndAction(
+                                selecting = isSelectionMode,
+                                checked = passwords.all { it.id in selectedPasswords },
+                                onToggle = { onClick(firstEntry) }
+                            ) {
+                                if (onToggleFavorite != null) PasswordFavoriteButton(
                                     favorite = anyFavorited,
                                     label = stringResource(
                                         if (allFavorited) R.string.remove_from_favorites else R.string.add_to_favorites

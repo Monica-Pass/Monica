@@ -17,19 +17,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,12 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.SelectionActionSlot
 
 internal val PasswordActionEndInset = 20.dp
 internal val PasswordActionSize = 36.dp
@@ -57,21 +54,7 @@ internal fun PasswordCardEndAction(
     onToggle: () -> Unit,
     browseAction: @Composable () -> Unit,
 ) {
-    val slot = Modifier.size(PasswordActionSize)
-    Box(
-        modifier = if (selecting) slot.toggleable(
-            value = checked,
-            role = Role.Checkbox,
-            interactionSource = null,
-            indication = ripple(bounded = false, radius = 24.dp),
-            onValueChange = { onToggle() },
-        ) else slot,
-        contentAlignment = Alignment.Center,
-    ) {
-        // The slot owns the action, so the glyph needs no second interactive layout.
-        if (selecting) Checkbox(checked = checked, onCheckedChange = null)
-        else browseAction()
-    }
+    SelectionActionSlot(selecting, checked, onToggle, size = PasswordActionSize, browseAction = browseAction)
 }
 
 @Composable

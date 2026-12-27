@@ -117,7 +117,7 @@ import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.WalletStack
 import takagi.ru.monica.repository.WalletStackRepository
 import takagi.ru.monica.ui.cardwallet.WalletStackBrowser
-import takagi.ru.monica.ui.cardwallet.WalletStackCard
+import takagi.ru.monica.ui.cardwallet.WalletCollapsedSelectionStack
 import takagi.ru.monica.ui.cardwallet.WalletStackCreateDialog
 import takagi.ru.monica.ui.cardwallet.WalletStackManageDialog
 import takagi.ru.monica.ui.cardwallet.WalletStackListEntry
@@ -1322,91 +1322,90 @@ fun CardWalletScreen(
                                 contentType = {
                                     when (it) {
                                         is WalletStackListEntry.Stack -> "stack"
-                                        is WalletStackListEntry.SelectionHeader -> "selection_header"
+                                        is WalletStackListEntry.SelectionHeader -> "stack"
                                         is WalletStackListEntry.Single -> it.card.type
                                     }
                                 }
                             ) { displayItem ->
-                                if (displayItem is WalletStackListEntry.SelectionHeader) {
-                                    val stack = displayItem.stack
-                                    val header = if (stack != null) {
-                                        displayItem.copy(stack = stack.copy(
-                                            coverId = stackCoverOverrides[stack.id] ?: stack.coverId
-                                        ))
-                                    } else displayItem
+                                if (displayItem !is WalletStackListEntry.Single) {
+                                    // Keep one lazy row and one cover while the selection projection changes.
+                                    val group = when (displayItem) {
+                                        is WalletStackListEntry.Stack -> WalletStackListEntry.SelectionHeader(
+                                            displayItem.stack, displayItem.cards, collapsed = true
+                                        )
+                                        is WalletStackListEntry.SelectionHeader -> displayItem
+                                        else -> return@items
+                                    }
+                                    val stack = group.stack?.let { it.copy(coverId = stackCoverOverrides[it.id] ?: it.coverId) }
+                                    val header = group.copy(stack = stack)
+                                    val selecting = isSelectionMode
+                                    val draggable = selecting && stack != null
+                                    val toggleGroup = {
+                                        selectedIds = toggleWalletSelectionGroup(selectedIds, header)
+                                        isSelectionMode = true
+                                    }
+                                    val toggleExpanded: (() -> Unit)? = stack?.let {
+                                        {
+                                            if (!reduceMotion) reveals.getOrPut(it.id) {
+                                                Animatable(if (header.collapsed) 0f else 1f)
+                                            }
+                                            expandedSelectionStackIds = if (header.collapsed) {
+                                                expandedSelectionStackIds + it.id
+                                            } else expandedSelectionStackIds - it.id
+                                        }
+                                    }
                                     ReorderableItem(
                                         reorderableLazyListState,
                                         key = header.key,
-                                        enabled = stack != null,
+                                        enabled = draggable,
                                         animateItemModifier = if (reduceMotion) Modifier else Modifier.animateItem()
                                     ) { isDragging ->
                                         WalletSelectionSectionHeader(
                                             entry = header,
                                             selectedIds = selectedIds,
-                                            onToggleSelection = {
-                                                selectedIds = toggleWalletSelectionGroup(selectedIds, header)
-                                                isSelectionMode = true
-                                            },
+                                            onToggleSelection = toggleGroup,
                                             onManageStack = { managedStackId = stack?.id },
-                                            onToggleExpanded = if (stack == null) null else {
-                                                {
-                                                    if (!reduceMotion) reveals.getOrPut(stack.id) {
-                                                        Animatable(if (header.collapsed) 0f else 1f)
-                                                    }
-                                                    expandedSelectionStackIds = if (header.collapsed) {
-                                                        expandedSelectionStackIds + stack.id
-                                                    } else expandedSelectionStackIds - stack.id
-                                                }
-                                            },
+                                            onToggleExpanded = toggleExpanded,
                                             modifier = Modifier
-                                                .padding(bottom = if (header.collapsed) 12.dp else 0.dp)
-                                                .walletDragLift(isDragging, stack != null && !reduceMotion, RoundedCornerShape(24.dp))
-                                                .then(if (stack != null) Modifier.longPressDraggableHandle() else Modifier)
-                                        )
+                                                .walletDragLift(isDragging, draggable && !reduceMotion, RoundedCornerShape(24.dp))
+                                                .then(if (draggable) Modifier.longPressDraggableHandle() else Modifier)
+                                        ) {
+                                            if (stack != null) WalletCollapsedSelectionStack(
+                                                entry = header,
+                                                selectedIds = selectedIds,
+                                                onToggleSelection = toggleGroup,
+                                                onManageStack = { managedStackId = stack.id },
+                                                modifier = Modifier.padding(bottom = 12.dp),
+                                                onToggleExpanded = toggleExpanded,
+                                                selecting = selecting,
+                                                onOpen = {
+                                                    scope.launch {
+                                                        listState.stopScroll()
+                                                        focusedStackCardId = stack.coverId
+                                                        animateStackEntrance = true
+                                                        hasOpenedStackDetail = false
+                                                        stackCoverRevealed = false
+                                                        expandedStackId = stack.id
+                                                    }
+                                                },
+                                                onSelectStack = {
+                                                    selectedIds = header.cards.map(WalletListItem::id).toSet()
+                                                    isSelectionMode = true
+                                                },
+                                                onCoverBounds = { bounds ->
+                                                    if (!isWalletDetailVisible && !selecting) stackCoverBounds[stack.id] = bounds
+                                                },
+                                                coverVisible = expandedStackId != stack.id || stackCoverRevealed ||
+                                                    (isWalletDetailVisible && hasOpenedStackDetail),
+                                                controlsVisible = expandedStackId != stack.id ||
+                                                    (isWalletDetailVisible && hasOpenedStackDetail),
+                                                reserveBackplates = true
+                                            )
+                                        }
                                     }
                                     return@items
                                 }
-                                if (displayItem is WalletStackListEntry.Stack) {
-                                    val coverId = stackCoverOverrides[displayItem.stack.id] ?: displayItem.stack.coverId
-                                    val visibleStack = displayItem.copy(stack = displayItem.stack.copy(coverId = coverId))
-                                    WalletStackCard(
-                                        entry = visibleStack,
-                                        onClick = {
-                                            scope.launch {
-                                                listState.stopScroll()
-                                                focusedStackCardId = coverId
-                                                animateStackEntrance = true
-                                                hasOpenedStackDetail = false
-                                                stackCoverRevealed = false
-                                                expandedStackId = displayItem.stack.id
-                                            }
-                                        },
-                                        onLongClick = {
-                                            if (!isSelectionMode) {
-                                                captureSelectionScrollAnchor(displayItem.key, visibleStack.cover.id)
-                                            }
-                                            selectedIds = displayItem.cards.map(WalletListItem::id).toSet()
-                                            isSelectionMode = true
-                                        },
-                                        onManage = { managedStackId = displayItem.stack.id },
-                                        // Keep the settled list coordinate while a card detail is covering the wallet.
-                                        // During the detail transition the list is translated; recording
-                                        // that transient window position makes the stack return a few
-                                        // pixels down/right after the detail is dismissed.
-                                        onCoverBounds = { bounds ->
-                                            if (!isWalletDetailVisible) {
-                                                stackCoverBounds[displayItem.stack.id] = bounds
-                                            }
-                                        },
-                                        coverVisible = expandedStackId != displayItem.stack.id || stackCoverRevealed ||
-                                            (isWalletDetailVisible && hasOpenedStackDetail),
-                                        controlsVisible = expandedStackId != displayItem.stack.id ||
-                                            (isWalletDetailVisible && hasOpenedStackDetail),
-                                        modifier = Modifier.padding(bottom = 12.dp)
-                                    )
-                                    return@items
-                                }
-                                val walletItem = (displayItem as WalletStackListEntry.Single).card
+                                val walletItem = displayItem.card
                                 val item = walletItem.item
                                 val canDrag = isSelectionMode && displayItem.selectionStackId == null
                                 // Placement animation and drag z-index must belong to the lazy row.
@@ -1424,7 +1423,8 @@ fun CardWalletScreen(
                                         .walletMemberReveal(displayItem.selectionStackId?.let { reveals[it] })) {
                                         val isSelected = selectedIds.contains(walletItem.id)
                                         val toggleSelection = {
-                                            if (!isSelectionMode) {
+                                            // Only search results regroup on selection. Keep clipped rows at their exact offset otherwise.
+                                            if (!isSelectionMode && searchQuery.isNotBlank()) {
                                                 captureSelectionScrollAnchor(displayItem.key, item.id)
                                             }
                                             val nextSelectedIds = when {

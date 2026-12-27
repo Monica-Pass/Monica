@@ -5,7 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.ViewModelStore
@@ -19,6 +18,8 @@ import org.junit.*
 import org.junit.Assert.*
 import takagi.ru.monica.data.*
 import takagi.ru.monica.data.model.BankCardData
+import takagi.ru.monica.data.model.CardFaceConfig
+import takagi.ru.monica.data.model.CardFaceLayout
 import takagi.ru.monica.repository.*
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.screens.CardWalletScreen
@@ -41,8 +42,6 @@ class WalletReorderScreenTest {
     private var visible by mutableStateOf(true)
     private var exitSelection: () -> Unit = {}
     private var selecting = false
-    private var selectedColor = 0
-    private var unselectedColor = 0
 
     @Before fun prepare() = runBlocking {
         // The standalone screen host needs the same accepted startup preparation as the app.
@@ -84,8 +83,6 @@ class WalletReorderScreenTest {
         store.put("addresses", addresses); store.put("passwords", passwords)
         compose.setContent {
             MaterialTheme {
-                selectedColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
-                unselectedColor = MaterialTheme.colorScheme.surfaceContainer.toArgb()
                 // The app disables shared transitions independently of the local motion preference.
                 CompositionLocalProvider(
                     takagi.ru.monica.ui.LocalReduceAnimations provides true,
@@ -195,6 +192,67 @@ class WalletReorderScreenTest {
         drag(firstHeader, secondHeader)
         awaitOrder(listOf(910001L, 910002L, 910003L, 910004L))
         assertEquals(savedStacks, runBlocking { repository.stacks.first() })
+    }
+
+    @Test fun repeatedSelectionKeepsPartlyScrolledStacksAndFollowingCardInPlace() {
+        runBlocking {
+            additionalStackId = WalletStackRepository.get(context).create(listOf(910001L, 910002L))
+            for (id in 910005L..910010L) {
+                database.secureItemDao().insertItem(SecureItem(
+                    id = id, itemType = ItemType.BANK_CARD, title = "Independent $id",
+                    sortOrder = (id - 910001L).toInt(),
+                    itemData = Json.encodeToString(BankCardData(
+                        cardNumber = "4111111111111111", cardholderName = "DEMO",
+                        expiryMonth = "09", expiryYear = "2030"
+                    ))
+                ))
+            }
+        }
+        showScreen(selectFirstCard = false)
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 265f) }
+        compose.waitForIdle()
+        val single = compose.onNodeWithTag("wallet_card_910005")
+        fun top() = single.getUnclippedBoundsInRoot().top.value
+        val initial = top()
+        val first = compose.onNodeWithTag("wallet_stack_$additionalStackId")
+        assertTrue(first.getUnclippedBoundsInRoot().top < list.getUnclippedBoundsInRoot().top)
+        repeat(4) {
+            val target = if (it % 2 == 0) single else first
+            target.performTouchInput { longClick() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("wallet_selection_header_$stackId").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
+            assertEquals("Enter selection $it", initial, top(), 0.5f)
+            compose.runOnIdle { exitSelection() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("wallet_stack_$stackId").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
+            assertEquals("Cancel selection $it", initial, top(), 0.5f)
+        }
+    }
+
+    @Test fun leavingSelectionAnimatesTheActualStackControlsInPlace() {
+        showScreen()
+        val controls = compose.onNodeWithTag("wallet_stack_controls", useUnmergedTree = true)
+        fun bounds() = controls.fetchSemanticsNode().boundsInRoot
+        val selected = bounds()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { exitSelection() }
+            val frames = List(24) {
+                compose.mainClock.advanceTimeByFrame()
+                bounds()
+            }
+            val resting = frames.last()
+            assertTrue("No intermediate stack width: $selected -> $frames",
+                frames.any { it.width > resting.width + 1f && it.width < selected.width - 1f })
+            frames.forEach { assertEquals(selected.right, it.right, 1f) }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun stackAndSingleInterleavePersistAndDragAcrossEachOtherWithoutRegrouping() {
@@ -337,6 +395,15 @@ class WalletReorderScreenTest {
     }
 
     @Test fun independentCardsReorderInTheActualWalletAndSurviveReopening() {
+        // Use two distinguishable faces. Matched artwork no longer uses the theme's plain card colors.
+        runBlocking {
+            val dao = database.secureItemDao()
+            val first = requireNotNull(dao.getItemById(910001L))
+            val data = Json.decodeFromString<BankCardData>(first.itemData)
+            dao.updateItemData(first.id, Json.encodeToString(data.copy(
+                cardFace = CardFaceConfig(layout = CardFaceLayout.Ticket)
+            )))
+        }
         showScreen()
         val first=compose.onNodeWithTag("wallet_card_910001")
         val second=compose.onNodeWithTag("wallet_card_910002")
@@ -345,6 +412,13 @@ class WalletReorderScreenTest {
         val distance=second.fetchSemanticsNode().boundsInRoot.center.y-first.fetchSemanticsNode().boundsInRoot.center.y
         assertTrue("Cards must start in original order", distance>0)
         capture("before")
+        fun faceColor(row: SemanticsNodeInteraction): Int {
+            val image = row.captureToImage().asAndroidBitmap()
+            return image.getPixel(image.width / 2, image.height * 2 / 5)
+        }
+        val selectedColor = faceColor(first)
+        val unselectedColor = faceColor(second)
+        assertNotEquals("Fixture must have distinct card faces", selectedColor, unselectedColor)
         first.performTouchInput {
             down(center)
             advanceEventTime(700)

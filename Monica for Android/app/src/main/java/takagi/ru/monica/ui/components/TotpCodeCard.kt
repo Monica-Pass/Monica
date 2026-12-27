@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.SelectionActionSlot
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.ProgressBarStyle
 import takagi.ru.monica.data.SecureItem
@@ -481,25 +482,18 @@ fun TotpCodeCard(
                         }
                     }
 
-                    if (isSelectionMode) {
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = { onToggleSelect?.invoke() },
-                            modifier = Modifier.size(30.dp)
-                        )
-                    } else {
-                        var expanded by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(
-                                onClick = { expanded = true },
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                    var expanded by remember(isSelectionMode) { mutableStateOf(false) }
+                    Box {
+                        SelectionActionSlot(isSelectionMode, isSelected, { onToggleSelect?.invoke() }, size = 32.dp) {
+                            IconButton(onClick = { expanded = true }, modifier = Modifier.size(32.dp)) {
                                 Icon(
                                     Icons.Default.MoreVert,
                                     contentDescription = stringResource(R.string.more_options),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
+                        }
+                        if (!isSelectionMode) {
                             DropdownMenu(
                                 expanded = expanded,
                                 onDismissRequest = { expanded = false }
@@ -827,15 +821,9 @@ fun TotpCodeCard(
                         Spacer(modifier = Modifier.width(4.dp))
                     }
 
-                    if (isSelectionMode) {
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = { onToggleSelect?.invoke() }
-                        )
-                    } else if (onDelete != null || showContentDetails || settings.passwordContentEditorEnabled || item.notes.isNotBlank()) {
-                        // 菜单按钮
-                        var expanded by remember { mutableStateOf(false) }
-                        
+                    val hasMenu = onDelete != null || showContentDetails || settings.passwordContentEditorEnabled || item.notes.isNotBlank()
+                    if (isSelectionMode || hasMenu) {
+                        var expanded by remember(isSelectionMode) { mutableStateOf(false) }
                         val headerMenuPress = rememberTouchPressLocation()
                         Box(
                             modifier = if (onActionMenuAt != null) {
@@ -844,25 +832,26 @@ fun TotpCodeCard(
                                 Modifier
                             }
                         ) {
-                            IconButton(onClick = {
-                                if (onActionMenuAt != null) {
-                                    val anchor = headerMenuPress.resolveAnchor()
-                                    headerMenuPress.point = null
-                                    haptic.performLightClick()
-                                    if (anchor != null) onActionMenuAt(anchor) else onActionMenu?.invoke()
-                                } else if (onActionMenu != null) {
-                                    onActionMenu()
-                                } else {
-                                    expanded = true
+                            SelectionActionSlot(isSelectionMode, isSelected, { onToggleSelect?.invoke() }) {
+                                IconButton(onClick = {
+                                    if (onActionMenuAt != null) {
+                                        val anchor = headerMenuPress.resolveAnchor()
+                                        headerMenuPress.point = null
+                                        haptic.performLightClick()
+                                        if (anchor != null) onActionMenuAt(anchor) else onActionMenu?.invoke()
+                                    } else if (onActionMenu != null) {
+                                        onActionMenu()
+                                    } else {
+                                        expanded = true
+                                    }
+                                }) {
+                                    Icon(
+                                        Icons.Default.MoreVert,
+                                        contentDescription = stringResource(R.string.more_options)
+                                    )
                                 }
-                            }) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = stringResource(R.string.more_options)
-                                )
                             }
-                            
-                            DropdownMenu(
+                            if (!isSelectionMode) DropdownMenu(
                                 expanded = expanded,
                                 onDismissRequest = { expanded = false }
                             ) {

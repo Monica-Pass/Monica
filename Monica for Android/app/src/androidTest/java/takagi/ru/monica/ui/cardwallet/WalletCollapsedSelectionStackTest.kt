@@ -15,6 +15,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Rule
@@ -27,6 +28,47 @@ class WalletCollapsedSelectionStackTest {
     @get:Rule val compose = createComposeRule()
     @Test fun fullCoverMatchesNormalArtworkAndRetainsSelectionAndActions() = verify(false, 1f)
     @Test fun amoledLargeFontKeepsFullCoverAndReachableControls() = verify(true, 1.5f)
+
+    @Test fun stackActionsResizeAtTheTrailingEdgeAndCanReverse() {
+        var count by mutableStateOf<Int?>(null)
+        var motion by mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(
+                takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled provides motion
+            ) {
+                Box(Modifier.width(320.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
+                    WalletStackActionGroup("motion", 5, count, {}, {}, enabled = true)
+                }
+            }
+        }
+        fun bounds() = compose.onNodeWithTag("wallet_stack_controls", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val normal = bounds()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { count = 1 }
+            compose.mainClock.advanceTimeBy(80)
+            val midway = bounds()
+            compose.mainClock.advanceTimeBy(600)
+            val full = bounds()
+            assertTrue("Expected intermediate width: $normal, $midway, $full",
+                normal.width < midway.width && midway.width < full.width)
+            assertEquals(normal.right, midway.right)
+            assertEquals(normal.right, full.right)
+            compose.runOnIdle { count = null }
+            compose.mainClock.advanceTimeBy(80)
+            val closing = bounds()
+            assertTrue(normal.width < closing.width && closing.width < full.width)
+            compose.runOnIdle { count = 1 }
+            compose.mainClock.advanceTimeBy(600)
+            assertEquals(full, bounds())
+            compose.runOnIdle { motion = false; count = null }
+            compose.mainClock.advanceTimeBy(32)
+            assertEquals(normal, bounds())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
 
     @Test fun manualDisclosureAnimatesBothDirectionsAndHonorsReducedMotion() {
         val cards = (1L..2L).map { id ->
@@ -108,6 +150,12 @@ class WalletCollapsedSelectionStackTest {
         val checkboxBounds = compose.onNodeWithTag("wallet_selection_checkbox_fixture", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val expandBounds = compose.onNodeWithTag("wallet_selection_expand_fixture").fetchSemanticsNode().boundsInRoot
         val manageBounds = compose.onNodeWithTag("wallet_selection_manage_fixture").fetchSemanticsNode().boundsInRoot
+        val suffix = compose.onNodeWithText("1111", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val actions = compose.onNodeWithTag("wallet_stack_controls", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Demo 2", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("The title needs its own line before the actions", title.bottom <= suffix.top && title.right <= actions.left)
+        assertTrue("Stack actions overlap the card suffix: $actions, $suffix", suffix.right <= actions.left)
         assertTrue(manageBounds.right <= expandBounds.left)
         assertTrue(expandBounds.right <= checkboxBounds.left)
         val cover = compose.onNodeWithTag("wallet_stack_cover", useUnmergedTree = true)

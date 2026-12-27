@@ -7,26 +7,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,13 +25,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
-import takagi.ru.monica.R
 import takagi.ru.monica.data.model.CardFaceDisplayMode
 import takagi.ru.monica.ui.components.BankCardShape
 
@@ -57,8 +48,9 @@ internal fun WalletStackCard(
     controlsVisible: Boolean = coverVisible,
     modifier: Modifier = Modifier,
     showBackplates: Boolean = true,
-    selectionControls: (@Composable BoxScope.() -> Unit)? = null,
-    cardFace: @Composable (WalletListItem, Modifier) -> Unit = { card, faceModifier -> WalletStackFace(card, faceModifier) },
+    selectedCount: Int? = null,
+    onExpand: (() -> Unit)? = null,
+    cardFace: (@Composable (WalletListItem, Modifier) -> Unit)? = null,
 ) {
     val navigation = LocalAnimatedVisibilityScope.current?.transition
     // Keep controls at their list size; reveal them after the moving card has returned.
@@ -70,8 +62,8 @@ internal fun WalletStackCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (selectionControls == null) Modifier.testTag("wallet_stack_${entry.stack.id}") else Modifier)
-            .then(if (selectionControls == null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button) else Modifier)
+            .then(if (selectedCount == null) Modifier.testTag("wallet_stack_${entry.stack.id}") else Modifier)
+            .then(if (selectedCount == null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button) else Modifier)
     ) {
         Box(Modifier.fillMaxWidth().padding(bottom = if (showBackplates) 14.dp else 0.dp)) {
             Box(
@@ -92,39 +84,28 @@ internal fun WalletStackCard(
                     .graphicsLayer { alpha = if (coverVisible) 1f else 0f }
             ) {
                 if (showBackplates) WalletStackBackplates((entry.cards.size - 1).coerceAtMost(3), Modifier.fillMaxSize())
-                cardFace(entry.cover, Modifier.fillMaxSize())
-                if (selectionControls != null) selectionControls()
-                else WalletStackControls(entry.cards.size, onManage,
+                val density = LocalDensity.current
+                val controlsWidth = remember(density) {
+                    mutableIntStateOf(with(density) { (if (selectedCount == null) 112.dp else 184.dp).roundToPx() })
+                }
+                if (cardFace != null) cardFace(entry.cover, Modifier.fillMaxSize())
+                else Box(Modifier.fillMaxSize()) {
+                    WalletStackFace(
+                        entry.cover, Modifier.fillMaxSize(),
+                        reservedTopEndWidth = with(density) { controlsWidth.intValue.toDp() }
+                    )
+                }
+                WalletStackActionGroup(
+                    stackId = entry.stack.id,
+                    cardCount = entry.cards.size,
+                    selectedCount = selectedCount,
+                    onManage = onManage,
+                    onExpand = onExpand,
                     enabled = controlsVisible,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                        .graphicsLayer { alpha = controlsAlpha })
-            }
-        }
-    }
-}
-
-@Composable
-internal fun WalletStackControls(
-    cardCount: Int,
-    onManage: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    Surface(
-        modifier = modifier.testTag("wallet_stack_controls"),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-        contentColor = MaterialTheme.colorScheme.onSurface
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 12.dp, end = if (onManage == null) 12.dp else 0.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Layers, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.wallet_stack_count, cardCount), style = MaterialTheme.typography.labelMedium)
-            if (onManage != null) IconButton(onClick = onManage, enabled = enabled, modifier = Modifier.testTag("wallet_stack_manage")) {
-                Icon(Icons.Default.MoreVert, stringResource(R.string.wallet_stack_manage))
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                        .onSizeChanged { controlsWidth.intValue = it.width }
+                        .graphicsLayer { alpha = controlsAlpha }
+                )
             }
         }
     }
@@ -157,6 +138,7 @@ internal fun WalletStackFace(
     modifier: Modifier = Modifier,
     folded: () -> Float = { 0f },
     bottom: () -> Float = { 0f },
+    reservedTopEndWidth: Dp = 0.dp,
 ) {
     val config = when (card.type) {
         WalletListItemType.BANK_CARD -> card.bankCardData?.cardFace
@@ -175,6 +157,7 @@ internal fun WalletStackFace(
         displayMode = config?.displayMode ?: CardFaceDisplayMode.ALL,
         showBrandIcon = config?.showBrandIcon ?: true,
         modifier = modifier.shadow(2.dp, BankCardShape),
+        reservedTopEndWidth = reservedTopEndWidth,
         folded = folded,
         bottom = bottom,
     )

@@ -167,6 +167,7 @@ import app.keemobile.kotpass.constants.GroupOverride
 import app.keemobile.kotpass.constants.PredefinedIcon
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.SelectionActionSlot
 import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.KeePassSyncStatus
 import takagi.ru.monica.data.isRemoteSource
@@ -1970,7 +1971,7 @@ internal fun NativeEntryCard(
     onMove: () -> Unit,
     onDelete: () -> Unit
 ) {
-    var menuExpanded by remember(entry.identity, entry.occurrenceIndex) { mutableStateOf(false) }
+    var menuExpanded by remember(entry.identity, entry.occurrenceIndex, selectionMode) { mutableStateOf(false) }
     val account = entry.field("UserName")?.displayValue.orEmpty()
     val url = entry.field("URL")?.displayValue.orEmpty()
     val subtitle = listOfNotNull(
@@ -2012,20 +2013,22 @@ internal fun NativeEntryCard(
             },
             leadingContent = { Icon(nativeKindIcon(entry.kind), contentDescription = null, tint = nativeKindColor(entry.kind)) },
             trailingContent = {
-                if (selectionMode) {
-                    Checkbox(checked = selected, onCheckedChange = { onClick() })
-                } else if (readOnly) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
+                Box {
+                    SelectionActionSlot(selectionMode, selected, onClick, size = if (readOnly) 24.dp else 48.dp) {
+                        if (readOnly) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
+                            }
                         }
+                    }
+                    if (!selectionMode && !readOnly) {
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             if (entry.kind == KeePassNativeEntryKind.TEMPLATE) {
                                 DropdownMenuItem(

@@ -3,12 +3,10 @@ package takagi.ru.monica.ui.screens
 import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.password.rememberKeePassTags
 import takagi.ru.monica.ui.password.KeePassEntryTags
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import java.util.Locale
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
@@ -20,8 +18,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -66,6 +62,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.selectionRotation
+import takagi.ru.monica.ui.common.selection.selectionModeProgress
 import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.bitwarden.sync.isUserVisibleSyncInProgress
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
@@ -993,7 +991,7 @@ fun PasskeyListScreen(
 
         // 主内容 + 左下角胶囊多选栏
         Box(modifier = Modifier.fillMaxSize()) {
-            val selectionProgress by passkeyProgress(selectionMode)
+            val selectionProgress by selectionModeProgress(selectionMode)
             val contentPullOffset = currentOffset.toInt()
             PullSearchHint(currentOffset = currentOffset, triggerDistance = searchTriggerDistance)
 
@@ -1744,8 +1742,8 @@ internal fun PasskeyListItem(
         null
     }
 
-    val mode by passkeyProgress(selectionMode)
-    val checked by passkeyProgress(selectionMode && isSelected)
+    val mode = selectionModeProgress(selectionMode)
+    val checked by selectionModeProgress(selectionMode && isSelected)
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -1880,7 +1878,7 @@ internal fun PasskeyListItem(
                     }
                 }
 
-                Box(Modifier.graphicsLayer { alpha = 1f - mode }) {
+                Box(Modifier.graphicsLayer { alpha = 1f - mode.value }) {
                     SyncStatusIcon(
                         status = syncStatus.takeIf { passkey.bitwardenVaultId != null || it == SyncStatus.FAILED },
                         size = 16.dp
@@ -1890,16 +1888,9 @@ internal fun PasskeyListItem(
                 Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward,
                         if (selectionMode) null else stringResource(R.string.passkey_view_details),
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = 1f - mode
-                            scaleY = scaleX
-                            rotationZ = 55f * mode
-                        }, tint = colors.onSurfaceVariant)
-                    Checkbox(checked = isSelected, onCheckedChange = null, modifier = Modifier.graphicsLayer {
-                        scaleX = mode
-                        scaleY = mode
-                        rotationZ = -55f * (1f - mode)
-                    })
+                        modifier = Modifier.selectionRotation(mode, checkbox = false), tint = colors.onSurfaceVariant)
+                    Checkbox(checked = isSelected, onCheckedChange = null,
+                        modifier = Modifier.selectionRotation(mode, checkbox = true))
                 }
             }
 
@@ -2203,10 +2194,3 @@ private fun PasskeyEntry.passkeyReferenceDedupKey(): String {
         append(userDisplayName.trim().lowercase())
     }
 }
-
-@Composable
-private fun passkeyProgress(active: Boolean): State<Float> = animateFloatAsState(
-    targetValue = if (active) 1f else 0f,
-    animationSpec = if (LocalExpansionAnimationsEnabled.current) spring(dampingRatio = .92f, stiffness = 510f) else snap(),
-    label = "passkeySelection"
-)

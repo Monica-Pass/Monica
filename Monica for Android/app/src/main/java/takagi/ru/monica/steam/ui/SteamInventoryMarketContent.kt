@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material3.Checkbox
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
@@ -108,6 +107,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.SelectionActionSlot
 import takagi.ru.monica.steam.data.SteamAccount
 import takagi.ru.monica.steam.market.SteamInventoryGame
 import takagi.ru.monica.steam.market.SteamInventoryItemStack
@@ -905,9 +905,7 @@ private fun SteamMarketListingCard(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (selectionMode) {
-                Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.size(40.dp))
-            } else {
+            SelectionActionSlot(selectionMode, selected, onToggleSelection, enabled = !actionLoading) {
                 IconButton(enabled = !actionLoading, onClick = onCancel) {
                     Icon(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.steam_market_cancel_listing),
                         tint = MaterialTheme.colorScheme.error)

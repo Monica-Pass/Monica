@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.SelectionActionSlot
 import takagi.ru.monica.bitwarden.sync.SyncStatus
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.CardFaceDisplayMode
@@ -115,27 +115,24 @@ fun CustomCardFaceCard(
                             .size(20.dp)
                     )
                 }
-                if (isSelectionMode) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = { onClick() },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = MaterialTheme.colorScheme.primary,
-                            uncheckedColor = Color.White,
-                            checkmarkColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                } else if (onDelete != null) {
-                    var expanded by remember { mutableStateOf(false) }
+                if (onDelete != null || isSelectionMode) {
+                    var expanded by remember(isSelectionMode) { mutableStateOf(false) }
                     Box {
-                        IconButton(onClick = { expanded = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.more_options),
-                                tint = Color.White
-                            )
+                        SelectionActionSlot(
+                            selecting = isSelectionMode,
+                            checked = isSelected,
+                            onToggle = onClick,
+                            colors = CheckboxDefaults.colors(uncheckedColor = Color.White)
+                        ) {
+                            if (onDelete != null) IconButton(onClick = { expanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.more_options),
+                                    tint = Color.White
+                                )
+                            }
                         }
-                        DropdownMenu(
+                        if (onDelete != null && !isSelectionMode) DropdownMenu(
                             expanded = expanded,
                             onDismissRequest = { expanded = false }
                         ) {

@@ -117,6 +117,7 @@ internal fun PasswordStackToggleButton(
     motion: PasswordStackMotion,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val description = stringResource(if (expanded) R.string.collapse else R.string.expand)
     val containerColor = MaterialTheme.colorScheme.secondaryContainer
@@ -130,13 +131,13 @@ internal fun PasswordStackToggleButton(
             .size(48.dp)
             .testTag("password_stack_toggle")
             .clip(CircleShape)
-            .clickable(
+            .then(if (enabled) Modifier.clickable(
                 role = Role.Button,
                 interactionSource = null,
                 indication = ripple(bounded = true),
                 onClick = onClick,
             )
-            .semantics { contentDescription = description },
+            .semantics { contentDescription = description } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(

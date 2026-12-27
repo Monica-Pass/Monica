@@ -234,7 +234,20 @@ internal fun WalletLettering(
             Box(Modifier.fillMaxSize()) {
                 when (style.layout) {
                     FaceLayout.Brand -> {
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp).padding(end = reserved)) { identity() }
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp).padding(end = reserved)) {
+                            // A stack capsule is wider than the single-card 64dp action slot.
+                            // Keep the title and suffix on separate lines in both stack modes.
+                            if (all && reservedTopEndWidth > 64.dp && suffix.isNotEmpty()) {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    symbol()
+                                    Column(Modifier.weight(1f)) {
+                                        heading(icon = false, subtitle = false)
+                                        number(suffix, 14)
+                                    }
+                                }
+                            } else identity()
+                        }
                         if (all) {
                             Row(Modifier.align(Alignment.BottomStart).padding(18.dp),
                                 verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

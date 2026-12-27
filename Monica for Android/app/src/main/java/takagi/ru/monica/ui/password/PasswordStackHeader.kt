@@ -16,6 +16,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ColorFilter
@@ -37,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import kotlin.math.roundToInt
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.common.selection.selectionRotation
+import takagi.ru.monica.ui.common.selection.selectionModeProgress
 
 private enum class StackHeaderSlot {
     BadgePill,
@@ -75,6 +80,8 @@ internal fun PasswordStackHeader(
     onToggleGroupSelection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val selection = selectionModeProgress(isSelectionMode && !effectiveExpanded)
+    val showToggle by remember(selection) { derivedStateOf { selection.value < 1f } }
     val badgeContainerColor = MaterialTheme.colorScheme.primaryContainer
     val collapsedIconTint = MaterialTheme.colorScheme.onPrimaryContainer
     val expandedIconTint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -247,12 +254,14 @@ internal fun PasswordStackHeader(
             }
 
             // 8. Persistent moving/spinning toggle button (placed last for top z-order)
-            if (effectiveExpanded || !isSelectionMode) {
+            if (effectiveExpanded || !isSelectionMode || showToggle) {
                 PasswordStackToggleButton(
                     expanded = effectiveExpanded,
                     motion = motion,
                     onClick = onToggleExpand,
-                    modifier = Modifier.layoutId(StackHeaderSlot.ToggleButton),
+                    modifier = Modifier.layoutId(StackHeaderSlot.ToggleButton)
+                        .selectionRotation(selection, checkbox = false),
+                    enabled = effectiveExpanded || !isSelectionMode,
                 )
             }
         }

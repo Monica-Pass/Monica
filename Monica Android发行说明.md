@@ -24,6 +24,7 @@
 ### 卡包、Steam 与验证器
 
 - **卡包新增层叠视图和六种卡面排版。** 层叠视图支持长按排序，快捷筛选会记住上次选择。可选内置图案或自选图片并调整样式。内置卡面可连续点选，手动点选会关闭自动匹配并立即更新预览。订阅图片加载时仍可返回。卡面编辑器的数值跟随当前语言格式。已有银行卡、证件和账单地址的卡面可单独保存。
+- 在密码、验证器和卡包等列表中，进入多选时，原按钮会像通行密钥页的箭头一样原地旋转成复选框。卡叠右上角的操作区会平滑展开和收起，反复取消多选后卡片仍留在原位。
 - 修复数字海报卡面在卡叠中被裁切，以及账单地址在本地库与 MDBX 之间移动失败的问题。移动时会核对目标记录及卡面附件。
 - 修复从 Bitwarden 或 Vaultwarden 同步后银行卡和证件卡面无法显示的问题。支持其他客户端设置的图片文件名，替换或清除卡面时保留普通附件。 [#219](https://github.com/Monica-Pass/Monica/pull/219)
 - **Steam Guard 激活前先加密保存并回读令牌。** 在线新建或迁入令牌只保存到本地库，以免目标库写入失败；完成后可手动移到其他库。激活结果不明确时，可在本地库找到「待确认激活」的令牌。导入 maFile 会检查账号和令牌冲突，避免占位 SteamID 导致账号被覆盖。
@@ -68,6 +69,7 @@
 ### Wallet, Steam and authenticators
 
 - **Wallet adds a layered view and six card face layouts.** Long-press to reorder cards in the layered view. Wallet remembers your quick filter. Choose built-in artwork or a photo and adjust the style. You can tap through built-in designs without interruption. A manual choice turns off automatic matching and updates the preview immediately. You can leave the subscription picker while images load and save card face changes separately for existing bank cards, IDs and billing addresses. The card editor formats numbers in the current language.
+- Action icons in Passwords, Authenticator, Wallet and other lists rotate into checkboxes just as they do in Passkeys. Wallet stack controls expand and shrink smoothly, and cards stay in place when you leave multi-select.
 - Fixed clipped number poster artwork in card stacks and failed moves of billing addresses between the local vault and MDBX. Moves verify the destination record and card face attachment.
 - Fixed missing bank card and ID artwork after Bitwarden or Vaultwarden sync. Monica accepts image filenames used by other clients and preserves regular attachments when replacing or clearing a card face. [#219](https://github.com/Monica-Pass/Monica/pull/219)
 - **Steam Guard saves and verifies the encrypted authenticator before activation.** Online enrollment and transfers save to the local vault to avoid write failures in other vaults. You can move the authenticator afterward. If activation is uncertain, look for **Pending activation** in the local vault. maFile import checks for account and token conflicts so a placeholder SteamID cannot overwrite another account.
