@@ -1,5 +1,6 @@
 package takagi.ru.monica.bitwarden.api
 
+import takagi.ru.monica.lansync.LocalServerRoutes
 import takagi.ru.monica.security.ServerCertificateGuard
 import takagi.ru.monica.security.ServerTransport
 import kotlinx.coroutines.CoroutineScope
@@ -90,6 +91,7 @@ object BitwardenApiFactory {
         val headerSpec = getHeaderSpec(headerProfile)
         val certificateGuard = ServerCertificateGuard(bitwarden = true)
         val builder = OkHttpClient.Builder()
+            .eventListener(LocalServerRoutes)
             .followSslRedirects(false)
             .addInterceptor { chain ->
                 ServerTransport.checkHttp(chain.request().url, bitwarden = true)

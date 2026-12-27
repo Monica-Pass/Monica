@@ -9,10 +9,16 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 internal fun hasLocalNetworkAccess(context: Context): Boolean = Build.VERSION.SDK_INT < 37 ||
     context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
-/** UI hint only. Never look up a server while the user is typing or infer permission from its name. */
-internal fun isLocalServer(url: String?): Boolean {
-    val raw = url?.trim()?.takeIf { it.isNotEmpty() } ?: return false
-    val host = (if ("://" in raw) raw else "https://$raw").toHttpUrlOrNull()?.host?.trimEnd('.') ?: return false
+/** Parse only the host. Editing a URL must never trigger DNS or retain credentials. */
+internal fun serverHost(url: String?): String? {
+    val raw = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return (if ("://" in raw) raw else "https://$raw").toHttpUrlOrNull()?.host?.trimEnd('.')
+}
+
+internal fun isLocalServer(url: String?): Boolean = isLocalHost(serverHost(url))
+
+internal fun isLocalHost(host: String?): Boolean {
+    if (host == null) return false
     if (host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home.arpa")) return true
     // OkHttp validates and normalizes bracketed IPv6 literals, including mapped IPv4.
     if (':' in host) {

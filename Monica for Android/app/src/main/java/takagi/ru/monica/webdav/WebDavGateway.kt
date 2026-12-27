@@ -1,5 +1,6 @@
 package takagi.ru.monica.webdav
 
+import takagi.ru.monica.lansync.LocalServerRoutes
 import takagi.ru.monica.security.ServerCertificateGuard
 import takagi.ru.monica.security.ServerTransport
 import android.content.Context
@@ -33,7 +34,10 @@ object WebDavGateway {
         return "\"$opaque\""
     }
 
-    fun attach(context: Context) = ServerTransport.attach(context)
+    fun attach(context: Context) {
+        ServerTransport.attach(context)
+        LocalServerRoutes.attach(context.applicationContext)
+    }
 
     private val verifier by lazy { OkHttpClient().hostnameVerifier }
     private const val CONNECT_TIMEOUT_SECONDS: Long = 10L
@@ -90,7 +94,7 @@ object WebDavGateway {
     ): OkHttpClient.Builder {
         val origin = serverUrl?.let(WebDavUrlBuilder::normalizeServer)?.toHttpUrlOrNull()
         val guard = ServerCertificateGuard(bitwarden = false)
-        builder.followSslRedirects(false).addInterceptor { chain ->
+        builder.eventListener(LocalServerRoutes).followSslRedirects(false).addInterceptor { chain ->
             ServerTransport.checkHttp(chain.request().url)
             chain.proceed(chain.request())
         }.addNetworkInterceptor { chain ->

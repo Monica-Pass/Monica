@@ -112,6 +112,11 @@ fun BitwardenSyncQueueScreen(
                                 modifier = Modifier.testTag("bitwarden_queue_issues_${vault.id}"))
                         }
                     }
+                    item(key = "networkPermission:${vault.id}") {
+                        takagi.ru.monica.ui.screens.LocalServerPermission(
+                            vault.serverUrl, vault.apiUrl, vault.identityUrl, vault.webVaultUrl, vault.notificationsUrl
+                        )
+                    }
                     if (reviews.isNotEmpty()) {
                         item(key = "conflicts:${vault.id}") { BitwardenSectionTitle(stringResource(R.string.bw_conflicts_count, reviews.size)) }
                         itemsIndexed(reviews, key = { _, conflict -> "review:${conflict.id}" }) { index, conflict ->

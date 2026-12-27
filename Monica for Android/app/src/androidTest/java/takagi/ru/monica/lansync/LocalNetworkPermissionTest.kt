@@ -1,7 +1,16 @@
 package takagi.ru.monica.lansync
 
 import android.Manifest
+import android.net.ConnectivityManager
 import android.os.Build
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
+import okhttp3.Request
+import takagi.ru.monica.bitwarden.api.BitwardenApiFactory
+import takagi.ru.monica.ui.screens.LocalServerPermission
+import takagi.ru.monica.webdav.WebDavCredentials
+import takagi.ru.monica.webdav.WebDavGateway
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
@@ -67,6 +76,40 @@ class LocalNetworkPermissionTest {
 @SdkSuppress(minSdkVersion = 37)
 class LocalServerPermissionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun realClientRouteEventsUpdateOnlyTheMatchingHostWithoutSendingRequests() {
+        val context = compose.activity
+        assertFalse(hasLocalNetworkAccess(context))
+        val manager = context.getSystemService(ConnectivityManager::class.java)!!
+        val routes = manager.getLinkProperties(manager.activeNetwork)!!.routes
+        val direct = routes.first { !it.hasGateway() && it.destination.prefixLength in 1..127 &&
+            it.destination.address is java.net.Inet6Address && !it.destination.address.isLinkLocalAddress }
+        val local = InetAddress.getByAddress(direct.destination.address.address.apply { this[lastIndex] = 42 })
+        val remote = InetAddress.getByName("2001:db8:ffff::42")
+        assertTrue(isOnLink(local, routes))
+        assertFalse(isOnLink(remote, routes))
+        val endpoint = mutableStateOf("https://example.invalid")
+        val url = "https://vault.example.invalid"
+        compose.setContent { MonicaTheme { LocalServerPermission(endpoint.value) } }
+        val card = compose.onNodeWithTag("local_network_permission")
+        for (client in listOf(BitwardenApiFactory.createOkHttpClient(),
+            WebDavGateway.buildHttpClient(WebDavCredentials.EMPTY, url))) {
+            val call = client.newCall(Request.Builder().url(url).build())
+            val listener = client.eventListenerFactory.create(call)
+            fun observe(address: InetAddress, proxy: Proxy = Proxy.NO_PROXY) =
+                listener.connectStart(call, InetSocketAddress(address, 443), proxy)
+            observe(local)
+            card.assertDoesNotExist()
+            compose.runOnIdle { endpoint.value = url }
+            card.assertIsDisplayed()
+            observe(remote)
+            card.assertDoesNotExist()
+            observe(local, Proxy(Proxy.Type.HTTP, InetSocketAddress(local, 8080)))
+            card.assertDoesNotExist()
+            assertFalse(call.isExecuted())
+            compose.runOnIdle { endpoint.value = "https://example.invalid" }
+        }
+    }
 
     @Test fun accountWithPublicBaseShowsPermissionForEachIndependentLanEndpoint() {
         assertFalse("Use a fresh test profile without nearby access", hasLocalNetworkAccess(compose.activity))

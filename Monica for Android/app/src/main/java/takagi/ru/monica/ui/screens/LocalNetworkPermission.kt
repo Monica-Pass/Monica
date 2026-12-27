@@ -19,7 +19,9 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.model.PermissionSettingsTarget
 import takagi.ru.monica.lansync.hasLocalNetworkAccess
-import takagi.ru.monica.lansync.isLocalServer
+import takagi.ru.monica.lansync.LocalServerRoutes
+import takagi.ru.monica.lansync.isLocalHost
+import takagi.ru.monica.lansync.serverHost
 
 @Composable
 internal fun localNetworkGranted(): Boolean {
@@ -32,9 +34,13 @@ internal fun localNetworkGranted(): Boolean {
 
 @Composable
 internal fun LocalServerPermission(vararg urls: String?) {
-    if (Build.VERSION.SDK_INT >= 37 && urls.any(::isLocalServer) && !localNetworkGranted()) {
-        LocalNetworkPermissionCard()
-    }
+    if (localNetworkGranted()) return
+    val observed by LocalServerRoutes.localHosts.collectAsState()
+    if (urls.any { needsLocalPermission(serverHost(it), observed) }) LocalNetworkPermissionCard()
+}
+
+private fun needsLocalPermission(host: String?, observed: Set<String>): Boolean {
+    return host != null && (isLocalHost(host) || (observed.isNotEmpty() && LocalServerRoutes.key(host) in observed))
 }
 
 /** Existing remote vaults only keep a source id. Do not retain a URL or credentials in UI state. */
@@ -42,10 +48,14 @@ internal fun LocalServerPermission(vararg urls: String?) {
 internal fun WebDavSourcePermission(sourceId: Long?, readUrl: suspend (PasswordDatabase, Long) -> String?) {
     if (sourceId == null || localNetworkGranted()) return
     val context = LocalContext.current
-    val local by produceState(false, sourceId) {
-        value = isLocalServer(readUrl(PasswordDatabase.getDatabase(context.applicationContext), sourceId))
+    val observed by LocalServerRoutes.localHosts.collectAsState()
+    key(sourceId) {
+        val hint by produceState<Pair<Boolean, String>?>(null) {
+            val url = readUrl(PasswordDatabase.getDatabase(context.applicationContext), sourceId)
+            value = serverHost(url)?.let { isLocalHost(it) to LocalServerRoutes.key(it) }
+        }
+        if (hint?.let { it.first || it.second in observed } == true) LocalNetworkPermissionCard()
     }
-    if (local) LocalNetworkPermissionCard()
 }
 
 /** Permission results update visibility on resume. Never replay a pending login, pairing or write. */
