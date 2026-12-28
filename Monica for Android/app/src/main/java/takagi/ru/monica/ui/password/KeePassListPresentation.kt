@@ -47,13 +47,16 @@ internal fun rememberKeePassListRead(
     var retry by remember { mutableIntStateOf(0) }
     val request = remember(databaseId, versions[databaseId], generation, visible, retry) { Any() }
     var completed by remember(request) { mutableStateOf(false) }
+    var saved by remember(request) { mutableStateOf<KeePassMonicaPasswordStore.Snapshot?>(null) }
     var failed by remember(request) { mutableStateOf(false) }
     var showUnlock by remember(request) { mutableStateOf(false) }
     val snapshots = store?.presentationSnapshots?.collectAsState()?.value.orEmpty()
     val locked = databaseId != null && store?.isListAuthenticationRequired(databaseId) == true
     val currentRequest by rememberUpdatedState(request)
     LaunchedEffect(request, locked) {
-        if (databaseId == null || store == null || !visible || locked) return@LaunchedEffect
+        if (store == null || !visible) return@LaunchedEffect
+        saved = store.takeEditorReturn(databaseId)
+        if (databaseId == null || locked) return@LaunchedEffect
         try {
             withContext(Dispatchers.IO) { store.refresh(databaseId) }
             ensureActive()
@@ -61,6 +64,7 @@ internal fun rememberKeePassListRead(
             localViewModel.refreshGroups(databaseId)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { failed = true }
+        finally { saved = null }
     }
     if (showUnlock && visible && databaseId != null && store != null) {
         SecondaryPasswordVerificationDialog(
@@ -84,7 +88,10 @@ internal fun rememberKeePassListRead(
         )
     }
     return KeePassListRead(databaseId,
-        snapshots[databaseId]?.takeIf { completed && visible && !locked && it.appGeneration == generation && it.lockVersion == (versions[databaseId] ?: 0L) },
+        snapshots[databaseId]?.takeIf {
+            (completed || it === saved) && visible && !locked && !failed &&
+                it.appGeneration == generation && it.lockVersion == (versions[databaseId] ?: 0L)
+        },
         versions, generation, visible, locked, failed,
         retry = { retry++ }, unlock = { showUnlock = true })
 }

@@ -28,6 +28,7 @@ import takagi.ru.monica.repository.*
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.password.StackCardMode
 import takagi.ru.monica.ui.screens.AddEditPasswordScreen
+import takagi.ru.monica.ui.screens.PasswordDetailScreen
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.utils.SettingsManager
@@ -79,6 +80,7 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
                     targetCollectionId = local.folderId)
                 compose.waitUntil(3000) { label().isNotEmpty() }
                 assertEquals(context.getString(R.string.keepass_remote_sync_status_syncing), label())
+                button.assertTextEquals(context.getString(R.string.vault_saved_locally))
                 button.assertIsNotEnabled()
                 assertEquals(MdbxSyncStatus.PENDING_UPLOAD.name, dao.getDatabaseById(id)?.lastSyncStatus)
             }
@@ -202,6 +204,7 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
             localKeePassDatabaseDao = database.localKeePassDatabaseDao(), strings = AppLocaleStringResolver(context)) }
         val visible = mutableStateOf(true)
         val editing = mutableStateOf(false)
+        val detailId = mutableStateOf<Long?>(null)
         val returned = AtomicLong()
         val clicked = AtomicLong()
         try {
@@ -214,7 +217,11 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
             (field.get(model) as MutableStateFlow<CategoryFilter>).value = CategoryFilter.MdbxFolderFilter(row.id, folder)
             compose.setContent { if (visible.value) MonicaTheme {
                 val databases = vaults.availableDatabases.collectAsState().value
-                if (editing.value) {
+                val selectedId = detailId.value
+                if (selectedId != null) {
+                    PasswordDetailScreen(model, passwordId = selectedId, biometricEnabled = false,
+                        onNavigateBack = { detailId.value = null }, onEditPassword = {})
+                } else if (editing.value) {
                     AddEditPasswordScreen(model, passwordId = null, initialStorageExplicit = true,
                         initialMdbxDatabaseId = row.id, initialMdbxFolderId = folder,
                         onNavigateBack = { returned.set(elapsedRealtime()); editing.value = false })
@@ -223,7 +230,11 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
                         keepassDatabases = emptyList(), mdbxDatabases = databases.filter { it.id == row.id }, bitwardenVaults = emptyList(),
                         localKeePassViewModel = libraries, mdbxViewModel = vaults, stackCardMode = StackCardMode.ALWAYS_EXPANDED,
                         onRenameCategory = {}, onDeleteCategory = {},
-                        onPasswordClick = { if (it.title == TITLE) clicked.set(elapsedRealtime()) },
+                        onPasswordClick = {
+                            check(it.title == TITLE)
+                            clicked.set(elapsedRealtime())
+                            detailId.value = it.id
+                        },
                         onSelectionModeChange = { _, _, _, _, _, _, _, _ -> })
                 }
             } }
@@ -258,7 +269,12 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
                 .performScrollToNode(hasText(TITLE))
             compose.onNodeWithText(TITLE).assertIsDisplayed().performClick()
             assertTrue(clicked.get() > 0)
-            report("listMs=${ready - started} clickMs=${clicked.get() - started}")
+            val detail = hasContentDescription(context.getString(R.string.show)) and
+                hasAnyAncestor(hasTestTag("detail_password_${detailId.value}"))
+            compose.waitUntil(5000) { compose.onAllNodes(detail).fetchSemanticsNodes().isNotEmpty() }
+            val detailReady = elapsedRealtime()
+            compose.onNodeWithText("synthetic-after").assertDoesNotExist()
+            report("listMs=${ready - started} clickMs=${clicked.get() - started} detailMs=${detailReady - started}")
             return started
         } finally {
             compose.runOnIdle { visible.value = false }

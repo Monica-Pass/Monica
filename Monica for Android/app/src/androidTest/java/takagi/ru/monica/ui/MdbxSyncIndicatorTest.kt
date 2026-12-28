@@ -185,6 +185,41 @@ class MdbxSyncIndicatorTest {
         }
     }
 
+    @Test fun savingKeePassLeavesPathUsableAndCollapsesToProgressUntilFailure() {
+        val failed = mutableStateOf(false)
+        var retries = 0
+        val action = compose.activity.getString(R.string.legacy_ui_sync_keepass)
+        val saved = compose.activity.getString(R.string.vault_saved_locally)
+        val filter = CategoryFilter.KeePassDatabase(7L)
+        val path = listOf(PasswordQuickFolderBreadcrumb("fixture", "Synthetic KDBX", filter, true))
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.setContent {
+                val state = QuickStatusKeePassSyncState(
+                    7L, "Synthetic KDBX", if (failed.value) takagi.ru.monica.data.KeePassSyncStatus.FAILED
+                    else takagi.ru.monica.data.KeePassSyncStatus.PENDING_UPLOAD,
+                    phase = null, coordinatorPhase = if (failed.value) SyncPhase.FAILED else SyncPhase.RUNNING,
+                    hasLocalChanges = true,
+                ) { retries++ }
+                VaultV2QuickStatusBar(false, "Synthetic KDBX", "S", path, filter,
+                    null, null, null, {}, null, keePassSyncState = state)
+            }
+            compose.mainClock.advanceTimeBy(500)
+            val button = compose.onNodeWithContentDescription(action)
+            button.assertTextEquals(saved).assertIsNotEnabled()
+            compose.onNodeWithText("Synthetic KDBX").assertIsDisplayed()
+            val expanded = button.fetchSemanticsNode().boundsInRoot.width
+            compose.mainClock.advanceTimeBy(2000)
+            assertTrue(button.fetchSemanticsNode().boundsInRoot.width < expanded)
+            button.assertIsNotEnabled()
+            compose.runOnUiThread { failed.value = true }
+            compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithText(saved).assertDoesNotExist()
+            button.assertIsEnabled().performClick()
+            compose.runOnIdle { assertEquals(1, retries) }
+        } finally { compose.mainClock.autoAdvance = true }
+    }
+
     @Test fun staleLocalPendingRowDoesNotFlashRetryWhileReturningToTheList() {
         val first = CompletableDeferred<MdbxPathSyncState?>()
         val second = CompletableDeferred<MdbxPathSyncState?>()
@@ -200,6 +235,7 @@ class MdbxSyncIndicatorTest {
         val button = compose.onNodeWithContentDescription(sync)
         fun status() = button.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
         assertEquals(syncing, status())
+        compose.onNodeWithText(compose.activity.getString(R.string.vault_saved_locally)).assertDoesNotExist()
         button.assertIsNotEnabled()
         first.complete(MdbxPathSyncState(-1, 0, MdbxSyncStatus.IN_SYNC.name) {})
         compose.waitUntil { status().isEmpty() }

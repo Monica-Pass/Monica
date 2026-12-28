@@ -203,6 +203,9 @@ import takagi.ru.monica.ui.buildLocalQuickFolderPasswordCountByCategoryId
 import takagi.ru.monica.ui.buildMdbxFolderPathLabel
 import takagi.ru.monica.ui.buildQuickFolderBreadcrumbs
 import takagi.ru.monica.ui.MdbxPathSyncActions
+import takagi.ru.monica.ui.KeePassPathSyncAction
+import takagi.ru.monica.ui.QuickStatusKeePassSyncState
+import takagi.ru.monica.ui.rememberKeePassPathSyncState
 import takagi.ru.monica.ui.MdbxPathSyncState
 import takagi.ru.monica.ui.syncPathHeight
 import takagi.ru.monica.ui.syncRowHeight
@@ -4005,6 +4008,9 @@ fun VaultV2Pane(
 				breadcrumbs = pathBreadcrumbs,
 				currentFilter = categoryMenuFilter,
 				mdbxSyncState = mdbxQuickStatusSyncState,
+				keePassSyncState = if (useNativeList) rememberKeePassPathSyncState(
+					keepassDatabases.firstOrNull { it.id == selectedKeePassDatabaseId }, localKeePassViewModel
+				) else null,
 				transferState = quickStatusTransferState,
 				deleteState = quickStatusDeleteState,
 				onNavigateFilter = navigateCategoryFilter,
@@ -5170,6 +5176,7 @@ internal fun VaultV2QuickStatusBar(
 	allVaultLoadingState: takagi.ru.monica.ui.password.AllVaultLoadingState? = null,
 	databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
 	visible: Boolean = true,
+	keePassSyncState: QuickStatusKeePassSyncState? = null,
 ) {
 	PasswordQuickFolderBreadcrumbBanner(
 		visible = visible,
@@ -5177,6 +5184,7 @@ internal fun VaultV2QuickStatusBar(
 		currentFilter = currentFilter,
 		onNavigate = onNavigateFilter,
 		mdbxSyncState = mdbxSyncState,
+		keePassSyncState = keePassSyncState,
 		transferState = transferState,
 		deleteState = deleteState,
 		allVaultLoadingState = allVaultLoadingState,
@@ -5203,6 +5211,7 @@ internal fun VaultV2QuickStatusBar(
 				mdbxSyncState?.let { state ->
 					MdbxPathSyncActions(state = state, modifier = Modifier.fillMaxHeight())
 				}
+				keePassSyncState?.takeIf { it.showBesidePath }?.let { KeePassPathSyncAction(it) }
 			}
 		)
 	}

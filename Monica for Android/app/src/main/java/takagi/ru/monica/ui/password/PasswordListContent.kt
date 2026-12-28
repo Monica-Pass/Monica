@@ -283,6 +283,7 @@ import takagi.ru.monica.ui.common.pull.PullSearchDefaults
 import takagi.ru.monica.ui.password.StackCardMode
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.sync.KEEPASS_REMOTE_SYNC_DEDUPE_KEY
 import takagi.ru.monica.sync.SyncKey
 import takagi.ru.monica.sync.SyncPhase
 import takagi.ru.monica.sync.SyncTarget
@@ -552,29 +553,6 @@ fun PasswordListContent(
             localKeePassViewModel.autoSyncVisibleRemoteDatabase(database.id)
         }
     }
-    val selectedKeePassSyncStateFlow = remember(selectedKeePassDatabaseId, localKeePassViewModel) {
-        selectedKeePassDatabaseId?.let { databaseId ->
-            localKeePassViewModel.getRemoteSyncState(databaseId)
-        } ?: kotlinx.coroutines.flow.flowOf(null)
-    }
-    val selectedKeePassRemoteSyncState by selectedKeePassSyncStateFlow.collectAsState(initial = null)
-    val selectedKeePassCoordinatorStatusFlow = remember(selectedKeePassDatabaseId) {
-        if (selectedKeePassDatabaseId == null) {
-            kotlinx.coroutines.flow.flowOf(null)
-        } else {
-            SyncTaskRunner.observe(SyncKey("keepass_visible_remote"))
-        }
-    }
-    val visibleKeePassRemoteCoordinatorStatus by selectedKeePassCoordinatorStatusFlow.collectAsState(initial = null)
-    val selectedKeePassCoordinatorStatus = remember(
-        selectedKeePassDatabaseId,
-        visibleKeePassRemoteCoordinatorStatus
-    ) {
-        val selectedId = selectedKeePassDatabaseId ?: return@remember null
-        visibleKeePassRemoteCoordinatorStatus?.takeIf { status ->
-            (status.target as? SyncTarget.KeePassDatabase)?.databaseId == selectedId
-        }
-    }
     val bitwardenViewModel: takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel = viewModel()
     val bitwardenSyncStatusByVault by bitwardenViewModel.syncStatusByVault.collectAsState()
     BitwardenAutoSyncEffect(
@@ -613,53 +591,7 @@ fun PasswordListContent(
             isRunning = status.isRunning
         )
     }
-    val quickStatusKeePassSyncState = remember(
-        selectedKeePassDatabase,
-        selectedKeePassRemoteSyncState,
-        selectedKeePassCoordinatorStatus,
-        localKeePassViewModel
-    ) {
-        val database = selectedKeePassDatabase
-        if (database == null || !database.isRemoteSource()) {
-            null
-        } else {
-            val phase = selectedKeePassRemoteSyncState?.syncPhase
-            val coordinatorPhase = selectedKeePassCoordinatorStatus?.phase
-            val coordinatorShouldShow = coordinatorPhase in setOf(
-                SyncPhase.RUNNING,
-                SyncPhase.BLOCKED,
-                SyncPhase.FAILED,
-                SyncPhase.CONFLICT
-            )
-            val shouldShow = database.lastSyncStatus in setOf(
-                KeePassSyncStatus.PENDING_UPLOAD,
-                KeePassSyncStatus.SYNCING,
-                KeePassSyncStatus.FAILED,
-                KeePassSyncStatus.REMOTE_CHANGED,
-                KeePassSyncStatus.CONFLICT
-            ) || phase in setOf(
-                KeePassSyncPhase.COMPARING,
-                KeePassSyncPhase.DOWNLOADING,
-                KeePassSyncPhase.UPLOADING
-            ) || coordinatorShouldShow
-            if (!shouldShow) {
-                null
-            } else {
-                QuickStatusKeePassSyncState(
-                    databaseId = database.id,
-                    databaseName = database.name,
-                    status = database.lastSyncStatus,
-                    phase = phase,
-                    coordinatorPhase = coordinatorPhase,
-                    coordinatorErrorKind = selectedKeePassCoordinatorStatus?.lastError?.kind,
-                    coordinatorErrorMessage = selectedKeePassCoordinatorStatus?.lastError?.redactedMessage,
-                    onSync = {
-                        localKeePassViewModel.syncRemoteDatabase(database.id)
-                    }
-                )
-            }
-        }
-    }
+    val quickStatusKeePassSyncState = rememberKeePassPathSyncState(selectedKeePassDatabase, localKeePassViewModel)
     val isArchiveView = currentFilter is CategoryFilter.Archived
     val effectiveGroupMode = if (isLocalOnlyView) "none" else groupMode
     val effectiveStackCardMode = if (isLocalOnlyView) {
@@ -2489,3 +2421,58 @@ private fun PasswordListMainPaneHost(
 
 private const val MONICA_MANUAL_STACK_GROUP_FIELD_TITLE = "__monica_manual_stack_group"
 private const val MONICA_NO_STACK_FIELD_TITLE = "__monica_no_stack"
+
+@Composable
+internal fun rememberKeePassPathSyncState(
+    selectedKeePassDatabase: takagi.ru.monica.data.LocalKeePassDatabase?,
+    localKeePassViewModel: takagi.ru.monica.viewmodel.LocalKeePassViewModel,
+): QuickStatusKeePassSyncState? {
+    val database = selectedKeePassDatabase?.takeIf { it.isRemoteSource() } ?: return null
+    val remoteState = key(database.id, localKeePassViewModel) {
+        remember { localKeePassViewModel.getRemoteSyncState(database.id) }.collectAsState(initial = null).value
+    }
+    val coordinator by remember {
+        SyncTaskRunner.observe(SyncKey(KEEPASS_REMOTE_SYNC_DEDUPE_KEY))
+    }.collectAsState(initial = null)
+    val selectedKeePassCoordinatorStatus = coordinator?.takeIf {
+        (it.target as? SyncTarget.KeePassDatabase)?.databaseId == database.id
+    }
+    return remember(database, remoteState, selectedKeePassCoordinatorStatus, localKeePassViewModel) {
+        val phase = remoteState?.syncPhase
+        val coordinatorPhase = selectedKeePassCoordinatorStatus?.phase
+        val coordinatorShouldShow = coordinatorPhase in setOf(
+            SyncPhase.RUNNING,
+            SyncPhase.BLOCKED,
+            SyncPhase.FAILED,
+            SyncPhase.CONFLICT
+        )
+        val shouldShow = database.lastSyncStatus in setOf(
+            KeePassSyncStatus.PENDING_UPLOAD,
+            KeePassSyncStatus.SYNCING,
+            KeePassSyncStatus.FAILED,
+            KeePassSyncStatus.REMOTE_CHANGED,
+            KeePassSyncStatus.CONFLICT
+        ) || phase in setOf(
+            KeePassSyncPhase.COMPARING,
+            KeePassSyncPhase.DOWNLOADING,
+            KeePassSyncPhase.UPLOADING
+        ) || coordinatorShouldShow
+        if (!shouldShow) {
+            null
+        } else {
+            QuickStatusKeePassSyncState(
+                databaseId = database.id,
+                databaseName = database.name,
+                status = database.lastSyncStatus,
+                phase = phase,
+                hasLocalChanges = remoteState?.hasLocalChanges == true,
+                coordinatorPhase = coordinatorPhase,
+                coordinatorErrorKind = selectedKeePassCoordinatorStatus?.lastError?.kind,
+                coordinatorErrorMessage = selectedKeePassCoordinatorStatus?.lastError?.redactedMessage,
+                onSync = {
+                    localKeePassViewModel.syncRemoteDatabase(database.id)
+                }
+            )
+        }
+    }
+}

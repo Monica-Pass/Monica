@@ -2721,7 +2721,7 @@ private fun PasswordEntryEditor(
                                     if (!EmbeddedWalletContent.isMetadata(field.title)) null else
                                         (EmbeddedWalletContent.read(field.value) as? EmbeddedWalletContent.ReadResult.Available)?.snapshot
                                 }
-                                walletDrafts.persist(target, snapshots, settings.isPlusActivated)
+                                if (snapshots.isNotEmpty()) walletDrafts.persist(target, snapshots, settings.isPlusActivated)
                                 if (commit != null) viewModel.publishEmbeddedContent(targetId, commit)
                             }
                         pendingAttachmentOwners.forEach { (attachmentOwnerId, pendingDrafts) ->
@@ -2759,6 +2759,7 @@ private fun PasswordEntryEditor(
                             }
                             // Navigation and its saved-state callbacks must run on the Android UI thread.
                             withContext(Dispatchers.Main.immediate) {
+                                viewModel.monicaKeePassStore?.prepareEditorReturn(primaryPasswordId)
                                 onSaveCompleted?.invoke(primaryPasswordId)
                                 onNavigateBack()
                             }

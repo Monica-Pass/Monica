@@ -31,6 +31,7 @@
     <string name="manager_open_item">مفتوح</string>
     <string name="manager_clear_selection">مسح التحديد</string>
     <string name="manager_resume_transfer">استئناف النقل</string>
+    <string name="vault_saved_locally">تم الحفظ محليًا</string>
     <string name="mdbx_saved_pending_sync">تم الحفظ محليًا · بانتظار المزامنة</string>
     <string name="mdbx_saved_sync_failed">تم الحفظ محليًا · فشلت المزامنة</string>
 </resources>

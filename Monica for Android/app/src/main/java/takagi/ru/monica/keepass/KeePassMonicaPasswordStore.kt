@@ -11,6 +11,7 @@ import takagi.ru.monica.data.PasswordHistoryEntry
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasskeyEntry
+import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.KeePassKdbxService
@@ -18,6 +19,7 @@ import takagi.ru.monica.utils.KeePassEntryData
 import takagi.ru.monica.utils.KeePassCustomFieldData
 import takagi.ru.monica.utils.KeePassMonicaPasswordProjection
 import java.nio.ByteBuffer
+import java.lang.ref.WeakReference
 import java.security.MessageDigest
 import java.util.Date
 import java.util.UUID
@@ -66,6 +68,36 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         snapshots.value[databaseId]?.takeIf { it.isCurrent() }
 
     fun isPublished(snapshot: Snapshot): Boolean = currentSnapshot(snapshot.browser.databaseId) == snapshot
+
+    // Only the next list entry can use the exact snapshot published by a completed editor save.
+    // Never extend the lifetime of the vault or grant access across a lock or background transition.
+    private class EditorReturn(val published: WeakReference<Snapshot>, val foreground: Long) {
+        val readGeneration = SecurityManager.dataReadGeneration.value
+        val createdAt = android.os.SystemClock.elapsedRealtime()
+    }
+    private var editorReturn: EditorReturn? = null
+
+    @Synchronized
+    fun prepareEditorReturn(entryId: Long) {
+        editorReturn = null
+        val foreground = Mdbx2NativeReadSessions.foregroundSession.value ?: return
+        val id = identities[entryId]?.databaseId ?: return
+        val snapshot = currentSnapshot(id) ?: return
+        if (!isListAuthenticationRequired(id) && drafts[entryId] === snapshot) {
+            editorReturn = EditorReturn(WeakReference(snapshot), foreground)
+        }
+    }
+
+    @Synchronized
+    fun takeEditorReturn(databaseId: Long?): Snapshot? {
+        val saved = editorReturn ?: return null
+        editorReturn = null
+        if (databaseId == null || isListAuthenticationRequired(databaseId) ||
+            saved.foreground != Mdbx2NativeReadSessions.foregroundSession.value ||
+            saved.readGeneration != SecurityManager.dataReadGeneration.value ||
+            android.os.SystemClock.elapsedRealtime() - saved.createdAt > 2000L) return null
+        return currentSnapshot(databaseId)?.takeIf { it === saved.published.get() }
+    }
 
     // Explicit lock epochs, never decoded-LRU membership, decide whether list access needs authentication.
     fun isListAuthenticationRequired(databaseId: Long): Boolean = synchronized(this) {

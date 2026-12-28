@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -62,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.ui.BitwardenVaultMotion
 import takagi.ru.monica.bitwarden.ui.rememberBitwardenVaultMotion
@@ -78,7 +82,7 @@ private val MdbxSyncStatus.isError: Boolean
 private val MaxStatusWidth = 104.dp
 
 @Composable
-internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean, modifier: Modifier) {
+internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean, modifier: Modifier, verifying: Boolean = false) {
     val status = when {
         busy -> MdbxSyncStatus.SYNCING
         state.lastSyncStatus == MdbxSyncStatus.CONFLICT.name -> MdbxSyncStatus.CONFLICT
@@ -87,6 +91,40 @@ internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean, modifier: 
         state.pendingCount > 0 -> MdbxSyncStatus.PENDING_UPLOAD
         else -> MdbxSyncStatus.IN_SYNC
     }
+    val label = when (status) {
+        MdbxSyncStatus.PENDING_UPLOAD -> stringResource(R.string.legacy_ui_unsynced_count, state.pendingCount)
+        MdbxSyncStatus.SYNCING -> stringResource(R.string.keepass_remote_sync_status_syncing)
+        MdbxSyncStatus.CONFLICT -> stringResource(R.string.keepass_remote_sync_status_conflict)
+        MdbxSyncStatus.FAILED -> stringResource(R.string.keepass_remote_sync_status_failed)
+        MdbxSyncStatus.REMOTE_CHANGED -> stringResource(R.string.keepass_remote_sync_status_remote_changed)
+        MdbxSyncStatus.LOCAL_ONLY, MdbxSyncStatus.IN_SYNC -> ""
+    }
+    VaultSyncCapsule(
+        modifier, status, label, stringResource(R.string.legacy_ui_sync_mdbx),
+        savedLocally = busy && !verifying && state.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name,
+        pendingCount = state.pendingCount.takeIf { status == MdbxSyncStatus.PENDING_UPLOAD },
+        onSync = state.onSync,
+    )
+}
+
+@Composable
+internal fun KeePassPathSyncAction(state: QuickStatusKeePassSyncState) {
+    androidx.compose.runtime.key(state.databaseId) {
+        VaultSyncCapsule(
+            Modifier, if (state.isRunning) MdbxSyncStatus.SYNCING else MdbxSyncStatus.PENDING_UPLOAD,
+            keepassQuickSyncStatusLabel(state), stringResource(R.string.legacy_ui_sync_keepass),
+            savedLocally = state.isRunning && state.hasLocalChanges,
+            onSync = state.onSync,
+        )
+    }
+}
+
+@Composable
+private fun VaultSyncCapsule(
+    modifier: Modifier, status: MdbxSyncStatus, label: String, actionLabel: String,
+    savedLocally: Boolean, pendingCount: Int? = null, onSync: () -> Unit,
+) {
+    val busy = status == MdbxSyncStatus.SYNCING
     val motion = localExpressiveMotionEnabled()
     val colors = MaterialTheme.colorScheme
     val scheme = LocalApprovalMotion.current
@@ -97,20 +135,21 @@ internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean, modifier: 
         if (motion) scheme.fastSpatialSpec() else snap(),
         label = "sync press",
     )
-    val expanded = status != MdbxSyncStatus.IN_SYNC
+    // Leave the progress emblem in place without occupying the path for the whole upload.
+    var compact by remember(busy, savedLocally, motion) { mutableStateOf(false) }
+    if (busy && motion) LaunchedEffect(savedLocally) {
+        delay(1600)
+        compact = true
+    }
+    val expanded = status != MdbxSyncStatus.IN_SYNC && !compact
     val reveal = rememberBitwardenVaultMotion(expanded)
     val syncing = rememberBitwardenVaultMotion(busy)
-    val label = when (status) {
-        MdbxSyncStatus.PENDING_UPLOAD -> stringResource(R.string.legacy_ui_unsynced_count, state.pendingCount)
-        MdbxSyncStatus.SYNCING -> stringResource(R.string.keepass_remote_sync_status_syncing)
-        MdbxSyncStatus.CONFLICT -> stringResource(R.string.keepass_remote_sync_status_conflict)
-        MdbxSyncStatus.FAILED -> stringResource(R.string.keepass_remote_sync_status_failed)
-        MdbxSyncStatus.REMOTE_CHANGED -> stringResource(R.string.keepass_remote_sync_status_remote_changed)
-        MdbxSyncStatus.LOCAL_ONLY, MdbxSyncStatus.IN_SYNC -> ""
-    }
-    val actionLabel = stringResource(R.string.legacy_ui_sync_mdbx)
     val textStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-    val displayLabel = if (status == MdbxSyncStatus.PENDING_UPLOAD) compactCount(label, textStyle, state.pendingCount) else label
+    val displayLabel = when {
+        savedLocally -> stringResource(R.string.vault_saved_locally)
+        pendingCount != null -> compactCount(label, textStyle, pendingCount)
+        else -> label
+    }
     // Preserve the full measured label on the way back to the icon, including a reversal.
     var lastLabel by remember { mutableStateOf(displayLabel) }
     if (expanded && lastLabel != displayLabel) SideEffect { lastLabel = displayLabel }
@@ -137,6 +176,7 @@ internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean, modifier: 
             .semantics(mergeDescendants = true) {
                 contentDescription = actionLabel
                 stateDescription = label
+                if (savedLocally) text = AnnotatedString(displayLabel)
                 liveRegion = LiveRegionMode.Polite
             }
             .clickable(
@@ -144,7 +184,7 @@ internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean, modifier: 
                 interactionSource = interactions,
                 indication = ripple(color = ink),
                 role = Role.Button,
-                onClick = state.onSync,
+                onClick = onSync,
             )
             .padding(horizontal = 7.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,

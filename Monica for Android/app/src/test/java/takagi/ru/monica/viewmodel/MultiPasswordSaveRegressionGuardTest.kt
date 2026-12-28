@@ -1562,7 +1562,7 @@ class MultiPasswordSaveRegressionGuardTest {
                 quickFolderSectionsSource.contains("fun MdbxPathSyncActions") &&
                 quickFolderSectionsSource.contains("mdbxPathPendingSyncCount") &&
                 quickFolderSectionsSource.contains("MdbxExternalPublishWorker.observePublishing(state.databaseId)") &&
-                quickFolderSectionsSource.contains("MdbxSyncCapsule(verified ?: state, busy = busy || verified == null, modifier = modifier)") &&
+                quickFolderSectionsSource.contains("MdbxSyncCapsule(verified ?: state, busy = busy || verified == null, modifier = modifier, verifying = verified == null)") &&
                 !passwordListContentSource.contains("isSyncing = mdbxOperationState") &&
                 !vaultV2Source.contains("isSyncing = mdbxOperationState") &&
                 capsuleSource.contains("rememberBitwardenVaultMotion(expanded)") &&
@@ -1581,7 +1581,7 @@ class MultiPasswordSaveRegressionGuardTest {
             "The MDBX sync capsule must keep its icon, accessible status and retry action.",
             capsuleSource.contains("SyncEmblem(status, motion, reveal, syncing)") &&
                 capsuleSource.contains("enabled = !busy") &&
-                capsuleSource.contains("onClick = state.onSync") &&
+                capsuleSource.contains("onSync = state.onSync") && capsuleSource.contains("onClick = onSync") &&
                 capsuleSource.contains("stringResource(R.string.legacy_ui_sync_mdbx)") &&
                 capsuleSource.contains("stateDescription = label")
         )

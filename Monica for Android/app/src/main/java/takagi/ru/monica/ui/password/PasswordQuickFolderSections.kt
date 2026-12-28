@@ -151,8 +151,14 @@ internal data class QuickStatusKeePassSyncState(
     val coordinatorPhase: SyncPhase? = null,
     val coordinatorErrorKind: SyncErrorKind? = null,
     val coordinatorErrorMessage: String? = null,
+    val hasLocalChanges: Boolean = false,
     val onSync: () -> Unit
 ) {
+    val showBesidePath: Boolean
+        get() = !hasCoordinatorError && coordinatorPhase != SyncPhase.CANCELED &&
+            status != KeePassSyncStatus.FAILED && status != KeePassSyncStatus.CONFLICT &&
+            status != KeePassSyncStatus.REMOTE_CHANGED && (isRunning || status == KeePassSyncStatus.PENDING_UPLOAD)
+
     val isRunning: Boolean
         get() = coordinatorPhase == SyncPhase.RUNNING ||
             status == KeePassSyncStatus.SYNCING ||
@@ -250,7 +256,7 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
             deleteState?.phase == PasswordBatchDeletePhase.RUNNING -> PasswordQuickStatusMode.DELETE_RUNNING
             deleteState != null -> PasswordQuickStatusMode.DELETE_SUCCESS
             keePassFileActions?.showStatus == true -> PasswordQuickStatusMode.KEEPASS_FILE
-            keePassSyncState != null -> PasswordQuickStatusMode.KEEPASS_SYNC
+            keePassSyncState != null && !keePassSyncState.showBesidePath -> PasswordQuickStatusMode.KEEPASS_SYNC
             bitwardenSyncState != null -> PasswordQuickStatusMode.BITWARDEN_SYNC
             else -> PasswordQuickStatusMode.BREADCRUMB
         }
@@ -298,6 +304,7 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
                             Modifier.weight(1f).syncPathHeight(mdbxSyncState), slow = slow,
                         )
                         mdbxSyncState?.let { MdbxPathSyncActions(it, Modifier.fillMaxHeight()) }
+                        keePassSyncState?.takeIf { it.showBesidePath }?.let { KeePassPathSyncAction(it) }
                     }
                 }
             }
@@ -561,7 +568,7 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState, modifier: Modifier = 
             result
         } else state
         CompositionLocalProvider(LocalExpansionAnimationsEnabled provides localExpressiveMotionEnabled()) {
-            MdbxSyncCapsule(verified ?: state, busy = busy || verified == null, modifier = modifier)
+            MdbxSyncCapsule(verified ?: state, busy = busy || verified == null, modifier = modifier, verifying = verified == null)
         }
     }
 }
