@@ -1,3 +1,19 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index d705a66..bfe276b 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -113,3 +113,11 @@ opt-level = 3
+ 
+ [profile.mdbx3-release.package.hkdf]
+ opt-level = 3
++
++# Complete backups decode every historical delta, including serialized byte arrays.
++# Optimize the parser and the crate that instantiates the typed deserializers.
++[profile.mdbx3-release.package.serde_json]
++opt-level = 3
++
++[profile.mdbx3-release.package.mdbx-storage-core]
++opt-level = 3
 diff --git a/crates/mdbx-cli/src/main.rs b/crates/mdbx-cli/src/main.rs
 index cb231f4..51082e2 100644
 --- a/crates/mdbx-cli/src/main.rs
@@ -2577,7 +2593,7 @@ index 0000000..d890070
 +    assert!(record.payload_json.contains("$serde_json::private::Number"));
 +}
 diff --git a/crates/mdbx-storage-blobs/src/blob_lifecycle.rs b/crates/mdbx-storage-blobs/src/blob_lifecycle.rs
-index 3eda1e9..e3f3390 100644
+index 3eda1e9..284f90d 100644
 --- a/crates/mdbx-storage-blobs/src/blob_lifecycle.rs
 +++ b/crates/mdbx-storage-blobs/src/blob_lifecycle.rs
 @@ -373,6 +373,64 @@ fn add_reference(
@@ -2613,9 +2629,9 @@ index 3eda1e9..e3f3390 100644
 +                "backup delta inventory exceeds its resource limit".into(),
 +            ));
 +        }
++        // The loader verifies each envelope against this connection before returning it.
 +        let envelope = load_sync_delta_envelope(conn, &id, delta_limits)?
 +            .ok_or_else(|| StorageError::Validation("backup delta disappeared".into()))?;
-+        envelope.verify(conn, delta_limits)?;
 +        let body = decode_sync_delta_body(&envelope, delta_limits)?;
 +        for chunk in body.state.attachment_chunks {
 +            if let Some(reference) = chunk.external_uri_ct {
@@ -2645,6 +2661,35 @@ index 3eda1e9..e3f3390 100644
  pub(crate) fn collect_provider_inventory<S>(
      blob_store: &S,
      limits: BlobLifecycleLimits,
+@@ -743,6 +801,28 @@ mod tests {
+         (conn, ctx, project.project_id)
+     }
+ 
++    #[test]
++    fn backup_rechecks_older_batches_even_without_attachments() {
++        let (conn, ctx, _) = setup();
++        ProjectRepo::create(&conn, &ctx, "Later project", None, None).unwrap();
++        let limits = BlobLifecycleLimits::default();
++        assert!(collect_backup_blob_references(&conn, limits)
++            .unwrap()
++            .blobs
++            .is_empty());
++        let changed = conn
++            .inner()
++            .execute(
++                "UPDATE sync_delta_batches SET integrity_tag = zeroblob(32)
++                 WHERE batch_seq < (SELECT MAX(batch_seq) FROM sync_delta_batches)
++                 AND batch_seq = (SELECT MIN(batch_seq) FROM sync_delta_batches)",
++                [],
++            )
++            .unwrap();
++        assert_eq!(changed, 1);
++        assert!(collect_backup_blob_references(&conn, limits).is_err());
++    }
++
+     fn session(now: i64) -> VaultSession {
+         VaultSession {
+             session_id: "blob-admin-session".to_string(),
 diff --git a/crates/mdbx-storage-blobs/src/complete_backup.rs b/crates/mdbx-storage-blobs/src/complete_backup.rs
 new file mode 100644
 index 0000000..614bf70
@@ -3190,6 +3235,78 @@ index 8e74b42..7deedb1 100644
  
              EntryRepo::get_by_id(conn, entry_id)?
                  .ok_or_else(|| StorageError::NotFound(entry_id.to_string()))
+diff --git a/crates/mdbx-storage-core/src/sync_delta.rs b/crates/mdbx-storage-core/src/sync_delta.rs
+index 83a0cf0..42fb22c 100644
+--- a/crates/mdbx-storage-core/src/sync_delta.rs
++++ b/crates/mdbx-storage-core/src/sync_delta.rs
+@@ -522,6 +522,7 @@ fn delta_associated_data(batch_id: &str) -> Vec<u8> {
+     value
+ }
+ 
++/// Returns only envelopes verified against the current vault and the supplied limits.
+ pub fn load_sync_delta_envelope(
+     conn: &VaultConnection,
+     batch_id: &str,
+@@ -529,24 +530,23 @@ pub fn load_sync_delta_envelope(
+ ) -> StorageResult<Option<SyncDeltaEnvelope>> {
+     let stored = conn
+         .inner()
+-        .query_row(
++        .prepare_cached(
+             "SELECT format, vault_id, batch_kind, logical_row_count, payload,
+                     payload_sha256, created_at, integrity_tag
+              FROM sync_delta_batches WHERE batch_id = ?1",
+-            [batch_id],
+-            |row| {
+-                Ok((
+-                    row.get::<_, String>(0)?,
+-                    row.get::<_, String>(1)?,
+-                    row.get::<_, String>(2)?,
+-                    row.get::<_, i64>(3)?,
+-                    row.get::<_, Vec<u8>>(4)?,
+-                    row.get::<_, Vec<u8>>(5)?,
+-                    row.get::<_, String>(6)?,
+-                    row.get::<_, Option<Vec<u8>>>(7)?,
+-                ))
+-            },
+-        )
++        )?
++        .query_row([batch_id], |row| {
++            Ok((
++                row.get::<_, String>(0)?,
++                row.get::<_, String>(1)?,
++                row.get::<_, String>(2)?,
++                row.get::<_, i64>(3)?,
++                row.get::<_, Vec<u8>>(4)?,
++                row.get::<_, Vec<u8>>(5)?,
++                row.get::<_, String>(6)?,
++                row.get::<_, Option<Vec<u8>>>(7)?,
++            ))
++        })
+         .optional()?;
+     let Some((
+         format,
+@@ -561,7 +561,7 @@ pub fn load_sync_delta_envelope(
+     else {
+         return Ok(None);
+     };
+-    let mut stmt = conn.inner().prepare(
++    let mut stmt = conn.inner().prepare_cached(
+         "SELECT commit_id FROM sync_delta_batch_commits
+          WHERE batch_id = ?1 ORDER BY commit_ordinal",
+     )?;
+@@ -917,9 +917,8 @@ pub fn persist_envelope(conn: &VaultConnection, envelope: &SyncDeltaEnvelope) ->
+ 
+ fn load_vault_id(conn: &VaultConnection) -> StorageResult<String> {
+     conn.inner()
+-        .query_row("SELECT vault_id FROM vault_meta LIMIT 1", [], |row| {
+-            row.get(0)
+-        })
++        .prepare_cached("SELECT vault_id FROM vault_meta LIMIT 1")?
++        .query_row([], |row| row.get(0))
+         .map_err(StorageError::Database)
+ }
+ 
 diff --git a/crates/mdbx-storage-ops/src/repo/commit_history.rs b/crates/mdbx-storage-ops/src/repo/commit_history.rs
 index 4ebd739..8228965 100644
 --- a/crates/mdbx-storage-ops/src/repo/commit_history.rs

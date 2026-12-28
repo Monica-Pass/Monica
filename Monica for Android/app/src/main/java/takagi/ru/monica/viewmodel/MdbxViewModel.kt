@@ -3743,14 +3743,29 @@ class MdbxViewModel(
         var entries: List<MdbxStoredVaultEntry>
         var reusable = revision != null
         val readMs = measureTimeMillis {
+            // After a long edit the visible-page refresh can follow the editor's own Room
+            // insert. Reconcile that row from the authenticated native delta as usual.
+            val inserted = if (prior != null && database.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL) {
+                expectedRoom?.singleInsertSince(prior.room)?.let { id ->
+                    passwordEntryDao.getPasswordEntryById(id)?.takeIf { row ->
+                        row.mdbxDatabaseId == databaseId && !row.isDeleted && row.bitwardenVaultId == null &&
+                            row.mdbxNativeRef != null && !row.replicaGroupId.isNullOrBlank() &&
+                            prior.logins.values.none { it.roomId == id || it.alias == row.replicaGroupId }
+                    }
+                }
+            } else null
             val delta = if (revision != null && prior != null &&
                 prior.revision.copy(heads = revision.heads) == revision &&
-                prior.folders == nativeFolderIds && prior.room == expectedRoom) {
+                prior.folders == nativeFolderIds && (prior.room == expectedRoom || inserted != null)) {
                 if (revision == prior.revision) emptyList()
                 else mdbx2Repository.readLoginDelta(databaseId, revision, prior.logins)
             } else null
             checkSession()
-            if (delta != null && prior != null && prior.room == MdbxProjectionRevisionGate.stamp(roomDatabase)) {
+            val insertVerified = inserted == null || delta?.any {
+                it.entryId == inserted.replicaGroupId && it.nativeRef == inserted.mdbxNativeRef
+            } == true
+            if (delta != null && prior != null && insertVerified &&
+                expectedRoom == MdbxProjectionRevisionGate.stamp(roomDatabase)) {
                 val changed = delta.mapTo(hashSetOf()) { it.entryId }
                 carried = prior.logins.filterValues { it.alias !in changed }
                 entries = delta

@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 加快本地外部 MDBX 保存时的历史校验。长时间编辑后返回列表时，若确认只新增了一条密码，就只重新读取并核对这一条。
 - 缩短本地外部 MDBX 保存后的自动同步等待。文件暂时打不开时，重试可复用已校验的快照。另一份副本有改动时，批量写入同步历史，加快合并。
 - 加快在文件较多的目录中保存本地外部 MDBX 密码。文件暂时无法打开时，前台会自动重试一次。诊断日志新增写回和读回校验耗时。
 - 修复保存密码后，本地外部 MDBX 文件仍在自动写回或刚写回完成时，列表误报「未同步」的问题。右上角只显示当前库的同步进度，短时间内返回列表可避免重复导入整库。
@@ -144,6 +145,7 @@
 
 ## English
 
+- Sped up history verification when saving to a local external MDBX file. When you return to the list after a long edit, Monica rereads and checks only the new password if it can confirm that this was the only change.
 - Reduced the wait for automatic sync after saving to a local external MDBX file. Retries can reuse a verified snapshot when the file is temporarily unavailable. When another copy has changed, buffered writes speed up the history merge.
 - Saving passwords to a local external MDBX file is faster in folders with many files. If the file is temporarily unavailable, Monica retries once in the foreground. Diagnostics now include write and readback verification times.
 - Fixed the password list showing “not synced” during or immediately after an automatic save to a local external MDBX file. The indicator now tracks the selected vault, and returning to the list shortly after a refresh avoids importing the entire vault again.

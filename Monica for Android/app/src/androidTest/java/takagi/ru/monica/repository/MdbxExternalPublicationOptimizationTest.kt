@@ -7,6 +7,7 @@ import org.junit.Test
 import takagi.ru.monica.autofill_ng.MdbxAutofillFixture
 import takagi.ru.monica.data.MdbxSourceType
 import takagi.ru.monica.data.MdbxSyncStatus
+import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.security.SessionManager
 import uniffi.mdbx_ffi.*
 import java.io.File
@@ -35,6 +36,26 @@ class MdbxExternalPublicationOptimizationTest : MdbxAutofillFixture() {
             val native = openVault(readback.path, vaultPassword, "independent-published-verifier")
             try { ids.forEach { assertNotNull(native.getObjectSummary(it)) } } finally { native.close() }
         } finally { listOf(readback, File(readback.path + "-wal"), File(readback.path + "-shm")).forEach { it.delete() } }
+    }
+
+    @Test fun projectionRecognizesOnlyAnIsolatedPasswordInsert() = runBlocking {
+        unlock()
+        val f = fixture(mode = MdbxTigaMode.MULTI)
+        val dao = database.passwordEntryDao()
+        val draft = PasswordEntry(title = "New", username = "", website = "", password = "",
+            mdbxDatabaseId = f.databaseId, mdbxFolderId = f.folderId)
+        val before = MdbxProjectionRevisionGate.stamp(database)
+        val id = dao.insertPasswordEntry(draft)
+        val inserted = MdbxProjectionRevisionGate.stamp(database)
+        assertEquals(id, inserted.singleInsertSince(before))
+        assertNull(inserted.singleInsertSince(before.copy(connection = before.connection + 1)))
+        assertNull(inserted.singleInsertSince(before.copy(externalWrites = before.externalWrites + 1)))
+        dao.updatePasswordEntry(draft.copy(id = id, title = "Edited"))
+        val edited = MdbxProjectionRevisionGate.stamp(database)
+        assertNull(edited.singleInsertSince(inserted))
+        assertNull(edited.singleInsertSince(before))
+        dao.insertPasswordEntry(draft.copy(title = "Another"))
+        assertNull(MdbxProjectionRevisionGate.stamp(database).singleInsertSince(inserted))
     }
 
     @Test fun samePathRollbackMustMergePublishedCommitsAgain() = runBlocking {

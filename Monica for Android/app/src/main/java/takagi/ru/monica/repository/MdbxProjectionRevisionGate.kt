@@ -14,7 +14,15 @@ internal class MdbxProjectionRevisionGate {
         val epoch: MdbxPasswordGroupIndex.Epoch,
         val heads: Map<String, String>,
     )
-    data class RoomStamp(val connection: Long, val localWrites: Long, val externalWrites: Long)
+    data class RoomStamp(
+        val connection: Long, val localWrites: Long, val externalWrites: Long,
+        val insertedPasswordId: Long? = null,
+    ) {
+        fun singleInsertSince(previous: RoomStamp): Long? = insertedPasswordId?.takeIf {
+            connection == previous.connection && externalWrites == previous.externalWrites &&
+                localWrites == previous.localWrites + 1
+        }
+    }
     data class Login(val alias: String, val collection: String, val revision: String, val roomId: Long)
     data class Checkpoint(
         val revision: Revision,
@@ -75,21 +83,23 @@ internal class MdbxProjectionRevisionGate {
                 cursor.getLong(0)
             }
             if (scalar("SELECT COUNT(*) FROM sqlite_temp_master WHERE name='mdbx_projection_clock'") == 0L) {
-                writer.execSQL("CREATE TEMP TABLE mdbx_projection_clock (identity INTEGER, edits INTEGER)")
-                writer.execSQL("INSERT INTO mdbx_projection_clock VALUES (random(), 0)")
+                writer.execSQL("CREATE TEMP TABLE mdbx_projection_clock (identity INTEGER, edits INTEGER, inserted_id INTEGER)")
+                writer.execSQL("INSERT INTO mdbx_projection_clock VALUES (random(), 0, NULL)")
                 for (table in listOf("password_entries", "custom_fields", "password_history_entries")) {
                     for (operation in listOf("INSERT", "UPDATE", "DELETE")) {
+                        val inserted = if (table == "password_entries" && operation == "INSERT") "NEW.id" else "NULL"
                         writer.execSQL(
                             "CREATE TEMP TRIGGER mdbx_${table}_$operation AFTER $operation ON main.$table " +
-                                "BEGIN UPDATE mdbx_projection_clock SET edits = edits + 1; END"
+                                "BEGIN UPDATE mdbx_projection_clock SET edits = edits + 1, inserted_id = $inserted; END"
                         )
                     }
                 }
             }
             val version = scalar("PRAGMA data_version")
-            writer.query("SELECT identity, edits FROM mdbx_projection_clock").use { cursor ->
+            writer.query("SELECT identity, edits, inserted_id FROM mdbx_projection_clock").use { cursor ->
                 check(cursor.moveToFirst())
-                RoomStamp(cursor.getLong(0), cursor.getLong(1), version)
+                RoomStamp(cursor.getLong(0), cursor.getLong(1), version,
+                    if (cursor.isNull(2)) null else cursor.getLong(2))
             }
         }
     }

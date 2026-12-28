@@ -4,7 +4,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,8 +25,18 @@ import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class Mdbx2CliCompatibilityInstrumentedTest {
+    private suspend fun Mdbx2Repository.editImportedPassword(
+        original: PasswordEntry,
+        edit: PasswordEntry.() -> PasswordEntry,
+    ) {
+        assertTrue(runCatching { upsertPassword(original.edit()) }.exceptionOrNull() is IllegalArgumentException)
+        val current = loadNativePassword(original.copy(id = 0, replicaGroupId = mdbxPasswordObjectId(original)))
+        assertEquals(original.username, current.username)
+        saveNativePasswords(listOf(current.edit()))
+    }
+
     @Test
-    fun realCliVaultPreservesItsEntryThroughAndroidWritesAndPortableReopen() = runBlocking {
+    fun realCliVaultPreservesItsEntryThroughAndroidWritesAndPortableReopen() = runMdbxForegroundTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val room = PasswordDatabase.getDatabase(context)
@@ -52,7 +61,7 @@ class Mdbx2CliCompatibilityInstrumentedTest {
             val original = PasswordEntry(id = 987654322, title = "Android native entry", username = "fixture-user",
                 password = "synthetic-android-secret", website = "https://example.invalid/", mdbxDatabaseId = databaseId)
             repository.upsertPassword(original)
-            repository.upsertPassword(original.copy(username = "updated-android-user", notes = "Line 1\r\n中文备注"))
+            repository.editImportedPassword(original) { copy(username = "updated-android-user", notes = "Line 1\r\n中文备注") }
             val reopened = Mdbx2Repository(context, room.localMdbxDatabaseDao(), security)
                 .readStoredEntries(databaseId).filter { !it.deleted }
             assertEquals(2, reopened.size)
@@ -72,13 +81,16 @@ class Mdbx2CliCompatibilityInstrumentedTest {
                 native.listEntries(it.collectionId, null).size
             }) } finally { native.close() }
         } finally {
-            if (databaseId != 0L) room.localMdbxDatabaseDao().deleteDatabaseById(databaseId)
+            if (databaseId != 0L) {
+                room.passwordEntryDao().deleteAllByMdbxDatabaseId(databaseId)
+                room.localMdbxDatabaseDao().deleteDatabaseById(databaseId)
+            }
             repository.deleteOwnedVaultFile(file)
         }
     }
 
     @Test
-    fun cliVaultWithoutAndroidRootCanCreateEntriesWithoutLosingExistingCollections() = runBlocking {
+    fun cliVaultWithoutAndroidRootCanCreateEntriesWithoutLosingExistingCollections() = runMdbxForegroundTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)
         val security = SecurityManager(context)
@@ -108,11 +120,15 @@ class Mdbx2CliCompatibilityInstrumentedTest {
                 storageLocation = MdbxStorageLocation.INTERNAL.name,
                 encryptedPassword = security.encryptData(password),
             ))
-            repository.upsertPassword(PasswordEntry(id = 987654321, title = "New Android entry",
-                website = "", username = "fixture", password = "fixture-secret", mdbxDatabaseId = databaseId))
-            repository.upsertPassword(PasswordEntry(id = 987654321, title = "New Android entry",
-                website = "", username = "updated", password = "updated-secret", mdbxDatabaseId = databaseId))
-            assertEquals("New Android entry", repository.readStoredEntries(databaseId).single { !it.deleted }.title)
+            val original = PasswordEntry(id = 987654321, title = "New Android entry",
+                website = "", username = "fixture", password = "fixture-secret", mdbxDatabaseId = databaseId)
+            repository.upsertPassword(original)
+            repository.editImportedPassword(original) { copy(username = "updated", password = "updated-secret") }
+            val saved = repository.readStoredEntries(databaseId).single { !it.deleted }
+            assertEquals("New Android entry", saved.title)
+            val payload = JSONObject(saved.payloadJson)
+            assertEquals("updated", payload.getString("username"))
+            assertEquals("updated-secret", payload.getString("password_plain"))
             val reopened = openVault(file.absolutePath, password, "cli-fixture")
             try {
                 val projects = reopened.listCollectionSummaries(200u, null).items
@@ -123,7 +139,10 @@ class Mdbx2CliCompatibilityInstrumentedTest {
                 reopened.close()
             }
         } finally {
-            if (databaseId != 0L) room.localMdbxDatabaseDao().deleteDatabaseById(databaseId)
+            if (databaseId != 0L) {
+                room.passwordEntryDao().deleteAllByMdbxDatabaseId(databaseId)
+                room.localMdbxDatabaseDao().deleteDatabaseById(databaseId)
+            }
             repository.deleteOwnedVaultFile(file)
         }
     }

@@ -1,9 +1,9 @@
 {
   "schema": "monica-android-mdbx3-runtime-v1",
   "source_manifest": "MDBX3_SOURCE_MANIFEST.json",
-  "source_manifest_sha256": "13af1ae579d0e5f6c11d73f3da526d9d845a1dd3fe3f482198d90462bd879458",
+  "source_manifest_sha256": "3b12826fb4ceaebfabb01fa2cba315ffcb993b80d405482adfb6f4a823606dde",
   "base_commit": "903920d3fb3f8a7acee25da683b6c5c97f49bb51",
-  "android_tree": "341da29ea64e352a474ca99a3fcf4f68b9c61d44",
+  "android_tree": "caf69f91248df8d226c754fe382e5e10d559cd95",
   "runtime": {
     "name": "MDBX3",
     "storage_format": "MDBX-3",
@@ -33,19 +33,19 @@
   },
   "main_native_artifacts": {
     "x86_64": {
-      "bytes": 9470832,
-      "sha256": "42d3ada2972eda7215edcdc6ce482a544b1eb963a1ba15a6d9305346a9d655fa",
-      "build_id": "c93cd3e53866456cbfe00929957b8d3c8dc2911a"
+      "bytes": 10145800,
+      "sha256": "b6ee28040c7ad2c016a3f8d2c08328cd0ed1077f3af899c0734abf3eb7717f24",
+      "build_id": "8d9b20bc65862ab752d7d79fff551b78e21cea04"
     },
     "arm64-v8a": {
-      "bytes": 8186512,
-      "sha256": "569aad23166f13495f1e4c4b0498bda73eeb913a11b3c2190cf8968d66bc4964",
-      "build_id": "25091303b2d0c8213b747d427e6f7e61b5aaa2a2"
+      "bytes": 8743824,
+      "sha256": "0ee2deca493884c686d5b066772090fe30a0fef30889f9ab2c7cf3714dfc7ffd",
+      "build_id": "0a2b28e53ed798aa5ddec10460a2d3d819ffe0ce"
     },
     "armeabi-v7a": {
-      "bytes": 5960688,
-      "sha256": "9e897af83c571d10b75cb6d0b4c59120c4db7c2c06c48bd5fa387ee119ded4b0",
-      "build_id": "d0cc42c2d8c2cc8f55dde93c1381458e79e6bf7f"
+      "bytes": 6257152,
+      "sha256": "f7a47b38e945a8c91d2f0b9e881612e92c02f4d6256d2e6664da190283ce1c2b",
+      "build_id": "67cbcf4bef9cabed89400191890491a8ca0cdb58"
     }
   }
 }
