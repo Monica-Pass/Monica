@@ -38,11 +38,11 @@ internal fun UnifiedCategoryFilterSelection.externalFolder(name: String): Extern
 @Composable
 internal fun ManagedExternalFolderActions(target: ExternalFolderTarget?, onDismiss: () -> Unit,
     onChanged: (ExternalFolderTarget) -> Unit,
-    onDeleted: (ExternalFolderTarget) -> Unit = {}) {
+    onDeleted: (ExternalFolderTarget) -> Unit = {}, onProperties: (() -> Unit)? = null) {
     if (target == null) return
     val context = LocalContext.current
     val repository = remember(context) { ExternalFolderRepository(context) }
-    ExternalFolderActionDialogs(target, onDismiss,
+    ExternalFolderActionDialogs(target, onDismiss, onProperties = onProperties,
         onRename = { repository.rename(target, it); onChanged(target) },
         onDelete = { repository.delete(target); onChanged(target); onDeleted(target) },
         onTransfer = { destination, copy ->
@@ -60,7 +60,8 @@ internal fun ExternalFolderActionDialogs(target: ExternalFolderTarget, onDismiss
     onRename: suspend (String) -> Unit, onDelete: suspend () -> Unit,
     onTransfer: (suspend (DatabaseManagerLocation, Boolean) -> Unit)? = null,
     loadStores: suspend () -> List<DatabaseManagerStore> = { emptyList() },
-    loadFolders: suspend (DatabaseManagerStore) -> List<Pair<DatabaseManagerLocation, String>> = { emptyList() }) {
+    loadFolders: suspend (DatabaseManagerStore) -> List<Pair<DatabaseManagerLocation, String>> = { emptyList() },
+    onProperties: (() -> Unit)? = null) {
     key(target) {
         var action by remember { mutableStateOf("actions") }
         var name by remember { mutableStateOf(if (target is ExternalFolderTarget.KeePass)
@@ -81,7 +82,7 @@ internal fun ExternalFolderActionDialogs(target: ExternalFolderTarget, onDismiss
             }
         }
         if (action == "actions") {
-            FolderActionsDialog(target.name, onDismiss,
+            FolderActionsDialog(target.name, onDismiss, onProperties = onProperties,
                 onRename = { action = "rename" }, onDelete = { action = "delete" },
                 onMove = onTransfer?.let { { action = "move" } },
                 onCopy = onTransfer?.let { { action = "copy" } })

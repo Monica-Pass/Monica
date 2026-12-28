@@ -63,7 +63,7 @@ internal fun decodeKeePassCustomIcon(bytes: ByteArray): ImageBitmap? {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth !in 1..8192 || bounds.outHeight !in 1..8192) return null
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 192) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) > 192 * sample) sample *= 2
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
             BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
     }.getOrNull()

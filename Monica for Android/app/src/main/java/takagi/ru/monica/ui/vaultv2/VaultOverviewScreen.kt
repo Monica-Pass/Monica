@@ -521,12 +521,13 @@ private fun OverviewNavigationRow(title: String, icon: androidx.compose.ui.graph
 @Composable
 private fun OverviewFolderRow(folder: VaultOverviewFolder, sources: Map<String, VaultOverviewSource>, scope: String, onClick: (VaultOverviewFolder) -> Unit) {
     val group = folder.target as? UnifiedCategoryFilterSelection.KeePassGroupFilter
-    val nativeIcon = takagi.ru.monica.ui.icons.rememberKeePassCustomIcon(group?.databaseId, groupUuid = group?.groupUuid, groupPath = group?.groupPath)
+
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         ListItem(headlineContent = { Text(folder.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             supportingContent = if (scope == "all") ({ Text(sources[folder.sourceKey]?.name.orEmpty(), style = MaterialTheme.typography.bodySmall) }) else null,
             leadingContent = {
-                if (nativeIcon != null) takagi.ru.monica.ui.icons.KeePassCustomIconImage(nativeIcon, Modifier.size(36.dp))
+                if (group != null) takagi.ru.monica.ui.password.design.GroupGlyph(
+                    group.databaseId, group.groupUuid, group.groupPath, Modifier.size(24.dp))
                 else Icon(Icons.Default.Folder, null, tint = MaterialTheme.colorScheme.primary)
             },
             trailingContent = { Text(folder.count.toString(), style = MaterialTheme.typography.labelMedium) },

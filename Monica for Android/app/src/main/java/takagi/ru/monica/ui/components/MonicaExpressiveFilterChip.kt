@@ -38,7 +38,8 @@ fun MonicaExpressiveFilterChip(
     leadingIcon: ImageVector? = null,
     selectedLeadingIcon: ImageVector? = leadingIcon,
     statusDotColor: Color? = null,
-    animated: Boolean = true
+    animated: Boolean = true,
+    leadingContent: (@Composable () -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     if (animated) {
@@ -110,7 +111,7 @@ fun MonicaExpressiveFilterChip(
                     statusDotColor = statusDotColor
                 )
             },
-            leadingIcon = (selectedLeadingIcon ?: leadingIcon)?.let { icon ->
+            leadingIcon = leadingContent ?: (selectedLeadingIcon ?: leadingIcon)?.let { icon ->
                 {
                     Icon(
                         imageVector = if (selected) icon else (leadingIcon ?: icon),
@@ -166,7 +167,7 @@ fun MonicaExpressiveFilterChip(
                     statusDotColor = statusDotColor
                 )
             },
-            leadingIcon = (selectedLeadingIcon ?: leadingIcon)?.let { icon ->
+            leadingIcon = leadingContent ?: (selectedLeadingIcon ?: leadingIcon)?.let { icon ->
                 {
                     Icon(
                         imageVector = if (selected) icon else (leadingIcon ?: icon),

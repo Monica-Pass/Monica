@@ -5,6 +5,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import takagi.ru.monica.ui.password.design.GroupGlyph
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -37,6 +40,16 @@ internal data class PasswordQuickFolderChipRowParams(
     val quickFolderShortcuts: List<PasswordQuickFolderShortcut>,
     val onSelectFilter: (CategoryFilter) -> Unit
 )
+
+@Composable
+internal fun PasswordQuickFolderShortcut.FolderGlyph(modifier: Modifier) {
+    val group = targetFilter as? CategoryFilter.KeePassGroupFilter
+    if (!isBack && group != null) {
+        GroupGlyph(group.databaseId, group.groupUuid, group.groupPath, modifier)
+    } else {
+        Icon(resolveLeadingIcon(false, null), null, modifier)
+    }
+}
 
 @Composable
 internal fun PasswordQuickFolderFlow(
@@ -80,10 +93,7 @@ internal fun PasswordQuickFolderFlow(
                     }
                 },
                 label = shortcut.title,
-                leadingIcon = shortcut.resolveLeadingIcon(
-                    categoryEditMode = false,
-                    editableCategory = editableCategory
-                )
+                leadingContent = { shortcut.FolderGlyph(Modifier.size(24.dp)) }
             )
         }
     }
@@ -108,16 +118,13 @@ internal fun PasswordQuickFolderChipRow(
                     params.onSelectFilter(shortcut.resolveChipRowTarget(params.currentFilter))
                 },
                 label = shortcut.title,
-                leadingIcon = shortcut.resolveLeadingIcon(
-                    categoryEditMode = false,
-                    editableCategory = null
-                )
+                leadingContent = { shortcut.FolderGlyph(Modifier.size(24.dp)) }
             )
         }
     }
 }
 
-private fun PasswordQuickFolderShortcut.resolveLeadingIcon(
+internal fun PasswordQuickFolderShortcut.resolveLeadingIcon(
     categoryEditMode: Boolean,
     editableCategory: Category?
 ): ImageVector {

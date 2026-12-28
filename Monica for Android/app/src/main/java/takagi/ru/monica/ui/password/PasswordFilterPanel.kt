@@ -1,6 +1,7 @@
 package takagi.ru.monica.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import takagi.ru.monica.ui.components.MonicaFilterMenu
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -19,6 +20,7 @@ internal fun PasswordFilterPanel(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         contentTag = "password_filter_panel",
+        maxWidth = 256.dp,
         frameTag = "password_filter_menu_frame",
         content = content,
     )

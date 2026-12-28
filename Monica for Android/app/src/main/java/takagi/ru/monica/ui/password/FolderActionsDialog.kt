@@ -29,11 +29,13 @@ import takagi.ru.monica.R
 internal fun FolderActionsDialog(
     name: String, onDismiss: () -> Unit,
     onRename: (() -> Unit)?, onDelete: (() -> Unit)?,
-    onMove: (() -> Unit)? = null, onCopy: (() -> Unit)? = null
+    onMove: (() -> Unit)? = null, onCopy: (() -> Unit)? = null,
+    onProperties: (() -> Unit)? = null,
 ) {
     // Dialog windows install system density; retain the caller's interface and font scale.
     val callerDensity = LocalDensity.current
     val actions = listOfNotNull(
+        onProperties?.let { FolderDialogAction(stringResource(R.string.keepass_native_group_properties), Icons.Default.Folder, it) },
         onRename?.let { FolderDialogAction(stringResource(R.string.rename_category), Icons.Default.Edit, it) },
         onMove?.let { FolderDialogAction(stringResource(R.string.move), Icons.AutoMirrored.Filled.DriveFileMove, it) },
         onCopy?.let { FolderDialogAction(stringResource(R.string.copy), Icons.Default.ContentCopy, it) },

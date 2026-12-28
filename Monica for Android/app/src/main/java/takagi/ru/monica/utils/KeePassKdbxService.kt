@@ -562,6 +562,25 @@ class KeePassKdbxService(
             }
         }
 
+        internal fun cachedGroupArtwork(
+            databaseId: Long,
+            groupUuid: String?,
+            path: String,
+        ): Pair<app.keemobile.kotpass.constants.PredefinedIcon, app.keemobile.kotpass.models.CustomIcon?>? {
+            val loaded = synchronized(loadedDatabaseCache) { loadedDatabaseCache[databaseId]?.loaded }
+                ?: return null
+            val session = loaded.nativeSession.value
+            val node = if (groupUuid != null) {
+                val uuid = runCatching { UUID.fromString(groupUuid) }.getOrNull() ?: return null
+                session.groupsByIdentity[KeePassNativeGroupIdentity(databaseId, uuid)]?.singleOrNull()
+            } else session.groupsByLegacyPath[path]?.singleOrNull()
+            val group = node?.takeUnless { it.isInRecycleBin }?.group ?: return null
+            val custom = group.customIconUuid?.let(loaded.keePassDatabase.content.meta.customIcons::get)
+            return synchronized(loadedDatabaseCache) {
+                if (loadedDatabaseCache[databaseId]?.loaded === loaded) group.icon to custom else null
+            }
+        }
+
         /** Read only an already-unlocked session. Never load a file or run its KDF for an icon. */
         internal fun cachedNativeCustomIcon(
             databaseId: Long,

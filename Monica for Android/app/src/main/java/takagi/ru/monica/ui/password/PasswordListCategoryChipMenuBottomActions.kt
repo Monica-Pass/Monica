@@ -48,7 +48,8 @@ internal fun PasswordListCategoryChipMenuBottomActions(
     renameCategoryTarget: Category?,
     onRenameCategoryTargetChange: (Category?) -> Unit,
     renameCategoryInput: String,
-    onRenameCategoryInputChange: (String) -> Unit
+    onRenameCategoryInputChange: (String) -> Unit,
+    showButtons: Boolean = true,
 ) {
     var moveCategoryTarget by remember { mutableStateOf<Category?>(null) }
     var moveCategoryTargets by remember { mutableStateOf<List<StorageTarget>>(emptyList()) }
@@ -60,7 +61,7 @@ internal fun PasswordListCategoryChipMenuBottomActions(
         }
     }.orEmpty()
 
-    PasswordCategoryActionButtons(
+    if (showButtons) PasswordCategoryActionButtons(
         params = PasswordCategoryActionButtonsParams(
             canCreateCategory = onCreateCategory != null,
             // Quick filters can be reordered even when there are no editable folders.

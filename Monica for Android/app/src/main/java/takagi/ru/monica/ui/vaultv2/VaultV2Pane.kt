@@ -191,7 +191,6 @@ import takagi.ru.monica.ui.common.pull.rememberPullActionState
 import takagi.ru.monica.ui.common.pull.PullSearchDefaults
 import takagi.ru.monica.ui.common.pull.PullSearchHint
 import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumb
-import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumbPath
 import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumbBanner
 import takagi.ru.monica.ui.PasswordQuickFolderChipRow
 import takagi.ru.monica.ui.PasswordQuickFolderChipRowParams
@@ -202,10 +201,7 @@ import takagi.ru.monica.ui.buildCategoryMenuFolderShortcuts
 import takagi.ru.monica.ui.buildLocalQuickFolderPasswordCountByCategoryId
 import takagi.ru.monica.ui.buildMdbxFolderPathLabel
 import takagi.ru.monica.ui.buildQuickFolderBreadcrumbs
-import takagi.ru.monica.ui.MdbxPathSyncActions
 import takagi.ru.monica.ui.MdbxPathSyncState
-import takagi.ru.monica.ui.syncPathHeight
-import takagi.ru.monica.ui.syncRowHeight
 import takagi.ru.monica.ui.mdbxPathPendingSyncCount
 import takagi.ru.monica.ui.mdbxPathShouldFlushPendingUpload
 import takagi.ru.monica.ui.PasswordQuickFilterChipCallbacks
@@ -220,7 +216,6 @@ import takagi.ru.monica.ui.resolvePasswordBatchMoveAction
 import takagi.ru.monica.ui.shouldForceSupplementaryKeePassCopy
 import takagi.ru.monica.ui.supportsQuickFolders
 import takagi.ru.monica.ui.components.ExpressiveTopBar
-import takagi.ru.monica.ui.components.QuickStatusBar
 import takagi.ru.monica.ui.components.SyncStatusIcon
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
@@ -259,6 +254,9 @@ import takagi.ru.monica.ui.password.sanitizeSelectedPasswordPageTypes
 import takagi.ru.monica.ui.password.rememberPasswordAuthenticatorDisplayState
 import takagi.ru.monica.ui.rememberTotpTickerMillis
 import takagi.ru.monica.viewmodel.BankCardViewModel
+import takagi.ru.monica.ui.password.design.*
+import takagi.ru.monica.ui.QuickStatusKeePassSyncState
+import takagi.ru.monica.ui.QuickStatusBitwardenSyncState
 import takagi.ru.monica.viewmodel.CategoryFilter
 import takagi.ru.monica.viewmodel.DocumentViewModel
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
@@ -2413,9 +2411,9 @@ fun VaultV2Pane(
 			configuredTypes = PasswordPageContentType.DEFAULT_VISIBLE_TYPES
 		)
 	}
-	val configuredQuickFilterItems = remember(quickFilterVisibleTypes) {
+	val configuredQuickFilterItems = remember(quickFilterVisibleTypes, appSettings.passwordListQuickFilterItems) {
 		appendAggregateContentQuickFilterItems(
-			configuredItems = PasswordListQuickFilterItem.DEFAULT_ORDER,
+			configuredItems = appSettings.passwordListQuickFilterItems,
 			visibleTypes = quickFilterVisibleTypes,
 			aggregateEnabled = true
 		)
@@ -3182,7 +3180,7 @@ fun VaultV2Pane(
 	// Reading the lazy password batch here can either perform ICU work on Main or
 	// block Main behind the worker. Only consume the asynchronous stage's result.
 	val allItems = if (showOverview) computedListState.allItemsRaw else displayedListState.allItemsRaw
-	val tagMenu: @Composable () -> Unit = {
+	val tagMenu: () -> PasswordTagMenu = {
 		val options = allItems.asSequence()
 			.filter { it.matchesStorageFilter(storageSelection, localCategoryIdsInScope) }
 			.flatMap { it.filterTags(tagFilter.byId, listSnapshot?.tagsById.orEmpty()) }
@@ -3278,6 +3276,7 @@ fun VaultV2Pane(
         listPreparing = !computedListStateAsync.hasComputed || !displayListStateAsync.hasComputed,
     )
     val keePassFileActions = baseKeePassFileActions?.withListTransition(listTransition, nativeListRead)
+    val groupEditor = rememberGroupEditor(keePassFileActions, passwordViewModel, localKeePassViewModel)
 	val showQuickFiltersInList = !state.isArchiveView && (hasVisibleQuickFilters || nativeTokens.visible)
 	val showCategoryQuickFiltersInList =
 		!state.isArchiveView && !useHierarchicalLayout && categoryMenuQuickFolderShortcuts.isNotEmpty()
@@ -3680,6 +3679,9 @@ fun VaultV2Pane(
 							onDismissRequest = { isStorageFilterSheetVisible = false },
 							) {
 								PasswordListCategoryChipMenu(
+									compact = true,
+									groupEditor = groupEditor,
+									hideFolderData = databaseLockStatus != null || useNativeList && listSnapshot == null,
 									tagMenu = tagMenu,
 									currentFilter = categoryMenuFilter,
 									keepassDatabases = keepassDatabases,
@@ -3721,7 +3723,7 @@ fun VaultV2Pane(
 									quickFolderShortcuts = categoryMenuQuickFolderShortcuts,
 									topModulesOrder = PasswordListTopModule.DEFAULT_ORDER,
 									onTopModulesOrderChange = {},
-									onQuickFilterItemsOrderChange = {},
+									onQuickFilterItemsOrderChange = settingsViewModel::updatePasswordListQuickFilterItems,
 									launchAnchorBounds = null,
 									onDismiss = { isStorageFilterSheetVisible = false },
 									onSelectFilter = { filter ->
@@ -3816,6 +3818,16 @@ fun VaultV2Pane(
 												screenStrings.get(R.string.save_failed_with_error, error.message ?: ""),
 												Toast.LENGTH_SHORT,
 											).show()
+										}
+									},
+									onExternalFolderChanged = { target ->
+										when (target) {
+											is takagi.ru.monica.repository.ExternalFolderTarget.KeePass -> {
+												localKeePassViewModel.refreshGroups(target.databaseId)
+												if (target.databaseId == selectedKeePassDatabaseId) nativeListRead.retry()
+											}
+											is takagi.ru.monica.repository.ExternalFolderTarget.Mdbx -> passwordViewModel.refreshMdbxFolders(target.databaseId)
+											else -> Unit
 										}
 									},
 									onDeleteCategory = passwordViewModel::deleteCategory,
@@ -4018,6 +4030,9 @@ fun VaultV2Pane(
 				databaseLockStatus = databaseLockStatus,
 				pathLabel = storageFilterLabel,
 				currentSectionLabel = currentSectionIndicatorLabel,
+				sectionIndex = sectionLayouts.indexOfFirst { it.title == currentSectionIndicatorLabel }.coerceAtLeast(0),
+				groupSync = rememberGroupSync(keepassDatabases.firstOrNull { it.id == selectedKeePassDatabaseId }, localKeePassViewModel),
+				vaultSync = selectedBitwardenVault?.takeIf { isTopBarSyncing }?.let { QuickStatusBitwardenSyncState(it.email, true) },
 				dateSort = !appSettings.vaultListSort.isAlphabetical,
 				breadcrumbs = pathBreadcrumbs,
 				currentFilter = categoryMenuFilter,
@@ -4204,7 +4219,7 @@ fun VaultV2Pane(
 						chipState = quickFilterBindings.state,
 						chipCallbacks = quickFilterBindings.callbacks,
 					)
-					tagMenu()
+					tagMenu().Render()
 				},
 			)
 		}
@@ -4401,7 +4416,9 @@ fun VaultV2Pane(
 			)
 		}
 
-		if (showFolderActionDialog) {
+		val editGroup = groupEditor(folderActionRow?.targetFilter)
+		if (showFolderActionDialog && (!useNativeList || folderActionRow?.targetFilter !is CategoryFilter.KeePassGroupFilter ||
+			nativeListRead.visible && !nativeListRead.locked && !nativeListRead.failed && listSnapshot != null)) {
 			val category = folderActionCategory
 			val row = folderActionRow
 			val canDeleteFolder = category != null || row?.targetFilter is CategoryFilter.KeePassGroupFilter ||
@@ -4413,7 +4430,17 @@ fun VaultV2Pane(
 					selectedFolderKey = null
 				},
 				title = { Text(row?.title ?: category?.name ?: stringResource(R.string.v2_create_folder)) },
-				text = { Text(stringResource(R.string.vault_v2_folder_action_hint)) },
+				text = {
+					Column {
+						Text(stringResource(R.string.vault_v2_folder_action_hint))
+						if (editGroup != null) TextButton(onClick = {
+							showFolderActionDialog = false
+							selectedKeys.clear()
+							selectedFolderKey = null
+							editGroup()
+						}) { Text(stringResource(R.string.keepass_native_group_properties)) }
+					}
+				},
 				confirmButton = {
 					TextButton(
 						onClick = {
@@ -5190,8 +5217,13 @@ internal fun VaultV2QuickStatusBar(
 	allVaultLoadingState: takagi.ru.monica.ui.password.AllVaultLoadingState? = null,
 	databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
 	visible: Boolean = true,
+	sectionIndex: Int = 0,
+	groupSync: QuickStatusKeePassSyncState? = null,
+	vaultSync: QuickStatusBitwardenSyncState? = null,
 ) {
 	PasswordQuickFolderBreadcrumbBanner(
+		keePassSyncState = groupSync,
+		bitwardenSyncState = vaultSync,
 		visible = visible,
 		breadcrumbs = breadcrumbs,
 		currentFilter = currentFilter,
@@ -5203,100 +5235,10 @@ internal fun VaultV2QuickStatusBar(
 		keePassFileActions = keePassFileActions,
 		databaseLockStatus = databaseLockStatus,
 	) { path, slow ->
-		QuickStatusBar(
-			modifier = Modifier.syncRowHeight(mdbxSyncState),
-			itemSpacing = 4.dp,
-			indicator = {
-				VaultV2QuickStatusIndicator(currentSectionLabel = currentSectionLabel, dateSort = dateSort)
-			},
-			breadcrumb = {
-				VaultV2BreadcrumbPath(
-					pathLabel = pathLabel,
-					breadcrumbs = path,
-					slow = slow,
-					currentFilter = currentFilter,
-					onNavigateFilter = onNavigateFilter,
-					modifier = Modifier.weight(1f).syncPathHeight(mdbxSyncState)
-				)
-			},
-			actions = {
-				mdbxSyncState?.let { state ->
-					MdbxPathSyncActions(state = state, modifier = Modifier.fillMaxHeight())
-				}
-			}
-		)
-	}
-}
-
-@Composable
-private fun VaultV2QuickStatusIndicator(
-	dateSort: Boolean,
-	currentSectionLabel: String
-) {
-	Surface(
-		shape = CircleShape,
-		color = MaterialTheme.colorScheme.secondaryContainer,
-		contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-		tonalElevation = 2.dp,
-		shadowElevation = 0.dp,
-		modifier = Modifier.size(32.dp)
-	) {
-		Box(contentAlignment = Alignment.Center) {
-			if (dateSort) {
-				Icon(Icons.Default.DateRange, contentDescription = currentSectionLabel, modifier = Modifier.size(20.dp))
-			} else Text(
-				text = currentSectionLabel.ifBlank { "#" },
-				style = MaterialTheme.typography.labelLarge,
-				fontWeight = FontWeight.SemiBold,
-			)
-		}
-	}
-}
-
-@Composable
-private fun VaultV2BreadcrumbPath(
-	slow: Boolean,
-	pathLabel: String,
-	breadcrumbs: List<PasswordQuickFolderBreadcrumb>,
-	currentFilter: CategoryFilter,
-	onNavigateFilter: (CategoryFilter) -> Unit,
-	modifier: Modifier = Modifier
-) {
-	if (breadcrumbs.isNotEmpty()) {
-		PasswordQuickFolderBreadcrumbPath(
-			breadcrumbs = breadcrumbs,
-			currentFilter = currentFilter,
-			onNavigate = onNavigateFilter,
-			modifier = modifier,
-			slow = slow,
-		)
-	} else {
-		Box(
-			contentAlignment = Alignment.CenterStart,
-			modifier = modifier
-				.heightIn(min = 42.dp)
-				.clip(RoundedCornerShape(14.dp))
-				.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-		) {
-			Row(
-				modifier = Modifier
-					.fillMaxWidth()
-					.padding(horizontal = 6.dp, vertical = 6.dp),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Box(
-					modifier = Modifier
-						.clip(RoundedCornerShape(10.dp))
-						.background(MaterialTheme.colorScheme.primaryContainer)
-						.padding(horizontal = 10.dp, vertical = 4.dp)
-				) {
-					Text(
-						text = pathLabel,
-						style = MaterialTheme.typography.labelMedium,
-						color = MaterialTheme.colorScheme.onPrimaryContainer,
-					)
-				}
-			}
+		val location = path.ifEmpty { listOf(PasswordQuickFolderBreadcrumb("root", pathLabel, currentFilter, true)) }
+		Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+			PasswordLocation(location, slow, onNavigateFilter, mdbxSyncState, groupSync,
+				currentSectionLabel, sectionIndex, dateSort)
 		}
 	}
 }

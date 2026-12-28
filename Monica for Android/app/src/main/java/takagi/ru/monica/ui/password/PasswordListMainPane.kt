@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.password.design.GroupEditor
 import takagi.ru.monica.ui.password.AllVaultLoadingState
 import takagi.ru.monica.ui.password.AllVaultLoadingStatus
 import takagi.ru.monica.ui.password.KeePassListContent
@@ -113,6 +114,7 @@ internal fun PasswordListMainPane(
     onToggleAggregateType: ((PasswordPageContentType) -> Unit)?,
     categoryQuickFilterShortcuts: List<PasswordQuickFolderShortcut>,
     quickFolderShortcuts: List<PasswordQuickFolderShortcut>,
+    groupEditor: GroupEditor,
     quickFolderStyle: PasswordListQuickFolderStyle,
     renderPasswordRows: LazyListScope.(() -> Boolean) -> Unit
 ) {
@@ -242,6 +244,7 @@ internal fun PasswordListMainPane(
                         onToggleAggregateType = onToggleAggregateType?.let { action -> { value -> if (canInteract()) action(value) } },
                         categoryQuickFilterShortcuts = categoryQuickFilterShortcuts,
                         quickFolderShortcuts = quickFolderShortcuts,
+                        groupEditor = groupEditor,
                         quickFolderStyle = quickFolderStyle,
                         currentFilter = currentFilter,
                         onNavigateFilter = { value -> if (canInteract()) onNavigateFilter(value) },

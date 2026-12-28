@@ -1,12 +1,8 @@
 package takagi.ru.monica.ui.screens
 
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import takagi.ru.monica.utils.rememberDialogScreenshotPolicy
-import java.time.ZoneOffset
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material3.FilledTonalIconButton
@@ -77,7 +73,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FolderOpen
+import takagi.ru.monica.ui.password.design.GroupSettingsSheet
+import takagi.ru.monica.ui.password.design.artwork
+import takagi.ru.monica.ui.password.design.Glyph
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -163,8 +161,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.keemobile.kotpass.constants.GroupOverride
-import app.keemobile.kotpass.constants.PredefinedIcon
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.common.selection.SelectionActionSlot
@@ -183,8 +179,6 @@ import takagi.ru.monica.keepass.KeePassNativeFieldRecord
 import takagi.ru.monica.keepass.KeePassNativeGroupIdentity
 import takagi.ru.monica.keepass.KeePassNativeGroupRecord
 import takagi.ru.monica.keepass.KeePassFolderDragPolicy
-import takagi.ru.monica.keepass.KeePassCustomIconEditor
-import takagi.ru.monica.keepass.KeePassNativeCustomIconPayload
 import takagi.ru.monica.keepass.KeePassNativeHistoryVersion
 import takagi.ru.monica.keepass.KeePassNativeManagerRetainedState
 import takagi.ru.monica.keepass.KeePassNativeResolvedRoute
@@ -204,8 +198,6 @@ import takagi.ru.monica.ui.components.CustomFieldSectionHeader
 import takagi.ru.monica.util.PasswordGenerator
 import java.text.DateFormat
 import java.time.Instant
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -745,27 +737,29 @@ internal fun KeePassNativeManagerScreen(
     }
 
     createGroupParent?.let { parentIdentity ->
-        NativeCreateGroupDialog(
-            customIcons = snapshot?.customIcons.orEmpty(),
-            customIconReferences = snapshot?.customIconReferences.orEmpty(),
-            onDismiss = { createGroupParent = null },
-            onConfirm = { update, onResult ->
-                scope.launch {
-                    val name = update.name.orEmpty()
-                    viewModel.createNativeGroup(
-                        database.id,
-                        parentIdentity.groupUuid,
-                        name,
-                        snapshot?.sourceRevision?.sha256.orEmpty(),
-                        update,
-                    ).onSuccess {
-                        createGroupParent = null
-                        reload()
-                        onResult(null)
-                    }.onFailure { failure -> onResult(failure.message ?: failure.javaClass.simpleName) }
+        androidx.compose.runtime.key(parentIdentity, snapshot?.sourceRevision) {
+            NativeCreateGroupDialog(
+                customIcons = snapshot?.customIcons.orEmpty(),
+                customIconReferences = snapshot?.customIconReferences.orEmpty(),
+                onDismiss = { createGroupParent = null },
+                onConfirm = { update, onResult ->
+                    scope.launch {
+                        val name = update.name.orEmpty()
+                        viewModel.createNativeGroup(
+                            database.id,
+                            parentIdentity.groupUuid,
+                            name,
+                            snapshot?.sourceRevision?.sha256.orEmpty(),
+                            update,
+                        ).onSuccess {
+                            createGroupParent = null
+                            reload()
+                            onResult(null)
+                        }.onFailure { failure -> onResult(failure.message ?: failure.javaClass.simpleName) }
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     renameGroupIdentity?.let { identity ->
@@ -1107,11 +1101,10 @@ internal fun KeePassNativeManagerScreen(
 
     groupPropertiesIdentity?.let { identity ->
         val group = snapshot?.group(identity)
-        if (group != null) {
-            NativeGroupPropertiesDialog(
-                group = group,
-                customIcons = snapshot.customIcons,
-                customIconReferences = snapshot.customIconReferences,
+        if (group != null) androidx.compose.runtime.key(identity, snapshot.sourceRevision.sha256) {
+            GroupSettingsSheet(
+                initial = group,
+                icons = snapshot.customIcons,
                 onDismiss = { groupPropertiesIdentity = null },
                 onSave = { update, onResult ->
                     scope.launch {
@@ -1122,6 +1115,7 @@ internal fun KeePassNativeManagerScreen(
                             snapshot.sourceRevision.sha256
                         ).onSuccess {
                             groupPropertiesIdentity = null
+                            viewModel.refreshGroups(database.id)
                             reload()
                             onResult(null)
                         }.onFailure { failure -> onResult(failure.message ?: failure.javaClass.simpleName) }
@@ -1695,14 +1689,8 @@ private fun NativeBreadcrumbs(
                 onClick = { onOpenGroup(group) },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
-                if (index == 0) {
-                    Icon(
-                        Icons.Outlined.Folder,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                }
+                group.artwork().Glyph(Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
                     group.name,
                     maxLines = 1,
@@ -1885,7 +1873,7 @@ internal fun NativeGroupCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             },
-            leadingContent = { Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            leadingContent = { group.artwork().Glyph(Modifier.size(24.dp)) },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selected) {
@@ -2909,31 +2897,6 @@ private fun NativeSearchSwitch(label: String, checked: Boolean, onCheckedChange:
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun GroupExpiryPicker(expiry: Instant, onDismiss: () -> Unit, onSelect: (Instant) -> Unit) {
-    val zone = ZoneId.systemDefault()
-    // Material dates are UTC midnight. KeePass stores the start of the selected local day.
-    val date = expiry.atZone(zone).toLocalDate()
-    // Existing databases can contain expiry dates outside the Material picker defaults.
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        yearRange = minOf(date.year, 1900)..maxOf(date.year, 2100),
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
-        confirmButton = {
-            TextButton(enabled = state.selectedDateMillis != null, onClick = {
-                val selectedDate = Instant.ofEpochMilli(requireNotNull(state.selectedDateMillis)).atZone(ZoneOffset.UTC).toLocalDate()
-                onSelect(selectedDate.atStartOfDay(zone).toInstant())
-                onDismiss()
-            }) { Text(stringResource(R.string.confirm)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    ) { DatePicker(state) }
-}
-
 @Composable
 internal fun NativeCreateGroupDialog(
     customIcons: Map<UUID, app.keemobile.kotpass.models.CustomIcon>,
@@ -2941,248 +2904,7 @@ internal fun NativeCreateGroupDialog(
     onDismiss: () -> Unit,
     onConfirm: (KeePassNativeGroupUpdate, (String?) -> Unit) -> Unit,
 ) {
-    val context = LocalContext.current
-    var name by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var tagsText by remember { mutableStateOf("") }
-    var expires by remember { mutableStateOf(false) }
-    var expiryTime by remember { mutableStateOf(Instant.now().plus(30, ChronoUnit.DAYS)) }
-    var searching by remember { mutableStateOf(GroupOverride.Inherit) }
-    var autoType by remember { mutableStateOf(GroupOverride.Inherit) }
-    var defaultSequence by remember { mutableStateOf("") }
-    var selectedPredefinedIcon by remember {
-        mutableStateOf(
-            PredefinedIcon.values().firstOrNull { icon -> icon.name.equals("Folder", ignoreCase = true) }
-                ?: PredefinedIcon.values().first(),
-        )
-    }
-    var selectedCustomIconUuid by remember { mutableStateOf<UUID?>(null) }
-    var pendingCustomIcon by remember { mutableStateOf<KeePassNativeCustomIconPayload?>(null) }
-    var showCustomIconPicker by remember { mutableStateOf(false) }
-    var showPredefinedIconPicker by remember { mutableStateOf(false) }
-    var searchMenuExpanded by remember { mutableStateOf(false) }
-    var autoTypeMenuExpanded by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val iconReadFailedMessage = stringResource(R.string.keepass_native_custom_icon_read_failed)
-    val iconInvalidMessage = stringResource(R.string.keepass_native_custom_icon_invalid)
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val bytes = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IllegalStateException("Unable to read selected image")
-        }.getOrNull()
-        when {
-            bytes == null -> error = iconReadFailedMessage
-            KeePassCustomIconEditor.validateImageBytes(bytes).isFailure -> error = iconInvalidMessage
-            else -> {
-                pendingCustomIcon = KeePassNativeCustomIconPayload(
-                    bytes = bytes,
-                    name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')
-                        ?.takeIf(String::isNotBlank) ?: name.ifBlank { "Folder" },
-                )
-                selectedCustomIconUuid = null
-            }
-        }
-    }
-
-    var pickingDate by remember { mutableStateOf(false) }
-    if (pickingDate) {
-        GroupExpiryPicker(expiryTime, onDismiss = { pickingDate = false }) { expiryTime = it }
-    }
-
-    var advanced by remember { mutableStateOf(false) }
-    var iconMenu by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
-    val popupProperties = PopupProperties(focusable = true, securePolicy = rememberDialogScreenshotPolicy())
-    EditorSheet(
-        title = stringResource(R.string.keepass_native_create_group),
-        onDismiss = onDismiss,
-        busy = busy,
-        actions = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.cancel))
-            }
-            Button(
-                modifier = Modifier.weight(1.35f).testTag("group_create"),
-                enabled = name.isNotBlank() && !busy,
-                onClick = {
-                    val parsedTags = tagsText.split(',', ';', '\n')
-                        .map(String::trim)
-                        .filter(String::isNotEmpty)
-                        .distinct()
-                    busy = true
-                    onConfirm(
-                        KeePassNativeGroupUpdate(
-                            name = name.trim(),
-                            notes = notes,
-                            icon = selectedPredefinedIcon,
-                            customIconUuid = selectedCustomIconUuid,
-                            customIcon = pendingCustomIcon,
-                            defaultAutoTypeSequence = defaultSequence,
-                            enableAutoType = autoType,
-                            enableSearching = searching,
-                            tags = parsedTags,
-                            expires = expires,
-                            expiryTime = expiryTime,
-                        ),
-                    ) { failure ->
-                        error = failure
-                        busy = false
-                    }
-                },
-            ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text(stringResource(R.string.create))
-            }
-        },
-    ) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box {
-                    val bytes = pendingCustomIcon?.bytes ?: selectedCustomIconUuid?.let { customIcons[it]?.data }
-                    val bitmap = remember(bytes) {
-                        bytes?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
-                    }
-                    FilledTonalIconButton({ iconMenu = true }, Modifier.size(56.dp).testTag("group_icon"), enabled = !busy) {
-                        val label = stringResource(R.string.keepass_native_custom_icon_title)
-                        if (bitmap != null) Image(bitmap, label, Modifier.size(32.dp))
-                        else Icon(keepassPredefinedIconVector(selectedPredefinedIcon), label)
-                    }
-                    DropdownMenu(properties = popupProperties, expanded = iconMenu, onDismissRequest = { iconMenu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.keepass_native_custom_icon_builtin_picker)) },
-                            onClick = { iconMenu = false; showPredefinedIconPicker = true })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.keepass_native_custom_icon_choose)) },
-                            enabled = customIcons.isNotEmpty(), onClick = { iconMenu = false; showCustomIconPicker = true })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.keepass_native_custom_icon_upload)) },
-                            onClick = { iconMenu = false; imagePickerLauncher.launch("image/*") })
-                    }
-                }
-                OutlinedTextField(
-                    enabled = !busy,
-                    shape = DatabaseManagementFieldShape,
-                    value = name,
-                    onValueChange = { name = it; error = null },
-                    label = { Text(stringResource(R.string.folder_name)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f).testTag("group_name"),
-                )
-            }
-            OutlinedTextField(
-                enabled = !busy,
-                shape = DatabaseManagementFieldShape,
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text(stringResource(R.string.notes)) },
-                minLines = 2,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                enabled = !busy,
-                shape = DatabaseManagementFieldShape,
-                value = tagsText,
-                onValueChange = { tagsText = it },
-                label = { Text(stringResource(R.string.keepass_native_tags)) },
-                supportingText = { Text(stringResource(R.string.note_tags_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Surface(shape = entryGroupShape(0, 2), color = colors.surfaceContainerHigh) {
-                Column(Modifier.fillMaxWidth().animateMonicaContentSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Row(Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = switchClick(expires) { expires = it }),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.expiry_date), style = MaterialTheme.typography.titleSmall)
-                            Text(stringResource(R.string.keepass_native_group_expiration_hint),
-                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
-                        Switch(enabled = !busy, checked = expires, onCheckedChange = { expires = it })
-                    }
-                    if (expires) OutlinedButton(enabled = !busy, onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(DateFormat.getDateInstance().format(Date.from(expiryTime)))
-                    }
-                }
-            }
-        }
-        Surface(shape = entryGroupShape(1, 2), color = colors.surfaceContainerHigh) {
-            Column(Modifier.fillMaxWidth().animateMonicaContentSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Row(Modifier.fillMaxWidth().testTag("group_advanced").clickable(enabled = !busy) { advanced = !advanced }.padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.advanced_options), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    MonicaExpansionChevron(advanced, stringResource(if (advanced) R.string.collapse else R.string.expand))
-                }
-                if (advanced) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        enabled = !busy,
-                        shape = DatabaseManagementFieldShape,
-                        value = defaultSequence,
-                        onValueChange = { defaultSequence = it },
-                        label = { Text(stringResource(R.string.keepass_native_default_auto_type_sequence)) },
-                        modifier = Modifier.fillMaxWidth().testTag("group_sequence"),
-                    )
-                    Box {
-                        OutlinedButton(enabled = !busy, onClick = { searchMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.keepass_native_search_policy, groupOverrideLabel(searching)))
-                        }
-                        DropdownMenu(properties = popupProperties, expanded = searchMenuExpanded, onDismissRequest = { searchMenuExpanded = false }) {
-                            GroupOverride.entries.forEach { value ->
-                                DropdownMenuItem(
-                                    text = { Text(groupOverrideLabel(value)) },
-                                    leadingIcon = { if (searching == value) Icon(Icons.Default.Check, contentDescription = null) },
-                                    onClick = { searching = value; searchMenuExpanded = false },
-                                )
-                            }
-                        }
-                    }
-                    Box {
-                        OutlinedButton(enabled = !busy, onClick = { autoTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.keepass_native_auto_type_policy, groupOverrideLabel(autoType)))
-                        }
-                        DropdownMenu(properties = popupProperties, expanded = autoTypeMenuExpanded, onDismissRequest = { autoTypeMenuExpanded = false }) {
-                            GroupOverride.entries.forEach { value ->
-                                DropdownMenuItem(
-                                    text = { Text(groupOverrideLabel(value)) },
-                                    leadingIcon = { if (autoType == value) Icon(Icons.Default.Check, contentDescription = null) },
-                                    onClick = { autoType = value; autoTypeMenuExpanded = false },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        error?.let { Text(it, Modifier.padding(8.dp), color = colors.error) }
-    }
-
-    if (showCustomIconPicker) {
-        NativeCustomIconPickerDialog(
-            icons = customIcons,
-            iconReferences = customIconReferences,
-            selectedUuid = selectedCustomIconUuid,
-            onSelect = { uuid ->
-                selectedCustomIconUuid = uuid
-                pendingCustomIcon = null
-                showCustomIconPicker = false
-            },
-            deletingUuid = null,
-            onDelete = null,
-            onRename = null,
-            onDismiss = { showCustomIconPicker = false },
-        )
-    }
-    if (showPredefinedIconPicker) {
-        NativePredefinedIconPickerDialog(
-            selectedIcon = selectedPredefinedIcon,
-            onSelect = { icon ->
-                selectedPredefinedIcon = icon
-                selectedCustomIconUuid = null
-                pendingCustomIcon = null
-                showPredefinedIconPicker = false
-            },
-            onDismiss = { showPredefinedIconPicker = false },
-        )
-    }
+    GroupSettingsSheet(null, customIcons, onDismiss, onConfirm)
 }
 
 @Composable
@@ -3421,287 +3143,6 @@ private fun NativeTemplateTargetDialog(
             }
         },
     )
-}
-
-@Composable
-private fun NativeGroupPropertiesDialog(
-    group: KeePassNativeGroupRecord,
-    customIcons: Map<UUID, app.keemobile.kotpass.models.CustomIcon>,
-    customIconReferences: Map<UUID, Int>,
-    onDismiss: () -> Unit,
-    onSave: (KeePassNativeGroupUpdate, (String?) -> Unit) -> Unit
-) {
-    val context = LocalContext.current
-    var name by remember(group.identity) { mutableStateOf(group.name) }
-    var notes by remember(group.identity) { mutableStateOf(group.notes) }
-    var tagsText by remember(group.identity) { mutableStateOf(group.tags.joinToString(", ")) }
-    var expires by remember(group.identity) { mutableStateOf(group.times?.expires == true) }
-    var expiryTime by remember(group.identity) {
-        mutableStateOf(group.times?.expiryTime ?: Instant.now().plus(30, ChronoUnit.DAYS))
-    }
-    var defaultSequence by remember(group.identity) { mutableStateOf(group.defaultAutoTypeSequence.orEmpty()) }
-    var searching by remember(group.identity) { mutableStateOf(group.enableSearching) }
-    var autoType by remember(group.identity) { mutableStateOf(group.enableAutoType) }
-    var searchMenuExpanded by remember { mutableStateOf(false) }
-    var autoTypeMenuExpanded by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var selectedCustomIconUuid by remember(group.identity) { mutableStateOf(group.customIconUuid) }
-    var selectedPredefinedIcon by remember(group.identity) { mutableStateOf(group.icon) }
-    var predefinedIconChanged by remember(group.identity) { mutableStateOf(false) }
-    var clearCustomIcon by remember(group.identity) { mutableStateOf(false) }
-    var pendingCustomIcon by remember(group.identity) { mutableStateOf<KeePassNativeCustomIconPayload?>(null) }
-    var pendingIconBytes by remember(group.identity) { mutableStateOf<ByteArray?>(null) }
-    var pendingIconName by remember(group.identity) { mutableStateOf("") }
-    var showCustomIconPicker by remember { mutableStateOf(false) }
-    var showPredefinedIconPicker by remember { mutableStateOf(false) }
-    var showIconNameDialog by remember { mutableStateOf(false) }
-    val iconReadFailedMessage = stringResource(R.string.keepass_native_custom_icon_read_failed)
-    val iconInvalidMessage = stringResource(R.string.keepass_native_custom_icon_invalid)
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val bytes = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IllegalStateException("Unable to read selected image")
-        }.getOrNull()
-        when {
-            bytes == null -> error = iconReadFailedMessage
-            KeePassCustomIconEditor.validateImageBytes(bytes).isFailure -> error = iconInvalidMessage
-            else -> {
-                pendingIconBytes = bytes
-                pendingIconName = uri.lastPathSegment
-                    ?.substringAfterLast('/')
-                    ?.substringBeforeLast('.')
-                    ?.takeIf(String::isNotBlank)
-                    ?: group.name
-                showIconNameDialog = true
-            }
-        }
-    }
-    var pickingDate by remember { mutableStateOf(false) }
-    if (pickingDate) {
-        GroupExpiryPicker(expiryTime, onDismiss = { pickingDate = false }) { expiryTime = it }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
-        title = { Text(stringResource(R.string.keepass_native_group_properties)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.folder_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(R.string.notes)) },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = tagsText,
-                    onValueChange = { tagsText = it },
-                    label = { Text(stringResource(R.string.keepass_native_tags)) },
-                    supportingText = { Text(stringResource(R.string.note_tags_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = switchClick(expires) { expires = it }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.expiry_date))
-                        Text(
-                            stringResource(R.string.keepass_native_group_expiration_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = expires, onCheckedChange = { expires = it })
-                }
-                if (expires) {
-                    OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(DateFormat.getDateInstance().format(Date.from(expiryTime)))
-                    }
-                }
-                Text(
-                    stringResource(R.string.keepass_native_custom_icon_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { showCustomIconPicker = true },
-                        enabled = customIcons.isNotEmpty(),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.keepass_native_custom_icon_choose))
-                    }
-                    Button(
-                        onClick = { imagePickerLauncher.launch("image/*") },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.keepass_native_custom_icon_upload))
-                    }
-                }
-                OutlinedButton(
-                    onClick = { showPredefinedIconPicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        stringResource(
-                            R.string.keepass_native_custom_icon_builtin,
-                            selectedPredefinedIcon.name,
-                        )
-                    )
-                }
-                if (selectedCustomIconUuid != null || pendingCustomIcon != null) {
-                    TextButton(
-                        onClick = {
-                            selectedCustomIconUuid = null
-                            pendingCustomIcon = null
-                            clearCustomIcon = true
-                        },
-                    ) {
-                        Text(stringResource(R.string.keepass_native_custom_icon_clear))
-                    }
-                }
-                OutlinedTextField(
-                    shape = DatabaseManagementFieldShape,
-                    value = defaultSequence,
-                    onValueChange = { defaultSequence = it },
-                    label = { Text(stringResource(R.string.keepass_native_default_auto_type_sequence)) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Box {
-                    OutlinedButton(onClick = { searchMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.keepass_native_search_policy, groupOverrideLabel(searching)))
-                    }
-                    DropdownMenu(expanded = searchMenuExpanded, onDismissRequest = { searchMenuExpanded = false }) {
-                        GroupOverride.entries.forEach { value ->
-                            DropdownMenuItem(
-                                text = { Text(groupOverrideLabel(value)) },
-                                leadingIcon = { if (searching == value) Icon(Icons.Default.Check, contentDescription = null) },
-                                onClick = { searching = value; searchMenuExpanded = false }
-                            )
-                        }
-                    }
-                }
-                Box {
-                    OutlinedButton(onClick = { autoTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.keepass_native_auto_type_policy, groupOverrideLabel(autoType)))
-                    }
-                    DropdownMenu(expanded = autoTypeMenuExpanded, onDismissRequest = { autoTypeMenuExpanded = false }) {
-                        GroupOverride.entries.forEach { value ->
-                            DropdownMenuItem(
-                                text = { Text(groupOverrideLabel(value)) },
-                                leadingIcon = { if (autoType == value) Icon(Icons.Default.Check, contentDescription = null) },
-                                onClick = { autoType = value; autoTypeMenuExpanded = false }
-                            )
-                        }
-                    }
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val parsedTags = tagsText.split(',', ';', '\n')
-                    .map(String::trim)
-                    .filter(String::isNotEmpty)
-                    .distinct()
-                onSave(
-                    KeePassNativeGroupUpdate(
-                        name = name.trim(),
-                        notes = notes,
-                        icon = selectedPredefinedIcon.takeIf { predefinedIconChanged },
-                        customIconUuid = selectedCustomIconUuid,
-                        clearCustomIcon = clearCustomIcon,
-                        customIcon = pendingCustomIcon,
-                        defaultAutoTypeSequence = defaultSequence,
-                        enableSearching = searching,
-                        enableAutoType = autoType,
-                        tags = parsedTags,
-                        expires = expires,
-                        expiryTime = expiryTime,
-                    )
-                ) { failure -> error = failure }
-            }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-    )
-
-    if (showCustomIconPicker) {
-        NativeCustomIconPickerDialog(
-            icons = customIcons,
-            iconReferences = customIconReferences,
-            selectedUuid = selectedCustomIconUuid,
-            onSelect = { uuid ->
-                selectedCustomIconUuid = uuid
-                pendingCustomIcon = null
-                clearCustomIcon = false
-                showCustomIconPicker = false
-            },
-            deletingUuid = null,
-            onDelete = null,
-            onRename = null,
-            onDismiss = { showCustomIconPicker = false },
-        )
-    }
-    if (showPredefinedIconPicker) {
-        NativePredefinedIconPickerDialog(
-            selectedIcon = selectedPredefinedIcon,
-            onSelect = { icon ->
-                selectedPredefinedIcon = icon
-                predefinedIconChanged = true
-                selectedCustomIconUuid = null
-                pendingCustomIcon = null
-                clearCustomIcon = true
-                showPredefinedIconPicker = false
-            },
-            onDismiss = { showPredefinedIconPicker = false },
-        )
-    }
-    if (showIconNameDialog) {
-        KeePassCustomIconNameDialog(
-            name = pendingIconName,
-            onNameChange = { pendingIconName = it },
-            onConfirm = {
-                val bytes = pendingIconBytes
-                if (bytes != null && pendingIconName.isNotBlank()) {
-                    pendingCustomIcon = KeePassNativeCustomIconPayload(bytes, pendingIconName.trim())
-                    pendingIconBytes = null
-                    selectedCustomIconUuid = null
-                    clearCustomIcon = false
-                    showIconNameDialog = false
-                }
-            },
-            onDismiss = {
-                pendingIconBytes = null
-                showIconNameDialog = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun groupOverrideLabel(value: GroupOverride): String = when (value) {
-    GroupOverride.Inherit -> stringResource(R.string.keepass_native_policy_inherit)
-    GroupOverride.Enabled -> stringResource(R.string.enabled)
-    GroupOverride.Disabled -> stringResource(R.string.disabled)
 }
 
 @Composable

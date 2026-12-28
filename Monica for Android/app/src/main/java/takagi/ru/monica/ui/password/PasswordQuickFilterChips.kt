@@ -96,9 +96,80 @@ internal fun PasswordQuickFilterChipItem(
     interactionSource: MutableInteractionSource? = null,
     modifier: Modifier = Modifier
 ) {
-    when (item) {
+    val choice = passwordQuickChoice(
+        item = item,
+        categoryEditMode = categoryEditMode,
+        quickFilterFavorite = quickFilterFavorite,
+        onQuickFilterFavoriteChange = onQuickFilterFavoriteChange,
+        quickFilter2fa = quickFilter2fa,
+        onQuickFilter2faChange = onQuickFilter2faChange,
+        quickFilterNotes = quickFilterNotes,
+        onQuickFilterNotesChange = onQuickFilterNotesChange,
+        quickFilterPasskey = quickFilterPasskey,
+        onQuickFilterPasskeyChange = onQuickFilterPasskeyChange,
+        quickFilterBoundNote = quickFilterBoundNote,
+        onQuickFilterBoundNoteChange = onQuickFilterBoundNoteChange,
+        quickFilterAttachments = quickFilterAttachments,
+        onQuickFilterAttachmentsChange = onQuickFilterAttachmentsChange,
+        quickFilterUncategorized = quickFilterUncategorized,
+        onQuickFilterUncategorizedChange = onQuickFilterUncategorizedChange,
+        quickFilterLocalOnly = quickFilterLocalOnly,
+        onQuickFilterLocalOnlyChange = onQuickFilterLocalOnlyChange,
+        quickFilterManualStackOnly = quickFilterManualStackOnly,
+        onQuickFilterManualStackOnlyChange = onQuickFilterManualStackOnlyChange,
+        quickFilterNeverStack = quickFilterNeverStack,
+        onQuickFilterNeverStackChange = onQuickFilterNeverStackChange,
+        quickFilterUnstacked = quickFilterUnstacked,
+        onQuickFilterUnstackedChange = onQuickFilterUnstackedChange,
+        aggregateSelectedTypes = aggregateSelectedTypes,
+        aggregateVisibleTypes = aggregateVisibleTypes,
+        onToggleAggregateType = onToggleAggregateType,
+    ) ?: return
+    PasswordQuickFilterChip(choice.selected, choice.onClick, choice.label, modifier, interactionSource,
+        choice.leadingIcon, choice.selectedLeadingIcon)
+}
+
+internal data class PasswordQuickChoice(
+    val selected: Boolean,
+    val onClick: () -> Unit,
+    val label: String,
+    val leadingIcon: ImageVector,
+    val selectedLeadingIcon: ImageVector = leadingIcon,
+)
+
+@Composable
+internal fun passwordQuickChoice(
+    item: PasswordListQuickFilterItem,
+    categoryEditMode: Boolean,
+    quickFilterFavorite: Boolean,
+    onQuickFilterFavoriteChange: (Boolean) -> Unit,
+    quickFilter2fa: Boolean,
+    onQuickFilter2faChange: (Boolean) -> Unit,
+    quickFilterNotes: Boolean,
+    onQuickFilterNotesChange: (Boolean) -> Unit,
+    quickFilterPasskey: Boolean,
+    onQuickFilterPasskeyChange: (Boolean) -> Unit,
+    quickFilterBoundNote: Boolean,
+    onQuickFilterBoundNoteChange: (Boolean) -> Unit,
+    quickFilterAttachments: Boolean,
+    onQuickFilterAttachmentsChange: (Boolean) -> Unit,
+    quickFilterUncategorized: Boolean,
+    onQuickFilterUncategorizedChange: (Boolean) -> Unit,
+    quickFilterLocalOnly: Boolean,
+    onQuickFilterLocalOnlyChange: (Boolean) -> Unit,
+    quickFilterManualStackOnly: Boolean,
+    onQuickFilterManualStackOnlyChange: (Boolean) -> Unit,
+    quickFilterNeverStack: Boolean,
+    onQuickFilterNeverStackChange: (Boolean) -> Unit,
+    quickFilterUnstacked: Boolean,
+    onQuickFilterUnstackedChange: (Boolean) -> Unit,
+    aggregateSelectedTypes: Set<PasswordPageContentType> = emptySet(),
+    aggregateVisibleTypes: List<PasswordPageContentType> = emptyList(),
+    onToggleAggregateType: ((PasswordPageContentType) -> Unit)? = null,
+): PasswordQuickChoice? {
+    return when (item) {
         PasswordListQuickFilterItem.FAVORITE -> {
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = quickFilterFavorite,
                 onClick = {
                     if (!categoryEditMode) {
@@ -106,8 +177,6 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.password_list_quick_filter_favorite),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Outlined.FavoriteBorder,
                 selectedLeadingIcon = Icons.Default.Favorite
             )
@@ -116,7 +185,7 @@ internal fun PasswordQuickFilterChipItem(
         PasswordListQuickFilterItem.TWO_FA -> {
             val type = PasswordPageContentType.AUTHENTICATOR
             val useAggregateFilter = type in aggregateVisibleTypes
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = if (useAggregateFilter) aggregateSelectedTypes.contains(type) else quickFilter2fa,
                 onClick = {
                     if (!categoryEditMode) {
@@ -128,14 +197,12 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.password_list_quick_filter_2fa),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Default.Security
             )
         }
 
         PasswordListQuickFilterItem.NOTES -> {
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = quickFilterNotes,
                 onClick = {
                     if (!categoryEditMode) {
@@ -143,14 +210,12 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.password_list_quick_filter_notes),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Default.Description
             )
         }
 
         PasswordListQuickFilterItem.UNCATEGORIZED -> {
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = quickFilterUncategorized,
                 onClick = {
                     if (!categoryEditMode) {
@@ -158,14 +223,12 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.password_list_quick_filter_uncategorized),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Default.FolderOff
             )
         }
 
         PasswordListQuickFilterItem.LOCAL_ONLY -> {
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = quickFilterLocalOnly,
                 onClick = {
                     if (!categoryEditMode) {
@@ -173,14 +236,12 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.password_list_quick_filter_local_only),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Default.Key
             )
         }
 
         PasswordListQuickFilterItem.MANUAL_STACK_ONLY -> {
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = quickFilterManualStackOnly,
                 onClick = {
                     if (!categoryEditMode) {
@@ -188,14 +249,12 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.password_list_quick_filter_manual_stack_only),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Default.Apps
             )
         }
 
         PasswordListQuickFilterItem.NEVER_STACK -> {
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = quickFilterNeverStack,
                 onClick = {
                     if (!categoryEditMode) {
@@ -203,14 +262,12 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.password_list_quick_filter_never_stack),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Default.LinearScale
             )
         }
 
         PasswordListQuickFilterItem.UNSTACKED -> {
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = quickFilterUnstacked,
                 onClick = {
                     if (!categoryEditMode) {
@@ -218,8 +275,6 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.password_list_quick_filter_unstacked),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Default.Straighten
             )
         }
@@ -228,9 +283,9 @@ internal fun PasswordQuickFilterChipItem(
         PasswordListQuickFilterItem.API_TOKEN,
         PasswordListQuickFilterItem.GPG_KEY,
         PasswordListQuickFilterItem.CARD_WALLET -> {
-            val type = item.toPasswordPageContentTypeOrNull() ?: return
-            if (type !in aggregateVisibleTypes && type !in PasswordPageContentType.CREDENTIAL_TYPES) return
-            PasswordQuickFilterChip(
+            val type = item.toPasswordPageContentTypeOrNull() ?: return null
+            if (type !in aggregateVisibleTypes && type !in PasswordPageContentType.CREDENTIAL_TYPES) return null
+            PasswordQuickChoice(
                 selected = aggregateSelectedTypes.contains(type),
                 onClick = {
                     if (!categoryEditMode) {
@@ -238,8 +293,6 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(type.labelRes()),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = type.icon()
             )
         }
@@ -247,7 +300,7 @@ internal fun PasswordQuickFilterChipItem(
         PasswordListQuickFilterItem.PASSKEY -> {
             val type = PasswordPageContentType.PASSKEY
             val useAggregateFilter = type in aggregateVisibleTypes
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = if (useAggregateFilter) aggregateSelectedTypes.contains(type) else quickFilterPasskey,
                 onClick = {
                     if (!categoryEditMode) {
@@ -259,8 +312,6 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(type.labelRes()),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = type.icon()
             )
         }
@@ -268,7 +319,7 @@ internal fun PasswordQuickFilterChipItem(
         PasswordListQuickFilterItem.NOTE -> {
             val type = PasswordPageContentType.NOTE
             val useAggregateFilter = type in aggregateVisibleTypes
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = if (useAggregateFilter) aggregateSelectedTypes.contains(type) else quickFilterBoundNote,
                 onClick = {
                     if (!categoryEditMode) {
@@ -280,14 +331,12 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(type.labelRes()),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = type.icon()
             )
         }
 
         PasswordListQuickFilterItem.ATTACHMENTS -> {
-            PasswordQuickFilterChip(
+            PasswordQuickChoice(
                 selected = quickFilterAttachments,
                 onClick = {
                     if (!categoryEditMode) {
@@ -295,12 +344,10 @@ internal fun PasswordQuickFilterChipItem(
                     }
                 },
                 label = stringResource(R.string.attachment_section_title),
-                modifier = modifier,
-                interactionSource = interactionSource,
                 leadingIcon = Icons.Default.AttachFile
             )
         }
 
-        PasswordListQuickFilterItem.AUTHENTICATOR -> Unit
+        PasswordListQuickFilterItem.AUTHENTICATOR -> null
     }
 }

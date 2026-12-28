@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.password.design.GroupEditor
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LockOpen
@@ -105,6 +106,7 @@ internal fun PasswordListTopSection(
     selectedBitwardenVaultId: Long?,
     selectedKeePassDatabaseId: Long?,
     keePassFileActions: KeePassFileActions?,
+    groupEditor: GroupEditor,
     selectedMdbxDatabaseId: Long?,
     selectedMdbxFolders: List<MdbxStoredFolderEntry>,
     isTopBarSyncing: Boolean,
@@ -118,7 +120,7 @@ internal fun PasswordListTopSection(
     onTopActionsMenuExpandedChange: (Boolean) -> Unit,
     showStandaloneSettingsEntry: Boolean,
     onOpenStandaloneSettings: () -> Unit,
-    tagMenu: @Composable () -> Unit = {},
+    tagMenu: () -> takagi.ru.monica.ui.password.PasswordTagMenu? = { null },
     isCategorySheetVisible: Boolean,
     onCategorySheetVisibleChange: (Boolean) -> Unit,
     categoryPillBoundsInWindow: androidx.compose.ui.geometry.Rect?,
@@ -288,6 +290,10 @@ internal fun PasswordListTopSection(
                             onDismissRequest = { onCategorySheetVisibleChange(false) }
                         ) {
                             PasswordListCategoryChipMenu(
+                                compact = appSettings.categorySelectionUiMode == takagi.ru.monica.data.CategorySelectionUiMode.CHIP_MENU,
+                                groupEditor = groupEditor,
+                                hideFolderData = !isAuthenticated || keePassFileActions?.available == false ||
+                                    keePassFileActions?.listRead?.let { it.locked || !it.visible || it.failed } == true,
                                 tagMenu = tagMenu,
                                 currentFilter = currentFilter,
                                 keepassDatabases = keepassDatabases,

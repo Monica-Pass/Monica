@@ -13,7 +13,7 @@ import takagi.ru.monica.data.PasswordListQuickFilterItem
 import takagi.ru.monica.data.PasswordListTopModule
 import java.util.concurrent.CancellationException
 
-private fun <T> reorderList(list: List<T>, fromIndex: Int, toIndex: Int): List<T> {
+internal fun <T> reorderList(list: List<T>, fromIndex: Int, toIndex: Int): List<T> {
     if (fromIndex == toIndex || fromIndex !in list.indices || toIndex !in list.indices) {
         return list
     }

@@ -40,6 +40,52 @@ class KeePassPathStatusUiTest {
     private val filter = CategoryFilter.KeePassDatabase(42)
     private val breadcrumbs = listOf(PasswordQuickFolderBreadcrumb("fixture", "Synthetic path", filter, true))
 
+    @Test fun deepPathNavigatesByIdentityAndRemoteSyncRevealsWithoutMovingList() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val first = CategoryFilter.KeePassGroupFilter(42, "Work", java.util.UUID.randomUUID().toString())
+        val child = CategoryFilter.KeePassGroupFilter(42, "Work/Team")
+        val leaf = CategoryFilter.KeePassGroupFilter(42, "Work/Team/Project")
+        val path = listOf(breadcrumbs.single().copy(isCurrent = false),
+            PasswordQuickFolderBreadcrumb("a", "Work", first, false),
+            PasswordQuickFolderBreadcrumb("b", "Team", child, false),
+            PasswordQuickFolderBreadcrumb("c", "Long project name", leaf, true))
+        val letter = mutableStateOf("A")
+        var clicked: CategoryFilter? = null
+        var synced = 0
+        compose.setContent { MonicaTheme { Column(Modifier.width(340.dp)) {
+            val sync = takagi.ru.monica.ui.QuickStatusKeePassSyncState(42, "Synthetic path",
+                takagi.ru.monica.data.KeePassSyncStatus.PENDING_UPLOAD, null) { synced++ }
+            VaultV2QuickStatusBar(false, "Fallback", letter.value, path, leaf,
+                null, null, null, { clicked = it }, null, groupSync = sync, sectionIndex = letter.value.first() - 'A')
+            Text("List", Modifier.testTag("following-list"))
+        } } }
+        compose.onNodeWithContentDescription(context.getString(R.string.password_picker_all_folders)).performClick()
+        compose.onNodeWithText("Work").performClick()
+        compose.runOnIdle { assertEquals(first, clicked) }
+        val button = compose.onNodeWithContentDescription(context.getString(R.string.legacy_ui_sync_keepass))
+        fun listY() = compose.onNodeWithTag("following-list").fetchSemanticsNode().boundsInRoot.top
+        val top = listY()
+        val width = button.fetchSemanticsNode().boundsInRoot.width
+        compose.mainClock.autoAdvance = false
+        try {
+            button.performTouchInput { longClick() }
+            compose.runOnUiThread { letter.value = "J" }
+            compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithText("J").assertIsDisplayed()
+            assertTrue(button.fetchSemanticsNode().boundsInRoot.width > width)
+            assertEquals(top, listY(), 1f)
+            compose.runOnUiThread { letter.value = "B" }
+            compose.mainClock.advanceTimeBy(3600)
+            compose.onNodeWithText("B").assertIsDisplayed()
+            assertEquals(width, button.fetchSemanticsNode().boundsInRoot.width, 1f)
+            assertEquals(top, listY(), 1f)
+            assertEquals(0, synced)
+            button.performTouchInput { click() }
+            compose.mainClock.advanceTimeBy(100)
+            compose.runOnIdle { assertEquals(1, synced) }
+        } finally { compose.mainClock.autoAdvance = true }
+    }
+
     @Test fun statusReplacesPathAndLockRemovesBothImmediately() {
         val state = mutableStateOf(KeePassFileState.READY)
         val available = mutableStateOf(true)
@@ -217,7 +263,8 @@ class KeePassPathStatusUiTest {
         val state = mutableStateOf(KeePassFileState.READY)
         compose.setContent { MonicaTheme {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
-                Column {
+                // A full landscape window can fit the error on one line, leaving no height change to animate.
+                Column(Modifier.width(360.dp)) {
                     VaultV2QuickStatusBar(false, "Synthetic path", "S", breadcrumbs, filter,
                         null, null, null, {}, KeePassFileActions(state.value, true, true, {}, {}, {}))
                     Text("Synthetic list", Modifier.testTag("following-list"))

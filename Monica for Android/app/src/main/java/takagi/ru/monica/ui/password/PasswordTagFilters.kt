@@ -16,11 +16,13 @@ import takagi.ru.monica.viewmodel.PasswordViewModel
 
 internal val LocalPasswordTags = compositionLocalOf { emptyMap<Long, List<String>>() }
 
-@Composable
-internal fun PasswordTagMenu(options: Sequence<String>, selection: MutableState<Set<String>>) {
-    val selected = selection.value
-    val tags = (options + selected.asSequence()).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER).toList()
-    PasswordTagFilterSection(tags, selected) { selection.value = it }
+internal class PasswordTagMenu(options: Sequence<String>, val selection: MutableState<Set<String>>) {
+    val tags = (options + selection.value.asSequence()).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER).toList()
+
+    @Composable
+    fun Render() {
+        PasswordTagFilterSection(tags, selection.value) { selection.value = it }
+    }
 }
 
 internal data class PasswordTagFilter(

@@ -87,11 +87,17 @@ class MdbxSyncIndicatorTest {
                     compose.mainClock.advanceTimeBy(700)
                     val bounds = button.fetchSemanticsNode().boundsInRoot
                     val path = compose.onNodeWithTag("quick-folder-path").fetchSemanticsNode().boundsInRoot
-                    assertEquals("Path and sync top at $next ($layout, $fontScale)", path.top, bounds.top, 1f)
-                    assertEquals("Path and sync bottom at $next ($layout, $fontScale)", path.bottom, bounds.bottom, 1f)
+                    assertEquals("Path and sync center at $next ($layout, $fontScale)", path.center.y, bounds.center.y, 1f)
+                    assertTrue("Path must remain visible", path.width > 0f)
                     val width = bounds.width
                     if (next == MdbxSyncStatus.IN_SYNC) assertEquals(idleWidth, width, 1f)
-                    else assertTrue("The status should expand towards the path", width > idleWidth)
+                    else if (width <= idleWidth + 1f) {
+                        button.performTouchInput { longClick() }
+                        compose.mainClock.advanceTimeBy(500)
+                        assertTrue("Long press should reveal the status", button.fetchSemanticsNode().boundsInRoot.width > width)
+                        compose.mainClock.advanceTimeBy(3600)
+                        assertEquals(width, button.fetchSemanticsNode().boundsInRoot.width, 1f)
+                    }
                     if (layout == androidx.compose.ui.unit.LayoutDirection.Ltr && fontScale == 1f) {
                         val prefix = if (vault) "mdbx-vault-anchor" else "mdbx-anchor"
                         File(compose.activity.cacheDir, "$prefix-${next.name}.png").outputStream().use {

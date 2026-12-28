@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.password.design.GroupEditor
 import takagi.ru.monica.ui.password.LocalPasswordTags
 import takagi.ru.monica.ui.password.PasswordTagMenu
 import takagi.ru.monica.ui.password.rememberPasswordTagFilter
@@ -572,29 +573,6 @@ fun PasswordListContent(
             localKeePassViewModel.autoSyncVisibleRemoteDatabase(database.id)
         }
     }
-    val selectedKeePassSyncStateFlow = remember(selectedKeePassDatabaseId, localKeePassViewModel) {
-        selectedKeePassDatabaseId?.let { databaseId ->
-            localKeePassViewModel.getRemoteSyncState(databaseId)
-        } ?: kotlinx.coroutines.flow.flowOf(null)
-    }
-    val selectedKeePassRemoteSyncState by selectedKeePassSyncStateFlow.collectAsState(initial = null)
-    val selectedKeePassCoordinatorStatusFlow = remember(selectedKeePassDatabaseId) {
-        if (selectedKeePassDatabaseId == null) {
-            kotlinx.coroutines.flow.flowOf(null)
-        } else {
-            SyncTaskRunner.observe(SyncKey("keepass_visible_remote"))
-        }
-    }
-    val visibleKeePassRemoteCoordinatorStatus by selectedKeePassCoordinatorStatusFlow.collectAsState(initial = null)
-    val selectedKeePassCoordinatorStatus = remember(
-        selectedKeePassDatabaseId,
-        visibleKeePassRemoteCoordinatorStatus
-    ) {
-        val selectedId = selectedKeePassDatabaseId ?: return@remember null
-        visibleKeePassRemoteCoordinatorStatus?.takeIf { status ->
-            (status.target as? SyncTarget.KeePassDatabase)?.databaseId == selectedId
-        }
-    }
     val bitwardenViewModel: takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel = viewModel()
     val bitwardenSyncStatusByVault by bitwardenViewModel.syncStatusByVault.collectAsState()
     BitwardenAutoSyncEffect(
@@ -633,51 +611,12 @@ fun PasswordListContent(
             isRunning = status.isRunning
         )
     }
-    val quickStatusKeePassSyncState = remember(
-        selectedKeePassDatabase,
-        selectedKeePassRemoteSyncState,
-        selectedKeePassCoordinatorStatus,
-        localKeePassViewModel
-    ) {
-        val database = selectedKeePassDatabase
-        if (database == null || !database.isRemoteSource()) {
-            null
-        } else {
-            val phase = selectedKeePassRemoteSyncState?.syncPhase
-            val coordinatorPhase = selectedKeePassCoordinatorStatus?.phase
-            val coordinatorShouldShow = coordinatorPhase in setOf(
-                SyncPhase.RUNNING,
-                SyncPhase.BLOCKED,
-                SyncPhase.FAILED,
-                SyncPhase.CONFLICT
-            )
-            val shouldShow = database.lastSyncStatus in setOf(
-                KeePassSyncStatus.PENDING_UPLOAD,
-                KeePassSyncStatus.SYNCING,
-                KeePassSyncStatus.REMOTE_CHANGED,
-                KeePassSyncStatus.CONFLICT
-            ) || phase in setOf(
-                KeePassSyncPhase.COMPARING,
-                KeePassSyncPhase.DOWNLOADING,
-                KeePassSyncPhase.UPLOADING
-            ) || coordinatorShouldShow
-            if (!shouldShow) {
-                null
-            } else {
-                QuickStatusKeePassSyncState(
-                    databaseId = database.id,
-                    databaseName = database.name,
-                    status = database.lastSyncStatus,
-                    phase = phase,
-                    coordinatorPhase = coordinatorPhase,
-                    coordinatorErrorKind = selectedKeePassCoordinatorStatus?.lastError?.kind,
-                    coordinatorErrorMessage = selectedKeePassCoordinatorStatus?.lastError?.redactedMessage,
-                    onSync = {
-                        localKeePassViewModel.syncRemoteDatabase(database.id)
-                    }
-                )
-            }
-        }
+    val quickStatusKeePassSyncState = takagi.ru.monica.ui.password.design.rememberGroupSync(
+        selectedKeePassDatabase, localKeePassViewModel
+    )?.takeIf {
+        appSettings.passwordListQuickFolderPathBannerEnabled && !isAllView || it.isRunning ||
+            it.hasCoordinatorError || it.status in setOf(KeePassSyncStatus.PENDING_UPLOAD,
+                KeePassSyncStatus.REMOTE_CHANGED, KeePassSyncStatus.CONFLICT)
     }
     val isArchiveView = currentFilter is CategoryFilter.Archived
     val effectiveGroupMode = if (isLocalOnlyView) "none" else groupMode
@@ -987,10 +926,10 @@ fun PasswordListContent(
         if (!hasAnyBarcodeEntry) quickFilterBarcode = false
     }
     val configuredQuickFilterItems = remember(
-        aggregateUiState.visibleContentTypes
+        appSettings.passwordListQuickFilterItems, aggregateUiState.visibleContentTypes
     ) {
         appendAggregateContentQuickFilterItems(
-            configuredItems = PasswordListQuickFilterItem.DEFAULT_ORDER,
+            configuredItems = appSettings.passwordListQuickFilterItems,
             visibleTypes = aggregateUiState.visibleContentTypes,
             aggregateEnabled = true
         )
@@ -1664,6 +1603,7 @@ fun PasswordListContent(
             !hasGroupedPasswordsReadyForCurrentInputs || !isPasswordPageListModelReady,
     )
     val keePassFileActions = baseKeePassFileActions?.withListTransition(listTransition, nativeListRead)
+    val groupEditor = takagi.ru.monica.ui.password.design.rememberGroupEditor(keePassFileActions, viewModel, localKeePassViewModel)
     val databaseLockStatus = takagi.ru.monica.ui.password.rememberDatabaseLockStatus(
         currentFilter, bitwardenVaults, nativeListRead, securityManager, viewModel)
     val hasQuickStatusProgress =
@@ -1881,6 +1821,7 @@ fun PasswordListContent(
             selectedBitwardenVaultId = selectedBitwardenVaultId,
             selectedKeePassDatabaseId = selectedKeePassDatabaseId,
             keePassFileActions = keePassFileActions,
+            groupEditor = groupEditor,
             selectedMdbxDatabaseId = selectedMdbxDatabaseId,
             selectedMdbxFolders = selectedMdbxFolders,
             isTopBarSyncing = isTopBarSyncing,
@@ -2009,6 +1950,7 @@ fun PasswordListContent(
             quickStatusKeePassSyncState = quickStatusKeePassSyncState,
             allVaultLoadingState = allVaultLoadingState,
             keePassFileActions = keePassFileActions,
+            groupEditor = groupEditor,
             currentFilter = currentFilter,
             onNavigateFilter = viewModel::setCategoryFilter,
             shouldGateInitialPasswordFirstFrame = shouldGateInitialPasswordFirstFrame,
@@ -2301,6 +2243,7 @@ private fun PasswordListMainPaneHost(
     quickStatusKeePassSyncState: QuickStatusKeePassSyncState?,
     allVaultLoadingState: takagi.ru.monica.ui.password.AllVaultLoadingState?,
     keePassFileActions: KeePassFileActions?,
+    groupEditor: GroupEditor,
     currentFilter: CategoryFilter,
     onNavigateFilter: (CategoryFilter) -> Unit,
     shouldGateInitialPasswordFirstFrame: Boolean,
@@ -2406,6 +2349,7 @@ private fun PasswordListMainPaneHost(
         quickStatusKeePassSyncState = quickStatusKeePassSyncState,
         allVaultLoadingState = allVaultLoadingState,
         keePassFileActions = keePassFileActions,
+        groupEditor = groupEditor,
         currentFilter = currentFilter,
         onNavigateFilter = onNavigateFilter,
         shouldGateInitialPasswordFirstFrame = shouldGateInitialPasswordFirstFrame,

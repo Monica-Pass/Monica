@@ -13,6 +13,8 @@
 
 ### 密码、通行密钥与自动填充
 
+- **浏览文件夹更方便。** 滚动密码列表时，首字母背景会随方向旋转变形。长路径自动折叠，点省略号即可跳到上级目录。远程 KeePass 和 MDBX 的同步状态与路径共用一行，轻点同步，长按查看收起的状态。
+- 筛选菜单按数据库、文件夹、快捷筛选和标签分区。数据库可左右翻页，快捷筛选可调整顺序，多个标签可组合使用。
 - 删除本地通行密钥或仅删除 Steam 令牌的本地副本后，可从回收站恢复。回收站中的凭据不再用于登录。时间线新增笔记、验证器、卡包、密钥和 Steam 等条目的变更记录，支持按条目类型筛选并跳转到回收站。
 - 密码页恢复「时间线」，支持列表、月历和周历，可按名称、数据库、变更类型及时间筛选。新版开始加密记录本地登录备注的变更，可比较并单独恢复备注。 [#217](https://github.com/Monica-Pass/Monica/issues/217)
 - 新增「按账号堆叠」，可按相同邮箱或手机号合并显示不同网站或应用的密码，保留手动堆叠和「不堆叠」设置。密码卡片更紧凑，历史按版本分组。同一 KDBX 条目的密码、验证码和通行密钥集中在一张卡片。
@@ -36,13 +38,14 @@
 
 ### 数据库同步与性能
 
+- **KeePass 文件夹支持更换图标。** 长按文件夹打开属性，可选 69 个标准图标，也可复用库内图标，或从图片、Monica 图标库、订阅、已安装应用、图标包和表情符号中选择。图标随 KDBX 文件保存，列表和路径栏同步显示。
 - 附近同步可继续传输正常条目。带 blob 扩展的通行密钥、归档时间异常或缺少图片、图标和附件的本地条目会保留，详情中可查看原因。修复后可重新同步。 [#234](https://github.com/Monica-Pass/Monica/issues/234)
 - **KeePass（KDBX）。** 解锁 Monica 后可用保存的凭据重新打开已接入的库。主动锁定的库仍需验证，锁定前打开的编辑页也会失去写入权限。重新接入同一路径时核对密钥文件。同步冲突就在发起同步的页面处理；遇到远端版本变化会核对内容，保留双方的冲突修改。WebDAV 新建时防止覆盖同名文件，上传前核对远端内容，并遵守服务器指定的重试时间。403 会明确提示权限问题，与 401 认证失败区分。新建或打开 KeePass、MDBX 库时可复用全量备份的 WebDAV 登录信息，目录和主密码仍可独立设置。
 - 减少 Google Drive 新建小型 KDBX 和首次写入时的网络往返，保留回读校验。OneDrive 新建后也会回读，写回须有远端版本，并按服务端返回的范围续传。
 - **MDBX。** 加快首次打开、前台保存、历史目录同步和批量导入，减少重复刷新，网络中断后可继续同步。启用自动同步后，解锁、回到前台或重新进入远程库时会检查更新；也可在「全部」列表手动同步。导入前检查设备是否能读取目标库和文件夹，修复旧 UUID 导入卡住和无权读取的验证器仍写入的问题。已无法读取的 MDBX 条目请换用符合要求的设备，或将原始文件导入新的 Sky 或 Multi 库。附件更新中断时保留原文件和关联，多凭据条目核对后才允许整组编辑或删除。修复部分含特殊自定义字段或 SSH 密钥的导入条目无法打开，以及远端删除未知类型条目后本地仍有只读副本的问题。
 - **Bitwarden 与 Vaultwarden。** 修复 TOTP 保存后产生本地副本、同步误报失败、Vaultwarden 新建验证器一直待确认等问题。能识别远端已有条目，发送前超时可重试，仍待确认的条目可从同步队列核对。接收 Bitwarden Send 时会话失效也能保留原内容。远端条目无法解密时，可能重复的密码会留在本地，确认不重复的条目可继续上传。绑定的验证码会打开所属登录项，列表也会随远端更新或清空验证码而刷新。登录页可打开注册和密码提示，同步问题可展开查看本地与云端版本。 [#230](https://github.com/Monica-Pass/Monica/issues/230)
 - Bitwarden 账号密钥和令牌改用 AES-GCM 加密，升级后首次解锁会迁移。WebDAV 与自托管 Bitwarden 的明文 HTTP 和自签名证书分别受开发者设置控制，默认关闭，已在使用 HTTP 的用户升级后可继续连接。信任新证书时须核对指纹。Android 17 上域名解析到直连网段时，包括该网段的公网 IPv6 地址，应用也会提示授予局域网权限。 [#230](https://github.com/Monica-Pass/Monica/issues/230)
-- 减少启动、解锁、Dock 切页及大库搜索时的重复查询。大列表先显示标题和账号等匹配结果，再补齐自定义字段。切库或锁定后丢弃过期搜索结果。文件夹路径栏平滑展开，MDBX 同步按钮可展开查看进度或异常。
+- 减少启动、解锁、Dock 切页及大库搜索时的重复查询。大列表先显示标题和账号等匹配结果，再补齐自定义字段。切库或锁定后丢弃过期搜索结果。
 
 - 选择密码或绑定验证器时，可按来源、数据库和分组筛选。新建 KeePass 分组时，可在高级设置填写自动输入序列。新面板沿用应用配色和截屏保护设置。
 
@@ -62,6 +65,8 @@
 
 ### Passwords, passkeys and autofill
 
+- **Navigate folders more easily.** The letter badge turns as you scroll. Tap the ellipsis in a long path to jump to a parent folder. Remote KeePass and MDBX sync status shares the path row. Tap to sync or hold to reveal a collapsed status.
+- The filter menu groups databases, folders, shortcuts and tags. Swipe between database pages, reorder shortcuts and combine multiple tags.
 - Restore deleted local passkeys and local copies of Steam Guard tokens from Trash. Credentials in Trash cannot be used to sign in. The timeline now covers notes, authenticators, wallet items, keys and Steam, with filters by item type and a shortcut to the deleted item.
 - **Timeline** returns to the password menu with list, month and week views. Filter by name, database, change type or time. Monica now encrypts the history of local login note changes, so you can compare versions and restore just the note. [#217](https://github.com/Monica-Pass/Monica/issues/217)
 - **Stack by account** groups passwords across sites and apps by email address or phone number. Manual stacks and the option to keep entries unstacked still apply. Password cards are more compact and password history is grouped by version. One KDBX card shows the password, code and passkey from the same entry.
@@ -85,13 +90,14 @@
 
 ### Database sync and performance
 
+- **Change KeePass folder icons.** Long-press a folder to open its properties. Choose from 69 standard icons, reuse an icon in the database, or pick an image, a Monica icon, a subscription icon, an installed app or icon pack, or an emoji. Icons are saved in the KDBX file and appear in lists and paths.
 - Nearby sync continues with other items when a local passkey has blob extensions, an archive time is invalid, or an image, icon or attachment is missing. Check the details for affected items and retry after repair. [#234](https://github.com/Monica-Pass/Monica/issues/234)
 - **KeePass (KDBX).** Unlocking Monica can reopen connected databases with saved credentials. Manually locked databases still require verification, and locking Monica revokes write access from open editors. Reconnecting to the same path checks the key file. Resolve conflicts where you started sync. Monica checks contents when remote versions change and preserves conflicting edits. WebDAV creation protects existing files, uploads check remote content, and retries follow server instructions. HTTP 403 identifies access problems separately from HTTP 401 authentication failures. When creating or opening a KeePass or MDBX database, you can reuse WebDAV backup credentials and set the directory and master password separately.
 - Creating or first writing a small KDBX file on Google Drive takes fewer network requests and still verifies the file by reading it back. OneDrive also verifies new files, requires a remote version for writes and follows the server's resume ranges.
 - **MDBX.** Faster first opens, foreground saves, history sync and bulk imports, with fewer list refreshes and resumable sync. If auto-sync is enabled, Monica checks for updates on unlock, foregrounding and re-entry. You can also sync from the All list. Imports verify read access in the destination vault and folder. Fixed stalled imports of older UUIDs and writes of authenticators the device could not read. If an existing MDBX entry cannot be read on this device, use a supported device or import the original file into a new Sky or Multi vault. Interrupted attachment updates preserve the originals. Editing or deleting a group of credentials requires validating the group first. Fixed some imported entries with custom fields or SSH keys failing to open, and stale read-only copies of unknown items deleted on another client.
 - **Bitwarden and Vaultwarden.** Fixed duplicate local TOTP entries, false sync errors and new Vaultwarden authenticators getting stuck pending confirmation. Sync can recognize existing remote entries and retry requests that timed out before sending. Review entries that remain pending in the sync queue. An expired session while receiving a Bitwarden Send leaves the original content intact. When remote entries are unreadable, possible duplicates stay local and verified non-duplicates can upload. Linked codes open their parent login and refresh when the remote code is changed or cleared. The sign-in page offers registration and password hints, and sync issues show local and cloud versions. [#230](https://github.com/Monica-Pass/Monica/issues/230)
 - Bitwarden account keys and tokens use AES-GCM, with migration on the first unlock after updating. Plain HTTP and self-signed certificates have separate developer settings for WebDAV and self-hosted Bitwarden. Both default to off. Existing HTTP connections continue working after an upgrade, and trusting a new certificate requires checking its fingerprint. On Android 17, a domain that resolves to the directly connected network also prompts for local network permission, including public IPv6 addresses on that network. [#230](https://github.com/Monica-Pass/Monica/issues/230)
-- Fewer repeated queries during startup, unlock, Dock navigation and large vault searches. Search shows title and account matches while checking custom fields, and discards stale results when you switch vaults or lock Monica. Folder paths expand smoothly, and the MDBX sync button can show progress or errors.
+- Fewer repeated queries during startup, unlock, Dock navigation and large vault searches. Search shows title and account matches while checking custom fields, and discards stale results when you switch vaults or lock Monica.
 
 - Filter by source, database and group when choosing a password or linking an authenticator. Set an auto-type sequence in advanced settings when creating a KeePass group. New panels follow the app theme and screen capture settings.
 

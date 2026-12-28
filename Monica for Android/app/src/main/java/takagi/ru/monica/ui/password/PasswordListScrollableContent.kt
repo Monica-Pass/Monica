@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.password.design.GroupEditor
 import takagi.ru.monica.ui.screens.NativeTokenListUi
 import takagi.ru.monica.ui.screens.NativeTokenFilterChip
 import takagi.ru.monica.ui.screens.rememberNativeTokenList
@@ -92,6 +93,7 @@ internal fun PasswordListScrollableContent(
     onToggleAggregateType: ((PasswordPageContentType) -> Unit)?,
     categoryQuickFilterShortcuts: List<PasswordQuickFolderShortcut>,
     quickFolderShortcuts: List<PasswordQuickFolderShortcut>,
+    groupEditor: GroupEditor,
     quickFolderStyle: PasswordListQuickFolderStyle,
     currentFilter: CategoryFilter,
     onNavigateFilter: (CategoryFilter) -> Unit,
@@ -213,6 +215,7 @@ internal fun PasswordListScrollableContent(
             item(key = PASSWORD_LIST_QUICK_FOLDER_SHORTCUTS_KEY) {
                 PasswordQuickFolderShortcutsSection(
                     shortcuts = quickFolderShortcuts,
+                    groupEditor = groupEditor,
                     currentFilter = currentFilter,
                     useM3CardStyle = quickFolderUseM3CardStyle,
                     onNavigate = onNavigateFilter

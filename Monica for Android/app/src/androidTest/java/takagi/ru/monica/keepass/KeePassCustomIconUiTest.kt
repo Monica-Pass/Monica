@@ -26,6 +26,11 @@ import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.data.*
 import takagi.ru.monica.ui.icons.*
+import takagi.ru.monica.ui.PasswordQuickFolderShortcut
+import takagi.ru.monica.ui.PasswordQuickFolderShortcutsSection
+import takagi.ru.monica.ui.PasswordQuickFolderChipRow
+import takagi.ru.monica.ui.PasswordQuickFolderChipRowParams
+import androidx.compose.foundation.rememberScrollState
 import takagi.ru.monica.ui.password.PasswordEntryCard
 import takagi.ru.monica.ui.password.MultiPasswordEntryCard
 import takagi.ru.monica.ui.screens.PasswordDetailIcon
@@ -65,6 +70,39 @@ class KeePassCustomIconUiTest {
             arrayOf("reads", "commits"), null, null, null)!!.use { it.moveToFirst(); it.getInt(0) to it.getInt(1) }
     private fun iconCount() = compose.onAllNodesWithTag("keepass_custom_icon", useUnmergedTree = true).fetchSemanticsNodes().size
 
+    @Test fun classicFolderCardsAndChipsShareTheOpenIconAndRespectLock() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario(databaseTransform = { fixture(it) }) { model, service, id, _, uri ->
+            model.holdNativeKeePassRead(id).use {
+                select(model, id)
+                val group = service.openNativeBrowser(id).getOrThrow().rootGroup
+                val target = CategoryFilter.KeePassGroupFilter(id, group.legacyPath.orEmpty(), group.identity.groupUuid.toString())
+                val shortcuts = listOf(PasswordQuickFolderShortcut("test", "Folder", "", false, target, 300))
+                val parent = CategoryFilter.KeePassDatabase(id)
+                val before = counters(uri)
+                var edits = 0
+                var clicks = 0
+                compose.setContent { MonicaTheme { Column {
+                    for (fullWidth in listOf(true, false)) {
+                        PasswordQuickFolderShortcutsSection(shortcuts, parent, fullWidth,
+                            groupEditor = { filter -> if (filter == target) ({ edits++ }) else null },
+                            onNavigate = { clicks++ })
+                    }
+                    PasswordQuickFolderChipRow(PasswordQuickFolderChipRowParams(parent, shortcuts) { clicks++ },
+                        rememberScrollState())
+                } } }
+                compose.waitUntil(10000) { iconCount() == 3 }
+                val rows = compose.onAllNodesWithText("Folder")
+                rows[0].performTouchInput { longClick() }
+                rows[1].performTouchInput { longClick() }
+                compose.runOnIdle { assertEquals(2, edits); assertEquals(0, clicks) }
+                rows[2].performClick()
+                compose.runOnIdle { assertEquals(1, clicks); service.lockDatabase(id) }
+                compose.waitUntil(10000) { iconCount() == 0 }
+                assertEquals(before, counters(uri))
+            }
+        }
+    }
+
     @Test fun standardMonicaCardsDetailVaultAndGroupShowOriginalIconsWithoutReopeningAndHideOnLock() = runBlocking {
         KeePassDeleteInvestigationTest().scenario(databaseTransform = { fixture(it) }) { model, service, id, room, uri ->
             model.holdNativeKeePassRead(id).use {
@@ -93,12 +131,20 @@ class KeePassCustomIconUiTest {
                 assertNull(KeePassKdbxService.cachedNativeCustomIcon(id + 100000, row.keepassEntryUuid))
                 compose.runOnIdle { takagi.ru.monica.security.SessionManager.markLocked() }
                 compose.waitUntil(10000) { iconCount() == 0 }
+                // App lock evicts decoded KDBX sessions. An icon must not reopen a file on its own.
+                assertNull(KeePassKdbxService.cachedGroupArtwork(id, group.identity.groupUuid.toString(), ""))
                 compose.runOnIdle { takagi.ru.monica.security.SessionManager.markUnlocked() }
+                compose.waitForIdle()
+                assertEquals(0, iconCount())
+                assertEquals("Unlocking the app alone must not cause icon I/O", before, counters(uri))
+                service.openNativeBrowser(id).getOrThrow()
+                val reopened = counters(uri)
+                assertEquals(before.second, reopened.second)
                 compose.waitUntil(10000) { iconCount() == 6 }
                 compose.runOnIdle { service.lockDatabase(id) }
                 compose.waitUntil(10000) { iconCount() == 0 }
                 assertNull(KeePassKdbxService.cachedNativeCustomIcon(id, row.keepassEntryUuid))
-                assertEquals("Reading icons after locking cannot unlock or write the file", before, counters(uri))
+                assertEquals("Reading icons after locking cannot unlock or write the file", reopened, counters(uri))
             }
         }
     }

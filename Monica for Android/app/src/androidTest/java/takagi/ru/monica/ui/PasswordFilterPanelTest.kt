@@ -40,7 +40,8 @@ class PasswordFilterPanelTest {
         PasswordListQuickFilterItem.TWO_FA, PasswordListQuickFilterItem.CARD_WALLET,
         PasswordListQuickFilterItem.NOTES, PasswordListQuickFilterItem.PASSKEY))
     private var databases: List<LocalKeePassDatabase> = emptyList()
-    private fun show() {
+    private val tags = mutableStateOf(emptySet<String>())
+    private fun show(compact: Boolean = false) {
         compose.runOnUiThread {
             compose.activity.setTurnScreenOn(true)
             compose.activity.setShowWhenLocked(true)
@@ -54,6 +55,8 @@ class PasswordFilterPanelTest {
                 Box(Modifier.size(48.dp)) {
                 PasswordFilterPanel(open.value, { open.value = false }) {
                 PasswordListCategoryChipMenu(
+                    compact = compact,
+                    tagMenu = { if (compact) takagi.ru.monica.ui.password.PasswordTagMenu(sequenceOf("blue", "gold"), tags) else null },
                     currentFilter = filter.value,
                     keepassDatabases = databases,
                     mdbxDatabases = emptyList(),
@@ -105,10 +108,42 @@ class PasswordFilterPanelTest {
             }
         }
         compose.waitForIdle()
-        if (compose.onAllNodesWithTag("quick_filter_FAVORITE").fetchSemanticsNodes().isEmpty()) {
+        if (!compact && compose.onAllNodesWithTag("quick_filter_FAVORITE").fetchSemanticsNodes().isEmpty()) {
             compose.onNodeWithText(context.getString(R.string.category_selection_menu_quick_filters)).performClick()
         }
     }
+    @Test fun compactMenuNavigatesPagesFoldersAndCombinesFilters() {
+        databases = (1..16).map { LocalKeePassDatabase(id = it.toLong(), name = "Vault $it", filePath = "test-$it") }
+        filter.value = CategoryFilter.KeePassDatabase(14L)
+        show(compact = true)
+        fun choose(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+        fun header(id: Int) = choose(context.getString(id))
+        snapshot("design-quick")
+        header(R.string.password_list_quick_filter_favorite)
+        compose.runOnIdle { assertTrue(favorite.value) }
+        header(R.string.password_picker_filter_database)
+        compose.onNodeWithText("Vault 14").assertIsDisplayed()
+        snapshot("design-databases")
+        compose.onNodeWithContentDescription(context.getString(R.string.qs_previous)).performClick()
+        choose("Vault 7")
+        compose.runOnIdle { assertEquals(CategoryFilter.KeePassDatabase(7L), filter.value) }
+        header(R.string.keepass_native_groups)
+        choose("Work")
+        compose.runOnIdle { assertEquals(CategoryFilter.Custom(81), filter.value) }
+        header(R.string.note_tags)
+        choose("blue")
+        choose("gold")
+        compose.runOnIdle { assertEquals(setOf("blue", "gold"), tags.value); assertTrue(favorite.value) }
+        snapshot("design-tags")
+        header(R.string.note_all_tags)
+        compose.runOnIdle { assertTrue(tags.value.isEmpty()); fontScale.value = 1.5f }
+        header(R.string.password_picker_filter_database)
+        snapshot("design-large")
+        compose.onNodeWithText(context.getString(R.string.edit)).performClick()
+        compose.onAllNodesWithContentDescription(context.getString(R.string.move_down))[0].performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(PasswordListQuickFilterItem.TWO_FA, order.value.first()) }
+    }
+
     private fun snapshot(name: String) {
         val directory = File(context.filesDir, "filter-panel-316").apply { mkdirs() }
         compose.onNodeWithTag("password_filter_panel").captureToImage().asAndroidBitmap().compress(
@@ -198,7 +233,8 @@ class PasswordFilterPanelTest {
     @Test fun databaseExpansionAndCollapseHaveIntermediateFramesAndCanReverse() {
         databases = (1..6).map { LocalKeePassDatabase(id = it.toLong(), name = "Vault $it", filePath = "test-$it") }
         show()
-        fun height() = compose.onNodeWithTag("database_chip_viewport").fetchSemanticsNode().boundsInRoot.height
+        // The scroll container can clip the lower rows on a short landscape screen.
+        fun height() = compose.onNodeWithTag("database_chip_viewport").fetchSemanticsNode().size.height.toFloat()
         fun toggle() { compose.onNodeWithTag("database_expand_toggle").performClick(); compose.mainClock.advanceTimeByFrame() }
         try {
             for (largeFont in listOf(false, true)) {
@@ -243,7 +279,11 @@ class PasswordFilterPanelTest {
         val maxPixels = 460f * context.resources.displayMetrics.density
         val expandedHeight = compose.onNodeWithTag("password_filter_panel").fetchSemanticsNode().boundsInRoot.height
         assertTrue(expandedHeight <= maxPixels)
-        assertTrue("Use the taller wallet-sized viewport", expandedHeight > 400f * context.resources.displayMetrics.density)
+        val screenHeight = context.resources.configuration.screenHeightDp
+        val contentBudget = (screenHeight - 96).coerceAtLeast(128) - 16
+        val density = context.resources.displayMetrics.density
+        assertTrue("Respect the available popup height", expandedHeight <= contentBudget * density + 1f)
+        assertTrue("Use the available viewport", expandedHeight > minOf(400, contentBudget - 8) * density)
         compose.onNodeWithText(context.getString(R.string.add_category)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.edit)).assertIsDisplayed()
         compose.onNodeWithTag("database_filter_keepass:16").performScrollTo().performClick()

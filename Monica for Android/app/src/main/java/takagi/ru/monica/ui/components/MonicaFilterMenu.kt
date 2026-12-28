@@ -34,12 +34,13 @@ internal fun MonicaFilterMenu(
     offset: DpOffset = UnifiedCategoryFilterChipMenuOffset,
     contentTag: String = "filter_menu_content",
     frameTag: String = "filter_menu_frame",
+    maxWidth: Dp = Dp.Unspecified,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val width = rememberUnifiedCategoryFilterChipMenuWidth()
+    val width = rememberUnifiedCategoryFilterChipMenuWidth().let { if (maxWidth == Dp.Unspecified) it else minOf(it, maxWidth) }
     // Remain composed while closing so DropdownMenu can finish its exit transition.
     DropdownMenu(
         expanded = expanded,

@@ -1,0 +1,383 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package takagi.ru.monica.ui.password.design
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import takagi.ru.monica.R
+import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
+import takagi.ru.monica.ui.components.MonicaExpandableContent
+import takagi.ru.monica.ui.components.MonicaExpansionChevron
+import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
+import kotlinx.coroutines.launch
+
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import takagi.ru.monica.ui.password.SoftTone
+import takagi.ru.monica.viewmodel.CategoryFilter
+
+internal data class FilterOption(val name: String, val icon: ImageVector, val tone: SoftTone? = null,
+    val target: CategoryFilter? = null, val editable: Boolean = false, val status: Color? = null)
+
+internal enum class FilterGroup(val title: Int, val icon: ImageVector) {
+    Database(R.string.password_picker_filter_database, Icons.Rounded.Storage),
+    Folders(R.string.keepass_native_groups, Icons.Rounded.Folder),
+    Quick(R.string.category_selection_menu_quick_filters, Icons.Rounded.Tune),
+    Tags(R.string.note_tags, Icons.AutoMirrored.Rounded.Label),
+}
+
+internal data class FilterSection(
+    val group: FilterGroup,
+    val options: List<FilterOption>,
+    val selected: List<Int>,
+)
+
+private const val DatabaseRows = 3
+
+@Composable
+internal fun FilterMenuBody(
+    sections: List<FilterSection>,
+    onChoose: (FilterGroup, Int) -> Unit,
+    open: FilterGroup?,
+    onOpen: (FilterGroup?) -> Unit,
+    onCreate: (() -> Unit)?,
+    editing: Boolean,
+    onEdit: () -> Unit,
+    onRename: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptic = rememberHapticFeedback()
+    val columns = if (LocalDensity.current.fontScale > 1.25f) 1 else 2
+    val pageSize = columns * DatabaseRows
+    val databases = sections.first { it.group == FilterGroup.Database }
+    val selectedPage = (databases.selected.firstOrNull() ?: 0) / pageSize
+    val pager = rememberPagerState(initialPage = selectedPage) { (databases.options.size + pageSize - 1) / pageSize }
+    LaunchedEffect(open, editing, pageSize, selectedPage) {
+        if (open == FilterGroup.Database && !editing) pager.scrollToPage(selectedPage)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        val scroll = rememberScrollState()
+        LaunchedEffect(editing) { scroll.scrollTo(0) }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).testTag("filter_scroll_body"),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (editing) {
+                EditFilters(sections,
+                    onRename = { haptic.performLightClick(); onRename(it) },
+                    onMove = { from, to -> haptic.performLightClick(); onMove(from, to) })
+            } else sections.forEachIndexed { index, section ->
+                val expanded = open == section.group
+                Surface(shape = if (expanded) RoundedCornerShape(20.dp) else groupShape(index == 0, index == sections.lastIndex),
+                    color = colors.surfaceContainerLow) {
+                    Column {
+                        SectionTitle(section, expanded, pager) {
+                            haptic.performLightClick()
+                            onOpen(if (expanded) null else section.group)
+                        }
+                        MonicaExpandableContent(expanded) {
+                            Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
+                                val choose = { item: Int -> haptic.performLightClick(); onChoose(section.group, item) }
+                                when (section.group) {
+                                    FilterGroup.Quick -> ShortcutGrid(section, choose)
+                                    FilterGroup.Tags -> TagOptions(section, choose)
+                                    FilterGroup.Database -> DatabaseGrid(section, pager, columns, choose)
+                                    FilterGroup.Folders -> FolderOptions(section, choose)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton({ haptic.performLightClick(); onCreate?.invoke() }, Modifier.weight(1.3f).fillMaxHeight(), enabled = onCreate != null,
+                    contentPadding = PaddingValues(start = 11.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+                    Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.new_category), Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Start)
+                }
+                Button({ haptic.performLightClick(); onEdit() }, Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(start = 11.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    colors = if (editing) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(
+                        containerColor = colors.surfaceContainerHighest, contentColor = colors.onSurface)) {
+                    Icon(if (editing) Icons.Rounded.Check else Icons.Rounded.Edit, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(if (editing) R.string.filter_panel_done else R.string.edit), Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Start)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(section: FilterSection, expanded: Boolean, pager: PagerState, toggle: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val summary = when {
+        section.selected.size > 1 -> stringResource(R.string.autofill_save_scope_count, section.selected.size)
+        section.selected.isEmpty() -> null
+        section.selected.single() == 0 && section.group != FilterGroup.Quick -> stringResource(R.string.generator_history_all)
+        else -> section.options[section.selected.first()].name
+    }
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
+        .heightIn(min = 40.dp).padding(start = 11.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val showPages = expanded && section.group == FilterGroup.Database && pager.pageCount > 1
+        if (!showPages || LocalDensity.current.fontScale <= 1.4f) {
+            Icon(section.group.icon, null, Modifier.size(18.dp), tint = if (expanded) colors.primary else colors.onSurfaceVariant)
+        }
+        val detail = summary.takeUnless { expanded }
+        val stacked = LocalDensity.current.fontScale > 1.4f
+        Column(Modifier.weight(1f)) {
+            val fitPager = stacked && showPages
+            Text(stringResource(section.group.title), style = MaterialTheme.typography.titleSmall,
+                autoSize = if (fitPager) TextAutoSize.StepBased(11.sp, 14.sp) else null,
+                maxLines = if (fitPager) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.Bold, color = if (expanded) colors.primary else colors.onSurface)
+            if (stacked && detail != null) Text(detail, style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!stacked && detail != null) Text(detail, Modifier.widthIn(max = 92.dp),
+            style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (showPages) Row(verticalAlignment = Alignment.CenterVertically) { PageControls(pager) }
+        MonicaExpansionChevron(expanded, null, Modifier.size(20.dp), colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun PageControls(pager: PagerState) {
+    val scope = rememberCoroutineScope()
+    val haptic = rememberHapticFeedback()
+    val animate = localExpressiveMotionEnabled() && LocalApprovalMotionEnabled.current
+    fun move(delta: Int) {
+        haptic.performLightClick()
+        val target = (pager.currentPage + delta).coerceIn(0, pager.pageCount - 1)
+        scope.launch {
+            if (animate) pager.animateScrollToPage(target) else pager.scrollToPage(target)
+        }
+    }
+    IconButton({ move(-1) }, Modifier.size(36.dp), enabled = pager.currentPage > 0) {
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.qs_previous), Modifier.size(18.dp))
+    }
+    Text(stringResource(R.string.transfer_items_progress, pager.currentPage + 1, pager.pageCount),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+    IconButton({ move(1) }, Modifier.size(36.dp), enabled = pager.currentPage < pager.pageCount - 1) {
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.qs_next), Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun ShortcutGrid(section: FilterSection, choose: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.labelMedium
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Use the widest label in each column so both rows share the same leading edges.
+        val widths = remember(section.options, measure, style, density) {
+            section.options.map { item ->
+                val label = measure.measure(item.name, style, maxLines = 1).size.width
+                with(density) { label.toDp() } + 31.dp // insets, icon, gap and rounding
+            }
+        }
+        val threeColumns = List(3) { column ->
+            (column until widths.size step 3).maxOfOrNull { widths[it] } ?: 0.dp
+        }
+        val columns = when {
+            threeColumns.fold(8.dp) { total, width -> total + width } <= maxWidth -> 3
+            (widths.maxOrNull() ?: 0.dp) * 2 + 4.dp <= maxWidth -> 2
+            else -> 1
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            section.options.indices.chunked(columns).forEach { line ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    line.forEach { index ->
+                        val item = section.options[index]
+                        val selected = index in section.selected
+                        val ink = if (selected) colors.onPrimaryContainer else colors.onSurface
+                        val weight = if (columns == 3) threeColumns[index % 3].value else 1f
+                        Row(Modifier.weight(weight).fillMaxHeight().clip(RoundedCornerShape(if (selected) 20.dp else 11.dp))
+                            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+                            .toggleable(selected, role = Role.Checkbox) { choose(index) }
+                            .heightIn(min = 40.dp).padding(start = 6.dp, end = 3.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(if (selected) Icons.Rounded.Check else item.icon, null, Modifier.size(16.dp),
+                                tint = if (selected) ink else colors.primary)
+                            Text(item.name, style = style, color = ink, textAlign = TextAlign.Start)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DatabaseGrid(section: FilterSection, pager: PagerState, columns: Int, choose: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.labelMedium
+    val rowHeight = with(LocalDensity.current) { maxOf(40.dp, style.lineHeight.toDp() * 2 + 6.dp) }
+    val rows = section.options.indices.chunked(columns)
+    HorizontalPager(state = pager, pageSpacing = 8.dp, verticalAlignment = Alignment.Top) { page ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Keep the popup stationary even when the last page is only partially full.
+            repeat(minOf(rows.size, DatabaseRows)) { row ->
+                val indices = rows.getOrNull(page * DatabaseRows + row).orEmpty()
+                Row(Modifier.fillMaxWidth().height(rowHeight), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    indices.forEach { index ->
+                        val option = section.options[index]
+                        val selected = index in section.selected
+                        val ink = if (selected) colors.onPrimaryContainer else colors.onSurface
+                        Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+                            .selectable(selected, role = Role.RadioButton) { choose(index) }
+                            .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box {
+                                Icon(if (selected) Icons.Rounded.Check else option.icon, null, Modifier.size(16.dp),
+                                    tint = if (selected) ink else colors.onSurfaceVariant)
+                                option.status?.let { Box(Modifier.align(Alignment.BottomEnd).size(5.dp).background(it, CircleShape)) }
+                            }
+                            Text(option.name, style = style, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (indices.size < columns) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderOptions(section: FilterSection, choose: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.labelLarge
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Reserve the same trailing space for a check mark before and after selection.
+        val full = maxWidth
+        val half = with(density) { ((constraints.maxWidth - 4.dp.roundToPx()) / 2).toDp() }
+        val available = with(density) { (half - 54.dp).roundToPx() }
+        val compact = density.fontScale <= 1.25f
+        val short = section.options.mapIndexed { i, item ->
+            compact && i > 0 && measure.measure(item.name, style, maxLines = 1).size.width <= available
+        }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            section.options.forEachIndexed { index, option ->
+                val checked = index in section.selected
+                val ink = if (checked) colors.onPrimaryContainer else colors.onSurface
+                val background = if (checked) colors.primaryContainer else colors.surfaceContainerHigh
+                Row(Modifier.width(if (short[index]) half else full).clip(RoundedCornerShape(14.dp))
+                    .background(background).selectable(checked, role = Role.RadioButton) { choose(index) }
+                    .heightIn(min = 40.dp).padding(horizontal = 6.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    option.FolderIcon(Modifier.size(16.dp), if (checked) ink else colors.onSurfaceVariant)
+                    Text(option.name, Modifier.weight(1f), style = style, color = ink,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (checked) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = ink)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TagOptions(section: FilterSection, choose: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        section.options.forEachIndexed { index, option ->
+            val checked = index in section.selected
+            val ink = if (checked) colors.onPrimaryContainer else option.tone?.content ?: colors.onSurface
+            Row(Modifier.clip(RoundedCornerShape(12.dp))
+                .background(if (checked) colors.primaryContainer else option.tone?.container ?: colors.surfaceContainerHigh)
+                .toggleable(checked, role = Role.Checkbox) { choose(index) }
+                .heightIn(min = 40.dp).padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                    if (checked) Icon(Icons.Rounded.Check, null, Modifier.size(14.dp), ink)
+                    else if (option.tone == null) Icon(option.icon, null, Modifier.size(14.dp), ink)
+                    else Box(Modifier.size(7.dp).background(ink, CircleShape))
+                }
+                Text(option.name, style = MaterialTheme.typography.labelLarge, color = ink,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditFilters(sections: List<FilterSection>, onRename: (Int) -> Unit, onMove: (Int, Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    sections.filter { it.group == FilterGroup.Folders || it.group == FilterGroup.Quick }.forEach { section ->
+        Text(stringResource(section.group.title), Modifier.padding(10.dp),
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        val folders = section.group == FilterGroup.Folders
+        val options = if (folders) section.options.filter { it.editable } else section.options
+        options.forEachIndexed { i, item ->
+            Surface(shape = groupShape(i == 0, i == options.lastIndex), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Row(Modifier.fillMaxWidth().padding(start = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    item.FolderIcon(Modifier.size(18.dp), colors.onSurfaceVariant)
+                    Text(item.name, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                    if (folders) IconButton({ onRename(i) }) {
+                        Icon(Icons.Rounded.Edit, stringResource(R.string.rename_category), Modifier.size(18.dp))
+                    } else {
+                        IconButton({ onMove(i, i - 1) }, enabled = i > 0) {
+                            Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.move_up), Modifier.size(18.dp))
+                        }
+                        IconButton({ onMove(i, i + 1) }, enabled = i < options.lastIndex) {
+                            Icon(Icons.Rounded.ArrowDownward, stringResource(R.string.move_down), Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterOption.FolderIcon(modifier: Modifier, tint: Color) {
+    val group = target as? CategoryFilter.KeePassGroupFilter
+    if (group == null) Icon(icon, null, modifier, tint)
+    else CompositionLocalProvider(LocalContentColor provides tint) {
+        GroupGlyph(group.databaseId, group.groupUuid, group.groupPath, modifier)
+    }
+}

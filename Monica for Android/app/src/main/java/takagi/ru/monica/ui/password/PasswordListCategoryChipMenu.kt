@@ -6,15 +6,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.res.stringResource
 import takagi.ru.monica.R
 import takagi.ru.monica.repository.ExternalFolderTarget
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.ui.graphics.luminance
+import takagi.ru.monica.ui.category.externalFolder
+import takagi.ru.monica.ui.category.ManagedExternalFolderActions
+import takagi.ru.monica.ui.password.stableSoftTone
+import takagi.ru.monica.ui.password.design.*
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -85,120 +89,169 @@ internal fun PasswordListCategoryChipMenu(
     onRenameCategory: ((Category, String) -> Unit)? = null,
     onExternalFolderChanged: (ExternalFolderTarget) -> Unit = {},
     onDeleteCategory: ((Category) -> Unit)? = null,
-    tagMenu: @Composable () -> Unit = {},
+    compact: Boolean = false,
+    groupEditor: GroupEditor = { null },
+    hideFolderData: Boolean = false,
+    tagMenu: () -> takagi.ru.monica.ui.password.PasswordTagMenu? = { null },
 ) {
     val coroutineScope = rememberCoroutineScope()
     val menuWidth = rememberUnifiedCategoryFilterChipMenuWidth()
     val uiState = rememberCategoryMenuUiState()
 
     val quickFilterState = rememberCategoryMenuQuickFilterState(configuredQuickFilterItems)
-    val moduleDragState = rememberCategoryMenuModuleDragState(topModulesOrder)
-    BindCategoryMenuModuleDragState(
-        topModulesOrder = topModulesOrder,
-        categoryEditMode = uiState.categoryEditMode,
-        moduleDragState = moduleDragState,
-        coroutineScope = coroutineScope
-    )
-
-    val availableModules = remember(uiState.showDeferredFolderSection, quickFolderShortcuts, quickFilterState.order) {
-        buildCategoryMenuAvailableModules(
-            showDeferredFolderSection = uiState.showDeferredFolderSection,
-            quickFolderShortcuts = quickFolderShortcuts,
-            quickFilterOrder = quickFilterState.order
-        )
-    }
-    val orderedModules = remember(moduleDragState.moduleOrder, availableModules) {
-        resolveCategoryMenuOrderedModules(
-            moduleOrder = moduleDragState.moduleOrder,
-            availableModules = availableModules
-        )
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).then(Modifier.testTag("filter_scroll_body")),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PasswordDatabaseFiltersSection(
-            params = PasswordDatabaseFiltersSectionParams(
-                currentFilter = currentFilter,
-                keepassDatabases = keepassDatabases,
-                mdbxDatabases = mdbxDatabases,
-                bitwardenVaults = bitwardenVaults,
-                onSelectFilter = onSelectFilter
+    val tagOptions = if (hideFolderData) null else tagMenu()
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 0.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 8.dp)) {
+        if (compact) {
+            val databases = PasswordDatabaseFiltersSectionParams(currentFilter, keepassDatabases,
+                mdbxDatabases, bitwardenVaults, onSelectFilter)
+            val visible = quickFilterState.order.filter { shouldShowQuickFilterItem(it, aggregateVisibleTypes) }
+            val choices = visible.mapNotNull { item ->
+                passwordQuickChoice(
+                    item = item,
+                    categoryEditMode = false,
+                    quickFilterFavorite = quickFilterFavorite,
+                    onQuickFilterFavoriteChange = onQuickFilterFavoriteChange,
+                    quickFilter2fa = quickFilter2fa,
+                    onQuickFilter2faChange = onQuickFilter2faChange,
+                    quickFilterNotes = quickFilterNotes,
+                    onQuickFilterNotesChange = onQuickFilterNotesChange,
+                    quickFilterPasskey = quickFilterPasskey,
+                    onQuickFilterPasskeyChange = onQuickFilterPasskeyChange,
+                    quickFilterBoundNote = quickFilterBoundNote,
+                    onQuickFilterBoundNoteChange = onQuickFilterBoundNoteChange,
+                    quickFilterAttachments = quickFilterAttachments,
+                    onQuickFilterAttachmentsChange = onQuickFilterAttachmentsChange,
+                    quickFilterUncategorized = quickFilterUncategorized,
+                    onQuickFilterUncategorizedChange = onQuickFilterUncategorizedChange,
+                    quickFilterLocalOnly = quickFilterLocalOnly,
+                    onQuickFilterLocalOnlyChange = onQuickFilterLocalOnlyChange,
+                    quickFilterManualStackOnly = quickFilterManualStackOnly,
+                    onQuickFilterManualStackOnlyChange = onQuickFilterManualStackOnlyChange,
+                    quickFilterNeverStack = quickFilterNeverStack,
+                    onQuickFilterNeverStackChange = onQuickFilterNeverStackChange,
+                    quickFilterUnstacked = quickFilterUnstacked,
+                    onQuickFilterUnstackedChange = onQuickFilterUnstackedChange,
+                    aggregateSelectedTypes = aggregateSelectedTypes,
+                    aggregateVisibleTypes = aggregateVisibleTypes,
+                    onToggleAggregateType = onToggleAggregateType,
+                )
+            }
+            key(hideFolderData) {
+                CompactPasswordFilters(databases, categories, if (hideFolderData) emptyList() else quickFolderShortcuts,
+                    choices, tagOptions, groupEditor, onDismiss,
+                    uiState, onExternalFolderChanged,
+                    onCreate = onCreateCategory?.let { create -> { onDismiss(); create() } },
+                    onMove = { from, to ->
+                        val reordered = mergeVisibleQuickFilterOrder(quickFilterState.order, reorderList(visible, from, to))
+                        quickFilterState.onOrderChange(reordered)
+                        onQuickFilterItemsOrderChange(reordered)
+                    })
+            }
+        } else {
+            val moduleDragState = rememberCategoryMenuModuleDragState(topModulesOrder)
+            BindCategoryMenuModuleDragState(
+                topModulesOrder = topModulesOrder,
+                categoryEditMode = uiState.categoryEditMode,
+                moduleDragState = moduleDragState,
+                coroutineScope = coroutineScope
             )
-        )
 
-        PasswordListCategoryChipMenuModulesSection(
-            orderedModules = orderedModules,
-            quickFiltersExpanded = uiState.quickFiltersExpanded,
-            onQuickFiltersExpandedChange = uiState.onQuickFiltersExpandedChange,
-            foldersExpanded = uiState.foldersExpanded,
-            onFoldersExpandedChange = uiState.onFoldersExpandedChange,
-            categoryEditMode = uiState.categoryEditMode,
-            menuWidth = menuWidth,
-            quickFilterOrder = quickFilterState.order,
-            quickFilterMeasuredSizes = quickFilterState.measuredSizes,
-            quickFilterFavorite = quickFilterFavorite,
-            onQuickFilterFavoriteChange = onQuickFilterFavoriteChange,
-            quickFilter2fa = quickFilter2fa,
-            onQuickFilter2faChange = onQuickFilter2faChange,
-            quickFilterNotes = quickFilterNotes,
-            onQuickFilterNotesChange = onQuickFilterNotesChange,
-            quickFilterPasskey = quickFilterPasskey,
-            onQuickFilterPasskeyChange = onQuickFilterPasskeyChange,
-            quickFilterBoundNote = quickFilterBoundNote,
-            onQuickFilterBoundNoteChange = onQuickFilterBoundNoteChange,
-            quickFilterAttachments = quickFilterAttachments,
-            onQuickFilterAttachmentsChange = onQuickFilterAttachmentsChange,
-            quickFilterUncategorized = quickFilterUncategorized,
-            onQuickFilterUncategorizedChange = onQuickFilterUncategorizedChange,
-            quickFilterLocalOnly = quickFilterLocalOnly,
-            onQuickFilterLocalOnlyChange = onQuickFilterLocalOnlyChange,
-            quickFilterManualStackOnly = quickFilterManualStackOnly,
-            onQuickFilterManualStackOnlyChange = onQuickFilterManualStackOnlyChange,
-            quickFilterNeverStack = quickFilterNeverStack,
-            onQuickFilterNeverStackChange = onQuickFilterNeverStackChange,
-            quickFilterUnstacked = quickFilterUnstacked,
-            onQuickFilterUnstackedChange = onQuickFilterUnstackedChange,
-            aggregateSelectedTypes = aggregateSelectedTypes,
-            aggregateVisibleTypes = aggregateVisibleTypes,
-            onToggleAggregateType = onToggleAggregateType,
-            onQuickFilterItemsOrderChange = { reordered ->
-                quickFilterState.onOrderChange(reordered)
-                onQuickFilterItemsOrderChange(reordered)
-            },
-            currentFilter = currentFilter,
-            quickFolderShortcuts = quickFolderShortcuts,
-            categories = categories,
-            onCategoryActionTargetChange = uiState.onCategoryActionTargetChange,
-            onExternalFolderChanged = onExternalFolderChanged,
-            onSelectFilter = onSelectFilter,
-            modulePlacementOffsets = moduleDragState.modulePlacementOffsets,
-            draggingModule = moduleDragState.draggingModule,
-            settlingModule = moduleDragState.settlingModule,
-            moduleDragOffset = moduleDragState.moduleDragOffset,
-            moduleSettleOffset = moduleDragState.moduleSettleOffset,
-            moduleBounds = moduleDragState.moduleBounds,
-            previousModuleBounds = moduleDragState.previousModuleBounds,
-            moduleReorderEpoch = moduleDragState.moduleReorderEpoch,
-            lastModuleAnimatedEpoch = moduleDragState.lastModuleAnimatedEpoch,
-            moduleOrder = moduleDragState.moduleOrder,
-            onModuleOrderChange = moduleDragState.onModuleOrderChange,
-            onModuleDragOffsetChange = moduleDragState.onModuleDragOffsetChange,
-            onModuleReorderEpochChange = moduleDragState.onModuleReorderEpochChange,
-            onDraggingModuleChange = moduleDragState.onDraggingModuleChange,
-            onSettlingModuleChange = moduleDragState.onSettlingModuleChange,
-            coroutineScope = coroutineScope,
-            onTopModulesOrderChange = onTopModulesOrderChange,
-            isExpandedStateLoaded = uiState.isExpandedStateLoaded,
-        )
-        tagMenu()
+            val availableModules = remember(uiState.showDeferredFolderSection, quickFolderShortcuts, quickFilterState.order) {
+                buildCategoryMenuAvailableModules(
+                    showDeferredFolderSection = uiState.showDeferredFolderSection,
+                    quickFolderShortcuts = quickFolderShortcuts,
+                    quickFilterOrder = quickFilterState.order
+                )
+            }
+            val orderedModules = remember(moduleDragState.moduleOrder, availableModules) {
+                resolveCategoryMenuOrderedModules(
+                    moduleOrder = moduleDragState.moduleOrder,
+                    availableModules = availableModules
+                )
+            }
+
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).then(Modifier.testTag("filter_scroll_body")),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PasswordDatabaseFiltersSection(
+                    params = PasswordDatabaseFiltersSectionParams(
+                        currentFilter = currentFilter,
+                        keepassDatabases = keepassDatabases,
+                        mdbxDatabases = mdbxDatabases,
+                        bitwardenVaults = bitwardenVaults,
+                        onSelectFilter = onSelectFilter
+                    )
+                )
+
+                PasswordListCategoryChipMenuModulesSection(
+                    orderedModules = orderedModules,
+                    quickFiltersExpanded = uiState.quickFiltersExpanded,
+                    onQuickFiltersExpandedChange = uiState.onQuickFiltersExpandedChange,
+                    foldersExpanded = uiState.foldersExpanded,
+                    onFoldersExpandedChange = uiState.onFoldersExpandedChange,
+                    categoryEditMode = uiState.categoryEditMode,
+                    menuWidth = menuWidth,
+                    quickFilterOrder = quickFilterState.order,
+                    quickFilterMeasuredSizes = quickFilterState.measuredSizes,
+                    quickFilterFavorite = quickFilterFavorite,
+                    onQuickFilterFavoriteChange = onQuickFilterFavoriteChange,
+                    quickFilter2fa = quickFilter2fa,
+                    onQuickFilter2faChange = onQuickFilter2faChange,
+                    quickFilterNotes = quickFilterNotes,
+                    onQuickFilterNotesChange = onQuickFilterNotesChange,
+                    quickFilterPasskey = quickFilterPasskey,
+                    onQuickFilterPasskeyChange = onQuickFilterPasskeyChange,
+                    quickFilterBoundNote = quickFilterBoundNote,
+                    onQuickFilterBoundNoteChange = onQuickFilterBoundNoteChange,
+                    quickFilterAttachments = quickFilterAttachments,
+                    onQuickFilterAttachmentsChange = onQuickFilterAttachmentsChange,
+                    quickFilterUncategorized = quickFilterUncategorized,
+                    onQuickFilterUncategorizedChange = onQuickFilterUncategorizedChange,
+                    quickFilterLocalOnly = quickFilterLocalOnly,
+                    onQuickFilterLocalOnlyChange = onQuickFilterLocalOnlyChange,
+                    quickFilterManualStackOnly = quickFilterManualStackOnly,
+                    onQuickFilterManualStackOnlyChange = onQuickFilterManualStackOnlyChange,
+                    quickFilterNeverStack = quickFilterNeverStack,
+                    onQuickFilterNeverStackChange = onQuickFilterNeverStackChange,
+                    quickFilterUnstacked = quickFilterUnstacked,
+                    onQuickFilterUnstackedChange = onQuickFilterUnstackedChange,
+                    aggregateSelectedTypes = aggregateSelectedTypes,
+                    aggregateVisibleTypes = aggregateVisibleTypes,
+                    onToggleAggregateType = onToggleAggregateType,
+                    onQuickFilterItemsOrderChange = { reordered ->
+                        quickFilterState.onOrderChange(reordered)
+                        onQuickFilterItemsOrderChange(reordered)
+                    },
+                    currentFilter = currentFilter,
+                    quickFolderShortcuts = quickFolderShortcuts,
+                    categories = categories,
+                    onCategoryActionTargetChange = uiState.onCategoryActionTargetChange,
+                    onExternalFolderChanged = onExternalFolderChanged,
+                    onSelectFilter = onSelectFilter,
+                    modulePlacementOffsets = moduleDragState.modulePlacementOffsets,
+                    draggingModule = moduleDragState.draggingModule,
+                    settlingModule = moduleDragState.settlingModule,
+                    moduleDragOffset = moduleDragState.moduleDragOffset,
+                    moduleSettleOffset = moduleDragState.moduleSettleOffset,
+                    moduleBounds = moduleDragState.moduleBounds,
+                    previousModuleBounds = moduleDragState.previousModuleBounds,
+                    moduleReorderEpoch = moduleDragState.moduleReorderEpoch,
+                    lastModuleAnimatedEpoch = moduleDragState.lastModuleAnimatedEpoch,
+                    moduleOrder = moduleDragState.moduleOrder,
+                    onModuleOrderChange = moduleDragState.onModuleOrderChange,
+                    onModuleDragOffsetChange = moduleDragState.onModuleDragOffsetChange,
+                    onModuleReorderEpochChange = moduleDragState.onModuleReorderEpochChange,
+                    onDraggingModuleChange = moduleDragState.onDraggingModuleChange,
+                    onSettlingModuleChange = moduleDragState.onSettlingModuleChange,
+                    coroutineScope = coroutineScope,
+                    onTopModulesOrderChange = onTopModulesOrderChange,
+                    isExpandedStateLoaded = uiState.isExpandedStateLoaded,
+                )
+                tagOptions?.Render()
+            }
         }
         PasswordListCategoryChipMenuBottomActions(
+            showButtons = !compact,
             categories = categories,
             keepassDatabases = keepassDatabases,
             mdbxDatabases = mdbxDatabases,
@@ -223,4 +276,84 @@ internal fun PasswordListCategoryChipMenu(
             onRenameCategoryInputChange = uiState.onRenameCategoryInputChange
         )
     }
+}
+
+@Composable
+private fun CompactPasswordFilters(
+    params: PasswordDatabaseFiltersSectionParams,
+    categories: List<Category>,
+    shortcuts: List<PasswordQuickFolderShortcut>,
+    choices: List<PasswordQuickChoice>,
+    tags: takagi.ru.monica.ui.password.PasswordTagMenu?,
+    groupEditor: GroupEditor,
+    onDismiss: () -> Unit,
+    uiState: PasswordCategoryMenuUiState,
+    onExternalFolderChanged: (ExternalFolderTarget) -> Unit,
+    onCreate: (() -> Unit)?,
+    onMove: (Int, Int) -> Unit,
+) {
+    val (databases, selected) = passwordDatabaseChoices(params)
+    val selectedDb = databases.indexOfFirst { selected(it.value) }.coerceAtLeast(0)
+    val root = databases[selectedDb].value
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    val tagNames = tags?.tags.orEmpty()
+    val active = tags?.selection?.value.orEmpty()
+    val folders = listOf(FilterOption(stringResource(R.string.password_picker_all_folders),
+        Icons.Rounded.Folder, target = root)) + shortcuts.map { shortcut ->
+        val local = shortcut.resolveEditableCategory(categories)
+        FilterOption(shortcut.title, shortcut.resolveLeadingIcon(false, local), target = shortcut.targetFilter,
+            editable = !shortcut.isBack && (local != null || shortcut.targetFilter.externalFolder(shortcut.title) != null))
+    }
+    val selectedFolder = folders.indexOfFirst { it.target == params.currentFilter }
+    val sections = listOf(
+        FilterSection(FilterGroup.Database, databases.map { FilterOption(it.label, it.icon, status = it.statusDotColor) },
+            listOf(selectedDb)),
+        FilterSection(FilterGroup.Folders, folders, listOfNotNull(selectedFolder.takeIf { it >= 0 })),
+        FilterSection(FilterGroup.Quick, choices.map { FilterOption(it.label, it.leadingIcon) },
+            choices.indices.filter { choices[it].selected }),
+        FilterSection(FilterGroup.Tags, listOf(FilterOption(stringResource(R.string.note_all_tags),
+            Icons.AutoMirrored.Rounded.Label)) + tagNames.map {
+                FilterOption(it, Icons.AutoMirrored.Rounded.Label, stableSoftTone(it, colors, dark))
+            }, if (active.isEmpty()) listOf(0) else tagNames.indices.filter { tagNames[it] in active }.map { it + 1 }),
+    )
+    var open by remember { mutableStateOf<FilterGroup?>(FilterGroup.Quick) }
+    var external by remember(root) { mutableStateOf<ExternalFolderTarget?>(null) }
+    val properties = (external as? ExternalFolderTarget.KeePass)?.let {
+        groupEditor(CategoryFilter.KeePassGroupFilter(it.databaseId, it.path, it.uuid))
+    }
+    ManagedExternalFolderActions(external, { external = null }, onExternalFolderChanged,
+        onProperties = properties?.let { edit -> { external = null; onDismiss(); edit() } },
+        onDeleted = { target ->
+            val current = params.currentFilter
+            val matches = when (target) {
+                is ExternalFolderTarget.KeePass -> (current as? CategoryFilter.KeePassGroupFilter)?.databaseId == target.databaseId
+                is ExternalFolderTarget.Mdbx -> (current as? CategoryFilter.MdbxFolderFilter)?.databaseId == target.databaseId
+                is ExternalFolderTarget.Bitwarden -> current is CategoryFilter.BitwardenFolderFilter &&
+                    current.vaultId == target.databaseId && current.folderId == target.folderId
+            }
+            if (matches) params.onSelectFilter(root)
+    })
+    FilterMenuBody(sections, onChoose = { group, index ->
+        when (group) {
+            FilterGroup.Database -> params.onSelectFilter(databases[index].value)
+            FilterGroup.Folders -> folders[index].target?.let(params.onSelectFilter)
+            FilterGroup.Quick -> choices[index].onClick()
+            FilterGroup.Tags -> if (tags != null) {
+                val tag = tagNames.getOrNull(index - 1)
+                tags.selection.value = when {
+                    tag == null -> emptySet()
+                    tag in active -> active - tag
+                    else -> active + tag
+                }
+            }
+        }
+    }, open = open, onOpen = { open = it }, onCreate = onCreate, editing = uiState.categoryEditMode,
+        onEdit = { uiState.onCategoryEditModeChange(!uiState.categoryEditMode) },
+        onRename = { index ->
+            val shortcut = shortcuts.filterIndexed { i, _ -> folders[i + 1].editable }[index]
+            val local = shortcut.resolveEditableCategory(categories)
+            if (local != null) uiState.onCategoryActionTargetChange(local)
+            else external = shortcut.targetFilter.externalFolder(shortcut.title)
+        }, onMove = onMove)
 }
