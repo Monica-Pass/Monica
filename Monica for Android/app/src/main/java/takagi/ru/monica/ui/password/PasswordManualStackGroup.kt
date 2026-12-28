@@ -30,6 +30,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.cardwallet.CardBrandIcon
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.haptic.hapticClick
 
 @Composable
 internal fun PasswordManualStackGroup(
@@ -57,6 +58,7 @@ internal fun PasswordManualStackGroup(
 
     var expanded by rememberSaveable(groupKey) { mutableStateOf(false) }
     val leadCard = cards.first()
+    val expand = hapticClick { expanded = true }
 
     val content: @Composable (Boolean) -> Unit = { open ->
         if (!open) {
@@ -83,7 +85,7 @@ internal fun PasswordManualStackGroup(
                         if (isSelectionMode) {
                             onToggleGroupSelection(cards)
                         } else {
-                            expanded = true
+                            expand()
                         }
                     },
                     onLongClick = { onToggleGroupSelection(cards) },
@@ -128,7 +130,7 @@ internal fun PasswordManualStackGroup(
             val byKey = remember(cards) { cards.associateBy { it.key } }
             androidx.compose.foundation.layout.Column {
                 IconButton(
-                    onClick = { expanded = false },
+                    onClick = hapticClick { expanded = false },
                     modifier = Modifier.align(Alignment.End),
                 ) {
                     Icon(

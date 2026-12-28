@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -229,6 +230,11 @@ fun StackedPasswordGroup(
     // 🎯 下滑手势状态
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     val haptic = rememberHapticFeedback()
+    val toggleWithFeedback = {
+        haptic.performLightClick()
+        onToggleExpand()
+    }
+    val currentToggle by rememberUpdatedState(toggleWithFeedback)
 
     Box(
         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
@@ -282,7 +288,7 @@ fun StackedPasswordGroup(
                     .then(
                         // 展开时的下滑手势
                         if (effectiveExpanded && passwords.size > 1 && !isSelectionMode) {
-                            Modifier.pointerInput(Unit) {
+                            Modifier.pointerInput(haptic) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { haptic.performLongPress() },
                                     onDrag = { change, dragAmount ->
@@ -293,8 +299,7 @@ fun StackedPasswordGroup(
                                     },
                                     onDragEnd = {
                                         if (swipeOffset > 80f) {
-                                            haptic.performSuccess()
-                                            onToggleExpand()
+                                            currentToggle()
                                         }
                                         swipeOffset = 0f
                                     },
@@ -323,7 +328,7 @@ fun StackedPasswordGroup(
                             isSelectionMode = isSelectionMode,
                             isSelected = isSelected,
                             motion = stackMotion,
-                            onToggleExpand = onToggleExpand,
+                            onToggleExpand = toggleWithFeedback,
                             onToggleGroupSelection = { onGroupSwipeRight(passwords) },
                         )
                     },
@@ -337,7 +342,7 @@ fun StackedPasswordGroup(
                             val edgeTapModifier = Modifier.clickable(
                                 interactionSource = edgeInteractionSource,
                                 indication = null,
-                                onClick = onToggleExpand
+                                onClick = toggleWithFeedback
                             )
 
                             Column(

@@ -36,6 +36,7 @@ import takagi.ru.monica.data.PasswordPageContentType
 import takagi.ru.monica.ui.common.pull.PullActionStateHandle
 import takagi.ru.monica.ui.common.pull.PullSearchHint
 import takagi.ru.monica.ui.components.PullActionVisualState
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.password.PasswordBatchDeleteGlobalProgressState
 import takagi.ru.monica.ui.password.PasswordBatchTransferGlobalProgressState
 import takagi.ru.monica.viewmodel.CategoryFilter
@@ -121,10 +122,9 @@ internal fun PasswordListMainPane(
             .clickable(
                 enabled = canCollapseExpandedGroups && keePassFileActions?.listTransition == null,
                 interactionSource = outsideTapInteractionSource,
-                indication = null
-            ) {
-                onCollapseExpandedGroups()
-            }
+                indication = null,
+                onClick = hapticClick(onCollapseExpandedGroups)
+            )
     ) {
         val contentPullOffset = pullAction.currentOffset.toInt()
 

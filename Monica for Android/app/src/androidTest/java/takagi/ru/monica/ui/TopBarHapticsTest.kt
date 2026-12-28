@@ -1,17 +1,14 @@
 package takagi.ru.monica.ui
 
 import android.view.HapticFeedbackConstants
-import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -21,8 +18,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -42,18 +37,8 @@ class TopBarHapticsTest {
         val requests = mutableListOf<Int>()
         val actions = mutableListOf<String>()
         compose.setContent {
-            // Record View requests without depending on the emulator's vibrator hardware.
-            val recorder = remember {
-                object : FrameLayout(compose.activity) {
-                    override fun performHapticFeedback(constant: Int, flags: Int): Boolean {
-                        requests.add(constant)
-                        return true
-                    }
-                }
-            }
-            AndroidView(factory = { recorder }, modifier = Modifier.size(1.dp))
             CompositionLocalProvider(
-                LocalView provides recorder,
+                LocalView provides rememberHapticRecorder(requests),
                 LocalHapticFeedbackEnabled provides enabled,
                 LocalHapticFeedbackStrength provides strength,
             ) {

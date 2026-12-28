@@ -42,6 +42,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.ui.common.selection.selectionModeProgress
 import takagi.ru.monica.ui.common.selection.selectionRotation
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.haptic.hapticClick
 
 /** Both modes share the surface. Its trailing edge stays anchored to the cover. */
 @Composable
@@ -114,7 +115,7 @@ internal fun WalletStackActionGroup(
                     )
                     if (count != null && onExpand != null) {
                         IconButton(
-                            onClick = onExpand, enabled = enabled && active,
+                            onClick = hapticClick(onExpand), enabled = enabled && active,
                             modifier = Modifier.testTag("wallet_selection_expand_$stackId")
                         ) {
                             Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.wallet_selection_expand_stack),

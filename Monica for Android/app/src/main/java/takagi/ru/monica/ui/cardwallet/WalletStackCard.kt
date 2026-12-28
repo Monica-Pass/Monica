@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import takagi.ru.monica.data.model.CardFaceDisplayMode
 import takagi.ru.monica.ui.components.BankCardShape
+import takagi.ru.monica.ui.haptic.hapticClick
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -63,7 +64,9 @@ internal fun WalletStackCard(
         modifier = modifier
             .fillMaxWidth()
             .then(if (selectedCount == null) Modifier.testTag("wallet_stack_${entry.stack.id}") else Modifier)
-            .then(if (selectedCount == null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button) else Modifier)
+            .then(if (selectedCount == null) Modifier.combinedClickable(
+                onClick = hapticClick(onClick), onLongClick = onLongClick, role = Role.Button
+            ) else Modifier)
     ) {
         Box(Modifier.fillMaxWidth().padding(bottom = if (showBackplates) 14.dp else 0.dp)) {
             Box(
