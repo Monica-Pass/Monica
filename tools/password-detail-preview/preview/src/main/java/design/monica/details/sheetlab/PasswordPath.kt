@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import design.monica.details.R
-import takagi.ru.monica.ui.components.animateMonicaContentSize
 
 @Composable
 internal fun PasswordPath(
@@ -33,7 +32,7 @@ internal fun PasswordPath(
     modifier: Modifier = Modifier,
 ) {
     if (labels.isEmpty()) return
-    BoxWithConstraints(modifier.fillMaxWidth().animateMonicaContentSize()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val compact = maxWidth / LocalDensity.current.fontScale < 260.dp
         val rootWidth = if (labels.size == 2) maxWidth * .46f else maxWidth * .3f
         val parentWidth = maxWidth * .25f

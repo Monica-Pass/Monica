@@ -22,8 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import design.monica.details.R
-import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
-import takagi.ru.monica.ui.components.QuickStatusBar
+import kotlinx.coroutines.delay
 
 private data class Sample(
     val name: String,
@@ -39,7 +38,7 @@ private data class Sample(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PasswordCardsDemo(onBack: () -> Unit) {
+internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit) {
     val work = stringResource(R.string.pc_work)
     val personal = stringResource(R.string.pc_personal)
     val shared = stringResource(R.string.pc_shared)
@@ -84,25 +83,53 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
     val choosing = selected.isNotEmpty()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var path by rememberSaveable { mutableStateOf(listOf(R.string.fm_root, R.string.fm_accounts)) }
+    var status by rememberSaveable { mutableStateOf(initialStatus) }
+    var path by rememberSaveable {
+        mutableStateOf(if (status.locked) listOf(R.string.fm_root) else listOf(R.string.fm_root, R.string.fm_accounts))
+    }
+    val hideList = status.locked || status == Rail.Loading || status == Rail.Failed
+    val readOnly = status == Rail.Previous
     val listState = rememberLazyListState()
+    var openingWork by remember { mutableStateOf(false) }
+    var slow by remember(openingWork) { mutableStateOf(false) }
     fun dismissSearch() { searching = false; query = "" }
     fun navigate(destination: List<Int>) {
+        openingWork = false
         selected = emptyList()
         dismissSearch()
         onlyFavorites = false
         path = destination
         listState.requestScrollToItem(0)
     }
+    // One slow folder in the demo exercises the in-place loading indicator.
+    LaunchedEffect(openingWork) {
+        if (!openingWork) return@LaunchedEffect
+        delay(180)
+        slow = true
+        delay(1200)
+        navigate(path + R.string.pc_work)
+    }
+    fun selectStatus(next: Rail) {
+        if (!next.path) openingWork = false
+        if (next.locked) {
+            navigate(listOf(R.string.fm_root))
+            open = -1
+            stackOpen = false
+        }
+        status = next
+    }
     fun back() {
         when {
+            status.locked -> onBack()
+            openingWork -> openingWork = false
             choosing -> selected = emptyList()
             searching -> dismissSearch()
+            !status.path -> selectStatus(Rail.Path)
             path.size > 1 -> navigate(path.dropLast(1))
             else -> onBack()
         }
     }
-    BackHandler(choosing || searching || path.size > 1, onBack = ::back)
+    BackHandler(openingWork || choosing || searching || path.size > 1 || !status.path, onBack = ::back)
     Scaffold(topBar = {
         TopAppBar(
             title = {
@@ -122,10 +149,12 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
             },
             navigationIcon = { IconButton(::back) { Icon(if (choosing) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.df_back)) } },
             actions = {
-                if (!choosing) IconToggleButton(onlyFavorites, { onlyFavorites = it }, enabled = favorites.isNotEmpty()) {
+                if (!choosing && !hideList) IconToggleButton(onlyFavorites, { onlyFavorites = it },
+                    enabled = !readOnly && !openingWork && favorites.isNotEmpty()) {
                     Icon(if (onlyFavorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         stringResource(if (onlyFavorites) R.string.pc_all else R.string.pc_favorites))
                 }
+                if (!choosing && !searching && !status.locked) PasswordStatusPicker(status, ::selectStatus)
             },
         )
     }) { inset ->
@@ -159,11 +188,15 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
             }
         }
         Column(Modifier.fillMaxSize().padding(inset)) {
-            PasswordSectionPath(section, sections, path.map { stringResource(it) }) { navigate(path.take(it + 1)) }
-            ElasticPullList(Modifier.weight(1f), listState, enabled = !choosing && !searching,
+            PasswordStatusBar(status, section, sections, path.map { stringResource(it) }, slow,
+                onNavigate = { navigate(path.take(it + 1)) }, select = ::selectStatus)
+            if (hideList) return@Column
+            ElasticPullList(Modifier.weight(1f), listState, enabled = !choosing && !searching && !readOnly && !openingWork,
                 onSearch = { searching = true }) {
                 items(children, key = { "folder-$it" }) { folder ->
-                    Surface(onClick = { navigate(path + folder) }, enabled = !choosing,
+                    Surface(onClick = {
+                        if (status.path && folder == R.string.pc_work) openingWork = true else navigate(path + folder)
+                    }, enabled = !choosing && !readOnly,
                         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -182,19 +215,21 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
                             isKeePass = item.isKeePass, passkey = item.key, otp = item.otp,
                             favorite = favorite, expanded = open == id,
                             onToggle = {
+                                if (readOnly) return@PasswordPreviewCard
                                 if (choosing) selected = if (id in selected) selected - id else selected + id
                                 else if (item.labels.size > 1) open = if (open == id) -1 else id
                             },
                             onFavorite = {
+                                if (readOnly) return@PasswordPreviewCard
                                 favorites = if (favorite) favorites - id else favorites + id
                                 if (favorites.isEmpty()) onlyFavorites = false
                             },
                             favoriteLabel = stringResource(if (favorite) R.string.pc_unstar else R.string.pc_star),
                             keyLabel = stringResource(R.string.pc_key), otpLabel = stringResource(R.string.pc_otp),
                             modifier = modifier, selecting = choosing, checked = id in selected,
-                            onLongClick = if (choosing) null else ({ selected = listOf(id) }), inGroup = inner)
+                            onLongClick = if (choosing || readOnly || openingWork) null else ({ selected = listOf(id) }), inGroup = inner)
                     }
-                    if (index != 1 || onlyFavorites || query.isNotBlank()) {
+                    if (index != 1 || onlyFavorites || query.isNotBlank() || readOnly) {
                         EntryCard(index)
                     } else {
                         PasswordPreviewStack(order, stackOpen, choosing, { stackOpen = !stackOpen }, { order = it }) { id, handle ->
@@ -205,20 +240,4 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
             }
         }
     }
-}
-
-@Composable
-private fun PasswordSectionPath(
-    section: State<Char>, sections: List<Char>, labels: List<String>, onNavigate: (Int) -> Unit,
-) {
-    QuickStatusBar(
-        itemSpacing = 8.dp,
-        indicator = {
-            val letter = section.value
-            SectionLetterBadge(letter, sections.indexOf(letter).coerceAtLeast(0), LocalExpansionAnimationsEnabled.current)
-        },
-        breadcrumb = {
-            PasswordPath(labels, onNavigate, Modifier.weight(1f))
-        },
-    )
 }

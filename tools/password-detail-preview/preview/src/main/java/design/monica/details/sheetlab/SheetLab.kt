@@ -95,8 +95,9 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
         "steam-inventory" -> return design.monica.details.steamdesign.SteamInventoryScreen(onBack)
         "steam-market" -> return design.monica.details.steamdesign.SteamMarketScreen(onBack)
     }
-    if (view == "cards") {
-        PasswordCardsDemo(onBack)
+    if (view == "cards" || view?.startsWith("cards/") == true) {
+        val initial = Rail.entries.find { it.name == view.substringAfter('/') } ?: Rail.Mdbx
+        PasswordCardsDemo(initial, onBack)
         return
     }
     var history by rememberSaveable { mutableStateOf(view == "history") }

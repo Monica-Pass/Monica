@@ -1,0 +1,258 @@
+package design.monica.details.sheetlab
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import design.monica.details.R
+import kotlinx.coroutines.delay
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.components.animateMonicaContentSize
+
+private const val BatchSize = 12
+private val Rail.runningBatch get() = this == Rail.Move || this == Rail.Copy || this == Rail.Delete
+
+@Composable
+private fun Rail.localizedCaption(): String {
+    val text = caption()
+    return if (LocalLayoutDirection.current == LayoutDirection.Rtl) text.replace('→', '←') else text
+}
+
+@Composable
+internal fun PasswordStatusPicker(current: Rail, select: (Rail) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        Icon(Icons.Rounded.MoreVert, stringResource(R.string.rail_more_options))
+    }
+    if (open) Dialog(onDismissRequest = { open = false }) {
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            LazyColumn(Modifier.padding(8.dp), state = rememberLazyListState(current.ordinal)) {
+                items(Rail.entries, key = { it.name }) { item ->
+                    Surface(onClick = { open = false; select(item) }, shape = RoundedCornerShape(14.dp),
+                        color = if (item == current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(item.icon, null, Modifier.size(20.dp))
+                            Text(item.localizedCaption(), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PasswordStatusBar(
+    status: Rail,
+    section: State<Char>,
+    sections: List<Char>,
+    labels: List<String>,
+    slow: Boolean,
+    onNavigate: (Int) -> Unit,
+    select: (Rail) -> Unit,
+) {
+    var processed by remember(status) { mutableIntStateOf(0) }
+    var details by remember(status.kind) { mutableStateOf(false) }
+    // Fixture transitions only. Leaving a state cancels any outstanding completion.
+    LaunchedEffect(status) {
+        if (status.runningBatch) {
+            repeat(BatchSize) { delay(550); processed++ }
+            select(when (status) {
+                Rail.Move -> Rail.Moved
+                Rail.Copy -> Rail.Copied
+                else -> Rail.Deleted
+            })
+        } else {
+            val next = when (status) {
+                Rail.MdbxSync -> Rail.Mdbx
+                Rail.Syncing -> Rail.Synced
+                Rail.Busy -> Rail.Reloaded
+                Rail.Loading, Rail.Previous, Rail.All, Rail.BwSync, Rail.Synced -> Rail.Path
+                else -> if (status.kind == Kind.Done) Rail.Path else return@LaunchedEffect
+            }
+            delay(3000)
+            select(next)
+        }
+    }
+    val motion = LocalExpansionAnimationsEnabled.current
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).animateMonicaContentSize()) {
+        // Never retain a previous path, status label or menu through a lock transition.
+        key(status.locked) {
+            AnimatedContent(status, contentKey = { it.path }, label = "passwordStatus", transitionSpec = {
+                val enter = if (motion) fadeIn(tween(160, delayMillis = 80)) else EnterTransition.None
+                val exit = if (motion) fadeOut(tween(90)) else ExitTransition.None
+                (enter togetherWith exit).using(null)
+            }) { item ->
+                if (item.path) {
+                    PasswordLocation(item, section, sections, labels, slow, onNavigate) { select(Rail.MdbxSync) }
+                } else {
+                    PasswordStatusContent(item, processed, select) { details = true }
+                }
+            }
+        }
+    }
+    if (details && status.kind == Kind.Batch) {
+        AlertDialog(onDismissRequest = { details = false }, title = { Text(status.localizedCaption()) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(labels.joinToString(" › "))
+                    if (status.runningBatch) BatchCount(processed)
+                }
+            },
+            confirmButton = { TextButton({ details = false }) { Text(stringResource(R.string.rail_close)) } })
+    }
+}
+
+@Composable
+private fun PasswordLocation(
+    status: Rail, section: State<Char>, sections: List<Char>, labels: List<String>,
+    slow: Boolean, onNavigate: (Int) -> Unit, sync: () -> Unit,
+) {
+    val motion = LocalExpansionAnimationsEnabled.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val expanded = status.kind == Kind.Mdbx && status != Rail.Mdbx
+        val available = maxWidth / LocalDensity.current.fontScale
+        val separate = status.kind == Kind.Mdbx && (available < 245.dp ||
+            (expanded && (labels.size > 2 || available < 320.dp)))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val letter = section.value
+                SectionLetterBadge(letter, sections.indexOf(letter).coerceAtLeast(0), motion)
+                PasswordPath(labels, onNavigate, Modifier.weight(1f))
+                if (slow) {
+                    val loading = stringResource(R.string.fm_loading)
+                    Box(Modifier.semantics { contentDescription = loading }) {
+                        FolderMark(Icons.Rounded.HourglassEmpty, busy = true, attention = false, motion = motion)
+                    }
+                }
+                if (status.kind == Kind.Mdbx && !separate) PasswordSync(status, sync)
+            }
+            if (separate) Box(Modifier.align(Alignment.End)) { PasswordSync(status, sync, separate = true) }
+        }
+    }
+}
+
+@Composable
+private fun PasswordSync(status: Rail, sync: () -> Unit, separate: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val tint = when {
+        status.error -> colors.errorContainer
+        status.attention -> colors.tertiaryContainer
+        else -> colors.secondaryContainer
+    }
+    val action = stringResource(R.string.rail_legacy_ui_sync_mdbx)
+    if (status == Rail.Mdbx) {
+        FilledTonalIconButton(onClick = sync) { Icon(Icons.Rounded.Sync, action, Modifier.size(20.dp)) }
+        return
+    }
+    val label = if (status == Rail.MdbxPending) stringResource(status.label, 3) else stringResource(status.label)
+    Surface(shape = RoundedCornerShape(18.dp), color = tint,
+        modifier = Modifier.widthIn(max = if (separate) Dp.Infinity else 136.dp).semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+        }) {
+        Row(Modifier.clickable(enabled = !status.busy, role = Role.Button, onClickLabel = action, onClick = sync)
+            .heightIn(min = 36.dp).padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
+            FolderMark(if (status == Rail.MdbxError) Icons.Rounded.Refresh else status.icon,
+                status.busy, status.error, LocalExpansionAnimationsEnabled.current)
+        }
+    }
+}
+
+@Composable
+private fun BatchCount(processed: Int) {
+    Text("$processed / $BatchSize", style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
+}
+
+@Composable
+private fun PasswordStatusContent(state: Rail, processed: Int, select: (Rail) -> Unit, details: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val motion = LocalExpansionAnimationsEnabled.current
+    val batch = state.kind == Kind.Batch
+    val tint = when {
+        state.error -> lerp(colors.surfaceContainer, colors.errorContainer, .58f)
+        state.attention -> colors.tertiaryContainer
+        state.locked || batch || state.kind == Kind.Done || state == Rail.Synced -> colors.primaryContainer
+        else -> colors.secondaryContainer
+    }
+    val interaction = if (batch) Modifier.clickable(role = Role.Button, onClick = details) else Modifier
+    Surface(color = tint, contentColor = if (state.error) colors.onErrorContainer else contentColorFor(tint),
+        shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().then(interaction).padding(start = 10.dp, end = 6.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                FolderMark(state.icon, state.busy, state.error || state.attention, motion)
+                Text(state.localizedCaption(), Modifier.weight(1f).padding(8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.titleSmall)
+                when {
+                    state.locked || state.kind == Kind.Retry -> {
+                        val label = if (state.locked) R.string.rail_kp_list_unlock else R.string.rail_retry
+                        Button(onClick = { select(if (state.locked) Rail.Path else Rail.Loading) },
+                            modifier = Modifier.widthIn(max = 144.dp).padding(vertical = 2.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = if (state.locked) colors.primary else colors.error,
+                                contentColor = if (state.locked) colors.onPrimary else colors.onError),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                            Text(stringResource(label))
+                        }
+                    }
+                    batch -> {
+                        if (state.runningBatch) BatchCount(processed)
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.padding(horizontal = 4.dp))
+                    }
+                    state.kind == Kind.Sync && !state.busy -> IconButton({ select(Rail.Syncing) }) {
+                        Icon(Icons.Rounded.Sync, stringResource(R.string.rail_legacy_ui_sync_keepass))
+                    }
+                    state.kind == Kind.Error || state.kind == Kind.Notice -> {
+                        if (state.kind == Kind.Error) IconButton({ select(Rail.Busy) }) {
+                            Icon(Icons.Rounded.Refresh, stringResource(R.string.rail_kp_file_reload))
+                        }
+                        IconButton({ select(Rail.Path) }) { Icon(Icons.Rounded.Close, stringResource(R.string.rail_close)) }
+                    }
+                }
+            }
+            if (state.runningBatch) {
+                val progress by animateFloatAsState(processed.toFloat() / BatchSize,
+                    animationSpec = if (motion) tween(350) else snap(), label = "batchProgress")
+                LinearProgressIndicator(progress = { progress },
+                    modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, bottom = 12.dp),
+                    color = colors.primary, trackColor = colors.primary.copy(alpha = .16f))
+            }
+        }
+    }
+}
