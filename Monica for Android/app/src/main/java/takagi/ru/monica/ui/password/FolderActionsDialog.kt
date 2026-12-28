@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 
 /** Shared folder action surface; persistence and confirmations stay with the owning database. */
@@ -76,7 +77,7 @@ internal fun FolderActionsDialog(
             }
         } },
         confirmButton = { CompositionLocalProvider(LocalDensity provides callerDensity) {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = hapticClick(onDismiss)) { Text(stringResource(R.string.cancel)) }
         } },
     )
 }
@@ -87,7 +88,7 @@ private data class FolderDialogAction(val label: String, val icon: ImageVector, 
 private fun FolderActionRow(action: FolderDialogAction, shape: RoundedCornerShape, destructive: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val contentColor = if (destructive) colors.error else colors.onSurface
-    Surface(onClick = action.onClick, shape = shape,
+    Surface(onClick = hapticClick(action.onClick), shape = shape,
         color = colors.surfaceContainerHighest,
         contentColor = contentColor, modifier = Modifier.fillMaxWidth().semantics { role = Role.Button }) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 10.dp),

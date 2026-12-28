@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.password.design.GroupGlyph
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -80,7 +81,7 @@ internal fun PasswordQuickFolderFlow(
             val editableCategory = shortcut.resolveEditableCategory(params.categories)
             MonicaExpressiveFilterChip(
                 selected = shortcut.targetFilter == params.currentFilter,
-                onClick = {
+                onClick = hapticClick {
                     if (params.categoryEditMode && !shortcut.isBack) {
                         // Never fall back to navigation while editing. The
                         // category list can briefly lag behind the shortcut
@@ -114,7 +115,7 @@ internal fun PasswordQuickFolderChipRow(
         params.quickFolderShortcuts.forEach { shortcut ->
             MonicaExpressiveFilterChip(
                 selected = shortcut.targetFilter == params.currentFilter,
-                onClick = {
+                onClick = hapticClick {
                     params.onSelectFilter(shortcut.resolveChipRowTarget(params.currentFilter))
                 },
                 label = shortcut.title,

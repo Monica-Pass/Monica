@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +54,7 @@ internal fun GroupSourceTiles(enabled: Boolean, onPage: (GroupIconPage) -> Unit)
                     val i = page.ordinal
                     val outer = 26.dp
                     val inner = 9.dp
-                    Surface(onClick = { onPage(page) }, enabled = enabled, color = fills[i],
+                    Surface(onClick = hapticClick { onPage(page) }, enabled = enabled, color = fills[i],
                         modifier = Modifier.weight(1f).fillMaxHeight().testTag("group_source_${page.name}"),
                         shape = RoundedCornerShape(if (i == 0) outer else inner, if (i == 1) outer else inner,
                             if (i == 3) outer else inner, if (i == 2) outer else inner)) {
@@ -113,7 +114,7 @@ private fun LibraryGrid(page: GroupIconPage, current: GroupArtwork?, onSelect: (
         else -> {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(sources.orEmpty(), key = { it.id }) { source ->
-                    FilterChip(selected = source == active, onClick = { selected = source.id },
+                    FilterChip(selected = source == active, onClick = hapticClick { selected = source.id },
                         label = { Text(source.name, maxLines = 1) }, border = null)
                 }
             }
@@ -132,7 +133,7 @@ private fun SourceSwitch(second: Boolean, firstTitle: Int, secondTitle: Int, onC
     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (right in listOf(false, true)) {
             val active = right == second
-            Surface(onClick = { onChange(right) }, shape = if (active) CircleShape else RoundedCornerShape(14.dp),
+            Surface(onClick = hapticClick { onChange(right) }, shape = if (active) CircleShape else RoundedCornerShape(14.dp),
                 color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = active; role = Role.Tab }) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -177,7 +178,7 @@ private fun InstalledGrid(current: GroupArtwork?, onSelect: (GroupArt) -> Unit) 
         val labelCounts = remember(packList) { packList.orEmpty().groupingBy { it.label }.eachCount() }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(packList.orEmpty(), key = { it.packageName }) { pack ->
-                FilterChip(selected = active == pack, onClick = { selectedPackage = pack.packageName },
+                FilterChip(selected = active == pack, onClick = hapticClick { selectedPackage = pack.packageName },
                     label = {
                         Column(Modifier.widthIn(max = 188.dp).padding(vertical = 6.dp)) {
                             Text(pack.label)
@@ -222,7 +223,7 @@ private fun SearchGrid(options: List<GroupArtwork.Option>, current: GroupArtwork
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
         placeholder = { Text(stringResource(R.string.custom_icon_search_hint)) },
         trailingIcon = {
-            if (query.isNotEmpty()) IconButton({ query = "" }) {
+            if (query.isNotEmpty()) IconButton(hapticClick { query = "" }) {
                 Icon(Icons.Rounded.Close, stringResource(R.string.clear_search))
             }
         }, colors = borderlessFieldColors())
@@ -270,7 +271,7 @@ private fun borderlessFieldColors() = TextFieldDefaults.colors(
 @Composable
 private fun IconTile(chosen: Boolean, enabled: Boolean, name: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick, enabled = enabled, shape = RoundedCornerShape(if (chosen) 30.dp else 18.dp),
+    Surface(hapticClick(onClick), enabled = enabled, shape = RoundedCornerShape(if (chosen) 30.dp else 18.dp),
         color = if (chosen) colors.primaryContainer else colors.surfaceContainer,
         modifier = Modifier.fillMaxWidth().semantics { selected = chosen; contentDescription = name }) {
         Box(contentAlignment = Alignment.Center) {
@@ -297,7 +298,7 @@ private fun EmojiGrid(current: GroupArtwork?, onSelect: (GroupArt) -> Unit) {
                     leadingIcon = { Icon(Icons.Rounded.EmojiEmotions, null) },
                     placeholder = { Text(stringResource(R.string.custom_icon_emoji_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {
-                        IconButton({ valid?.let(::choose) }, enabled = valid != null) {
+                        IconButton(hapticClick { valid?.let(::choose) }, enabled = valid != null) {
                             Icon(Icons.Rounded.Check, stringResource(R.string.custom_icon_use_emoji))
                         }
                     }, colors = borderlessFieldColors())

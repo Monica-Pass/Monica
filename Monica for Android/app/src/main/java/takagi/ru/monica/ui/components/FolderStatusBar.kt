@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.components
 
+import takagi.ru.monica.ui.haptic.hapticClick
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.animateColorAsState
@@ -96,7 +97,7 @@ internal fun FolderBatchStatus(
         modifier = modifier,
         busy = running,
         tone = tone,
-        action = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
+        action = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = hapticClick(onClick)) else Modifier,
         compactPath = compactPath,
     ) {
         if (running) Text("$processed / $total", style = MaterialTheme.typography.labelMedium)

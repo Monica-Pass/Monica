@@ -232,7 +232,7 @@ internal fun PasswordListTopSection(
                 } else if (isAuthenticated && !isArchiveView && !appSettings.passwordListQuickFolderPathBannerEnabled &&
                     selectedMdbxDatabase?.supports(MdbxCapability.REMOTE_SYNC) == true && mdbxViewModel != null
                 ) {
-                    IconButton(onClick = {
+                    IconButton(onClick = hapticClick {
                         if (selectedMdbxDatabase.mdbxPathShouldFlushPendingUpload()) {
                             mdbxViewModel.flushPendingVaultUpload(selectedMdbxDatabase.id)
                         } else {

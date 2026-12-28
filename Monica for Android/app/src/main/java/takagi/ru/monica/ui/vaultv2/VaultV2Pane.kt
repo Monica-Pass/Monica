@@ -5088,8 +5088,8 @@ internal fun VaultV2List(
 		) { index, folderRow ->
 			VaultV2FolderRow(
 				row = folderRow,
-				onClick = { if (canInteract()) onOpenFolder(folderRow.targetFilter) },
-				onLongClick = { if (canInteract()) onLongClickFolder(folderRow) },
+				onClick = { onOpenFolder(folderRow.targetFilter) },
+				onLongClick = { onLongClickFolder(folderRow) },
 				selected = selectedFolderKey == folderRow.key,
 				shape = GroupedItemDefaults.shape(index, folderRows.size),
 			)

@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.haptic.hapticClick
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.ui.password.design.GroupEditor
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
@@ -292,7 +294,7 @@ private fun QuickStatusKeePassSyncBar(state: QuickStatusKeePassSyncState) {
             tone = tone,
             busy = busy,
         ) {
-            IconButton(onClick = state.onSync, enabled = !busy, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = hapticClick(state.onSync), enabled = !busy, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.Sync, stringResource(R.string.legacy_ui_sync_keepass), Modifier.size(20.dp))
             }
         }
@@ -395,6 +397,22 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState, modifier: Modifier = 
 }
 
 @Composable
+internal fun Modifier.folderRowActions(onClick: (() -> Unit)?, onLongClick: (() -> Unit)?): Modifier {
+    val canInteract = takagi.ru.monica.ui.password.LocalKeePassListInteraction.current
+    val haptic = rememberHapticFeedback()
+    fun perform(action: (() -> Unit)?) {
+        if (action == null || !canInteract()) return
+        haptic.performLightClick()
+        action()
+    }
+    return combinedClickable(
+        hapticFeedbackEnabled = false,
+        onClick = { perform(onClick) },
+        onLongClick = onLongClick?.let { action -> { perform(action) } },
+    )
+}
+
+@Composable
 internal fun PasswordQuickFolderShortcutsSection(
     shortcuts: List<PasswordQuickFolderShortcut>,
     currentFilter: CategoryFilter,
@@ -402,14 +420,12 @@ internal fun PasswordQuickFolderShortcutsSection(
     groupEditor: GroupEditor,
     onNavigate: (CategoryFilter) -> Unit
 ) {
-    val canInteract = takagi.ru.monica.ui.password.LocalKeePassListInteraction.current
+    @Composable
     fun Modifier.folderActions(shortcut: PasswordQuickFolderShortcut): Modifier {
-        val edit = if (shortcut.isBack) null else groupEditor(shortcut.targetFilter)
-        return combinedClickable(
-            onClick = {
-                if (currentFilter != shortcut.targetFilter) onNavigate(shortcut.targetFilter)
-            },
-            onLongClick = edit?.let { open -> { if (canInteract()) open() } },
+        val target = shortcut.targetFilter
+        return folderRowActions(
+            onClick = if (target != currentFilter) ({ onNavigate(target) }) else null,
+            onLongClick = if (shortcut.isBack) null else groupEditor(target),
         )
     }
     if (useM3CardStyle) {

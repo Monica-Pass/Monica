@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordListQuickFilterItem
 import takagi.ru.monica.data.PasswordPageContentType
@@ -37,7 +38,7 @@ internal fun PasswordQuickFilterChip(
 ) {
     MonicaExpressiveFilterChip(
         selected = selected,
-        onClick = onClick,
+        onClick = hapticClick(onClick),
         label = label,
         modifier = modifier,
         interactionSource = interactionSource,

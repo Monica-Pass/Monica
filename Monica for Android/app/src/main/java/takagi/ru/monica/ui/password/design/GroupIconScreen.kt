@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
@@ -60,7 +61,7 @@ internal fun GroupIconScreen(
         TopAppBar(
             title = { Text(stringResource(page?.title ?: R.string.kp_folder_icon), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = {
-                IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                IconButton(hapticClick(onBack)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
             },
             actions = {
                 val showName = page == null && (selected != GroupIcon.Imported || art.source !is GroupArtwork.Emoji)
@@ -88,7 +89,7 @@ internal fun GroupIconScreen(
                     val active = custom == isCustom
                     val text = if (isCustom) R.string.color_scheme_custom else R.string.authenticator_layout_standard
                     val icon = if (isCustom) Icons.Rounded.PhotoLibrary else Icons.Rounded.GridView
-                    Surface(onClick = { custom = isCustom }, enabled = !importing,
+                    Surface(onClick = hapticClick { custom = isCustom }, enabled = !importing,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             .testTag(if (isCustom) "icons_custom" else "icons_standard")
                             .semantics { this.selected = active; role = Role.Tab },
@@ -121,7 +122,7 @@ internal fun GroupIconScreen(
                         Column(Modifier.padding(bottom = 10.dp)) {
                             GroupSourceTiles(!importing, onPage)
                             Spacer(Modifier.height(8.dp))
-                            FilledTonalButton(onImport, enabled = !importing, shapes = ButtonDefaults.shapes(),
+                            FilledTonalButton(hapticClick(onImport), enabled = !importing, shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("icon_import")) {
                                 if (importing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                                 else Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(22.dp))
@@ -140,7 +141,7 @@ internal fun GroupIconScreen(
                         val id = (option.source as? GroupArtwork.Vault)?.uuid
                         val chosen = selected == icon && id == (art.source as? GroupArtwork.Vault)?.uuid
                         Box {
-                            Surface(onClick = { onSelect(option) }, enabled = !importing,
+                            Surface(onClick = hapticClick { onSelect(option) }, enabled = !importing,
                                 shape = if (chosen) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(18.dp),
                                 color = if (chosen) colors.primaryContainer else colors.surfaceContainer,
                                 contentColor = if (chosen) colors.onPrimaryContainer else colors.onSurfaceVariant,

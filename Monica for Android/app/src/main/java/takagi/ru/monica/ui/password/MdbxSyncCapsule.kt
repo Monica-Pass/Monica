@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.ui.BitwardenVaultMotion
 import takagi.ru.monica.bitwarden.ui.rememberBitwardenVaultMotion
@@ -144,7 +145,7 @@ internal fun MdbxSyncCapsule(state: MdbxPathSyncState, busy: Boolean, modifier: 
                 interactionSource = interactions,
                 indication = ripple(color = ink),
                 role = Role.Button,
-                onClick = state.onSync,
+                onClick = hapticClick(state.onSync),
             )
             .padding(horizontal = 7.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,

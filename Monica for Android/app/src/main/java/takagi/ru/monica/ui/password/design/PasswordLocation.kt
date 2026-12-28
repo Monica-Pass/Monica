@@ -31,6 +31,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.ui.haptic.hapticClick
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.R
 import kotlinx.coroutines.delay
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
@@ -123,6 +125,7 @@ private fun LocationRow(
     status: PathSync?, section: String?, sectionIndex: Int, dateSort: Boolean,
 ) {
     val motion = LocalExpansionAnimationsEnabled.current
+    val haptic = rememberHapticFeedback()
     val labels = groups.map { it.title }
     val widths = if (groups.isEmpty()) PathWidths(0.dp, 0.dp) else measurePasswordPath(labels)
     val hasSync = status != null
@@ -161,7 +164,10 @@ private fun LocationRow(
                 } else SectionLetterBadge(section.ifBlank { "#" }, sectionIndex, motion)
             }
             if (groups.isNotEmpty()) PasswordPath(groups, widths, available - syncWidth, { target ->
-                if (target in groups && !target.isCurrent) onNavigate(target.targetFilter)
+                if (target in groups && !target.isCurrent) {
+                    haptic.performLightClick()
+                    onNavigate(target.targetFilter)
+                }
             }, { menuOpen = it }, Modifier.weight(1f).testTag("quick-folder-path"))
             else Spacer(Modifier.weight(1f))
             if (slow) {
@@ -171,7 +177,8 @@ private fun LocationRow(
                 }
             }
             if (status != null) {
-                PasswordSync(status, label, expandedWidth, showLabel, interactions, { revealed = true }, status.sync)
+                PasswordSync(status, label, expandedWidth, showLabel, interactions,
+                    onReveal = hapticClick { revealed = true }, sync = hapticClick(status.sync))
             }
         }
     }
@@ -211,7 +218,7 @@ private fun PasswordSync(
             interactionSource = interactions, indication = ripple(), role = Role.Button,
             enabled = !status.busy, onClickLabel = action, onClick = sync,
             onLongClickLabel = if (!showLabel) stringResource(R.string.expand) else null,
-            onLongClick = onReveal,
+            hapticFeedbackEnabled = false, onLongClick = onReveal,
         ).heightIn(min = 40.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             AnimatedVisibility(visible = showLabel, modifier = Modifier.weight(1f, fill = false),
                 enter = if (motion) expandHorizontally(expandFrom = Alignment.End, animationSpec = tween(PathMotionMillis)) + fadeIn(tween(180, 100)) else EnterTransition.None,

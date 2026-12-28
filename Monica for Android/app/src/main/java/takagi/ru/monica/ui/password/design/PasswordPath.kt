@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumb
 import takagi.ru.monica.viewmodel.CategoryFilter
 import takagi.ru.monica.R
@@ -192,7 +193,7 @@ private fun AnimatedContentScope.PathParents(
         label = "foldParents") { if (it == EnterExitState.Visible) 1f else 0f }
     val colors = MaterialTheme.colorScheme
     Box {
-        IconButton(onClick = { expanded = true }) {
+        IconButton(onClick = hapticClick { expanded = true }) {
             Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.password_picker_all_folders),
                 Modifier.size(34.dp).drawBehind {
                     val outline = ApprovalMorphingPolygonShape(morph, progress).createOutline(size, layoutDirection, this)

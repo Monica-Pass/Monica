@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.icons.EmojiIconText
 import takagi.ru.monica.ui.icons.InstalledIconCatalog
@@ -218,7 +219,10 @@ internal fun GroupIconButton(art: GroupArt, icons: Map<UUID, CustomIcon>, onSele
     val name = art.label(stringArrayResource(R.array.kp_folder_icon_names))
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(96.dp).testTag("form_icon")
-            .clickable(role = Role.Button) { focus.clearFocus(); open = true }
+            .clickable(role = Role.Button, onClick = hapticClick {
+                focus.clearFocus()
+                open = true
+            })
             .semantics { contentDescription = title; stateDescription = name },
             contentAlignment = Alignment.Center) {
             Surface(Modifier.fillMaxSize(), shape = MaterialShapes.Cookie9Sided.toShape(),

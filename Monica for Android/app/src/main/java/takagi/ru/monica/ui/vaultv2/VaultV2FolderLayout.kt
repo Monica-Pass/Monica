@@ -3,7 +3,7 @@ package takagi.ru.monica.ui.vaultv2
 import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import takagi.ru.monica.ui.folderRowActions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -494,7 +494,7 @@ private fun encodedKeePassPathSegments(path: String?): List<String> = path
 internal fun VaultV2FolderRow(
     row: VaultV2FolderRowModel,
     onClick: () -> Unit,
-    onLongClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
     selected: Boolean = false,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
@@ -527,7 +527,7 @@ internal fun VaultV2FolderRow(
             .heightIn(min = 68.dp)
             .testTag("vault_folder_${row.key}")
             .clip(shape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .folderRowActions(onClick, onLongClick),
         shape = shape,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = if (isSource) 1.dp else 0.dp,

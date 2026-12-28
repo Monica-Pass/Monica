@@ -1686,7 +1686,7 @@ private fun NativeBreadcrumbs(
     ) {
         chain.forEachIndexed { index, group ->
             TextButton(
-                onClick = { onOpenGroup(group) },
+                onClick = hapticClick { onOpenGroup(group) },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
                 group.artwork().Glyph(Modifier.size(18.dp))
@@ -1840,8 +1840,9 @@ internal fun NativeGroupCard(
         shape = shape,
         modifier = Modifier.fillMaxWidth().clip(shape).combinedClickable(
             interactionSource = null, indication = ripple(color = MaterialTheme.colorScheme.primary),
-            onClick = onOpen,
-            onLongClick = onStartDrag,
+            hapticFeedbackEnabled = false,
+            onClick = hapticClick(onOpen),
+            onLongClick = if (readOnly) null else hapticClick(onStartDrag),
         ),
         color = if (group.isInRecycleBin) {
             MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f)
@@ -1877,7 +1878,8 @@ internal fun NativeGroupCard(
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selected) {
-                        Checkbox(checked = true, onCheckedChange = { onToggleSelection() })
+                        val toggle = hapticClick(onToggleSelection)
+                        Checkbox(checked = true, onCheckedChange = { toggle() })
                     }
                     if (dragActive && dropTarget) {
                         Text(
@@ -1894,7 +1896,7 @@ internal fun NativeGroupCard(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Box {
-                        IconButton(onClick = { menuExpanded = true }) {
+                        IconButton(onClick = hapticClick { menuExpanded = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
@@ -1902,37 +1904,37 @@ internal fun NativeGroupCard(
                                 text = { Text(stringResource(R.string.keepass_native_create_subgroup)) },
                                 leadingIcon = { Icon(Icons.Default.CreateNewFolder, contentDescription = null) },
                                 enabled = !readOnly,
-                                onClick = { menuExpanded = false; onCreateChild() }
+                                onClick = hapticClick { menuExpanded = false; onCreateChild() }
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.keepass_native_rename_group)) },
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                 enabled = !readOnly,
-                                onClick = { menuExpanded = false; onRename() }
+                                onClick = hapticClick { menuExpanded = false; onRename() }
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.select)) },
                                 leadingIcon = { Icon(Icons.Default.Check, contentDescription = null) },
                                 enabled = !readOnly,
-                                onClick = { menuExpanded = false; onToggleSelection() }
+                                onClick = hapticClick { menuExpanded = false; onToggleSelection() }
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.move)) },
                                 leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) },
                                 enabled = !readOnly,
-                                onClick = { menuExpanded = false; onMove() }
+                                onClick = hapticClick { menuExpanded = false; onMove() }
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.keepass_native_group_properties)) },
                                 leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
                                 enabled = !readOnly,
-                                onClick = { menuExpanded = false; onProperties() }
+                                onClick = hapticClick { menuExpanded = false; onProperties() }
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.delete)) },
                                 leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
                                 enabled = !readOnly,
-                                onClick = { menuExpanded = false; onDelete() }
+                                onClick = hapticClick { menuExpanded = false; onDelete() }
                             )
                         }
                     }

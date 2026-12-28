@@ -18,6 +18,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 import takagi.ru.monica.keepass.KeePassFileState
 import takagi.ru.monica.security.SessionManager
@@ -148,12 +149,12 @@ internal fun KeePassFileStatus(actions: KeePassFileActions) {
         busy = actions.busy,
     ) {
         if (failed) {
-            IconButton(onClick = actions.reload, enabled = actions.available, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = hapticClick(actions.reload), enabled = actions.available, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.Refresh, stringResource(R.string.kp_file_reload), Modifier.size(20.dp))
             }
         }
         if (failed || conflicts) {
-            IconButton(onClick = actions.dismissStatus, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = hapticClick(actions.dismissStatus), modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.Close, stringResource(R.string.close), Modifier.size(18.dp))
             }
         }
@@ -178,7 +179,7 @@ private fun KeePassListStatus(transition: KeePassListTransition) {
     // A full-width action keeps the compact status height and a generous horizontal target.
     // clickable retains Compose's expanded minimum touch target without enlarging the layout.
     val actionModifier = if (action != null) Modifier
-        .clickable(role = Role.Button, onClickLabel = actionLabel, onClick = action)
+        .clickable(role = Role.Button, onClickLabel = actionLabel, onClick = hapticClick(action))
         .testTag(if (transition.locked) "keepass-list-unlock" else "keepass-list-retry") else Modifier
     val title = when {
         transition.locked -> stringResource(R.string.kp_list_locked)

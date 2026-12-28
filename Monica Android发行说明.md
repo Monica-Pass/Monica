@@ -33,7 +33,7 @@
 - **Steam Guard 激活前先加密保存并回读令牌。** 在线新建或迁入令牌只保存到本地库，以免目标库写入失败；完成后可手动移到其他库。激活结果不明确时，可在本地库找到「待确认激活」的令牌。导入 maFile 会检查账号和令牌冲突，避免占位 SteamID 导致账号被覆盖。
 - Steam 支持从令牌页或账号详情刷新登录状态，区分网络故障与登录过期。扫码和待批准登录共用核对界面，「记住此设备」默认关闭。确认请求支持预览、筛选和批量处理；库存可筛选可交易、可上架物品，并显示 Steam 提供的 CS2 磨损信息；市场分开显示买家支付和卖家实收。三个页面可切换账号、返回令牌页或添加账号。本地库配对后可手动发起 Wi-Fi 同步。 [#215](https://github.com/Monica-Pass/Monica/issues/215#issuecomment-7813324659) · [#224](https://github.com/Monica-Pass/Monica/issues/224)
 - 调整验证器标准卡片与双列磁贴，统一进度条模式减少留白，大字号下也能看到账号和下一组验证码。 [#227](https://github.com/Monica-Pass/Monica/pull/227)
-- 点击顶部菜单、搜索按钮或菜单项，展开或收起密码堆叠，以及展开卡叠时，都会按设置的强度震动一次。可在设置中关闭触觉反馈。
+- 点击顶部菜单、搜索按钮或菜单项，展开或收起密码堆叠，以及展开卡叠时，都会按设置的强度震动一次。浏览文件夹、点击路径栏或同步按钮、修改分组属性和选择图标时也有触觉反馈。可在设置中关闭。
 - 验证码到期前的最后 5 秒，每秒只轻震一下。快速切回验证器页面时会跳过间隔过短的提醒。
 
 ### 数据库同步与性能
@@ -85,7 +85,7 @@
 - **Steam Guard saves and verifies the encrypted authenticator before activation.** Online enrollment and transfers save to the local vault to avoid write failures in other vaults. You can move the authenticator afterward. If activation is uncertain, look for **Pending activation** in the local vault. maFile import checks for account and token conflicts so a placeholder SteamID cannot overwrite another account.
 - Check Steam sign-in status from the authenticator or account details, with separate messages for network failures and expired sessions. QR and pending sign-ins share a review screen, with **Remember this device** off by default. Confirmations support previews, filters and batch actions. Inventory filters tradable and marketable items and shows CS2 wear when Steam provides it. Market lists show what buyers pay and sellers receive. All three pages can switch accounts, return to the authenticator or add an account. Paired devices can trigger manual Wi-Fi sync for the local vault. [#215](https://github.com/Monica-Pass/Monica/issues/215#issuecomment-7813324659) · [#224](https://github.com/Monica-Pass/Monica/issues/224)
 - Standard authenticator cards and two-column tiles use space more efficiently, keeping the account and next code visible at larger font sizes. [#227](https://github.com/Monica-Pass/Monica/pull/227)
-- Get one haptic tap at your chosen strength when you use top bar menus or search buttons, expand or collapse a password stack, or open a wallet stack. You can turn off haptic feedback in Settings.
+- Get one haptic tap at your chosen strength when you use top bar menus or search buttons, expand or collapse a password stack, or open a wallet stack. The same feedback applies when navigating folders and breadcrumbs, tapping sync, editing group properties or choosing icons. You can turn it off in Settings.
 - The authenticator now gives one light tap per second in the last five seconds. Returning to the list skips taps that would come too close together.
 
 ### Database sync and performance

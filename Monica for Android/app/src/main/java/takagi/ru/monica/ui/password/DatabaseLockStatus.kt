@@ -24,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.data.bitwarden.BitwardenVault
@@ -124,7 +125,7 @@ internal fun DatabaseLockedStatusBar(status: DatabaseLockStatus, modifier: Modif
         icon = Icons.Default.Lock,
         modifier = modifier.testTag("database-locked-status"),
         tone = FolderTone.Locked,
-        action = Modifier.clickable(role = Role.Button, onClickLabel = unlock, onClick = status.onUnlock)
+        action = Modifier.clickable(role = Role.Button, onClickLabel = unlock, onClick = hapticClick(status.onUnlock))
             .testTag("database-unlock"),
     ) {
         Text(unlock, Modifier.padding(end = 6.dp), style = MaterialTheme.typography.labelMedium)

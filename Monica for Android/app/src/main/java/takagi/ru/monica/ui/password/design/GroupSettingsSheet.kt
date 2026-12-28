@@ -7,7 +7,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.ui.haptic.hapticClick
+import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.accountsync.*
 import takagi.ru.monica.bitwarden.ui.BitwardenExpandableSection
@@ -67,7 +69,7 @@ private fun GroupHeader(title: String, icon: ImageVector, active: Boolean, onDis
         Text(title, Modifier.weight(1f).padding(horizontal = 10.dp).semantics { heading() },
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         if (count != null) Text("$count", style = MaterialTheme.typography.labelLarge, color = cs.primary)
-        IconButton(onDismiss, Modifier.testTag("close")) {
+        IconButton(hapticClick(onDismiss), Modifier.testTag("close")) {
             Icon(Icons.Rounded.Close, stringResource(R.string.close))
         }
     }
@@ -220,12 +222,12 @@ private fun GroupSettingsForm(
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 FormCardHeader(Icons.Rounded.Event, expires, stringResource(R.string.keepass_entry_expires),
                     stringResource(if (expires) R.string.enabled else R.string.keepass_entry_never_expires),
-                    Modifier.toggleable(value = expires, role = Role.Switch, onValueChange = { expires = it }).testTag("form_expiry_switch")) {
+                    Modifier.hapticSwitchToggleable(value = expires, role = Role.Switch, onValueChange = { expires = it }).testTag("form_expiry_switch")) {
                     Switch(checked = expires, onCheckedChange = null, thumbContent = if (expires) ({ Icon(Icons.Rounded.Check, null, Modifier.size(SwitchDefaults.IconSize)) }) else null)
                 }
                 Reveal(open = expires) {
                     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        Surface(onClick = { showDatePicker = true }, shape = RoundedCornerShape(14.dp),
+                        Surface(onClick = hapticClick { showDatePicker = true }, shape = RoundedCornerShape(14.dp),
                             color = cs.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("form_expiry_date")) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -245,7 +247,7 @@ private fun GroupSettingsForm(
         val chevron by animateFloatAsState(if (advancedOpen) 180f else 0f, if (motionOn) motion.fastSpatialSpec() else snap(), label = "advChev")
         Surface(shape = RoundedCornerShape(20.dp), color = cs.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
-                Surface(onClick = { focus.clearFocus(); advancedOpen = !advancedOpen }, shape = RoundedCornerShape(20.dp), color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("group_advanced")) {
+                Surface(onClick = hapticClick { focus.clearFocus(); advancedOpen = !advancedOpen }, shape = RoundedCornerShape(20.dp), color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("group_advanced")) {
                     FormCardHeader(Icons.Rounded.Tune, customPolicy || advancedOpen, stringResource(R.string.advanced_options),
                         stringResource(if (customPolicy) R.string.color_scheme_custom else R.string.keepass_native_policy_inherit), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), customPolicy) {
                         Icon(Icons.Rounded.ExpandMore, null, Modifier.size(22.dp).rotate(chevron), tint = cs.onSurfaceVariant)
@@ -270,8 +272,8 @@ private fun GroupSettingsForm(
         DatePickerDialog(
             properties = androidx.compose.ui.window.DialogProperties(securePolicy = rememberDialogScreenshotPolicy()),
             onDismissRequest = { showDatePicker = false },
-            confirmButton = { TextButton(onClick = { state.selectedDateMillis?.let { expiryMillis = it }; showDatePicker = false }) { Text(stringResource(R.string.filter_panel_done)) } },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = hapticClick { state.selectedDateMillis?.let { expiryMillis = it }; showDatePicker = false }) { Text(stringResource(R.string.filter_panel_done)) } },
+            dismissButton = { TextButton(onClick = hapticClick { showDatePicker = false }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(state = state) }
     }
 }
@@ -285,9 +287,9 @@ private fun SheetFormLayout(
     Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = fields)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val btnPad = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-        FilledTonalButton(onClick = onDismiss, shapes = ButtonDefaults.shapes(), contentPadding = btnPad,
+        FilledTonalButton(onClick = hapticClick(onDismiss), shapes = ButtonDefaults.shapes(), contentPadding = btnPad,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("form_cancel")) { Text(cancelLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        Button(onClick = onConfirm, enabled = confirmEnabled, shapes = ButtonDefaults.shapes(), contentPadding = btnPad,
+        Button(onClick = hapticClick(onConfirm), enabled = confirmEnabled, shapes = ButtonDefaults.shapes(), contentPadding = btnPad,
             modifier = Modifier.weight(1.35f).heightIn(min = 48.dp).testTag("group_create")) {
             Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(confirmLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -363,7 +365,7 @@ private fun PolicySelector(
             val eR by animateDpAsState(if (active || idx == GroupPolicy.entries.lastIndex) 16.dp else 5.dp, if (motionOn) motion.fastSpatialSpec() else snap(), label = "pE")
             val bg by animateColorAsState(if (active) cs.secondaryContainer else cs.surfaceContainerHigh, if (motionOn) motion.fastEffectsSpec() else snap(), label = "pB")
             val fg by animateColorAsState(if (active) cs.onSecondaryContainer else cs.onSurfaceVariant, if (motionOn) motion.fastEffectsSpec() else snap(), label = "pF")
-            Surface(onClick = { onSelect(policy) }, color = bg, contentColor = fg, shape = RoundedCornerShape(sR, eR, eR, sR),
+            Surface(onClick = hapticClick { onSelect(policy) }, color = bg, contentColor = fg, shape = RoundedCornerShape(sR, eR, eR, sR),
                 modifier = Modifier.weight(1f).heightIn(min = 40.dp).semantics { this.selected = active; role = Role.RadioButton }.testTag("form_${tagPrefix}_${policy.name.lowercase()}")) {
                 Box(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Text(stringResource(policy.labelRes), style = MaterialTheme.typography.labelMedium, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)

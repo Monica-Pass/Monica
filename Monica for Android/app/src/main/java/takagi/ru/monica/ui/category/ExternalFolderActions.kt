@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
 import takagi.ru.monica.repository.ExternalFolderRepository
 import takagi.ru.monica.repository.ExternalFolderTarget
@@ -105,10 +106,10 @@ internal fun ExternalFolderActionDialogs(target: ExternalFolderTarget, onDismiss
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 } },
                 confirmButton = { TextButton(enabled = !busy && (action != "rename" || name.isNotBlank()),
-                    onClick = { submit { if (action == "rename") onRename(name.trim()) else onDelete() } }) {
+                    onClick = hapticClick { submit { if (action == "rename") onRename(name.trim()) else onDelete() } }) {
                     Text(stringResource(if (action == "rename") R.string.confirm else R.string.delete))
                 } },
-                dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+                dismissButton = { TextButton(enabled = !busy, onClick = hapticClick(onDismiss)) { Text(stringResource(R.string.cancel)) } }
             )
         }
     }

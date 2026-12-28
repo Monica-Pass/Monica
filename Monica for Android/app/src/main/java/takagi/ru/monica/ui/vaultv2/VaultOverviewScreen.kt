@@ -531,7 +531,7 @@ private fun OverviewFolderRow(folder: VaultOverviewFolder, sources: Map<String, 
                 else Icon(Icons.Default.Folder, null, tint = MaterialTheme.colorScheme.primary)
             },
             trailingContent = { Text(folder.count.toString(), style = MaterialTheme.typography.labelMedium) },
-            modifier = Modifier.clickable(role = Role.Button) { onClick(folder) }.testTag("overview_folder_${folder.key}"),
+            modifier = Modifier.clickable(role = Role.Button, onClick = hapticClick { onClick(folder) }).testTag("overview_folder_${folder.key}"),
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow))
     }
 }
