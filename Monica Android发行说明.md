@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 加快在文件较多的目录中保存本地外部 MDBX 密码。文件暂时无法打开时，前台会自动重试一次。诊断日志新增写回和读回校验耗时。
 - 修复保存密码后，本地外部 MDBX 文件仍在自动写回或刚写回完成时，列表误报「未同步」的问题。右上角只显示当前库的同步进度，短时间内返回列表可避免重复导入整库。
 - 优化 WebDAV、OneDrive 和 Google Drive 上的 KDBX 与 MDBX 同步。连续保存 KDBX 密码时，返回列表可复用待上传任务。MDBX 减少重复读取，分批并行检查已上传附件，缩短多设备和多附件库的同步等待。
 - 在 Monica 内连接的远端 KeePass 库中新增或编辑密码时，写入本机加密工作副本后即可返回列表。上传和读回验证在后台完成，列表会显示待上传、同步失败或冲突状态。
@@ -142,6 +143,7 @@
 
 ## English
 
+- Saving passwords to a local external MDBX file is faster in folders with many files. If the file is temporarily unavailable, Monica retries once in the foreground. Diagnostics now include write and readback verification times.
 - Fixed the password list showing “not synced” during or immediately after an automatic save to a local external MDBX file. The indicator now tracks the selected vault, and returning to the list shortly after a refresh avoids importing the entire vault again.
 - Improved KDBX and MDBX sync over WebDAV, OneDrive and Google Drive. Returning to the list after consecutive KDBX password saves reuses the pending upload. MDBX avoids redundant reads and checks previously uploaded attachments in parallel batches to reduce waiting on vaults with many devices or attachments.
 - When you add or edit a password in a remote KeePass vault connected through Monica, you can return to the list once the encrypted working copy is saved on your device. Monica uploads and verifies the file in the background. The list shows pending uploads, sync failures and conflicts.

@@ -3,6 +3,9 @@ package takagi.ru.monica.repository
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock.elapsedRealtime
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.IOException
@@ -106,9 +109,9 @@ internal class Mdbx2ExternalStorage(context: Context) {
                     ".mdbx2-external-merge-${UUID.randomUUID()}.mdbx"
                 )
                 try {
-                    val observed = fingerprintUri(targetUri)
-                    val needsMerge = knownIncludedFingerprint?.sameAs(observed) != true
-                    val stagedFingerprint = if (needsMerge) {
+                    // With no baseline, the copy below already fingerprints the provider bytes.
+                    val observed = knownIncludedFingerprint?.let { fingerprintUri(targetUri) }
+                    val stagedFingerprint = if (observed == null || !knownIncludedFingerprint.sameAs(observed)) {
                         val copied = copyDocumentAndFingerprint(targetUri, staged,
                             database.externalTreeUri?.takeIf(String::isNotBlank)?.let(Uri::parse))
                         if (!fingerprintUri(targetUri).sameAs(copied)) return@repeat
@@ -236,7 +239,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
                     ?: throw IllegalArgumentException("Cannot access selected MDBX2 directory")
                 val sourceName = queryDisplayName(sourceUri)
                     ?: throw IllegalArgumentException("Cannot determine selected MDBX2 file name")
-                directory.findFile("$sourceName$SIDECAR_SUFFIX")
+                findSidecar(directory, "$sourceName$SIDECAR_SUFFIX")
                     ?.takeIf(DocumentFile::isDirectory)
                     ?.let { sourceSidecar ->
                         copyDocumentDirectoryToFile(sourceSidecar, sidecarFor(targetFile))
@@ -439,14 +442,56 @@ internal class Mdbx2ExternalStorage(context: Context) {
                 destination = portableBackup.absolutePath
             )
             onPrepared(portableBackup)
+            val start = elapsedRealtime()
             val expected = resolver.openOutputStream(targetUri, "rwt")?.use { output ->
                 portableBackup.inputStream().buffered().use { input -> copyFingerprint(input, output) }
                     .also { output.flush() }
             } ?: throw IllegalStateException("Cannot open external MDBX2 file for writing")
-            return verifyPublishedMainFile(targetUri, expected)
+            val written = elapsedRealtime()
+            val verified = verifyPublishedMainFile(targetUri, expected)
+            MdbxDiagLogger.append("[MDBX2][external-file] at=${System.currentTimeMillis()} " +
+                "writeMs=${written - start} verifyMs=${elapsedRealtime() - written}")
+            return verified
         } finally {
             portableBackup.delete()
         }
+    }
+
+    // DocumentFile.findFile queries each sibling's name separately. Request the names
+    // in one directory query, then resolve just the matching child as a writable tree node.
+    private fun findSidecar(directory: DocumentFile, name: String): DocumentFile? {
+        val parent = directory.uri
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(parent, DocumentsContract.getDocumentId(parent))
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME)
+        val listing = try {
+            resolver.query(children, columns, null, null, null)
+        } catch (_: IllegalArgumentException) {
+            return directory.findFile(name)
+        } catch (_: UnsupportedOperationException) {
+            return directory.findFile(name)
+        } ?: throw IOException("External MDBX2 directory is unavailable")
+        // Some providers only support the ID projection. Close the cursor before falling back.
+        val match = listing.use { cursor ->
+            val idColumn = cursor.getColumnIndex(Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = cursor.getColumnIndex(Document.COLUMN_DISPLAY_NAME)
+            if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+                cursor.extras.getString(DocumentsContract.EXTRA_ERROR) != null) {
+                throw IOException("External MDBX2 directory listing is incomplete")
+            }
+            if (idColumn < 0 || nameColumn < 0) return@use null
+            var id: String? = null
+            while (cursor.moveToNext()) {
+                if (cursor.isNull(nameColumn)) return@use null
+                if (cursor.getString(nameColumn) == name) {
+                    check(id == null) { "Ambiguous external MDBX2 sidecar" }
+                    id = checkNotNull(cursor.getString(idColumn))
+                }
+            }
+            id ?: return null
+        } ?: return directory.findFile(name)
+        val uri = DocumentsContract.buildDocumentUriUsingTree(parent, match)
+        return directory.listFiles().singleOrNull { it.uri == uri }?.takeIf { it.name == name }
+            ?: throw IOException("External MDBX2 sidecar changed during lookup")
     }
 
     private fun mirrorLocalSidecar(
@@ -454,7 +499,7 @@ internal class Mdbx2ExternalStorage(context: Context) {
         targetDirectory: DocumentFile,
         sidecarName: String
     ) {
-        val existing = targetDirectory.findFile(sidecarName)
+        val existing = findSidecar(targetDirectory, sidecarName)
         if (!source.isDirectory || source.listFiles().isNullOrEmpty()) {
             existing?.delete()
             return
@@ -472,15 +517,18 @@ internal class Mdbx2ExternalStorage(context: Context) {
 
     private fun mirrorLocalDirectory(source: File, target: DocumentFile) {
         val localChildren = source.listFiles().orEmpty().associateBy(File::getName)
+        val existing = mutableMapOf<String, DocumentFile>()
         target.listFiles().forEach { remote ->
-            val name = remote.name
-            if (name == null || name !in localChildren) {
+            val name = checkNotNull(remote.name) { "Unnamed external MDBX2 blob" }
+            if (name !in localChildren) {
                 check(remote.delete()) { "Cannot remove stale external MDBX2 blob" }
+            } else {
+                check(existing.put(name, remote) == null) { "Ambiguous external MDBX2 blob" }
             }
         }
         localChildren.values.forEach { local ->
+            val current = existing[local.name]
             if (local.isDirectory) {
-                val current = target.findFile(local.name)
                 val child = when {
                     current == null -> target.createDirectory(local.name)
                     current.isDirectory -> current
@@ -491,7 +539,6 @@ internal class Mdbx2ExternalStorage(context: Context) {
                 } ?: throw IllegalStateException("Cannot create external MDBX2 blob directory")
                 mirrorLocalDirectory(local, child)
             } else {
-                val current = target.findFile(local.name)
                 val child = when {
                     current == null -> target.createFile(BLOB_MIME_TYPE, local.name)
                     current.isFile -> current

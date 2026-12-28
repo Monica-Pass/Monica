@@ -1,9 +1,11 @@
 package takagi.ru.monica.repository
 
 import android.content.Context
+import android.os.SystemClock.elapsedRealtime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.data.*
+import takagi.ru.monica.mdbx.MdbxDiagLogger
 import takagi.ru.monica.security.SecurityManager
 import java.io.File
 import java.security.MessageDigest
@@ -33,12 +35,13 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
     suspend fun drain(
         database: LocalMdbxDatabase,
         authorize: () -> Unit = mdbxAttachmentAuthorization()
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = timedPublication("drain") { stage ->
         authorize()
         val expected = MdbxOperationJournal.source(database)
         locks.withLock(database.id) {
+            stage("locked")
             repeat(3) {
-                if (flushLocked(database.id, expected, authorize) {}) return@withLock true
+                if (flushLocked(database.id, expected, authorize, afterStage = stage)) return@withLock true
             }
             false
         }
@@ -49,15 +52,16 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
         database: LocalMdbxDatabase,
         authorize: () -> Unit,
         updateProjection: suspend () -> Unit = {}
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = timedPublication("refresh") { stage ->
         val id = database.id
         val expected = MdbxOperationJournal.source(database)
         val complete = locks.withLock(id) {
+            stage("locked")
             authorize()
             // A recovered upload may predate an independent edit to the external document.
             val initial = states.read(database)
             val current = if (initial?.batch != null) {
-                flushLocked(id, expected, authorize) {}
+                flushLocked(id, expected, authorize, afterStage = stage)
                 states.read(database)
             } else initial
             // Check the document outside the native lease. Saves during this read will be
@@ -67,19 +71,46 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
                 authorize()
                 storage.fingerprintUri(android.net.Uri.parse(database.filePath))
             } else null
-            val published = flushLocked(id, expected, authorize, refresh = true, observed = observed) {}
+            stage("checked")
+            val published = flushLocked(id, expected, authorize, refresh = true, observed = observed, afterStage = stage)
             // A save can land while the provider is processing the frozen snapshot.
-            published || flushLocked(id, expected, authorize) {}
+            published || flushLocked(id, expected, authorize, afterStage = stage)
         }
         // The list may take longer to update than the transfer. Let other writers and the
         // worker run meanwhile, then settle any late save under the original authorization.
         authorize()
+        stage("projection-start")
         updateProjection()
+        stage("projected")
         authorize()
         val current = checkNotNull(dao.getDatabaseById(id))
         check(MdbxOperationJournal.source(current) == expected) { "MDBX source changed during refresh" }
-        if (complete && current.lastSyncStatus != MdbxSyncStatus.PENDING_UPLOAD.name) return@withContext true
-        locks.withLock(id) { flushLocked(id, expected, authorize) {} }
+        if (complete && current.lastSyncStatus != MdbxSyncStatus.PENDING_UPLOAD.name) return@timedPublication true
+        locks.withLock(id) { flushLocked(id, expected, authorize, afterStage = stage) }
+    }
+
+    // Cumulative offsets include lock contention and repeated batches. Never log provider
+    // messages, document identifiers or credentials in the exported diagnostics.
+    private suspend fun timedPublication(
+        operation: String,
+        block: suspend (suspend (String) -> Unit) -> Boolean
+    ): Boolean {
+        val start = elapsedRealtime()
+        val stages = StringBuilder()
+        var outcome = "interrupted"
+        try {
+            val complete = withContext(Dispatchers.IO) {
+                block { stage -> stages.append(" $stage=").append(elapsedRealtime() - start) }
+            }
+            outcome = if (complete) "complete" else "pending"
+            return complete
+        } catch (error: Exception) {
+            outcome = error.javaClass.simpleName
+            throw error
+        } finally {
+            MdbxDiagLogger.append("[MDBX2][external-$operation] at=${System.currentTimeMillis()} " +
+                "result=$outcome totalMs=${elapsedRealtime() - start} offsetsMs=$stages")
+        }
     }
 
     private suspend fun flushLocked(
@@ -161,9 +192,10 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
                         val checkpoint = snapshotCheckpoint
                         val upload = File(directory, "upload.mdbx")
                         portable.inputStream().use { input -> upload.outputStream().use { output -> input.copyTo(output); output.fd.sync() } }
+                        val files = materials(directory)
                         state = state.copy(batch = checkNotNull(state.batch).copy(phase = "publishing",
-                            files = materials(directory), published = checkpoint,
-                            previousTarget = storage.fingerprintKey(observed), upload = material(directory, upload)))
+                            files = files, published = checkpoint,
+                            previousTarget = storage.fingerprintKey(observed), upload = files.single { it.relative == upload.name }))
                         source(); states.write(initial, state)
                         afterStage("before-write")
                         source()

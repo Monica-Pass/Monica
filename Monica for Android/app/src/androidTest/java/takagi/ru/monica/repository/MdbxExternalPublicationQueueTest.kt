@@ -1,5 +1,6 @@
 package takagi.ru.monica.repository
 
+import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -39,6 +40,43 @@ class MdbxExternalPublicationQueueTest : MdbxAutofillFixture() {
             val vault = openVault(temporary.path, vaultPassword, "queue-readback")
             return try { readMdbxNativeBrowser(vault).objects.keys } finally { vault.close() }
         } finally { temporary.delete() }
+    }
+
+    @Test fun savingInCrowdedFolderDoesNotQueryEverySibling() = runBlocking {
+        val f = external()
+        try {
+            val tree = DocumentsContract.buildTreeDocumentUri(uri.authority!!, "crowded")
+            database.localMdbxDatabaseDao().updateDatabase(row(f).copy(externalTreeUri = tree.toString()))
+            fun siblingQueries() = context.contentResolver.call(uri, "sibling-queries", null, null)!!.getInt("count")
+            siblingQueries()
+            val id = save(f, "In crowded folder")
+            assertTrue(queue().drain(row(f)))
+            assertTrue(published().contains(id))
+            assertEquals(0, siblingQueries())
+        } finally { context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun crowdedFolderStillReadsAndWritesMatchingSidecar() = runBlocking {
+        val f = external()
+        val tree = DocumentsContract.buildTreeDocumentUri(uri.authority!!, "with-blob")
+        val blob = DocumentsContract.buildDocumentUriUsingTree(tree, "blob")
+        val directory = File(context.cacheDir, "sidecar-${UUID.randomUUID()}")
+        val copy = File(directory, "copy.mdbx")
+        val storage = Mdbx2ExternalStorage(context)
+        val resolver = context.contentResolver
+        try {
+            resolver.openOutputStream(blob, "wt")!!.use { it.write(byteArrayOf(1, 2)) }
+            storage.copyDocumentToOwnedFile(uri, copy, tree)
+            val local = File(directory, "copy.mdbx.blobs/blob")
+            assertArrayEquals(byteArrayOf(1, 2), local.readBytes())
+            local.writeBytes(byteArrayOf(3, 4))
+            storage.publish(row(f).copy(externalTreeUri = tree.toString()), copy)
+            assertArrayEquals(byteArrayOf(3, 4), resolver.openInputStream(blob)!!.use { it.readBytes() })
+        } finally {
+            directory.deleteRecursively()
+            resolver.delete(blob, null, null)
+            resolver.delete(uri, null, null)
+        }
     }
 
     @Test fun failedExternalWriteDoesNotFailLocalSaveAndRetryPublishesSameObject() = runBlocking {

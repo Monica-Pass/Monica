@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.*
 import takagi.ru.monica.repository.*
 import takagi.ru.monica.security.SecurityManager
+import java.io.FileNotFoundException
 import java.util.concurrent.TimeUnit
 
 /** SAF does not necessarily need connectivity. Native preparation waits for an authorized foreground. */
@@ -51,7 +52,15 @@ class MdbxExternalPublishWorker(context: Context, params: WorkerParameters) : Co
                     val dao = PasswordDatabase.getDatabase(app).localMdbxDatabaseDao()
                     val row = dao.getDatabaseById(id)
                     if (row != null && eligible(row)) {
-                        MdbxExternalPublicationQueue(app, dao, SecurityManager(app)).drain(row, authorize)
+                        val queue = MdbxExternalPublicationQueue(app, dao, SecurityManager(app))
+                        try {
+                            queue.drain(row, authorize)
+                        } catch (_: FileNotFoundException) {
+                            // SAF can temporarily refuse an open while the durable job is in backoff.
+                            // Reuse the original session and target. drain revalidates both under lock.
+                            delay(250)
+                            queue.drain(row, authorize)
+                        }
                     }
                 }
             }

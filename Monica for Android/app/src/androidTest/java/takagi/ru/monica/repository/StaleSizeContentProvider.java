@@ -6,8 +6,10 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
-import android.os.ParcelFileDescriptor;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
 
 import java.io.File;
@@ -15,8 +17,12 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class StaleSizeContentProvider extends ContentProvider {
+    private final AtomicInteger siblingQueries = new AtomicInteger();
+    private final AtomicBoolean failOnce = new AtomicBoolean();
     public static final String FILE_NAME = "stale-size-target.mdbx";
     public static final long STALE_REPORTED_SIZE = 1L;
     public static Uri uriFor(Context testContext, boolean corrupted) {
@@ -30,7 +36,13 @@ public final class StaleSizeContentProvider extends ContentProvider {
     }
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
+        if ("sibling-queries".equals(method)) {
+            Bundle result = new Bundle();
+            result.putInt("count", siblingQueries.getAndSet(0));
+            return result;
+        }
         if (!"write-fault".equals(method)) return super.call(method, arg, extras);
+        failOnce.set("once".equals(arg));
         Objects.requireNonNull(getContext()).getSharedPreferences("mdbx-test-fault", 0)
             .edit().putBoolean("fail", "enabled".equals(arg)).commit();
         return Bundle.EMPTY;
@@ -47,6 +59,32 @@ public final class StaleSizeContentProvider extends ContentProvider {
         String[] columns = projection != null
             ? projection
             : new String[] { OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE };
+        if (DocumentsContract.isTreeUri(uri)) {
+            MatrixCursor cursor = new MatrixCursor(columns);
+            String id = DocumentsContract.getDocumentId(uri);
+            if ("children".equals(uri.getLastPathSegment()) && "sidecar".equals(id)) {
+                cursor.newRow().add(Document.COLUMN_DOCUMENT_ID, "blob");
+            } else if ("children".equals(uri.getLastPathSegment())) {
+                for (int i = 0; i < 1024; i++) {
+                    cursor.newRow().add(Document.COLUMN_DOCUMENT_ID, "sibling-" + i)
+                        .add(OpenableColumns.DISPLAY_NAME, "other-" + i);
+                }
+                if ("with-blob".equals(id)) {
+                    cursor.newRow().add(Document.COLUMN_DOCUMENT_ID, "sidecar")
+                        .add(OpenableColumns.DISPLAY_NAME, FILE_NAME + ".blobs");
+                }
+            } else if ("sidecar".equals(id)) {
+                cursor.newRow().add(OpenableColumns.DISPLAY_NAME, FILE_NAME + ".blobs")
+                    .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR);
+            } else if ("blob".equals(id)) {
+                cursor.newRow().add(OpenableColumns.DISPLAY_NAME, "blob")
+                    .add(Document.COLUMN_MIME_TYPE, "application/octet-stream");
+            } else {
+                siblingQueries.incrementAndGet();
+                cursor.newRow().add(OpenableColumns.DISPLAY_NAME, "other-" + uri.getLastPathSegment());
+            }
+            return cursor;
+        }
         Object[] row = new Object[columns.length];
         for (int index = 0; index < columns.length; index++) {
             if (OpenableColumns.DISPLAY_NAME.equals(columns[index])) {
@@ -72,7 +110,7 @@ public final class StaleSizeContentProvider extends ContentProvider {
 
     @Override
     public int delete(Uri uri, String selection, String[] selectionArgs) {
-        return backingFile().delete() ? 1 : 0;
+        return backingFile(uri).delete() ? 1 : 0;
     }
 
     @Override
@@ -82,9 +120,10 @@ public final class StaleSizeContentProvider extends ContentProvider {
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+        if (mode.contains("w") && failOnce.getAndSet(false)) throw new FileNotFoundException("synthetic transient failure");
         if (mode.contains("w") && Objects.requireNonNull(getContext()).getSharedPreferences("mdbx-test-fault", 0)
                 .getBoolean("fail", false)) throw new FileNotFoundException("synthetic publication failure");
-        File file = backingFile();
+        File file = backingFile(uri);
         File parent = file.getParentFile();
         if (parent != null) {
             parent.mkdirs();
@@ -132,7 +171,7 @@ public final class StaleSizeContentProvider extends ContentProvider {
         }
     }
 
-    private File backingFile() {
-        return new File(Objects.requireNonNull(getContext()).getFilesDir(), FILE_NAME);
+    private File backingFile(Uri uri) {
+        return new File(Objects.requireNonNull(getContext()).getFilesDir(), DocumentsContract.isTreeUri(uri) ? "test-blob" : FILE_NAME);
     }
 }

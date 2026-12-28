@@ -27,6 +27,8 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
 
     @Test fun newSaveAfterProviderRecoversDoesNotWaitForPreviousBackoff() = exercise(true)
 
+    @Test fun transientOpenFailureDuringBackoffRecoversWithoutAnotherSave() = exercise(true, failOnce = true)
+
     @Test fun lockBeforeQueuedPublicationDefersUntilUnlockRecovery() = exercise(false, "lock")
 
     @Test fun backgroundBeforeQueuedPublicationDefersUntilForegroundRecovery() = exercise(false, "background")
@@ -44,7 +46,8 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
     private fun exercise(
         recoverFromFailure: Boolean = false,
         revoke: String? = null,
-        open: Open? = null
+        open: Open? = null,
+        failOnce: Boolean = false
     ) = runBlocking {
         SessionManager.markUnlocked()
         Mdbx2NativeReadSessions.updateForeground(true)
@@ -144,7 +147,7 @@ class MdbxAutomaticPublicationTest : MdbxAutofillFixture() {
                         it.runAttemptCount > 0 && it.state == androidx.work.WorkInfo.State.ENQUEUED
                     }) delay(100)
                 }
-                context.contentResolver.call(uri, "write-fault", "disabled", null)
+                context.contentResolver.call(uri, "write-fault", if (failOnce) "once" else "disabled", null)
             }
             repeat(3) { index ->
                 val started = android.os.SystemClock.elapsedRealtime()
