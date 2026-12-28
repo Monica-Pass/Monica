@@ -1,11 +1,8 @@
 package design.monica.details.sheetlab
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.focus.FocusRequester
@@ -87,9 +84,25 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
     val choosing = selected.isNotEmpty()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var path by rememberSaveable { mutableStateOf(listOf(R.string.fm_root, R.string.fm_accounts)) }
+    val listState = rememberLazyListState()
     fun dismissSearch() { searching = false; query = "" }
-    BackHandler(searching && !choosing) { dismissSearch() }
-    BackHandler(choosing) { selected = emptyList() }
+    fun navigate(destination: List<Int>) {
+        selected = emptyList()
+        dismissSearch()
+        onlyFavorites = false
+        path = destination
+        listState.requestScrollToItem(0)
+    }
+    fun back() {
+        when {
+            choosing -> selected = emptyList()
+            searching -> dismissSearch()
+            path.size > 1 -> navigate(path.dropLast(1))
+            else -> onBack()
+        }
+    }
+    BackHandler(choosing || searching || path.size > 1, onBack = ::back)
     Scaffold(topBar = {
         TopAppBar(
             title = {
@@ -107,7 +120,7 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
                     LaunchedEffect(focus) { focus.requestFocus() }
                 } else Text(if (choosing) stringResource(R.string.pc_selected, selected.size) else stringResource(R.string.pc_title))
             },
-            navigationIcon = { IconButton({ if (choosing) selected = emptyList() else if (searching) dismissSearch() else onBack() }) { Icon(if (choosing) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.df_back)) } },
+            navigationIcon = { IconButton(::back) { Icon(if (choosing) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.df_back)) } },
             actions = {
                 if (!choosing) IconToggleButton(onlyFavorites, { onlyFavorites = it }, enabled = favorites.isNotEmpty()) {
                     Icon(if (onlyFavorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -116,27 +129,50 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
             },
         )
     }) { inset ->
-        val listState = rememberLazyListState()
-        val visible = remember(entries, onlyFavorites, favorites, query) {
+        val children = when {
+            onlyFavorites || searching -> emptyList()
+            path.last() == R.string.fm_root -> listOf(R.string.fm_accounts, R.string.pc_work)
+            path.last() == R.string.pc_work -> listOf(R.string.pc_shared)
+            path.last() == R.string.pc_shared -> listOf(R.string.pc_long)
+            path.last() == R.string.pc_long -> listOf(R.string.pc_dev)
+            else -> emptyList()
+        }
+        val folderLabels = path.drop(1).filterNot { it == R.string.fm_accounts }.map { stringResource(it) }
+        val visible = remember(entries, onlyFavorites, favorites, query, folderLabels) {
             val candidates = when {
                 onlyFavorites -> favorites
                 query.isBlank() -> samples.indices.toList()
                 else -> entries.indices.toList()
             }
-            candidates.filter { entries[it].run { (name + " " + account.orEmpty()).contains(query.trim(), ignoreCase = true) } }
+            candidates.filter { index ->
+                val entry = entries[index]
+                entry.labels.containsAll(folderLabels) &&
+                    (entry.name + " " + entry.account.orEmpty()).contains(query.trim(), ignoreCase = true)
+            }
                 .sortedWith(compareBy({ entries[it].section == '#' }, { entries[it].name }))
         }
         val sections = remember(visible, entries) { visible.map { entries[it].section }.distinct() }
-        val section = remember(listState, entries, visible) {
+        val section = remember(listState, entries, visible, children.size) {
             derivedStateOf {
-                val first = visible.getOrNull(listState.firstVisibleItemIndex) ?: visible.firstOrNull()
+                val first = visible.getOrNull(listState.firstVisibleItemIndex - children.size) ?: visible.firstOrNull()
                 first?.let { entries[it].section } ?: '#'
             }
         }
         Column(Modifier.fillMaxSize().padding(inset)) {
-            PasswordSectionPath(section, sections)
+            PasswordSectionPath(section, sections, path.map { stringResource(it) }) { navigate(path.take(it + 1)) }
             ElasticPullList(Modifier.weight(1f), listState, enabled = !choosing && !searching,
                 onSearch = { searching = true }) {
+                items(children, key = { "folder-$it" }) { folder ->
+                    Surface(onClick = { navigate(path + folder) }, enabled = !choosing,
+                        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(folder), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                        }
+                    }
+                }
                 items(visible, key = { it }) { index ->
                     @Composable
                     fun EntryCard(id: Int, inner: Boolean = false, modifier: Modifier = Modifier) {
@@ -172,30 +208,17 @@ internal fun PasswordCardsDemo(onBack: () -> Unit) {
 }
 
 @Composable
-private fun PasswordSectionPath(section: State<Char>, sections: List<Char>) {
-    val colors = MaterialTheme.colorScheme
+private fun PasswordSectionPath(
+    section: State<Char>, sections: List<Char>, labels: List<String>, onNavigate: (Int) -> Unit,
+) {
     QuickStatusBar(
-        itemSpacing = 4.dp,
+        itemSpacing = 8.dp,
         indicator = {
             val letter = section.value
             SectionLetterBadge(letter, sections.indexOf(letter).coerceAtLeast(0), LocalExpansionAnimationsEnabled.current)
         },
         breadcrumb = {
-            Row(
-                Modifier.weight(1f).background(colors.surfaceVariant.copy(alpha = .35f), RoundedCornerShape(14.dp))
-                    .heightIn(min = 42.dp).padding(6.dp).horizontalScroll(rememberScrollState(), reverseScrolling = true),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.fm_root),
-                    Modifier.background(colors.secondaryContainer.copy(alpha = .68f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    color = colors.onSecondaryContainer, style = MaterialTheme.typography.labelMedium)
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.fm_accounts),
-                    Modifier.background(colors.primaryContainer, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelMedium)
-            }
+            PasswordPath(labels, onNavigate, Modifier.weight(1f))
         },
     )
 }
