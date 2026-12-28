@@ -129,20 +129,21 @@ class HapticFeedbackHelper(
         }
     }
 
-    /**
-     * 验证器倒计时临近到期时的提示。
-     *
-     * 与下拉阈值一样直接走振动器：部分设备不响应 View 层 CLOCK_TICK，
-     * 而倒计时提示需要在列表无焦点时也能触发。
-     */
-    fun performCountdownTick() {
-        if (!isAvailable) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator?.vibrate(VibrationEffect.createWaveform(VibrationPatterns.TICK, -1))
+    // One short pulse per beat. The pull gesture keeps its separate double pulse.
+    private val countdownTick by lazy {
+        val motor = requireNotNull(vibrator)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+                motor.areAllEffectsSupported(VibrationEffect.EFFECT_TICK) == Vibrator.VIBRATION_EFFECT_SUPPORT_YES)
+        ) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
         } else {
-            @Suppress("DEPRECATION")
-            vibrator?.vibrate(VibrationPatterns.TICK, -1)
+            VibrationEffect.createOneShot(16L, if (motor.hasAmplitudeControl()) 50 else VibrationEffect.DEFAULT_AMPLITUDE)
         }
+    }
+
+    fun performCountdownTick() {
+        if (isAvailable) vibrator?.vibrate(countdownTick)
     }
 
     /**

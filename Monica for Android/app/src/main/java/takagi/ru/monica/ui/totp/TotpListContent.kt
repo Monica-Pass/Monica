@@ -3,6 +3,7 @@ package takagi.ru.monica.ui
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import android.app.Activity
+import android.os.SystemClock
 import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -210,6 +211,9 @@ import sh.calvin.reorderable.rememberReorderableLazyGridState
 import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.util.TotpGenerator
 import takagi.ru.monica.data.model.OtpType
+
+// Shared on the main thread so re-entering the list cannot replay the last tick.
+private val countdownVibrationGate = TotpCountdownVibrationGate()
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -443,7 +447,10 @@ fun TotpListContent(
             ui.isScreenResumed.value &&
             appSettings.isPlusActivated &&
             appSettings.validatorVibrationEnabled &&
-            ui.vibrationGate.shouldVibrate(sharedTickSeconds, expiringRemainingSeconds)
+            sharedTickSeconds == System.currentTimeMillis() / 1000L &&
+            countdownVibrationGate.shouldVibrate(
+                sharedTickSeconds, SystemClock.elapsedRealtime(), expiringRemainingSeconds
+            )
         ) {
             haptic.performCountdownTick()
         }
@@ -1084,7 +1091,6 @@ private class TotpListUiState(
     val itemToShowQr = mutableStateOf<takagi.ru.monica.data.SecureItem?>(null)
     val showTopActionsMenu = mutableStateOf(false)
     val categoryPillBoundsInWindow = mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
-    val vibrationGate = TotpCountdownVibrationGate()
     val isScreenResumed = mutableStateOf(initialResumed)
 }
 
