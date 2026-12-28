@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
@@ -100,7 +101,7 @@ private class PullMotion(val threshold: Float, val scope: CoroutineScope, val mo
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ElasticPullList(
-    modifier: Modifier, enabled: Boolean, onSearch: () -> Unit,
+    modifier: Modifier, listState: LazyListState, enabled: Boolean, onSearch: () -> Unit,
     content: LazyListScope.() -> Unit,
 ) {
     val threshold = with(LocalDensity.current) { 64.dp.toPx() }
@@ -148,7 +149,7 @@ internal fun ElasticPullList(
             }, tint = if (armed) colors.onPrimary else colors.onSecondaryContainer)
         }
         LazyColumn(Modifier.fillMaxSize().graphicsLayer { translationY = state.y },
-            overscrollEffect = null, contentPadding = PaddingValues(12.dp, 6.dp),
+            state = listState, overscrollEffect = null, contentPadding = PaddingValues(12.dp, 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
     }
 }

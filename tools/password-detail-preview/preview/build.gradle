@@ -27,6 +27,8 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/components/ExpressiveScrollbarAxis.kt',
             'takagi/ru/monica/ui/components/ExpressiveTopBar.kt',
             'takagi/ru/monica/ui/components/MonicaExpansion.kt',
+            'takagi/ru/monica/ui/components/QuickStatusBar.kt',
+            'takagi/ru/monica/ui/common/selection/SelectionActionSlot.kt',
             'takagi/ru/monica/ui/components/MonicaSlider.kt',
             'takagi/ru/monica/ui/components/SliderWheelShape.kt',
             'takagi/ru/monica/ui/components/StartupSearch.kt',
@@ -53,7 +55,8 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/password/PasswordStackHeader.kt',
             'takagi/ru/monica/ui/password/PasswordStackContent.kt',
             'takagi/ru/monica/ui/password/PasswordStackToggleButton.kt'
-        filesMatching(['**/CardFaceCropper.kt', '**/ExpressiveTopBar.kt', '**/MonetPalette.kt', '**/BitwardenVaultMotion.kt', '**/PasswordStack*.kt']) {
+        filesMatching(['**/CardFaceCropper.kt', '**/ExpressiveTopBar.kt', '**/MonetPalette.kt', '**/BitwardenVaultMotion.kt',
+                       '**/PasswordStack*.kt', '**/PasswordCardEndAction.kt']) {
             filter { line ->
                 line == 'import takagi.ru.monica.R' ? 'import design.monica.details.R' :
                     line.replace('bitwardenMotionEnabled()', 'design.monica.details.approvaldesign.LocalApprovalMotionEnabled.current')
@@ -73,7 +76,7 @@ def copyQuickSetupResources = tasks.register('copyQuickSetupResources', QuickSet
         eachFile { it.path = "drawable-nodpi/sync_${it.name}" }
         includeEmptyDirs = false
     }
-    def topBarKeys = '''search refresh clear_search topbar_close_search topbar_search_hint no_results
+    def topBarKeys = '''search refresh clear_search topbar_close_search topbar_search_hint no_results filter_keepass
         steam_switch_account steam_section_confirmations steam_section_inventory steam_section_market
         steam_search_confirmations_hint steam_search_inventory_hint steam_search_market_hint'''.tokenize().toSet()
     def railKeys = '''kp_list_loading kp_list_loading_databases kp_list_preview kp_list_locked
