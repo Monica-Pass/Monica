@@ -1,15 +1,21 @@
 package design.monica.details.sheetlab
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,10 +35,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -144,32 +153,62 @@ private fun PasswordLocation(
     slow: Boolean, onNavigate: (Int) -> Unit, sync: () -> Unit,
 ) {
     val motion = LocalExpansionAnimationsEnabled.current
+    val widths = measurePasswordPath(labels)
+    val hasSync = status.kind == Kind.Mdbx
+    val label = when {
+        !hasSync || status == Rail.Mdbx -> ""
+        status == Rail.MdbxPending -> stringResource(status.label, 3)
+        else -> stringResource(status.label)
+    }
+    val labelPixels = rememberTextMeasurer().measure(label, MaterialTheme.typography.labelMedium, maxLines = 1).size.width
+    val labelWidth = with(LocalDensity.current) { labelPixels.toDp() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val expanded = status.kind == Kind.Mdbx && status != Rail.Mdbx
-        val available = maxWidth / LocalDensity.current.fontScale
-        val separate = status.kind == Kind.Mdbx && (available < 245.dp ||
-            (expanded && (labels.size > 2 || available < 320.dp)))
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val letter = section.value
-                SectionLetterBadge(letter, sections.indexOf(letter).coerceAtLeast(0), motion)
-                PasswordPath(labels, onNavigate, Modifier.weight(1f))
-                if (slow) {
-                    val loading = stringResource(R.string.fm_loading)
-                    Box(Modifier.semantics { contentDescription = loading }) {
-                        FolderMark(Icons.Rounded.HourglassEmpty, busy = true, attention = false, motion = motion)
-                    }
-                }
-                if (status.kind == Kind.Mdbx && !separate) PasswordSync(status, sync)
+        // Decide both destinations before the animation starts. Intermediate widths must not
+        // toggle the breadcrumb layout again while the sync label is sliding in or out.
+        val available = maxWidth - 40.dp - (if (slow) 36.dp else 0.dp) - (if (hasSync) 8.dp else 0.dp)
+        // The 48dp icon target stays anchored. The label adds its width and 10dp padding.
+        val preferredWidth = labelWidth + 58.dp
+        val expandedWidth = minOf(preferredWidth, maxOf(48.dp, available - 80.dp))
+        val compact = widths.total + preferredWidth > available
+        var revealed by remember(labels, status, compact) { mutableStateOf(false) }
+        var menuOpen by remember { mutableStateOf(false) }
+        val interactions = remember { MutableInteractionSource() }
+        val pressed by interactions.collectIsPressedAsState()
+        LaunchedEffect(revealed, pressed, menuOpen) {
+            if (revealed && !pressed && !menuOpen) {
+                delay(3000)
+                revealed = false
             }
-            if (separate) Box(Modifier.align(Alignment.End)) { PasswordSync(status, sync, separate = true) }
+        }
+        val showLabel = label.isNotEmpty() && (!compact || revealed)
+        val syncWidth = when {
+            !hasSync -> 0.dp
+            showLabel -> expandedWidth
+            else -> 48.dp
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val letter = section.value
+            SectionLetterBadge(letter, sections.indexOf(letter).coerceAtLeast(0), motion)
+            PasswordPath(labels, widths, available - syncWidth, onNavigate, { menuOpen = it }, Modifier.weight(1f))
+            if (slow) {
+                val loading = stringResource(R.string.fm_loading)
+                Box(Modifier.semantics { contentDescription = loading }) {
+                    FolderMark(Icons.Rounded.HourglassEmpty, busy = true, attention = false, motion = motion)
+                }
+            }
+            if (hasSync) {
+                PasswordSync(status, label, expandedWidth, showLabel, interactions, { revealed = true }, sync)
+            }
         }
     }
 }
 
 @Composable
-private fun PasswordSync(status: Rail, sync: () -> Unit, separate: Boolean = false) {
+private fun PasswordSync(
+    status: Rail, label: String, expandedWidth: Dp, showLabel: Boolean,
+    interactions: MutableInteractionSource, onReveal: () -> Unit, sync: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val tint = when {
         status.error -> colors.errorContainer
@@ -181,17 +220,35 @@ private fun PasswordSync(status: Rail, sync: () -> Unit, separate: Boolean = fal
         FilledTonalIconButton(onClick = sync) { Icon(Icons.Rounded.Sync, action, Modifier.size(20.dp)) }
         return
     }
-    val label = if (status == Rail.MdbxPending) stringResource(status.label, 3) else stringResource(status.label)
-    Surface(shape = RoundedCornerShape(18.dp), color = tint,
-        modifier = Modifier.widthIn(max = if (separate) Dp.Infinity else 136.dp).semantics(mergeDescendants = true) {
+    val motion = LocalExpansionAnimationsEnabled.current
+    val style = MaterialTheme.typography.labelMedium
+    val shape = RoundedCornerShape(50)
+    Surface(shape = shape, color = tint, modifier = Modifier
+        .widthIn(max = expandedWidth)
+        .minimumInteractiveComponentSize()
+        .padding(horizontal = 4.dp)
+        .semantics(mergeDescendants = true) {
+            contentDescription = label
             liveRegion = LiveRegionMode.Polite
         }) {
-        Row(Modifier.clickable(enabled = !status.busy, role = Role.Button, onClickLabel = action, onClick = sync)
-            .heightIn(min = 36.dp).padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
-            FolderMark(if (status == Rail.MdbxError) Icons.Rounded.Refresh else status.icon,
-                status.busy, status.error, LocalExpansionAnimationsEnabled.current)
+        Row(Modifier.combinedClickable(
+            interactionSource = interactions, indication = ripple(), role = Role.Button,
+            enabled = !status.busy, onClickLabel = action, onClick = sync,
+            onLongClickLabel = if (!showLabel) stringResource(R.string.qs_expand) else null,
+            onLongClick = onReveal,
+        ).heightIn(min = 40.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(visible = showLabel, modifier = Modifier.weight(1f, fill = false),
+                enter = if (motion) expandHorizontally(expandFrom = Alignment.End, animationSpec = tween(PathMotionMillis)) + fadeIn(tween(180, 100)) else EnterTransition.None,
+                exit = if (motion) shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = tween(PathMotionMillis)) + fadeOut(tween(140)) else ExitTransition.None) {
+                Text(label, Modifier.padding(start = 6.dp, end = 4.dp).clearAndSetSemantics {},
+                    style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (status.busy) {
+                FolderMark(status.icon, busy = true, attention = false, motion = motion)
+            } else {
+                Icon(if (status == Rail.MdbxError) Icons.Rounded.Refresh else status.icon,
+                    null, Modifier.size(28.dp).padding(3.dp))
+            }
         }
     }
 }
