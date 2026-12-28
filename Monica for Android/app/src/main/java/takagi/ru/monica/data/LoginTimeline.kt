@@ -20,6 +20,7 @@ data class LoginTimelineRow(
     val updatedAt: Long,
     val deletedAt: Long?,
     val bitwardenId: Long?,
+    val loginType: String = "PASSWORD",
 )
 
 data class LoginTimelineChange(val id: Long, val itemId: Long, val operation: String, val timestamp: Long)

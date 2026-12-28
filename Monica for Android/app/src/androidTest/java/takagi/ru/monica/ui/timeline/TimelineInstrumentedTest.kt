@@ -29,7 +29,9 @@ class TimelineInstrumentedTest {
         password = "synthetic", notes = "First note")
 
     @Before fun prepare() = runBlocking {
-        org.junit.Assume.assumeTrue(context.packageName.endsWith(".uiprobe"))
+        org.junit.Assume.assumeTrue(context.packageName.endsWith(".uiprobe") ||
+            (context.packageName.endsWith(".folderbackupwebdav") &&
+                context.packageName == InstrumentationRegistry.getArguments().getString("isolatedPackage")))
         check(SecureStorageStartup.prepareWithRetry(context) is SecureStartupResult.Ready)
         val security = SecurityManager(context)
         check(!security.isMasterPasswordSet())
@@ -97,6 +99,41 @@ class TimelineInstrumentedTest {
         logs.insert(note.log.copy(changesJson = "{}"))
         assertTrue(runCatching { journal.restore(note, TimelineAccess()) }.isFailure)
         assertEquals("Second note", entries.getPasswordEntryById(id)?.notes)
+    }
+
+    @Test fun deletedPasskeyOpensItsOwnTrashSheetAndRestoresSigning() {
+        val fixture = takagi.ru.monica.credentialexchange.TransferFixture()
+        try {
+            val row = runBlocking {
+                val key = takagi.ru.monica.credentialexchange.TargetedImportCoordinator.exchangeContent(fixture.decoded())
+                    .passkeys.single().copy(id = 0, boundPasswordId = null, rpName = fixture.prefix)
+                fixture.passkeys.savePasskey(key)
+                val persisted = fixture.db.passkeyDao().getLocalPasskeyById(key.credentialId)!!
+                val model = takagi.ru.monica.viewmodel.PasskeyViewModel(fixture.passkeys, context,
+                    strings = takagi.ru.monica.utils.AppLocaleStringResolver(context))
+                model.deletePasskey(persisted).getOrThrow()
+                assertNull(fixture.db.passkeyDao().getPasskeyByRecordId(persisted.id))
+                persisted
+            }
+            val event = runBlocking {
+                timelineItems(context, fixture.db, context.resources, mapOf("local" to TimelineSource("Local"))).first()
+                    .single { it.itemId == "passkey:${row.id}" && it.kind == EventKind.DELETE }
+            }
+            assertTrue(event.inTrash)
+            compose.setContent {
+                MaterialTheme {
+                    takagi.ru.monica.ui.screens.TrashScreen(initialTrashScopeKey = event.vault, initialTimelineItem = event.itemId)
+                }
+            }
+            val restore = context.getString(takagi.ru.monica.R.string.timeline_restore_this_item)
+            compose.waitUntil(10000) { compose.onAllNodesWithText(restore).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(restore).assertIsDisplayed().performClick()
+            compose.waitUntil(10000) { runBlocking { fixture.db.passkeyDao().getPasskeyByRecordId(row.id) != null } }
+            val active = runBlocking { fixture.db.passkeyDao().getPasskeyByRecordId(row.id)!! }
+            fixture.assertKeySigns(takagi.ru.monica.passkey.PasskeyPrivateKeyStore.resolve(context, active.privateKeyAlias))
+        } finally {
+            runBlocking { fixture.close() }
+        }
     }
 
     @Test fun calendarFiltersAndRestoreConfirmation() {

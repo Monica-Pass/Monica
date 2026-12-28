@@ -14,7 +14,7 @@ internal object PasskeyCipherUpdate {
 
     fun build(original: JsonObject, item: PasskeyEntry, cipherId: String, vaultKey: SymmetricCryptoKey,
         folderChange: takagi.ru.monica.passkey.PasskeyCipherFolderIntent.Change? = null,
-        organizationKeys: Map<String, SymmetricCryptoKey> = emptyMap()): JsonObject {
+        organizationKeys: Map<String, SymmetricCryptoKey> = emptyMap(), remove: Boolean = false): JsonObject {
         require(original.text("id") == cipherId && original.value("type")?.jsonPrimitive?.intOrNull == 1) { "Passkey source changed" }
         require(original.value("deletedDate") == null || original.value("deletedDate") == JsonNull) { "Passkey source was deleted" }
         val organizationId = original.text("organizationId")?.takeIf(String::isNotBlank)
@@ -30,7 +30,7 @@ internal object PasskeyCipherUpdate {
         val key = BitwardenCipherKeyResolver.resolveCipherKey(source, vaultKey, "PasskeyUpdate", organizationKeys)
         try {
             if (BitwardenSealedCipher.isSealed(source)) return BitwardenSealedCipher.updateProjected(original, key) { projection ->
-                build(projection, item, cipherId, vaultKey, folderChange, organizationKeys)
+                build(projection, item, cipherId, vaultKey, folderChange, organizationKeys, remove)
             }
             fun decrypt(value: String?): String = value?.takeIf(String::isNotEmpty)?.let {
                 BitwardenCrypto.decryptToString(it, key)
@@ -56,6 +56,12 @@ internal object PasskeyCipherUpdate {
             val remoteKey = PasskeyPrivateKeySupport.exportPkcs8Base64(decrypt(target.text("keyValue")))
             val localKey = PasskeyPrivateKeySupport.exportPkcs8Base64(item.privateKeyAlias)
             require(remoteKey != null && remoteKey == localKey) { "Passkey private key changed" }
+            if (remove) {
+                require(folderChange == null)
+                val retained = JsonArray(credentials.filterIndexed { i, _ -> i != index })
+                return original.replacing("login", login.replacing("fido2Credentials", retained))
+                    .replacing("lastKnownRevisionDate", JsonPrimitive(revision))
+            }
             val counter = decrypt(target.text("counter")).toLongOrNull() ?: error("Invalid remote signature counter")
             require(counter in 0L..0xffffffffL && item.signCount in 0L..0xffffffffL) { "Invalid signature counter" }
             fun JsonObject.updateText(name: String, plain: String): JsonObject =

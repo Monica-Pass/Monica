@@ -2212,6 +2212,7 @@ fun PasswordListContent(
                 onProgress(processedCount, totalToProcess.coerceAtLeast(1))
             }
 
+            var failedPasskeys = 0
             selectedSupplementaryItemsSnapshot.forEach { item ->
                 when (item.type) {
                     PasswordPageContentType.AUTHENTICATOR -> {
@@ -2241,8 +2242,9 @@ fun PasswordListContent(
                     }
 
                     PasswordPageContentType.PASSKEY -> {
-                        item.passkeyRecordId?.let { recordId ->
-                            aggregateUiState.passkeyViewModel?.deletePasskeyByRecordId(recordId)
+                        val target = aggregateUiState.passkeys.singleOrNull { it.id == item.passkeyRecordId }
+                        if (target == null || aggregateUiState.passkeyViewModel?.deletePasskey(target)?.isSuccess != true) {
+                            failedPasskeys++
                         }
                     }
 
@@ -2252,7 +2254,7 @@ fun PasswordListContent(
                 onProgress(processedCount, totalToProcess.coerceAtLeast(1))
             }
 
-            deletedPasswordCount + deletedNativeCount + selectedSupplementaryItemsSnapshot.size
+            deletedPasswordCount + deletedNativeCount + selectedSupplementaryItemsSnapshot.size - failedPasskeys
         },
         onBatchDeleteStarted = {
             isSelectionMode = false

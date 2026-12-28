@@ -157,13 +157,16 @@ internal fun VaultOverviewContent(
         onSnapshotReady(projected)
         snapshot = projected
     }
-    val trashCount = remember(trashCounts, currentScope, available) {
+    val steamTrash by remember(database) {
+        takagi.ru.monica.steam.data.SteamDatabase.getDatabase(context.applicationContext).steamAccountDao().trashCount()
+    }.collectAsState(initial = 0)
+    val trashCount = remember(trashCounts, currentScope, available, steamTrash) {
         // Native MDBX trash can include project objects outside the Room mirror.
         if (currentScope.startsWith("mdbx:") || (currentScope == "all" && available.any { it.startsWith("mdbx:") })) null
         else trashCounts.filter {
             val source = vaultOverviewSourceKey(it.bitwardenVaultId, it.keepassDatabaseId, it.mdbxDatabaseId)
             source in available && (currentScope == "all" || currentScope == source)
-        }.sumOf { it.count }
+        }.sumOf { it.count } + if (currentScope == "all" || currentScope == "local") steamTrash else 0
     }
     VaultOverviewScreen(
         snapshot = snapshot?.takeIf { it.scope == currentScope && it.accessibleSources == available }, sources = sources,

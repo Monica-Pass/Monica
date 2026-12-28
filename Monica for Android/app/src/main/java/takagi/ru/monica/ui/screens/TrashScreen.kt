@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CreditCard
@@ -79,6 +81,7 @@ import java.util.Locale
 fun TrashScreen(
     trashViewModel: TrashViewModel = viewModel(),
     initialTrashScopeKey: String? = null,
+    initialTimelineItem: String? = null,
     showBackButton: Boolean = false,
     onNavigateBack: () -> Unit = {},
     showReturnFab: Boolean = true,
@@ -86,7 +89,7 @@ fun TrashScreen(
 ) {
     var selectingTrash by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        TrashContent(viewModel = trashViewModel, initialSelectedScopeKey = initialTrashScopeKey,
+        TrashContent(viewModel = trashViewModel, initialSelectedScopeKey = initialTrashScopeKey, initialTimelineItem = initialTimelineItem,
             hasReturnAction = showBackButton,
             onSelectionModeChange = { selecting ->
                 selectingTrash = selecting
@@ -185,7 +188,7 @@ private fun resolveTrashScope(item: takagi.ru.monica.viewmodel.TrashItem): Trash
     val mdbxDatabaseId = when (val data = item.originalData) {
         is PasswordEntry -> data.mdbxDatabaseId
         is SecureItem -> data.mdbxDatabaseId
-        else -> null
+        else -> item.nativeDatabaseId
     }
 
     return resolveScopeFilter(
@@ -210,6 +213,7 @@ private fun TrashContent(
     viewModel: TrashViewModel,
     embeddedInSplitPane: Boolean = false,
     initialSelectedScopeKey: String? = null,
+    initialTimelineItem: String? = null,
     hasReturnAction: Boolean = false,
     onSelectionModeChange: (Boolean) -> Unit = {}
 ) {
@@ -255,6 +259,21 @@ private fun TrashContent(
     val scopedItems = remember(allItems, selectedScope) {
         allItems.filter { selectedScope.matches(it) }
     }
+    var pendingTarget by remember(initialTimelineItem) { mutableStateOf(initialTimelineItem) }
+    LaunchedEffect(scopedItems, pendingTarget) {
+        val target = pendingTarget ?: return@LaunchedEffect
+        val match = scopedItems.singleOrNull { item ->
+            when (item.originalData) {
+                is PasswordEntry -> target == item.id.toString() || target == "password:${item.id}"
+                is SecureItem -> target == "secure:${item.id}"
+                takagi.ru.monica.viewmodel.CredentialKind.PASSKEY -> target == "passkey:${item.id}"
+                takagi.ru.monica.viewmodel.CredentialKind.STEAM -> target == "steam:${item.id}"
+                else -> false
+            }
+        } ?: return@LaunchedEffect
+        selectedItem = match
+        pendingTarget = null
+    }
     val accountRemarks = if (searchQuery.isNotBlank()) {
         val unlocked by SessionManager.isUnlocked.collectAsState()
         val generation by SessionManager.lockGeneration.collectAsState()
@@ -295,7 +314,7 @@ private fun TrashContent(
 
     // 选择/取消选择条目
     fun toggleItemSelection(item: takagi.ru.monica.viewmodel.TrashItem) {
-        val key = "${item.itemType.name}_${item.id}"
+        val key = item.selectionKey
         selectedItems = if (selectedItems.contains(key)) {
             selectedItems - key
         } else {
@@ -308,11 +327,11 @@ private fun TrashContent(
     }
 
     fun isItemSelected(item: takagi.ru.monica.viewmodel.TrashItem): Boolean {
-        return selectedItems.contains("${item.itemType.name}_${item.id}")
+        return selectedItems.contains(item.selectionKey)
     }
 
     fun toggleSelectAll() {
-        val scopedKeys = visibleItems.map { "${it.itemType.name}_${it.id}" }.toSet()
+        val scopedKeys = visibleItems.map { it.selectionKey }.toSet()
         if (scopedKeys.isNotEmpty() && selectedItems.containsAll(scopedKeys)) {
             selectedItems = emptySet()
             isSelectionMode = false
@@ -333,7 +352,7 @@ private fun TrashContent(
     fun restoreSelectedItems() {
         val itemsToRestore = visibleItems.filter { isItemSelected(it) }
         itemsToRestore.forEach { item ->
-            viewModel.restoreItem(item) { _ -> }
+            viewModel.restoreItem(item) { ok -> if (!ok) Toast.makeText(context, R.string.legacy_ui_operation_failed, Toast.LENGTH_LONG).show() }
         }
         exitSelectionMode()
     }
@@ -358,7 +377,7 @@ private fun TrashContent(
             .fillMaxSize()
             .background(colorScheme.background)
     ) {
-        if (!trashSettings.enabled) {
+        if (!trashSettings.enabled && allItems.isEmpty()) {
             TrashDisabledView(onEnableClick = { showSettingsDialog = true })
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -418,7 +437,7 @@ private fun TrashContent(
                     ) {
                         items(
                             items = visibleItems,
-                            key = { "${it.itemType.name}_${it.id}" }
+                            key = { it.selectionKey }
                         ) { item ->
                             TrashItemCard(
                                 item = item,
@@ -438,7 +457,7 @@ private fun TrashContent(
                                     }
                                 },
                                 onRestore = {
-                                    viewModel.restoreItem(item) { _ -> }
+                                    viewModel.restoreItem(item) { ok -> if (!ok) Toast.makeText(context, R.string.legacy_ui_operation_failed, Toast.LENGTH_LONG).show() }
                                 }
                             )
                         }
@@ -512,7 +531,7 @@ private fun TrashContent(
             item = item,
             onDismiss = { selectedItem = null },
             onRestore = {
-                viewModel.restoreItem(item) { _ -> selectedItem = null }
+                viewModel.restoreItem(item) { ok -> if (ok) selectedItem = null else Toast.makeText(context, R.string.legacy_ui_operation_failed, Toast.LENGTH_LONG).show() }
             },
             onPermanentDelete = {
                 viewModel.permanentlyDeleteItem(item) { result ->
@@ -669,6 +688,8 @@ private fun TrashItemCard(
 
     // 根据类型获取图标和颜色
     val (icon, iconColor) = when (item.itemType) {
+        null -> if (item.originalData == takagi.ru.monica.viewmodel.CredentialKind.STEAM)
+            Icons.Default.SportsEsports to colorScheme.secondary else Icons.Default.Fingerprint to colorScheme.primary
         takagi.ru.monica.data.ItemType.PASSWORD -> Icons.Default.Key to colorScheme.primary
         takagi.ru.monica.data.ItemType.TOTP -> Icons.Default.History to colorScheme.secondary
         takagi.ru.monica.data.ItemType.BANK_CARD -> Icons.Default.CreditCard to colorScheme.tertiary
@@ -679,6 +700,7 @@ private fun TrashItemCard(
     }
 
     val typeLabel = when (item.itemType) {
+        null -> stringResource((item.originalData as takagi.ru.monica.viewmodel.CredentialKind).label)
         takagi.ru.monica.data.ItemType.PASSWORD -> stringResource(R.string.item_type_password)
         takagi.ru.monica.data.ItemType.TOTP -> stringResource(R.string.item_type_authenticator)
         takagi.ru.monica.data.ItemType.BANK_CARD -> stringResource(R.string.item_type_bank_card)
@@ -870,6 +892,8 @@ private fun TrashItemActionSheet(
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
     val (icon, iconColor) = when (item.itemType) {
+        null -> if (item.originalData == takagi.ru.monica.viewmodel.CredentialKind.STEAM)
+            Icons.Default.SportsEsports to colorScheme.secondary else Icons.Default.Fingerprint to colorScheme.primary
         takagi.ru.monica.data.ItemType.PASSWORD -> Icons.Default.Key to colorScheme.primary
         takagi.ru.monica.data.ItemType.TOTP -> Icons.Default.History to colorScheme.secondary
         takagi.ru.monica.data.ItemType.BANK_CARD -> Icons.Default.CreditCard to colorScheme.tertiary
@@ -880,6 +904,7 @@ private fun TrashItemActionSheet(
     }
 
     val typeLabel = when (item.itemType) {
+        null -> stringResource((item.originalData as takagi.ru.monica.viewmodel.CredentialKind).label)
         takagi.ru.monica.data.ItemType.PASSWORD -> stringResource(R.string.item_type_password)
         takagi.ru.monica.data.ItemType.TOTP -> stringResource(R.string.item_type_authenticator)
         takagi.ru.monica.data.ItemType.BANK_CARD -> stringResource(R.string.item_type_bank_card)

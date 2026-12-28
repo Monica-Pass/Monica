@@ -88,6 +88,8 @@ interface PasswordEntryDao {
             SELECT bitwarden_vault_id, keepassDatabaseId AS keepass_database_id, mdbx_database_id FROM password_entries WHERE isDeleted = 1
             UNION ALL
             SELECT bitwarden_vault_id, keepass_database_id, mdbx_database_id FROM secure_items WHERE isDeleted = 1
+            UNION ALL
+            SELECT NULL, NULL, mdbx_database_id FROM passkeys WHERE trashedAt IS NOT NULL AND $MDBX_AVAILABLE_ENTRY_FILTER
         ) GROUP BY bitwarden_vault_id, keepass_database_id, mdbx_database_id
     """)
     fun observeVaultOverviewTrashCounts(): Flow<List<VaultOverviewTrashCount>>

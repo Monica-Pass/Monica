@@ -74,7 +74,7 @@ internal class DatabaseRecordCounts(context: Context, private val db: PasswordDa
                     WHERE ${owner("keepass_database_id")} AND isDeleted = 0
                 UNION
                 SELECT ${identity("passkey")} AS identity FROM passkeys
-                    WHERE ${owner("keepass_database_id")}
+                    WHERE trashedAt IS NULL AND ${owner("keepass_database_id")}
             )
         """.trimIndent()
         val args: Array<Any?> = if (local) emptyArray() else Array(3) { source.databaseId }

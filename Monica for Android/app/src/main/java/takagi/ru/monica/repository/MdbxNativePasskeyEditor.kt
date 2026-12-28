@@ -85,26 +85,80 @@ internal class MdbxNativePasskeyEditor(private val context: Context, private val
         val revision = vault.getVaultRevision()
         val known = db.passkeyDao().getByMdbxDatabaseId(source.id)
         val removed = mutableListOf<Long>()
+        val archived = mutableListOf<Pair<Long, String>>()
+        val purged = mutableListOf<PasskeyEntry>()
+        val restored = mutableListOf<PasskeyEntry>()
         val rows = targets.mapNotNull { target ->
             val matching = known.filter { it.id == target.roomId && target.roomId != 0L ||
                 MdbxNativeReference.decode(it.mdbxNativeRef)?.objectId == target.objectId }
             require(matching.size <= 1) { "Ambiguous MDBX Passkey projection" }
             val summary = requireNotNull(vault.getObjectSummary(target.objectId))
-            if (summary.deleted) { matching.singleOrNull()?.let { removed += it.id }; null }
-            else decode(vault, source.id, target.objectId, matching.singleOrNull())
+            val trash = db.passkeyDao().trashedById(target.roomId)
+            if (trash != null) {
+                val reference = checkNotNull(MdbxNativeReference.decode(trash.mdbxNativeRef))
+                check(reference.databaseId == source.id && reference.vaultId == revision.vaultId &&
+                    reference.objectId == target.objectId && summary.objectTypeId == "passkey")
+            }
+            when {
+                target.kind == "passkey-purge" -> {
+                    check(summary.deleted && matching.isEmpty())
+                    if (trash != null) purged += trash
+                    null
+                }
+                summary.deleted -> {
+                    check(target.kind != "passkey-restore")
+                    matching.singleOrNull()?.let {
+                        if (target.kind == "passkey-trash") {
+                            archived += it.id to MdbxNativeReference.from(source.id, revision.vaultId, summary).encode()
+                        } else removed += it.id
+                    }
+                    null
+                }
+                else -> {
+                    check(target.kind != "passkey-trash")
+                    if (trash != null) {
+                        check(target.kind == "passkey-restore" && matching.isEmpty())
+                        restored += trash
+                    }
+                    decode(vault, source.id, target.objectId, matching.singleOrNull() ?: trash?.copy(trashedAt = null))
+                }
+            }
         }
         check(revision == vault.getVaultRevision()); check()
         return db.withTransaction {
             check()
             // Keep protected/hardware key material: tombstones/history can still refer to it.
-            removed.forEach { db.passkeyDao().deleteByRecordId(it) }
+            val dao = db.passkeyDao()
+            archived.forEach { (id, ref) -> check(dao.archiveNative(id, source.id, System.currentTimeMillis(), ref) == 1) }
+            purged.forEach { check(dao.purge(it.id, checkNotNull(it.trashedAt)) == 1) }
+            restored.forEach { check(dao.restore(it.id, checkNotNull(it.trashedAt)) == 1) }
+            removed.forEach { dao.deleteByRecordId(it) }
             rows.map { row -> if (row.id == 0L) row.copy(id = db.passkeyDao().insertCopy(row))
                 else row.also { db.passkeyDao().update(it) } }.also { check() }
         }
     }
     suspend fun save(rows: List<PasskeyEntry>, delete: Boolean = false, request: (() -> Boolean)? = null): List<PasskeyEntry> =
         journal.withLock(requireNotNull(rows.first().mdbxDatabaseId)) { saveLocked(rows, delete, request) }
-    private suspend fun saveLocked(rows: List<PasskeyEntry>, delete: Boolean, request: (() -> Boolean)?): List<PasskeyEntry> = withContext(Dispatchers.IO) {
+    suspend fun archive(row: PasskeyEntry, generation: Long) = journal.withLock(checkNotNull(row.mdbxDatabaseId)) {
+        checkTrashAccess(generation)
+        check(db.passkeyDao().getPasskeyByRecordId(row.id) == row)
+        val current = loadLocked(row, null)
+        val previous = checkNotNull(MdbxNativeReference.decode(row.mdbxNativeRef))
+        check(previous.sameRevision(checkNotNull(MdbxNativeReference.decode(current.mdbxNativeRef))))
+        check(current.credentialId == row.credentialId && current.rpId == row.rpId)
+        checkTrashAccess(generation)
+        saveLocked(listOf(current), true, null, "passkey-trash")
+    }
+
+    suspend fun changeTrash(row: PasskeyEntry, purge: Boolean, generation: Long) =
+        journal.withLock(checkNotNull(row.mdbxDatabaseId)) {
+            checkTrashAccess(generation)
+            check(row.trashedAt != null && db.passkeyDao().trashedById(row.id) == row)
+            saveLocked(listOf(row), false, null, if (purge) "passkey-purge" else "passkey-restore")
+        }
+
+    private suspend fun saveLocked(rows: List<PasskeyEntry>, delete: Boolean, request: (() -> Boolean)?,
+        action: String = "passkey"): List<PasskeyEntry> = withContext(Dispatchers.IO) {
         require(rows.isNotEmpty() && rows.size <= 256)
         val databaseId = requireNotNull(rows.first().mdbxDatabaseId)
         require(rows.all { it.mdbxDatabaseId == databaseId && it.keepassDatabaseId == null && it.bitwardenVaultId == null })
@@ -116,6 +170,7 @@ internal class MdbxNativePasskeyEditor(private val context: Context, private val
             val revision = vault.getVaultRevision(); val vaultId = revision.vaultId
             val sourceId = MdbxOperationJournal.source(source)
             val requestHash = MdbxOperationJournal.digest(JsonArray(rows.map { row -> buildJsonObject {
+                if (action != "passkey") put("action", action)
                 put("id", row.id); put("ref", row.mdbxNativeRef); put("delete", delete); put("folder", row.mdbxFolderId)
                 put("binding", row.boundPasswordId); put("payload", MdbxPasskeyPayload.known(row, ::key))
             } }).toString())
@@ -137,6 +192,32 @@ internal class MdbxNativePasskeyEditor(private val context: Context, private val
                 val ref = MdbxNativeReference.decode(row.mdbxNativeRef)
                 require(row.id == 0L || ref != null) { "Reload MDBX Passkey before editing" }
                 val objectId = ref?.objectId ?: pending?.targets?.get(index)?.objectId ?: UUID.randomUUID().toString()
+                if (action == "passkey-restore" || action == "passkey-purge") {
+                    val deleted = checkNotNull(vault.getObjectSummary(objectId))
+                    check(deleted.deleted && deleted.objectTypeId == "passkey" && deleted.payloadSchemaVersion == 1u)
+                    check(checkNotNull(ref).sameRevision(MdbxNativeReference.from(databaseId, vaultId, deleted)))
+                    check(db.passkeyDao().trashedById(row.id) == row)
+                    commands += MdbxWriteCommand.RestoreEntry(objectId, deleted.collectionId)
+                    if (action == "passkey-purge") {
+                        // Refuse destructive cleanup of a richer native object.
+                        check(vault.listAttachments(deleted.collectionId, objectId).none { !it.deleted })
+                        check(vault.listObjectRelationsFrom(objectId, null).none { !it.deleted })
+                        check(vault.listObjectLabelAssignments(objectId).none { !it.deleted })
+                        val empty = buildJsonObject {
+                            put("kind", "passkey"); put("deleted_at", 0); put("monica_entry_id", objectId)
+                            put("credential_id", row.credentialId); put("rp_id", row.rpId)
+                        }
+                        commands += MdbxWriteCommand.UpdateEntry(objectId, deleted.collectionId, "passkey", deleted.title, empty.toString())
+                        commands += MdbxWriteCommand.DeleteEntry(objectId, deleted.collectionId)
+                    } else {
+                        fun normalized(value: String) = takagi.ru.monica.passkey.PasskeyCredentialIdCodec.normalize(value) ?: value
+                        readMdbxNativeBrowser(vault).objects.values.filter { it.type == "passkey" && it.id != objectId }.forEach {
+                            val payload = read(vault, it.id).second
+                            check(normalized(payload.getValue("credential_id").jsonPrimitive.content) != normalized(row.credentialId))
+                        }
+                    }
+                    return@mapIndexed MdbxOperationJournal.Target(action, row.id, objectId)
+                }
                 val old = ref?.let { read(vault, objectId) }
                 if (ref == null) {
                     fun normalized(value: String) = takagi.ru.monica.passkey.PasskeyCredentialIdCodec.normalize(value) ?: value
@@ -180,7 +261,7 @@ internal class MdbxNativePasskeyEditor(private val context: Context, private val
                             commands += MdbxWriteCommand.UpdateEntry(objectId, folder, "passkey", title, payload)
                     }
                 }
-                MdbxOperationJournal.Target("passkey", row.id, objectId)
+                MdbxOperationJournal.Target(action, row.id, objectId)
             }
             require(targets.map { it.objectId }.distinct().size == targets.size)
             check(vault.getVaultRevision() == revision); check(); coroutine.ensureActive()

@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 删除本地通行密钥或仅删除 Steam 令牌的本地副本后，可从回收站恢复。回收站中的凭据不再用于登录。时间线新增笔记、验证器、卡包、密钥和 Steam 等条目的变更记录，支持按条目类型筛选并跳转到回收站。
 - 密码页恢复「时间线」，支持列表、月历和周历，可按名称、数据库、变更类型及时间筛选。新版开始加密记录本地登录备注的变更，可比较并单独恢复备注。 [#217](https://github.com/Monica-Pass/Monica/issues/217)
 - 新增「按账号堆叠」，可按相同邮箱或手机号合并显示不同网站或应用的密码，保留手动堆叠和「不堆叠」设置。密码卡片更紧凑，历史按版本分组。同一 KDBX 条目的密码、验证码和通行密钥集中在一张卡片。
 - 密码编辑支持批量添加标签，列表可同时按多个标签、文件夹和快捷筛选查看。KDBX 支持原生标签的读写及搜索。新建通行密钥会添加 Passkey 标签，可在自动填充设置中调整标题后缀。 [#220](https://github.com/Monica-Pass/Monica/issues/220)
@@ -59,6 +60,7 @@
 
 ### Passwords, passkeys and autofill
 
+- Restore deleted local passkeys and local copies of Steam Guard tokens from Trash. Credentials in Trash cannot be used to sign in. The timeline now covers notes, authenticators, wallet items, keys and Steam, with filters by item type and a shortcut to the deleted item.
 - **Timeline** returns to the password menu with list, month and week views. Filter by name, database, change type or time. Monica now encrypts the history of local login note changes, so you can compare versions and restore just the note. [#217](https://github.com/Monica-Pass/Monica/issues/217)
 - **Stack by account** groups passwords across sites and apps by email address or phone number. Manual stacks and the option to keep entries unstacked still apply. Password cards are more compact and password history is grouped by version. One KDBX card shows the password, code and passkey from the same entry.
 - Add tags in batches and combine tag, folder and quick filters. KDBX supports reading, editing and searching native tags. New passkeys receive a Passkey tag, and their title suffix can be changed in Autofill settings. [#220](https://github.com/Monica-Pass/Monica/issues/220)

@@ -2621,6 +2621,59 @@ class KeePassKdbxService(
         } catch (error: Exception) { Result.failure(normalizeError(error)) }
     }
 
+    internal suspend fun removeMonicaPasskey(
+        databaseId: Long, uuid: UUID, row: PasskeyEntry, revision: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            mutateDatabase(databaseId) { loaded ->
+                assertNativeRevision(revision, loaded.nativeSession.value.revisionToken)
+                requireUniqueNativeEntry(loaded.nativeSession.value, uuid)
+                val bundle = loaded.projectionBundle.value
+                val match = bundle.entries.single { matchesPasskeyEntry(it.entry, row, bundle.resolutionContext) }
+                val entry = match.entry
+                check(entry.uuid == uuid)
+                val names = entry.fields.keys.filter {
+                    KeePassFieldRegistry.roleOf(it) in setOf(
+                        takagi.ru.monica.keepass.KeePassFieldRole.MONICA_PASSKEY,
+                        takagi.ru.monica.keepass.KeePassFieldRole.KEEPASS_PASSKEY)
+                }
+                check(names.isNotEmpty() && names.distinctBy(KeePassFieldRegistry::normalize).size == names.size)
+                fun canonical(value: String) = PasskeyCredentialIdCodec.normalize(value) ?: value
+                val expected = canonical(row.credentialId)
+                val ids = listOf(FIELD_MONICA_PASSKEY_CREDENTIAL_ID, KeePassDxPasskeyCodec.FIELD_CREDENTIAL_ID)
+                    .mapNotNull { key -> entry.fields[key]?.content?.takeIf(String::isNotBlank) }
+                check(ids.all { canonical(it) == expected })
+                entry.fields[FIELD_MONICA_PASSKEY_DATA]?.content?.let {
+                    val decoded = checkNotNull(KeePassPasskeySyncCodec.decode(it, databaseId, row.keepassGroupPath, null))
+                    check(canonical(decoded.credentialId) == expected)
+                }
+                val standalone = entry.binaries.isEmpty() && entry.fields.all { (name, value) ->
+                    name in names || name in setOf("Title", "UserName", "URL", "Notes") ||
+                        (name == "Password" && value.content.isEmpty())
+                }
+                if (standalone) {
+                    val removed = applyEntryStructureChanges(loaded, listOf(uuid), KeePassChangeTarget.PASSKEY,
+                        KeePassChangeOperation.MOVE_TO_RECYCLE_BIN) { current, target, _ -> current.uuid == target }
+                    check(removed.changedCount == 1)
+                    MutationPlan(updatedDatabase = removed.database, result = Unit,
+                        beforeRemoteUpload = { database, token -> enqueuePendingChangeSetsIfRemote(database, removed.changeSets, token) })
+                } else {
+                    // Explicit names only. The regular passkey overlay also owns standard login fields.
+                    val patch = KeePassEntryFieldPatch.fromEntryFields(EntryFields.of(), { false }, names)
+                        .toChangePatch(KeePassManagedFieldScope.EXPLICIT_ONLY, entry)
+                    val changes = buildFieldUpdateChangeSets(loaded.keePassDatabase, databaseId, KeePassChangeTarget.PASSKEY,
+                        match, null, patch, includeMoveChange = false)
+                    check(changes.isNotEmpty())
+                    val updated = KeePassChangeSetApplier().applyAll(loaded.keePassDatabase, changes).updatedDatabase
+                    MutationPlan(updatedDatabase = updated, result = Unit,
+                        beforeRemoteUpload = { database, token -> enqueuePendingChangeSetsIfRemote(database, changes, token) })
+                }
+            }
+            Result.success(Unit)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (error: Exception) { Result.failure(normalizeError(error)) }
+    }
+
     private fun validateNativeFieldNames(fields: List<KeePassFieldChange>) {
         require(fields.isNotEmpty()) { "KeePass entry requires at least one field" }
         val names = fields.map { it.name }
@@ -5270,9 +5323,12 @@ class KeePassKdbxService(
                     loaded = loaded,
                     targets = passkeys,
                     targetType = KeePassChangeTarget.PASSKEY,
-                    operation = KeePassChangeOperation.PERMANENT_DELETE,
+                    operation = KeePassChangeOperation.MOVE_TO_RECYCLE_BIN,
                     matcher = { entry, target, resolutionContext ->
-                        matchesPasskeyEntry(entry, target, resolutionContext)
+                        entry.binaries.isEmpty() && entry.fields.all { (name, value) ->
+                            KeePassFieldRegistry.isPasskeyEntryOverlayField(name) &&
+                                (name != "Password" || value.content.isEmpty())
+                        } && matchesPasskeyEntry(entry, target, resolutionContext)
                     }
                 )
                 MutationPlan(

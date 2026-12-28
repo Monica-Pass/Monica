@@ -31,7 +31,8 @@ data class SteamAccountEntity(
     val sortOrder: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(defaultValue = "NULL") val categoryId: Long? = null
+    @ColumnInfo(defaultValue = "NULL") val categoryId: Long? = null,
+    @ColumnInfo(defaultValue = "NULL") val trashedAt: Long? = null
 )
 
 data class SteamAccount(

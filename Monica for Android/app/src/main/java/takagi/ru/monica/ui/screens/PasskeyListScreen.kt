@@ -753,35 +753,8 @@ fun PasskeyListScreen(
         }
     }
 
-    suspend fun deletePasskeyWithBinding(passkey: PasskeyEntry): Boolean {
-        val boundPassword = passkey.boundPasswordId?.let { passwordMap[it] }
-        if (boundPassword != null && passwordViewModel != null) {
-            val updatedBindings = PasskeyBindingCodec.removeBinding(boundPassword.passkeyBindings, passkey.credentialId)
-            passwordViewModel.updatePasskeyBindings(boundPassword.id, updatedBindings)
-        }
-        val isReferenceOnly =
-            passkey.syncStatus == "REFERENCE" &&
-                passkey.privateKeyAlias.isBlank() &&
-                passkey.publicKey.isBlank()
-        if (!isReferenceOnly) {
-            val vaultId = passkey.bitwardenVaultId
-            val cipherId = passkey.bitwardenCipherId
-            if (vaultId != null && !cipherId.isNullOrBlank()) {
-                val queueResult = bitwardenRepository.queueCipherDelete(
-                    vaultId = vaultId,
-                    cipherId = cipherId,
-                    itemType = BitwardenPendingOperation.ITEM_TYPE_PASSKEY
-                )
-                if (queueResult.isFailure) {
-                    return false
-                }
-            }
-            if (viewModel.deletePasskey(passkey).isFailure) {
-                return false
-            }
-        }
-        return true
-    }
+    suspend fun deletePasskeyWithBinding(passkey: PasskeyEntry): Boolean =
+        viewModel.deletePasskey(passkey).isSuccess
 
     val performDeleteTargets: (List<PasskeyEntry>) -> Unit = { targets ->
         scope.launch {

@@ -73,10 +73,11 @@ internal fun TimelineRoute(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateFlow.collectAsState()
     if (!unlocked || !state.isAtLeast(Lifecycle.State.STARTED)) return
+    var trashTarget by remember(generation, keys) { mutableStateOf<String?>(null) }
     var trash by remember(generation, keys) { mutableStateOf<String?>(null) }
     if (trash != null) {
         BackHandler { trash = null }
-        TrashScreen(initialTrashScopeKey = trash, showBackButton = true, onNavigateBack = { trash = null })
+        TrashScreen(initialTrashScopeKey = trash, initialTimelineItem = trashTarget, showBackButton = true, onNavigateBack = { trash = null })
         return
     }
     key(generation, keys) {
@@ -100,6 +101,7 @@ internal fun TimelineRoute(
         val vaultRemarks = rememberBitwardenVaultRemarks()
         val openKeePassFiles = remember(files, openFiles.keys) { files.filter { it.id in openFiles } }
         val resources = LocalResources.current
+        val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
         val sources = remember(openVaults, vaultRemarks, openKeePassFiles, databases, resources) {
             buildTimelineSources(
                 resources = resources,
@@ -113,14 +115,15 @@ internal fun TimelineRoute(
             val stream = remember(sources, openFiles) {
                 val logs = database.operationLogDao()
                 combine(logs.timelineLogins(openVaults.map { it.id }), logs.timelineChanges(),
-                    passwords.allPasswordsForUi) { rows, changes, entries ->
-                    val visible = entries.filter { it.isMdbxEntry() && (it.loginType == "PASSWORD" || it.isSsoLogin()) }
-                    timelineEvents(resources, sources, rows, changes, openFiles, visible)
+                    passwords.allPasswordsForUi, timelineItems(context, database, resources, sources)) { rows, changes, entries, items ->
+                    val visible = entries.filter { it.isMdbxEntry() }
+                    (timelineEvents(resources, sources, rows, changes, openFiles, visible) + items)
+                        .sortedByDescending { it.timestamp }
                 }.flowOn(Dispatchers.Default)
             }
             val records by stream.collectAsState(initial = emptyList())
             TimelineContent(records, sources, checkNotNull(database.loginTimeline), access,
-                onTrash = { trash = it }, onMdbxHistory = onMdbxHistory, onBack = onBack)
+                onTrash = { trash = it }, onTrashTarget = { trashTarget = it }, onMdbxHistory = onMdbxHistory, onBack = onBack)
         }
     }
 }
@@ -134,6 +137,7 @@ internal fun TimelineContent(
     onTrash: (String) -> Unit,
     onMdbxHistory: (Long) -> Unit,
     onBack: () -> Unit,
+    onTrashTarget: (String) -> Unit = {},
 ) {
     val motion = LocalApprovalMotionEnabled.current
     val res = LocalResources.current
@@ -228,7 +232,7 @@ internal fun TimelineContent(
                 .padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val note = revision
                 if (page == Panel.FILTERS) {
-                    Filters(today, selected, filters, sources, close) { draft ->
+                    Filters(today, selected, filters, sources, close, records.mapNotNull { it.itemType }.distinct()) { draft ->
                         dismiss {
                             filters = draft
                             draft.period?.let { selected = records.firstOrNull(draft::matches)?.day ?: it.to }
@@ -262,6 +266,7 @@ internal fun TimelineContent(
                 } else if (event != null) {
                     TimelineSheetHeader(event.title, Icons.Rounded.History, true, close)
                     EventMetaRow(eventVault, "${dates.format(event.day)} · \u2066${event.time}\u2069")
+                    event.itemType?.let { Text(stringResource(it), style = MaterialTheme.typography.labelLarge) }
                     Text(event.summary, style = MaterialTheme.typography.titleMedium)
                     if (note != null) {
                         NotePair(R.string.tl_before, note.before, R.string.tl_after, note.after)
@@ -273,7 +278,7 @@ internal fun TimelineContent(
                     }
                     if (event.kind == EventKind.PASSWORD) Text(stringResource(R.string.tl_masked))
                     if (event.inTrash) {
-                        FilledTonalButton({ dismiss { onTrash(event.vault) } }, Modifier.fillMaxWidth().testTag("tl_trash")) {
+                        FilledTonalButton({ dismiss { onTrashTarget(event.itemId); onTrash(event.vault) } }, Modifier.fillMaxWidth().testTag("tl_trash")) {
                             Text(stringResource(R.string.timeline_trash_title))
                         }
                     }

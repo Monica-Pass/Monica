@@ -75,6 +75,34 @@ fun PasskeyDetailScreen(
     var remarkInput by remember { mutableStateOf("") }
     val passkey = passkeys.firstOrNull { it.id == recordId }
 
+    var pendingDelete by remember(recordId) { mutableStateOf<PasskeyEntry?>(null) }
+    pendingDelete?.let { target ->
+        val settings by remember(context) { takagi.ru.monica.utils.SettingsManager(context).settingsFlow }
+            .collectAsState(initial = null)
+        val current = settings ?: return@let
+        val confirm: () -> Unit = {
+            pendingDelete = null
+            scope.launch {
+                if (passkeyViewModel.deletePasskey(target).isSuccess) onNavigateBack()
+                else Toast.makeText(context, R.string.legacy_ui_operation_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+        takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(
+            itemTitle = target.displayTitle(),
+            itemType = stringResource(R.string.passkey_title),
+            biometricEnabled = current.biometricEnabled,
+            skipIdentityVerification = current.disablePasswordVerification,
+            title = stringResource(R.string.passkey_delete_title),
+            message = stringResource(R.string.passkey_delete_message, target.rpName.ifBlank { target.rpId },
+                target.userDisplayName.ifBlank { target.userName }),
+            onDismiss = { pendingDelete = null },
+            onConfirmWithoutVerification = confirm,
+            onPasswordVerified = confirm,
+            onConfirmWithBiometric = confirm,
+            isRequestCurrent = { pendingDelete == target && passkey == target }
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -165,10 +193,7 @@ fun PasskeyDetailScreen(
                                 icon = Icons.Default.Delete,
                                 contentDescription = stringResource(R.string.delete),
                                 onClick = {
-                                    scope.launch {
-                                        passkeyViewModel.deletePasskey(currentPasskey)
-                                        onNavigateBack()
-                                    }
+                                    pendingDelete = currentPasskey
                                 },
                                 tint = MaterialTheme.colorScheme.error
                             )
@@ -220,10 +245,7 @@ fun PasskeyDetailScreen(
                 )
             },
             onDeletePasskey = {
-                scope.launch {
-                    passkeyViewModel.deletePasskey(passkey)
-                    onNavigateBack()
-                }
+                pendingDelete = passkey
             },
             onEditRemark = {
                 remarkInput = passkey.notes

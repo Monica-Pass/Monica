@@ -14,13 +14,13 @@ interface PasskeyDao {
     /**
      * 获取所有 Passkey（按最后使用时间降序）
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER ORDER BY last_used_at DESC")
     fun getAllPasskeys(): Flow<List<PasskeyEntry>>
     
     /**
      * 获取所有 Passkey（同步版本）
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER ORDER BY last_used_at DESC")
     suspend fun getAllPasskeysSync(): List<PasskeyEntry>
 
     /**
@@ -29,7 +29,7 @@ interface PasskeyDao {
     @Query(
         """
         SELECT * FROM passkeys
-        WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (credential_id = :credentialId) ORDER BY
+        WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (credential_id = :credentialId) ORDER BY
             CASE WHEN sync_status = 'REFERENCE' THEN 1 ELSE 0 END,
             last_used_at DESC,
             id DESC
@@ -38,20 +38,20 @@ interface PasskeyDao {
     )
     suspend fun getPasskeyById(credentialId: String): PasskeyEntry?
 
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (id = :recordId) LIMIT 1")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (id = :recordId) LIMIT 1")
     suspend fun getPasskeyByRecordId(recordId: Long): PasskeyEntry?
 
     @Query(
         """
         SELECT * FROM passkeys
-        WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (credential_id = :credentialId) ORDER BY last_used_at DESC, id DESC
+        WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (credential_id = :credentialId) ORDER BY last_used_at DESC, id DESC
         """
     )
     suspend fun getPasskeysByCredentialId(credentialId: String): List<PasskeyEntry>
 
     @Query("""
         SELECT * FROM passkeys
-        WHERE credential_id = :credentialId
+        WHERE trashedAt IS NULL AND credential_id = :credentialId
           AND bitwarden_vault_id IS NULL
           AND keepass_database_id IS NULL
           AND mdbx_database_id IS NULL
@@ -62,18 +62,18 @@ interface PasskeyDao {
     /**
      * 根据依赖方 ID (域名) 获取 Passkeys
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (rp_id = :rpId) ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (rp_id = :rpId) ORDER BY last_used_at DESC")
     fun getPasskeysByRpId(rpId: String): Flow<List<PasskeyEntry>>
     
     /**
      * 根据依赖方 ID (域名) 获取 Passkeys（同步版本）
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (rp_id = :rpId) ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (rp_id = :rpId) ORDER BY last_used_at DESC")
     suspend fun getPasskeysByRpIdSync(rpId: String): List<PasskeyEntry>
 
     /** Registration needs only public IDs. A reference without a signing key is not a registration. */
     @Query("""
-        SELECT credential_id FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER
+        SELECT credential_id FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER
         AND lower(rtrim(trim(rp_id), '.')) IN (:rpIds)
         AND sync_status != 'REFERENCE' AND private_key_alias != ''
     """)
@@ -84,7 +84,7 @@ interface PasskeyDao {
      */
     @Query("""
         SELECT * FROM passkeys 
-        WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (rp_id LIKE '%' || :query || '%'
+        WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (rp_id LIKE '%' || :query || '%'
            OR rp_name LIKE '%' || :query || '%'
            OR user_name LIKE '%' || :query || '%'
            OR user_display_name LIKE '%' || :query || '%') ORDER BY last_used_at DESC
@@ -94,25 +94,25 @@ interface PasskeyDao {
     /**
      * 获取可发现的 Passkeys（用于 Credential Provider 展示）
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (is_discoverable = 1) ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (is_discoverable = 1) ORDER BY last_used_at DESC")
     suspend fun getDiscoverablePasskeys(): List<PasskeyEntry>
     
     /**
      * 获取可发现的 Passkeys（同步版本，用于 Service）
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (is_discoverable = 1) ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (is_discoverable = 1) ORDER BY last_used_at DESC")
     suspend fun getDiscoverablePasskeysSync(): List<PasskeyEntry>
     
     /**
      * 获取可发现的 Passkeys 按域名过滤
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (is_discoverable = 1 AND rp_id = :rpId) ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (is_discoverable = 1 AND rp_id = :rpId) ORDER BY last_used_at DESC")
     suspend fun getDiscoverablePasskeysByRpId(rpId: String): List<PasskeyEntry>
     
     /**
      * 获取 Passkey 总数
      */
-    @Query("SELECT COUNT(*) FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER ")
+    @Query("SELECT COUNT(*) FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER ")
     fun getPasskeyCount(): Flow<Int>
 
     /**
@@ -120,7 +120,7 @@ interface PasskeyDao {
      */
     @Query("""
         SELECT COUNT(*) FROM passkeys
-        WHERE bitwarden_vault_id IS NULL
+        WHERE trashedAt IS NULL AND bitwarden_vault_id IS NULL
           AND keepass_database_id IS NULL
           AND mdbx_database_id IS NULL
     """)
@@ -129,7 +129,7 @@ interface PasskeyDao {
     /**
      * 获取未备份的 Passkeys（用于 WebDAV 同步）
      */
-    @Query("SELECT * FROM passkeys WHERE is_backed_up = 0")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND is_backed_up = 0")
     suspend fun getUnbackedPasskeys(): List<PasskeyEntry>
     
     // ==================== 插入操作 ====================
@@ -155,7 +155,31 @@ interface PasskeyDao {
      * 更新 Passkey
      */
     @Update
-    suspend fun update(passkey: PasskeyEntry)
+    suspend fun updateActiveRow(passkey: PasskeyEntry)
+
+    @Transaction
+    suspend fun update(passkey: PasskeyEntry) {
+        check(passkey.trashedAt == null && trashedById(passkey.id) == null)
+        updateActiveRow(passkey)
+    }
+
+    @Query("UPDATE passkeys SET trashedAt = :time, mdbx_native_ref = :ref WHERE id = :id AND mdbx_database_id = :databaseId AND trashedAt IS NULL")
+    suspend fun archiveNative(id: Long, databaseId: Long, time: Long, ref: String): Int
+
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NOT NULL AND $MDBX_AVAILABLE_ENTRY_FILTER")
+    suspend fun trashed(): List<PasskeyEntry>
+
+    @Query("SELECT * FROM passkeys WHERE id = :id AND trashedAt IS NOT NULL")
+    suspend fun trashedById(id: Long): PasskeyEntry?
+
+    @Query("UPDATE passkeys SET trashedAt = :time, trashBinding = :binding WHERE id = :id AND trashedAt IS NULL AND bitwarden_vault_id IS NULL AND bitwarden_cipher_id IS NULL AND keepass_database_id IS NULL AND mdbx_database_id IS NULL")
+    suspend fun archiveCredential(id: Long, time: Long, binding: String?): Int
+
+    @Query("UPDATE passkeys SET trashedAt = NULL, trashBinding = NULL WHERE id = :id AND trashedAt = :time")
+    suspend fun restore(id: Long, time: Long): Int
+
+    @Query("DELETE FROM passkeys WHERE id = :id AND trashedAt = :time")
+    suspend fun purge(id: Long, time: Long): Int
     
     /**
      * 更新最后使用时间和使用次数
@@ -165,7 +189,7 @@ interface PasskeyDao {
         SET last_used_at = :timestamp, 
             use_count = use_count + 1,
             sign_count = :signCount
-        WHERE credential_id = :credentialId
+        WHERE trashedAt IS NULL AND credential_id = :credentialId
     """)
     suspend fun updateUsage(credentialId: String, timestamp: Long = System.currentTimeMillis(), signCount: Long)
 
@@ -175,7 +199,7 @@ interface PasskeyDao {
         SET last_used_at = :timestamp,
             use_count = use_count + 1,
             sign_count = :signCount
-        WHERE id = :recordId
+        WHERE trashedAt IS NULL AND id = :recordId
         """
     )
     suspend fun updateUsageByRecordId(
@@ -187,13 +211,13 @@ interface PasskeyDao {
     /**
      * 标记为已备份
      */
-    @Query("UPDATE passkeys SET is_backed_up = 1 WHERE credential_id = :credentialId")
+    @Query("UPDATE passkeys SET is_backed_up = 1 WHERE trashedAt IS NULL AND credential_id = :credentialId")
     suspend fun markAsBackedUp(credentialId: String)
     
     /**
      * 批量标记为已备份
      */
-    @Query("UPDATE passkeys SET is_backed_up = 1 WHERE credential_id IN (:credentialIds)")
+    @Query("UPDATE passkeys SET is_backed_up = 1 WHERE trashedAt IS NULL AND credential_id IN (:credentialIds)")
     suspend fun markAllAsBackedUp(credentialIds: List<String>)
     
     // ==================== 删除操作 ====================
@@ -201,8 +225,11 @@ interface PasskeyDao {
     /**
      * 删除 Passkey
      */
-    @Delete
-    suspend fun delete(passkey: PasskeyEntry)
+    @Transaction
+    suspend fun delete(passkey: PasskeyEntry) {
+        check(passkey.trashedAt == null)
+        deleteByRecordId(passkey.id)
+    }
 
     /**
      * 删除所有 Passkey（用于覆盖恢复）
@@ -223,19 +250,19 @@ interface PasskeyDao {
     /**
      * 根据凭据 ID 删除 Passkey
      */
-    @Query("DELETE FROM passkeys WHERE credential_id = :credentialId")
+    @Query("DELETE FROM passkeys WHERE trashedAt IS NULL AND credential_id = :credentialId")
     suspend fun deleteById(credentialId: String)
 
-    @Query("DELETE FROM passkeys WHERE id = :recordId")
+    @Query("DELETE FROM passkeys WHERE trashedAt IS NULL AND id = :recordId")
     suspend fun deleteByRecordId(recordId: Long)
 
-    @Query("DELETE FROM passkeys WHERE id IN (:recordIds)")
+    @Query("DELETE FROM passkeys WHERE trashedAt IS NULL AND id IN (:recordIds)")
     suspend fun deleteByRecordIds(recordIds: List<Long>)
     
     /**
      * 删除指定域名的所有 Passkeys
      */
-    @Query("DELETE FROM passkeys WHERE rp_id = :rpId")
+    @Query("DELETE FROM passkeys WHERE trashedAt IS NULL AND rp_id = :rpId")
     suspend fun deleteByRpId(rpId: String)
     
     /**
@@ -249,13 +276,13 @@ interface PasskeyDao {
     /**
      * 根据 Bitwarden Cipher ID 获取 Passkey
      */
-    @Query("SELECT * FROM passkeys WHERE bitwarden_cipher_id = :cipherId LIMIT 1")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND bitwarden_cipher_id = :cipherId LIMIT 1")
     suspend fun getByBitwardenCipherId(cipherId: String): PasskeyEntry?
 
     @Query(
         """
         SELECT * FROM passkeys
-        WHERE bitwarden_vault_id = :vaultId
+        WHERE trashedAt IS NULL AND bitwarden_vault_id = :vaultId
           AND bitwarden_cipher_id = :cipherId
         LIMIT 1
         """
@@ -265,7 +292,7 @@ interface PasskeyDao {
     @Query(
         """
         SELECT * FROM passkeys
-        WHERE bitwarden_vault_id = :vaultId
+        WHERE trashedAt IS NULL AND bitwarden_vault_id = :vaultId
           AND bitwarden_cipher_id = :cipherId
           AND credential_id = :credentialId
         ORDER BY id DESC
@@ -281,13 +308,13 @@ interface PasskeyDao {
     /**
      * 根据 Bitwarden Cipher ID 获取所有 Passkey
      */
-    @Query("SELECT * FROM passkeys WHERE bitwarden_cipher_id = :cipherId")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND bitwarden_cipher_id = :cipherId")
     suspend fun getAllByBitwardenCipherId(cipherId: String): List<PasskeyEntry>
 
     @Query(
         """
         SELECT * FROM passkeys
-        WHERE bitwarden_vault_id = :vaultId
+        WHERE trashedAt IS NULL AND bitwarden_vault_id = :vaultId
           AND bitwarden_cipher_id = :cipherId
         """
     )
@@ -296,10 +323,10 @@ interface PasskeyDao {
     /**
      * 获取指定 Vault 的所有 Passkeys
      */
-    @Query("SELECT * FROM passkeys WHERE bitwarden_vault_id = :vaultId")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND bitwarden_vault_id = :vaultId")
     suspend fun getByBitwardenVaultId(vaultId: Long): List<PasskeyEntry>
 
-    @Query("SELECT COUNT(*) FROM passkeys WHERE bitwarden_vault_id = :vaultId")
+    @Query("SELECT COUNT(*) FROM passkeys WHERE trashedAt IS NULL AND bitwarden_vault_id = :vaultId")
     suspend fun getBitwardenEntriesCount(vaultId: Long): Int
 
     /**
@@ -317,19 +344,19 @@ interface PasskeyDao {
     /**
      * 获取绑定到指定密码的 Passkeys
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (bound_password_id = :passwordId) ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (bound_password_id = :passwordId) ORDER BY last_used_at DESC")
     fun getByBoundPasswordId(passwordId: Long): Flow<List<PasskeyEntry>>
 
     /**
      * 获取绑定到指定密码集合的 Passkeys（同步版本）
      */
-    @Query("SELECT * FROM passkeys WHERE $MDBX_AVAILABLE_ENTRY_FILTER AND (bound_password_id IN (:passwordIds)) ")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND $MDBX_AVAILABLE_ENTRY_FILTER AND (bound_password_id IN (:passwordIds)) ")
     suspend fun getByBoundPasswordIds(passwordIds: List<Long>): List<PasskeyEntry>
 
     @Query(
         """
         SELECT * FROM passkeys
-        WHERE keepass_database_id = :databaseId
+        WHERE trashedAt IS NULL AND keepass_database_id = :databaseId
           AND passkey_mode = :passkeyMode
         """
     )
@@ -341,13 +368,13 @@ interface PasskeyDao {
     /**
      * 更新绑定的密码 ID
      */
-    @Query("UPDATE passkeys SET bound_password_id = :passwordId WHERE credential_id = :credentialId")
+    @Query("UPDATE passkeys SET bound_password_id = :passwordId WHERE trashedAt IS NULL AND credential_id = :credentialId")
     suspend fun updateBoundPasswordId(credentialId: String, passwordId: Long?)
 
-    @Query("UPDATE passkeys SET bound_password_id = :passwordId WHERE id = :recordId")
+    @Query("UPDATE passkeys SET bound_password_id = :passwordId WHERE trashedAt IS NULL AND id = :recordId")
     suspend fun updateBoundPasswordIdByRecordId(recordId: Long, passwordId: Long?)
 
-    @Query("UPDATE passkeys SET category_id = NULL WHERE category_id = :categoryId")
+    @Query("UPDATE passkeys SET category_id = NULL WHERE trashedAt IS NULL AND category_id = :categoryId")
     suspend fun removeCategoryFromPasskeys(categoryId: Long)
 
     @Query(
@@ -355,7 +382,7 @@ interface PasskeyDao {
         UPDATE passkeys
         SET keepass_database_id = NULL,
             keepass_group_path = NULL
-        WHERE keepass_database_id = :databaseId
+        WHERE trashedAt IS NULL AND keepass_database_id = :databaseId
         """
     )
     suspend fun clearKeePassBindingForDatabase(databaseId: Long)
@@ -373,7 +400,7 @@ interface PasskeyDao {
         UPDATE passkeys
         SET keepass_database_id = NULL,
             keepass_group_path = NULL
-        WHERE credential_id IN (:credentialIds)
+        WHERE trashedAt IS NULL AND credential_id IN (:credentialIds)
         """
     )
     suspend fun clearKeePassBindingForCredentialIds(credentialIds: List<String>)
@@ -383,7 +410,7 @@ interface PasskeyDao {
         UPDATE passkeys
         SET keepass_database_id = NULL,
             keepass_group_path = NULL
-        WHERE id IN (:recordIds)
+        WHERE trashedAt IS NULL AND id IN (:recordIds)
         """
     )
     suspend fun clearKeePassBindingForRecordIds(recordIds: List<Long>)
@@ -414,7 +441,7 @@ interface PasskeyDao {
         passkeyMode: String = PasskeyEntry.MODE_KEEPASS_COMPAT
     )
 
-    @Query("SELECT * FROM passkeys WHERE mdbx_database_id = :databaseId ORDER BY last_used_at DESC")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND mdbx_database_id = :databaseId ORDER BY last_used_at DESC")
     suspend fun getByMdbxDatabaseId(databaseId: Long): List<PasskeyEntry>
 
     @Query("SELECT COUNT(*) FROM passkeys WHERE private_key_alias = :keyReference")
@@ -435,7 +462,7 @@ interface PasskeyDao {
             bitwarden_folder_id = NULL,
             bitwarden_cipher_id = NULL,
             sync_status = 'NONE'
-        WHERE id IN (:recordIds)
+        WHERE trashedAt IS NULL AND id IN (:recordIds)
         """
     )
     suspend fun updateMdbxDatabaseForPasskeys(recordIds: List<Long>, databaseId: Long?, folderId: String?)
@@ -443,30 +470,30 @@ interface PasskeyDao {
     /**
      * 获取待上传到 Bitwarden 的 Passkeys
      */
-    @Query("SELECT * FROM passkeys WHERE bitwarden_vault_id = :vaultId AND bitwarden_cipher_id IS NULL")
+    @Query("SELECT * FROM passkeys WHERE trashedAt IS NULL AND bitwarden_vault_id = :vaultId AND bitwarden_cipher_id IS NULL")
     suspend fun getLocalEntriesPendingUpload(vaultId: Long): List<PasskeyEntry>
 
     /**
      * 标记所有未关联 Bitwarden 的 Passkeys 为指定 Vault
      */
-    @Query("UPDATE passkeys SET bitwarden_vault_id = :vaultId WHERE bitwarden_vault_id IS NULL")
+    @Query("UPDATE passkeys SET bitwarden_vault_id = :vaultId WHERE trashedAt IS NULL AND bitwarden_vault_id IS NULL")
     suspend fun markAllForBitwarden(vaultId: Long)
     
     /**
      * 标记 Passkey 为已同步
      */
-    @Query("UPDATE passkeys SET sync_status = 'SYNCED', bitwarden_cipher_id = :cipherId WHERE credential_id = :credentialId")
+    @Query("UPDATE passkeys SET sync_status = 'SYNCED', bitwarden_cipher_id = :cipherId WHERE trashedAt IS NULL AND credential_id = :credentialId")
     suspend fun markSynced(credentialId: String, cipherId: String)
 
-    @Query("UPDATE passkeys SET sync_status = 'SYNCED', bitwarden_cipher_id = :cipherId WHERE id = :recordId")
+    @Query("UPDATE passkeys SET sync_status = 'SYNCED', bitwarden_cipher_id = :cipherId WHERE trashedAt IS NULL AND id = :recordId")
     suspend fun markSyncedByRecordId(recordId: Long, cipherId: String)
 
     /**
      * 标记 Passkey 同步失败
      */
-    @Query("UPDATE passkeys SET sync_status = 'FAILED' WHERE credential_id = :credentialId")
+    @Query("UPDATE passkeys SET sync_status = 'FAILED' WHERE trashedAt IS NULL AND credential_id = :credentialId")
     suspend fun markFailed(credentialId: String)
 
-    @Query("UPDATE passkeys SET sync_status = 'FAILED' WHERE id = :recordId")
+    @Query("UPDATE passkeys SET sync_status = 'FAILED' WHERE trashedAt IS NULL AND id = :recordId")
     suspend fun markFailedByRecordId(recordId: Long)
 }

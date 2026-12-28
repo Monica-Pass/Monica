@@ -839,16 +839,25 @@ class SteamViewModel(
         clearPendingLoginTarget()
     }
 
-    fun deleteAccount(id: Long) {
-        viewModelScope.launch {
-            deleteAccountByActiveSource(id)
-        }
-    }
+    fun deleteAccount(id: Long) = deleteFromDevice(id, false)
 
-    fun deleteLocalAuthenticator(accountId: Long) {
+    fun deleteLocalAuthenticator(accountId: Long) = deleteFromDevice(accountId, true)
+
+    private fun deleteFromDevice(id: Long, notify: Boolean) {
+        val generation = SessionManager.lockGeneration.value
+        val source = _uiState.value.storageSource
+        val target = _uiState.value.accounts.singleOrNull { it.id == id } ?: return
         viewModelScope.launch {
-            deleteAccountByActiveSource(accountId)
-            setMessage(R.string.steam_remove_authenticator_local_done)
+            try {
+                takagi.ru.monica.data.checkTrashAccess(generation)
+                check(source == _uiState.value.storageSource)
+                deleteAccountByActiveSource(id, target, generation)
+                if (notify) setMessage(R.string.steam_remove_authenticator_local_done)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                setMessage(R.string.legacy_ui_operation_failed)
+            }
         }
     }
 
@@ -927,6 +936,8 @@ class SteamViewModel(
     }
 
     fun removeAuthenticator(accountId: Long) {
+        val source = _uiState.value.storageSource
+        val generation = SessionManager.lockGeneration.value
         viewModelScope.launch {
             val storedAccount = accountById(accountId) ?: return@launch
             val account = ensureSteamSession(storedAccount)
@@ -943,8 +954,20 @@ class SteamViewModel(
                 withContext(Dispatchers.IO) { authenticatorService.remove(account) }
             }.onSuccess { result ->
                 if (result.success) {
-                    deleteAccountByActiveSource(accountId)
-                    setMessage(R.string.steam_remove_authenticator_done)
+                    if (_uiState.value.storageSource != source || !SessionManager.isUnlocked.value ||
+                        generation != SessionManager.lockGeneration.value || accountById(accountId) != account) {
+                        setMessage(R.string.legacy_ui_operation_failed)
+                        setLoading(false)
+                        return@launch
+                    }
+                    try {
+                        deleteAccountByActiveSource(accountId, account, generation, revoked = true)
+                        setMessage(R.string.steam_remove_authenticator_done)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        setMessage(R.string.legacy_ui_operation_failed)
+                    }
                 } else {
                     val message = result.attemptsRemaining?.let { attempts ->
                         appContext.getString(R.string.steam_remove_authenticator_failed_attempts, attempts)
@@ -2448,10 +2471,15 @@ class SteamViewModel(
         )
     }
 
-    private suspend fun deleteAccountByActiveSource(accountId: Long) {
+    private suspend fun deleteAccountByActiveSource(
+        accountId: Long, target: SteamAccount, generation: Long, revoked: Boolean = false
+    ) {
         when (val source = _uiState.value.storageSource) {
             SteamStorageSource.Local -> {
-                withContext(Dispatchers.IO) { repository.delete(accountId) }
+                withContext(Dispatchers.IO) {
+                    takagi.ru.monica.data.checkTrashAccess(generation)
+                    repository.removeFromDevice(target, generation, revoked)
+                }
                 _uiState.value = _uiState.value.copy(
                     confirmations = emptyList(),
                     pendingLogins = emptyList(),

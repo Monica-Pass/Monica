@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.InvalidationTracker
 import androidx.room.withTransaction
+import takagi.ru.monica.data.trashPasskey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -528,15 +529,10 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             if(previous != null && DevicePasskeyShape.guard(localPasskey(previous)) != expected) return@withTransaction null
             if(previous == null && !expected.isNullOrEmpty()) return@withTransaction null
             if(deleted) {
-                previous?.let { removed ->
-                    passkeys.deleteByRecordId(removed.id)
-                    // Copies in other vaults can share the same protected key reference.
-                    if (passkeys.countByPrivateKeyAlias(removed.privateKeyAlias) == 0) {
-                        takagi.ru.monica.passkey.PasskeyPrivateKeyStore.removeIfProtectedReference(app, removed.privateKeyAlias)
-                    }
-                }
+                previous?.let { database.trashPasskey(it, SessionManager.lockGeneration.value) }
                 return@withTransaction DevicePasswordSnapshot(mapped.orEmpty(), globalId, scope, "", true, ExactJson.objectValue())
             }
+            if (localId != null && passkeys.trashedById(localId) != null) return@withTransaction null
             var incoming = DevicePasskeyShape.import(app, data, localId ?: 0).copy(boundPasswordId = metadata.localPassword(data.getJSONObject("payload").optString("bound_password_entry_id")),
                 categoryId = metadata.localFolder(data))
             if(previous != null) {

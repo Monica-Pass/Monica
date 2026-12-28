@@ -474,8 +474,8 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         requireReadable(identity.databaseId)
         check(row.keepassDatabaseId == identity.databaseId) { "KeePass passkey ownership changed" }
         val snapshot = requireNotNull(currentSnapshot(identity.databaseId))
-        if (snapshot.passkeys.none { it.id == row.id }) return@withLock
-        service.deleteNativeEntries(identity.databaseId, setOf(identity.entryUuid), KeePassNativeDeleteMode.PERMANENT,
+        check(snapshot.isCurrent() && snapshot.passkeys.singleOrNull { it.id == row.id } == row)
+        service.removeMonicaPasskey(identity.databaseId, identity.entryUuid, row,
             snapshot.browser.sourceRevision.sha256).getOrThrow()
         load(identity.databaseId)
     }

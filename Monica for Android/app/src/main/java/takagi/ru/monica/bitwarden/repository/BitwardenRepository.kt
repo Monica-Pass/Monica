@@ -3500,6 +3500,36 @@ class BitwardenRepository(
     suspend fun resolveConflictWithServer(conflictId: Long): Boolean =
         resolveCipherConflict(conflictId, keepLocal = false) == null
 
+    internal suspend fun removePasskey(row: takagi.ru.monica.data.PasskeyEntry, appGeneration: Long) {
+        val vaultId = requireNotNull(row.bitwardenVaultId)
+        val cipherId = requireNotNull(row.bitwardenCipherId).also { require(it.isNotBlank()) }
+        require(row.syncStatus == "SYNCED" && row.mdbxDatabaseId == null && row.keepassDatabaseId == null)
+        val generation = getVaultSessionGeneration(vaultId)
+        val key = checkNotNull(symmetricKeyCache[vaultId])
+        withContext(Dispatchers.IO) {
+            syncMutexForVault(vaultId).withLock {
+                BitwardenConflictResolution.mutex(vaultId, cipherId).withLock {
+                    val vault = checkNotNull(vaultDao.getVaultById(vaultId))
+                    val token = checkNotNull(accessTokenCache[vaultId])
+                    fun current() = SessionManager.isUnlocked.value && isVaultUnlocked(vaultId) &&
+                        generation == getVaultSessionGeneration(vaultId) && symmetricKeyCache[vaultId] === key &&
+                        appGeneration == SessionManager.lockGeneration.value && isAccessTokenCurrent(vaultId, token) &&
+                        isTransportCurrent(vault)
+                    check(current() && passkeyDao.getPasskeyByRecordId(row.id) == row)
+                    check(conflictDao.latestUnresolved(vaultId, cipherId) == null)
+                    val response = apiManager.getVaultApi(vault).profile("Bearer $token")
+                    check(response.isSuccessful)
+                    val profile = checkNotNull(response.body())
+                    check(validateBitwardenSessionProfile(vaultId, token, profile, ::current))
+                    val identified = syncService.rememberValidatedIdentity(vault, profile, key) { check(current()) }
+                    val result = takagi.ru.monica.bitwarden.service.CipherUploadProcessor(context, apiManager)
+                        .updatePasskey(identified, row, cipherId, token, key, remove = true) { check(current()) }
+                    check(result is takagi.ru.monica.bitwarden.service.UploadItemResult.Success)
+                }
+            }
+        }
+    }
+
     /** Null means the selected version was committed. Failures retain both encrypted snapshots. */
     internal suspend fun resolveCipherConflict(conflictId: Long, keepLocal: Boolean): SyncIssueReason? = withContext(Dispatchers.IO) {
         val appGeneration = SessionManager.lockGeneration.value

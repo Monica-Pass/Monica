@@ -1,5 +1,7 @@
 package takagi.ru.monica.credentialexchange
 
+import androidx.test.platform.app.InstrumentationRegistry
+import takagi.ru.monica.security.ServerTransport
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import okhttp3.mockwebserver.*
@@ -17,7 +19,12 @@ import takagi.ru.monica.data.PasskeyEntry
 class PasskeyCipherUpdateInstrumentedTest {
     private suspend fun scenario(mode: String) {
         val f = TransferFixture()
+        val enableLoopback = InstrumentationRegistry.getArguments().getString("isolatedPackage") == f.context.packageName &&
+            !ServerTransport.httpAllowed(f.context)
+        val prefs = f.context.getSharedPreferences("webdav_config", android.content.Context.MODE_PRIVATE)
+        val hadPolicy = prefs.contains("allow_insecure_http")
         try {
+            if (enableLoopback) ServerTransport.setHttp(f.context, true)
             val destination = f.bitwarden(unlocked = false)
             val vault = f.db.bitwardenVaultDao().getVaultById(destination.databaseId)!!
             val cipherId = UUID.randomUUID().toString()
@@ -112,6 +119,19 @@ class PasskeyCipherUpdateInstrumentedTest {
             }
             val processor = CipherUploadProcessor(f.context)
             suspend fun upload(row: PasskeyEntry) = processor.updatePasskey(vault, row, cipherId, f.accessToken, f.vaultKey)
+            if (mode == "remove") {
+                val result = processor.updatePasskey(vault, first, cipherId, f.accessToken, f.vaultKey, remove = true)
+                assertTrue(result.toString(), result is UploadItemResult.Success)
+                assertEquals(1, writes.get())
+                org.junit.Assert.assertNull(f.db.passkeyDao().getPasskeyByRecordId(first.id))
+                assertEquals(second, f.db.passkeyDao().getPasskeyByRecordId(second.id))
+                val before = original["login"]!!.jsonObject
+                val after = remote["login"]!!.jsonObject
+                assertEquals(before["fido2Credentials"]!!.jsonArray[1], after["fido2Credentials"]!!.jsonArray.single())
+                for ((name, value) in before) if (name != "fido2Credentials") assertEquals(value, after[name])
+                for (name in listOf("name", "notes", "fields", "futureField", "key")) assertEquals(original[name], remote[name])
+                return
+            }
             val result = if (mode == "two-keys") coroutineScope {
                 val a = async(Dispatchers.IO) { upload(first) }; val b = async(Dispatchers.IO) { upload(second) }
                 assertTrue(a.await() is UploadItemResult.Success); b.await()
@@ -143,8 +163,18 @@ class PasskeyCipherUpdateInstrumentedTest {
                 val keys = remote["login"]!!.jsonObject["fido2Credentials"]!!.jsonArray
                 assertEquals(listOf("Alice edited", "Bob edited"), keys.map { BitwardenCrypto.decryptToString(it.jsonObject["userName"]!!.jsonPrimitive.content, f.vaultKey) })
             }
-        } finally { f.close() }
+        } finally {
+            try {
+                if (enableLoopback) {
+                    ServerTransport.setHttp(f.context, false)
+                    val editor = prefs.edit()
+                    if (!hadPolicy) editor.remove("allow_insecure_http")
+                    check(editor.commit())
+                }
+            } finally { f.close() }
+        }
     }
+    @Test fun removesOnlyVerifiedCredential(): Unit = runBlocking { scenario("remove") }
     @Test fun updatesTeamPasskeyWithOrganizationKey(): Unit = runBlocking { scenario("team") }
     @Test fun updatesTeamPasskeyWithIndependentItemKey(): Unit = runBlocking { scenario("team-item-key") }
     @Test fun clearingNotesPreservesLoginAndSiblingKey(): Unit = runBlocking { scenario("clear-notes") }

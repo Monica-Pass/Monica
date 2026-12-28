@@ -4623,8 +4623,9 @@ fun VaultV2Pane(
                                 if (!completed) PasswordBatchDeleteProgressTracker.fail()
                             }
                         }
-					selection.forEach { item ->
-						when (item.type) {
+                    val failedPasskeys = mutableSetOf<String>()
+                    selection.forEach { item ->
+                        when (item.type) {
 							VaultV2ItemType.PASSWORD -> {
 								if (item.nativeToken != null) scope.launch {
                                     try {
@@ -4643,9 +4644,9 @@ fun VaultV2Pane(
 								item.secureItem?.let(noteViewModel::deleteNote)
 							}
 							VaultV2ItemType.PASSKEY -> {
-								item.passkeyEntry?.let { passkey ->
-									scope.launch { passkeyViewModel.deletePasskey(passkey) }
-								}
+								if (item.passkeyEntry?.let { passkeyViewModel.deletePasskey(it).isSuccess } != true) {
+                                    failedPasskeys += item.key
+                                }
 							}
 							VaultV2ItemType.BANK_CARD -> {
 								item.secureItem?.id?.let(bankCardViewModel::deleteCard)
@@ -4658,7 +4659,9 @@ fun VaultV2Pane(
 							}
 						}
 					}
-					selectedKeys.removeAll(selection.map { it.key }.toSet())
+					selectedKeys.removeAll(selection.map { it.key }.toSet() - failedPasskeys)
+                    if (failedPasskeys.isNotEmpty()) Toast.makeText(context,
+                        R.string.batch_delete_incomplete_title, Toast.LENGTH_LONG).show()
                     }
 				}
 				takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(

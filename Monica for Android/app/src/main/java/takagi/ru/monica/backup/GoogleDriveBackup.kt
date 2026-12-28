@@ -247,12 +247,12 @@ internal class GoogleDriveBackup(private val context: Context, val location: Goo
                 if (selectedTypes.isNotEmpty() || includeTrash) add("parent_secure_item_id IN (SELECT id FROM secure_items WHERE $itemRows)")
             }
             if (owners.isNotEmpty()) scan(db, "SELECT * FROM attachments WHERE source = 'LOCAL' AND is_deleted = 0 AND (${owners.joinToString(" OR ")})")
-            if (options.includePasskeys) scan(db, "SELECT * FROM passkeys")
+            if (options.includePasskeys) scan(db, "SELECT * FROM passkeys WHERE trashedAt IS NULL")
             if (options.includeLocalKeePass) scan(db, "SELECT * FROM local_keepass_databases")
         }
         if (options.includeAuthenticators) {
             val steam = SteamDatabase.getDatabase(context)
-            steam.runInTransaction { scan(steam, "SELECT * FROM steam_accounts") }
+            steam.runInTransaction { scan(steam, "SELECT * FROM steam_accounts WHERE trashedAt IS NULL") }
         }
         return digest.digest()
     }

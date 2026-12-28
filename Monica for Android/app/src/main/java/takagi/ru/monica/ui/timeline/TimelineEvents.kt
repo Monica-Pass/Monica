@@ -36,6 +36,7 @@ internal data class TimelineEvent(
     val timestamp: Long,
     val noteId: Long? = null,
     val inTrash: Boolean = false,
+    val itemType: Int? = null,
 )
 
 internal data class TimelineSource(
@@ -57,6 +58,7 @@ internal fun timelineEvents(
     val records = mutableListOf<TimelineEvent>()
     val zone = ZoneId.systemDefault()
     val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+    var type: Int? = null
     fun add(vault: String, item: String, title: String, kind: EventKind, timestamp: Long?,
             key: String, noteId: Long? = null, inTrash: Boolean = false) {
         val source = sources[vault] ?: return
@@ -64,7 +66,7 @@ internal fun timelineEvents(
         val local = Instant.ofEpochMilli(timestamp).atZone(zone)
         val label = if (kind == EventKind.RESTORE && noteId != null) R.string.tl_restored else kind.description
         records += TimelineEvent("$vault:$item:$key", local.toLocalDate(), clock.format(local), item,
-            title, vault, source.name, resources.getString(label), kind, timestamp, noteId, inTrash)
+            title, vault, source.name, resources.getString(label), kind, timestamp, noteId, inTrash, type)
     }
 
     sources.forEach { (vault, source) ->
@@ -72,6 +74,7 @@ internal fun timelineEvents(
     }
     val history = changes.groupBy { it.itemId }
     for (entry in logins) {
+        type = timelineType(entry.loginType)
         val vault = entry.bitwardenId?.let { "bitwarden_$it" } ?: "local"
         val item = entry.id.toString()
         val deleted = entry.deletedAt != null
@@ -100,7 +103,7 @@ internal fun timelineEvents(
     for ((id, snapshot) in keepass) {
         val vault = "keepass_$id"
         for (entry in snapshot.browser.entries) {
-            if (entry.kind != KeePassNativeEntryKind.PASSWORD) continue
+            type = timelineType(entry.kind.name) ?: continue
             val item = "${entry.identity.entryUuid}:${entry.occurrenceIndex}"
             val created = entry.times?.creationTime?.toEpochMilli()
             add(vault, item, entry.title, EventKind.CREATE, created, "created")
@@ -112,6 +115,7 @@ internal fun timelineEvents(
         }
     }
     for (entry in mdbx) {
+        type = timelineType(entry.loginType) ?: continue
         val vault = "mdbx_${entry.mdbxDatabaseId}"
         val item = entry.id.toString()
         add(vault, item, entry.title, EventKind.CREATE, entry.createdAt.time, "created")

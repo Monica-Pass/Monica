@@ -50,7 +50,7 @@ import takagi.ru.monica.keepass.KeePassPendingChangeDao
         LegacyDedupRecoveryEntity::class,
         PasskeyTransferState::class
     ],
-    version = 89,
+    version = 90,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -116,6 +116,13 @@ abstract class PasswordDatabase : RoomDatabase() {
         }
         internal val MIGRATION_86_87 = object : androidx.room.migration.Migration(86, 87) {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) = addMdbxNativeReferences(database)
+        }
+
+        internal val MIGRATION_89_90 = object : androidx.room.migration.Migration(89, 90) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE passkeys ADD COLUMN trashedAt INTEGER DEFAULT NULL")
+                database.execSQL("ALTER TABLE passkeys ADD COLUMN trashBinding TEXT DEFAULT NULL")
+            }
         }
 
         internal val MIGRATION_88_89 = object : androidx.room.migration.Migration(88, 89) {
@@ -2575,8 +2582,10 @@ abstract class PasswordDatabase : RoomDatabase() {
                         MIGRATION_85_87,
                         MIGRATION_86_87,
                         MIGRATION_87_88,
-                        MIGRATION_88_89
+                        MIGRATION_88_89,
+                        MIGRATION_89_90
                     )
+                    .addCallback(ItemJournal.passwordCallback)
                     // 启用多进程失效通知：IME 跑在 :ime 独立进程，主进程需要
                     // 感知 IME 进程对数据库的修改（例如最近填充时间戳等）。
                     .enableMultiInstanceInvalidation()

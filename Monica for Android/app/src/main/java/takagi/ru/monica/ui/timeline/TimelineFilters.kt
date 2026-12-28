@@ -57,11 +57,13 @@ internal data class TimelineFilters(
     val vault: String? = null,
     val kind: EventKind? = null,
     val period: TimelinePeriod? = null,
+    val itemType: Int? = null,
 ) : Serializable {
-    val hasContentFilters get() = query.isNotEmpty() || vault != null || kind != null
+    val hasContentFilters get() = query.isNotEmpty() || vault != null || kind != null || itemType != null
 
     fun matches(event: TimelineEvent): Boolean =
-        (vault == null || event.vault == vault) &&
+        (itemType == null || event.itemType == itemType) &&
+            (vault == null || event.vault == vault) &&
             (kind == null || event.kind == kind || (kind == EventKind.NOTE && event.noteId != null)) &&
             event.title.contains(query, ignoreCase = true) &&
             (period == null || period.contains(event))
@@ -111,6 +113,7 @@ internal fun Filters(
     applied: TimelineFilters,
     vaults: Map<String, TimelineSource>,
     close: () -> Unit,
+    itemTypes: List<Int> = emptyList(),
     apply: (TimelineFilters) -> Unit,
 ) {
     val vaultOptions = remember(vaults) { resolveTimelineVaultOptions(vaults) }
@@ -197,6 +200,23 @@ internal fun Filters(
                 }
             }
         }
+        FilterGroup(
+            title = R.string.ledger_entry_type,
+            icon = Icons.Rounded.FilterList,
+            tag = "tl_item_types",
+            index = 2,
+            expanded = expanded == "item",
+            toggle = { expanded = if (expanded == "item") null else "item" },
+            summary = { Text(stringResource(draft.itemType ?: R.string.tl_all),
+                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) {
+            (listOf<Int?>(null) + itemTypes).forEach { type ->
+                Option(stringResource(type ?: R.string.tl_all), draft.itemType == type, "tl_item_$type") {
+                    draft = draft.copy(itemType = type)
+                    expanded = null
+                }
+            }
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton({ apply(TimelineFilters()) }, Modifier.testTag("tl_reset")) { Text(stringResource(R.string.tl_reset)) }
@@ -245,7 +265,7 @@ private fun FilterGroup(
         animationSpec = if (motion) scheme.fastSpatialSpec() else snap(),
         label = "filterChevron",
     )
-    Surface(shape = staticGroupedShape(index, 2), color = approvalRaisedCardColor()) {
+    Surface(shape = staticGroupedShape(index, 3), color = approvalRaisedCardColor()) {
         Column(Modifier.filterResize()) {
             Surface(onClick = toggle, color = Color.Transparent, modifier = Modifier.testTag(tag)) {
                 if (largeText) {

@@ -724,9 +724,12 @@ class CipherUploadProcessor(
         passkey: PasskeyEntry,
         cipherId: String,
         accessToken: String,
-        symmetricKey: SymmetricCryptoKey
+        symmetricKey: SymmetricCryptoKey,
+        remove: Boolean = false,
+        checkAccess: () -> Unit = {}
     ): UploadItemResult = passkeyUpdateMutex.withLock {
         suspend fun fail(message: String): UploadItemResult {
+            if (remove) return UploadItemResult.Error(message)
             database.withTransaction {
                 if (passkeyDao.getPasskeyByRecordId(passkey.id) == passkey) {
                     passkeyDao.markFailedByRecordId(passkey.id)
@@ -749,37 +752,53 @@ class CipherUploadProcessor(
                 check(response.isSuccessful) { "Read passkey source failed: ${response.code()}" }
                 return response.body() ?: error("Empty passkey source")
             }
+            checkAccess()
             val original = fetch()
-            val folderChange = takagi.ru.monica.passkey.PasskeyCipherFolderIntent.pending(context, passkey)
+            checkAccess()
+            val folderChange = if (remove) null else takagi.ru.monica.passkey.PasskeyCipherFolderIntent.pending(context, passkey)
             val source = json.decodeFromString<CipherApiResponse>(original.toString())
             BitwardenCipherOwnership.requireWritable(source, cipherId)
+            check(source.viewPassword != false)
             val encryptionAccount = BitwardenCipherUploadProtocol.userId(vault, api, accessToken)
             val ownerKey = BitwardenCipherKeyResolver.resolveRemoteCipherKey(api, accessToken, source.copy(key = null), symmetricKey)
             val request = try {
                 BitwardenCipherUploadProtocol.documentAccount(PasskeyCipherUpdate.build(original, normalizePasskeyForUpload(passkey), cipherId, symmetricKey, folderChange,
-                    source.organizationId?.let { mapOf(it to ownerKey) }.orEmpty()), encryptionAccount)
+                    source.organizationId?.let { mapOf(it to ownerKey) }.orEmpty(), remove), encryptionAccount)
             } finally { ownerKey.clear() }
             if (passkeyDao.getPasskeyByRecordId(passkey.id) != passkey) {
                 return@withLock UploadItemResult.Error("Passkey changed during upload; retry with the latest version")
             }
             // lastKnownRevisionDate rejects concurrent remote updates; never retry a stale PUT.
             try {
+                checkAccess()
                 val response = api.updateCipherDocument("Bearer $accessToken", cipherId, request)
                 if (!response.isSuccessful) return@withLock fail("Update passkey conflict or failure: ${response.code()}")
             } catch (_: IOException) {
                 // A lost response may follow a committed update. Read back once before deciding;
                 // do not resend a replacement document or create another credential.
             }
+            checkAccess()
             val actual = fetch()
+            checkAccess()
             if (!PasskeyCipherUpdate.confirms(request, actual)) {
                 return@withLock fail("Passkey update could not be verified; local data retained")
             }
             val unchanged = database.withTransaction {
                 if (passkeyDao.getPasskeyByRecordId(passkey.id) == passkey) {
-                    takagi.ru.monica.passkey.PasskeyCipherFolderIntent.complete(context, passkey, folderChange)
-                    passkeyDao.markSyncedByRecordId(passkey.id, cipherId)
+                    checkAccess()
+                    if (remove) {
+                        passkeyDao.deleteByRecordId(passkey.id)
+                        checkAccess()
+                    } else {
+                        takagi.ru.monica.passkey.PasskeyCipherFolderIntent.complete(context, passkey, folderChange)
+                        passkeyDao.markSyncedByRecordId(passkey.id, cipherId)
+                    }
                     true
                 } else false
+            }
+            if (unchanged && remove) {
+                takagi.ru.monica.repository.PasskeyRepository(passkeyDao, context = context)
+                    .cleanupDeletedPasskey(passkey)
             }
             if (unchanged) UploadItemResult.Success(cipherId)
             else UploadItemResult.Error("Newer local passkey edits are still pending")

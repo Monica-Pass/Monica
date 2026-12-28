@@ -13,7 +13,7 @@ import takagi.ru.monica.security.SecurityManager
 
 @Database(
     entities = [SteamAccountEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class SteamDatabase : RoomDatabase() {
@@ -32,9 +32,17 @@ abstract class SteamDatabase : RoomDatabase() {
                 )
                     .addMigrations(migration1To2(context.applicationContext))
                     .addMigrations(migration2To3(), migration3To4())
+                    .addMigrations(migration4To5())
+                    .addCallback(takagi.ru.monica.data.ItemJournal.steamCallback)
                     .build()
                 INSTANCE = instance
                 instance
+            }
+        }
+
+        internal fun migration4To5(): Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE steam_accounts ADD COLUMN trashedAt INTEGER DEFAULT NULL")
             }
         }
 

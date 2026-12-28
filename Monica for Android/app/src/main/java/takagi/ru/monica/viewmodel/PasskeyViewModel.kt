@@ -6,6 +6,10 @@ import takagi.ru.monica.utils.StringResolver
 import takagi.ru.monica.R
 
 import android.content.Context
+import takagi.ru.monica.data.canTrashLocally
+import takagi.ru.monica.data.trashPasskey
+import takagi.ru.monica.data.detachReference
+import takagi.ru.monica.data.checkTrashAccess
 import android.os.Build
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -16,7 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.data.LocalKeePassDatabaseDao
 import takagi.ru.monica.data.PasskeyEntry
-import takagi.ru.monica.keepass.KeePassPasskeyDeleteExecutor
 import takagi.ru.monica.keepass.KeePassPasskeyUpdateExecutor
 import takagi.ru.monica.repository.KeePassCompatibilityBridge
 import takagi.ru.monica.repository.KeePassWorkspaceRepository
@@ -60,7 +63,6 @@ class PasskeyViewModel internal constructor(
         null
     }
     private val keepassPasskeyUpdateExecutor = KeePassPasskeyUpdateExecutor(keepassBridge)
-    private val keepassPasskeyDeleteExecutor = KeePassPasskeyDeleteExecutor(keepassBridge)
     
     // ==================== UI 状态 ====================
     
@@ -371,45 +373,32 @@ class PasskeyViewModel internal constructor(
         }
     }
     
-    /**
-     * 删除 Passkey
-     * 注：PasskeyRepository 会自动处理 Android Keystore 私钥清理
-     */
     suspend fun deletePasskey(passkey: PasskeyEntry): Result<Unit> {
+        val generation = takagi.ru.monica.security.SessionManager.lockGeneration.value
         return try {
-            val result = keepassPasskeyDeleteExecutor.delete(
-                passkey = passkey,
-                deleteLocal = repository::deletePasskeyLocalOnly
-            )
-            if (result.isSuccess) {
-
+            checkTrashAccess(generation)
+            val app = checkNotNull(transferContext)
+            val db = takagi.ru.monica.data.PasswordDatabase.getDatabase(app)
+            when {
+                passkey.syncStatus == "REFERENCE" -> db.detachReference(passkey, generation)
+                passkey.canTrashLocally() -> db.trashPasskey(passkey, generation)
+                passkey.bitwardenVaultId != null || passkey.bitwardenCipherId != null ->
+                    takagi.ru.monica.bitwarden.repository.BitwardenRepository.getInstance(app).removePasskey(passkey, generation)
+                passkey.mdbxDatabaseId != null -> takagi.ru.monica.repository.MdbxNativePasskeyEditor(
+                    app, db, takagi.ru.monica.security.SecurityManager(app)).archive(passkey, generation)
+                takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(passkey.id) ->
+                    repository.deletePasskeyLocalOnly(passkey)
+                else -> error("Unresolved credential ownership")
             }
-            result
+            Result.success(Unit)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
-            _errorMessage.value = strings.get(R.string.entry_message_passkey_delete_failed, e.message.orEmpty())
+            _errorMessage.value = strings.get(R.string.legacy_ui_operation_failed)
             Result.failure(e)
         }
     }
-    
-    /**
-     * 根据凭据 ID 删除 Passkey
-     * 注：PasskeyRepository 会自动处理 Android Keystore 私钥清理
-     */
-    fun deletePasskeyByRecordId(recordId: Long) {
-        viewModelScope.launch {
-            try {
-                val passkey = repository.getPasskeyByRecordId(recordId)
-                if (passkey != null) {
-                    deletePasskey(passkey).getOrThrow()
-                } else {
-                    repository.deletePasskeyByRecordId(recordId)
-                }
-            } catch (e: Exception) {
-                _errorMessage.value = strings.get(R.string.entry_message_passkey_delete_failed, e.message.orEmpty())
-            }
-        }
-    }
-    
+
     // ==================== Credential Provider 相关 ====================
     
     /**

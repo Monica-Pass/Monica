@@ -41,17 +41,20 @@ import java.util.concurrent.TimeUnit
 data class TrashItem(
     val id: Long,
     val title: String,
-    val itemType: ItemType,
+    val itemType: ItemType?,
     val deletedAt: Date,
     val daysRemaining: Int,  // 剩余天数（-1表示不自动清空）
-    val originalData: Any  // PasswordEntry 或 SecureItem
-)
+    val originalData: Any,
+    val nativeDatabaseId: Long? = null
+) {
+    val selectionKey get() = "${itemType?.name ?: (originalData as CredentialKind).name}_${id}_${deletedAt.time}"
+}
 
 /**
  * 回收站分类数据类
  */
 data class TrashCategory(
-    val type: ItemType,
+    val type: ItemType?,
     val displayName: String,
     val count: Int,
     val items: List<TrashItem>
@@ -115,6 +118,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = TrashSettings()
     )
     
+    private val credentials = CredentialTrashStore(application, database, securityManager)
     private val deletion = TrashDeletionBatch(database, bitwardenRepository, keepassBridge, strings)
 
     init {
@@ -139,7 +143,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
         .createFlow("password_entries", "secure_items", "local_mdbx_databases")
         .conflate().map { readTrash() }
 
-    val trashCategories: StateFlow<List<TrashCategory>> = combine(deletedItems, trashSettings) { rows, settings ->
+    val trashCategories: StateFlow<List<TrashCategory>> = combine(deletedItems, trashSettings, credentials.changes) { rows, settings, archived ->
         val (passwords, secureItems) = rows
         val now = Date()
         val categories = mutableListOf<TrashCategory>()
@@ -207,7 +211,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         
-        categories
+        categories + credentials.categories(archived, settings.autoDeleteDays)
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -227,8 +231,14 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
      * 恢复已删除的条目
      */
     fun restoreItem(item: TrashItem, onResult: (Boolean) -> Unit) {
+        val requestedGeneration = SessionManager.lockGeneration.value
         viewModelScope.launch {
             try {
+                if (item.originalData is CredentialKind) {
+                    withContext(Dispatchers.IO) { credentials.restore(item, requestedGeneration) }
+                    onResult(true)
+                    return@launch
+                }
                 val local = when (val data = item.originalData) {
                     is PasswordEntry -> data.isLocalOnlyEntry()
                     is SecureItem -> data.keepassDatabaseId == null && data.mdbxDatabaseId == null && data.bitwardenVaultId == null
@@ -291,7 +301,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
         permanentlyDeleteItems(listOf(item), onResult)
 
     fun permanentlyDeleteItems(items: List<TrashItem>, onResult: (Result<Unit>) -> Unit) {
-        launchDeletion(onResult) {
+        launchDeletion(onResult, items) {
             items.mapNotNull { it.originalData as? PasswordEntry } to
                 items.mapNotNull { it.originalData as? SecureItem }
         }
@@ -299,6 +309,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun launchDeletion(
         onResult: (Result<Unit>) -> Unit,
+        targets: List<TrashItem>?,
         selection: suspend () -> Pair<List<PasswordEntry>, List<SecureItem>>
     ) {
         val generation = SessionManager.lockGeneration.value
@@ -306,7 +317,10 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
             val result = try {
                 withContext(Dispatchers.IO) {
                     val (passwords, secureItems) = selection()
-                    deletion.delete(passwords, secureItems, generation)
+                    val extra = targets ?: credentials.list(generation)
+                    deletion.delete(passwords, secureItems, generation).getOrThrow()
+                    credentials.purge(extra, generation)
+                    Result.success(Unit)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -322,6 +336,15 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun restoreCategory(category: TrashCategory, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
+            if (category.type == null) {
+                val generation = SessionManager.lockGeneration.value
+                try {
+                    withContext(Dispatchers.IO) { category.items.forEach { credentials.restore(it, generation) } }
+                    onResult(true)
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { onResult(false) }
+                return@launch
+            }
             val queuedPasswords = mutableListOf<PasswordEntry>()
             val queuedSecureItems = mutableListOf<SecureItem>()
             val restoreOutcomes = mutableMapOf<Long, BitwardenRestoreQueueOutcome>()
@@ -421,7 +444,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * 清空回收站
      */
-    fun emptyTrash(onResult: (Result<Unit>) -> Unit) = launchDeletion(onResult, ::readTrash)
+    fun emptyTrash(onResult: (Result<Unit>) -> Unit) = launchDeletion(onResult, null, ::readTrash)
 
     fun cleanupExpiredItems() {
         viewModelScope.launch { cleanupExpiredItemsNow(trashSettings.value) }
@@ -433,6 +456,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
         val generation = SessionManager.lockGeneration.value
         try {
             withContext(Dispatchers.IO) {
+                credentials.purge(credentials.list(generation).filter { it.deletedAt < cutoff }, generation)
                 val (passwords, secureItems) = readTrash()
                 deletion.delete(
                     passwords.filter { it.deletedAt != null && it.deletedAt < cutoff },

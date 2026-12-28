@@ -169,6 +169,12 @@ class SteamAccountRepository(
         )
     )
 
+    suspend fun removeFromDevice(expected: SteamAccount, generation: Long, revoked: Boolean) {
+        val row = checkNotNull(dao.getById(expected.id))
+        check(decryptEntity(row) == expected)
+        if (revoked) dao.deleteRevoked(row, generation) else dao.moveToTrash(row, generation)
+    }
+
     suspend fun delete(id: Long) {
         val wasSelected = dao.getById(id)?.selected == true
         dao.deleteById(id)

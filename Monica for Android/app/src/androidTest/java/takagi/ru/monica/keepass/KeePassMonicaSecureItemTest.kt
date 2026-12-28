@@ -21,7 +21,8 @@ class KeePassMonicaSecureItemTest {
             val browser = service.openNativeBrowser(id).getOrThrow()
             val entry = browser.entries.first()
             service.replaceNativeEntryFields(id, entry.identity.entryUuid,
-                entry.fields.map { KeePassFieldChange(it.name, it.rawValue, it.isProtected) } + listOf(
+                entry.fields.filterNot { it.name == "Notes" }.map { KeePassFieldChange(it.name, it.rawValue, it.isProtected) } + listOf(
+                    KeePassFieldChange("Notes", "Shared login note"),
                     KeePassFieldChange(KeePassDxPasskeyCodec.FIELD_PASSKEY, ""),
                     KeePassFieldChange(KeePassDxPasskeyCodec.FIELD_USERNAME, "fixture-user"),
                     KeePassFieldChange(KeePassDxPasskeyCodec.FIELD_PRIVATE_KEY, "-----BEGIN PRIVATE KEY-----\n${encode(pair.private.encoded)}\n-----END PRIVATE KEY-----", true),
@@ -43,9 +44,21 @@ class KeePassMonicaSecureItemTest {
                 assertTrue(KeePassPasskeyUpdateExecutor(null).update(draft, draft.copy(notes = "Monica passkey note"), repository::updatePasskey).isSuccess)
                 assertEquals(1, commits() - before)
                 val after = service.openNativeBrowser(id).getOrThrow().entry(entry.identity)!!
-                assertEquals("Monica passkey note", after.field("Notes")!!.rawValue)
+                assertEquals("Shared login note", after.field("Notes")?.rawValue)
                 assertEquals(entry.field("Password")!!.rawValue, after.field("Password")!!.rawValue)
                 assertTrue(room.passkeyDao().getAllPasskeysSync().isEmpty())
+                val store = requireNotNull(model.monicaKeePassStore)
+                val current = store.refresh(id).passkeys.single()
+                assertEquals("Monica passkey note", current.notes)
+                assertTrue(runCatching { store.deletePasskey(draft) }.isFailure)
+                store.deletePasskey(current)
+                KeePassKdbxService.invalidateProcessCache(id)
+                val retained = service.openNativeBrowser(id).getOrThrow().entry(entry.identity)!!
+                assertNull(retained.field(KeePassDxPasskeyCodec.FIELD_PRIVATE_KEY))
+                assertNull(retained.field("MonicaPasskeyData"))
+                assertEquals(after.field("Password")!!.rawValue, retained.field("Password")!!.rawValue)
+                assertEquals(after.field("Notes")!!.rawValue, retained.field("Notes")!!.rawValue)
+                assertEquals(after.nativeEntry.binaries, retained.nativeEntry.binaries)
             }
         }
     }

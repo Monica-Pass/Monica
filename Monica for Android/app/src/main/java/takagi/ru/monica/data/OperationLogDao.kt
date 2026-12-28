@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 interface OperationLogDao {
     @Query("""
         SELECT id, title, createdAt, updatedAt, CASE WHEN isDeleted THEN deletedAt END AS deletedAt,
-               bitwarden_vault_id AS bitwardenId
+               bitwarden_vault_id AS bitwardenId, loginType
         FROM password_entries
         WHERE loginType IN ('PASSWORD', 'SSO') AND keepassDatabaseId IS NULL AND keepass_entry_uuid IS NULL
           AND mdbx_database_id IS NULL AND mdbx_native_ref IS NULL

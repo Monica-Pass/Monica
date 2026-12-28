@@ -1399,39 +1399,9 @@ fun SimpleMainScreen(
             val passkey = pendingPasskeyDelete
             if (passkey != null) {
                 scope.launch {
-                    val boundId = passkey.boundPasswordId
-                    if (boundId != null) {
-                        passwordById[boundId]?.let { entry ->
-                            val updatedBindings = PasskeyBindingCodec.removeBinding(
-                                entry.passkeyBindings,
-                                passkey.credentialId
-                            )
-                            passwordViewModel.updatePasskeyBindings(boundId, updatedBindings)
-                        }
-                    }
-
-                    val isReferenceOnly = passkey.syncStatus == "REFERENCE" &&
-                        passkey.privateKeyAlias.isBlank() &&
-                        passkey.publicKey.isBlank()
-                    if (!isReferenceOnly) {
-                        val vaultId = passkey.bitwardenVaultId
-                        val cipherId = passkey.bitwardenCipherId
-                        if (vaultId != null && !cipherId.isNullOrBlank()) {
-                            val queueResult = bitwardenRepository.queueCipherDelete(
-                                vaultId = vaultId,
-                                cipherId = cipherId,
-                                itemType = BitwardenPendingOperation.ITEM_TYPE_PASSKEY
-                            )
-                            if (queueResult.isFailure) {
-                                Toast.makeText(
-                                    context,
-                                    screenStrings.get(R.string.bitwarden_message_delete_queue_failed),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                return@launch
-                            }
-                        }
-                        passkeyViewModel.deletePasskey(passkey)
+                    if (passkeyViewModel.deletePasskey(passkey).isFailure) {
+                        Toast.makeText(context, R.string.legacy_ui_operation_failed, Toast.LENGTH_SHORT).show()
+                        return@launch
                     }
                     if (selectedPasskey?.let { selected ->
                             if (selected.id > 0L && passkey.id > 0L) {

@@ -170,7 +170,9 @@ data class PasskeyEntry(
     @ColumnInfo(name = "backup_eligible", defaultValue = "NULL")
     val backupEligible: Boolean? = null,
     @ColumnInfo(name = "backup_state", defaultValue = "NULL")
-    val backupState: Boolean? = null
+    val backupState: Boolean? = null,
+    @ColumnInfo(defaultValue = "NULL") val trashedAt: Long? = null,
+    @ColumnInfo(defaultValue = "NULL") val trashBinding: String? = null
 ) {
     /**
      * 获取传输方式列表

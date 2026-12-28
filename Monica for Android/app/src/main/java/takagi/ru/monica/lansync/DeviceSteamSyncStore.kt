@@ -68,10 +68,11 @@ internal class DeviceSteamSyncStore(
             "SELECT local_id FROM device_sync_steam_identity WHERE global_id=?", arrayOf(globalId)
         ).use { if (it.moveToFirst()) it.getLong(0) else null }
         val previous = mapped?.let { dao.getById(it) }
+        if (!deleted && mapped != null && dao.trashedById(mapped) != null) return@withTransaction null
         val current = previous?.let { snapshot(it) }
         if (current?.guard != expected && !(previous == null && expected.isNullOrEmpty())) return@withTransaction null
         if (deleted) {
-            previous?.let { repository.delete(it.id) }
+            previous?.let { dao.moveToTrash(it, SessionManager.lockGeneration.value) }
             return@withTransaction DevicePasswordSnapshot(address.orEmpty(), globalId, "steam", "", true, ExactJson.objectValue())
         }
         val parsed = parse(data)
