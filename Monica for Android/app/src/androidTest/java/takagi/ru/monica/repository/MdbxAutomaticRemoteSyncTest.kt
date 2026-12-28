@@ -22,6 +22,37 @@ import takagi.ru.monica.workers.MdbxAutoSyncPreferences
 class MdbxAutomaticRemoteSyncTest : MdbxAutofillFixture() {
     override val useAppDatabaseForNativeWriters = true
 
+    @Test fun remoteRepairUsesNativeLoginIdentityAndPreservesExplicitPlaintext() = runBlocking {
+        SessionManager.markUnlocked()
+        Mdbx2NativeReadSessions.updateForeground(true)
+        val local = fixture()
+        val dao = database.localMdbxDatabaseDao()
+        val source = requireNotNull(dao.getDatabaseById(local.databaseId))
+        val repo = Mdbx2Repository(context, dao, security)
+        val encoded = security.encryptData("legacy-value")
+        val explicit = UUID.randomUUID().toString()
+        try {
+            val legacy = org.json.JSONObject().put("monica_entry_id", explicit).put("password_plain", encoded)
+                .put("future", "keep").toString()
+            val literal = org.json.JSONObject().put("monica_password_encoding", "plaintext-v1").put("password_plain", encoded).toString()
+            uniffi.mdbx_ffi.openVault(local.file.path, vaultPassword, "repair-fixture").use { vault ->
+                vault.executeWriteOperation(UUID.randomUUID().toString(), "seed", listOf(
+                    uniffi.mdbx_ffi.MdbxWriteCommand.UpdateEntry(local.objectId, local.folderId, "login", "Legacy", legacy),
+                    uniffi.mdbx_ffi.MdbxWriteCommand.CreateEntry(explicit, local.folderId, "login", "Literal", literal)))
+            }
+            dao.updateDatabase(source.copy(sourceType = MdbxSourceType.REMOTE_GOOGLE_DRIVE.name,
+                filePath = "vault.mdbx", workingCopyPath = local.file.path, cacheCopyPath = local.file.path))
+            assertEquals(1, repo.repairReadablePasswordCiphertexts(local.databaseId))
+            assertEquals(0, repo.repairReadablePasswordCiphertexts(local.databaseId))
+            uniffi.mdbx_ffi.openVault(local.file.path, vaultPassword, "repair-reader").use { vault ->
+                val repaired = org.json.JSONObject(readMdbxNativeObject(vault, local.objectId).payload)
+                assertEquals("legacy-value", repaired.getString("password_plain"))
+                assertEquals("keep", repaired.getString("future"))
+                assertEquals(encoded, org.json.JSONObject(readMdbxNativeObject(vault, explicit).payload).getString("password_plain"))
+            }
+        } finally { Mdbx2NativeReadSessions.updateForeground(false) }
+    }
+
     @Test fun consecutiveNativeCreatesArriveInIndependentReplica() = runBlocking {
         val url = requireNotNull(InstrumentationRegistry.getArguments().getString("mdbxWebDavUrl"))
         require(java.net.URI(url).host == "127.0.0.1")
@@ -93,12 +124,19 @@ class MdbxAutomaticRemoteSyncTest : MdbxAutofillFixture() {
                 try {
                     expected += repo.saveNativeObjectLocally(local.databaseId, null, "Automatic remote $index", "login", LOGIN,
                         targetCollectionId = local.folderId)
+                    val localMs = android.os.SystemClock.elapsedRealtime() - started
+                    InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                        putString("stream", "MDBX_SAVE index=$index localMs=$localMs\n")
+                    })
                     if (manual != null) delay(700)
                 } finally { release.complete(Unit); manual?.join() }
                 withTimeout(20_000) {
                     while (dao.getDatabaseById(local.databaseId)!!.lastSyncStatus != MdbxSyncStatus.IN_SYNC.name) delay(50)
                 }
-                println("MDBX automatic remote create $index completed in ${android.os.SystemClock.elapsedRealtime() - started}ms")
+                val total = android.os.SystemClock.elapsedRealtime() - started
+                InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                    putString("stream", "MDBX_SYNC index=$index totalMs=$total\n")
+                })
                 receiver.synchronize(peer.databaseId, path, transport)
                 assertTrue("Independent replica must receive every native create", repo.nativeBrowser(peer.databaseId).objects.keys.containsAll(expected))
             }

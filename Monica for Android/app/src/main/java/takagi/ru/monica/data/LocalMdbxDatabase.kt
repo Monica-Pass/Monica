@@ -322,7 +322,8 @@ interface LocalMdbxDatabaseDao {
     @Query("UPDATE local_mdbx_databases SET working_copy_path = :workingPath, cache_copy_path = :cachePath WHERE id = :databaseId")
     suspend fun updateLocalCopies(databaseId: Long, workingPath: String?, cachePath: String?)
 
-    @Query("UPDATE local_mdbx_databases SET last_sync_status = :status, last_sync_error = :error WHERE id = :databaseId")
+    @Query("""UPDATE local_mdbx_databases SET last_sync_status = :status, last_sync_error = :error
+        WHERE id = :databaseId AND (last_sync_status IS NOT :status OR last_sync_error IS NOT :error)""")
     suspend fun updateSyncStatus(databaseId: Long, status: String, error: String?)
 
     @Query(

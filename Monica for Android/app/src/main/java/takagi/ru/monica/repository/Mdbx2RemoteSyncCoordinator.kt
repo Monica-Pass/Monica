@@ -18,6 +18,7 @@ import takagi.ru.monica.data.MdbxRemoteStreamState
 import takagi.ru.monica.data.MdbxSyncCheckpointState
 import takagi.ru.monica.data.MdbxSyncStateSnapshot
 import takagi.ru.monica.data.MdbxSyncStateStore
+import takagi.ru.monica.utils.MdbxDirectoryReader
 import takagi.ru.monica.utils.MdbxRemoteObject
 import takagi.ru.monica.utils.MdbxRemoteSyncPaths
 import takagi.ru.monica.utils.MdbxRemoteTransport
@@ -292,7 +293,6 @@ internal class Mdbx2RemoteSyncCoordinator(
                     sequence = info.segmentIndex,
                     digestHex = info.payloadSha256Hex
                 )
-                transport.ensureDirectory(parentPath(remotePath))
                 transport.writeFrom(
                     path = remotePath,
                     source = pendingFile,
@@ -379,10 +379,12 @@ internal class Mdbx2RemoteSyncCoordinator(
     ): Int {
         val normalizedRemotePath = MdbxRemoteSyncPaths.normalizePath(remoteVaultPath)
         var sidecar = loadSidecar(databaseId, engine, normalizedRemotePath, generationId)
+        val uploadedSizes = sidecar.blobs.filter { it.uploaded }.associate { it.blobId to it.totalSize }
         var cursor: String? = null
         var uploaded = 0
         do {
             val page = engine.listBlobReferences(cursor, BLOB_PAGE_SIZE)
+            val checked = checkUploadedBlobs(transport, remoteVaultPath, page.items, uploadedSizes, verifiedThisSync)
             page.items.forEach { reference ->
                 val totalSize = reference.totalSize
                     ?: throw IOException("MDBX2 Blob ${reference.blobId} has no size")
@@ -391,19 +393,12 @@ internal class Mdbx2RemoteSyncCoordinator(
                 }
                 if (verifiedThisSync[reference.blobId] == totalSize) return@forEach
                 val remotePath = MdbxRemoteSyncPaths.blobPath(remoteVaultPath, reference.blobId)
-                val existing = transport.stat(remotePath)
+                val existing = if (remotePath in checked) checked[remotePath] else transport.stat(remotePath)
                 if (existing != null) {
-                    if (existing.isDirectory ||
-                        existing.sizeBytes?.let { it != totalSize.toLong() } == true
-                    ) {
+                    if (existing.isDirectory || existing.sizeBytes?.let { it != totalSize.toLong() } == true) {
                         throw IOException("MDBX2 remote Blob metadata mismatch: ${reference.blobId}")
                     }
-                    val cached = sidecar.blobs.firstOrNull { blob ->
-                        blob.blobId == reference.blobId &&
-                            blob.totalSize == totalSize.toLong() &&
-                            blob.uploaded
-                    }
-                    if (cached != null) {
+                    if (uploadedSizes[reference.blobId] == totalSize.toLong()) {
                         verifiedThisSync[reference.blobId] = totalSize
                         return@forEach
                     }
@@ -428,7 +423,6 @@ internal class Mdbx2RemoteSyncCoordinator(
                 val temporary = File.createTempFile("blob-upload-$databaseId-", ".bin", blobDirectory)
                 try {
                     writeLocalBlobToFile(engine, reference.blobId, totalSize, temporary)
-                    transport.ensureDirectory(parentPath(remotePath))
                     transport.writeFrom(remotePath, temporary, MdbxRemoteWriteMode.CREATE_ONLY)
                     sidecar = sidecar.withVerifiedBlob(
                         blobId = reference.blobId,
@@ -445,6 +439,32 @@ internal class Mdbx2RemoteSyncCoordinator(
             cursor = page.nextCursor
         } while (cursor != null)
         return uploaded
+    }
+
+    // A password-only edit still checks every attachment. Only overlap independent reads
+    // of previously uploaded objects. The caller handles failures, writes and cursors in order.
+    private suspend fun checkUploadedBlobs(
+        transport: MdbxRemoteTransport,
+        vaultPath: String,
+        references: List<Mdbx2BlobReference>,
+        uploadedSizes: Map<String, Long>,
+        verified: Map<String, ULong>,
+    ): Map<String, MdbxRemoteObject?> {
+        if (!transport.parallelDirectoryReads || references.size < 2) return emptyMap()
+        val paths = references.mapNotNull { ref ->
+            val size = ref.totalSize ?: return@mapNotNull null
+            if (ref.availability != Mdbx2BlobAvailability.AVAILABLE || verified[ref.blobId] == size ||
+                uploadedSizes[ref.blobId] != size.toLong()) return@mapNotNull null
+            MdbxRemoteSyncPaths.blobPath(vaultPath, ref.blobId)
+        }
+        val results = mutableMapOf<String, MdbxRemoteObject?>()
+        for (batch in paths.chunked(MAX_METADATA_READS)) {
+            val stats = coroutineScope {
+                batch.map { path -> async { path to transport.stat(path) } }.awaitAll()
+            }
+            results.putAll(stats)
+        }
+        return results
     }
 
     private suspend fun writeLocalBlobToFile(
@@ -787,6 +807,14 @@ internal class Mdbx2RemoteSyncCoordinator(
         return result
     }
 
+    private suspend fun MdbxRemoteTransport.listStreamChildren(
+        parent: MdbxRemoteObject,
+        subdirectory: String? = null
+    ): List<MdbxRemoteObject> {
+        if (this is MdbxDirectoryReader) return listChildren(parent, subdirectory)
+        return list(if (subdirectory == null) parent.path else "${parent.path}/$subdirectory")
+    }
+
     private suspend fun listRemoteSegments(
         remoteVaultPath: String,
         transport: MdbxRemoteTransport,
@@ -794,7 +822,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         roots: List<MdbxRemoteObject>? = null
     ): List<RemoteSegmentDescriptor> {
         val streamsRoot = MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath)
-        val batchSize = if (transport.parallelDirectoryReads) 4 else 1
+        val batchSize = if (transport.parallelDirectoryReads) MAX_METADATA_READS else 1
         val devices = (roots ?: transport.list(streamsRoot)).filter(MdbxRemoteObject::isDirectory)
         return buildList {
             // Share the limit across devices. A vault with many one-generation devices
@@ -803,7 +831,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                 val generations = coroutineScope {
                     group.map { device ->
                         async {
-                            transport.list(device.path).filter(MdbxRemoteObject::isDirectory)
+                            transport.listStreamChildren(device).filter(MdbxRemoteObject::isDirectory)
                                 .map { generation -> device to generation }
                         }
                     }.awaitAll().flatten()
@@ -829,7 +857,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         // Retain the last applied segment to detect a changed digest, plus every unseen segment.
         val streamKey = device.path.substringAfterLast('/') + "/" + generation.path.substringAfterLast('/')
         val firstRelevant = (nextSequence[streamKey] ?: 0L).coerceAtLeast(1L) - 1
-        return transport.list("${generation.path}/$SEGMENTS_DIRECTORY")
+        return transport.listStreamChildren(generation, SEGMENTS_DIRECTORY)
             .asSequence()
             .filterNot(MdbxRemoteObject::isDirectory)
             .mapNotNull { remote -> parseSegmentDescriptor(device, generation, remote) }
@@ -1054,6 +1082,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         private const val DIRECTION_DOWNLOAD = "download"
         private const val INITIAL_GENERATION_ID = "bootstrap"
         private const val MAX_SEGMENTS_PER_SYNC = 10_000
+        private const val MAX_METADATA_READS = 4
         private const val BLOB_LEASE_TTL_SECONDS = 15 * 60L
         private const val MAX_REMOTE_BLOB_BYTES = 64L * 1024L * 1024L + 128L * 1024L
         private val SEGMENT_PAGE_SIZE = 128u

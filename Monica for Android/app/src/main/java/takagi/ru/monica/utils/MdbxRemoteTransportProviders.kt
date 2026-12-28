@@ -86,6 +86,20 @@ class OneDriveMdbxRemoteTransport(
 ) : MdbxRemoteTransport {
     private val source = OneDriveMdbxFileSource(context.applicationContext, accountId)
 
+    override val parallelDirectoryReads = true
+
+    override suspend fun openStreamDirectories(streamsRoot: String): List<MdbxRemoteObject> {
+        // A successful paginated list also proves connectivity. Distinguish a missing
+        // streams directory from a missing drive before attempting publication.
+        return try {
+            source.listDirectoryAll(streamsRoot).map(FileSourceEntry::toRemoteObject)
+        } catch (error: OneDriveHttpException) {
+            if (error.statusCode != 404) throw error
+            testConnection()
+            emptyList()
+        }
+    }
+
     override suspend fun testConnection() {
         source.testConnection().getOrThrow()
     }

@@ -36,7 +36,7 @@ abstract class MdbxAutofillFixture {
     @Before fun prepare() = runBlocking {
         val user = android.os.Process.myUid() / 100000
         val arguments = InstrumentationRegistry.getArguments()
-        val disposablePackage = context.packageName.matches(Regex("takagi[.]ru[.]monica[.]rustlab[0-9]+[.]pickertest")) ||
+        val disposablePackage = context.packageName.matches(Regex("takagi[.]ru[.]monica[.](rustlab|kpsavelab)[0-9]+[.]pickertest")) ||
             context.packageName.matches(Regex("takagi\\.ru\\.monica\\.autofilllandscape(main|fd)334\\.scrollfix"))
         val isolatedOwner = user == 0 && disposablePackage &&
             arguments.getString("isolatedPackage") == context.packageName

@@ -26,7 +26,9 @@ class OneDriveSyncEfficiencyTest {
             source.ensureDirectoryPath("sync/device/generation/segments")
             source.ensureDirectoryPath("sync/device/generation/segments")
             source.ensureDirectoryPath("sync/device/generation/blobs")
-            assertEquals("Twelve serial metadata checks become five", 5, server.requestCount)
+            assertEquals("One metadata check per distinct existing directory", 2, server.requestCount)
+            assertTrue(server.takeRequest().path!!.contains("/sync/device/generation/segments"))
+            assertTrue(server.takeRequest().path!!.contains("/sync/device/generation/blobs"))
         } finally { server.shutdown(); cache.deleteRecursively() }
     }
 

@@ -110,21 +110,23 @@ class OneDriveMdbxFileSource internal constructor(
 
     suspend fun ensureDirectoryPath(path: String) = withContext(Dispatchers.IO) {
       directoryMutex.withLock {
-        val segments = OneDriveKeePassFileSource.normalizeOptionalRemotePath(path)
-            .split('/')
-            .filter(String::isNotBlank)
-        var current = ""
-        for (segment in segments) {
-            val next = OneDriveKeePassFileSource.buildChildPath(current, segment, strings = strings)
-            if (next !in confirmedDirectories) {
-                val existing = statPath(next)
-                when {
-                    existing == null -> createDirectory(current.ifBlank { null }, segment)
-                    !existing.isDirectory -> error(strings.get(R.string.cloud_message_not_directory, next))
-                }
-                confirmedDirectories += next
+        // Graph can resolve the complete path in a single request for an existing stream.
+        val missing = mutableListOf<String>()
+        var current = OneDriveKeePassFileSource.normalizeOptionalRemotePath(path)
+        while (current.isNotEmpty() && current !in confirmedDirectories) {
+            val existing = statPath(current)
+            if (existing != null) {
+                check(existing.isDirectory) { strings.get(R.string.cloud_message_not_directory, current) }
+                confirmedDirectories += current
+                break
             }
-            current = next
+            missing += current
+            current = current.substringBeforeLast('/', "")
+        }
+        for (directory in missing.asReversed()) {
+            val parent = directory.substringBeforeLast('/', "")
+            createDirectory(parent.ifBlank { null }, directory.substringAfterLast('/'))
+            confirmedDirectories += directory
         }
       }
     }

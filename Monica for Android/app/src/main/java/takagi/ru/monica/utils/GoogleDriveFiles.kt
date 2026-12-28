@@ -151,9 +151,11 @@ internal class GoogleDriveFiles internal constructor(
         if (item.id != meta.text("id") || !item.folder || child(parentId,name)?.id != item.id) unconfirmed()
         return item
     }
-    suspend fun upload(parentId: String,name: String,file: File,kind: String? = null): DriveItem = withContext(Dispatchers.IO) {
+    suspend fun upload(parentId: String, name: String, file: File, kind: String? = null,
+        allowMultipart: Boolean = false): DriveItem = withContext(Dispatchers.IO) {
         require(file.isFile)
-        create(parentId,name,file.asRequestBody(BINARY.toMediaType()),file.inputStream().use { it.hash() },kind)
+        create(parentId, name, file.asRequestBody(BINARY.toMediaType()), file.inputStream().use { it.hash() },
+            kind, allowMultipart = allowMultipart)
     }
     // Each backup has its own random name and preallocated ID. No lookup by name is needed to create it.
     suspend fun uploadBackup(parent: String, file: File, automatic: Boolean, kind: String, hash: String,

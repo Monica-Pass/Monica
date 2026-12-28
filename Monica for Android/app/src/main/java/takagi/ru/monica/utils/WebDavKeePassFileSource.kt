@@ -107,7 +107,10 @@ class WebDavKeePassFileSource internal constructor(
                 else -> throw IOException(strings.get(R.string.cloud_message_webdav_version_missing))
             }
         } else throw IOException(strings.get(R.string.cloud_message_webdav_version_missing))
-        conditionalPut(remoteUrl, bytes, conditions)
+        val writtenTag = conditionalPut(remoteUrl, bytes, conditions)
+        if (writtenTag != null) {
+            return@withContext FileSourceWriteResult(versionToken = writtenTag, etag = writtenTag)
+        }
         val latest = stat()
         FileSourceWriteResult(
             versionToken = latest.versionToken,
@@ -116,7 +119,8 @@ class WebDavKeePassFileSource internal constructor(
         )
     }
 
-    private fun conditionalPut(url: String, bytes: ByteArray, conditions: Map<String, String>) {
+    private fun conditionalPut(url: String, bytes: ByteArray, conditions: Map<String, String>): String? {
+        var writtenTag: String? = null
 
         // Sardine 0.8 has no public byte-array PUT overload accepting headers.
         // A per-write client keeps the version condition on authentication retries too.
@@ -126,11 +130,18 @@ class WebDavKeePassFileSource internal constructor(
                 if (chain.request().method == "PUT") {
                     conditions.forEach { (name, value) -> request.header(name, value) }
                 }
-                chain.proceed(request.build())
+                chain.proceed(request.build()).also { response ->
+                    // A strong validator on the successful PUT describes these exact bytes.
+                    // Keep the metadata fallback for weak/missing tags and redirected requests.
+                    if (response.isSuccessful && response.request.method == "PUT" && response.request.url == chain.request().url) {
+                        writtenTag = response.header("ETag")?.takeIf { it == WebDavGateway.ifMatchTag(it) }
+                    }
+                }
             }.build()
         )
         try {
             writer.put(url, bytes, KEEPASS_KDBX_MIME_TYPE)
+            return writtenTag
         } catch (error: SardineException) {
             if (error.statusCode == 412 || error.statusCode == 409) {
                 if ("If-None-Match" in conditions && error.statusCode == 412) {

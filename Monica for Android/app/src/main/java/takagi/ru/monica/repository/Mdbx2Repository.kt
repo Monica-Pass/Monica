@@ -1764,14 +1764,28 @@ class Mdbx2Repository(
         // app replica and must never enter that path, even before a sync or while locked.
         if (database.tigaModeEnum == MdbxTigaMode.GLITTER ||
             takagi.ru.monica.repository.MdbxClientModePolicy.isEnvelope(database.encryptedPassword)) return 0
-        suspend fun currentRevision() = sessions.withNativeReadVault(databaseId) { _, vault ->
-            requireMdbxRemoteVaultAllowed(vault)
-            databaseId to vault.getVaultRevision()
+        var before: Pair<Long, uniffi.mdbx_ffi.MdbxVaultRevision>? = null
+        val candidates = if (database.isRemoteSource() && projection == null) {
+            sessions.withNativeReadVault(databaseId) { source, vault ->
+                requireMdbxAppReplicaAllowed(source)
+                requireMdbxRemoteVaultAllowed(vault)
+                val revision = vault.getVaultRevision()
+                before = databaseId to revision
+                if (before == cleanRemoteRevision) return@withNativeReadVault null
+                // Repair only needs live login payloads. Use native IDs so an alias cannot
+                // select a different object. Build summaries and the group index at import.
+                val logins = vault.listAllProjects().flatMap { project ->
+                    vault.listEntries(project.collectionId, "login").filterNot { it.deleted }.map { entry ->
+                        MdbxStoredVaultEntry(entry.entryId, entry.entryType, entry.title, entry.payloadJson, false, entry.projectId)
+                    }
+                }
+                check(vault.getVaultRevision() == revision) { "MDBX changed during password repair scan; retry" }
+                logins
+            } ?: return 0
+        } else {
+            (projection ?: readStoredEntries(databaseId)).filter { !it.deleted && it.entryType == "login" }
         }
-        val before = if (database.isRemoteSource()) currentRevision() else null
-        if (before != null && before == cleanRemoteRevision) return 0
         var clean = true
-        val candidates = (projection ?: readStoredEntries(databaseId)).filter { !it.deleted && it.entryType == "login" }
         var repaired = 0
         for (stored in candidates) {
             val payload = runCatching { Json.parseToJsonElement(stored.payloadJson).jsonObject }.getOrNull()
@@ -1803,7 +1817,8 @@ class Mdbx2Repository(
             }
         }
         if (!clean) onUnresolved()
-        if (clean && before != null && currentRevision() == before) cleanRemoteRevision = before
+        // The checked revision is immutable. Any intervening edit misses this cache.
+        if (clean && before != null) cleanRemoteRevision = before
         return repaired
     }
 

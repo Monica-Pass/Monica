@@ -62,6 +62,7 @@ class KeePassRemoteUploadWorker(
             }
             val initialTarget = requestedDatabaseId?.let { "keepass:$it" } ?: "keepass:any_pending"
             val targetDatabaseId = resolveTargetDatabaseId(requestedDatabaseId, skippedDatabaseIds)
+            val localSave = requestedDatabaseId != null && targetDatabaseId == requestedDatabaseId
             requestedDatabaseId = null
             if (targetDatabaseId == null) {
                 if (drainSteps == 0) {
@@ -80,7 +81,7 @@ class KeePassRemoteUploadWorker(
 
             drainSteps += 1
             skippedDatabaseIds += targetDatabaseId
-            when (val stepResult = uploadOnePendingDatabase(targetDatabaseId, drainSteps, generation)) {
+            when (val stepResult = uploadOnePendingDatabase(targetDatabaseId, drainSteps, generation, localSave)) {
                 is UploadStepResult.Completed -> {
                     if (stepResult.uploaded) {
                         drainedUploads += 1
@@ -135,6 +136,7 @@ class KeePassRemoteUploadWorker(
         targetDatabaseId: Long,
         drainStep: Int,
         generation: Long,
+        localSave: Boolean,
     ): UploadStepResult {
         val taskId = SyncDiagnostics.nextTaskId("kp-worker")
         val target = "keepass:$targetDatabaseId"
@@ -149,7 +151,9 @@ class KeePassRemoteUploadWorker(
             request = SyncRequest(
                 requestId = taskId,
                 target = syncTarget,
-                trigger = SyncTrigger.WORKER_RECOVERY,
+                // A running request may already have captured older bytes. Queue one
+                // follow-up for this vault instead of waiting for WorkManager backoff.
+                trigger = if (localSave) SyncTrigger.LOCAL_MUTATION else SyncTrigger.WORKER_RECOVERY,
                 createdAtMillis = System.currentTimeMillis(),
                 priority = SyncPriority.BACKGROUND,
                 mode = SyncMode.BACKGROUND,
@@ -264,7 +268,7 @@ class KeePassRemoteUploadWorker(
         private const val MAX_RETRY_COUNT = 3
         private const val MAX_DRAIN_STEPS = 25
 
-        fun enqueue(context: Context, databaseId: Long? = null) {
+        fun enqueue(context: Context, databaseId: Long? = null, keepExisting: Boolean = false) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
@@ -282,7 +286,7 @@ class KeePassRemoteUploadWorker(
             WorkManager.getInstance(context.applicationContext)
                 .enqueueUniqueWork(
                     WORK_NAME,
-                    ExistingWorkPolicy.REPLACE,
+                    if (keepExisting) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
                     request
                 )
         }

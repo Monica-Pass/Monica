@@ -490,6 +490,49 @@ class Mdbx2RemoteSyncCoordinatorTest {
     }
 
     @Test
+    fun existingAttachmentChecksOverlapButFailureStopsSegmentPublication() = runBlocking {
+        val root = tempDirectory("mdbx2-parallel-blobs")
+        try {
+            val memory = MemoryTransport()
+            val engine = FakeEngine("vault-a", "device-a")
+            val sync = coordinator(root, engine, FakeStateDao())
+            val path = "vaults/main.mdbx"
+            sync.publishBootstrap(1, path, memory)
+            repeat(9) { engine.addAvailableBlob(byteArrayOf(it.toByte())) }
+            engine.advance("c1")
+            assertEquals(9, sync.synchronize(1, path, memory).uploadedBlobs)
+            val writes = memory.writeOrder.size
+            var active = 0
+            var peak = 0
+            var checks = 0
+            var wrongSize = true
+            val transport = object : MdbxRemoteTransport by memory {
+                override val parallelDirectoryReads = true
+                override suspend fun stat(path: String): MdbxRemoteObject? {
+                    if ("/blobs/" !in path) return memory.stat(path)
+                    checks++
+                    peak = maxOf(peak, ++active)
+                    try {
+                        yield()
+                        val item = requireNotNull(memory.stat(path))
+                        return if (wrongSize) item.copy(sizeBytes = 1234) else item
+                    } finally { active-- }
+                }
+            }
+            engine.advance("c2")
+            assertTrue(runCatching { sync.synchronize(1, path, transport) }.exceptionOrNull() is IOException)
+            assertEquals(writes, memory.writeOrder.size)
+            wrongSize = false
+            checks = 0
+            val report = sync.synchronize(1, path, transport)
+            assertEquals(9, checks)
+            assertEquals(4, peak)
+            assertEquals(0, report.uploadedBlobs)
+            assertEquals(1, report.uploadedSegments)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun reversedParentDependenciesResolveBeyondFourPassesWithoutRedownloading() = runBlocking {
         val root = tempDirectory("mdbx2-reversed-parents")
         try {

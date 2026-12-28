@@ -26,7 +26,7 @@ interface MdbxRemoteTransport {
 
     suspend fun stat(path: String): MdbxRemoteObject?
 
-    /** Opt in only when independent directory reads can safely share this transport. */
+    /** Opt in only when directory listings and independent metadata reads can share this transport. */
     val parallelDirectoryReads: Boolean get() = false
 
     suspend fun list(path: String? = null): List<MdbxRemoteObject>
@@ -35,12 +35,18 @@ interface MdbxRemoteTransport {
 
     suspend fun readTo(path: String, destination: File)
 
+    /** Ensure the parent path as part of the write, including after a missing-directory retry. */
     suspend fun writeFrom(
         path: String,
         source: File,
         mode: MdbxRemoteWriteMode = MdbxRemoteWriteMode.CREATE_ONLY,
         expectedVersion: String? = null
     ): MdbxRemoteObject
+}
+
+/** Continue a single directory walk using a provider-issued directory ID. */
+internal interface MdbxDirectoryReader {
+    suspend fun listChildren(parent: MdbxRemoteObject, subdirectory: String? = null): List<MdbxRemoteObject>
 }
 
 enum class MdbxRemoteWriteMode {
@@ -59,7 +65,8 @@ data class MdbxRemoteObject(
     val isDirectory: Boolean,
     val sizeBytes: Long? = null,
     val versionToken: String? = null,
-    val lastModified: Long? = null
+    val lastModified: Long? = null,
+    val directoryId: String? = null
 )
 
 /** Stable, provider-independent names for the MDBX2 remote object tree. */

@@ -15,6 +15,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OneDriveMdbxProviderTest {
+    @Test fun knownKdbxRevisionUsesConditionalPutThenIndependentReadback() = runBlocking {
+        val cache = tempDirectory()
+        val server = MockWebServer().apply { start() }
+        try {
+            val strings = xmlTestStrings("en")
+            val file = OneDriveKeePassFileSource("fixture", itemId = "item-1", remotePath = "vault.kdbx",
+                accessTokenProvider = OneDriveAccessTokenProvider { "fixture" }, httpClient = OkHttpClient(),
+                graphBaseUrl = server.url("/v1.0").toString(), cacheDirectory = cache, strings = strings)
+            val bytes = "encrypted fixture".toByteArray()
+            server.enqueue(MockResponse().setBody(driveItemJson("new", bytes.size.toLong())))
+            server.enqueue(MockResponse().setBody(okio.Buffer().write(bytes)))
+            val receipt = file.writeWorkingCopy(bytes, GoogleDriveKeePassSupport.sha256Hex(bytes), "base-hash",
+                "previous", "item-1", strings)
+            assertEquals("new", receipt.etag)
+            assertArrayEquals(bytes, file.read())
+            assertEquals(2, server.requestCount)
+            val upload = server.takeRequest()
+            assertEquals("PUT", upload.method)
+            assertEquals("previous", upload.getHeader("If-Match"))
+            assertEquals("GET", server.takeRequest().method)
+        } finally { server.shutdown(); cache.deleteRecursively() }
+    }
+
     @Test fun largeKdbxUploadResumesFromTheServerContinuationRange() = runBlocking {
         val server = MockWebServer()
         server.start()

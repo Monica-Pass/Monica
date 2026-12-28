@@ -110,6 +110,7 @@ import takagi.ru.monica.utils.KeePassCustomFieldData
 import takagi.ru.monica.utils.KeePassOperationException
 import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.KeePassKdbxService
+import takagi.ru.monica.workers.KeePassRemoteUploadWorker
 import takagi.ru.monica.utils.KeePassKeyFileStore
 import takagi.ru.monica.utils.KeePassFileNameResolver
 import takagi.ru.monica.utils.KeePassUriPermissionState
@@ -2352,6 +2353,17 @@ class LocalKeePassViewModel(
                 }
             }
 
+            if (database.lastSyncStatus == KeePassSyncStatus.PENDING_UPLOAD &&
+                appDatabase.keepassRemoteSyncStateDao().getState(databaseId)?.hasLocalChanges == true) {
+                // Returning from the editor must not queue a second full download behind the upload.
+                try {
+                    KeePassRemoteUploadWorker.enqueue(context, databaseId, keepExisting = true)
+                    SyncDiagnostics.skipped(taskId, targetLog, triggerLog, "pending_upload")
+                    return@launch
+                } catch (error: IllegalStateException) {
+                    Log.w(TAG, "Upload scheduler unavailable, continuing visible sync", error)
+                }
+            }
             val syncTarget = SyncTarget.KeePassDatabase(databaseId)
             val shouldBypassThrottle = database.lastSyncStatus == KeePassSyncStatus.PENDING_UPLOAD ||
                 database.lastSyncStatus == KeePassSyncStatus.REMOTE_CHANGED

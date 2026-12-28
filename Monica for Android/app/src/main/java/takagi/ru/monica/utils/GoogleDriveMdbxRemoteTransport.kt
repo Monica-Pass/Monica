@@ -16,11 +16,20 @@ internal class GoogleDriveMdbxRemoteTransport(
     private val files: GoogleDriveFiles, private val account: String, private val parent: String,
     private val vault: String, private var bootstrap: String?, private var sidecar: String?,
     private val creating: Boolean = false,
-) : MdbxRemoteTransport {
+) : MdbxRemoteTransport, MdbxDirectoryReader {
     private val root = MdbxRemoteSyncPaths.syncRoot(vault)
     init { require(MdbxRemoteSyncPaths.component(vault) == vault && account.isNotBlank() && parent.isNotBlank()) }
 
     fun binding() = GoogleMdbxBinding(account, parent, requireNotNull(bootstrap), requireNotNull(sidecar))
+
+    override val parallelDirectoryReads = true
+
+    override suspend fun openStreamDirectories(streamsRoot: String): List<MdbxRemoteObject> {
+        // list resolves and checks the pinned sidecar before looking up its streams.
+        require(streamsRoot == MdbxRemoteSyncPaths.streamsRoot(vault))
+        verifyAnchor(vault, bootstrap, false)
+        return list(streamsRoot)
+    }
 
     override suspend fun testConnection() {
         // Lookup by parent + name in addition to checking ID: duplicate, moved or replaced anchors are conflicts.
@@ -60,14 +69,31 @@ internal class GoogleDriveMdbxRemoteTransport(
         }
         return item
     }
-    private fun DriveItem.remote(path: String) = MdbxRemoteObject(path, folder, size, version, modified)
+    private fun DriveItem.remote(path: String) = MdbxRemoteObject(path, folder, size, version, modified,
+        directoryId = if (folder) id else null)
     override suspend fun stat(path: String) = resolve(path)?.remote(path)
     override suspend fun ensureDirectory(path: String) { requireNotNull(resolve(path, true)) }
     override suspend fun list(path: String?): List<MdbxRemoteObject> {
         val current = requireNotNull(path)
         val dir = resolve(current) ?: return emptyList()
         check(dir.folder)
-        val children = files.list(dir.id)
+        return listDirectory(current, dir.id)
+    }
+
+    // The current walk already resolved each parent by name under the pinned sidecar.
+    // Never reuse these IDs across syncs or for reading or publishing segment bytes.
+    override suspend fun listChildren(parent: MdbxRemoteObject, subdirectory: String?): List<MdbxRemoteObject> {
+        require(parent.isDirectory && parent.path.startsWith(MdbxRemoteSyncPaths.streamsRoot(vault) + "/"))
+        val id = requireNotNull(parent.directoryId)
+        if (subdirectory == null) return listDirectory(parent.path, id)
+        require(MdbxRemoteSyncPaths.component(subdirectory) == subdirectory)
+        val dir = files.child(id, subdirectory) ?: return emptyList()
+        check(dir.folder)
+        return listDirectory("${parent.path}/$subdirectory", dir.id)
+    }
+
+    private suspend fun listDirectory(current: String, id: String): List<MdbxRemoteObject> {
+        val children = files.list(id)
         check(children.map { it.name }.distinct().size == children.size) { "Ambiguous names in Google Drive MDBX directory" }
         return children.map { child ->
             require(MdbxRemoteSyncPaths.component(child.name) == child.name)
@@ -82,15 +108,19 @@ internal class GoogleDriveMdbxRemoteTransport(
     override suspend fun writeFrom(path: String, source: File, mode: MdbxRemoteWriteMode, expectedVersion: String?): MdbxRemoteObject {
         require(mode == MdbxRemoteWriteMode.CREATE_ONLY) { "MDBX sync objects are immutable" }
         MdbxRemoteSyncPaths.requireRegularFile(source)
-        val existing = resolve(path)
+        val name = path.substringAfterLast('/')
+        val target = if (path == vault) parent else {
+            require(components(path).size > 1)
+            requireNotNull(resolve(path.substringBeforeLast('/'), mkdir = true)).id
+        }
+        val existing = if (path == vault) resolve(path) else files.child(target, name)
         val item = if (existing != null) {
             check(!existing.folder && existing.size == source.length() && existing.sha256 == MdbxRemoteSyncPaths.sha256Hex(source)) {
                 "Google Drive MDBX immutable object differs"
             }
             existing
         } else {
-            val target = if (path == vault) parent else requireNotNull(resolve(path.substringBeforeLast('/'), true)).id
-            files.upload(target, path.substringAfterLast('/'), source).also { if (path == vault) bootstrap = it.id }
+            files.upload(target, name, source, allowMultipart = true).also { if (path == vault) bootstrap = it.id }
         }
         return item.remote(path)
     }

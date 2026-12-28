@@ -25,6 +25,35 @@ class GoogleDriveMdbxTransportTest {
             repeat(2) { assertEquals("GET", server.takeRequest().method) }
         }
     }
+    @Test fun streamDiscoveryChecksBothPinnedIdsBeforeReturningDevices() = runBlocking {
+        MockWebServer().use { server ->
+            val transport = bound(server)
+            server.children(item("bootstrap", "v.mdbx"))
+            server.children(item("sidecar", "v.mdbx.sync", true))
+            server.children(item("streams", "streams", true))
+            server.children(item("first", "device", true))
+            val streams = MdbxRemoteSyncPaths.streamsRoot("v.mdbx")
+            val device = transport.openStreamDirectories(streams).single()
+            assertEquals("$streams/device", device.path)
+            server.children(item("generation-id", "generation", true))
+            server.children(item("segments-id", "segments", true))
+            server.children(item("segment-id", "latest.mdbxsync"))
+            val generation = transport.listChildren(device).single()
+            val segment = transport.listChildren(generation, "segments").single()
+            assertEquals("$streams/device/generation/segments/latest.mdbxsync", segment.path)
+            assertEquals(7, server.requestCount)
+            repeat(4) { server.takeRequest() }
+            for (id in listOf("first", "generation-id", "segments-id")) {
+                assertTrue(server.takeRequest().requestUrl!!.queryParameter("q")!!.contains("'$id' in parents"))
+            }
+            // The next discovery must check both anchors again, even after a successful walk.
+            server.children(item("bootstrap", "v.mdbx"))
+            server.children(item("wrong", "v.mdbx.sync", true))
+            assertTrue(runCatching { transport.openStreamDirectories(streams) }.isFailure)
+            assertEquals(9, server.requestCount)
+        }
+    }
+
     @Test fun immutableRetryChecksActualHashNeverReplacesEvenWhenSizeMatches() = runBlocking {
         val source = tmp.newFile().apply { writeText("ciphertext") }
         MockWebServer().use { server ->
@@ -48,6 +77,31 @@ class GoogleDriveMdbxTransportTest {
             assertTrue(runCatching { transport.list("v.mdbx.sync/streams") }.isFailure)
             assertTrue(runCatching { transport.list("unrelated") }.isFailure)
             assertEquals(5, server.requestCount)
+        }
+    }
+
+    @Test fun smallSegmentResolvesParentOnceAndVerifiesMultipartReceipt() = runBlocking {
+        val source = tmp.newFile().apply { writeText("synthetic segment") }
+        val hash = MdbxRemoteSyncPaths.sha256Hex(source)
+        val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "client", "generation", 0u, hash)
+        val receipt = item("allocated", path.substringAfterLast('/'), sha = hash, size = source.length())
+        MockWebServer().use { server ->
+            server.children(item("sidecar", "v.mdbx.sync", true))
+            for (folder in listOf("streams", "client", "generation", "segments")) {
+                server.children(item(folder, folder, true))
+            }
+            server.children() // No existing immutable segment.
+            server.children() // Recheck the name immediately before creation.
+            server.enqueue(MockResponse().setBody("""{"ids":["allocated"]}"""))
+            server.enqueue(MockResponse().setBody(receipt))
+            server.children(receipt)
+            assertEquals(path, bound(server).writeFrom(path, source).path)
+            assertEquals(10, server.requestCount)
+            repeat(8) { assertEquals("GET", server.takeRequest().method) }
+            val upload = server.takeRequest()
+            assertEquals("POST", upload.method)
+            assertEquals("multipart", upload.requestUrl!!.queryParameter("uploadType"))
+            assertEquals("GET", server.takeRequest().method)
         }
     }
 }
