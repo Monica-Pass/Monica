@@ -1,0 +1,26 @@
+<resources>
+    <string name="filter_preview">تصفية كلمات المرور</string>
+    <string name="filter_database">قاعدة البيانات</string>
+    <string name="filter_folders">مجلدات الفئات</string>
+    <string name="filter_quick">عوامل تصفية سريعة</string>
+    <string name="filter_create">فئة جديدة</string>
+    <string name="filter_edit">تعديل</string>
+    <string name="filter_name">اسم الفئة</string>
+    <string name="filter_rename">إعادة تسمية الفئة</string>
+    <string name="filter_done">تم</string>
+    <string name="filter_reset">مسح عوامل التصفية</string>
+    <string name="filter_empty">لا توجد كلمات مرور مطابقة</string>
+    <string name="filter_all_tags">كل الوسوم</string>
+    <string name="filter_all_folders">كل المجلدات</string>
+    <string name="filter_unfiled">بلا فئة</string>
+    <string name="filter_local">محلي فقط</string>
+    <string name="filter_two_factor">المصادقة الثنائية</string>
+    <string name="filter_team">حسابات فريق التصميم المشتركة</string>
+    <string name="filter_family">خزنة العائلة</string>
+    <string name="filter_project">الشركاء الخارجيون والمشاريع المشتركة</string>
+    <string name="filter_up">تحريك لأعلى</string>
+    <string name="filter_down">تحريك لأسفل</string>
+    <string name="filter_previous_page">الصفحة السابقة</string>
+    <string name="filter_next_page">الصفحة التالية</string>
+    <string name="filter_page">%1$d / %2$d</string>
+</resources>

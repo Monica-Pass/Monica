@@ -32,6 +32,7 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
             'takagi/ru/monica/ui/components/ExpressiveScrollbarAxis.kt',
             'takagi/ru/monica/ui/components/ExpressiveTopBar.kt',
             'takagi/ru/monica/ui/components/MonicaExpansion.kt',
+            'takagi/ru/monica/ui/components/MonicaFilterMenu.kt',
             'takagi/ru/monica/ui/components/QuickStatusBar.kt',
             'takagi/ru/monica/ui/common/selection/SelectionActionSlot.kt',
             'takagi/ru/monica/ui/components/MonicaSlider.kt',

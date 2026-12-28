@@ -1,0 +1,26 @@
+<resources>
+    <string name="filter_preview">密码筛选</string>
+    <string name="filter_database">数据库</string>
+    <string name="filter_folders">分类文件夹</string>
+    <string name="filter_quick">快捷筛选</string>
+    <string name="filter_create">新建分类</string>
+    <string name="filter_edit">编辑</string>
+    <string name="filter_name">分类名称</string>
+    <string name="filter_rename">重命名分类</string>
+    <string name="filter_done">完成</string>
+    <string name="filter_reset">清除筛选</string>
+    <string name="filter_empty">没有符合条件的密码</string>
+    <string name="filter_all_tags">全部标签</string>
+    <string name="filter_all_folders">全部文件夹</string>
+    <string name="filter_unfiled">未分类</string>
+    <string name="filter_local">仅本地</string>
+    <string name="filter_two_factor">2FA</string>
+    <string name="filter_team">设计团队共享账号</string>
+    <string name="filter_family">家庭密码库</string>
+    <string name="filter_project">外部合作伙伴与共享项目</string>
+    <string name="filter_up">上移</string>
+    <string name="filter_down">下移</string>
+    <string name="filter_previous_page">上一页</string>
+    <string name="filter_next_page">下一页</string>
+    <string name="filter_page">%1$d / %2$d</string>
+</resources>

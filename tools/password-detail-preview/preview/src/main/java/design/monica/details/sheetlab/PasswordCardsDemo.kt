@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import design.monica.details.R
 import kotlinx.coroutines.delay
 
-private data class Sample(
+internal data class Sample(
     val name: String,
     val account: String? = null,
     val labels: List<String> = emptyList(),
@@ -40,14 +40,13 @@ private data class Sample(
     val section = name.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit, keepass: Boolean = false) {
+internal fun passwordSamples(): List<Sample> {
     val work = stringResource(R.string.pc_work)
     val personal = stringResource(R.string.pc_personal)
     val shared = stringResource(R.string.pc_shared)
     val finance = stringResource(R.string.pc_finance)
-    val samples = listOf(
+    return listOf(
         Sample(stringResource(R.string.pc_internal), labels = listOf("vghb"), isKeePass = true),
         Sample("Google", "lin@example.com", listOf(personal, stringResource(R.string.pc_travel)), key = true),
         Sample("GitHub", "lin-dev", listOf(work, stringResource(R.string.pc_dev), shared,
@@ -73,6 +72,15 @@ internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit, keepass:
         Sample("Slack", "lin@example.net", listOf(work)),
         Sample("Zoom", "studio@example.org", listOf(work)),
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit, keepass: Boolean = false) {
+    val samples = passwordSamples()
+    val work = stringResource(R.string.pc_work)
+    val shared = stringResource(R.string.pc_shared)
+    val personal = stringResource(R.string.pc_personal)
     val additionalAccounts = listOf(
         Sample("Google", "studio@example.org", listOf(work, shared), otp = true),
         Sample("Google", "family@example.net", listOf(personal), key = true),

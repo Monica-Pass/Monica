@@ -66,6 +66,7 @@ private val demos = listOf(
     PanelAction("password", R.string.lab_pick_password_title, Icons.Rounded.Key),
     PanelAction("actions", R.string.lab_add, Icons.Rounded.AddCircle),
     PanelAction("groups", R.string.lab_group_list, Icons.Rounded.Folder),
+    PanelAction("filters", R.string.filter_preview, Icons.Rounded.FilterList),
     PanelAction("form", R.string.lab_form_title, Icons.Rounded.CreateNewFolder),
     PanelAction("passkeys", R.string.lab_passkeys, Icons.Rounded.Key),
 )
@@ -113,6 +114,12 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
     var panel by rememberSaveable { mutableStateOf(demos.firstOrNull { it.id == view && !passkeys && !history }?.id) }
     val results = remember { mutableStateMapOf<String, String>() }
     val resources = androidx.compose.ui.platform.LocalResources.current
+    if (panel == "filters") {
+        val back: () -> Unit = if (view == "filters") onBack else { { panel = null } }
+        BackHandler(onBack = back)
+        FilterMenuDemo(back)
+        return
+    }
     if (history) {
         val back: () -> Unit = if (view == "history") onBack else { { history = false } }
         BackHandler(onBack = back)

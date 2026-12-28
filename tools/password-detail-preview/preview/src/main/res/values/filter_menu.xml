@@ -1,0 +1,26 @@
+<resources>
+    <string name="filter_preview">Password filters</string>
+    <string name="filter_database">Database</string>
+    <string name="filter_folders">Folders</string>
+    <string name="filter_quick">Quick filters</string>
+    <string name="filter_create">New category</string>
+    <string name="filter_edit">Edit</string>
+    <string name="filter_name">Category name</string>
+    <string name="filter_rename">Rename category</string>
+    <string name="filter_done">Done</string>
+    <string name="filter_reset">Clear filters</string>
+    <string name="filter_empty">No matching passwords</string>
+    <string name="filter_all_tags">All tags</string>
+    <string name="filter_all_folders">All folders</string>
+    <string name="filter_unfiled">Unfiled</string>
+    <string name="filter_local">Local only</string>
+    <string name="filter_two_factor">2FA</string>
+    <string name="filter_team">Design team · shared accounts</string>
+    <string name="filter_family">Family vault</string>
+    <string name="filter_project">External partners and shared projects</string>
+    <string name="filter_up">Move up</string>
+    <string name="filter_down">Move down</string>
+    <string name="filter_previous_page">Previous page</string>
+    <string name="filter_next_page">Next page</string>
+    <string name="filter_page">%1$d / %2$d</string>
+</resources>
