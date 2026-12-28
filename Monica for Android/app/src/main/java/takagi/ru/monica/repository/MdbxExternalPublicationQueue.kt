@@ -145,21 +145,24 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
                     source(); dao.updateSyncSuccess(id, MdbxSyncStatus.IN_SYNC.name, System.currentTimeMillis())
                     current
                 } else {
-                    lineage = MdbxExternalPublicationBaselines.trackSnapshot(identity, current.vaultId, checkpoint.native())
                     val batchId = UUID.randomUUID().toString()
                     val directory = batchDirectory(row, batchId)
                     check(directory.mkdirs())
                     val snapshot = File(directory, "snapshot.mdbx")
                     // This contains native current/history/snapshot blobs. Never build it on the save path.
                     vault.createBackup(snapshot.path)
-                    MdbxExternalPublicationBaselines.observedRead(identity, vault.info().vaultId,
-                        checkpoint.native(), vault.incrementalSyncCheckpoint())
+                    val afterBackup = vault.incrementalSyncCheckpoint()
+                    check(afterBackup.commitInventory == checkpoint.commits) { "Publication base changed during backup" }
+                    MdbxExternalPublicationBaselines.observedRead(identity, current.vaultId,
+                        checkpoint.native(), afterBackup)
                     val files = materials(directory)
                     // Even without a prior confirmation, a byte-identical frozen backup already
                     // includes the document. The provider rechecks it under its own write lock.
                     if (noExternalAssets && included == null) {
                         included = files.single { it.relative == snapshot.name }.fingerprint()
                     }
+                    lineage = MdbxExternalPublicationBaselines.trackSnapshot(identity, current.vaultId,
+                        afterBackup, batchId, included)
                     current.copy(batch = MdbxPublicationState.Batch(batchId, checkpoint, files))
                         .also { source(); states.write(row, it) }
                 }
@@ -171,35 +174,61 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
             val directory = batchDirectory(initial, checkNotNull(state.batch).id)
             val snapshot = File(directory, "snapshot.mdbx")
             try {
-                var batch = checkNotNull(state.batch)
+                val batch = checkNotNull(state.batch)
                 var mergedRemote = true
                 val prepared = batch.phase == "prepared"
                 var snapshotCheckpoint = batch.checkpoint
                 if (prepared) {
                     verify(directory, batch.files)
-                    state = state.copy(batch = batch.copy(phase = "merging"))
-                    source(); states.write(initial, state); batch = checkNotNull(state.batch)
+                    if (lineage == null) {
+                        val frozen = MdbxExternalPublicationBaselines.preparedSnapshot(identity, state.vaultId, batch.id)
+                        included = frozen?.included
+                        lineage = frozen?.lineage
+                    }
+                    source()
                 }
-                if (batch.phase == "merging") {
+                if (prepared || batch.phase == "merging") {
                     // A prepared complete backup was made under the native lease and its encrypted
                     // journal records every material hash. Only an interrupted mutable merge needs reopening.
                     if (!prepared) snapshotCheckpoint = sessions.readPublicationFile(initial, snapshot) { vault ->
                         check(vault.info().vaultId == state.vaultId)
                         MdbxPublicationState.Checkpoint(vault.incrementalSyncCheckpoint())
                     }
-                    mergedRemote = storage.publishWithMerge(initial, snapshot, knownIncludedFingerprint = included, onPrepared = { portable, observed ->
-                        source()
-                        val checkpoint = snapshotCheckpoint
-                        val upload = File(directory, "upload.mdbx")
-                        portable.inputStream().use { input -> upload.outputStream().use { output -> input.copyTo(output); output.fd.sync() } }
-                        val files = materials(directory)
-                        state = state.copy(batch = checkNotNull(state.batch).copy(phase = "publishing",
-                            files = files, published = checkpoint,
-                            previousTarget = storage.fingerprintKey(observed), upload = files.single { it.relative == upload.name }))
-                        source(); states.write(initial, state)
-                        afterStage("before-write")
-                        source()
-                    }) { remote ->
+                    mergedRemote = storage.publishWithMerge(initial, snapshot, knownIncludedFingerprint = included,
+                        isPortableSnapshot = prepared, beforeMerge = {
+                            // Opening or reading the provider can fail without touching the backup.
+                            // Mark it mutable only before the first sidecar or database merge.
+                            source()
+                            if (state.batch?.phase == "prepared") {
+                                state = state.copy(batch = batch.copy(phase = "merging"))
+                                states.write(initial, state)
+                                afterStage("merging")
+                                source()
+                            }
+                        }, prepareUpload = { portable, observed ->
+                            source()
+                            val upload = File(directory, "upload.mdbx")
+                            portable.inputStream().use { input ->
+                                upload.outputStream().use { output ->
+                                    input.copyTo(output, 64 * 1024)
+                                    output.fd.sync()
+                                }
+                            }
+                            val files = if (portable == snapshot) {
+                                val copied = material(directory, upload)
+                                val original = batch.files.single { it.relative == snapshot.name }
+                                require(copied == original.copy(relative = upload.name)) { "Publication snapshot changed" }
+                                batch.files + copied
+                            } else materials(directory)
+                            state = state.copy(batch = batch.copy(phase = "publishing",
+                                files = files, published = snapshotCheckpoint,
+                                previousTarget = storage.fingerprintKey(observed), upload = files.single { it.relative == upload.name }))
+                            source()
+                            states.write(initial, state)
+                            afterStage("before-write")
+                            source()
+                            upload
+                        }) { remote ->
                         source()
                         sessions.readPublicationFile(initial, snapshot) { vault ->
                             check(vault.info().vaultId == state.vaultId)

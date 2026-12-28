@@ -97,6 +97,82 @@ class MdbxExternalPublicationQueueTest : MdbxAutofillFixture() {
         } finally { fault(false); context.contentResolver.delete(uri, null, null) }
     }
 
+    @Test fun failedOpenRetriesVerifiedSnapshotWithoutMergingUnchangedHistory() = runBlocking {
+        val f = external()
+        try {
+            assertTrue(queue().flush(f.databaseId))
+            val id = save(f, "Retry frozen save")
+            val states = MdbxPublicationState(context, security)
+            val source = row(f)
+            context.contentResolver.call(uri, "write-fault", "once", null)
+            assertTrue(runCatching { queue().flush(f.databaseId) }.exceptionOrNull() is java.io.FileNotFoundException)
+            val frozen = checkNotNull(states.read(source)?.batch)
+            assertEquals("prepared", frozen.phase)
+            assertFalse(published().contains(id))
+            val stages = mutableListOf<String>()
+            assertTrue(queue().flush(f.databaseId) { stage ->
+                stages += stage
+                if (stage == "before-write") {
+                    val batch = checkNotNull(states.read(source)?.batch)
+                    assertEquals(frozen.id, batch.id)
+                    assertEquals(frozen.files.single { it.relative == "snapshot.mdbx" }.sha256, batch.upload?.sha256)
+                }
+            })
+            assertTrue(stages.contains("before-write"))
+            assertFalse(stages.contains("merging"))
+            assertTrue(published().contains(id))
+        } finally { fault(false); context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun interruptedMergeResumesWithoutAssumingSnapshotIsStillImmutable() = runBlocking {
+        val f = external()
+        try {
+            assertTrue(queue().flush(f.databaseId))
+            val id = save(f, "Interrupted merge")
+            val source = row(f)
+            val states = MdbxPublicationState(context, security)
+            context.contentResolver.call(uri, "write-fault", "once", null)
+            assertTrue(runCatching { queue().flush(f.databaseId) }.exceptionOrNull() is java.io.FileNotFoundException)
+            MdbxExternalPublicationBaselines.invalidate(MdbxOperationJournal.source(source))
+            val interrupted = runCatching {
+                queue().flush(f.databaseId) { if (it == "merging") error("interrupt merge") }
+            }
+            assertEquals("interrupt merge", interrupted.exceptionOrNull()?.message)
+            assertEquals("merging", states.read(source)?.batch?.phase)
+            assertFalse(published().contains(id))
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().contains(id))
+            assertNull(states.read(source)?.batch)
+        } finally { fault(false); context.contentResolver.delete(uri, null, null) }
+    }
+
+    @Test fun retryAfterFailedOpenMergesNewPeerRevisionAndKeepsLaterSavePending() = runBlocking {
+        val f = external()
+        val remote = File(context.cacheDir, "retry-peer-${UUID.randomUUID()}.mdbx")
+        try {
+            assertTrue(queue().flush(f.databaseId))
+            val first = save(f, "Frozen")
+            context.contentResolver.call(uri, "write-fault", "once", null)
+            assertTrue(runCatching { queue().flush(f.databaseId) }.exceptionOrNull() is java.io.FileNotFoundException)
+            val later = save(f, "Later")
+            val peerId = UUID.randomUUID().toString()
+            context.contentResolver.openInputStream(uri)!!.use { input -> remote.outputStream().use { input.copyTo(it) } }
+            openVault(remote.path, vaultPassword, "retry-peer").use { peer ->
+                peer.executeWriteOperation(UUID.randomUUID().toString(), "peer", listOf(
+                    MdbxWriteCommand.CreateEntry(peerId, f.folderId, "login", "Peer", LOGIN)))
+            }
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { output -> remote.inputStream().use { it.copyTo(output) } }
+            val stages = mutableListOf<String>()
+            assertFalse(queue().flush(f.databaseId) { stages += it })
+            assertTrue(stages.contains("merging"))
+            assertTrue(published().containsAll(listOf(first, peerId)))
+            assertFalse(published().contains(later))
+            assertTrue(queue().flush(f.databaseId))
+            assertTrue(published().containsAll(listOf(first, peerId, later)))
+            assertTrue(repo().nativeBrowser(f.databaseId).objects.keys.containsAll(listOf(first, peerId, later)))
+        } finally { fault(false); remote.delete(); context.contentResolver.delete(uri, null, null) }
+    }
+
     @Test fun automaticDrainPublishesFirstPasswordBehindInterruptedRefresh() = runBlocking {
         val f = external()
         try {

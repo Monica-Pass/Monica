@@ -381,7 +381,7 @@ class Mdbx2ExternalPublicationInstrumentedTest {
             "publishMainFile", Uri::class.java, File::class.java,
             kotlin.jvm.functions.Function2::class.java, kotlin.coroutines.Continuation::class.java
         ).apply { isAccessible = true }
-        val prepared: suspend (File) -> Unit = {}
+        val prepared: suspend (File) -> File = { it }
         kotlin.coroutines.suspendCoroutine<Any?> { continuation ->
             try {
                 val result = method.invoke(storage, targetUri, workingCopy, prepared, continuation)

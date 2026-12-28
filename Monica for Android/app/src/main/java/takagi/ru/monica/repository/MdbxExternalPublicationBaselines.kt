@@ -4,8 +4,11 @@ import uniffi.mdbx_ffi.MdbxIncrementalSyncCheckpoint
 
 /** Bounded, non-secret optimization hints; recovery never depends on this process cache. */
 internal object MdbxExternalPublicationBaselines {
+    data class Snapshot(val batchId: String, val lineage: String, val included: StreamFingerprint?)
+
     private data class Baseline(val vaultId: String, val commits: String, val deltas: String,
-        val fingerprint: StreamFingerprint?, val lineage: String = java.util.UUID.randomUUID().toString())
+        val fingerprint: StreamFingerprint?, val lineage: String = java.util.UUID.randomUUID().toString(),
+        val snapshot: Snapshot? = null)
     private val values = LinkedHashMap<String, Baseline>(32, 0.75f, true)
 
     @Synchronized fun matching(source: String, vaultId: String, beforeMutation: MdbxIncrementalSyncCheckpoint?): StreamFingerprint? {
@@ -42,13 +45,19 @@ internal object MdbxExternalPublicationBaselines {
 
     // A cold snapshot can have no prior document proof. Still track guarded local
     // appends so reconciliation can apply its delta without replaying all history.
-    @Synchronized fun trackSnapshot(source: String, vaultId: String, checkpoint: MdbxIncrementalSyncCheckpoint): String {
-        lineage(source, vaultId, checkpoint)?.let { return it }
-        val value = Baseline(vaultId, checkpoint.commitInventory, checkpoint.deltaInventory, null)
-        values[source] = value
+    @Synchronized fun trackSnapshot(source: String, vaultId: String, checkpoint: MdbxIncrementalSyncCheckpoint,
+        batchId: String, included: StreamFingerprint?): String {
+        val value = if (lineage(source, vaultId, checkpoint) != null) checkNotNull(values[source])
+            else Baseline(vaultId, checkpoint.commitInventory, checkpoint.deltaInventory, null)
+        values[source] = value.copy(snapshot = Snapshot(batchId, value.lineage, included))
         while (values.size > 32) values.remove(values.keys.first())
         return value.lineage
     }
+
+    // A later editor commit can advance the live checkpoint. Only reuse the proof captured
+    // for this exact immutable batch, never the current working copy's document fingerprint.
+    @Synchronized fun preparedSnapshot(source: String, vaultId: String, batchId: String): Snapshot? =
+        values[source]?.takeIf { it.vaultId == vaultId }?.snapshot?.takeIf { it.batchId == batchId }
 
     @Synchronized fun lineage(source: String, vaultId: String, checkpoint: MdbxIncrementalSyncCheckpoint): String? =
         values[source]?.takeIf { it.vaultId == vaultId && it.commits == checkpoint.commitInventory &&

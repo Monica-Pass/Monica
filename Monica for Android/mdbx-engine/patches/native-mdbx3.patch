@@ -799,6 +799,25 @@ index 1db3d4e..2917050 100644
  #[cfg(test)]
  mod tests {
      use super::*;
+diff --git a/crates/mdbx-ffi/src/sync_facade.rs b/crates/mdbx-ffi/src/sync_facade.rs
+index 4739282..2940caf 100644
+--- a/crates/mdbx-ffi/src/sync_facade.rs
++++ b/crates/mdbx-ffi/src/sync_facade.rs
+@@ -1155,7 +1155,13 @@ impl MdbxVault {
+         let bundle = PeerSyncService::export_complete_bundle(&conn, &self.device_id)?;
+         let integrity_key = sync_integrity_key(&conn)?;
+         let mut temporary = NamedTempFile::new_in(parent).map_err(StorageError::from)?;
+-        write_bundle_authenticated(&bundle, &mut temporary, integrity_key.as_slice())?;
++        {
++            // Coalesce bincode's small writes just as for incremental segments.
++            // Propagate flush errors before syncing, hashing or publishing the file.
++            let mut writer = BufWriter::with_capacity(64 * 1024, &mut temporary);
++            write_bundle_authenticated(&bundle, &mut writer, integrity_key.as_slice())?;
++            writer.flush().map_err(StorageError::from)?;
++        }
+         temporary
+             .as_file_mut()
+             .sync_all()
 diff --git a/crates/mdbx-ffi/src/tests.rs b/crates/mdbx-ffi/src/tests.rs
 index 0d13089..ccb7c35 100644
 --- a/crates/mdbx-ffi/src/tests.rs
