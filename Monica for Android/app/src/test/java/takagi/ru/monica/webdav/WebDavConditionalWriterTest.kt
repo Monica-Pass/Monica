@@ -7,6 +7,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import takagi.ru.monica.utils.MdbxRemoteWriteMode
@@ -17,22 +18,31 @@ class WebDavConditionalWriterTest {
         val source = tempFile("immutable payload")
         try {
             val writer = WebDavMdbxObjectTransfer(OkHttpClient())
-            suspend fun canResume(response: MockResponse): Boolean {
+            suspend fun resumeDelay(response: MockResponse): Long? {
                 server.enqueue(response)
                 val error = runCatching {
                     writer.write(server.url("/segment").toString(), source, MdbxRemoteWriteMode.CREATE_ONLY, null)
                 }.exceptionOrNull()
-                return canResumeMdbxUpload(error as java.io.IOException)
+                return mdbxUploadResumeDelayMillis(error as java.io.IOException)
             }
             for (status in listOf(408, 500, 502, 504)) {
-                assertTrue(canResume(MockResponse().setResponseCode(status)))
-                assertEquals(false, canResume(MockResponse().setResponseCode(status).setHeader("Retry-After", "120")))
+                assertEquals(250L, resumeDelay(MockResponse().setResponseCode(status)))
+                assertNull(resumeDelay(MockResponse().setResponseCode(status).setHeader("Retry-After", "120")))
             }
-            assertTrue(canResumeMdbxUpload(java.io.IOException("connection ended", java.io.EOFException())))
             for (status in listOf(401, 403, 409, 412, 429, 503)) {
-                assertEquals(false, canResume(MockResponse().setResponseCode(status)))
+                assertNull(resumeDelay(MockResponse().setResponseCode(status)))
             }
         } finally { source.delete(); server.shutdown() }
+    }
+
+    @Test fun lostRepliesAreRecheckedSoonerThanNetworkOutages() {
+        assertEquals(150L, mdbxUploadResumeDelayMillis(java.io.IOException("connection ended", java.io.EOFException())))
+        assertEquals(150L, mdbxUploadResumeDelayMillis(java.net.SocketException("Connection reset")))
+        assertEquals(1_000L, mdbxUploadResumeDelayMillis(java.net.SocketTimeoutException()))
+        assertEquals(1_000L, mdbxUploadResumeDelayMillis(java.net.ConnectException()))
+        assertEquals(1_000L, mdbxUploadResumeDelayMillis(java.net.UnknownHostException()))
+        assertEquals(1_000L, mdbxUploadResumeDelayMillis(java.net.NoRouteToHostException()))
+        assertNull(mdbxUploadResumeDelayMillis(java.io.IOException("invalid response")))
     }
 
     @Test fun transient503RetainsRetryAfterAndConditionalHeaderOnRetry() = kotlinx.coroutines.runBlocking {

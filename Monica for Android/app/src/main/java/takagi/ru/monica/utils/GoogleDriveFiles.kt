@@ -222,10 +222,18 @@ internal class GoogleDriveFiles internal constructor(
     }
     suspend fun create(parent: String,name: String,bytes: ByteArray): DriveItem = create(parent,name,
         bytes.toRequestBody(BINARY.toMediaType()), MessageDigest.getInstance("SHA-256").digest(bytes).hex(),null)
-    suspend fun createKdbx(parent: String, name: String, bytes: ByteArray): DriveItem = create(
-        parent, name, bytes.toRequestBody(BINARY.toMediaType()),
-        MessageDigest.getInstance("SHA-256").digest(bytes).hex(), null, allowMultipart = true
-    )
+    private suspend fun requireAvailableName(parent: String, name: String) {
+        if (child(parent, name) != null) throw IOException(strings.get(R.string.cloud_message_item_exists))
+    }
+
+    suspend fun createKdbx(parent: String, name: String, bytes: ByteArray): DriveItem = coroutineScope {
+        validateName(name)
+        val ids = async { reserveIds(1) }
+        requireAvailableName(parent, name)
+        create(parent, name, bytes.toRequestBody(BINARY.toMediaType()),
+            MessageDigest.getInstance("SHA-256").digest(bytes).hex(), null,
+            allowMultipart = true, allocatedId = ids.await().single())
+    }
 
     private suspend fun resumableRequest(meta: JsonObject, body: RequestBody, beforeWrite: () -> Unit): Request {
         val start = Request.Builder().url(url("upload/drive/v3/files", "uploadType" to "resumable", "fields" to FIELDS))
@@ -239,9 +247,7 @@ internal class GoogleDriveFiles internal constructor(
         uniqueBackup: Boolean = false, allowMultipart: Boolean = uniqueBackup, allocatedId: String? = null,
         beforeWrite: () -> Unit = {}): DriveItem {
         validateName(name)
-        if (!uniqueBackup && allocatedId == null && child(parent, name) != null) {
-            throw IOException(strings.get(R.string.cloud_message_item_exists))
-        }
+        if (!uniqueBackup && allocatedId == null) requireAvailableName(parent, name)
         val meta = newMetadata(allocatedId ?: reserveIds(1).single(), parent, name, kind, folder = false)
         val request = if (allowMultipart && body.contentLength() <= 5_000_000L) {
             val multipart = MultipartBody.Builder().setType("multipart/related".toMediaType())
@@ -319,9 +325,14 @@ internal class GoogleDriveFiles internal constructor(
                 val probe = createKdbx("root", name, byteArrayOf(0))
                 try {
                     val first = validator(probe.id)
-                    conditionalPut(probe.id,first.etag, byteArrayOf(1).toRequestBody(BINARY.toMediaType()))
-                    val advanced = validator(probe.id)
-                    if (advanced.etag == first.etag) return@run false
+                    val receipt = conditionalPut(probe.id, first.etag, byteArrayOf(1).toRequestBody(BINARY.toMediaType()))
+                    // A complete receipt already identifies the new probe revision. Still require
+                    // rejection of the stale condition and an independent read of the probe bytes.
+                    val version = receipt.text("version")
+                    val advanced = receipt.strongTag()?.takeIf {
+                        receipt.text("id") == probe.id && !version.isNullOrBlank() && version != first.version
+                    } ?: validator(probe.id).etag
+                    if (advanced == first.etag) return@run false
                     try {
                         conditionalPut(probe.id,first.etag, byteArrayOf(2).toRequestBody(BINARY.toMediaType()))
                         false

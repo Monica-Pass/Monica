@@ -118,7 +118,7 @@ import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.repository.MdbxOperationJournal
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
-import takagi.ru.monica.webdav.canResumeMdbxUpload
+import takagi.ru.monica.webdav.mdbxUploadResumeDelayMillis
 import takagi.ru.monica.workers.MdbxAutoSyncPreferences
 import takagi.ru.monica.workers.MdbxExternalPublishWorker
 import takagi.ru.monica.sync.SyncDiagnostics
@@ -2056,9 +2056,9 @@ class MdbxViewModel(
             val status = try {
                 synchronizeMdbx2Remote(current)
             } catch (failure: IOException) {
-                if (!inForeground() || !authorized() || !canResumeMdbxUpload(failure)) throw failure
+                if (!inForeground() || !authorized()) throw failure
                 // A lost reply requires a fresh check of the persisted segment on the server.
-                delay(1_000)
+                delay(mdbxUploadResumeDelayMillis(failure) ?: throw failure)
                 synchronizeMdbx2Remote(pendingUpload() ?: throw failure)
             }
             // Receiving a peer edit can produce a local merge after publication. Finish one

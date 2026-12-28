@@ -96,6 +96,9 @@ class MdbxAutomaticRemoteSyncTest : MdbxAutofillFixture() {
                 .build()
             work.enqueueUniqueWork("mdbx-auto-${row.id}", androidx.work.ExistingWorkPolicy.KEEP, delayed).result.get()
             assertTrue(preferences.setEnabled(row.id, true))
+            // A process restart may leave the UI without a cached secure store. The delayed
+            // worker cannot rescue this attempt, so recovery must prepare it off the main thread.
+            takagi.ru.monica.security.PreparedSecureStore.invalidate()
             takagi.ru.monica.workers.MdbxAutoSyncWorker.recover(context, row, visible = true)
             withTimeout(20_000) {
                 while (dao.getDatabaseById(row.id)?.lastSyncStatus != MdbxSyncStatus.IN_SYNC.name) delay(50)

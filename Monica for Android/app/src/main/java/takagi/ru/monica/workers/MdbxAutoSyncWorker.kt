@@ -10,10 +10,12 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.*
 import takagi.ru.monica.repository.Mdbx2NativeReadSessions
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.sync.SyncTaskAwaitResult
@@ -52,16 +54,25 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             // Reuse the existing projection importer; scope is explicitly owned/cleared by this job.
             val store = ViewModelStore()
             return try {
+                fun retryPending() = if (attempt < 6) Result.retry() else Result.failure()
+                // Early recovery can race startup. Never open the secure store on the UI thread.
+                withTimeoutOrNull(20_000L) {
+                    SecureStorageStartup.awaitReadyForMaintenance(applicationContext)
+                } ?: return retryPending()
+                fun authorized() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+                    preferences.isEnabled(id) && (!localMutation || stillForeground(generation, foregroundGeneration))
+                if (!authorized()) return Result.success()
+                val security = withContext(Dispatchers.IO) { SecurityManager(applicationContext) }
                 val vm = withContext(Dispatchers.Main) {
                     ViewModelProvider(store, object : ViewModelProvider.Factory {
                         override fun <T : ViewModel> create(modelClass: Class<T>): T =
                             modelClass.cast(MdbxViewModel(applicationContext as Application, db.localMdbxDatabaseDao(),
                         db.mdbxRemoteSourceDao(), db.passwordEntryDao(), db.secureItemDao(),
                         db.passkeyDao(), db.attachmentDao(), db.customFieldDao(),
-                        SecurityManager(applicationContext), backgroundOnly = true))
+                        security, backgroundOnly = true))
                     })["sync", MdbxViewModel::class.java]
                 }
-                fun retryPending() = if (attempt < 6) Result.retry() else Result.failure()
+                if (!authorized()) return Result.success()
                 if (visible && row.lastSyncStatus != MdbxSyncStatus.PENDING_UPLOAD.name &&
                     !stillForeground(generation, foregroundGeneration)) return Result.success()
                 when (vm.syncAutomatically(id, localMutation)) {

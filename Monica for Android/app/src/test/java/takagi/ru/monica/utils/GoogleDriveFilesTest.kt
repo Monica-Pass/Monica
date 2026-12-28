@@ -169,7 +169,11 @@ class GoogleDriveFilesTest {
     }
 
     /** A server which silently ignores a stale validator must never receive an update to the vault. */
-    private inner class Drive(val ignoresCondition: Boolean=false,val race: Boolean=false) : Dispatcher() {
+    private inner class Drive(
+        val ignoresCondition: Boolean = false,
+        val race: Boolean = false,
+        val probeReceipt: Boolean = false,
+    ) : Dispatcher() {
         var probe: ByteArray? = null; var probeRev=1; var vaultRev=4;var vaultBytes="original".toByteArray(); var writes=0; var trashed=false
         override fun dispatch(request: RecordedRequest): MockResponse {
             val target=request.requestUrl!!;val path=target.encodedPath
@@ -186,7 +190,10 @@ class GoogleDriveFilesTest {
                 path=="/drive/v2/files/probe" -> validator("probe",probeRev)
                 path=="/drive/v2/files/vault" -> validator("vault",vaultRev)
                 path=="/upload/drive/v2/files/probe" -> if (!ignoresCondition && request.getHeader("If-Match")!="\"$probeRev\"") code(412) else {
-                    probeRev++;probe=request.body.readByteArray();reply("""{"id":"probe","version":"$probeRev"}""")}
+                    probeRev++
+                    probe = request.body.readByteArray()
+                    if (probeReceipt) validator("probe", probeRev) else reply("""{"id":"probe","version":"$probeRev"}""")
+                }
                 path=="/drive/v3/files/probe" && request.method=="PATCH" -> {trashed=true;reply("""{"id":"probe"}""")}
                 path=="/drive/v3/files/probe" -> MockResponse().setBody(okio.Buffer().write(probe!!))
                 path=="/upload/drive/v2/files/vault" -> {writes++; if(race){vaultRev++;vaultBytes="other client".toByteArray()}
@@ -241,16 +248,53 @@ class GoogleDriveFilesTest {
     @Test fun smallKdbxCreationUsesOneUploadAndChecksTheAllocatedFile() = runBlocking {
         val bytes = byteArrayOf(1, 2, 3)
         val receipt = item("allocated", bytes)
-        server.enqueue(reply("""{"files":[]}"""))
-        server.enqueue(reply("""{"ids":["allocated"]}"""))
-        server.enqueue(reply(receipt))
-        server.enqueue(reply("""{"files":[$receipt]}"""))
+        val lookups = java.util.concurrent.CountDownLatch(2)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.method == "POST") return reply(receipt)
+                if (lookups.count == 0L) return reply("""{"files":[$receipt]}""")
+                lookups.countDown()
+                if (!lookups.await(3, TimeUnit.SECONDS)) return code(400)
+                return if (request.requestUrl!!.encodedPath.endsWith("/generateIds")) {
+                    reply("""{"ids":["allocated"]}""")
+                } else reply("""{"files":[]}""")
+            }
+        }
         val created = files.createKdbx("root", "vault.kdbx", bytes)
         assertEquals("allocated", created.id)
         assertEquals("1", created.version)
         assertEquals(4, server.requestCount)
         val upload = List(4) { server.takeRequest() }.single { it.method == "POST" }
         assertEquals("multipart", upload.requestUrl!!.queryParameter("uploadType"))
+    }
+
+    @Test fun reservedIdDoesNotAllowUploadingOverAnExistingName() = runBlocking {
+        val existing = item("existing", byteArrayOf(1))
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.method != "GET" -> code(400)
+                request.requestUrl!!.encodedPath.endsWith("/generateIds") -> reply("""{"ids":["other"]}""")
+                else -> reply("""{"files":[$existing]}""")
+            }
+        }
+        val failure = runCatching { files.createKdbx("root", "vault.kdbx", byteArrayOf(2)) }.exceptionOrNull()
+        assertTrue(failure is java.io.IOException)
+        val requests = List(server.requestCount) { server.takeRequest() }
+        assertTrue(requests.any { it.requestUrl!!.encodedPath == "/drive/v3/files" })
+        assertTrue(requests.all { it.method == "GET" })
+    }
+
+    @Test fun completeProbeReceiptStillRequiresStaleWriteRejectionAndReadback() = runBlocking {
+        val remote = Drive(probeReceipt = true)
+        server.dispatcher = remote
+        files.replaceKdbxAndReadBack("vault", "4", byteArrayOf(9))
+        val requests = List(server.requestCount) { server.takeRequest() }
+        assertEquals(1, requests.count { it.requestUrl!!.encodedPath == "/drive/v2/files/probe" })
+        assertEquals(2, requests.count { it.requestUrl!!.encodedPath == "/upload/drive/v2/files/probe" })
+        assertTrue(requests.any { it.requestUrl!!.encodedPath == "/drive/v3/files/probe" &&
+            it.requestUrl!!.queryParameter("alt") == "media" })
+        assertTrue(remote.trashed)
+        assertEquals(1, remote.writes)
     }
 
     @Test fun staleDriveVersionStopsBeforeCreatingAProbe() = runBlocking {
@@ -264,7 +308,8 @@ class GoogleDriveFilesTest {
     }
 
     @Test fun unsafeProviderOnlyChangesTheDisposableProbe() = runBlocking {
-        val remote=Drive(ignoresCondition=true);server.dispatcher=remote
+        val remote = Drive(ignoresCondition = true, probeReceipt = true)
+        server.dispatcher = remote
         repeat(2) { assertTrue(runCatching { files.replace("vault","4",byteArrayOf(9)) }.isFailure) }
         assertTrue(remote.trashed);assertEquals(0,remote.writes);assertEquals("original",String(remote.vaultBytes))
     }
@@ -276,6 +321,8 @@ class GoogleDriveFilesTest {
     @Test fun safeProviderAcceptsOnlyMatchingGenerationAndVerifiesWrittenBytes() = runBlocking {
         val remote=Drive();server.dispatcher=remote
         assertEquals("5",files.replace("vault","4",byteArrayOf(9)).version);assertArrayEquals(byteArrayOf(9),remote.vaultBytes)
+        val requests = List(server.requestCount) { server.takeRequest() }
+        assertEquals(2, requests.count { it.requestUrl!!.encodedPath == "/drive/v2/files/probe" })
         assertTrue(runCatching { files.replace("vault","4",byteArrayOf(8)) }.exceptionOrNull() is KeePassSourceChangedException)
         assertEquals(1,remote.writes);assertTrue(remote.trashed)
     }

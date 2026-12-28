@@ -9,9 +9,17 @@ import kotlinx.coroutines.ensureActive
 internal class MdbxTransientUploadException(status: Int) : IOException("MDBX upload failed: HTTP $status")
 
 // Resume the coordinator from its durable cursor, never retry a raw PUT with an unknown outcome.
-internal fun canResumeMdbxUpload(failure: IOException): Boolean {
-    val cause = WebDavErrorClassifier.classify(failure).cause
-    return cause is MdbxTransientUploadException || isMdbxDisconnect(cause)
+internal fun mdbxUploadResumeDelayMillis(failure: IOException): Long? {
+    val error = WebDavErrorClassifier.classify(failure)
+    val cause = error.cause
+    if (error.kind == WebDavErrorKind.RateLimited) return null
+    if (cause is MdbxTransientUploadException) return 250L
+    if (!isMdbxDisconnect(cause)) return null
+    // A dropped response can be checked promptly. Give an unreachable network time to recover.
+    return when (error.kind) {
+        WebDavErrorKind.NetworkUnreachable, WebDavErrorKind.Timeout -> 1_000L
+        else -> 150L
+    }
 }
 
 private fun isMdbxDisconnect(cause: Throwable?) = cause is java.net.SocketException ||
