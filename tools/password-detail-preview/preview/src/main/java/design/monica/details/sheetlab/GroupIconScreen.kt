@@ -37,8 +37,9 @@ import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
 @Composable
 internal fun GroupIconScreen(
-    selected: GroupIcon, bitmap: ImageBitmap?, importing: Boolean, invalid: Boolean,
-    onImport: () -> Unit, onSelect: (GroupIcon) -> Unit, onBack: () -> Unit,
+    art: GroupArt, bitmap: ImageBitmap?, importing: Boolean, invalid: Boolean,
+    page: GroupIconPage?, onPage: (GroupIconPage) -> Unit,
+    onImport: () -> Unit, onSelect: (GroupArt) -> Unit, onBack: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val view = LocalView.current
@@ -51,22 +52,26 @@ internal fun GroupIconScreen(
         }
     }
     val names = stringArrayResource(R.array.lab_form_icon_names)
+    val selected = art.icon
     var custom by rememberSaveable { mutableStateOf(selected.vector == null) }
     val standardGrid = rememberLazyGridState()
     val customGrid = rememberLazyGridState()
     val motion = LocalExpansionAnimationsEnabled.current
     Scaffold(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.lab_form_icon), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = { Text(stringResource(page?.title ?: R.string.lab_form_icon), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = {
                 IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.lab_back)) }
             },
             actions = {
-                Surface(Modifier.padding(end = 12.dp), shape = CircleShape, color = colors.primaryContainer) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                val showName = page == null && (selected != GroupIcon.Imported || art.source !is GroupArtwork.Emoji)
+                val currentName = art.label(names)
+                Surface(Modifier.padding(end = 12.dp).clearAndSetSemantics { contentDescription = currentName },
+                    shape = CircleShape, color = colors.primaryContainer) {
+                    Row(Modifier.padding(horizontal = if (showName) 12.dp else 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        selected.Glyph(bitmap, Modifier.size(20.dp))
-                        Text(names[selected.ordinal], Modifier.widthIn(max = 100.dp), style = MaterialTheme.typography.labelLarge,
+                        art.Glyph(Modifier.size(20.dp), bitmap)
+                        if (showName) Text(currentName, Modifier.widthIn(max = 88.dp), style = MaterialTheme.typography.labelLarge,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -74,6 +79,10 @@ internal fun GroupIconScreen(
         )
     }) { insets ->
         Column(Modifier.padding(insets).padding(horizontal = 14.dp).widthIn(max = 640.dp).fillMaxSize()) {
+            if (page != null) {
+                GroupIconBrowser(page, art, onSelect)
+                return@Column
+            }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (isCustom in listOf(false, true)) {
@@ -100,9 +109,9 @@ internal fun GroupIconScreen(
                 }
             }
             Crossfade(custom, animationSpec = if (motion) tween(180) else snap(), label = "iconSource") { vault ->
-                val icons = remember(vault, bitmap) {
+                val icons = remember(vault, bitmap, art.source) {
                     GroupIcon.entries.filter { icon ->
-                        if (vault) icon.drawable != null || (icon == GroupIcon.Imported && bitmap != null)
+                        if (vault) icon.drawable != null || (icon == GroupIcon.Imported && (bitmap != null || art.source is GroupArtwork.Emoji))
                         else icon.vector != null
                     }
                 }
@@ -111,6 +120,8 @@ internal fun GroupIconScreen(
                     contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp)) {
                     if (vault) item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.padding(bottom = 10.dp)) {
+                            GroupSourceTiles(!importing, onPage)
+                            Spacer(Modifier.height(8.dp))
                             FilledTonalButton(onImport, enabled = !importing, shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("icon_import")) {
                                 if (importing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -121,19 +132,22 @@ internal fun GroupIconScreen(
                             if (invalid) Text(stringResource(R.string.lab_form_icon_error), color = colors.error,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                            Text(stringResource(R.string.lab_group_vault), style = MaterialTheme.typography.titleSmall,
+                                color = colors.primary, modifier = Modifier.padding(start = 6.dp, top = 22.dp))
                         }
                     }
                     items(icons, key = { it.name }) { icon ->
                         val chosen = selected == icon
+                        val option = art.copy(icon = icon, thumbnail = bitmap)
                         Box {
-                            Surface(onClick = { onSelect(icon) }, enabled = !importing,
+                            Surface(onClick = { onSelect(option) }, enabled = !importing,
                                 shape = if (chosen) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(18.dp),
                                 color = if (chosen) colors.primaryContainer else colors.surfaceContainer,
                                 contentColor = if (chosen) colors.onPrimaryContainer else colors.onSurfaceVariant,
                                 modifier = Modifier.fillMaxWidth().aspectRatio(1f).testTag("icon_${icon.name}")
-                                    .semantics { contentDescription = names[icon.ordinal]; this.selected = chosen }) {
+                                    .semantics { contentDescription = option.label(names); this.selected = chosen }) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    icon.Glyph(bitmap, Modifier.size(if (vault) 32.dp else 26.dp))
+                                    option.Glyph(Modifier.size(if (vault) 32.dp else 26.dp), bitmap)
                                 }
                             }
                             if (chosen) Surface(Modifier.align(Alignment.BottomEnd), shape = CircleShape, color = colors.primary) {

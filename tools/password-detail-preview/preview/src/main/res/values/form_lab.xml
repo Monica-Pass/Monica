@@ -35,7 +35,7 @@
     <string name="lab_form_icon_builtin">Standard</string>
     <string name="lab_form_icon_vault">Custom</string>
     <string name="lab_form_icon_error">Cannot read this icon. Choose an image up to 2 MB.</string>
-    <string name="lab_form_icon_device">Choose from device</string>
+    <string name="lab_form_icon_device">Choose a photo</string>
     <string name="lab_form_sequence_example" translatable="false">{USERNAME}{TAB}{PASSWORD}{ENTER}</string>
     <!-- GroupIcon declaration order -->
     <string-array name="lab_form_icon_names">
@@ -120,4 +120,22 @@
         <item>Adobe</item>
         <item>Selected image</item>
     </string-array>
+    <string name="lab_group_library">Monica icons</string>
+    <string name="lab_group_subscriptions">Subscriptions</string>
+    <string name="lab_group_installed">Installed</string>
+    <string name="lab_group_emoji">Emoji</string>
+    <string name="lab_group_vault">In this database</string>
+    <string name="lab_group_search">Search icons</string>
+    <string name="lab_group_apps">Apps</string>
+    <string name="lab_group_packs">Icon packs</string>
+    <string name="lab_group_offline">Sample subscriptions · Offline</string>
+    <string name="lab_group_work">Work</string>
+    <string name="lab_group_games">Entertainment</string>
+    <string name="lab_group_empty">No icons found</string>
+    <string name="lab_group_no_packs">No compatible icon packs installed</string>
+    <string name="lab_group_input">Type or paste an emoji</string>
+    <string name="lab_group_apply">Use emoji</string>
+    <string name="lab_group_invalid">Enter a single emoji</string>
+    <string name="lab_group_failed">Unable to load icons</string>
+    <string name="lab_group_quick">Frequently used</string>
 </resources>

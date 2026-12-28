@@ -15,6 +15,11 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
     from(productionMain.dir('java')) {
         filteringCharset = 'UTF-8'
         include 'takagi/ru/monica/data/AppSettings.kt',
+            'takagi/ru/monica/ui/icons/InstalledIconCatalog.kt',
+            'takagi/ru/monica/ui/icons/PasswordCustomIconSupport.kt',
+            'takagi/ru/monica/ui/icons/EmojiIconSupport.kt',
+            'takagi/ru/monica/ui/icons/EmojiUnicodeRanges.kt',
+            'takagi/ru/monica/ui/icons/EmojiUnicodeSequences.kt',
             'takagi/ru/monica/ui/LocalSharedTransition.kt',
             'takagi/ru/monica/bitwarden/ui/BitwardenVaultMotion.kt',
             'takagi/ru/monica/ui/animation/AnimationUtils.kt',
@@ -62,6 +67,9 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
                     line.replace('bitwardenMotionEnabled()', 'design.monica.details.approvaldesign.LocalApprovalMotionEnabled.current')
             }
         }
+        filesMatching('**/PasswordCustomIconSupport.kt') {
+            filter { line -> line.replace('import takagi.ru.monica.', 'import design.monica.details.') }
+        }
         filesMatching('**/MotionRefreshRate.kt') {
             filter { line -> line.replace('import takagi.ru.monica.ui.LocalReduceAnimations',
                 'import design.monica.details.approvaldesign.LocalApprovalMotionEnabled')
@@ -69,8 +77,17 @@ def copyQuickSetupKotlin = tasks.register('copyQuickSetupKotlin', QuickSetupSour
         }
     }
 }
+def iconAssets = productionMain.dir('assets').asFileTree.matching {
+    include 'stratum_icons/*/*.webp', 'stratum_icons/*/*.png'
+}
+def iconSlugs = iconAssets.files.collect { it.name.toLowerCase(Locale.ROOT).replaceFirst(/(_dark)?\.(webp|png)$/, '') }.unique().sort()
+def copyIconAssets = tasks.register('copyIconAssets', QuickSetupSourceSync) {
+    into(generatedDirectory)
+    from(iconAssets)
+}
 def copyQuickSetupResources = tasks.register('copyQuickSetupResources', QuickSetupSourceSync) {
     into(generatedDirectory)
+    from(productionMain.dir('res')) { include 'drawable-nodpi/monica_launcher.webp' }
     from(productionMain.dir('assets/stratum_icons')) {
         include 'extraicons/onedrive.webp', 'extraicons/googledrive.webp', 'icons/bitwarden.webp'
         include 'icons/firefox.webp', 'icons/figma.webp', 'icons/slack.webp', 'icons/dropbox.webp',
@@ -130,13 +147,15 @@ android {
         targetSdk 37
         versionCode 1
         versionName 'design-review'
+        buildConfigField 'String', 'BUNDLED_ICON_SLUGS', groovy.json.JsonOutput.toJson(iconSlugs.join('\n'))
     }
-    buildFeatures { compose true }
+    buildFeatures { compose true; buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
 }
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     variant.sources.kotlin.addGeneratedSourceDirectory(copyQuickSetupKotlin) { it.generatedDirectory }
     variant.sources.res.addGeneratedSourceDirectory(copyQuickSetupResources) { it.generatedDirectory }
+    variant.sources.assets.addGeneratedSourceDirectory(copyIconAssets) { it.generatedDirectory }
 }
 
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11 } }

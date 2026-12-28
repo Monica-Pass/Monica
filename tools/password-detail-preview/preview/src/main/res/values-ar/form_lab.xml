@@ -31,7 +31,7 @@
     <string name="lab_form_icon_builtin">قياسية</string>
     <string name="lab_form_icon_vault">مخصصة</string>
     <string name="lab_form_icon_error">تعذّرت قراءة الأيقونة. اختر صورة لا يتجاوز حجمها ٢ ميغابايت.</string>
-    <string name="lab_form_icon_device">اختيار من الجهاز</string>
+    <string name="lab_form_icon_device">اختيار صورة</string>
     <!-- GroupIcon declaration order -->
     <string-array name="lab_form_icon_names">
         <item>مفتاح</item>
@@ -115,4 +115,22 @@
         <item>Adobe</item>
         <item>صورة مختارة</item>
     </string-array>
+    <string name="lab_group_library">مكتبة Monica</string>
+    <string name="lab_group_subscriptions">الاشتراكات</string>
+    <string name="lab_group_installed">المثبّتة</string>
+    <string name="lab_group_emoji">رموز تعبيرية</string>
+    <string name="lab_group_vault">أيقونات قاعدة البيانات</string>
+    <string name="lab_group_search">البحث عن أيقونات</string>
+    <string name="lab_group_apps">التطبيقات</string>
+    <string name="lab_group_packs">حزم الأيقونات</string>
+    <string name="lab_group_offline">اشتراكات تجريبية · بلا اتصال</string>
+    <string name="lab_group_work">العمل</string>
+    <string name="lab_group_games">الترفيه</string>
+    <string name="lab_group_empty">لا توجد أيقونات</string>
+    <string name="lab_group_no_packs">لا توجد حزم أيقونات متوافقة مثبّتة</string>
+    <string name="lab_group_input">اكتب رمزًا تعبيريًا أو الصقه</string>
+    <string name="lab_group_apply">استخدام الرمز</string>
+    <string name="lab_group_invalid">أدخل رمزًا تعبيريًا واحدًا فقط</string>
+    <string name="lab_group_failed">تعذّر تحميل الأيقونات</string>
+    <string name="lab_group_quick">رموز شائعة</string>
 </resources>

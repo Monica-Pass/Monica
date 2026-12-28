@@ -31,7 +31,7 @@
     <string name="lab_form_icon_builtin">标准图标</string>
     <string name="lab_form_icon_vault">自定义</string>
     <string name="lab_form_icon_error">无法读取图标，请选择不超过 2 MB 的图片。</string>
-    <string name="lab_form_icon_device">从设备选择</string>
+    <string name="lab_form_icon_device">从相册选择图片</string>
     <!-- GroupIcon declaration order -->
     <string-array name="lab_form_icon_names">
         <item>钥匙</item>
@@ -115,4 +115,22 @@
         <item>Adobe</item>
         <item>自选图片</item>
     </string-array>
+    <string name="lab_group_library">Monica 图标库</string>
+    <string name="lab_group_subscriptions">图标订阅</string>
+    <string name="lab_group_installed">已安装</string>
+    <string name="lab_group_emoji">Emoji 表情</string>
+    <string name="lab_group_vault">库内图标</string>
+    <string name="lab_group_search">搜索图标</string>
+    <string name="lab_group_apps">应用图标</string>
+    <string name="lab_group_packs">图标包</string>
+    <string name="lab_group_offline">示例订阅 · 离线预览</string>
+    <string name="lab_group_work">办公协作</string>
+    <string name="lab_group_games">游戏娱乐</string>
+    <string name="lab_group_empty">没有找到图标</string>
+    <string name="lab_group_no_packs">暂未安装兼容的图标包</string>
+    <string name="lab_group_input">输入或粘贴一个表情</string>
+    <string name="lab_group_apply">使用此表情</string>
+    <string name="lab_group_invalid">请只输入一个有效表情</string>
+    <string name="lab_group_failed">图标加载失败</string>
+    <string name="lab_group_quick">常用表情</string>
 </resources>
