@@ -1310,14 +1310,14 @@ private fun NativeBrowserPage(
                             }
                         }
                     } else {
-                        IconButton(onClick = { onSearchExpandedChange(!searchExpanded) }) {
+                        IconButton(onClick = hapticClick { onSearchExpandedChange(!searchExpanded) }) {
                             Icon(
                                 Icons.Default.Search,
                                 contentDescription = stringResource(R.string.search)
                             )
                         }
                         Box {
-                            IconButton(onClick = { sortMenuExpanded = true }) {
+                            IconButton(onClick = hapticClick { sortMenuExpanded = true }) {
                                 Icon(Icons.Default.Sort, contentDescription = stringResource(R.string.keepass_native_sort))
                             }
                             DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
@@ -1327,7 +1327,7 @@ private fun NativeBrowserPage(
                                         leadingIcon = {
                                             if (sortOptions.mode == mode) Icon(Icons.Default.Check, contentDescription = null)
                                         },
-                                        onClick = {
+                                        onClick = hapticClick {
                                             onSortOptionsChange(sortOptions.copy(mode = mode))
                                             sortMenuExpanded = false
                                         }
@@ -1336,7 +1336,7 @@ private fun NativeBrowserPage(
                             }
                         }
                         Box {
-                            IconButton(onClick = { moreMenuExpanded = true }) {
+                            IconButton(onClick = hapticClick { moreMenuExpanded = true }) {
                                 Icon(
                                     Icons.Default.MoreVert,
                                     contentDescription = stringResource(R.string.more_options)
@@ -1350,7 +1350,7 @@ private fun NativeBrowserPage(
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.keepass_native_manage_templates)) },
                                         leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
-                                        onClick = {
+                                        onClick = hapticClick {
                                             moreMenuExpanded = false
                                             onOpenTemplates()
                                         }
@@ -1359,7 +1359,7 @@ private fun NativeBrowserPage(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.keepass_database_settings_title)) },
                                     leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    onClick = {
+                                    onClick = hapticClick {
                                         moreMenuExpanded = false
                                         onOpenDatabaseSettings()
                                     }
@@ -1367,7 +1367,7 @@ private fun NativeBrowserPage(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.keepass_database_tools_title)) },
                                     leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                                    onClick = {
+                                    onClick = hapticClick {
                                         moreMenuExpanded = false
                                         onOpenDatabaseTools()
                                     }
@@ -1375,7 +1375,7 @@ private fun NativeBrowserPage(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.refresh)) },
                                     leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
-                                    onClick = {
+                                    onClick = hapticClick {
                                         moreMenuExpanded = false
                                         onRetry()
                                     }
@@ -1456,14 +1456,14 @@ private fun NativeBrowserPage(
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = onOpenSearchOptions) {
+                                IconButton(onClick = hapticClick(onOpenSearchOptions)) {
                                     Icon(
                                         Icons.Default.Tune,
                                         contentDescription = stringResource(R.string.keepass_native_search_options)
                                     )
                                 }
                                 if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { onSearchQueryChange("") }) {
+                                    IconButton(onClick = hapticClick { onSearchQueryChange("") }) {
                                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear))
                                     }
                                 }

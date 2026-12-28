@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import takagi.ru.monica.ui.haptic.hapticClick
 
 private val TopActionsMenuPreferredWidth = 264.dp
 private val TopActionsMenuContainerShape = RoundedCornerShape(28.dp)
@@ -243,7 +244,7 @@ private fun TopActionsQuickStrip(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     FilledTonalIconButton(
-                        onClick = {
+                        onClick = hapticClick {
                             onDismiss()
                             action.onClick()
                         },
@@ -361,7 +362,7 @@ internal fun TopActionsMenuItem(
                     text()
                 }
             },
-            onClick = onClick,
+            onClick = hapticClick(onClick),
             shape = TopActionsMenuRowShape,
             modifier = modifier
                 .fillMaxWidth()

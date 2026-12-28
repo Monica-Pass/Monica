@@ -4,6 +4,7 @@ import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 
 import android.content.Intent
@@ -364,12 +365,12 @@ fun SendScreen(
                                 Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.refresh))
                             }
                         }
-                        IconButton(onClick = { isSearchExpanded = true }) {
+                        IconButton(onClick = hapticClick { isSearchExpanded = true }) {
                             Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search))
                         }
                         if (showStandaloneSettingsEntry) {
                             Box {
-                                IconButton(onClick = { showTopActionsMenu = true }) {
+                                IconButton(onClick = hapticClick { showTopActionsMenu = true }) {
                                     Icon(
                                         Icons.Default.MoreVert,
                                         contentDescription = stringResource(R.string.more_options)
@@ -382,7 +383,7 @@ fun SendScreen(
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.nav_settings)) },
                                         leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                        onClick = {
+                                        onClick = hapticClick {
                                             showTopActionsMenu = false
                                             onOpenStandaloneSettings()
                                         }

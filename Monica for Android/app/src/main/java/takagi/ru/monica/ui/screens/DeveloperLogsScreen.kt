@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.components.SettingsSubpageTopBar
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.utils.ClipboardUtils
 
 internal data class DeveloperLogsState(
@@ -148,7 +149,7 @@ internal fun DeveloperLogsContent(
         topBar = {
             SettingsSubpageTopBar(stringResource(R.string.developer_logs_title), onNavigateBack) {
                 Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.testTag("logs_more")) {
+                    IconButton(onClick = hapticClick { menu = true }, modifier = Modifier.testTag("logs_more")) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.more_options))
                     }
                     DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(20.dp),
@@ -156,7 +157,7 @@ internal fun DeveloperLogsContent(
                         DropdownMenuItem(text = { Text(stringResource(R.string.developer_clear_log_buffer)) },
                             leadingIcon = { Icon(Icons.Default.DeleteSweep, null) },
                             enabled = !state.loading,
-                            onClick = { menu = false; confirmClear = true })
+                            onClick = hapticClick { menu = false; confirmClear = true })
                     }
                 }
             }

@@ -736,7 +736,7 @@ fun TotpListContent(
                     )
                 }
                 // 搜索按钮
-                IconButton(onClick = { isSearchExpanded = true }) {
+                IconButton(onClick = hapticClick { isSearchExpanded = true }) {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = stringResource(R.string.search),
@@ -744,7 +744,7 @@ fun TotpListContent(
                     )
                 }
                 Box {
-                    IconButton(onClick = { showTopActionsMenu = true }) {
+                    IconButton(onClick = hapticClick { showTopActionsMenu = true }) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = stringResource(R.string.more_options),

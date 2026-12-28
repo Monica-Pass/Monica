@@ -97,6 +97,7 @@ import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.ui.haptic.MonicaSwitch
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 import takagi.ru.monica.viewmodel.GeneratorType
 
@@ -1118,7 +1119,7 @@ internal fun GeneratorOverflowActionMenu(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     DropdownMenuItem(
-                        onClick = {
+                        onClick = hapticClick {
                             onDismiss()
                             onOpenSettings()
                         },

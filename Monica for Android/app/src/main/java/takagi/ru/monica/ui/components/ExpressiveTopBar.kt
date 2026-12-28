@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 
 internal fun initialSearchTextFieldValue(searchQuery: String): TextFieldValue =
     TextFieldValue(
@@ -311,7 +312,7 @@ fun ExpressiveTopBar(
                             // 按钮区域 (现在在右侧)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { onSearchQueryChange("") }) {
+                                    IconButton(onClick = hapticClick { onSearchQueryChange("") }) {
                                         Icon(
                                             Icons.Default.Clear,
                                             stringResource(R.string.clear_search),
@@ -321,7 +322,7 @@ fun ExpressiveTopBar(
                                 }
 
                                 searchAction?.invoke()
-                                IconButton(onClick = { closeSearch() }) {
+                                IconButton(onClick = hapticClick { closeSearch() }) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowForward, // 使用向右的箭头，表示收回方向
                                         contentDescription = stringResource(R.string.topbar_close_search),

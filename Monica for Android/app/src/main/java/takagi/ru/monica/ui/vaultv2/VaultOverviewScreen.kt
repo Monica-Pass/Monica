@@ -1,6 +1,7 @@
 package takagi.ru.monica.ui.vaultv2
 
 import takagi.ru.monica.ui.LocalDockListMotion
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -177,15 +178,15 @@ internal fun VaultOverviewScreen(
             collapsedTitleEndPadding = 180.dp,
             modifier = Modifier.testTag("overview_top_bar"),
             actions = {
-                IconButton(onClick = { showSources = true },
+                IconButton(onClick = hapticClick { showSources = true },
                     modifier = Modifier.testTag("overview_scope").semantics { stateDescription = scopeName }) {
                     Icon(Icons.Default.Folder, stringResource(R.string.vault_overview_choose_database))
                 }
-                IconButton(onClick = { setSearchExpanded(true) }, modifier = Modifier.testTag("overview_search")) {
+                IconButton(onClick = hapticClick { setSearchExpanded(true) }, modifier = Modifier.testTag("overview_search")) {
                     Icon(Icons.Default.Search, stringResource(R.string.search))
                 }
                 Box {
-                    IconButton(onClick = { showTopActions = true }, modifier = Modifier.testTag("overview_more")) {
+                    IconButton(onClick = hapticClick { showTopActions = true }, modifier = Modifier.testTag("overview_more")) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.more_options))
                     }
                     PasswordTopActionsDropdownMenu(

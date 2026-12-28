@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -1922,14 +1923,14 @@ internal fun SteamRootTopBar(
         onSearchExpandedChange = onSearchExpandedChange,
         searchHint = searchHint,
         actions = {
-            IconButton(onClick = onOpenStorageSourceMenu) {
+            IconButton(onClick = hapticClick(onOpenStorageSourceMenu)) {
                 Icon(
                     imageVector = Icons.Default.Folder,
                     contentDescription = stringResource(R.string.database_source_label),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onOpenSearch) {
+            IconButton(onClick = hapticClick(onOpenSearch)) {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = stringResource(R.string.topbar_search_hint),
@@ -1937,7 +1938,7 @@ internal fun SteamRootTopBar(
                 )
             }
             Box {
-                IconButton(onClick = onOpenTopActionsMenu) {
+                IconButton(onClick = hapticClick(onOpenTopActionsMenu)) {
                     BadgedBox(
                         badge = {
                             if (pendingConfirmationCount > 0) {

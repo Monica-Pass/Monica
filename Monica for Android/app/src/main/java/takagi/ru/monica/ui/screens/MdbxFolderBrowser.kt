@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.repository.*
 import java.util.Locale
+import takagi.ru.monica.ui.haptic.hapticClick
 
 /** Folder navigation shared by the live native manager and both read-only snapshot panes. */
 @Composable
@@ -93,14 +94,14 @@ internal fun MdbxFolderBrowser(
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
+            IconButton(onClick = hapticClick { searching = !searching; if (!searching) query = "" }) {
                 Icon(Icons.Default.Search, stringResource(R.string.search))
             }
             Box {
-                IconButton(onClick = { sortMenu = true }) { Icon(Icons.Default.Sort, stringResource(R.string.keepass_native_sort)) }
+                IconButton(onClick = hapticClick { sortMenu = true }) { Icon(Icons.Default.Sort, stringResource(R.string.keepass_native_sort)) }
                 DropdownMenu(sortMenu, { sortMenu = false }) {
                     listOf(false to R.string.keepass_native_sort_title_ascending, true to R.string.keepass_native_sort_title_descending).forEach { (desc, label) ->
-                        DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { descending = desc; sortMenu = false },
+                        DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = hapticClick { descending = desc; sortMenu = false },
                             trailingIcon = { if (descending == desc) Icon(Icons.Default.Check, null) })
                     }
                 }

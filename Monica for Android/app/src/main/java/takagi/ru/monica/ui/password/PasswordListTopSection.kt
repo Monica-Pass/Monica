@@ -262,7 +262,7 @@ internal fun PasswordListTopSection(
                     }
                 }
 
-                IconButton(onClick = { onSearchExpandedChange(true) }) {
+                IconButton(onClick = hapticClick { onSearchExpandedChange(true) }) {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = stringResource(R.string.search),
@@ -272,7 +272,7 @@ internal fun PasswordListTopSection(
 
                 Box {
                     IconButton(
-                        onClick = { onTopActionsMenuExpandedChange(true) },
+                        onClick = hapticClick { onTopActionsMenuExpandedChange(true) },
                         enabled = isAuthenticated
                     ) {
                         Icon(

@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.util.PasswordGenerator
 import takagi.ru.monica.viewmodel.GeneratorViewModel
 import takagi.ru.monica.viewmodel.GeneratorType
@@ -566,7 +567,7 @@ fun GeneratorScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Row {
-                            IconButton(onClick = { showHistorySheet = true }) {
+                            IconButton(onClick = hapticClick { showHistorySheet = true }) {
                                 Icon(
                                     imageVector = Icons.Default.History,
                                     contentDescription = stringResource(R.string.history),
@@ -579,11 +580,10 @@ fun GeneratorScreen(
                                     showTopActionsMenu = false
                                 }
                                 Box {
-                                    IconButton(onClick = {
-                                        if (!topMenuLock.locked) {
-                                            showTopActionsMenu = true
-                                        }
-                                    }) {
+                                    IconButton(
+                                        enabled = !topMenuLock.locked,
+                                        onClick = hapticClick { topMenuLock.dispatchIfCurrent { showTopActionsMenu = true } },
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Default.MoreVert,
                                             contentDescription = stringResource(R.string.more_options),

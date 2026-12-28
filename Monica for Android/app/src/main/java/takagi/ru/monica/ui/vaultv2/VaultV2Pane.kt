@@ -3653,7 +3653,7 @@ fun VaultV2Pane(
 							)
 						}
 					}
-					IconButton(onClick = { isSearchExpanded = true }) {
+					IconButton(onClick = hapticClick { isSearchExpanded = true }) {
 						Icon(
 							imageVector = Icons.Default.Search,
 							contentDescription = stringResource(R.string.search),
@@ -3661,7 +3661,7 @@ fun VaultV2Pane(
 					}
 					Box {
 						IconButton(
-							onClick = {
+							onClick = hapticClick {
 								if (isAuthenticated) {
 									isTopActionsMenuExpanded = true
 								}

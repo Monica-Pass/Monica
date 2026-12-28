@@ -154,6 +154,7 @@ import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.ExpressiveLazyListScrollbar
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.haptic.hapticClick
 
 private const val TimelineSpatialStiffness = 410f
 private const val FirstTimelineDayIndex = 2 // Date range banner and calendar are always the first two slots.
@@ -506,7 +507,7 @@ private fun TimelineHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TimelineFilterButton(filtersActive, motion, onFilters)
+            TimelineFilterButton(filtersActive, motion, hapticClick(onFilters))
         }
     }
 }

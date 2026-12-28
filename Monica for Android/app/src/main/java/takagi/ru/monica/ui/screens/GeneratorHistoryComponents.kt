@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.HistoryFilterSettings
 import takagi.ru.monica.data.PasswordGenerationHistory
+import takagi.ru.monica.ui.haptic.hapticClick
 
 internal data class HistoryUsageOption(
     val key: String,
@@ -765,7 +766,7 @@ internal fun HistoryHeaderOverflowMenu(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     DropdownMenuItem(
-                        onClick = {
+                        onClick = hapticClick {
                             onDismiss()
                             onClearHistory()
                         },

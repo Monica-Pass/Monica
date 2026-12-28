@@ -37,6 +37,7 @@ import takagi.ru.monica.data.MdbxCapability
 import takagi.ru.monica.data.isRemoteSource
 import takagi.ru.monica.data.supports
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.mdbxPathShouldFlushPendingUpload
 import takagi.ru.monica.ui.screens.displayPath
 import takagi.ru.monica.ui.screens.rememberScreenStrings
@@ -257,7 +258,7 @@ internal fun AggregateMdbxSyncAction(
         if (choosing) MdbxSyncChoices(targets, ::sync)
     } else {
         Box {
-            IconButton(onClick = open) {
+            IconButton(onClick = hapticClick(open)) {
                 Icon(Icons.Default.Sync, stringResource(R.string.legacy_ui_sync_mdbx))
             }
             PasswordTopActionsDropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {

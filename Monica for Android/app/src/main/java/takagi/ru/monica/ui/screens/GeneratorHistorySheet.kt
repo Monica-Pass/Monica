@@ -82,6 +82,7 @@ import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.GroupedItemDefaults
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.utils.ClipboardUtils
 import takagi.ru.monica.viewmodel.PasswordViewModel
 import java.text.DateFormat
@@ -320,7 +321,7 @@ internal fun GeneratorHistorySheet(
                 }
                 Box {
                     IconButton(
-                        onClick = {
+                        onClick = hapticClick {
                             activeMenuKey = null
                             headerMenuOpen = true
                         },

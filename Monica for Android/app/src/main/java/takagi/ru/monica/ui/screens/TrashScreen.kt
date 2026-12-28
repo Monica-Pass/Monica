@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.utils.KeePassKdbxService
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -577,7 +578,7 @@ private fun TrashHeaderBar(
             searchHint = stringResource(R.string.search_passwords_hint),
             actions = {
                 Box {
-                    IconButton(onClick = onOpenScopeSheet) {
+                    IconButton(onClick = hapticClick(onOpenScopeSheet)) {
                         Icon(
                             imageVector = Icons.Default.Folder,
                             contentDescription = stringResource(R.string.category),
@@ -586,7 +587,7 @@ private fun TrashHeaderBar(
                     }
                     scopeMenu()
                 }
-                IconButton(onClick = { onSearchExpandedChange(true) }) {
+                IconButton(onClick = hapticClick { onSearchExpandedChange(true) }) {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = stringResource(R.string.search),
@@ -594,7 +595,7 @@ private fun TrashHeaderBar(
                     )
                 }
                 Box {
-                    IconButton(onClick = { topActionsMenuExpanded = true }) {
+                    IconButton(onClick = hapticClick { topActionsMenuExpanded = true }) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = stringResource(R.string.more_options),
@@ -626,7 +627,7 @@ private fun TrashHeaderBar(
                                 text = { Text(stringResource(R.string.timeline_empty_action)) },
                                 leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
                                 enabled = canEmptyTrash,
-                                onClick = {
+                                onClick = hapticClick {
                                     topActionsMenuExpanded = false
                                     onEmptyTrashClick()
                                 }
@@ -634,7 +635,7 @@ private fun TrashHeaderBar(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.trash_settings)) },
                                 leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                onClick = {
+                                onClick = hapticClick {
                                     topActionsMenuExpanded = false
                                     onSettingsClick()
                                 }

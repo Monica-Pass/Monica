@@ -45,6 +45,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.steam.data.SteamAccount
 import takagi.ru.monica.ui.components.ExpressiveTopBar
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import takagi.ru.monica.ui.password.TopActionsMenuPopup
 
@@ -97,7 +98,7 @@ internal fun SteamCommunityTopBar(
             SteamAccountMenu(account, accounts, onAccountChange)
             if (canOperate) {
                 IconButton(
-                    onClick = { onSearchingChange(true) },
+                    onClick = hapticClick { onSearchingChange(true) },
                     modifier = Modifier.testTag("steam_top_search"),
                 ) {
                     Icon(Icons.Rounded.Search, stringResource(R.string.search), tint = cs.onSurfaceVariant)
@@ -120,7 +121,7 @@ private fun SteamCommunityMoreButton(
     val colors = MaterialTheme.colorScheme
     Box {
         IconButton(
-            onClick = onOpenTopActionsMenu,
+            onClick = hapticClick(onOpenTopActionsMenu),
             modifier = Modifier.testTag("steam_top_more").semantics { contentDescription = label },
         ) {
             BadgedBox(badge = { if (pendingCount > 0 && !refreshing) Badge() }) {
@@ -143,7 +144,7 @@ private fun SteamAccountMenu(account: SteamAccount, accounts: List<SteamAccount>
     val colors = MaterialTheme.colorScheme
     Box {
         IconButton(
-            onClick = { expanded = true },
+            onClick = hapticClick { expanded = true },
             modifier = Modifier.testTag("steam_top_account").semantics {
                 contentDescription = accountLabel
                 stateDescription = currentName
