@@ -100,18 +100,20 @@ internal fun FilterMenuBody(
             Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalButton({ haptic.performLightClick(); onCreate() }, Modifier.weight(1.3f).fillMaxHeight(),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                    contentPadding = PaddingValues(start = 11.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
                     Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.filter_create), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.filter_create), Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Start)
                 }
                 Button({ haptic.performLightClick(); onEdit() }, Modifier.weight(1f).fillMaxHeight(),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(start = 11.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     colors = if (editing) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(
                         containerColor = colors.surfaceContainerHighest, contentColor = colors.onSurface)) {
                     Icon(if (editing) Icons.Rounded.Check else Icons.Rounded.Edit, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(if (editing) R.string.filter_done else R.string.filter_edit), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(if (editing) R.string.filter_done else R.string.filter_edit), Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Start)
                 }
             }
         }
@@ -128,8 +130,8 @@ private fun SectionTitle(section: FilterSection, expanded: Boolean, pager: Pager
         else -> section.options[section.selected.first()].name
     }
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
-        .heightIn(min = 40.dp).padding(horizontal = 10.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        .heightIn(min = 40.dp).padding(start = 11.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val showPages = expanded && section.group == FilterGroup.Database && pager.pageCount > 1
         if (!showPages || LocalDensity.current.fontScale <= 1.4f) {
             Icon(section.group.icon, null, Modifier.size(18.dp), tint = if (expanded) colors.primary else colors.onSurfaceVariant)
@@ -179,13 +181,19 @@ private fun ShortcutGrid(section: FilterSection, choose: (Int) -> Unit) {
     val measure = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val labelWidth = remember(section.options, measure, style) {
-            section.options.maxOf { measure.measure(it.name, style, maxLines = 1).size.width }
+        // Use the widest label in each column so both rows share the same leading edges.
+        val widths = remember(section.options, measure, style, density) {
+            section.options.map { item ->
+                val label = measure.measure(item.name, style, maxLines = 1).size.width
+                with(density) { label.toDp() } + 31.dp // insets, icon, gap and rounding
+            }
         }
-        val itemWidth = with(density) { labelWidth.toDp() } + 21.dp
+        val threeColumns = List(3) { column ->
+            (column until widths.size step 3).maxOfOrNull { widths[it] } ?: 0.dp
+        }
         val columns = when {
-            itemWidth * 3 + 8.dp <= maxWidth -> 3
-            itemWidth * 2 + 4.dp <= maxWidth -> 2
+            threeColumns.fold(8.dp) { total, width -> total + width } <= maxWidth -> 3
+            (widths.maxOrNull() ?: 0.dp) * 2 + 4.dp <= maxWidth -> 2
             else -> 1
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -195,15 +203,15 @@ private fun ShortcutGrid(section: FilterSection, choose: (Int) -> Unit) {
                         val item = section.options[index]
                         val selected = index in section.selected
                         val ink = if (selected) colors.onPrimaryContainer else colors.onSurface
-                        Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(if (selected) 20.dp else 11.dp))
+                        val weight = if (columns == 3) threeColumns[index % 3].value else 1f
+                        Row(Modifier.weight(weight).fillMaxHeight().clip(RoundedCornerShape(if (selected) 20.dp else 11.dp))
                             .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
                             .toggleable(selected, role = Role.Checkbox) { choose(index) }
-                            .heightIn(min = 40.dp).padding(horizontal = 1.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            Icon(if (selected) Icons.Rounded.Check else item.icon, null, Modifier.size(15.dp),
+                            .heightIn(min = 40.dp).padding(start = 6.dp, end = 3.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(if (selected) Icons.Rounded.Check else item.icon, null, Modifier.size(16.dp),
                                 tint = if (selected) ink else colors.primary)
-                            Spacer(Modifier.width(3.dp))
-                            Text(item.name, style = style, color = ink, textAlign = TextAlign.Center)
+                            Text(item.name, style = style, color = ink, textAlign = TextAlign.Start)
                         }
                     }
                 }
@@ -231,7 +239,7 @@ private fun DatabaseGrid(section: FilterSection, pager: PagerState, columns: Int
                         Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                             .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
                             .selectable(selected, role = Role.RadioButton) { choose(index) }
-                            .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(if (selected) Icons.Rounded.Check else option.icon, null, Modifier.size(16.dp),
                                 tint = if (selected) ink else colors.onSurfaceVariant)
@@ -255,7 +263,7 @@ private fun FolderOptions(section: FilterSection, choose: (Int) -> Unit) {
         // Reserve the same trailing space for a check mark before and after selection.
         val full = maxWidth
         val half = with(density) { ((constraints.maxWidth - 4.dp.roundToPx()) / 2).toDp() }
-        val available = with(density) { (half - 64.dp).roundToPx() }
+        val available = with(density) { (half - 54.dp).roundToPx() }
         val compact = density.fontScale <= 1.25f
         val short = section.options.mapIndexed { i, item ->
             compact && i > 0 && measure.measure(item.name, style, maxLines = 1).size.width <= available
@@ -268,9 +276,9 @@ private fun FolderOptions(section: FilterSection, choose: (Int) -> Unit) {
                 val background = if (checked) colors.primaryContainer else colors.surfaceContainerHigh
                 Row(Modifier.width(if (short[index]) half else full).clip(RoundedCornerShape(14.dp))
                     .background(background).selectable(checked, role = Role.RadioButton) { choose(index) }
-                    .heightIn(min = 40.dp).padding(horizontal = 9.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(option.icon, null, Modifier.size(18.dp), if (checked) ink else colors.onSurfaceVariant)
+                    .heightIn(min = 40.dp).padding(horizontal = 6.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(option.icon, null, Modifier.size(16.dp), if (checked) ink else colors.onSurfaceVariant)
                     Text(option.name, Modifier.weight(1f), style = style, color = ink,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (checked) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = ink)
@@ -291,9 +299,9 @@ private fun TagOptions(section: FilterSection, choose: (Int) -> Unit) {
             Row(Modifier.clip(RoundedCornerShape(12.dp))
                 .background(if (checked) colors.primaryContainer else option.tone?.container ?: colors.surfaceContainerHigh)
                 .toggleable(checked, role = Role.Checkbox) { choose(index) }
-                .heightIn(min = 40.dp).padding(horizontal = 7.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+                .heightIn(min = 40.dp).padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
                     if (checked) Icon(Icons.Rounded.Check, null, Modifier.size(14.dp), ink)
                     else if (option.tone == null) Icon(option.icon, null, Modifier.size(14.dp), ink)
                     else Box(Modifier.size(7.dp).background(ink, CircleShape))
@@ -314,9 +322,9 @@ private fun EditFilters(sections: List<FilterSection>, onRename: (Int) -> Unit, 
         val options = if (folders) section.options.drop(1) else section.options
         options.forEachIndexed { i, item ->
             Surface(shape = groupShape(i == 0, i == options.lastIndex), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(item.icon, null, Modifier.size(18.dp))
-                    Text(item.name, Modifier.weight(1f).padding(8.dp), style = MaterialTheme.typography.bodyMedium)
+                    Text(item.name, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
                     if (folders) IconButton({ onRename(i) }) {
                         Icon(Icons.Rounded.Edit, stringResource(R.string.filter_rename), Modifier.size(18.dp))
                     } else {
