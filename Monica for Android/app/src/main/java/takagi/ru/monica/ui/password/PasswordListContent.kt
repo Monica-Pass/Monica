@@ -491,16 +491,11 @@ fun PasswordListContent(
             mdbxDatabases.find { it.id == databaseId }
         }
     }
-    val mdbxOperationState by (
-        mdbxViewModel?.operationState
-            ?: kotlinx.coroutines.flow.flowOf(takagi.ru.monica.viewmodel.MdbxViewModel.OperationState.Idle)
-        ).collectAsState(initial = takagi.ru.monica.viewmodel.MdbxViewModel.OperationState.Idle)
     val mdbxPendingSyncCounts by remember(mdbxViewModel) {
         mdbxViewModel?.pendingSyncCounts ?: kotlinx.coroutines.flow.flowOf(emptyMap<Long, Int>())
     }.collectAsState(initial = emptyMap())
     val mdbxPathSyncState = remember(
         selectedMdbxDatabase,
-        mdbxOperationState,
         mdbxPendingSyncCounts,
         mdbxViewModel
     ) {
@@ -515,7 +510,6 @@ fun PasswordListContent(
                 databaseId = database.id,
                 lastSyncStatus = database.lastSyncStatus,
                 pendingCount = database.mdbxPathPendingSyncCount(mdbxPendingSyncCounts[database.id]),
-                isSyncing = mdbxOperationState is takagi.ru.monica.viewmodel.MdbxViewModel.OperationState.Loading,
                 onSync = {
                     if (database.mdbxPathShouldFlushPendingUpload()) {
                         viewModel.flushPendingVaultUpload(database.id)

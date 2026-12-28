@@ -53,7 +53,7 @@ class MdbxSyncIndicatorTest {
                 MaterialTheme {
                     androidx.compose.foundation.layout.Box(Modifier.width(320.dp)) {
                         val path = listOf(PasswordQuickFolderBreadcrumb("fixture", "Synthetic MDBX", CategoryFilter.All, true))
-                        val sync = MdbxPathSyncState(-100, pending.value, false, status.value.name) { clicks++ }
+                        val sync = MdbxPathSyncState(-100, pending.value, status.value.name) { clicks++ }
                         if (vault) {
                             VaultV2QuickStatusBar(
                                 false, "Synthetic MDBX", "S", path, CategoryFilter.All,
@@ -118,7 +118,7 @@ class MdbxSyncIndicatorTest {
         compose.setContent {
             MaterialTheme {
                 if (visible.value) MdbxPathSyncActions(MdbxPathSyncState(
-                    databaseId = selected.value, pendingCount = 0, isSyncing = false, onSync = {}
+                    databaseId = selected.value, pendingCount = 0, onSync = {}
                 ))
             }
         }
@@ -196,7 +196,7 @@ class MdbxSyncIndicatorTest {
             CompositionLocalProvider(LocalContext provides context()) {
                 MaterialTheme {
                     Row(Modifier.width(320.dp)) {
-                        MdbxPathSyncActions(MdbxPathSyncState(-1L, count.value, false, status.value.name) { retries++ })
+                        MdbxPathSyncActions(MdbxPathSyncState(-1L, count.value, status.value.name) { retries++ })
                     }
                 }
             }

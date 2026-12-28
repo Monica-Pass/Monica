@@ -120,6 +120,7 @@ import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.webdav.canResumeMdbxUpload
 import takagi.ru.monica.workers.MdbxAutoSyncPreferences
+import takagi.ru.monica.workers.MdbxExternalPublishWorker
 import takagi.ru.monica.sync.SyncDiagnostics
 import takagi.ru.monica.sync.SyncMode
 import takagi.ru.monica.sync.SyncNetworkPolicy
@@ -2078,7 +2079,13 @@ class MdbxViewModel(
                 takagi.ru.monica.workers.MdbxAutoSyncWorker.recover(context, database, visible = true)
                 return@launch
             }
-            if (_operationState.value is OperationState.Loading) return@launch
+            if (_operationState.value is OperationState.Loading) {
+                if (MdbxExternalPublishWorker.eligible(database) &&
+                    database.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name) {
+                    MdbxExternalPublishWorker.enqueue(context, databaseId)
+                }
+                return@launch
+            }
             if (!database.supports(MdbxCapability.REMOTE_SYNC)) {
                 refreshSingleVaultState(databaseId)
                 return@launch
@@ -2114,13 +2121,16 @@ class MdbxViewModel(
             .getOrNull() ?: return
         val id = database.id
         val pending = database.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name
+        val interrupted = pending && !MdbxExternalPublishWorker.isPublishing(id)
         val result = runMdbxTaskThroughCoordinator(
             databaseId = id,
             requestIdPrefix = "mdbx-visible",
             trigger = SyncTrigger.PAGE_VISIBLE,
             priority = SyncPriority.PAGE_VISIBLE,
             mode = SyncMode.SILENT,
-            throttleMs = if (pending) 0L else VISIBLE_MDBX_AUTO_SYNC_THROTTLE_MS,
+            // Reuse a recent refresh while the editor's write is queued. An interrupted save
+            // still needs immediate recovery and may not have reached the list projection.
+            throttleMs = if (interrupted) 0L else VISIBLE_MDBX_AUTO_SYNC_THROTTLE_MS,
             operationName = "sync"
         ) {
             refreshExternalVault(database, authorize)
@@ -2128,7 +2138,7 @@ class MdbxViewModel(
             _pendingSyncCounts.update { it + (id to count) }
         }
         if (pending && (result is SyncTaskAwaitResult.Merged || result is SyncTaskAwaitResult.Skipped)) {
-            takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(context, id)
+            MdbxExternalPublishWorker.enqueue(context, id)
         }
     }
 
@@ -2153,7 +2163,7 @@ class MdbxViewModel(
             }
             throw error
         }
-        if (!complete) takagi.ru.monica.workers.MdbxExternalPublishWorker.enqueue(context, id)
+        if (!complete) MdbxExternalPublishWorker.enqueue(context, id)
         return complete
     }
 

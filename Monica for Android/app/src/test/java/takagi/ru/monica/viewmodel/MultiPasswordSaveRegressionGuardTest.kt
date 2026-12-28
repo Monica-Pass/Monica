@@ -1559,7 +1559,10 @@ class MultiPasswordSaveRegressionGuardTest {
             quickFolderSectionsSource.contains("data class MdbxPathSyncState") &&
                 quickFolderSectionsSource.contains("fun MdbxPathSyncActions") &&
                 quickFolderSectionsSource.contains("mdbxPathPendingSyncCount") &&
-                quickFolderSectionsSource.contains("MdbxSyncCapsule(state, busy = state.isSyncing || backgroundSyncing, modifier = modifier)") &&
+                quickFolderSectionsSource.contains("MdbxExternalPublishWorker.observePublishing(state.databaseId)") &&
+                quickFolderSectionsSource.contains("MdbxSyncCapsule(state, busy = coordinatorRunning || writing, modifier = modifier)") &&
+                !passwordListContentSource.contains("isSyncing = mdbxOperationState") &&
+                !vaultV2Source.contains("isSyncing = mdbxOperationState") &&
                 capsuleSource.contains("rememberBitwardenVaultMotion(expanded)") &&
                 capsuleSource.contains("stringResource(R.string.legacy_ui_unsynced_count, state.pendingCount)")
         )

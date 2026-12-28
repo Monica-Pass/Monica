@@ -4,7 +4,9 @@ import android.app.Application
 import android.os.Bundle
 import android.os.SystemClock.elapsedRealtime
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import takagi.ru.monica.R
 import takagi.ru.monica.autofill_ng.MdbxAutofillFixture
 import takagi.ru.monica.data.*
 import takagi.ru.monica.repository.*
@@ -34,18 +37,12 @@ import takagi.ru.monica.workers.MdbxAutoSyncPreferences
 import uniffi.mdbx_ffi.MdbxWriteCommand
 import uniffi.mdbx_ffi.openVault
 
-/** Run with a loopback WebDAV fixture delaying segment PUTs by at least three seconds. */
+/** The WebDAV case requires a loopback fixture delaying segment PUTs by at least three seconds. */
 class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
     @get:Rule val compose = createComposeRule()
     override val useAppDatabaseForNativeWriters = true
 
-    @Test fun newPasswordIsClickableBeforeSegmentUploadCompletes() = runBlocking {
-        val url = InstrumentationRegistry.getArguments().getString("mdbxWebDavUrl").orEmpty()
-        org.junit.Assume.assumeTrue("Requires a delayed loopback WebDAV fixture", url.isNotBlank())
-        require(java.net.URI(url).host == "127.0.0.1")
-        SessionManager.markUnlocked()
-        Mdbx2NativeReadSessions.updateForeground(true)
-        val local = fixture()
+    private fun seed(local: Fixture) {
         openVault(local.file.path, vaultPassword, "editor-seed").use { vault ->
             val records = List(299) { index ->
                 val login = LOGIN.replace("native-user", "seed-$index").replace("native.example", "$index.example")
@@ -55,6 +52,89 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
                 vault.executeWriteOperation(UUID.randomUUID().toString(), "seed", batch)
             }
         }
+    }
+
+    @Test fun queuedLocalSaveStaysBusyUntilPublicationFinishes() = runBlocking {
+        SessionManager.markUnlocked()
+        Mdbx2NativeReadSessions.updateForeground(true)
+        val local = fixture()
+        val dao = database.localMdbxDatabaseDao()
+        val uri = StaleSizeContentProvider.uriFor(InstrumentationRegistry.getInstrumentation().context, false)
+        val id = local.databaseId
+        try {
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> local.file.inputStream().use { it.copyTo(out) } }
+            val row = requireNotNull(dao.getDatabaseById(id)).copy(sourceType = MdbxSourceType.LOCAL_EXTERNAL.name,
+                filePath = uri.toString(), workingCopyPath = local.file.path, lastSyncStatus = MdbxSyncStatus.IN_SYNC.name)
+            dao.updateDatabase(row)
+            val databases = dao.getAllDatabases()
+            compose.setContent {
+                val current = databases.collectAsState(initial = listOf(row)).value.firstOrNull { it.id == id }
+                if (current != null) MdbxPathSyncActions(MdbxPathSyncState(id, current.mdbxPathPendingSyncCount(),
+                    current.lastSyncStatus) { error("Automatic publication should not need a click") })
+            }
+            val button = compose.onNodeWithContentDescription(context.getString(R.string.legacy_ui_sync_mdbx))
+            fun label() = button.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+            MdbxOperationJournal(context, security, "external-publish").withLock(id) {
+                Mdbx2Repository(context, dao, security).saveNativeObjectLocally(id, null, TITLE, "login", LOGIN,
+                    targetCollectionId = local.folderId)
+                compose.waitUntil(3000) { label().isNotEmpty() }
+                assertEquals(context.getString(R.string.keepass_remote_sync_status_syncing), label())
+                button.assertIsNotEnabled()
+                assertEquals(MdbxSyncStatus.PENDING_UPLOAD.name, dao.getDatabaseById(id)?.lastSyncStatus)
+            }
+            compose.waitUntil(5000) { label().isEmpty() }
+            assertEquals(MdbxSyncStatus.IN_SYNC.name, dao.getDatabaseById(id)?.lastSyncStatus)
+        } finally {
+            WorkManager.getInstance(context).cancelUniqueWork("mdbx-external-$id").result.get()
+            Mdbx2NativeReadSessions.updateForeground(false)
+            context.contentResolver.delete(uri, null, null)
+        }
+    }
+
+    @Test fun firstLocalPasswordSettlesInListWithoutManualSync() = runBlocking {
+        SessionManager.markUnlocked()
+        Mdbx2NativeReadSessions.updateForeground(true)
+        val local = fixture(mode = uniffi.mdbx_ffi.MdbxTigaMode.MULTI)
+        val dao = database.localMdbxDatabaseDao()
+        val uri = StaleSizeContentProvider.uriFor(InstrumentationRegistry.getInstrumentation().context, false)
+        val copy = File(context.cacheDir, "readback-${UUID.randomUUID()}.mdbx")
+        val settings = SettingsManager(context)
+        val banner = settings.settingsFlow.first().passwordListQuickFolderPathBannerEnabled
+        try {
+            settings.updatePasswordListQuickFolderPathBannerEnabled(true)
+            seed(local)
+            uniffi.mdbx_ffi.createPortableBackup(local.file.path, copy.path)
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> copy.inputStream().use { it.copyTo(out) } }
+            val row = requireNotNull(dao.getDatabaseById(local.databaseId)).copy(
+                sourceType = MdbxSourceType.LOCAL_EXTERNAL.name, storageLocation = MdbxStorageLocation.EXTERNAL.name,
+                filePath = uri.toString(), workingCopyPath = local.file.path, lastSyncStatus = MdbxSyncStatus.IN_SYNC.name)
+            dao.updateDatabase(row)
+            val started = saveAndOpen(row, local.folderId)
+            val saved = database.passwordEntryDao().getByMdbxDatabaseIdSync(row.id).single { it.title == TITLE }
+            context.contentResolver.openInputStream(uri)!!.use { input -> copy.outputStream().use { input.copyTo(it) } }
+            openVault(copy.path, vaultPassword, "external-reader").use { vault ->
+                val detail = readMdbxNativeObject(vault, requireNotNull(saved.replicaGroupId))
+                assertEquals("synthetic-after", org.json.JSONObject(detail.payload).getString("password_plain"))
+                assertEquals(301, readMdbxNativeBrowser(vault).objects.size)
+            }
+            report("readbackMs=${elapsedRealtime() - started}")
+        } finally {
+            settings.updatePasswordListQuickFolderPathBannerEnabled(banner)
+            WorkManager.getInstance(context).cancelUniqueWork("mdbx-external-${local.databaseId}").result.get()
+            context.contentResolver.delete(uri, null, null)
+            copy.delete()
+            Mdbx2NativeReadSessions.updateForeground(false)
+        }
+    }
+
+    @Test fun newPasswordIsClickableBeforeSegmentUploadCompletes() = runBlocking {
+        val url = InstrumentationRegistry.getArguments().getString("mdbxWebDavUrl").orEmpty()
+        org.junit.Assume.assumeTrue("Requires a delayed loopback WebDAV fixture", url.isNotBlank())
+        require(java.net.URI(url).host == "127.0.0.1")
+        SessionManager.markUnlocked()
+        Mdbx2NativeReadSessions.updateForeground(true)
+        val local = fixture()
+        seed(local)
         val peer = fixture()
         val dao = database.localMdbxDatabaseDao()
         val sources = database.mdbxRemoteSourceDao()
@@ -133,13 +213,14 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
             @Suppress("UNCHECKED_CAST")
             (field.get(model) as MutableStateFlow<CategoryFilter>).value = CategoryFilter.MdbxFolderFilter(row.id, folder)
             compose.setContent { if (visible.value) MonicaTheme {
+                val databases = vaults.availableDatabases.collectAsState().value
                 if (editing.value) {
                     AddEditPasswordScreen(model, passwordId = null, initialStorageExplicit = true,
                         initialMdbxDatabaseId = row.id, initialMdbxFolderId = folder,
                         onNavigateBack = { returned.set(elapsedRealtime()); editing.value = false })
                 } else {
                     PasswordListContent(viewModel = model, settingsViewModel = settings, securityManager = security,
-                        keepassDatabases = emptyList(), mdbxDatabases = listOf(row), bitwardenVaults = emptyList(),
+                        keepassDatabases = emptyList(), mdbxDatabases = databases.filter { it.id == row.id }, bitwardenVaults = emptyList(),
                         localKeePassViewModel = libraries, mdbxViewModel = vaults, stackCardMode = StackCardMode.ALWAYS_EXPANDED,
                         onRenameCategory = {}, onDeleteCategory = {},
                         onPasswordClick = { if (it.title == TITLE) clicked.set(elapsedRealtime()) },
@@ -148,7 +229,7 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
             } }
             compose.waitUntil(15000) { compose.onAllNodesWithText("Seed ", substring = true).fetchSemanticsNodes().isNotEmpty() }
             compose.runOnIdle { editing.value = true }
-            check(MdbxAutoSyncPreferences(context).setEnabled(row.id, true))
+            if (row.isRemoteSource()) check(MdbxAutoSyncPreferences(context).setEnabled(row.id, true))
             compose.waitUntil(15000) { compose.onAllNodesWithTag("password_editor_title").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("password_editor_title").performTextReplacement(TITLE)
             compose.onNodeWithTag("password_editor_value_0").performTextReplacement("synthetic-after")
@@ -163,6 +244,16 @@ class MdbxRemotePasswordUiTest : MdbxAutofillFixture() {
             report("modelMs=${elapsedRealtime() - started}")
             compose.waitUntil(5000) { compose.onAllNodesWithText("Seed ", substring = true).fetchSemanticsNodes().isNotEmpty() }
             val ready = elapsedRealtime()
+            if (row.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL) {
+                val label = context.getString(R.string.legacy_ui_sync_mdbx)
+                val button = compose.onNodeWithContentDescription(label)
+                compose.waitUntil(5000) {
+                    button.fetchSemanticsNode().config[SemanticsProperties.StateDescription].isEmpty() &&
+                        vaults.availableDatabases.value.single { it.id == row.id }.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name
+                }
+                report("indicatorMs=${elapsedRealtime() - started}")
+                button.assertIsDisplayed().assertIsEnabled()
+            }
             compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Seed ", substring = true)))
                 .performScrollToNode(hasText(TITLE))
             compose.onNodeWithText(TITLE).assertIsDisplayed().performClick()

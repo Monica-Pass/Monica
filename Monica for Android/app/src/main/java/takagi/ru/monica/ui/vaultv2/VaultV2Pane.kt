@@ -2223,16 +2223,11 @@ fun VaultV2Pane(
 			mdbxDatabases.find { it.id == databaseId }
 		}
 	}
-	val mdbxOperationState by (
-		mdbxViewModel?.operationState
-			?: flowOf(MdbxViewModel.OperationState.Idle)
-	).collectAsState(initial = MdbxViewModel.OperationState.Idle)
 	val mdbxPendingSyncCounts by remember(mdbxViewModel) {
 		mdbxViewModel?.pendingSyncCounts ?: flowOf(emptyMap<Long, Int>())
 	}.collectAsState(initial = emptyMap())
 	val mdbxQuickStatusSyncState = remember(
 		selectedMdbxDatabase,
-		mdbxOperationState,
 		mdbxPendingSyncCounts,
 		mdbxViewModel
 	) {
@@ -2247,7 +2242,6 @@ fun VaultV2Pane(
 				databaseId = database.id,
                 lastSyncStatus = database.lastSyncStatus,
 				pendingCount = database.mdbxPathPendingSyncCount(mdbxPendingSyncCounts[database.id]),
-				isSyncing = mdbxOperationState is MdbxViewModel.OperationState.Loading,
 				onSync = {
 					if (database.mdbxPathShouldFlushPendingUpload()) {
 						viewModel.flushPendingVaultUpload(database.id)

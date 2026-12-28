@@ -80,6 +80,7 @@ import takagi.ru.monica.data.KeePassSyncPhase
 import takagi.ru.monica.data.KeePassSyncStatus
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.MdbxSyncStatus
+import takagi.ru.monica.workers.MdbxExternalPublishWorker
 import takagi.ru.monica.sync.SyncErrorKind
 import takagi.ru.monica.sync.SyncPhase
 import takagi.ru.monica.sync.SyncTarget
@@ -111,7 +112,6 @@ internal fun LocalMdbxDatabase.mdbxPathShouldFlushPendingUpload(): Boolean =
 internal data class MdbxPathSyncState(
     val databaseId: Long,
     val pendingCount: Int,
-    val isSyncing: Boolean,
     val lastSyncStatus: String? = null,
     val onSync: () -> Unit
 )
@@ -509,14 +509,20 @@ internal fun PasswordQuickFolderBreadcrumbPath(
 @Composable
 internal fun MdbxPathSyncActions(state: MdbxPathSyncState, modifier: Modifier = Modifier) {
     key(state.databaseId) {
-        val backgroundSyncing by remember(state.databaseId) {
+        val coordinatorRunning by remember(state.databaseId) {
             val target = SyncTarget.MdbxVault(state.databaseId)
             SyncTaskRunner.statuses.map { statuses ->
                 statuses.values.any { it.target == target && it.phase == SyncPhase.RUNNING }
             }.distinctUntilChanged()
         }.collectAsState(initial = false)
+        val publishing by remember(state.databaseId) {
+            MdbxExternalPublishWorker.observePublishing(state.databaseId).distinctUntilChanged()
+        }.collectAsState(initial = MdbxExternalPublishWorker.isPublishing(state.databaseId))
+        // Periodic inventory checks also run for clean vaults. Show only outstanding writes.
+        val writing = publishing && (state.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name ||
+            state.lastSyncStatus == MdbxSyncStatus.FAILED.name)
         CompositionLocalProvider(LocalExpansionAnimationsEnabled provides localExpressiveMotionEnabled()) {
-            MdbxSyncCapsule(state, busy = state.isSyncing || backgroundSyncing, modifier = modifier)
+            MdbxSyncCapsule(state, busy = coordinatorRunning || writing, modifier = modifier)
         }
     }
 }

@@ -3,6 +3,9 @@ package takagi.ru.monica.workers
 import android.content.Context
 import androidx.work.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.*
@@ -18,17 +21,25 @@ class MdbxExternalPublishWorker(context: Context, params: WorkerParameters) : Co
         val dao = PasswordDatabase.getDatabase(applicationContext).localMdbxDatabaseDao()
         val row = dao.getDatabaseById(id) ?: return Result.success()
         if (!eligible(row) || MdbxOperationJournal.source(row) != inputData.getString("source")) return Result.success()
+        runningWorkers.update { it + id }
         return try {
             if (MdbxExternalPublicationQueue(applicationContext, dao, SecurityManager(applicationContext)).drain(row, authorize))
                 Result.success() else Result.retry()
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { if (runAttemptCount < 6) Result.retry() else Result.failure() }
+        finally { runningWorkers.update { it - id } }
     }
 
     companion object {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val mutex = Mutex()
-        private val foreground = MdbxForegroundSyncQueue(scope)
+        private val foreground = MdbxForegroundSyncQueue(scope, settleMillis = 40)
+        private val runningWorkers = MutableStateFlow<Set<Long>>(emptySet())
+        internal fun isPublishing(id: Long) = id in foreground.activeIds.value || id in runningWorkers.value
+        internal fun observePublishing(id: Long) = combine(foreground.activeIds, runningWorkers) { queued, running ->
+            id in queued || id in running
+        }
+
         internal fun eligible(row: LocalMdbxDatabase) = row.isUsable &&
             row.engineTypeEnum == MdbxEngineType.RUST_MDBX2 && row.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL
         fun enqueue(context: Context, id: Long) {
