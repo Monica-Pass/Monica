@@ -27,7 +27,7 @@ class OneDriveMdbxProviderTest {
             server.enqueue(MockResponse().setBody(driveItemJson("new", bytes.size.toLong())))
             server.enqueue(MockResponse().setBody(okio.Buffer().write(bytes)))
             val receipt = file.writeWorkingCopy(bytes, GoogleDriveKeePassSupport.sha256Hex(bytes), "base-hash",
-                "previous", "item-1", strings)
+                "previous", "item-1", strings).receipt
             assertEquals("new", receipt.etag)
             assertArrayEquals(bytes, file.read())
             assertEquals(2, server.requestCount)

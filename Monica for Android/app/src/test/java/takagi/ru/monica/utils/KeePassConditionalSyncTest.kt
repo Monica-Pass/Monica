@@ -45,13 +45,15 @@ class KeePassConditionalSyncTest {
 
     @Test fun metadataOnlyChangeUsesTheNewCondition() = runTest {
         val source = Source(base)
-        assertEquals("uploaded", upload(source).versionToken)
+        assertEquals("uploaded", upload(source).receipt.versionToken)
         assertEquals(listOf("v1", "v2"), source.conditions)
     }
 
     @Test fun lostSuccessResponseDoesNotCauseASecondWrite() = runTest {
         val source = Source(local)
-        assertEquals("v2", upload(source).versionToken)
+        val recovered = upload(source)
+        assertEquals("v2", recovered.receipt.versionToken)
+        assertArrayEquals(local, recovered.readBack)
         assertEquals(listOf("v1"), source.conditions)
     }
 

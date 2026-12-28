@@ -47,6 +47,11 @@ interface MdbxRemoteTransport {
 /** Continue a single directory walk using a provider-issued directory ID. */
 internal interface MdbxDirectoryReader {
     suspend fun listChildren(parent: MdbxRemoteObject, subdirectory: String? = null): List<MdbxRemoteObject>
+
+    /** Keyed by parent path, including empty listings. */
+    suspend fun listSubdirectories(
+        parents: List<MdbxRemoteObject>, subdirectory: String
+    ): Map<String, List<MdbxRemoteObject>>
 }
 
 enum class MdbxRemoteWriteMode {

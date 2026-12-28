@@ -7615,11 +7615,14 @@ class KeePassKdbxService(
             val remoteSource = remoteDb.keepassRemoteSourceDao().getSourceById(database.sourceId)
                 ?: throw IllegalStateException(strings.get(R.string.keepass_error_remote_source_missing))
             val fileSource = createRemoteFileSource(database, remoteSource)
-            val result = fileSource.writeWorkingCopy(
+            val upload = fileSource.writeWorkingCopy(
                 bytes, sourceRevision.sha256, state?.baseHash, state?.remoteEtag ?: state?.remoteVersionToken,
                 remoteSource.itemId, strings, beforeWrite = { checkSyncRegistration(scope, database) }
             )
-            val verified = verifyRemoteKdbxWrite(database, fileSource, credentials, bytes, sourceRevision, "foreground-upload")
+            val result = upload.receipt
+            val verified = verifyRemoteKdbxWrite(
+                database, fileSource, credentials, bytes, sourceRevision, "foreground-upload", upload.readBack
+            )
             checkSyncRegistration(scope, database)
             updateRemoteSourceBindingIfNeeded(database, result)
             database.cacheCopyPath?.let { writeInternalRelative(it, verified.bytes) }
@@ -7732,7 +7735,7 @@ class KeePassKdbxService(
             val (_, credentials) = decodeDatabaseWithFallback(
                 workingBytes, buildCredentials(database), "worker-local"
             )
-            val writeResult = fileSource.writeWorkingCopy(
+            val written = fileSource.writeWorkingCopy(
                 workingBytes, workingHash, syncState?.baseHash, syncState?.remoteEtag ?: syncState?.remoteVersionToken,
                 remoteSource.itemId, strings, beforeWrite = { checkSyncRegistration(scope, database) }
             )
@@ -7741,8 +7744,10 @@ class KeePassKdbxService(
                 fileSource = fileSource,
                 credentials = credentials,
                 expectedBytes = workingBytes,
-                sourceLabel = "worker-upload"
+                sourceLabel = "worker-upload",
+                readBack = written.readBack
             )
+            val writeResult = written.receipt
             fileLock.withLock {
                 checkSyncRegistration(scope, database)
                 updateRemoteSourceBindingIfNeeded(database, writeResult)
@@ -8003,11 +8008,12 @@ class KeePassKdbxService(
         credentials: Credentials,
         expectedBytes: ByteArray,
         expectedRevision: KeePassSourceRevision = KeePassSourceSafety.revisionOf(expectedBytes),
-        sourceLabel: String
+        sourceLabel: String,
+        readBack: ByteArray? = null
     ): RemoteKdbxVerification {
         val expectedHash = expectedRevision.sha256
         return try {
-            val remoteBytes = fileSource.read()
+            val remoteBytes = readBack ?: fileSource.read()
             val remoteRevision = KeePassSourceSafety.revisionOf(remoteBytes)
             if (remoteRevision != expectedRevision) {
                 throw IOException(

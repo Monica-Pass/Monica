@@ -9,6 +9,7 @@
 - 加快在文件较多的目录中保存本地外部 MDBX 密码。文件暂时无法打开时，前台会自动重试一次。诊断日志新增写回和读回校验耗时。
 - 修复保存密码后，本地外部 MDBX 文件仍在自动写回或刚写回完成时，列表误报「未同步」的问题。右上角只显示当前库的同步进度，短时间内返回列表可避免重复导入整库。
 - 优化 WebDAV、OneDrive 和 Google Drive 上的 KDBX 与 MDBX 同步。连续保存 KDBX 密码时，返回列表可复用待上传任务。MDBX 减少重复读取，分批并行检查已上传附件，缩短多设备和多附件库的同步等待。
+- 缩短 Google Drive 连续保存的等待时间。KDBX 写回后同时核对云端版本和下载内容，下一次保存可复用该版本的条件写入标记。MDBX 合并目录查询，并在核对路径时一次申请增量目录和文件所需的 ID。
 - 在 Monica 内连接的远端 KeePass 库中新增或编辑密码时，写入本机加密工作副本后即可返回列表。上传和读回验证在后台完成，列表会显示待上传、同步失败或冲突状态。
 - 修复 Steam 邮箱激活成功却提示失败的问题。在线新建或迁入的令牌只保存到本地，完成后可手动移到其他库。新建时先加密保存并回读令牌，再提交激活码。若结果不明，可在本地查看标为「待确认激活」的令牌。
 - 修复常用账号模板内容文字偏小的问题。共享输入框现在跟随主题，默认字号为 16sp，行高为 24sp。 [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232)
@@ -150,6 +151,7 @@
 - Saving passwords to a local external MDBX file is faster in folders with many files. If the file is temporarily unavailable, Monica retries once in the foreground. Diagnostics now include write and readback verification times.
 - Fixed the password list showing “not synced” during or immediately after an automatic save to a local external MDBX file. The indicator now tracks the selected vault, and returning to the list shortly after a refresh avoids importing the entire vault again.
 - Improved KDBX and MDBX sync over WebDAV, OneDrive and Google Drive. Returning to the list after consecutive KDBX password saves reuses the pending upload. MDBX avoids redundant reads and checks previously uploaded attachments in parallel batches to reduce waiting on vaults with many devices or attachments.
+- Reduced waiting between saves on Google Drive. KDBX now checks the remote version and downloads the saved file in parallel, then reuses the matching ETag for the next conditional write. MDBX groups directory queries and reserves IDs for new folders and the segment file in one request while checking the upload path.
 - When you add or edit a password in a remote KeePass vault connected through Monica, you can return to the list once the encrypted working copy is saved on your device. Monica uploads and verifies the file in the background. The list shows pending uploads, sync failures and conflicts.
 - Fixed a Steam email activation error that could discard a successfully activated authenticator. Online setup and transfers now save to the local vault only. You can move the authenticator afterward. Monica encrypts and verifies new authenticators before submitting the activation code. If the result is unclear, look for “Pending activation” in the local vault.
 - Fixed small text in the common account template editor. Shared input fields now follow the theme, with 16sp text and a 24sp line height by default. [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232)

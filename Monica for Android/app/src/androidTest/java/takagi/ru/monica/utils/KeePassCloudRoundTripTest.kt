@@ -83,7 +83,7 @@ class KeePassCloudRoundTripTest {
             AppLocaleStringResolver(context)
         )
         val edited = payload("edited")
-        val receipt = upload(edited)
+        val receipt = upload(edited).receipt
         val stale = payload("stale")
         val conflict = runCatching { upload(stale) }.exceptionOrNull()
         assertTrue("Stale working copy must be rejected", conflict is takagi.ru.monica.keepass.KeePassSourceChangedException)

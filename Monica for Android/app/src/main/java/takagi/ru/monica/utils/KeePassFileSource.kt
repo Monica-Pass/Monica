@@ -71,30 +71,39 @@ internal suspend fun KeePassFileSource.readStable(
     return bytes
 }
 
+/** The optional download belongs to this write only and still needs revision and decode checks. */
+internal class WorkingCopyUpload(val receipt: FileSourceWriteResult, val readBack: ByteArray? = null)
+
 /** Only retry a rejected precondition if the contents still match our common ancestor. */
 internal suspend fun KeePassFileSource.writeWorkingCopy(
     bytes: ByteArray, workingHash: String, baseHash: String?, expectedVersion: String?,
     expectedId: String?, strings: StringResolver, beforeWrite: suspend () -> Unit = {},
-): FileSourceWriteResult {
+): WorkingCopyUpload {
+    suspend fun upload(version: String): WorkingCopyUpload {
+        beforeWrite()
+        return if (this is GoogleDriveKeePassFileSource) uploadWorkingCopy(bytes, version)
+        else WorkingCopyUpload(write(bytes, version))
+    }
+
     // Some DAV servers derive even strong-looking tags from whole seconds and file size.
     // A cached tag alone cannot distinguish two same-sized edits within one second.
     val attemptedWrite = this !is WebDavKeePassFileSource && !expectedVersion.isNullOrBlank() && !baseHash.isNullOrBlank()
     if (attemptedWrite) {
         try {
-            beforeWrite()
-            return write(bytes, expectedVersion)
+            return upload(requireNotNull(expectedVersion))
         } catch (changed: KeePassSourceChangedException) {
             // A metadata-only change or a lost response can advance the version.
         }
     }
     val current = stat()
-    val hash = GoogleDriveKeePassSupport.sha256Hex(readStable(current, expectedId, strings))
+    val downloaded = readStable(current, expectedId, strings)
+    val hash = GoogleDriveKeePassSupport.sha256Hex(downloaded)
     if (hash == workingHash) {
-        return FileSourceWriteResult(current.versionToken, current.etag, current.lastModified, current.remoteId, current.driveId)
+        val receipt = FileSourceWriteResult(current.versionToken, current.etag, current.lastModified, current.remoteId, current.driveId)
+        return WorkingCopyUpload(receipt, downloaded)
     }
     if (hash != baseHash || (attemptedWrite && current.writeVersion == expectedVersion)) {
         throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
     }
-    beforeWrite()
-    return write(bytes, requireNotNull(current.writeVersion))
+    return upload(requireNotNull(current.writeVersion))
 }

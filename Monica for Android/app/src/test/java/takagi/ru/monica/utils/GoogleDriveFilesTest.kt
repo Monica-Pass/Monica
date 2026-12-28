@@ -25,6 +25,15 @@ class GoogleDriveFilesTest {
     }
     @After fun stop() { server.shutdown() }
 
+    @Test fun reservationRejectsDuplicateAndMissingIds() = runBlocking {
+        server.enqueue(reply("""{"ids":["first","first"]}"""))
+        server.enqueue(reply("""{"ids":["first"]}"""))
+        repeat(2) {
+            assertTrue(runCatching { files.reserveIds(2) }.exceptionOrNull() is java.io.IOException)
+            assertEquals("2", server.takeRequest().requestUrl!!.queryParameter("count"))
+        }
+    }
+
     @Test fun smallBackupAvoidsNameLookupsAndSessionSetup() = runBlocking {
         val data = ByteArray(1200) { it.toByte() }
         val file = dir.newFile("fixture.enc.zip").apply { writeBytes(data) }
@@ -181,12 +190,54 @@ class GoogleDriveFilesTest {
                 path=="/drive/v3/files/probe" && request.method=="PATCH" -> {trashed=true;reply("""{"id":"probe"}""")}
                 path=="/drive/v3/files/probe" -> MockResponse().setBody(okio.Buffer().write(probe!!))
                 path=="/upload/drive/v2/files/vault" -> {writes++; if(race){vaultRev++;vaultBytes="other client".toByteArray()}
-                    if(request.getHeader("If-Match")!="\"$vaultRev\"") code(412) else {vaultBytes=request.body.readByteArray();vaultRev++;reply("""{"id":"vault","version":"$vaultRev"}""")} }
+                    if(request.getHeader("If-Match")!="\"$vaultRev\"") code(412) else {vaultBytes=request.body.readByteArray();vaultRev++;validator("vault", vaultRev)} }
+                path=="/drive/v3/files/vault" && target.queryParameter("alt") == "media" ->
+                    MockResponse().setBody(okio.Buffer().write(vaultBytes))
                 path=="/drive/v3/files/vault" -> reply(item("vault",vaultBytes,vaultRev))
                 else -> code(500)
             }
         }
     }
+    @Test fun repeatedWriteUsesTheExactReturnedConditionAndOverlapsBothReads() = runBlocking {
+        val remote = Drive()
+        val readers = java.util.concurrent.CountDownLatch(2)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.requestUrl!!.encodedPath == "/drive/v3/files/vault") {
+                    readers.countDown()
+                    if (!readers.await(3, TimeUnit.SECONDS)) return code(408)
+                }
+                return remote.dispatch(request)
+            }
+        }
+        val data = byteArrayOf(9)
+        assertArrayEquals(data, files.replaceKdbxAndReadBack("vault", "4", data).second)
+        val before = server.requestCount
+        val next = byteArrayOf(8)
+        assertArrayEquals(next, files.replaceKdbxAndReadBack("vault", "5", next).second)
+        assertEquals(3, server.requestCount - before)
+        remote.vaultRev++
+        remote.vaultBytes = byteArrayOf(7)
+        val failure = runCatching { files.replaceKdbxAndReadBack("vault", "6", data) }.exceptionOrNull()
+        assertTrue(failure is KeePassSourceChangedException)
+        assertArrayEquals(byteArrayOf(7), remote.vaultBytes)
+        assertEquals(4, server.requestCount - before)
+    }
+
+    @Test fun matchingMetadataCannotHideAnIncorrectDownload() = runBlocking {
+        val remote = Drive()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl!!
+                if (url.encodedPath.endsWith("/vault") && url.queryParameter("alt") == "media") return reply("wrong")
+                return remote.dispatch(request)
+            }
+        }
+        val failure = runCatching { files.replaceKdbxAndReadBack("vault", "4", byteArrayOf(9)) }.exceptionOrNull()
+        assertTrue(failure is java.io.IOException)
+        assertEquals(1, remote.writes)
+    }
+
     @Test fun smallKdbxCreationUsesOneUploadAndChecksTheAllocatedFile() = runBlocking {
         val bytes = byteArrayOf(1, 2, 3)
         val receipt = item("allocated", bytes)

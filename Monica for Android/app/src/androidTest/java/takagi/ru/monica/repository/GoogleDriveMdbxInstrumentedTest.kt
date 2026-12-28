@@ -57,11 +57,19 @@ class GoogleDriveMdbxInstrumentedTest {
             val cold = GoogleDriveMdbxRemoteTransport(files,binding.account,binding.parent,vault,binding.bootstrap,binding.sidecar)
             sync.downloadBootstrapTo(vault,cold,copies.last())
             val b = register(copies.last()); sync.registerDownloadedBootstrap(b,vault)
-            repo.withVaultForSync(a) { _, opened -> opened.executeWriteOperation(UUID.randomUUID().toString(),"fixture-device",listOf(
-                MdbxWriteCommand.CreateProject(UUID.randomUUID().toString(),"Arrived via Drive"))) }
-            assertTrue(sync.synchronize(a,vault,transport).uploadedSegments > 0)
+            val titles = listOf("Arrived via Drive", "Second Drive commit", "Third Drive commit")
+            for (title in titles) {
+                repo.withVaultForSync(a) { _, opened ->
+                    opened.executeWriteOperation(UUID.randomUUID().toString(), "fixture-device", listOf(
+                        MdbxWriteCommand.CreateProject(UUID.randomUUID().toString(), title)))
+                }
+                assertTrue(sync.synchronize(a, vault, transport).uploadedSegments > 0)
+            }
             assertEquals(0, sync.synchronize(b,vault,cold).blockedStreams)
-            assertTrue(repo.withReadVaultForSync(b) { _, opened -> opened.listCollectionSummaries(20u,null).items.any { it.title == "Arrived via Drive" } })
+            val received = repo.withReadVaultForSync(b) { _, opened ->
+                opened.listCollectionSummaries(20u, null).items.map { it.title }
+            }
+            assertTrue(received.containsAll(titles))
         } finally {
             ids.forEach { Mdbx2NativeReadSessions.invalidate(it); state.delete(it); dao.deleteDatabaseById(it) }
             copies.filter(File::exists).forEach { repo.deleteOwnedVaultFile(it) }
@@ -90,12 +98,21 @@ class GoogleDriveMdbxInstrumentedTest {
             val response = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
             fun body() = Buffer().apply { request.body!!.writeTo(this) }.readByteArray()
             val payload = when {
-                path.endsWith("/generateIds") -> JSONObject().put("ids", JSONArray().put(UUID.randomUUID().toString())).toString()
+                path.endsWith("/generateIds") -> {
+                    val count = requireNotNull(request.url.queryParameter("count")).toInt()
+                    JSONObject().put("ids", JSONArray(List(count) { UUID.randomUUID().toString() })).toString()
+                }
                 path == "/drive/v3/files" && request.method == "GET" -> {
                     val query = requireNotNull(request.url.queryParameter("q"))
-                    val parent = query.substringAfter("'").substringBefore("'")
-                    val name = if (" and name = '" in query) query.substringAfter(" and name = '").substringBefore("'") else null
-                    JSONObject().put("files",JSONArray(metadata.values.filter { it.getJSONArray("parents").getString(0) == parent && (name == null || it.getString("name") == name) })).toString()
+                    val matches = metadata.values.filter { item ->
+                        query.split(" or ").any { part ->
+                            val parent = part.substringAfter("'").substringBefore("'")
+                            val name = part.substringAfter(" and name = '", "").substringBefore("'")
+                            item.getJSONArray("parents").getString(0) == parent &&
+                                (name.isEmpty() || item.getString("name") == name)
+                        }
+                    }
+                    JSONObject().put("files", JSONArray(matches)).toString()
                 }
                 path == "/drive/v3/files" && request.method == "POST" -> JSONObject(String(body(),Charsets.UTF_8)).also { metadata[it.getString("id")] = it }.toString()
                 path == "/upload/drive/v3/files" && request.url.queryParameter("uploadType") == "multipart" -> {

@@ -836,10 +836,23 @@ internal class Mdbx2RemoteSyncCoordinator(
                         }
                     }.awaitAll().flatten()
                 }
+                // Keep multi-parent Drive queries bounded, including when a device has years of history.
+                if (transport is MdbxDirectoryReader) {
+                    for (batch in generations.chunked(MAX_GROUPED_GENERATIONS)) {
+                        val grouped = transport.listSubdirectories(batch.map { it.second }, SEGMENTS_DIRECTORY)
+                        for ((device, generation) in batch) {
+                            addAll(parseGeneration(grouped.getValue(generation.path), device, generation, nextSequence))
+                        }
+                    }
+                    continue
+                }
                 for (batch in generations.chunked(batchSize)) {
                     val listings = coroutineScope {
                         batch.map { (device, generation) ->
-                            async { listGeneration(transport, device, generation, nextSequence) }
+                            async {
+                                val files = transport.listStreamChildren(generation, SEGMENTS_DIRECTORY)
+                                parseGeneration(files, device, generation, nextSequence)
+                            }
                         }.awaitAll()
                     }
                     listings.forEach { addAll(it) }
@@ -848,8 +861,8 @@ internal class Mdbx2RemoteSyncCoordinator(
         }
     }
 
-    private suspend fun listGeneration(
-        transport: MdbxRemoteTransport,
+    private fun parseGeneration(
+        files: List<MdbxRemoteObject>,
         device: MdbxRemoteObject,
         generation: MdbxRemoteObject,
         nextSequence: Map<String, Long>
@@ -857,7 +870,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         // Retain the last applied segment to detect a changed digest, plus every unseen segment.
         val streamKey = device.path.substringAfterLast('/') + "/" + generation.path.substringAfterLast('/')
         val firstRelevant = (nextSequence[streamKey] ?: 0L).coerceAtLeast(1L) - 1
-        return transport.listStreamChildren(generation, SEGMENTS_DIRECTORY)
+        return files
             .asSequence()
             .filterNot(MdbxRemoteObject::isDirectory)
             .mapNotNull { remote -> parseSegmentDescriptor(device, generation, remote) }
@@ -1083,6 +1096,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         private const val INITIAL_GENERATION_ID = "bootstrap"
         private const val MAX_SEGMENTS_PER_SYNC = 10_000
         private const val MAX_METADATA_READS = 4
+        private const val MAX_GROUPED_GENERATIONS = 16
         private const val BLOB_LEASE_TTL_SECONDS = 15 * 60L
         private const val MAX_REMOTE_BLOB_BYTES = 64L * 1024L * 1024L + 128L * 1024L
         private val SEGMENT_PAGE_SIZE = 128u

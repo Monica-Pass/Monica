@@ -40,11 +40,16 @@ class GoogleDriveKeePassFileSource(
         FileSourceStat(versionToken=it.version,lastModified=it.modified,sizeBytes=it.size,remoteId=it.id,isDirectory=it.folder,displayName=it.name)
     }
     override suspend fun read(): ByteArray = files.bytes(itemId ?: resolve(path,null).id)
+    internal suspend fun uploadWorkingCopy(bytes: ByteArray, expectedVersion: String): WorkingCopyUpload {
+        val (item, readBack) = files.replaceKdbxAndReadBack(itemId ?: resolve(path, null).id, expectedVersion, bytes)
+        return WorkingCopyUpload(item.receipt(), readBack)
+    }
+
+    private fun DriveItem.receipt() = FileSourceWriteResult(versionToken = version, lastModified = modified, remoteId = id)
+
     override suspend fun write(bytes: ByteArray,expectedVersion: String?): FileSourceWriteResult {
         if (expectedVersion.isNullOrBlank()) throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
-        return files.replace(itemId ?: resolve(path,null).id,expectedVersion,bytes).let {
-            FileSourceWriteResult(versionToken=it.version,lastModified=it.modified,remoteId=it.id)
-        }
+        return files.replace(itemId ?: resolve(path,null).id,expectedVersion,bytes).receipt()
     }
     override suspend fun listChildren(): List<FileSourceEntry> {
         if (path.isBlank() && itemId == null) return listDirectory()

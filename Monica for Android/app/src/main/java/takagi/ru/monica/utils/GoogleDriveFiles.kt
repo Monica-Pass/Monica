@@ -11,6 +11,8 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -113,32 +115,66 @@ internal class GoogleDriveFiles internal constructor(
             get("parents")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(), text("sha256Checksum"))
     }
     suspend fun metadata(id: String) = json(Request.Builder().url(fileUrl(id, "fields" to FIELDS))).item()
-    private suspend fun search(parentId: String, name: String?): List<DriveItem> {
-        val query = "'${safeId(parentId)}' in parents and trashed = false" +
-            (name?.let { " and name = '${it.replace("\\", "\\\\").replace("'", "\\'")}'" } ?: "")
+    private fun nameQuery(parentId: String, name: String): String {
+        val escaped = name.replace("\\", "\\\\").replace("'", "\\'")
+        return "'${safeId(parentId)}' in parents and name = '$escaped'"
+    }
+
+    private suspend fun search(query: String, single: Boolean = false): List<DriveItem> {
         val result = mutableListOf<DriveItem>(); val pages = mutableSetOf<String>()
         var page: String? = null
         do {
             val target = url("drive/v3/files", "q" to query, "spaces" to "drive", "fields" to
-                "nextPageToken,incompleteSearch,files($FIELDS)", "pageSize" to (if (name == null) "1000" else "2"))
+                "nextPageToken,incompleteSearch,files($FIELDS)", "pageSize" to (if (single) "2" else "1000"))
                 .newBuilder().apply { page?.let { addQueryParameter("pageToken", it) } }.build()
             val data = json(Request.Builder().url(target))
             if (data["incompleteSearch"]?.jsonPrimitive?.booleanOrNull == true) throw IOException(strings.get(R.string.keepass_gdrive_load_files_failed))
             result += data.getValue("files").jsonArray.map { it.jsonObject.item() }
-            if (name != null && result.size > 1) throw IOException(strings.get(R.string.drive_duplicate_name))
+            if (single && result.size > 1) throw IOException(strings.get(R.string.drive_duplicate_name))
             page = data.text("nextPageToken")?.takeIf { it.isNotEmpty() }
             if (page != null && !pages.add(page)) throw IOException(strings.get(R.string.keepass_gdrive_load_files_failed))
         } while (page != null)
         return result
     }
-    suspend fun list(parentId: String = "root") = search(parentId,null)
-    suspend fun child(parentId: String, name: String) = search(parentId,name).singleOrNull()
-    private suspend fun newId(): String = safeId(json(Request.Builder().url(url("drive/v3/files/generateIds",
-        "count" to "1", "space" to "drive"))).getValue("ids").jsonArray.single().jsonPrimitive.content)
-    private suspend fun newMetadata(parent: String,name: String,kind: String?,folder: Boolean, uniqueBackup: Boolean = false): JsonObject {
+    suspend fun list(parentId: String = "root") = search("'${safeId(parentId)}' in parents and trashed = false")
+    suspend fun listByParent(parentIds: Set<String>): Map<String, List<DriveItem>> {
+        if (parentIds.isEmpty()) return emptyMap()
+        val query = parentIds.joinToString(" or ") { "'${safeId(it)}' in parents" }
+        return search("trashed = false and ($query)").groupBy { item ->
+            item.parents.singleOrNull()?.takeIf { it in parentIds } ?: unconfirmed()
+        }
+    }
+
+    suspend fun child(parentId: String, name: String) =
+        search("${nameQuery(parentId, name)} and trashed = false", single = true).singleOrNull()
+
+    /** Resolve several exact names in one paginated query. A missing parent is never evidence of absence. */
+    suspend fun children(keys: List<Pair<String, String>>): Map<Pair<String, String>, DriveItem?> {
+        require(keys.isNotEmpty())
+        val query = keys.distinct().joinToString(" or ") { (parent, name) -> "(${nameQuery(parent, name)})" }
+        val result = mutableMapOf<Pair<String, String>, DriveItem>()
+        for (item in search("trashed = false and ($query)")) {
+            val parent = item.parents.singleOrNull() ?: unconfirmed()
+            // Drive expands the root alias to its concrete ID in the response.
+            val key = (parent to item.name).takeIf { it in keys } ?: ("root" to item.name)
+            if (key !in keys) unconfirmed()
+            if (result.put(key, item) != null) throw IOException(strings.get(R.string.drive_duplicate_name))
+        }
+        return keys.associateWith { result[it] }
+    }
+
+    suspend fun reserveIds(count: Int): List<String> {
+        require(count in 1..1000)
+        val target = url("drive/v3/files/generateIds", "count" to count.toString(), "space" to "drive")
+        val ids = json(Request.Builder().url(target)).getValue("ids").jsonArray.map { safeId(it.jsonPrimitive.content) }
+        if (ids.size != count || ids.distinct().size != count) unconfirmed()
+        return ids
+    }
+    private fun validateName(name: String) {
         require(name.isNotBlank() && name.none { it == '/' || it == '\\' || it == '\u0000' }) { strings.get(R.string.cloud_message_filename_separator) }
-        if (!uniqueBackup && child(parent,name) != null) throw IOException(strings.get(R.string.cloud_message_item_exists))
-        val id = newId()
+    }
+
+    private fun newMetadata(id: String, parent: String, name: String, kind: String?, folder: Boolean): JsonObject {
         return buildJsonObject {
             put("id",id); put("name",name); putJsonArray("parents") { add(safeId(parent)) }
             put("mimeType",if (folder) FOLDER else BINARY)
@@ -146,9 +182,18 @@ internal class GoogleDriveFiles internal constructor(
         }
     }
     suspend fun folder(parentId: String,name: String): DriveItem {
-        val meta = newMetadata(parentId,name,null,true)
+        validateName(name)
+        if (child(parentId, name) != null) throw IOException(strings.get(R.string.cloud_message_item_exists))
+        val item = createReservedFolder(reserveIds(1).single(), parentId, name)
+        if (child(parentId, name)?.id != item.id) unconfirmed()
+        return item
+    }
+
+    suspend fun createReservedFolder(id: String, parentId: String, name: String): DriveItem {
+        validateName(name)
+        val meta = newMetadata(id, parentId, name, null, true)
         val item = json(Request.Builder().url(url("drive/v3/files", "fields" to FIELDS)).post(meta.body())).item()
-        if (item.id != meta.text("id") || !item.folder || child(parentId,name)?.id != item.id) unconfirmed()
+        if (item.id != id || !item.folder || item.name != name) unconfirmed()
         return item
     }
     suspend fun upload(parentId: String, name: String, file: File, kind: String? = null,
@@ -157,6 +202,12 @@ internal class GoogleDriveFiles internal constructor(
         create(parentId, name, file.asRequestBody(BINARY.toMediaType()), file.inputStream().use { it.hash() },
             kind, allowMultipart = allowMultipart)
     }
+    suspend fun uploadReserved(id: String, parent: String, name: String, file: File): DriveItem =
+        withContext(Dispatchers.IO) {
+            create(parent, name, file.asRequestBody(BINARY.toMediaType()), file.inputStream().use { it.hash() },
+                null, allowMultipart = true, allocatedId = id)
+        }
+
     // Each backup has its own random name and preallocated ID. No lookup by name is needed to create it.
     suspend fun uploadBackup(parent: String, file: File, automatic: Boolean, kind: String, hash: String,
         partial: Boolean = false, beforeWrite: () -> Unit): DriveItem = withContext(Dispatchers.IO) {
@@ -185,8 +236,13 @@ internal class GoogleDriveFiles internal constructor(
         return Request.Builder().url(location).put(body).build()
     }
     private suspend fun create(parent: String,name: String,body: RequestBody,hash: String,kind: String?,
-        uniqueBackup: Boolean = false, allowMultipart: Boolean = uniqueBackup, beforeWrite: () -> Unit = {}): DriveItem {
-        val meta = newMetadata(parent, name, kind, folder = false, uniqueBackup = uniqueBackup)
+        uniqueBackup: Boolean = false, allowMultipart: Boolean = uniqueBackup, allocatedId: String? = null,
+        beforeWrite: () -> Unit = {}): DriveItem {
+        validateName(name)
+        if (!uniqueBackup && allocatedId == null && child(parent, name) != null) {
+            throw IOException(strings.get(R.string.cloud_message_item_exists))
+        }
+        val meta = newMetadata(allocatedId ?: reserveIds(1).single(), parent, name, kind, folder = false)
         val request = if (allowMultipart && body.contentLength() <= 5_000_000L) {
             val multipart = MultipartBody.Builder().setType("multipart/related".toMediaType())
                 .addPart(meta.body()).addPart(body).build()
@@ -238,15 +294,19 @@ internal class GoogleDriveFiles internal constructor(
         if (result.text("id") != id) unconfirmed()
     }
     private data class Validator(val version: String,val etag: String)
+    private data class WriteKey(val origin: HttpUrl, val account: String, val id: String)
+
+    private fun JsonObject.strongTag(): String? = text("etag")?.takeIf {
+        it.length >= 3 && it.first() == '"' && it.last() == '"' &&
+            it.substring(1, it.lastIndex).all { ch -> ch in '!'..'~' && ch != '"' }
+    }
     private suspend fun validator(id: String): Validator {
         val info = json(Request.Builder().url(url("drive/v2/files/${safeId(id)}", "fields" to "id,etag,version,labels/trashed")))
-        val etag = info.text("etag").orEmpty()
-        if (info.text("id") != id || info["labels"]?.jsonObject?.get("trashed")?.jsonPrimitive?.booleanOrNull == true ||
-            etag.length < 3 || !etag.startsWith('"') || !etag.endsWith('"')) conflict()
-        return Validator(info.text("version") ?: unconfirmed(), etag)
+        if (info.text("id") != id || info["labels"]?.jsonObject?.get("trashed")?.jsonPrimitive?.booleanOrNull == true) conflict()
+        return Validator(info.text("version") ?: unconfirmed(), info.strongTag() ?: conflict())
     }
     private suspend fun conditionalPut(id: String,etag: String,body: RequestBody): JsonObject =
-        json(Request.Builder().url(url("upload/drive/v2/files/${safeId(id)}", "uploadType" to "media", "fields" to "id,version"))
+        json(Request.Builder().url(url("upload/drive/v2/files/${safeId(id)}", "uploadType" to "media", "fields" to "id,version,etag"))
             .header("If-Match",etag).put(body))
 
     // Drive v3 exposes no documented file ETag. Before trusting v2 media PUT, exercise its exact
@@ -280,14 +340,42 @@ internal class GoogleDriveFiles internal constructor(
     suspend fun replace(id: String,expectedVersion: String,bytes: ByteArray) = replace(id,expectedVersion,
         bytes.toRequestBody(BINARY.toMediaType()),MessageDigest.getInstance("SHA-256").digest(bytes).hex())
     private suspend fun replace(id: String,expectedVersion: String,body: RequestBody,hash: String): DriveItem {
-        val current = validator(id)
+        val result = replaceConditionally(id, expectedVersion, body)
+        return confirmReplacement(id, result, hash)
+    }
+
+    suspend fun replaceKdbxAndReadBack(id: String, expectedVersion: String, data: ByteArray): Pair<DriveItem, ByteArray> {
+        val hash = MessageDigest.getInstance("SHA-256").digest(data).hex()
+        val result = replaceConditionally(id, expectedVersion, data.toRequestBody(BINARY.toMediaType()))
+        return coroutineScope {
+            val media = async { bytes(id) }
+            val item = confirmReplacement(id, result, hash)
+            val downloaded = media.await()
+            if (!downloaded.contentEquals(data)) unconfirmed()
+            result.strongTag()?.let {
+                lastWrite = WriteKey(origin, account, id) to Validator(requireNotNull(item.version), it)
+            }
+            item to downloaded
+        }
+    }
+
+    private suspend fun replaceConditionally(id: String, expectedVersion: String, body: RequestBody): JsonObject {
+        // Only reuse a server-issued condition for this exact revision. Drive still arbitrates every PUT.
+        val key = WriteKey(origin, account, id)
+        val current = lastWrite?.takeIf { it.first == key && it.second.version == expectedVersion }?.second
+            ?: validator(id)
         if (expectedVersion != current.version && expectedVersion != current.etag) conflict()
         requireConditionalWrites()
-        val result = try { conditionalPut(id,current.etag,body) } catch (e: GoogleDriveHttpException) {
+        return try { conditionalPut(id,current.etag,body) } catch (e: GoogleDriveHttpException) {
             if (e.statusCode == 412 || e.statusCode == 409) conflict() else throw e
         }
+    }
+
+    private suspend fun confirmReplacement(id: String, result: JsonObject, hash: String): DriveItem {
+        val version = result.text("version")?.takeIf { it.isNotBlank() } ?: unconfirmed()
+        if (result.text("id") != id) conflict()
         val item = metadata(id)
-        if (result.text("id") != id || item.version != result.text("version") || item.sha256 != hash) conflict()
+        if (item.id != id || item.version != version || item.sha256 != hash || item.folder) conflict()
         return item
     }
     companion object {
@@ -295,6 +383,7 @@ internal class GoogleDriveFiles internal constructor(
             .retryOnConnectionFailure(false).readTimeout(90, TimeUnit.SECONDS).writeTimeout(90,TimeUnit.SECONDS).build()
         private val endpoint = "https://www.googleapis.com/".toHttpUrl()
         private val capabilityLock = Mutex()
+        @Volatile private var lastWrite: Pair<WriteKey, Validator>? = null
         private val capabilities = mutableMapOf<Pair<HttpUrl,String>,Boolean>()
         private const val FOLDER = "application/vnd.google-apps.folder"
         private const val BINARY = "application/octet-stream"

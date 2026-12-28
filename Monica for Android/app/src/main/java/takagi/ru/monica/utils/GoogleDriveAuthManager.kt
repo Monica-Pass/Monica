@@ -14,6 +14,8 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -47,6 +49,7 @@ class GoogleDriveAuthManager(context: Context) {
     private val strings = AppLocaleStringResolver(context)
     private val appContext = context.applicationContext
     private val authClient by lazy { Identity.getAuthorizationClient(appContext) }
+    private val verificationLock = Mutex()
     private val verifiedAccounts = java.util.concurrent.ConcurrentHashMap<String, GoogleDriveAccountSession>()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -106,7 +109,10 @@ class GoogleDriveAuthManager(context: Context) {
         }
     }
 
-    private suspend fun AuthorizationResult.toSession(expectedAccountId: String? = null): GoogleDriveAccountSession {
+    private suspend fun AuthorizationResult.toSession(expectedAccountId: String? = null): GoogleDriveAccountSession =
+        verificationLock.withLock { verifyAccount(expectedAccountId) }
+
+    private suspend fun AuthorizationResult.verifyAccount(expectedAccountId: String?): GoogleDriveAccountSession {
         val token = accessToken?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException(strings.get(R.string.cloud_message_provider_token_missing, "Google Drive"))
         // GMS supplies the access token for every request. Reuse verification only for that exact token.

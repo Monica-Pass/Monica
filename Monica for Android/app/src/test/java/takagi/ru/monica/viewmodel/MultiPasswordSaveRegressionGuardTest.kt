@@ -1114,7 +1114,9 @@ class MultiPasswordSaveRegressionGuardTest {
         assertTrue(
             "Remote KeePass writes must read the remote bytes back and decode them before marking sync success, so a bad WebDAV/OneDrive write cannot be reported as synchronized.",
             kdbxServiceSource.contains("private suspend fun verifyRemoteKdbxWrite(") &&
-                kdbxServiceSource.contains("val remoteBytes = fileSource.read()") &&
+                kdbxServiceSource.contains("val remoteBytes = readBack ?: fileSource.read()") &&
+                kdbxServiceSource.contains("readBack = written.readBack") &&
+                kdbxServiceSource.contains("\"foreground-upload\", upload.readBack") &&
                 kdbxServiceSource.contains("remoteRevision != expectedRevision") &&
                 kdbxServiceSource.contains("decodeDatabase(") &&
                 kdbxServiceSource.contains("Remote KDBX write verified") &&
