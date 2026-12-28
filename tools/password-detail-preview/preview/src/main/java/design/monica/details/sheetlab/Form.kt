@@ -36,26 +36,38 @@ import takagi.ru.monica.ui.components.animateMonicaContentSize
 import java.time.*
 import java.time.format.*
 
-private enum class GroupPolicy(val labelRes: Int) { INHERIT(R.string.lab_form_policy_inherit), ENABLE(R.string.lab_form_policy_enable), DISABLE(R.string.lab_form_policy_disable) }
+internal enum class GroupPolicy(val labelRes: Int) { INHERIT(R.string.lab_form_policy_inherit), ENABLE(R.string.lab_form_policy_enable), DISABLE(R.string.lab_form_policy_disable) }
+
+internal data class PreviewGroup(
+    val name: String,
+    val art: GroupArt = GroupArt(),
+    val notes: String = "",
+    val tags: String = "",
+    val expires: Boolean = false,
+    val expiryMillis: Long? = null,
+    val autoType: GroupPolicy = GroupPolicy.INHERIT,
+    val search: GroupPolicy = GroupPolicy.INHERIT,
+    val sequence: String = "",
+) : java.io.Serializable
 
 @Composable
-internal fun FormDemo(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+internal fun FormDemo(onDismiss: () -> Unit, initial: PreviewGroup? = null, onSave: (PreviewGroup) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     val motion = remember { MotionScheme.expressive() }
     val motionOn = LocalExpansionAnimationsEnabled.current && LocalApprovalMotionEnabled.current && ValueAnimator.areAnimatorsEnabled()
 
-    var name by rememberSaveable { mutableStateOf("") }
-    var groupIcon by rememberSaveable { mutableStateOf(GroupIcon.Folder) }
-    var sequence by rememberSaveable { mutableStateOf("") }
-    var notes by rememberSaveable { mutableStateOf("") }
-    var tags by rememberSaveable { mutableStateOf("") }
-    var expires by rememberSaveable { mutableStateOf(false) }
-    var expiryMillis by rememberSaveable { mutableStateOf(LocalDate.now().plusDays(90).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()) }
+    var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
+    var groupIcon by rememberSaveable { mutableStateOf(initial?.art ?: GroupArt()) }
+    var sequence by rememberSaveable { mutableStateOf(initial?.sequence.orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(initial?.notes.orEmpty()) }
+    var tags by rememberSaveable { mutableStateOf(initial?.tags.orEmpty()) }
+    var expires by rememberSaveable { mutableStateOf(initial?.expires ?: false) }
+    var expiryMillis by rememberSaveable { mutableStateOf(initial?.expiryMillis ?: LocalDate.now().plusDays(90).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var advancedOpen by rememberSaveable { mutableStateOf(false) }
-    var autoType by rememberSaveable { mutableStateOf(GroupPolicy.INHERIT) }
-    var search by rememberSaveable { mutableStateOf(GroupPolicy.INHERIT) }
+    var autoType by rememberSaveable { mutableStateOf(initial?.autoType ?: GroupPolicy.INHERIT) }
+    var search by rememberSaveable { mutableStateOf(initial?.search ?: GroupPolicy.INHERIT) }
     var touched by rememberSaveable { mutableStateOf(false) }
     var submitted by rememberSaveable { mutableStateOf(false) }
 
@@ -72,25 +84,26 @@ internal fun FormDemo(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     }
     val parsedTags = remember(tags) { tags.split(',', ';', '،', '，').map(String::trim).filter(String::isNotEmpty).distinct() }
     val customPolicy = autoType != GroupPolicy.INHERIT || search != GroupPolicy.INHERIT || sequence.isNotBlank()
-    val active = cleanName.isNotEmpty() || notes.isNotBlank() || parsedTags.isNotEmpty() || expires || customPolicy || groupIcon != GroupIcon.Folder
+    val active = cleanName.isNotEmpty() || notes.isNotBlank() || parsedTags.isNotEmpty() || expires || customPolicy || groupIcon.icon != GroupIcon.Folder
 
     SheetFormLayout(
-        title = stringResource(R.string.lab_form_title), icon = Icons.Rounded.CreateNewFolder, active = active,
-        confirmLabel = stringResource(R.string.lab_form_save), cancelLabel = stringResource(R.string.lab_form_cancel),
+        title = stringResource(if (initial == null) R.string.lab_form_title else R.string.lab_group_settings),
+        icon = if (initial == null) Icons.Rounded.CreateNewFolder else Icons.Rounded.Tune, active = active,
+        confirmLabel = stringResource(if (initial == null) R.string.lab_form_save else R.string.lab_group_save), cancelLabel = stringResource(R.string.lab_form_cancel),
         onDismiss = onDismiss,
         onConfirm = {
             submitted = true
             if (cleanName.isNotEmpty()) {
                 focus.clearFocus()
-                onSave(cleanName)
+                onSave(PreviewGroup(cleanName, groupIcon, notes, tags, expires, expiryMillis, autoType, search, sequence))
             }
         },
     ) {
+        GroupIconButton(groupIcon) { groupIcon = it }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             FormField(name, { name = it; touched = true }, R.string.lab_form_name_label, R.string.lab_form_name_placeholder,
                 shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 6.dp), modifier = Modifier.testTag("form_name"),
-                errorText = nameError, imeAction = ImeAction.Next,
-                leading = { GroupIconButton(groupIcon) { groupIcon = it } }) { focus.moveFocus(FocusDirection.Down) }
+                icon = Icons.Rounded.Folder, errorText = nameError, imeAction = ImeAction.Next) { focus.moveFocus(FocusDirection.Down) }
             FormField(notes, { notes = it }, R.string.lab_form_notes_label, R.string.lab_form_notes_placeholder,
                 Icons.AutoMirrored.Rounded.Notes, RoundedCornerShape(6.dp), Modifier.testTag("form_notes"), singleLine = false)
             FormField(tags, { tags = it }, R.string.lab_form_tags_label, R.string.lab_form_tags_placeholder,
@@ -188,7 +201,7 @@ internal fun SheetFormLayout(
 private fun FormField(
     value: String, onValueChange: (String) -> Unit, labelRes: Int, placeholderRes: Int, icon: ImageVector? = null, shape: Shape,
     modifier: Modifier = Modifier, errorText: String? = null, singleLine: Boolean = true, imeAction: ImeAction = ImeAction.Default,
-    textDirection: TextDirection = TextDirection.Content, leading: (@Composable () -> Unit)? = null, onIme: () -> Unit = {},
+    textDirection: TextDirection = TextDirection.Content, onIme: () -> Unit = {},
 ) = Column(Modifier.fillMaxWidth()) {
     val cs = MaterialTheme.colorScheme
     TextField(
@@ -196,7 +209,7 @@ private fun FormField(
         label = { Text(stringResource(labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = textDirection),
         placeholder = { Text(stringResource(placeholderRes), style = MaterialTheme.typography.bodyMedium.copy(textDirection = textDirection), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = leading ?: { if (icon != null) Icon(icon, null, Modifier.size(20.dp)) }, singleLine = singleLine,
+        leadingIcon = { if (icon != null) Icon(icon, null, Modifier.size(20.dp)) }, singleLine = singleLine,
         minLines = if (singleLine) 1 else 2, maxLines = if (singleLine) 1 else 4,
         keyboardOptions = KeyboardOptions(imeAction = imeAction), keyboardActions = KeyboardActions(onNext = { onIme() }, onDone = { onIme() }),
         colors = TextFieldDefaults.colors(

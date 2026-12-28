@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Storage
@@ -70,10 +69,11 @@ internal fun measurePasswordPath(labels: List<String>): PathWidths {
 
 @Composable
 internal fun PasswordPath(
-    labels: List<String>, widths: PathWidths, available: Dp, onNavigate: (Int) -> Unit,
+    groups: List<PreviewGroup>, widths: PathWidths, available: Dp, onNavigate: (Int) -> Unit,
     onMenuChange: (Boolean) -> Unit, modifier: Modifier = Modifier,
 ) {
     val motion = LocalExpansionAnimationsEnabled.current
+    val labels = groups.map { it.name }
     val trail = when {
         labels.size == 1 -> Trail.Hidden
         widths.total <= available -> Trail.Full
@@ -88,13 +88,13 @@ internal fun PasswordPath(
         else -> 72.dp
     }
     val trailWidth by animateDpAsState(targetWidth, if (motion) tween(PathMotionMillis) else snap(), label = "trailWidth")
-    val showIcon = widths.current + targetWidth <= available
+    val showIcon = available - targetWidth >= 72.dp
     val folderWidth = minOf(available - targetWidth, widths.current - if (showIcon) 0.dp else 24.dp)
     val animatedWidth by animateDpAsState(folderWidth.coerceAtLeast(0.dp),
         if (motion) tween(PathMotionMillis) else snap(), label = "folderWidth")
     Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
-            targetState = Triple(trail, labels.dropLast(1), showStorage),
+            targetState = Triple(trail, groups.dropLast(1), showStorage),
             modifier = Modifier.width(trailWidth).clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true),
             contentAlignment = Alignment.CenterStart,
             transitionSpec = {
@@ -107,14 +107,14 @@ internal fun PasswordPath(
                 when (mode) {
                     Trail.Hidden -> Unit
                     Trail.Storage -> IconButton(onClick = { onNavigate(0) }) {
-                        Icon(Icons.Rounded.Storage, parents.first(), Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Storage, parents.first().name, Modifier.size(20.dp))
                     }
                     Trail.Menu -> this@AnimatedContent.PathParents(parents, onNavigate, onMenuChange, motion)
                     Trail.Full -> {
-                        PathLink(parents.first(), storage) { onNavigate(0) }
+                        PathLink(parents.first().name, storage) { onNavigate(0) }
                         if (parents.size > 1) {
                             PathSeparator()
-                            if (parents.size == 2) PathLink(parents[1]) { onNavigate(1) }
+                            if (parents.size == 2) PathLink(parents[1].name) { onNavigate(1) }
                             else this@AnimatedContent.PathParents(parents, onNavigate, onMenuChange, motion, first = 1)
                         }
                     }
@@ -122,7 +122,7 @@ internal fun PasswordPath(
                 if (mode != Trail.Hidden) PathSeparator()
             }
         }
-        CurrentFolder(labels.last(), labels.size == 1, showIcon, trail != Trail.Full, motion, animatedWidth)
+        CurrentFolder(groups.last(), labels.size == 1, showIcon, trail != Trail.Full, motion, animatedWidth)
     }
 }
 
@@ -143,7 +143,7 @@ private fun PathLink(label: String, showStorage: Boolean = false, onClick: () ->
 }
 
 @Composable
-private fun CurrentFolder(label: String, atRoot: Boolean, showIcon: Boolean, folded: Boolean, motion: Boolean, width: Dp) {
+private fun CurrentFolder(group: PreviewGroup, atRoot: Boolean, showIcon: Boolean, folded: Boolean, motion: Boolean, width: Dp) {
     val colors = MaterialTheme.colorScheme
     val startRadius by animateDpAsState(if (folded) 24.dp else 10.dp,
         if (motion) tween(PathMotionMillis) else snap(), label = "folderCorner")
@@ -156,10 +156,16 @@ private fun CurrentFolder(label: String, atRoot: Boolean, showIcon: Boolean, fol
         AnimatedVisibility(showIcon,
             enter = if (motion) expandHorizontally(tween(PathMotionMillis)) + scaleIn() else EnterTransition.None,
             exit = if (motion) shrinkHorizontally(tween(PathMotionMillis)) + scaleOut() else ExitTransition.None) {
-            Icon(if (atRoot) Icons.Rounded.Storage else Icons.Rounded.FolderOpen,
-                null, Modifier.padding(end = 6.dp).size(18.dp), tint = colors.onPrimaryContainer)
+            val slot = Modifier.padding(end = 6.dp).size(18.dp)
+            CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
+                when {
+                    atRoot -> Icon(Icons.Rounded.Storage, null, slot)
+                    group.art.icon == GroupIcon.Folder -> Icon(Icons.Rounded.FolderOpen, null, slot)
+                    else -> group.art.Glyph(slot)
+                }
+            }
         }
-        Text(label, style = MaterialTheme.typography.titleSmall, color = colors.onPrimaryContainer,
+        Text(group.name, style = MaterialTheme.typography.titleSmall, color = colors.onPrimaryContainer,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -173,7 +179,7 @@ private fun PathSeparator() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AnimatedContentScope.PathParents(
-    parents: List<String>, onNavigate: (Int) -> Unit, onMenuChange: (Boolean) -> Unit, motion: Boolean, first: Int = 0,
+    parents: List<PreviewGroup>, onNavigate: (Int) -> Unit, onMenuChange: (Boolean) -> Unit, motion: Boolean, first: Int = 0,
 ) {
     var expanded by remember(parents) { mutableStateOf(false) }
     if (expanded) DisposableEffect(Unit) {
@@ -195,8 +201,11 @@ private fun AnimatedContentScope.PathParents(
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             for (index in first until parents.size) {
                 DropdownMenuItem(
-                    text = { Text(parents[index]) },
-                    leadingIcon = { Icon(if (index == 0) Icons.Rounded.Storage else Icons.Rounded.Folder, null) },
+                    text = { Text(parents[index].name) },
+                    leadingIcon = {
+                        if (index == 0) Icon(Icons.Rounded.Storage, null)
+                        else parents[index].art.Glyph(Modifier.size(22.dp))
+                    },
                     onClick = {
                         expanded = false
                         onNavigate(index)

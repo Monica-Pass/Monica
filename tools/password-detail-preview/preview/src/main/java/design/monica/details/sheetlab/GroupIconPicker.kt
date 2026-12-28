@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package design.monica.details.sheetlab
 
@@ -8,13 +8,12 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,119 +30,182 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import design.monica.details.R
+import java.io.Serializable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import takagi.ru.monica.ui.components.animateMonicaContentSize
 
-// Same distinct Material glyphs as the native KeePass picker, with Folder as the default.
+// The first 69 names and their order match Kotpass PredefinedIcon. The rest are preview assets.
 internal enum class GroupIcon(val vector: ImageVector? = null, val drawable: Int? = null) {
-    Folder(Icons.Default.Folder), FolderOpen(Icons.Default.FolderOpen), Key(Icons.Default.VpnKey),
-    World(Icons.Default.Language), Warning(Icons.Default.Warning), NetworkServer(Icons.Default.Dns),
-    UserCommunication(Icons.Default.Badge), Parts(Icons.Default.Extension), Notepad(Icons.Default.Description),
-    Email(Icons.Default.Email), Settings(Icons.Default.Settings), HomeBanking(Icons.Default.AccountBalance),
-    Clock(Icons.Default.Schedule), LockOpen(Icons.Default.Lock), Home(Icons.Default.Home), Star(Icons.Default.Star),
-    // Sample vault assets, never linked to an actual database.
-    Bitwarden(drawable = R.drawable.sync_bitwarden), OneDrive(drawable = R.drawable.sync_onedrive),
-    GoogleDrive(drawable = R.drawable.sync_googledrive), Imported
+    Key(Icons.Rounded.VpnKey),
+    World(Icons.Rounded.Language),
+    Warning(Icons.Rounded.Warning),
+    NetworkServer(Icons.Rounded.Dns),
+    MarkedDirectory(Icons.Rounded.PushPin),
+    UserCommunication(Icons.Rounded.Forum),
+    Parts(Icons.Rounded.Extension),
+    Notepad(Icons.Rounded.EditNote),
+    WorldSocket(Icons.Rounded.Power),
+    Identity(Icons.Rounded.Badge),
+    PaperReady(Icons.Rounded.RequestPage),
+    Digicam(Icons.Rounded.PhotoCamera),
+    IRCommunication(Icons.Rounded.Wifi),
+    MultiKeys(Icons.Rounded.Key),
+    Energy(Icons.Rounded.BatteryFull),
+    Scanner(Icons.Rounded.QrCodeScanner),
+    WorldStar(Icons.Rounded.Public),
+    CDRom(Icons.Rounded.Album),
+    Monitor(Icons.Rounded.DesktopWindows),
+    Email(Icons.Rounded.Email),
+    Configuration(Icons.Rounded.Tune),
+    ClipboardReady(Icons.Rounded.AssignmentTurnedIn),
+    PaperNew(Icons.AutoMirrored.Rounded.Send),
+    Screen(Icons.Rounded.AutoFixHigh),
+    EnergyCareful(Icons.Rounded.Bolt),
+    EmailBox(Icons.Rounded.Inbox),
+    Disk(Icons.Rounded.Save),
+    Drive(Icons.Rounded.Storage),
+    PaperQ(Icons.Rounded.PlayCircle),
+    TerminalEncrypted(Icons.Rounded.Lock),
+    Console(Icons.Rounded.Terminal),
+    Printer(Icons.Rounded.Print),
+    ProgramIcons(Icons.Rounded.Apps),
+    Run(Icons.Rounded.Flag),
+    Settings(Icons.Rounded.Settings),
+    WorldComputer(Icons.Rounded.Computer),
+    Archive(Icons.Rounded.Inventory2),
+    HomeBanking(Icons.Rounded.AccountBalance),
+    DriveWindows(Icons.Rounded.Window),
+    Clock(Icons.Rounded.Schedule),
+    EmailSearch(Icons.Rounded.MarkEmailRead),
+    PaperFlag(Icons.Rounded.Bookmark),
+    Memory(Icons.Rounded.Memory),
+    TrashBin(Icons.Rounded.Delete),
+    Note(Icons.AutoMirrored.Rounded.StickyNote2),
+    Expired(Icons.Rounded.TimerOff),
+    Info(Icons.Rounded.Info),
+    Package(Icons.Rounded.LocalShipping),
+    Folder(Icons.Rounded.Folder),
+    FolderOpen(Icons.Rounded.FolderOpen),
+    FolderPackage(Icons.Rounded.FolderZip),
+    LockOpen(Icons.Rounded.LockOpen),
+    PaperLocked(Icons.Rounded.EnhancedEncryption),
+    Checked(Icons.Rounded.CheckCircle),
+    Pen(Icons.Rounded.Edit),
+    Thumbnail(Icons.Rounded.Image),
+    Book(Icons.AutoMirrored.Rounded.MenuBook),
+    List(Icons.AutoMirrored.Rounded.FormatListBulleted),
+    UserKey(Icons.Rounded.ManageAccounts),
+    Tool(Icons.Rounded.Build),
+    Home(Icons.Rounded.Home),
+    Star(Icons.Rounded.Star),
+    Tux(Icons.Rounded.Pets),
+    Feather(Icons.Rounded.Brush),
+    Apple(Icons.Rounded.LaptopMac),
+    Wiki(Icons.AutoMirrored.Rounded.Article),
+    Money(Icons.Rounded.Payments),
+    Certificate(Icons.Rounded.WorkspacePremium),
+    BlackBerry(Icons.Rounded.Smartphone),
+    GoogleDrive(drawable = R.drawable.sync_googledrive),
+    OneDrive(drawable = R.drawable.sync_onedrive),
+    Firefox(drawable = R.drawable.sync_firefox),
+    Figma(drawable = R.drawable.sync_figma),
+    Slack(drawable = R.drawable.sync_slack),
+    Dropbox(drawable = R.drawable.sync_dropbox),
+    Discord(drawable = R.drawable.sync_discord),
+    Spotify(drawable = R.drawable.sync_spotify),
+    Google(drawable = R.drawable.sync_google),
+    Adobe(drawable = R.drawable.sync_adobe),
+    Imported
 }
 
+// Save the reference across recreation, never the bitmap or original bytes in the activity bundle.
+internal data class GroupArt(
+    val icon: GroupIcon = GroupIcon.Folder,
+    val source: String? = null,
+    @Transient val thumbnail: ImageBitmap? = null,
+) : Serializable
+
 @Composable
-private fun GroupIcon.Glyph(bitmap: ImageBitmap?) {
-    val size = Modifier.size(24.dp)
+internal fun GroupIcon.Glyph(bitmap: ImageBitmap?, modifier: Modifier) {
     when {
-        drawable != null -> Image(painterResource(drawable), null, size)
-        this == GroupIcon.Imported && bitmap != null -> Image(bitmap, null, size)
-        else -> Icon(vector ?: Icons.Default.Image, null, size)
+        drawable != null -> Image(painterResource(drawable), null, modifier)
+        this == GroupIcon.Imported && bitmap != null -> Image(bitmap, null, modifier)
+        else -> Icon(vector ?: Icons.Rounded.Folder, null, modifier)
     }
 }
 
 @Composable
-internal fun GroupIconButton(selected: GroupIcon, onSelect: (GroupIcon) -> Unit) {
+internal fun GroupArt.rememberThumbnail(): ImageBitmap? {
+    if (thumbnail != null || source == null) return thumbnail
+    val resolver = LocalContext.current.contentResolver
+    // Only needed when the activity was recreated. A revoked grant falls back to a folder.
+    return key(source) {
+        produceState<ImageBitmap?>(null) {
+            value = withContext(Dispatchers.IO) { readIcon(resolver, Uri.parse(source)) }
+        }.value
+    }
+}
+
+@Composable
+internal fun GroupArt.Glyph(modifier: Modifier) {
+    icon.Glyph(if (icon == GroupIcon.Imported) rememberThumbnail() else null, modifier)
+}
+
+@Composable
+internal fun GroupIconButton(art: GroupArt, onSelect: (GroupArt) -> Unit) {
     val focus = LocalFocusManager.current
     val resolver = LocalContext.current.contentResolver
-    val cs = MaterialTheme.colorScheme
+    val colors = MaterialTheme.colorScheme
     var open by rememberSaveable { mutableStateOf(false) }
-    var imported by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pending by rememberSaveable { mutableStateOf<Uri?>(null) }
-    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var invalid by remember { mutableStateOf(false) }
+    val bitmap = art.rememberThumbnail()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) pending = uri
+        if (open && uri != null) pending = uri
     }
-    LaunchedEffect(pending, imported) {
-        val uri = pending ?: imported?.takeIf { bitmap == null } ?: return@LaunchedEffect
-        val image = withContext(Dispatchers.IO) { readIcon(resolver, uri) }
-        invalid = image == null
-        if (image != null) {
-            bitmap = image
-            imported = uri
-            if (pending != null) {
-                onSelect(GroupIcon.Imported)
-                open = false
+    val title = stringResource(R.string.lab_group_change_icon)
+    val name = stringArrayResource(R.array.lab_form_icon_names)[art.icon.ordinal]
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(96.dp).testTag("form_icon")
+            .clickable(role = Role.Button) { focus.clearFocus(); open = true }
+            .semantics { contentDescription = title; stateDescription = name },
+            contentAlignment = Alignment.Center) {
+            Surface(Modifier.fillMaxSize(), shape = MaterialShapes.Cookie9Sided.toShape(),
+                color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+                Box(contentAlignment = Alignment.Center) { art.icon.Glyph(bitmap, Modifier.size(46.dp)) }
             }
-        } else if (pending == null) {
-            imported = null
-            if (selected == GroupIcon.Imported) onSelect(GroupIcon.Folder)
-        }
-        pending = null
-    }
-    val title = stringResource(R.string.lab_form_icon)
-    val names = stringArrayResource(R.array.lab_form_icon_names)
-    IconButton(onClick = { focus.clearFocus(); open = true }, modifier = Modifier.testTag("form_icon")
-        .semantics { contentDescription = title; stateDescription = names[selected.ordinal] }) {
-        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-            selected.Glyph(bitmap)
-            Surface(Modifier.align(Alignment.BottomEnd), color = cs.primary, shape = CircleShape) {
-                Icon(Icons.Default.Edit, null, Modifier.size(14.dp).padding(2.dp))
+            Surface(Modifier.align(Alignment.BottomEnd).size(30.dp), color = colors.primary, shape = CircleShape) {
+                Icon(Icons.Rounded.Edit, null, Modifier.padding(7.dp))
             }
         }
     }
     if (!open) return
-    val dismiss = { open = false; pending = null; invalid = false }
-    BasicAlertDialog(onDismissRequest = dismiss) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }.animateMonicaContentSize()) {
-            Column(Modifier.padding(16.dp)) {
-                LabHeader(title, Icons.Default.Palette, selected != GroupIcon.Folder, dismiss)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    @Composable fun choices(label: Int, icons: List<GroupIcon>) {
-                        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = cs.primary,
-                            modifier = Modifier.padding(start = 6.dp, top = 6.dp))
-                        FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = 4, horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            icons.forEach { icon ->
-                                val chosen = selected == icon
-                                Surface(onClick = { onSelect(icon); dismiss() },
-                                    shape = if (chosen) CircleShape else RoundedCornerShape(14.dp),
-                                    color = if (chosen) cs.primaryContainer else cs.surfaceContainerLowest,
-                                    contentColor = if (chosen) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f).height(48.dp).testTag("icon_${icon.name}")
-                                        .semantics { contentDescription = names[icon.ordinal]; this.selected = chosen }) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        icon.Glyph(bitmap)
-                                        if (chosen) Surface(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp), color = cs.primary, shape = CircleShape) {
-                                            Icon(Icons.Default.Check, null, Modifier.size(14.dp).padding(2.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    choices(R.string.lab_form_icon_builtin, GroupIcon.entries.filter { it.vector != null })
-                    choices(R.string.lab_form_icon_vault, GroupIcon.entries.filter { it.drawable != null || (it == GroupIcon.Imported && bitmap != null) })
-                    if (invalid) Text(stringResource(R.string.lab_form_icon_error), color = cs.error,
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    FilledTonalButton(onClick = { picker.launch("image/*") }, enabled = pending == null,
-                        modifier = Modifier.fillMaxWidth().testTag("icon_import"), shapes = ButtonDefaults.shapes()) {
-                        Icon(Icons.Default.AddPhotoAlternate, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.lab_form_icon_device))
-                    }
-                }
-            }
+    fun dismiss() {
+        pending = null
+        invalid = false
+        open = false
+    }
+    LaunchedEffect(pending) {
+        val uri = pending ?: return@LaunchedEffect
+        val result = withContext(Dispatchers.IO) { readIcon(resolver, uri) }
+        if (pending != uri) return@LaunchedEffect
+        pending = null
+        invalid = result == null
+        if (result != null) {
+            onSelect(GroupArt(GroupIcon.Imported, uri.toString(), result))
+            dismiss()
         }
+    }
+    Dialog(onDismissRequest = ::dismiss, properties = DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+    )) {
+        GroupIconScreen(art.icon, bitmap, pending != null, invalid,
+            onImport = { invalid = false; picker.launch("image/*") },
+            onSelect = { onSelect(art.copy(icon = it, thumbnail = bitmap)); dismiss() },
+            onBack = ::dismiss)
     }
 }
 
@@ -166,6 +228,11 @@ private fun readIcon(resolver: ContentResolver, uri: Uri): ImageBitmap? = runCat
     if (options.outMimeType !in setOf("image/png", "image/jpeg", "image/webp", "image/gif", "image/x-ico", "image/x-icon")) return null
     options.inJustDecodeBounds = false
     options.inSampleSize = 1
-    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 192) options.inSampleSize *= 2
-    BitmapFactory.decodeByteArray(bytes, 0, size, options)?.asImageBitmap()
+    while (maxOf(options.outWidth, options.outHeight) > 192 * options.inSampleSize) options.inSampleSize *= 2
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, size, options) ?: return null
+    if (maxOf(bitmap.width, bitmap.height) > 192) {
+        bitmap.recycle()
+        return null
+    }
+    bitmap.asImageBitmap()
 }.getOrNull()

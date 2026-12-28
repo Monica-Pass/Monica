@@ -24,31 +24,95 @@
     <string name="lab_form_policy_disable">تعطيل</string>
     <string name="lab_form_sequence">تسلسل الكتابة التلقائية الافتراضي</string>
     <string name="lab_form_icon">أيقونة المجموعة</string>
-    <string name="lab_form_icon_builtin">أيقونات مضمّنة</string>
-    <string name="lab_form_icon_vault">أيقونات الخزنة</string>
+    <string name="lab_group_settings">إعدادات المجموعة</string>
+    <string name="lab_group_save">حفظ</string>
+    <string name="lab_group_change_icon">تغيير الأيقونة</string>
+    <string name="lab_group_list">مجموعات KeePass</string>
+    <string name="lab_form_icon_builtin">قياسية</string>
+    <string name="lab_form_icon_vault">مخصصة</string>
     <string name="lab_form_icon_error">تعذّرت قراءة الأيقونة. اختر صورة لا يتجاوز حجمها ٢ ميغابايت.</string>
     <string name="lab_form_icon_device">اختيار من الجهاز</string>
     <!-- GroupIcon declaration order -->
     <string-array name="lab_form_icon_names">
-        <item>مجلد</item>
-        <item>مجلد مفتوح</item>
         <item>مفتاح</item>
         <item>الكرة الأرضية</item>
         <item>تحذير</item>
         <item>خادم</item>
-        <item>بطاقة تعريف</item>
-        <item>قطعة أحجية</item>
+        <item>دبوس</item>
+        <item>محادثة</item>
+        <item>أحجية</item>
+        <item>مفكرة</item>
+        <item>قابس</item>
+        <item>هوية</item>
         <item>مستند</item>
+        <item>كاميرا</item>
+        <item>واي فاي</item>
+        <item>حلقة مفاتيح</item>
+        <item>بطارية</item>
+        <item>ماسح ضوئي</item>
+        <item>الإنترنت</item>
+        <item>قرص</item>
+        <item>شاشة</item>
         <item>بريد إلكتروني</item>
-        <item>الإعدادات</item>
-        <item>بنك</item>
-        <item>ساعة</item>
+        <item>عناصر التحكم</item>
+        <item>قائمة تحقق</item>
+        <item>إرسال</item>
+        <item>عصا سحرية</item>
+        <item>برق</item>
+        <item>صندوق الوارد</item>
+        <item>قرص مرن</item>
+        <item>محرك أقراص</item>
+        <item>تشغيل</item>
         <item>قفل</item>
+        <item>طرفية</item>
+        <item>طابعة</item>
+        <item>تطبيقات</item>
+        <item>علم</item>
+        <item>الإعدادات</item>
+        <item>حاسوب</item>
+        <item>أرشيف</item>
+        <item>بنك</item>
+        <item>نافذة</item>
+        <item>ساعة</item>
+        <item>بريد مقروء</item>
+        <item>إشارة مرجعية</item>
+        <item>شريحة</item>
+        <item>سلة المهملات</item>
+        <item>ملاحظة</item>
+        <item>منتهي الصلاحية</item>
+        <item>معلومات</item>
+        <item>طرد</item>
+        <item>مجلد</item>
+        <item>مجلد مفتوح</item>
+        <item>مجلد مضغوط</item>
+        <item>مفتوح</item>
+        <item>مشفّر</item>
+        <item>مكتمل</item>
+        <item>قلم</item>
+        <item>صورة</item>
+        <item>كتاب</item>
+        <item>قائمة</item>
+        <item>حساب</item>
+        <item>أداة</item>
         <item>الصفحة الرئيسية</item>
         <item>نجمة</item>
-        <item>Bitwarden</item>
-        <item>OneDrive</item>
+        <item>حيوان</item>
+        <item>فرشاة</item>
+        <item>آبل</item>
+        <item>موسوعة</item>
+        <item>نقود</item>
+        <item>شهادة</item>
+        <item>هاتف</item>
         <item>Google Drive</item>
+        <item>OneDrive</item>
+        <item>Firefox</item>
+        <item>Figma</item>
+        <item>Slack</item>
+        <item>Dropbox</item>
+        <item>Discord</item>
+        <item>Spotify</item>
+        <item>Google</item>
+        <item>Adobe</item>
         <item>صورة مختارة</item>
     </string-array>
 </resources>

@@ -73,6 +73,8 @@ def copyQuickSetupResources = tasks.register('copyQuickSetupResources', QuickSet
     into(generatedDirectory)
     from(productionMain.dir('assets/stratum_icons')) {
         include 'extraicons/onedrive.webp', 'extraicons/googledrive.webp', 'icons/bitwarden.webp'
+        include 'icons/firefox.webp', 'icons/figma.webp', 'icons/slack.webp', 'icons/dropbox.webp',
+            'icons/discord.webp', 'icons/spotify.webp', 'icons/google.webp', 'icons/adobe.webp'
         eachFile { it.path = "drawable-nodpi/sync_${it.name}" }
         includeEmptyDirs = false
     }

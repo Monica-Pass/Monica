@@ -1,6 +1,7 @@
 package design.monica.details.sheetlab
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import design.monica.details.approvaldesign.approvalSheetContainerColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import design.monica.details.R
@@ -38,7 +42,7 @@ private data class Sample(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit) {
+internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit, keepass: Boolean = false) {
     val work = stringResource(R.string.pc_work)
     val personal = stringResource(R.string.pc_personal)
     val shared = stringResource(R.string.pc_shared)
@@ -85,8 +89,27 @@ internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf(initialStatus) }
     var path by rememberSaveable {
-        mutableStateOf(if (status.locked) listOf(R.string.fm_root) else listOf(R.string.fm_root, R.string.fm_accounts))
+        mutableStateOf(when {
+            status.locked -> listOf(R.string.fm_root)
+            keepass -> listOf(R.string.fm_root, R.string.pc_work, R.string.pc_shared)
+            else -> listOf(R.string.fm_root, R.string.fm_accounts)
+        })
     }
+    // Fixture IDs stay stable across edits, even when two groups have the same display name.
+    var changes by rememberSaveable { mutableStateOf(emptyMap<Int, PreviewGroup>()) }
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    @Composable fun group(id: Int): PreviewGroup {
+        val art = when {
+            !keepass -> GroupArt()
+            id == R.string.pc_work -> GroupArt(GroupIcon.HomeBanking)
+            id == R.string.pc_shared -> GroupArt(GroupIcon.UserCommunication)
+            id == R.string.pc_long -> GroupArt(GroupIcon.Figma)
+            id == R.string.pc_dev -> GroupArt(GroupIcon.Console)
+            else -> GroupArt()
+        }
+        return changes[id] ?: PreviewGroup(stringResource(id), art)
+    }
+    val canEdit = keepass && !choosing && !searching && !onlyFavorites && !status.locked
     val hideList = status.locked || status == Rail.Loading || status == Rail.Failed
     val readOnly = status == Rail.Previous
     val listState = rememberLazyListState()
@@ -112,6 +135,8 @@ internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit) {
     fun selectStatus(next: Rail) {
         if (!next.path) openingWork = false
         if (next.locked) {
+            editing = null
+            changes = emptyMap()
             navigate(listOf(R.string.fm_root))
             open = -1
             stackOpen = false
@@ -124,12 +149,12 @@ internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit) {
             openingWork -> openingWork = false
             choosing -> selected = emptyList()
             searching -> dismissSearch()
-            !status.path -> selectStatus(Rail.Path)
+            !status.path && !keepass -> selectStatus(Rail.Path)
             path.size > 1 -> navigate(path.dropLast(1))
             else -> onBack()
         }
     }
-    BackHandler(openingWork || choosing || searching || path.size > 1 || !status.path, onBack = ::back)
+    BackHandler(openingWork || choosing || searching || path.size > 1 || (!status.path && !keepass), onBack = ::back)
     Scaffold(topBar = {
         TopAppBar(
             title = {
@@ -154,7 +179,12 @@ internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit) {
                     Icon(if (onlyFavorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         stringResource(if (onlyFavorites) R.string.pc_all else R.string.pc_favorites))
                 }
-                if (!choosing && !searching && !status.locked) PasswordStatusPicker(status, ::selectStatus)
+                if (canEdit && path.size > 1) {
+                    IconButton({ editing = path.last() }, Modifier.testTag("edit_group")) {
+                        Icon(Icons.Rounded.Edit, stringResource(R.string.lab_group_settings))
+                    }
+                }
+                if (!keepass && !choosing && !searching && !status.locked) PasswordStatusPicker(status, ::selectStatus)
             },
         )
     }) { inset ->
@@ -188,20 +218,29 @@ internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit) {
             }
         }
         Column(Modifier.fillMaxSize().padding(inset)) {
-            PasswordStatusBar(status, section, sections, path.map { stringResource(it) }, slow,
+            PasswordStatusBar(status, section, sections, path.map { group(it) }, slow, keepass,
                 onNavigate = { navigate(path.take(it + 1)) }, select = ::selectStatus)
             if (hideList) return@Column
             ElasticPullList(Modifier.weight(1f), listState, enabled = !choosing && !searching && !readOnly && !openingWork,
                 onSearch = { searching = true }) {
                 items(children, key = { "folder-$it" }) { folder ->
-                    Surface(onClick = {
-                        if (status.path && folder == R.string.pc_work) openingWork = true else navigate(path + folder)
-                    }, enabled = !choosing && !readOnly,
-                        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    val child = group(folder)
+                    val settings = stringResource(R.string.lab_group_settings)
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Row(Modifier.combinedClickable(
+                            enabled = !choosing && !readOnly, role = Role.Button,
+                            onLongClickLabel = if (canEdit) settings else null,
+                            onLongClick = if (canEdit) ({ editing = folder }) else null,
+                            onClick = {
+                                if (!keepass && status.path && folder == R.string.pc_work) openingWork = true
+                                else navigate(path + folder)
+                            },
+                        ).padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary)
-                            Text(stringResource(folder), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+                                child.art.Glyph(Modifier.size(24.dp))
+                            }
+                            Text(child.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
                         }
                     }
@@ -236,6 +275,18 @@ internal fun PasswordCardsDemo(initialStatus: Rail, onBack: () -> Unit) {
                             EntryCard(id, true, handle)
                         }
                     }
+                }
+            }
+        }
+    }
+    editing?.takeIf { canEdit }?.let { id ->
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { editing = null }, sheetState = sheet,
+            containerColor = approvalSheetContainerColor()) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                FormDemo(onDismiss = { editing = null }, initial = group(id)) { updated ->
+                    changes = changes + (id to updated)
+                    editing = null
                 }
             }
         }

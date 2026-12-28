@@ -65,6 +65,7 @@ private val demos = listOf(
     PanelAction("picker", R.string.lab_pick_authenticator_title, Icons.Rounded.VerifiedUser),
     PanelAction("password", R.string.lab_pick_password_title, Icons.Rounded.Key),
     PanelAction("actions", R.string.lab_add, Icons.Rounded.AddCircle),
+    PanelAction("groups", R.string.lab_group_list, Icons.Rounded.Folder),
     PanelAction("form", R.string.lab_form_title, Icons.Rounded.CreateNewFolder),
     PanelAction("passkeys", R.string.lab_passkeys, Icons.Rounded.Key),
 )
@@ -94,6 +95,13 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
         "steam-confirm" -> return design.monica.details.steamdesign.SteamConfirmationsScreen(onBack)
         "steam-inventory" -> return design.monica.details.steamdesign.SteamInventoryScreen(onBack)
         "steam-market" -> return design.monica.details.steamdesign.SteamMarketScreen(onBack)
+    }
+    var groups by rememberSaveable { mutableStateOf(view == "groups" || view == "cards/keepass") }
+    if (groups) {
+        val back: () -> Unit = if (view == "groups" || view == "cards/keepass") onBack else { { groups = false } }
+        BackHandler(onBack = back)
+        PasswordCardsDemo(Rail.Pending, back, keepass = true)
+        return
     }
     if (view == "cards" || view?.startsWith("cards/") == true) {
         val initial = Rail.entries.find { it.name == view.substringAfter('/') } ?: Rail.Mdbx
@@ -125,6 +133,7 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
                 Surface(onClick = {
                     when (demo.id) {
                         in rulePages.map { it.id } -> rules = demo.id
+                        "groups" -> groups = true
                         "history" -> history = true
                         "passkeys" -> passkeys = true
                         else -> panel = demo.id
@@ -164,7 +173,7 @@ internal fun SheetLab(view: String?, onBack: () -> Unit) {
                 "picker", "password" -> PickerDemo(id == "password", results[id], { close() }) { close(it) }
                 "actions" -> ActionPanel(stringResource(R.string.lab_add), Icons.Rounded.Add, addActions,
                     onDismiss = { close() }, onAction = { close(resources.getString(it.label)) })
-                "form" -> FormDemo({ close() }) { close(it) }
+                "form" -> FormDemo({ close() }) { close(it.name) }
             }
         }
     }

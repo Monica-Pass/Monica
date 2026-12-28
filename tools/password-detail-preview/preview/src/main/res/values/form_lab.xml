@@ -28,32 +28,96 @@
     <string name="lab_form_policy_disable">Disable</string>
     <string name="lab_form_sequence">Default Auto-Type sequence</string>
     <string name="lab_form_icon">Group icon</string>
-    <string name="lab_form_icon_builtin">Built-in icons</string>
-    <string name="lab_form_icon_vault">Vault icons</string>
+    <string name="lab_group_settings">Group settings</string>
+    <string name="lab_group_save">Save</string>
+    <string name="lab_group_change_icon">Change icon</string>
+    <string name="lab_group_list">KeePass groups</string>
+    <string name="lab_form_icon_builtin">Standard</string>
+    <string name="lab_form_icon_vault">Custom</string>
     <string name="lab_form_icon_error">Cannot read this icon. Choose an image up to 2 MB.</string>
     <string name="lab_form_icon_device">Choose from device</string>
     <string name="lab_form_sequence_example" translatable="false">{USERNAME}{TAB}{PASSWORD}{ENTER}</string>
     <!-- GroupIcon declaration order -->
     <string-array name="lab_form_icon_names">
-        <item>Folder</item>
-        <item>Open folder</item>
         <item>Key</item>
         <item>Globe</item>
         <item>Warning</item>
         <item>Server</item>
-        <item>Badge</item>
-        <item>Puzzle piece</item>
+        <item>Pin</item>
+        <item>Conversation</item>
+        <item>Puzzle</item>
+        <item>Notepad</item>
+        <item>Plug</item>
+        <item>Identity</item>
         <item>Document</item>
+        <item>Camera</item>
+        <item>Wi-Fi</item>
+        <item>Key ring</item>
+        <item>Battery</item>
+        <item>Scanner</item>
+        <item>Internet</item>
+        <item>Disc</item>
+        <item>Monitor</item>
         <item>Email</item>
-        <item>Settings</item>
-        <item>Bank</item>
-        <item>Clock</item>
+        <item>Controls</item>
+        <item>Checklist</item>
+        <item>Send</item>
+        <item>Magic wand</item>
+        <item>Lightning</item>
+        <item>Inbox</item>
+        <item>Floppy disk</item>
+        <item>Drive</item>
+        <item>Play</item>
         <item>Lock</item>
+        <item>Terminal</item>
+        <item>Printer</item>
+        <item>Apps</item>
+        <item>Flag</item>
+        <item>Settings</item>
+        <item>Computer</item>
+        <item>Archive</item>
+        <item>Bank</item>
+        <item>Window</item>
+        <item>Clock</item>
+        <item>Read mail</item>
+        <item>Bookmark</item>
+        <item>Chip</item>
+        <item>Trash</item>
+        <item>Note</item>
+        <item>Expired</item>
+        <item>Information</item>
+        <item>Package</item>
+        <item>Folder</item>
+        <item>Open folder</item>
+        <item>Zip folder</item>
+        <item>Unlocked</item>
+        <item>Encrypted</item>
+        <item>Checked</item>
+        <item>Pencil</item>
+        <item>Image</item>
+        <item>Book</item>
+        <item>List</item>
+        <item>Account</item>
+        <item>Tool</item>
         <item>Home</item>
         <item>Star</item>
-        <item>Bitwarden</item>
-        <item>OneDrive</item>
+        <item>Animal</item>
+        <item>Brush</item>
+        <item>Apple</item>
+        <item>Wiki</item>
+        <item>Money</item>
+        <item>Certificate</item>
+        <item>Mobile</item>
         <item>Google Drive</item>
+        <item>OneDrive</item>
+        <item>Firefox</item>
+        <item>Figma</item>
+        <item>Slack</item>
+        <item>Dropbox</item>
+        <item>Discord</item>
+        <item>Spotify</item>
+        <item>Google</item>
+        <item>Adobe</item>
         <item>Selected image</item>
     </string-array>
 </resources>

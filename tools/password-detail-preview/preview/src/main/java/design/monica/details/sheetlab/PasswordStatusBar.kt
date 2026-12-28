@@ -54,6 +54,9 @@ import takagi.ru.monica.ui.components.animateMonicaContentSize
 private const val BatchSize = 12
 private val Rail.runningBatch get() = this == Rail.Move || this == Rail.Copy || this == Rail.Delete
 
+private fun Rail.showsPath(keepass: Boolean) = path ||
+    (keepass && (this == Rail.Pending || this == Rail.Syncing || this == Rail.Synced))
+
 @Composable
 private fun Rail.localizedCaption(): String {
     val text = caption()
@@ -90,8 +93,9 @@ internal fun PasswordStatusBar(
     status: Rail,
     section: State<Char>,
     sections: List<Char>,
-    labels: List<String>,
+    groups: List<PreviewGroup>,
     slow: Boolean,
+    keepass: Boolean,
     onNavigate: (Int) -> Unit,
     select: (Rail) -> Unit,
 ) {
@@ -122,13 +126,15 @@ internal fun PasswordStatusBar(
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).animateMonicaContentSize()) {
         // Never retain a previous path, status label or menu through a lock transition.
         key(status.locked) {
-            AnimatedContent(status, contentKey = { it.path }, label = "passwordStatus", transitionSpec = {
+            AnimatedContent(status, contentKey = { it.showsPath(keepass) }, label = "passwordStatus", transitionSpec = {
                 val enter = if (motion) fadeIn(tween(160, delayMillis = 80)) else EnterTransition.None
                 val exit = if (motion) fadeOut(tween(90)) else ExitTransition.None
                 (enter togetherWith exit).using(null)
             }) { item ->
-                if (item.path) {
-                    PasswordLocation(item, section, sections, labels, slow, onNavigate) { select(Rail.MdbxSync) }
+                if (item.showsPath(keepass)) {
+                    PasswordLocation(item, section, sections, groups, slow, keepass, onNavigate) {
+                        select(if (keepass) Rail.Syncing else Rail.MdbxSync)
+                    }
                 } else {
                     PasswordStatusContent(item, processed, select) { details = true }
                 }
@@ -139,7 +145,7 @@ internal fun PasswordStatusBar(
         AlertDialog(onDismissRequest = { details = false }, title = { Text(status.localizedCaption()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(labels.joinToString(" › "))
+                    Text(groups.joinToString(" › ") { it.name })
                     if (status.runningBatch) BatchCount(processed)
                 }
             },
@@ -149,14 +155,16 @@ internal fun PasswordStatusBar(
 
 @Composable
 private fun PasswordLocation(
-    status: Rail, section: State<Char>, sections: List<Char>, labels: List<String>,
-    slow: Boolean, onNavigate: (Int) -> Unit, sync: () -> Unit,
+    status: Rail, section: State<Char>, sections: List<Char>, groups: List<PreviewGroup>,
+    slow: Boolean, keepass: Boolean, onNavigate: (Int) -> Unit, sync: () -> Unit,
 ) {
     val motion = LocalExpansionAnimationsEnabled.current
+    val labels = groups.map { it.name }
     val widths = measurePasswordPath(labels)
-    val hasSync = status.kind == Kind.Mdbx
+    val hasSync = keepass || status.kind == Kind.Mdbx
     val label = when {
-        !hasSync || status == Rail.Mdbx -> ""
+        !hasSync || status == Rail.Mdbx || status == Rail.Path -> ""
+        keepass && status == Rail.Pending -> stringResource(R.string.rail_legacy_ui_unsynced_count, 3)
         status == Rail.MdbxPending -> stringResource(status.label, 3)
         else -> stringResource(status.label)
     }
@@ -190,7 +198,7 @@ private fun PasswordLocation(
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val letter = section.value
             SectionLetterBadge(letter, sections.indexOf(letter).coerceAtLeast(0), motion)
-            PasswordPath(labels, widths, available - syncWidth, onNavigate, { menuOpen = it }, Modifier.weight(1f))
+            PasswordPath(groups, widths, available - syncWidth, onNavigate, { menuOpen = it }, Modifier.weight(1f))
             if (slow) {
                 val loading = stringResource(R.string.fm_loading)
                 Box(Modifier.semantics { contentDescription = loading }) {
@@ -215,8 +223,8 @@ private fun PasswordSync(
         status.attention -> colors.tertiaryContainer
         else -> colors.secondaryContainer
     }
-    val action = stringResource(R.string.rail_legacy_ui_sync_mdbx)
-    if (status == Rail.Mdbx) {
+    val action = stringResource(if (status.kind == Kind.Mdbx) R.string.rail_legacy_ui_sync_mdbx else R.string.rail_legacy_ui_sync_keepass)
+    if (status == Rail.Mdbx || status == Rail.Path) {
         FilledTonalIconButton(onClick = sync) { Icon(Icons.Rounded.Sync, action, Modifier.size(20.dp)) }
         return
     }
@@ -246,7 +254,11 @@ private fun PasswordSync(
             if (status.busy) {
                 FolderMark(status.icon, busy = true, attention = false, motion = motion)
             } else {
-                Icon(if (status == Rail.MdbxError) Icons.Rounded.Refresh else status.icon,
+                Icon(when (status) {
+                    Rail.MdbxError -> Icons.Rounded.Refresh
+                    Rail.Pending -> Icons.Rounded.CloudUpload
+                    else -> status.icon
+                },
                     null, Modifier.size(28.dp).padding(3.dp))
             }
         }
