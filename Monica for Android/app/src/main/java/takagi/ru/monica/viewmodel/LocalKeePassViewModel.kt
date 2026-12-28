@@ -2446,7 +2446,8 @@ class LocalKeePassViewModel(
         val result = kdbxService.syncRemoteDatabase(databaseId).getOrElse { throw it }
         return RemoteSyncResult(result.databaseName, result.message)
     }
-    private suspend fun handleSyncRemoteFailure(databaseId: Long, error: Exception) {
+    // Serialize failure bookkeeping with the editor's working-copy transaction.
+    private suspend fun handleSyncRemoteFailure(databaseId: Long, error: Exception) = appDatabase.withTransaction {
         val database = dao.getDatabaseById(databaseId)
         if (database != null && database.isRemoteSource()) {
             val workingHash = database.workingCopyPath

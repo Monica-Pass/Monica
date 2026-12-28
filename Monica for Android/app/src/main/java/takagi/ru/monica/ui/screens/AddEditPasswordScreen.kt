@@ -202,6 +202,7 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.KeePassOperationBlockReason
 import takagi.ru.monica.data.bitwarden.BitwardenVault
+import takagi.ru.monica.data.passwordWriteAvailability
 import takagi.ru.monica.data.writeOperationAvailability
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.autofill_ng.ui.rememberFavicon
@@ -2479,7 +2480,9 @@ private fun PasswordEntryEditor(
                     reason = KeePassOperationBlockReason.MISSING_DATABASE
                 )
             }
-            val availability = database.writeOperationAvailability()
+            val availability = if (selectedStorageTargets.size == 1) {
+                database.passwordWriteAvailability()
+            } else database.writeOperationAvailability()
             if (!availability.canOperate) {
                 return KeePassOperationBlockUiState(
                     databaseName = database.name,

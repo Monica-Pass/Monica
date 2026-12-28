@@ -91,6 +91,8 @@ class KeePassRemoteUploadWorker(
                     )
                 }
                 is UploadStepResult.Merged -> {
+                    // The active sync may already have captured an older working copy.
+                    retry = true
                     Log.d(TAG, "KeePass remote upload worker merged with active sync db=$targetDatabaseId")
                 }
                 is UploadStepResult.Skipped -> {

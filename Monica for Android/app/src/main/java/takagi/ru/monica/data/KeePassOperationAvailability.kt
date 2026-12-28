@@ -13,6 +13,15 @@ data class KeePassOperationAvailability(
     val reason: KeePassOperationBlockReason? = null
 )
 
+/** The password editor commits a revision-checked working copy while the network is busy. */
+internal fun LocalKeePassDatabase.passwordWriteAvailability(): KeePassOperationAvailability {
+    if (isRemoteSource() && lastSyncStatus == KeePassSyncStatus.SYNCING &&
+        openMode == KeePassOpenMode.WORKING_COPY && !workingCopyPath.isNullOrBlank() && sourceId != null) {
+        return KeePassOperationAvailability(canOperate = true)
+    }
+    return writeOperationAvailability()
+}
+
 fun LocalKeePassDatabase.writeOperationAvailability(): KeePassOperationAvailability {
     if (!isRemoteSource()) {
         return KeePassOperationAvailability(canOperate = true)

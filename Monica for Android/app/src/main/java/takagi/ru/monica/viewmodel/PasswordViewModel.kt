@@ -60,6 +60,7 @@ import takagi.ru.monica.data.SecureItemOwnership
 import takagi.ru.monica.data.bitwarden.BitwardenPendingOperation
 import takagi.ru.monica.data.resolveOwnership
 import takagi.ru.monica.data.writeOperationAvailability
+import takagi.ru.monica.data.passwordWriteAvailability
 import takagi.ru.monica.repository.KeePassCompatibilityBridge
 import takagi.ru.monica.repository.KeePassWorkspaceRepository
 import takagi.ru.monica.repository.CustomFieldRepository
@@ -6089,7 +6090,10 @@ class PasswordViewModel internal constructor(
         return targets.all { target ->
             val keepassTarget = target as? StorageTarget.KeePass ?: return@all true
             val database = dao.getDatabaseById(keepassTarget.databaseId) ?: return@all false
-            database.canWriteExternally() && database.writeOperationAvailability().canOperate
+            val availability = if (targets.size == 1 && monicaKeePassStore != null) {
+                database.passwordWriteAvailability()
+            } else database.writeOperationAvailability()
+            database.canWriteExternally() && availability.canOperate
         }
     }
 

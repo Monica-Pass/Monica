@@ -563,10 +563,7 @@ fun PasswordListContent(
             keepassDatabases.find { it.id == databaseId }
         }
     }
-    LaunchedEffect(
-        selectedKeePassDatabase?.id,
-        selectedKeePassDatabase?.lastSyncStatus
-    ) {
+    LaunchedEffect(selectedKeePassDatabase?.id) {
         val database = selectedKeePassDatabase ?: return@LaunchedEffect
         if (database.isRemoteSource()) {
             localKeePassViewModel.autoSyncVisibleRemoteDatabase(database.id)
@@ -654,6 +651,7 @@ fun PasswordListContent(
             val shouldShow = database.lastSyncStatus in setOf(
                 KeePassSyncStatus.PENDING_UPLOAD,
                 KeePassSyncStatus.SYNCING,
+                KeePassSyncStatus.FAILED,
                 KeePassSyncStatus.REMOTE_CHANGED,
                 KeePassSyncStatus.CONFLICT
             ) || phase in setOf(
@@ -722,7 +720,8 @@ fun PasswordListContent(
         quickStatusBannerEnabled
     ) {
         val state = quickStatusKeePassSyncState
-        if (state == null) {
+        if (state == null || state.isRunning ||
+            (state.status == KeePassSyncStatus.PENDING_UPLOAD && !state.hasCoordinatorError)) {
             showQuickStatusKeePassSyncDialog = false
             backgroundedKeePassSyncKey = null
             return@LaunchedEffect
@@ -1671,7 +1670,8 @@ fun PasswordListContent(
             quickStatusDeleteState != null ||
             quickStatusBitwardenSyncState != null
     val showPinnedQuickFolderPathBanner =
-        databaseLockStatus != null || listTransition != null || allVaultLoadingState != null || quickStatusBannerEnabled &&
+        databaseLockStatus != null || listTransition != null || allVaultLoadingState != null ||
+            quickStatusKeePassSyncState != null || quickStatusBannerEnabled &&
             (effectiveQuickFolderBreadcrumbs.isNotEmpty() || hasQuickStatusProgress || keePassFileActions?.showStatus == true)
     val hasScrollableHeaderContent = remember(
         hasVisibleQuickFilters,
