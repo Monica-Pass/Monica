@@ -162,6 +162,7 @@ class BitwardenRepository(
         private const val KEY_AUTO_SYNC_ENABLED = "auto_sync_enabled"
         private const val KEY_SYNC_ON_WIFI_ONLY = "sync_on_wifi_only"
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
+        private val biometricSettingsLock = Any()
         private const val KEY_NEVER_LOCK_BITWARDEN = "never_lock_bitwarden"
         private const val PBKDF2_DEFAULT_ITERATIONS = 600000
         private const val ARGON2_DEFAULT_ITERATIONS = 3
@@ -267,6 +268,7 @@ class BitwardenRepository(
         syncIssues.recordDegradation(vaultId, phase, record)
     }
     private val transportSecurityManager by lazy { takagi.ru.monica.security.SecurityManager(context) }
+    private val biometrics by lazy { takagi.ru.monica.bitwarden.crypto.BitwardenBiometrics(context) }
     private val vaultSecrets by lazy { BitwardenVaultSecrets(transportSecurityManager) }
     private val transportSecrets by lazy {
         BitwardenTransportSecretStore(
@@ -761,6 +763,7 @@ class BitwardenRepository(
         return BitwardenAuthSessionGate.revokeIf(scope,
             predicate = { requestIsCurrent() && isAccessTokenCurrent(vaultId, expectedAccessToken) && isVaultUnlocked(vaultId) },
             action = {
+                retireBiometrics(vaultId)
                 accountIdentityStore.clear(vaultId)
                 symmetricKeyCache.remove(vaultId)?.clear()
                 accessTokenCache.remove(vaultId)
@@ -1801,6 +1804,7 @@ class BitwardenRepository(
                 callerContext.ensureActive()
                 requireCurrent()
             }
+            retireBiometrics(saved.id)
             // SQL is committed before removing the durable gate. A crash/failure retains a frozen,
             // recoverable row; it cannot reopen an older credential publication.
             if (recovery != null) finishAccountMutationRecovery(recovery)
@@ -1830,79 +1834,145 @@ class BitwardenRepository(
     /**
      * 解锁已登录的 Vault
      */
-    suspend fun unlock(vaultId: Long, masterPassword: String): UnlockResult = withContext(Dispatchers.IO) {
+    suspend fun unlock(vaultId: Long, masterPassword: String): UnlockResult =
+        authenticateVault(vaultId, masterPassword, null)
+
+    internal fun hasBiometrics(id: Long) = biometrics.enabled(id)
+    internal fun hasAnyBiometrics() = biometrics.anyEnabled()
+
+    private fun retireBiometrics(id: Long) {
+        // A storage failure must never interrupt revocation of the actual account credentials.
+        runCatching { synchronized(biometricSettingsLock) { biometrics.disable(id) } }
+            .onFailure { Log.w(TAG, "Could not retire Bitwarden biometric binding") }
+    }
+
+    internal suspend fun disableBiometrics(id: Long) = withContext(Dispatchers.IO) {
+        val vault = vaultDao.getVaultById(id) ?: return@withContext false
+        BitwardenAuthSessionGate.revoke(authenticationScope(vault.serverUrl, vault.email)) {
+            retireBiometrics(id)
+        }
+        !hasBiometrics(id)
+    }
+
+    internal suspend fun enableBiometrics(id: Long, password: String, prompt: suspend (Cipher) -> Unit) =
+        authenticateVault(id, password, prompt)
+
+    internal suspend fun unlockBiometric(id: Long, prompt: suspend (Cipher) -> Unit) =
+        authenticateVault(id, null, prompt)
+
+    private fun verifyPassword(vault: BitwardenVault, masterPassword: String): UnlockResult {
+        val canonicalEmail = BitwardenVaultIdentity.resolveCanonicalEmail(vault)
+        val record = vault.encryptedMasterKey?.let { vaultSecrets.open(vault.id, Field.MASTER, it) }
+            ?: return UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
+        val (salt, storedMasterKey) = decodeMasterRecord(record, canonicalEmail)
+        val normalizedIterations = when (vault.kdfType) {
+            BitwardenVault.KDF_TYPE_PBKDF2 -> vault.kdfIterations.takeIf { it > 0 } ?: PBKDF2_DEFAULT_ITERATIONS
+            BitwardenVault.KDF_TYPE_ARGON2ID -> vault.kdfIterations.takeIf { it > 0 } ?: ARGON2_DEFAULT_ITERATIONS
+            else -> vault.kdfIterations
+        }
+        val normalizedMemory = vault.kdfMemory.takeIf { it != null && it > 0 } ?: ARGON2_DEFAULT_MEMORY_MB
+        val normalizedParallelism = vault.kdfParallelism.takeIf { it != null && it > 0 } ?: ARGON2_DEFAULT_PARALLELISM
+
+        // 派生主密钥
+        val masterKey = when (vault.kdfType) {
+            BitwardenVault.KDF_TYPE_ARGON2ID -> {
+                BitwardenCrypto.deriveMasterKeyArgon2(
+                    password = masterPassword,
+                    salt = salt,
+                    iterations = normalizedIterations,
+                    memory = normalizedMemory,
+                    parallelism = normalizedParallelism
+                )
+            }
+
+            BitwardenVault.KDF_TYPE_PBKDF2 -> {
+                BitwardenCrypto.deriveMasterKeyPbkdf2(
+                    password = masterPassword,
+                    salt = salt,
+                    iterations = normalizedIterations
+                )
+            }
+
+            else -> {
+                return UnlockResult.Error(strings.get(R.string.bitwarden_message_kdf_unsupported, vault.kdfType))
+            }
+        }
+
         try {
-            val unlockAppGeneration = SessionManager.lockGeneration.value
-            val snapshot = vaultDao.getVaultById(vaultId) ?: return@withContext UnlockResult.Error(strings.get(R.string.bitwarden_message_vault_missing))
-            val vault = vaultSecrets.migrate(database, snapshot, unlockAppGeneration)
-            val unlockEpoch = BitwardenAuthSessionGate.begin(authenticationScope(vault.serverUrl, vault.email))
-            val canonicalEmail = BitwardenVaultIdentity.resolveCanonicalEmail(vault)
-            val record = vault.encryptedMasterKey?.let { vaultSecrets.open(vault.id, Field.MASTER, it) }
-                ?: return@withContext UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
-            val (salt, storedMasterKey) = decodeMasterRecord(record, canonicalEmail)
-            val normalizedIterations = when (vault.kdfType) {
-                BitwardenVault.KDF_TYPE_PBKDF2 -> vault.kdfIterations.takeIf { it > 0 } ?: PBKDF2_DEFAULT_ITERATIONS
-                BitwardenVault.KDF_TYPE_ARGON2ID -> vault.kdfIterations.takeIf { it > 0 } ?: ARGON2_DEFAULT_ITERATIONS
-                else -> vault.kdfIterations
+            val derivedMasterKey = Base64.encodeToString(masterKey, Base64.NO_WRAP)
+            if (storedMasterKey != derivedMasterKey) {
+                return UnlockResult.Error(strings.get(R.string.ime_unlock_error))
             }
-            val normalizedMemory = vault.kdfMemory.takeIf { it != null && it > 0 } ?: ARGON2_DEFAULT_MEMORY_MB
-            val normalizedParallelism = vault.kdfParallelism.takeIf { it != null && it > 0 } ?: ARGON2_DEFAULT_PARALLELISM
-            
-            // 派生主密钥
-            val masterKey = when (vault.kdfType) {
-                BitwardenVault.KDF_TYPE_ARGON2ID -> {
-                    BitwardenCrypto.deriveMasterKeyArgon2(
-                        password = masterPassword,
-                        salt = salt,
-                        iterations = normalizedIterations,
-                        memory = normalizedMemory,
-                        parallelism = normalizedParallelism
-                    )
-                }
+            return UnlockResult.Success
+        } finally {
+            masterKey.fill(0)
+        }
+    }
 
-                BitwardenVault.KDF_TYPE_PBKDF2 -> {
-                    BitwardenCrypto.deriveMasterKeyPbkdf2(
-                        password = masterPassword,
-                        salt = salt,
-                        iterations = normalizedIterations
-                    )
-                }
-
-                else -> {
-                    return@withContext UnlockResult.Error(strings.get(R.string.bitwarden_message_kdf_unsupported, vault.kdfType))
-                }
+    private suspend fun authenticateVault(
+        vaultId: Long,
+        password: String?,
+        prompt: (suspend (Cipher) -> Unit)?,
+    ): UnlockResult = withContext(Dispatchers.IO) {
+        try {
+            val appGeneration = SessionManager.lockGeneration.value
+            val selection = synchronized(selectionMonitor) { selectionEpoch }
+            val generation = getVaultSessionGeneration(vaultId)
+            val snapshot = vaultDao.getVaultById(vaultId)
+                ?: return@withContext UnlockResult.Error(strings.get(R.string.bitwarden_message_vault_missing))
+            val scope = authenticationScope(snapshot.serverUrl, snapshot.email)
+            val epoch = BitwardenAuthSessionGate.begin(scope)
+            val vault = vaultSecrets.migrate(database, snapshot, appGeneration)
+            check(scope == authenticationScope(vault.serverUrl, vault.email))
+            val caller = currentCoroutineContext()
+            fun requireCurrent() {
+                caller.ensureActive()
+                check(SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == appGeneration)
+                check(getVaultSessionGeneration(vaultId) == generation && !isAccountMutationBlocked(vaultId))
+                check(synchronized(selectionMonitor) { selectionEpoch == selection })
+                check(!isNeverLockEnabled && !vault.encryptedAccessToken.isNullOrBlank())
             }
-
-            try {
-                val derivedMasterKey = Base64.encodeToString(masterKey, Base64.NO_WRAP)
-                if (storedMasterKey != derivedMasterKey) {
-                    return@withContext UnlockResult.Error(strings.get(R.string.ime_unlock_error))
-                }
-            
-                // 尝试从存储中恢复密钥
-                if (vault.encryptedEncKey != null && vault.encryptedMacKey != null) {
-                    try {
-                        val resumeCreates = shouldResumeLocalCreates(vault)
-                        val token = vault.encryptedAccessToken?.let { vaultSecrets.open(vault.id, Field.ACCESS, it) }
-                        val symmetricKey = vaultSecrets.accountKey(vault)
-                        if (!publishRecoveredVault(vault, symmetricKey, token, unlockAppGeneration, unlockEpoch)) {
-                            return@withContext UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
-                        }
-
-                        if (resumeCreates) requestLocalMutationSync(vault.id)
-                        return@withContext UnlockResult.Success
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (e: Exception) {
-                        Log.e(TAG, "密钥恢复失败，尝试重新登录")
+            if (password != null) {
+                val result = verifyPassword(vault, password)
+                if (result is UnlockResult.Error) return@withContext result
+            }
+            if (prompt != null) {
+                requireCurrent()
+                if (password != null) {
+                    check(!hasBiometrics(vaultId))
+                    biometrics.enroll(vault, prompt) { save ->
+                        check(BitwardenAuthSessionGate.publish(scope, epoch) {
+                            SessionManager.publishAtGeneration(appGeneration) {
+                                synchronized(biometricSettingsLock) {
+                                    requireCurrent()
+                                    check(vaultDao.getVaultForTransportPublication(vaultId) == vault)
+                                    save()
+                                    true
+                                }
+                            }
+                        } == true)
                     }
+                    return@withContext UnlockResult.Success
                 }
-                
-                // 密钥恢复失败，需要重新登录
-                UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
-            } finally {
-                masterKey.fill(0)
+                biometrics.verify(vault, prompt)
+                requireCurrent()
+            } else check(password != null)
+
+            if (vault.encryptedEncKey == null || vault.encryptedMacKey == null) {
+                return@withContext UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
             }
+            val resumeCreates = shouldResumeLocalCreates(vault)
+            val token = vault.encryptedAccessToken?.let { vaultSecrets.open(vault.id, Field.ACCESS, it) }
+            val key = vaultSecrets.accountKey(vault)
+            val published = publishRecoveredVault(vault, key, token, appGeneration, epoch) {
+                if (prompt != null) {
+                    requireCurrent()
+                    check(hasBiometrics(vaultId))
+                }
+            }
+            if (!published) return@withContext UnlockResult.Error(strings.get(R.string.legacy_ui_reauthenticate))
+            if (resumeCreates) requestLocalMutationSync(vault.id)
+            UnlockResult.Success
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: BitwardenKdfMemoryException) {
@@ -1910,7 +1980,11 @@ class BitwardenRepository(
             UnlockResult.Error(strings.get(R.string.bitwarden_message_kdf_memory))
         } catch (e: Exception) {
             Log.e(TAG, "解锁异常")
-            UnlockResult.Error(strings.get(R.string.bitwarden_message_unlock_failed))
+            UnlockResult.Error(strings.get(when {
+                prompt == null -> R.string.legacy_ui_reauthenticate
+                password != null -> R.string.biometric_cannot_enable
+                else -> R.string.biometric_auth_failed
+            }))
         }
     }
     
@@ -2003,6 +2077,7 @@ class BitwardenRepository(
             rememberedTwoFactorStore.clearAccount(scope)
             accountIdentityStore.clear(vaultId)
             success = logoutCurrent(vaultId)
+            if (success) retireBiometrics(vaultId)
         }
         success
     }
@@ -2724,6 +2799,18 @@ class BitwardenRepository(
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { Log.w(TAG, "Pending local create scheduling deferred"); false }
     }
+
+    internal suspend fun hasTransferCollision(vaultId: Long, incoming: List<PasswordEntry>) =
+        withContext(Dispatchers.IO) {
+            check(isVaultUnlocked(vaultId)) { strings.get(R.string.exchange_destination_unlock) }
+            syncService.hasTransferCollision(vaultId, incoming)
+        }
+
+    internal suspend fun transferTargets(vaultId: Long, ids: List<Long>): Map<Long, String> =
+        ids.chunked(800).flatMap { passwordEntryDao.getPasswordsByIds(it) }
+            .filter { !it.isDeleted && !it.isArchived && it.bitwardenVaultId == vaultId &&
+                !it.bitwardenCipherId.isNullOrBlank() && !it.bitwardenLocalModified }
+            .associate { it.id to requireNotNull(it.bitwardenCipherId) }
 
     /** Transfer retirement always binds the queued trash to the reviewed server revision. */
     internal suspend fun queueTransferredCipherDelete(
@@ -3617,8 +3704,12 @@ class BitwardenRepository(
      * - 适合安全环境下使用
      */
     var isNeverLockEnabled: Boolean
-        get() = (securePrefs?.getBoolean(KEY_NEVER_LOCK_BITWARDEN, false) ?: false)
-        set(value) { securePrefs?.edit()?.putBoolean(KEY_NEVER_LOCK_BITWARDEN, value)?.apply() }
+        get() = securePrefs?.getBoolean(KEY_NEVER_LOCK_BITWARDEN, false) == true && !biometrics.anyEnabled()
+        set(value) = synchronized(biometricSettingsLock) {
+            if (!value || !biometrics.anyEnabled()) {
+                securePrefs?.edit()?.putBoolean(KEY_NEVER_LOCK_BITWARDEN, value)?.apply()
+            }
+        }
     
     val lastSyncTime: Long
         get() = (securePrefs?.getLong(KEY_LAST_SYNC_TIME, 0) ?: 0)
@@ -3664,7 +3755,7 @@ class BitwardenRepository(
     }
 
     private suspend fun publishRecoveredVault(vault: BitwardenVault, key: SymmetricCryptoKey, token: String?,
-        appGeneration: Long, epoch: Long, automatic: Boolean = false): Boolean {
+        appGeneration: Long, epoch: Long, automatic: Boolean = false, validate: () -> Unit = {}): Boolean {
         var transferred = false
         try {
             return BitwardenAuthSessionGate.publish(authenticationScope(vault.serverUrl, vault.email), epoch) {
@@ -3674,6 +3765,7 @@ class BitwardenRepository(
                     database.runInTransaction {
                         val latest = vaultDao.getVaultForTransportPublication(vault.id)
                         check(latest == vault) { "Bitwarden account changed during unlock" }
+                        validate()
                         if (automatic) check(isNeverLockEnabled && !latest.isLocked && !isAccountMutationBlocked(vault.id))
                         database.attachmentDao().resetRetiredBitwardenDownloads(vault.id)
                         vaultDao.publishTransport(vault.copy(isLocked = false, updatedAt = System.currentTimeMillis()))

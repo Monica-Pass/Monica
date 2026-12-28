@@ -942,6 +942,7 @@ internal fun PasswordBatchMoveSheet(
                     PasswordBatchTransferProgressTracker.clear()
                     return@launch
                 }
+                var releaseTarget: (() -> Unit)? = null
                 try {
                     val bitwardenMoveTargetVaultId: Long? = when (target) {
                         is UnifiedMoveCategoryTarget.BitwardenVaultTarget -> target.vaultId
@@ -1025,10 +1026,17 @@ internal fun PasswordBatchMoveSheet(
                             bitwardenMoveTargetVaultId != null && !targetBitwardenIsPremium
                         ) {
                             selectedIds.toSet()
+                        } else if (bitwardenMoveTargetVaultId != null && effectiveAction == UnifiedMoveAction.MOVE) {
+                            selectedEntries.filter { it.bitwardenVaultId == bitwardenMoveTargetVaultId && !it.bitwardenCipherId.isNullOrBlank() }
+                                .mapTo(mutableSetOf()) { it.id }
                         } else {
                             emptySet()
                         }
                     )
+                    if (targetBitwardenVault != null && selectedEntries.isNotEmpty()) {
+                        releaseTarget = reserveBitwardenTransfer(context, targetBitwardenVault.id, selectedEntries,
+                            target, passwordTargetOverrides, effectiveAction == UnifiedMoveAction.COPY, viewModel, bitwardenRepository)
+                    }
                     if (hasMixedSelection || copyWithoutAttachments.isNotEmpty()) {
                         val result = executeMixedPasswordBatchMove(
                             context = context,
@@ -1095,7 +1103,7 @@ internal fun PasswordBatchMoveSheet(
                             )
                         }
                         if (effectiveAction == UnifiedMoveAction.COPY) {
-                            if (targetBitwardenVault != null && targetBitwardenIsPremium) {
+                            if (targetBitwardenVault != null) {
                                 completePasswordBatchBitwardenAttachments(
                                     context = context,
                                     idPairs = result.copiedPasswordIdPairs,
@@ -1115,10 +1123,11 @@ internal fun PasswordBatchMoveSheet(
                                     viewModel = viewModel
                                 )
                             }
-                        } else if (targetBitwardenVault != null && targetBitwardenIsPremium) {
+                        } else if (targetBitwardenVault != null) {
                             completePasswordBatchBitwardenAttachments(
                                 context = context,
-                                idPairs = selectedEntries.map { it.id to it.id },
+                                idPairs = selectedEntries.filterNot { it.id in copyWithoutAttachments }.map { it.id to it.id } +
+                                    result.copiedPasswordIdPairs,
                                 sourceEntries = selectedEntries,
                                 targetVault = targetBitwardenVault,
                                 preparedAttachments = preparedAttachments,
@@ -1299,7 +1308,7 @@ internal fun PasswordBatchMoveSheet(
                                     if (copiedIdPairs.isNotEmpty() && target.passwordBatchStorageKey()?.startsWith("mdbx:") == true) {
                                         viewModel.copyBoundTotpsForPasswordCopies(copiedIdPairs)
                                     }
-                                    if (targetBitwardenVault != null && targetBitwardenIsPremium) {
+                                    if (targetBitwardenVault != null) {
                                         completePasswordBatchBitwardenAttachments(
                                             context = context,
                                             idPairs = copiedIdPairs,
@@ -1547,7 +1556,7 @@ internal fun PasswordBatchMoveSheet(
                                 }
                             }
 
-                            if (targetBitwardenVault != null && targetBitwardenIsPremium) {
+                            if (targetBitwardenVault != null) {
                                 completePasswordBatchBitwardenAttachments(
                                     context = context,
                                     idPairs = selectedEntries.map { it.id to it.id },
@@ -1632,9 +1641,11 @@ internal fun PasswordBatchMoveSheet(
                     return@launch
                 } catch (e: Exception) {
                     val normalizedTotal = lastKnownTotal.coerceAtLeast(totalCount)
-                    val attachmentFailureCount = (e as? PasswordBatchAttachmentTransferException)
-                        ?.failedPasswordCount
-                        ?: 1
+                    val transferFailures = when (e) {
+                        is BitwardenBatchCompletionException -> e.failedPasswordCount + failedCount
+                        is PasswordBatchAttachmentTransferException -> e.failedPasswordCount
+                        else -> 1
+                    }
                     val preliminarySuccessCount = maxOf(
                         successCount,
                         (lastKnownProcessed - failedCount).coerceAtLeast(0)
@@ -1642,12 +1653,12 @@ internal fun PasswordBatchMoveSheet(
                     val normalizedFailedCount = if (failedCount > 0) {
                         maxOf(
                             failedCount,
-                            attachmentFailureCount,
+                            transferFailures,
                             normalizedTotal - preliminarySuccessCount
                         )
                             .coerceIn(0, normalizedTotal)
                     } else {
-                        maxOf(attachmentFailureCount, normalizedTotal - preliminarySuccessCount)
+                        maxOf(transferFailures, normalizedTotal - preliminarySuccessCount)
                             .coerceIn(0, normalizedTotal)
                     }
                     val inferredSuccessCount = preliminarySuccessCount
@@ -1680,6 +1691,8 @@ internal fun PasswordBatchMoveSheet(
                             context,
                             // U7/R-C：删源失败必须呈现"源保留"，不得只记日志。
                             when {
+                                e is BitwardenTransferConflict -> e.message
+                                e is BitwardenBatchCompletionException -> e.detail(context)
                                 e is PasswordBatchAttachmentTransferException ->
                                     context.getString(
                                         R.string.password_batch_attachment_failure,
@@ -1698,6 +1711,7 @@ internal fun PasswordBatchMoveSheet(
                         ).show()
                     }
                 } finally {
+                    releaseTarget?.invoke()
                     transferProgress = null
                     showProgressDialog = false
                     if (completedCleanly && successCount > 0 && failedCount == 0) {

@@ -333,6 +333,10 @@ internal suspend fun executePasswordCategoryFolderTransfer(
         entries = allSelectedPasswords,
         bitwardenVaults = bitwardenVaults,
         viewModel = passwordViewModel,
+        skipPasswordIds = if (action == UnifiedMoveAction.MOVE && targetBitwardenVaultId != null) {
+            allSelectedPasswords.filter { it.bitwardenVaultId == targetBitwardenVaultId && !it.bitwardenCipherId.isNullOrBlank() }
+                .mapTo(mutableSetOf()) { it.id }
+        } else emptySet(),
     )
     if (targetBitwardenVaultId != null && !targetBitwardenIsPremium &&
         preparedAttachments.totalAttachmentCount > 0
@@ -437,7 +441,12 @@ internal suspend fun executePasswordCategoryFolderTransfer(
 
     for ((contentIndex, content) in contents.withIndex()) {
         val target = targetByCategoryId.getValue(content.node.category.id)
+        var releaseTarget: (() -> Unit)? = null
         try {
+            if (targetBitwardenVault != null && content.passwords.isNotEmpty()) {
+                releaseTarget = reserveBitwardenTransfer(context, targetBitwardenVault.id, content.passwords,
+                    target, emptyMap(), action == UnifiedMoveAction.COPY, passwordViewModel, bitwardenRepository)
+            }
             val result = executeMixedPasswordBatchMove(
                 context = context,
                 action = action,
@@ -571,6 +580,11 @@ internal suspend fun executePasswordCategoryFolderTransfer(
 
                         else -> 0
                     }
+                } catch (error: BitwardenBatchCompletionException) {
+                    nodeSuccess = (nodeSuccess - error.failedPasswordCount).coerceAtLeast(0)
+                    nodeFailed += error.failedPasswordCount
+                    failureMessages += error.detail(context)
+                    0
                 } catch (error: PasswordBatchAttachmentTransferException) {
                     error.failedPasswordCount
                 }
@@ -595,6 +609,8 @@ internal suspend fun executePasswordCategoryFolderTransfer(
         } catch (error: Exception) {
             failedCount += content.itemCount
             failureMessages += (error.message ?: error::class.java.simpleName)
+        } finally {
+            releaseTarget?.invoke()
         }
         processedItems += content.itemCount
         onProgress(handledFolders + processedItems, totalWork)

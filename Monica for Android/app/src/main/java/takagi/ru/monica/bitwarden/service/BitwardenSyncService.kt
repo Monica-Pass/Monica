@@ -2471,7 +2471,7 @@ class BitwardenSyncService(
             digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes?.size ?: -1).array())
             if (bytes != null) try { digest.update(bytes) } finally { bytes.fill(0) }
         }
-        add(title); add(username); add(password); add(notes); add(otp); add(favorite?.toString()); add(folder); add(app.trim())
+        add(title); add(username); add(password); add(notes); add(otp); add(favorite?.toString()); add(folder?.ifEmpty { null }); add(app.trim())
         urls.forEach(::add)
         return java.util.Base64.getEncoder().encodeToString(digest.digest())
     }
@@ -2495,6 +2495,24 @@ class BitwardenSyncService(
             .distinct()
         return loginFingerprint(remoteTitle, remoteUsername, remotePassword, remoteNotes, remoteTotp,
             cipher.favorite, cipher.folderId, remoteAppPackage, remoteWebsites)
+    }
+
+    // Only veto a new create. Matching login fields cannot prove that attachments, history,
+    // passkeys or custom fields are covered, so never merge records or retire a source here.
+    internal suspend fun hasTransferCollision(vaultId: Long, incoming: List<PasswordEntry>): Boolean {
+        val candidates = incoming.filterNot { it.loginType.equals(LOGIN_TYPE_SSH_KEY, true) }
+        if (candidates.isEmpty()) return false
+        val proposed = hashSetOf<String>()
+        val titles = candidates.mapTo(hashSetOf()) { it.title }
+        for (entry in candidates) {
+            currentCoroutineContext().ensureActive()
+            if (localLoginFingerprints(entry).any { !proposed.add(it) }) return true
+        }
+        return passwordEntryDao.getByBitwardenVaultId(vaultId).any { existing ->
+            currentCoroutineContext().ensureActive()
+            existing.title in titles && !existing.loginType.equals(LOGIN_TYPE_SSH_KEY, true) &&
+                localLoginFingerprints(existing).any(proposed::contains)
+        }
     }
 
     private fun localLoginFingerprints(entry: PasswordEntry): Set<String> {

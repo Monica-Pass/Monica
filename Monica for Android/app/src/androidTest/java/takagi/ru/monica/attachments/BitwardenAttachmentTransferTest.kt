@@ -220,11 +220,17 @@ class BitwardenAttachmentTransferTest {
         try {
         MockWebServer().use { server ->
             val fixture = Fixture(server)
+            val restoreTransport = takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
+                .configureLoopbackHttpFixture(context, "http://127.0.0.1/", fixture.prefix)
             try {
                 fixture.initialize()
                 fixture.block()
             } finally {
-                fixture.cleanup()
+                try {
+                    fixture.cleanup()
+                } finally {
+                    restoreTransport()
+                }
             }
         }
         } finally {

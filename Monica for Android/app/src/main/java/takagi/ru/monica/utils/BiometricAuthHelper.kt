@@ -59,7 +59,8 @@ class BiometricAuthHelper(
     private class Request(
         val activity: FragmentActivity,
         val callbacks: AuthenticationCallbacks,
-        val info: BiometricPrompt.PromptInfo
+        val info: BiometricPrompt.PromptInfo,
+        val cipher: javax.crypto.Cipher?,
     ) {
         var armed = false
         var host: BiometricPromptHostFragment? = null
@@ -151,12 +152,22 @@ class BiometricAuthHelper(
         onCancel: () -> Unit,
         onNegativeButton: (() -> Unit)? = null,
     ) {
+        startAuthentication(activity, title, subtitle, description, negativeButtonText, onSuccess, onError,
+            onCancel, onNegativeButton, null)
+    }
+
+    @MainThread
+    internal fun startAuthentication(
+        activity: FragmentActivity, title: String, subtitle: String?, description: String?, negativeButtonText: String,
+        onSuccess: () -> Unit, onError: (Int, String) -> Unit, onCancel: () -> Unit,
+        onNegativeButton: (() -> Unit)?, cipher: javax.crypto.Cipher?,
+    ) {
         cancelAuthentication()
         owners[activity]?.get()?.takeIf { it !== this }?.cancelAuthentication()
         val pending = Request(
             activity,
             AuthenticationCallbacks(onSuccess, onError, onCancel, onNegativeButton),
-            promptInfoFor(title, subtitle, description, negativeButtonText)
+            promptInfoFor(title, subtitle, description, negativeButtonText), cipher
         )
         request = pending
         owners[activity] = WeakReference(this)
@@ -215,7 +226,8 @@ class BiometricAuthHelper(
                         if (!isCurrent(pending)) return
                         val current = pending.callbacks
                         retire(pending, cancelPrompt = false)
-                        if (BiometricAuthenticationPolicy.acceptsResult(result.authenticationType, Build.VERSION.SDK_INT)) {
+                        if (BiometricAuthenticationPolicy.acceptsResult(result.authenticationType, Build.VERSION.SDK_INT) &&
+                            (pending.cipher == null || result.cryptoObject?.cipher === pending.cipher)) {
                             current.onSuccess()
                         } else {
                             current.onError(BiometricPrompt.ERROR_UNABLE_TO_PROCESS, strings.get(R.string.biometric_not_available))
@@ -239,9 +251,10 @@ class BiometricAuthHelper(
                 }
             )
             pending.prompt = prompt
-            prompt.authenticate(pending.info)
+            if (pending.cipher == null) prompt.authenticate(pending.info)
+            else prompt.authenticate(pending.info, BiometricPrompt.CryptoObject(pending.cipher))
             pending.armed = request === pending
-        } catch (_: IllegalStateException) {
+        } catch (_: RuntimeException) {
             // Fragment attachment/state changes must return to password verification, not crash
             // or accept a callback queued by a partially started prompt.
             val notify = request === pending && ready(pending.activity)

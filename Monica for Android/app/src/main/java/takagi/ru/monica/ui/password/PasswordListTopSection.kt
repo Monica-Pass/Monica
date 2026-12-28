@@ -50,7 +50,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.haptic.hapticClick
-import takagi.ru.monica.bitwarden.ui.UnlockVaultDialog
+import takagi.ru.monica.ui.password.BitwardenDatabaseUnlockDialog
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
 import takagi.ru.monica.data.Category
@@ -628,34 +628,15 @@ internal fun PasswordListTopSection(
         )
 
         if (showBitwardenUnlockDialog && selectedBitwardenVault != null) {
-            UnlockVaultDialog(
-                email = selectedBitwardenVault.email,
-                onUnlock = { masterPassword ->
+            BitwardenDatabaseUnlockDialog(
+                vault = selectedBitwardenVault,
+                repository = bitwardenRepository,
+                isRequestCurrent = { showBitwardenUnlockDialog },
+                onDismiss = { showBitwardenUnlockDialog = false },
+                onUnlocked = {
                     showBitwardenUnlockDialog = false
-                    coroutineScope.launch {
-                        when (val result = bitwardenRepository.unlock(
-                            selectedBitwardenVault.id,
-                            masterPassword
-                        )) {
-                            is BitwardenRepository.UnlockResult.Success -> {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.current_database_unlocked),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-
-                            is BitwardenRepository.UnlockResult.Error -> {
-                                Toast.makeText(
-                                    context,
-                                    result.message,
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                    }
+                    Toast.makeText(context, R.string.current_database_unlocked, Toast.LENGTH_SHORT).show()
                 },
-                onDismiss = { showBitwardenUnlockDialog = false }
             )
         }
         if (showClearBitwardenCacheDialog && selectedBitwardenVaultId != null && clearCacheRiskSummary != null) {

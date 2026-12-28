@@ -903,6 +903,22 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         unlock(vaultId, masterPassword)
     }
 
+    internal fun onVaultUnlocked(vaultId: Long) {
+        viewModelScope.launch { loadUnlockedVault(vaultId) }
+    }
+
+    private suspend fun loadUnlockedVault(vaultId: Long) {
+        val vault = resolveVault(vaultId) ?: return
+        if (!repository.isVaultUnlocked(vaultId)) return
+        setUnlockState(vaultId, UnlockState.Unlocked)
+        if (_activeVault.value?.id == vaultId) {
+            _unlockState.value = UnlockState.Unlocked
+            _sendState.value = SendState.Idle
+            loadVaultData(vaultId)
+            maybeTriggerSilentAutoSync(vault, trigger = "unlock")
+        }
+    }
+
     fun unlock(vaultId: Long, masterPassword: String, onResult: ((Boolean) -> Unit)? = null) {
         val vault = resolveVault(vaultId) ?: run { onResult?.invoke(false); return }
         val isActiveVault = _activeVault.value?.id == vaultId
@@ -915,13 +931,7 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
             
             when (val result = repository.unlock(vault.id, masterPassword)) {
                 is BitwardenRepository.UnlockResult.Success -> {
-                    setUnlockState(vaultId, UnlockState.Unlocked)
-                    if (isActiveVault) {
-                        _unlockState.value = UnlockState.Unlocked
-                        _sendState.value = SendState.Idle
-                        loadVaultData(vault.id)
-                        maybeTriggerSilentAutoSync(vault, trigger = "unlock")
-                    }
+                    loadUnlockedVault(vault.id)
                     onResult?.invoke(true)
                     _events.emit(BitwardenEvent.ShowSuccess(strings.get(R.string.legacy_ui_vault_unlocked)))
                 }
@@ -1673,7 +1683,7 @@ class BitwardenViewModel(application: Application) : AndroidViewModel(applicatio
         get() = _isNeverLockEnabled.value
         set(value) { 
             repository.isNeverLockEnabled = value
-            _isNeverLockEnabled.value = value
+            _isNeverLockEnabled.value = repository.isNeverLockEnabled
         }
     
     val lastSyncTime: Long

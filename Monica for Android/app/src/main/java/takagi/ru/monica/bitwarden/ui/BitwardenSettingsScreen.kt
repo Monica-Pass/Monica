@@ -1,6 +1,16 @@
 package takagi.ru.monica.bitwarden.ui
 
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+import takagi.ru.monica.ui.password.BitwardenDatabaseUnlockDialog
+import takagi.ru.monica.utils.BiometricAuthHelper
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -404,6 +414,7 @@ fun BitwardenSettingsScreen(
                                 onAutoSyncChanged = { viewModel.isAutoSyncEnabled = it },
                                 isSyncOnWifiOnly = isSyncOnWifiOnly,
                                 onSyncOnWifiOnlyChanged = { viewModel.isSyncOnWifiOnly = it },
+                                activeVault = activeVault,
                                 canEnableNeverLock = activeVault != null,
                                 isNeverLockEnabled = isNeverLockEnabled,
                                 onNeverLockChanged = onNeverLockToggle,
@@ -453,6 +464,7 @@ fun BitwardenSettingsScreen(
                                 onAutoSyncChanged = { viewModel.isAutoSyncEnabled = it },
                                 isSyncOnWifiOnly = isSyncOnWifiOnly,
                                 onSyncOnWifiOnlyChanged = { viewModel.isSyncOnWifiOnly = it },
+                                activeVault = activeVault,
                                 canEnableNeverLock = activeVault != null,
                                 isNeverLockEnabled = isNeverLockEnabled,
                                 onNeverLockChanged = onNeverLockToggle,
@@ -552,16 +564,20 @@ fun BitwardenSettingsScreen(
 
     // 解锁对话框
     if (showUnlockDialog && vaultToUnlock != null) {
-        UnlockVaultDialog(
-            email = vaultToUnlock!!.email,
-            onUnlock = { password ->
-                viewModel.unlock(vaultToUnlock!!.id, password)
-                showUnlockDialog = false
-                vaultToUnlock = null
-            },
-            onDismiss = {
-                showUnlockDialog = false
-                vaultToUnlock = null
+        val vault = requireNotNull(vaultToUnlock)
+        fun closeUnlock() {
+            showUnlockDialog = false
+            vaultToUnlock = null
+        }
+        BitwardenDatabaseUnlockDialog(
+            vault = vault,
+            repository = BitwardenRepository.getInstance(context),
+            isRequestCurrent = { showUnlockDialog && vaultToUnlock?.id == vault.id },
+            onDismiss = ::closeUnlock,
+            onUnlocked = {
+                viewModel.onVaultUnlocked(vault.id)
+                closeUnlock()
+                Toast.makeText(context, R.string.legacy_ui_vault_unlocked, Toast.LENGTH_SHORT).show()
             },
         )
     }
@@ -1343,7 +1359,8 @@ fun SyncSettingsCard(
     pendingCount: Int = 0,
     conflictCount: Int = 0,
     failedCount: Int = 0,
-    onOpenSyncQueue: () -> Unit = {}
+    onOpenSyncQueue: () -> Unit = {},
+    activeVault: BitwardenVault? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(BitwardenGroupGap)) {
         SyncQueueEntryCard(pendingCount, failedCount, onOpenSyncQueue, last = false, conflictCount = conflictCount)
@@ -1370,17 +1387,67 @@ fun SyncSettingsCard(
 
         Spacer(Modifier.height(10.dp))
         BitwardenSectionTitle(stringResource(R.string.bitwarden_settings_security))
-
+        val context = LocalContext.current
+        val repository = remember { BitwardenRepository.getInstance(context) }
+        var anyBound by remember(activeVault) { mutableStateOf(repository.hasAnyBiometrics()) }
+        if (activeVault != null) key(activeVault.id) {
+            val activity = LocalActivity.current as? FragmentActivity
+            val scope = rememberCoroutineScope()
+            var bound by remember(activeVault) { mutableStateOf(repository.hasBiometrics(activeVault.id)) }
+            var enrolling by remember { mutableStateOf(false) }
+            var busy by remember { mutableStateOf(false) }
+            fun refresh() {
+                bound = repository.hasBiometrics(activeVault.id)
+                anyBound = repository.hasAnyBiometrics()
+            }
+            BitwardenSettingRow(
+                containerColor = bitwardenCardSurfaceColor(),
+                title = stringResource(R.string.biometric_unlock),
+                supporting = activeVault.email,
+                icon = Icons.Outlined.Fingerprint,
+                last = false,
+                checked = bound,
+                enabled = !busy && (bound || !isNeverLockEnabled),
+                onCheckedChange = { enable ->
+                    if (!enable) {
+                        busy = true
+                        scope.launch(Dispatchers.Main.immediate) {
+                            try {
+                                if (!repository.disableBiometrics(activeVault.id)) {
+                                    Toast.makeText(context, R.string.biometric_auth_failed, Toast.LENGTH_SHORT).show()
+                                }
+                            } finally {
+                                refresh()
+                                busy = false
+                            }
+                        }
+                    } else if (activity != null && BiometricAuthHelper(context).isStrongBiometricAvailable()) {
+                        enrolling = true
+                    } else {
+                        Toast.makeText(context, BiometricAuthHelper(context).getBiometricStatusMessage(), Toast.LENGTH_LONG).show()
+                    }
+                },
+                modifier = Modifier.testTag("bitwarden_biometric_unlock"),
+            )
+            if (enrolling) BitwardenDatabaseUnlockDialog(
+                vault = activeVault,
+                repository = repository,
+                isRequestCurrent = { enrolling && !isNeverLockEnabled },
+                onDismiss = { enrolling = false; refresh() },
+                onUnlocked = { enrolling = false; refresh() },
+                enrolling = true,
+            )
+        }
         BitwardenSettingRow(
             containerColor = bitwardenCardSurfaceColor(),
             title = stringResource(R.string.legacy_ui_never_lock),
             icon = Icons.Outlined.LockOpen,
             supporting = stringResource(R.string.legacy_ui_never_lock_hint),
-            first = true,
+            first = activeVault == null,
             last = true,
             checked = isNeverLockEnabled,
             onCheckedChange = onNeverLockChanged,
-            enabled = isNeverLockEnabled || canEnableNeverLock,
+            enabled = isNeverLockEnabled || (canEnableNeverLock && !anyBound),
             modifier = Modifier.testTag("bitwarden_never_lock"),
         )
     }

@@ -60,6 +60,7 @@ class BitwardenNeverLockSettingsInstrumentedTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(model.vaults.value.size + 2)
         compose.onNodeWithTag("bitwarden_sync_queue_entry").assertIsDisplayed()
         screenshot("full-settings-sync-$suffix")
+        compose.onNodeWithTag("bitwarden_biometric_unlock").performScrollTo().assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithTag("bitwarden_never_lock").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("bitwarden_never_lock").assertIsOn()
         compose.onNodeWithText(english.getString(R.string.legacy_ui_never_lock_warning)).assertDoesNotExist()
@@ -120,6 +121,7 @@ class BitwardenNeverLockSettingsInstrumentedTest {
     }
 
     private fun openConfirmation() {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("bitwarden_never_lock"))
         compose.onNodeWithTag("bitwarden_never_lock").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }

@@ -1,6 +1,9 @@
 package takagi.ru.monica.ui.password
 
 import android.app.KeyguardManager
+import androidx.activity.compose.LocalActivity
+import androidx.fragment.app.FragmentActivity
+import takagi.ru.monica.bitwarden.ui.authenticateBitwarden
 import android.os.PowerManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,6 +26,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.R
@@ -140,7 +144,26 @@ internal fun BitwardenDatabaseUnlockDialog(
     isRequestCurrent: () -> Boolean,
     onDismiss: () -> Unit,
     onUnlocked: (() -> Unit)? = null,
+    enrolling: Boolean = false,
 ) {
+    key(vault.id, enrolling) {
+        BitwardenUnlockContent(vault, repository, isRequestCurrent, onDismiss, onUnlocked, enrolling)
+    }
+}
+
+@Composable
+private fun BitwardenUnlockContent(
+    vault: BitwardenVault,
+    repository: BitwardenRepository,
+    isRequestCurrent: () -> Boolean,
+    onDismiss: () -> Unit,
+    onUnlocked: (() -> Unit)?,
+    enrolling: Boolean,
+) {
+    val activity = LocalActivity.current as? FragmentActivity
+    val offerBiometric = !enrolling && activity != null && repository.hasBiometrics(vault.id)
+    val generation = remember { SessionManager.lockGeneration.value }
+    val lockGeneration by SessionManager.lockGeneration.collectAsState()
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val keyboard = LocalSoftwareKeyboardController.current
@@ -166,36 +189,51 @@ internal fun BitwardenDatabaseUnlockDialog(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); active = false; password = ""; work?.cancel() }
     }
-    LaunchedEffect(current()) { if (!current()) close() }
+    LaunchedEffect(current(), lockGeneration) {
+        if (!current() || generation != lockGeneration) close()
+    }
     if (!active) return
+    fun submit(biometric: Boolean) {
+        if (busy || !active || !foreground() || !current() || generation != SessionManager.lockGeneration.value) return
+        if (biometric && !offerBiometric || !biometric && password.isEmpty()) return
+        val submitted = if (biometric) "" else password
+        password = ""
+        busy = true
+        failure = null
+        keyboard?.hide()
+        work = scope.launch(Dispatchers.Main.immediate) {
+            try {
+                val prompt: suspend (javax.crypto.Cipher) -> Unit = { cipher ->
+                    authenticateBitwarden(requireNotNull(activity), vault.email, cipher)
+                }
+                val result = when {
+                    enrolling -> repository.enableBiometrics(vault.id, submitted, prompt)
+                    biometric -> repository.unlockBiometric(vault.id, prompt)
+                    else -> repository.unlock(vault.id, submitted)
+                }
+                when (result) {
+                    BitwardenRepository.UnlockResult.Success -> if (active) {
+                        val complete = unlocked
+                        if (complete != null && current() && foreground() && (enrolling || repository.isVaultUnlocked(vault.id))) {
+                            active = false
+                            complete()
+                        } else close()
+                    }
+                    is BitwardenRepository.UnlockResult.Error -> if (active && current() && foreground()) failure = result.message
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
     M3IdentityVerifyDialog(
-        title = stringResource(R.string.legacy_ui_unlock_vault),
-        message = stringResource(R.string.legacy_ui_unlock_account_hint, vault.email),
+        title = stringResource(if (enrolling) R.string.biometric_unlock else R.string.legacy_ui_unlock_vault),
+        message = if (enrolling) vault.email else stringResource(R.string.legacy_ui_unlock_account_hint, vault.email),
         passwordValue = password,
         onPasswordChange = { if (!busy) { password = it; failure = null } },
         onDismiss = ::close,
-        onConfirm = {
-            if (!busy && active && foreground() && current() && password.isNotEmpty()) {
-                val submitted = password
-                password = ""; busy = true; failure = null; keyboard?.hide()
-                work = scope.launch {
-                    try {
-                        when (val result = repository.unlock(vault.id, submitted)) {
-                            BitwardenRepository.UnlockResult.Success -> if (active) {
-                                val complete = unlocked
-                                if (complete != null && current() && foreground() && repository.isVaultUnlocked(vault.id)) {
-                                    active = false
-                                    complete()
-                                } else close()
-                            }
-                            is BitwardenRepository.UnlockResult.Error -> if (active && current() && foreground()) failure = result.message
-                        }
-                    } catch (cancelled: CancellationException) { throw cancelled }
-                    finally { busy = false }
-                }
-            }
-        },
-        confirmText = stringResource(R.string.unlock),
+        onConfirm = { submit(false) },
+        confirmText = stringResource(if (enrolling) R.string.use_biometric else R.string.unlock),
         confirmIcon = Icons.Rounded.LockOpen,
         confirmEnabled = !busy && password.isNotEmpty(),
         busy = busy,
@@ -203,7 +241,8 @@ internal fun BitwardenDatabaseUnlockDialog(
         isPasswordError = failure != null,
         passwordErrorText = failure,
         icon = Icons.Default.Lock,
-        showBiometricSlot = false,
+        showBiometricSlot = offerBiometric,
+        onBiometricClick = if (offerBiometric) ({ submit(true) }) else null,
         modifier = Modifier.testTag("database-unlock-dialog"),
     )
 }

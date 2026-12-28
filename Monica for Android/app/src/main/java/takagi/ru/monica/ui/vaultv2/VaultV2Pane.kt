@@ -144,7 +144,7 @@ import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.bitwarden.sync.SyncStatus
 import takagi.ru.monica.bitwarden.sync.isUserVisibleSyncInProgress
 import takagi.ru.monica.bitwarden.ui.BitwardenAutoSyncEffect
-import takagi.ru.monica.bitwarden.ui.UnlockVaultDialog
+import takagi.ru.monica.ui.password.BitwardenDatabaseUnlockDialog
 import takagi.ru.monica.bitwarden.viewmodel.BitwardenViewModel
 import takagi.ru.monica.data.VaultListSort
 import takagi.ru.monica.data.AppSettings
@@ -4225,34 +4225,15 @@ fun VaultV2Pane(
 		}
 
 		if (showBitwardenUnlockDialog && selectedBitwardenVault != null) {
-			UnlockVaultDialog(
-				email = selectedBitwardenVault.email,
-				onUnlock = { masterPassword ->
+			BitwardenDatabaseUnlockDialog(
+				vault = selectedBitwardenVault,
+				repository = bitwardenRepository,
+				isRequestCurrent = { showBitwardenUnlockDialog },
+				onDismiss = { showBitwardenUnlockDialog = false },
+				onUnlocked = {
 					showBitwardenUnlockDialog = false
-					scope.launch {
-						when (val result = bitwardenRepository.unlock(
-							selectedBitwardenVault.id,
-							masterPassword
-						)) {
-							is BitwardenRepository.UnlockResult.Success -> {
-								Toast.makeText(
-									context,
-									screenStrings.get(R.string.current_database_unlocked),
-									Toast.LENGTH_SHORT
-								).show()
-							}
-
-							is BitwardenRepository.UnlockResult.Error -> {
-								Toast.makeText(
-									context,
-									result.message,
-									Toast.LENGTH_SHORT
-								).show()
-							}
-						}
-					}
+					Toast.makeText(context, R.string.current_database_unlocked, Toast.LENGTH_SHORT).show()
 				},
-				onDismiss = { showBitwardenUnlockDialog = false }
 			)
 		}
 
