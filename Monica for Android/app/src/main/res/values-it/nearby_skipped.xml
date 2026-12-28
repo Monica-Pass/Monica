@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">Elementi non sincronizzati (%1$d)</string>
+    <string name="nearby_skipped_hint">Consulta i dettagli e riprova dopo aver risolto i problemi.</string>
+    <string name="nearby_skip_blob">Estensione blob della passkey non supportata</string>
+    <string name="nearby_skip_archive">Data di archiviazione non valida</string>
+    <string name="nearby_skip_image">Immagine mancante</string>
+    <string name="nearby_skip_icon">Icona mancante</string>
+    <string name="nearby_skip_attachment">Allegato mancante</string>
+</resources>

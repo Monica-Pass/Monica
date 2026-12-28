@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">Itens não sincronizados (%1$d)</string>
+    <string name="nearby_skipped_hint">Consulte os detalhes, corrija os problemas e volte a sincronizar.</string>
+    <string name="nearby_skip_blob">Extensão blob da chave de acesso não suportada</string>
+    <string name="nearby_skip_archive">Data de arquivo inválida</string>
+    <string name="nearby_skip_image">Imagem em falta</string>
+    <string name="nearby_skip_icon">Ícone em falta</string>
+    <string name="nearby_skip_attachment">Anexo em falta</string>
+</resources>

@@ -52,6 +52,11 @@ struct State {
     // Local receive decisions, never part of Wire or the advertised content revision.
     #[serde(default)]
     ignored_deletions: BTreeMap<String, Clock>,
+    // Local scan exclusions are never serialized into Wire. A skipped row is still present.
+    #[serde(default)]
+    protected: BTreeSet<String>,
+    #[serde(default)]
+    protected_passkeys: BTreeSet<(String, String)>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -77,7 +82,10 @@ fn passkey_identity(record: &Record) -> Option<(String, String)> {
     if record.data["entry_type"].as_str() != Some("passkey") {
         return None;
     }
-    let payload = &record.data["payload"];
+    credential_identity(&record.data["payload"])
+}
+
+fn credential_identity(payload: &Value) -> Option<(String, String)> {
     let raw = payload["credential_id"].as_str()?.trim();
     let hex = raw.replace('-', "");
     let credential =
@@ -105,6 +113,43 @@ fn passkey_identity(record: &Record) -> Option<(String, String)> {
                 .unwrap_or_else(|| raw.to_owned())
         };
     Some((payload["rp_id"].as_str()?.to_ascii_lowercase(), credential))
+}
+
+fn protected(state: &State, record: &Record) -> bool {
+    state.protected.contains(&record.id)
+        || (!state.protected_passkeys.is_empty()
+            && passkey_identity(record).is_some_and(|id| state.protected_passkeys.contains(&id)))
+}
+
+// Retain the binding and its clock, including after an interrupted receive. Never
+// serialize the inaccessible payload or synthesize a tombstone from its absence.
+fn protect_rows(scan: &mut Scan, rows: &[Value]) -> Result<()> {
+    scan.state.protected.clear();
+    scan.state.protected_passkeys.clear();
+    if rows.len() > MAX_RECORDS {
+        return Err("replica_limit");
+    }
+    for row in rows {
+        let local = string(row, "local_id")?;
+        if local.is_empty() || local.len() > 256 || !scan.seen.insert(local.to_owned()) {
+            return Err("invalid_record");
+        }
+        if let Some(binding) = scan.state.bindings.get(local) {
+            let id = resolve(&scan.state, &binding.record_id);
+            scan.state.protected.insert(id);
+        }
+        if let Some(id) = row["global_id"].as_str().filter(|s| !s.is_empty()) {
+            if !peering::identifier(id) {
+                return Err("invalid_record");
+            }
+            let id = resolve(&scan.state, id);
+            scan.state.protected.insert(id);
+        }
+        if let Some(key) = credential_identity(row) {
+            scan.state.protected_passkeys.insert(key);
+        }
+    }
+    Ok(())
 }
 
 /// Filter the wire copy, never the local scan: omission is not a deletion.
@@ -152,6 +197,13 @@ fn export_wire(state: &State, skip_nonzero_passkeys: bool) -> Wire {
             state.aliases.clone()
         },
     }
+}
+
+fn filter_android_export(state: &State, wire: &mut Wire) {
+    wire.records
+        .retain(|_, r| !protected(state, r) && !needs_apply(state, r));
+    wire.aliases
+        .retain(|id, _| wire.records.contains_key(&resolve(state, id)));
 }
 
 struct Scan {
@@ -310,6 +362,9 @@ fn attach_alias(state: &mut State, left: &str, right: &str) -> Result<()> {
     } else {
         (right, left)
     };
+    if state.protected.remove(&alias) {
+        state.protected.insert(canonical.clone());
+    }
     state.aliases.insert(alias.clone(), canonical.clone());
     for target in state.aliases.values_mut() {
         if target == &alias {
@@ -545,7 +600,13 @@ fn commit(replica: &mut Replica, state: State) -> Result<()> {
 }
 fn revision(state: &State) -> Result<String> {
     let plain = Zeroizing::new(
-        serde_json::to_vec(&(&state.records, &state.aliases)).map_err(|_| "invalid_replica")?,
+        serde_json::to_vec(&(
+            &state.records,
+            &state.aliases,
+            &state.protected,
+            &state.protected_passkeys,
+        ))
+        .map_err(|_| "invalid_replica")?,
     );
     Ok(hash(&plain))
 }
@@ -564,10 +625,11 @@ fn binding_index(state: &State) -> BindingIndex<'_> {
 }
 
 fn needs_apply(state: &State, record: &Record) -> bool {
-    !state
-        .applied
-        .get(&record.id)
-        .is_some_and(|clock| dominates(clock, &record.clock))
+    !protected(state, record)
+        && !state
+            .applied
+            .get(&record.id)
+            .is_some_and(|clock| dominates(clock, &record.clock))
 }
 
 fn binding_active(state: &State, binding: &Binding) -> bool {
@@ -1055,7 +1117,12 @@ pub(super) fn request(value: &Value) -> Result<Value> {
             Ok(json!({}))
         }
         "replica_scan_end" => {
-            let scan = replica.scan.take().ok_or("scan_not_started")?;
+            let mut scan = replica.scan.take().ok_or("scan_not_started")?;
+            let rows = match value.get("protected_rows") {
+                None => &[][..],
+                Some(rows) => rows.as_array().ok_or("invalid_request")?.as_slice(),
+            };
+            protect_rows(&mut scan, rows)?;
             let locals = scan.locals.clone();
             commit(replica, finish_scan(scan)?)?;
             replica.locals = locals;
@@ -1156,10 +1223,15 @@ pub(super) fn request(value: &Value) -> Result<Value> {
             Ok(json!({}))
         }
         "replica_export" => {
-            let wire = export_wire(
+            let mut wire = export_wire(
                 &replica.state,
                 value["skip_nonzero_passkeys"].as_bool().unwrap_or(false),
             );
+            // Android must not relay an unapplied remote record (in particular
+            // one referencing missing assets) as a verified local snapshot.
+            if value["applied_only"].as_bool() == Some(true) {
+                filter_android_export(&replica.state, &mut wire);
+            }
             for record in wire.records.values() {
                 validate_portable_totp(&record.data)?;
             }
@@ -1220,6 +1292,15 @@ pub(super) fn request(value: &Value) -> Result<Value> {
             Ok(json!({"revision":replica.content_revision}))
         }
         "replica_pending" => {
+            // Per-call pagination only. Deferred clocks remain unacknowledged
+            // and are reconsidered on the next receive, including after restart.
+            let deferred: BTreeSet<String> = match value.get("deferred") {
+                None => BTreeSet::new(),
+                Some(ids) => serde_json::from_value(ids.clone()).map_err(|_| "invalid_request")?,
+            };
+            if deferred.len() > MAX_RECORDS {
+                return Err("replica_limit");
+            }
             let mut pending = Vec::new();
             let mut bytes = 0;
             let mut next_cursor = None;
@@ -1257,7 +1338,10 @@ pub(super) fn request(value: &Value) -> Result<Value> {
                 });
             }
             for record in records {
-                if record.id.as_str() <= after || !needs_apply(&replica.state, record) {
+                if record.id.as_str() <= after
+                    || deferred.contains(&record.id)
+                    || !needs_apply(&replica.state, record)
+                {
                     continue;
                 }
                 let bindings = index.get(&record.id);
@@ -1564,6 +1648,79 @@ mod tests {
         // Persisted caches have the same policy after restarting the process.
         let restored: State = serde_json::from_slice(&before).unwrap();
         assert_eq!(export_wire(&restored, true).records.len(), 1);
+    }
+
+    #[test]
+    fn deferred_first_page_does_not_starve_other_rows_or_acknowledge_them() {
+        let mut source = state("peer");
+        for n in 0..=MAX_BATCH_RECORDS {
+            let name = format!("row-{n:04}");
+            reconcile(&mut source, local(&name, &name, &name)).unwrap();
+        }
+        let (root, mut incoming) = receive_file(export_wire(&source, false));
+        let open = json!({"operation":"replica_open", "path":root.join("device.replica"),
+            "device_id":"device","key":peering::random_key()});
+        let handle = request(&open).unwrap()["handle"].as_u64().unwrap();
+        incoming["handle"] = json!(handle);
+        incoming["operation"] = json!("replica_merge");
+        request(&incoming).unwrap();
+        let mut page =
+            json!({"operation":"replica_pending","handle":handle,"dependency_order":true});
+        let first = request(&page).unwrap();
+        let ids: Vec<_> = first["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["record"]["id"].clone())
+            .collect();
+        assert_eq!(ids.len(), MAX_BATCH_RECORDS);
+        page["deferred"] = json!(ids);
+        let second = request(&page).unwrap();
+        assert_eq!(second["items"].as_array().unwrap().len(), 1);
+        assert_eq!(second["items"][0]["record"]["id"], "row-0256");
+        request(&json!({"operation":"replica_close","handle":handle})).unwrap();
+        let reopened = request(&open).unwrap()["handle"].as_u64().unwrap();
+        let retried = request(&json!({"operation":"replica_pending","handle":reopened})).unwrap();
+        assert_eq!(retried["total"], MAX_BATCH_RECORDS + 1);
+        assert_eq!(retried["items"][0]["record"]["id"], "row-0000");
+        request(&json!({"operation":"replica_close","handle":reopened})).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn skipped_rows_survive_rescan_and_exclude_cached_aliases_and_pending_versions() {
+        let mut s = state("device");
+        reconcile(&mut s, local("local", "old", "one")).unwrap();
+        reconcile(&mut s, local("good", "ok", "two")).unwrap();
+        let mut copy = local("copy", "copy", "copy");
+        copy.data = json!({"entry_type":"passkey","payload":{"credential_id":"YQ==","rp_id":"EXAMPLE.test"}});
+        reconcile(&mut s, copy).unwrap();
+        s.aliases.insert("z-old".into(), "old".into());
+        let mut scan = Scan {
+            state: s,
+            scopes: BTreeSet::from(["passwords".into()]),
+            seen: BTreeSet::from(["good".into(), "copy".into()]),
+            locals: BTreeMap::new(),
+        };
+        protect_rows(&mut scan, &[json!({"local_id":"local","global_id":"old","credential_id":"YQ","rp_id":"example.test"})]).unwrap();
+        let mut s = finish_scan(scan).unwrap();
+        assert!(!s.records["old"].deleted);
+        assert!(s.bindings.contains_key("local"));
+        let mut wire = export_wire(&s, true);
+        filter_android_export(&s, &mut wire);
+        assert_eq!(wire.records.keys().collect::<Vec<_>>(), vec!["ok"]);
+        assert!(wire.aliases.is_empty());
+        s.records
+            .get_mut("old")
+            .unwrap()
+            .clock
+            .insert("peer".into(), 1);
+        assert!(!needs_apply(&s, &s.records["old"]));
+        s.protected.clear();
+        assert!(needs_apply(&s, &s.records["old"]));
+        let mut wire = export_wire(&s, true);
+        filter_android_export(&s, &mut wire);
+        assert!(!wire.records.contains_key("old"));
     }
 
     #[test]

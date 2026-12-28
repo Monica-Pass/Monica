@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">%1$d 项未同步</string>
+    <string name="nearby_skipped_hint">查看详情，处理后重新同步。</string>
+    <string name="nearby_skip_blob">通行密钥的 blob 扩展暂不支持同步</string>
+    <string name="nearby_skip_archive">归档时间异常</string>
+    <string name="nearby_skip_image">缺少图片</string>
+    <string name="nearby_skip_icon">缺少图标</string>
+    <string name="nearby_skip_attachment">缺少附件</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">عدد العناصر غير المتزامنة %1$d</string>
+    <string name="nearby_skipped_hint">راجع التفاصيل وأعد المزامنة بعد معالجة العناصر.</string>
+    <string name="nearby_skip_blob">امتداد blob لمفتاح المرور غير مدعوم</string>
+    <string name="nearby_skip_archive">وقت الأرشفة غير صالح</string>
+    <string name="nearby_skip_image">الصورة مفقودة</string>
+    <string name="nearby_skip_icon">الأيقونة مفقودة</string>
+    <string name="nearby_skip_attachment">المرفق مفقود</string>
+</resources>

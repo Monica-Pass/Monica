@@ -47,6 +47,10 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     private val metadataAssets = DeviceMetadataAssets(app, database, security)
     private val images = takagi.ru.monica.util.ImageManager(app)
     private var assets: Map<String, List<DeviceVaultAsset>> = emptyMap()
+    var localSkips: List<NearbySkippedItem> = emptyList()
+        private set
+    var incomingSkips: List<NearbySkippedItem> = emptyList()
+        private set
     private var passkeyIssues: List<DevicePasskeySyncIssue> = emptyList()
     private var incomingAssets: DeviceAssetTransfer? = null
     private var preparedAssets: DeviceAssetTransfer? = null
@@ -100,7 +104,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         val settings = preferences.load()
         handle?.let { request("replica_close") }
         handle = null; sourceRevision = null; assets = emptyMap(); preparedAssets = null
-        passkeyIssues = emptyList(); primaryNativeId = null
+        passkeyIssues = emptyList(); primaryNativeId = null; localSkips = emptyList(); incomingSkips = emptyList()
         selectedDatabaseId = settings.databaseId
         val target = selectedDatabaseId?.let { "mdbx-$it" } ?: "local"
         // Each selected store owns an independent replica and logical writer. Never
@@ -126,7 +130,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         val nativeDatabases = selectedNativeDatabases()
         val revisions = nativeDatabases.map { preparingDeviceSync("mdbx_revision_${it.id}") { "${it.id}:${native.deviceSyncRevision(it.id)}" } }
         val marker = observed.toString() + revisions.joinToString(";")
-        if (!force && marker == sourceRevision) {
+        if (!force && marker == sourceRevision && localSkips.none { it.requiresFileRetry }) {
             lastRevisionCheck = checkedAt
             return
         }
@@ -135,6 +139,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         onProgress?.invoke(DeviceSyncProgress("preparing"))
         val local = mutableListOf<DevicePasswordSnapshot>()
         val issues = mutableListOf<DevicePasskeySyncIssue>()
+        val excluded = NearbyScanExclusions()
         if (selectedDatabaseId == null) {
             preparingDeviceSync("room_identities") { metadata.prepareIdentities() }
             local += database.withTransaction {
@@ -142,27 +147,35 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
                 val entries = passwords.getDeviceSyncLocalPasswords()
                 val fieldsById = if (entries.isEmpty()) emptyMap() else fields.getFieldsByEntryIds(entries.map { it.id }).groupBy { it.entryId }
                 val categoryNames = categories.getDeviceSyncCategories().associate { it.id to it.name }
-                entries.map { entry ->
-                    val data = preparingDeviceSync("room_password_${entry.id}") { metadata.password(entry, fieldsById[entry.id].orEmpty(), categoryNames[entry.categoryId].orEmpty()) }
-                    data.put("entry_type", identities[entry.id]?.second ?: "login")
-                    val snapshot = DevicePasswordSnapshot("local:${entry.id}", identities[entry.id]?.first.orEmpty(), "local", DevicePasswordShape.guard(entry, data), entry.isDeleted, data)
-                    withLocalAssets(snapshot, attachments.getAllByParent(entry.id).filter { !it.isDeleted || entry.isDeleted })
+                entries.mapNotNull { entry ->
+                    excluded.scan("local:${entry.id}", identities[entry.id]?.first, entry.title) {
+                        val data = preparingDeviceSync("room_password_${entry.id}") { metadata.password(entry, fieldsById[entry.id].orEmpty(), categoryNames[entry.categoryId].orEmpty()) }
+                        data.put("entry_type", identities[entry.id]?.second ?: "login")
+                        val snapshot = DevicePasswordSnapshot("local:${entry.id}", identities[entry.id]?.first.orEmpty(), "local", DevicePasswordShape.guard(entry, data), entry.isDeleted, data)
+                        withLocalAssets(snapshot, attachments.getAllByParent(entry.id).filter { !it.isDeleted || entry.isDeleted })
+                    }
                 }
             }.toMutableList()
             val folderNames = categories.getDeviceSyncCategories().associate { it.id to it.name }
             val vaultIds = vaultIdentities()
             secureItems.getDeviceSyncLocalItems().forEach { item ->
-                val data = preparingDeviceSync("room_item_${item.id}") { metadata.secure(item, folderNames[item.categoryId].orEmpty()) }
                 val address = "secure:${item.id}"
-                local += withLocalAssets(DevicePasswordSnapshot(address, vaultIds[address].orEmpty(), "secure", DevicePasskeyShape.guard(data) + ":" + item.isDeleted, item.isDeleted, data),
-                    attachments.getAllBySecureItem(item.id).filter { !it.isDeleted || item.isDeleted })
+                excluded.scan(address, vaultIds[address], item.title) {
+                    val data = preparingDeviceSync("room_item_${item.id}") { metadata.secure(item, folderNames[item.categoryId].orEmpty()) }
+                    withLocalAssets(DevicePasswordSnapshot(address, vaultIds[address].orEmpty(), "secure", DevicePasskeyShape.guard(data) + ":" + item.isDeleted, item.isDeleted, data),
+                        attachments.getAllBySecureItem(item.id).filter { !it.isDeleted || item.isDeleted })
+                }?.let(local::add)
             }
             passkeys.getAllPasskeysSync().filter { it.isDeviceSyncLocal() }.forEach { item ->
-                val data = preparingDeviceSync("room_passkey_${item.id}") { localPasskey(item) }
                 val address = "passkey:${item.id}"
-                val exported = DevicePasswordSnapshot(address, vaultIds[address] ?: DevicePasskeyShape.identity(item), "passkeys", DevicePasskeyShape.guard(data), false, data)
-                local += exported
-                DevicePasskeySyncIssue.from(exported, item.signCount)?.let(issues::add)
+                val global = vaultIds[address] ?: DevicePasskeyShape.identity(item)
+                excluded.scan(address, global, item.rpName.ifBlank { item.rpId }, item) {
+                    val data = preparingDeviceSync("room_passkey_${item.id}") { localPasskey(item) }
+                    DevicePasswordSnapshot(address, global, "passkeys", DevicePasskeyShape.guard(data), false, data)
+                }?.let { exported ->
+                    local += exported
+                    DevicePasskeySyncIssue.from(exported, item.signCount)?.let(issues::add)
+                }
             }
             categories.getDeviceSyncCategories().filter { it.isMonicaLocalCategory() }.forEach { category ->
                 val data = preparingDeviceSync("room_folder_${category.id}") { metadata.folder(category) }
@@ -176,8 +189,29 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             local += exported
             issues += exported.mapNotNull { entry -> DevicePasskeySyncIssue.from(entry) }
         }
+        val sources = local.flatMap { it.assets }.groupBy { it.id }
+        if (selectedDatabaseId == null) {
+            // Check all copies before deferring an owner. A healthy duplicate can supply the bytes.
+            val present = sources.filterValues { copies ->
+                copies.any { asset ->
+                    when {
+                        asset.local != null -> !asset.local.wrappedCek.isNullOrBlank() && attachmentStorage.exists(asset.local.localPath)
+                        asset.metadata != null -> metadataAssets.exists(asset.metadata)
+                        else -> true
+                    }
+                }
+            }.keys
+            local.removeAll { row -> excluded.missingSource(row, present) }
+            // Preserve the actionable failure and retry cadence for a wholly unreadable export.
+            if (!force && local.isEmpty()) excluded.firstAssetFailure?.let { throw it }
+        }
         normalizeNativeReferences(local)
-        assets = local.flatMap { it.assets }.groupBy { it.id }
+        // A skipped row may still hold the only readable copy of a shared attachment.
+        // Only retain such a source if another transferable row references the same digest.
+        assets = if (excluded.notices.isEmpty()) sources else {
+            val required = local.asSequence().flatMap { it.assets.asSequence() }.map { it.id }.toSet()
+            sources.filterKeys { it in required }
+        }
         primaryNativeId = selectedDatabaseId
         request("replica_scan_begin") { put("scopes", ExactJson.arrayValue(if (selectedDatabaseId == null) listOf("local", "secure", "passkeys", "folders", "metadata", "steam") else nativeDatabases.map { "mdbx:${it.id}" })) }
         var batch = ExactJson.arrayValue()
@@ -195,7 +229,10 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
             if(index % 64 == 0 || index == local.lastIndex) onProgress?.invoke(DeviceSyncProgress("preparing", (index + 1).toLong(), local.size.toLong()))
         }
         flush()
-        request("replica_scan_end")
+        currentCoroutineContext().ensureActive()
+        check(SessionManager.isUnlocked.value) { "device_sync_locked" }
+        request("replica_scan_end") { put("protected_rows", excluded.rows) }
+        localSkips = excluded.notices.toList()
         passkeyIssues = issues.toList()
         observedChanges = observed
         lastRevisionCheck = checkedAt
@@ -211,7 +248,11 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
 
     private fun revisionStamp(result: JSONObject): String = result.getString("revision") + if (result.optBoolean("pending")) "~pending" else ""
 
-    suspend fun revision(): String = gate.withLock { reconcile(); revisionStamp(request("replica_revision")) }
+    suspend fun revision(retryFiles: Boolean = false): String = gate.withLock {
+        if (retryFiles && localSkips.any { it.requiresFileRetry }) sourceRevision = null
+        reconcile()
+        revisionStamp(request("replica_revision"))
+    }
 
     suspend fun currentPasskeyIssues(): List<DevicePasskeySyncIssue> = gate.withLock { reconcile(); passkeyIssues }
 
@@ -219,7 +260,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         preparedAssets = null
         reconcile()
         check(directory.mkdirs() || directory.isDirectory)
-        val result = request("replica_export") { put("path", File(directory, "changes.mdbxsync").absolutePath); put("skip_nonzero_passkeys", true) }
+        val result = request("replica_export") { put("path", File(directory, "changes.mdbxsync").absolutePath); put("skip_nonzero_passkeys", true); put("applied_only", true) }
         val transfer = DeviceAssetTransfer(directory, result.getString("content_key"))
         val ids = result.getJSONArray("asset_ids").let { list -> (0 until list.length()).map(list::getString).toSet() }
         val outgoingAssets = assets.filterKeys { it in ids }.values
@@ -239,6 +280,8 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         reconcile(force = true)
         incomingAssets = DeviceAssetTransfer(directory, peer.getJSONObject("pairing").getString("content_key"))
         var localAssetCache: File? = null
+        val deferred = linkedMapOf<String, NearbySkippedItem>()
+        incomingSkips = emptyList()
         var changed = 0
         var retries = 0
         try {
@@ -279,13 +322,21 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
         while (true) {
             currentCoroutineContext().ensureActive()
             check(SessionManager.isUnlocked.value) { "device_sync_locked" }
-            val page = request("replica_pending") { put("dependency_order",true) }
+            val page = request("replica_pending") {
+                put("dependency_order", true)
+                if (deferred.isNotEmpty()) put("deferred", ExactJson.arrayValue(deferred.keys.toList()))
+            }
             val pending = page.getJSONArray("items")
             val total = changed.toLong() + page.getLong("total")
             if (pending.length() == 0) break
             for (index in 0 until pending.length()) {
                 val record = pending.getJSONObject(index).getJSONObject("record")
-                if (!record.getBoolean("deleted") || record.getJSONObject("data").optBoolean("trashed")) DeviceVaultShape.validate(record.getJSONObject("data"))
+                val data = record.getJSONObject("data")
+                if (record.getBoolean("deleted") && !data.optBoolean("trashed")) continue
+                val issue = nearbyIncomingIssue(data, primaryNativeId == null) { id ->
+                    incomingAssets?.contains(id) == true || fallbackAssets?.contains(id) == true
+                }
+                if (issue != null) deferred[record.getString("id")] = issue
             }
             val acknowledgments = ExactJson.arrayValue()
             var raced = false
@@ -296,6 +347,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
                 val localId = item.optString("local_id").takeUnless { it.isBlank() || it == "null" }
                 val expected = item.optString("expected_guard").takeUnless { it == "null" }
                 val id = record.getString("id")
+                if (id in deferred) continue
                 val original = record.getJSONObject("data")
                 val nativeScope = when {
                     localId?.startsWith("mdbx:") == true -> localId.split(':',limit=3).take(2).joinToString(":")
@@ -333,12 +385,17 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
                 changed++
                 onProgress?.invoke(DeviceSyncProgress("applying", changed.toLong(), total))
             }
+            currentCoroutineContext().ensureActive()
+            check(SessionManager.isUnlocked.value) { "device_sync_locked" }
             if (acknowledgments.length() > 0) request("replica_applied_batch") { put("items", acknowledgments) }
             if (raced) { if (++retries > 4) throw LanSyncException("passwords_changing"); reconcile(force = true) }
         }
         selectedNativeDatabases().forEach { native.resolveDeviceSyncRelations(it.id,ensureNativePasskeyTargets(it.id)) }
         refreshProjections()
+        currentCoroutineContext().ensureActive()
+        check(SessionManager.isUnlocked.value) { "device_sync_locked" }
         metadata.repairBindings()
+        incomingSkips = deferred.values.toList()
         changed
         } finally {
             incomingAssets = null
@@ -792,7 +849,7 @@ internal class DevicePasswordSyncProvider(context: Context, private val security
     suspend fun pause() = gate.withLock {
         handle?.let { request("replica_close") }
         handle = null; sourceRevision = null; primaryNativeId = null; preparedAssets = null; incomingAssets = null; fallbackAssets = null
-        assets = emptyMap(); passkeyIssues = emptyList()
+        assets = emptyMap(); passkeyIssues = emptyList(); localSkips = emptyList(); incomingSkips = emptyList()
         withContext(Dispatchers.Main) { viewModels.clear(); projection = null }
     }
 }

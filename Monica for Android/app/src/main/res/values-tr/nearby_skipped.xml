@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">Eşitlenmeyen öğeler (%1$d)</string>
+    <string name="nearby_skipped_hint">Ayrıntılara bakın ve sorunları giderdikten sonra yeniden eşitleyin.</string>
+    <string name="nearby_skip_blob">Geçiş anahtarının blob uzantısı desteklenmiyor</string>
+    <string name="nearby_skip_archive">Arşivleme zamanı geçersiz</string>
+    <string name="nearby_skip_image">Görsel eksik</string>
+    <string name="nearby_skip_icon">Simge eksik</string>
+    <string name="nearby_skip_attachment">Ek eksik</string>
+</resources>

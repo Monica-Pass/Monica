@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">Не синхронизировано (%1$d)</string>
+    <string name="nearby_skipped_hint">Проверьте подробности и повторите синхронизацию после исправления ошибок.</string>
+    <string name="nearby_skip_blob">Расширение blob ключа доступа не поддерживается</string>
+    <string name="nearby_skip_archive">Неверное время архивации</string>
+    <string name="nearby_skip_image">Нет изображения</string>
+    <string name="nearby_skip_icon">Нет значка</string>
+    <string name="nearby_skip_attachment">Нет вложения</string>
+</resources>

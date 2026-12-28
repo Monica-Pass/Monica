@@ -33,11 +33,16 @@ import takagi.ru.monica.ui.components.SettingsContentRow
 import java.text.DateFormat
 import java.util.Date
 
+private fun DeviceSyncState.showSkippedItems() =
+    appVisible && phase != "locked" && skippedItems.isNotEmpty()
+
 internal fun nearbyStageLabel(context: Context, state: DeviceSyncState): String = context.getString(when {
     state.phase == "cancelling" -> R.string.nearby_status_cancelling
     state.phase == "cancelled" -> R.string.nearby_status_cancelled
     state.error != null -> if (state.failureStage == "preparing") R.string.nearby_status_prepare_failed else R.string.nearby_status_failed
     !state.appVisible -> R.string.nearby_status_background
+    state.showSkippedItems() && state.progress == null && !state.manualSync && !state.pairing &&
+        state.deletionReview == null && state.passkeyReview == null && state.activeConnections == 0 -> R.string.nearby_skipped_count
     state.phase == "waiting_for_app" -> R.string.nearby_status_waiting_apps
     state.deletionReview != null -> R.string.nearby_deletion_review_title
     state.passkeyReview != null -> R.string.nearby_status_review
@@ -58,7 +63,7 @@ internal fun nearbyStageLabel(context: Context, state: DeviceSyncState): String 
             else -> R.string.nearby_status_ready
         }
     }
-})
+}, state.skippedItems.size)
 
 internal fun nearbyNextStep(context: Context, state: DeviceSyncState): String = context.getString(when {
     state.phase == "cancelling" -> R.string.nearby_hint_cancelling
@@ -86,6 +91,7 @@ internal fun nearbyNextStep(context: Context, state: DeviceSyncState): String = 
     state.phase == "received" && DeviceSyncEditGate.isEditing -> R.string.nearby_hint_editing
     state.progress?.stage == "preparing" || state.phase == "preparing" -> R.string.nearby_hint_preparing
     state.activeConnections > 0 || state.phase in setOf("transferring", "applying", "received", "confirming") -> R.string.nearby_hint_transfer
+    state.showSkippedItems() && !state.manualSync && !state.pairing -> R.string.nearby_skipped_hint
     state.peers.isEmpty() -> R.string.device_sync_no_devices
     !state.enabled && !state.manualSync -> R.string.nearby_manual_both_hint
     else -> R.string.nearby_hint_connect
@@ -255,6 +261,44 @@ internal fun nearbyDiagnostics(context: Context, state: DeviceSyncState, databas
 }
 
 @Composable
+private fun NearbySkippedItems(items: List<NearbySkippedItem>) {
+    val pageSize = 5
+    var page by remember(items) { mutableIntStateOf(0) }
+    val start = page * pageSize
+    val end = minOf(start + pageSize, items.size)
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.nearby_skipped_count, items.size), style = MaterialTheme.typography.titleMedium)
+            for (item in items.subList(start, end)) {
+                val reason = when (item.reason) {
+                    NearbySkippedItem.Reason.BLOB -> R.string.nearby_skip_blob
+                    NearbySkippedItem.Reason.ARCHIVE -> R.string.nearby_skip_archive
+                    NearbySkippedItem.Reason.IMAGE -> R.string.nearby_skip_image
+                    NearbySkippedItem.Reason.ICON -> R.string.nearby_skip_icon
+                    NearbySkippedItem.Reason.ATTACHMENT -> R.string.nearby_skip_attachment
+                }
+                Column {
+                    Text(item.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(reason), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (items.size > pageSize) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ page-- }, enabled = page > 0) {
+                        Icon(Icons.Default.KeyboardArrowLeft, stringResource(R.string.previous))
+                    }
+                    Text("${start + 1}–$end / ${items.size}")
+                    IconButton({ page++ }, enabled = end < items.size) {
+                        Icon(Icons.Default.KeyboardArrowRight, stringResource(R.string.next))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun ColumnScope.NearbySyncDetails(state: DeviceSyncState, database: String, copy: (String) -> Unit,
     suppressPasskeyNotice: (Boolean) -> Unit = {}, refreshPasskeys: () -> Unit = {}, viewPasskeys: () -> Unit = {}) {
     val context = LocalContext.current
@@ -265,11 +309,15 @@ internal fun ColumnScope.NearbySyncDetails(state: DeviceSyncState, database: Str
     if (state.error != null) Text(stringResource(R.string.nearby_diagnostic_failure, state.error, state.failureOperation.ifEmpty { "-" }),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     if (state.appVisible && state.phase != "locked" && state.failureRecordName.isNotEmpty() && state.error != null) {
-        if (state.failureOperation in setOf("local_attachment", "metadata_attachment")) {
+        if (state.failureOperation == "local_image" || state.failureOperation == "local_icon") {
+            val reason = if (state.failureOperation == "local_image") R.string.nearby_skip_image else R.string.nearby_skip_icon
+            Text("${stringResource(reason)} · ${state.failureRecordName}")
+        } else if (state.failureOperation in setOf("local_attachment", "metadata_attachment")) {
             Text("${stringResource(R.string.attachments)} · ${state.failureRecordName}")
         } else Text(stringResource(R.string.device_sync_failed_record, state.failureRecordName))
     }
     if (state.retryInSeconds > 0) Text(stringResource(R.string.nearby_diagnostic_retry, state.retryInSeconds))
+    if (state.showSkippedItems()) NearbySkippedItems(state.skippedItems)
     val diagnostics = nearbyDiagnostics(context, state, database, stringResource(network))
     Button({ copy(diagnostics) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.device_sync_copy_diagnostics)) }
     SettingsPanelGroup(stringResource(R.string.device_sync_passkey_title)) {

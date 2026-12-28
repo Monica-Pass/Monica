@@ -33,6 +33,7 @@
 
 ### 数据库同步与性能
 
+- 附近同步可继续传输正常条目。带 blob 扩展的通行密钥、归档时间异常或缺少图片、图标和附件的本地条目会保留，详情中可查看原因。修复后可重新同步。 [#234](https://github.com/Monica-Pass/Monica/issues/234)
 - **KeePass（KDBX）。** 解锁 Monica 后可用保存的凭据重新打开已接入的库。主动锁定的库仍需验证，锁定前打开的编辑页也会失去写入权限。重新接入同一路径时核对密钥文件。同步冲突就在发起同步的页面处理；遇到远端版本变化会核对内容，保留双方的冲突修改。WebDAV 新建时防止覆盖同名文件，上传前核对远端内容，并遵守服务器指定的重试时间。403 会明确提示权限问题，与 401 认证失败区分。新建或打开 KeePass、MDBX 库时可复用全量备份的 WebDAV 登录信息，目录和主密码仍可独立设置。
 - 减少 Google Drive 新建小型 KDBX 和首次写入时的网络往返，保留回读校验。OneDrive 新建后也会回读，写回须有远端版本，并按服务端返回的范围续传。
 - **MDBX。** 加快首次打开、前台保存、历史目录同步和批量导入，减少重复刷新，网络中断后可继续同步。启用自动同步后，解锁、回到前台或重新进入远程库时会检查更新；也可在「全部」列表手动同步。导入前检查设备是否能读取目标库和文件夹，修复旧 UUID 导入卡住和无权读取的验证器仍写入的问题。已无法读取的 MDBX 条目请换用符合要求的设备，或将原始文件导入新的 Sky 或 Multi 库。附件更新中断时保留原文件和关联，多凭据条目核对后才允许整组编辑或删除。修复部分含特殊自定义字段或 SSH 密钥的导入条目无法打开，以及远端删除未知类型条目后本地仍有只读副本的问题。
@@ -78,6 +79,7 @@
 
 ### Database sync and performance
 
+- Nearby sync continues with other items when a local passkey has blob extensions, an archive time is invalid, or an image, icon or attachment is missing. Check the details for affected items and retry after repair. [#234](https://github.com/Monica-Pass/Monica/issues/234)
 - **KeePass (KDBX).** Unlocking Monica can reopen connected databases with saved credentials. Manually locked databases still require verification, and locking Monica revokes write access from open editors. Reconnecting to the same path checks the key file. Resolve conflicts where you started sync. Monica checks contents when remote versions change and preserves conflicting edits. WebDAV creation protects existing files, uploads check remote content, and retries follow server instructions. HTTP 403 identifies access problems separately from HTTP 401 authentication failures. When creating or opening a KeePass or MDBX database, you can reuse WebDAV backup credentials and set the directory and master password separately.
 - Creating or first writing a small KDBX file on Google Drive takes fewer network requests and still verifies the file by reading it back. OneDrive also verifies new files, requires a remote version for writes and follows the server's resume ranges.
 - **MDBX.** Faster first opens, foreground saves, history sync and bulk imports, with fewer list refreshes and resumable sync. If auto-sync is enabled, Monica checks for updates on unlock, foregrounding and re-entry. You can also sync from the All list. Imports verify read access in the destination vault and folder. Fixed stalled imports of older UUIDs and writes of authenticators the device could not read. If an existing MDBX entry cannot be read on this device, use a supported device or import the original file into a new Sky or Multi vault. Interrupted attachment updates preserve the originals. Editing or deleting a group of credentials requires validating the group first. Fixed some imported entries with custom fields or SSH keys failing to open, and stale read-only copies of unknown items deleted on another client.

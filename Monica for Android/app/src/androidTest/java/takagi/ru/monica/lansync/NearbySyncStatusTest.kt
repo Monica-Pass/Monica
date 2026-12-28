@@ -105,6 +105,27 @@ class NearbySyncStatusTest {
     @Test fun progress_failure_and_completion_keep_device_cards_in_place() = stableLayout(1f)
     @Test fun large_text_keeps_device_cards_in_place() = stableLayout(1.5f)
 
+    @Test fun partialSyncListsAffectedItemsOnlyWhileVisibleAndUnlocked() {
+        SessionManager.markUnlocked()
+        val items = List(6) { NearbySkippedItem("Fixture-$it", NearbySkippedItem.Reason.IMAGE) }
+        val initial = DeviceSyncState(phase = "completed", skippedItems = items)
+        val state = mutableStateOf(initial)
+        compose.setContent { MonicaTheme { NearbySyncContent(state.value, NearbySyncActions(), emptyList()) } }
+        compose.onNodeWithTag("nearby-status-title")
+            .assertTextEquals(compose.activity.getString(R.string.nearby_skipped_count, 6))
+        compose.onNodeWithText(text(R.string.nearby_view_diagnostics)).performScrollTo().performClick()
+        compose.onNodeWithText("Fixture-0").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Fixture-5").assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.next)).performScrollTo().performClick()
+        compose.onNodeWithText("Fixture-5").performScrollTo().assertIsDisplayed()
+        assertFalse(nearbyDiagnostics(compose.activity, initial, "local", "test").contains("Fixture-"))
+        compose.runOnIdle { state.value = initial.copy(appVisible = false) }
+        compose.onNodeWithText("Fixture-5").assertDoesNotExist()
+        compose.runOnIdle { state.value = initial.copy(phase = "locked") }
+        compose.onNodeWithText("Fixture-0").assertDoesNotExist()
+        compose.onNodeWithText("Fixture-5").assertDoesNotExist()
+    }
+
     @Test fun diagnostics_show_live_state_and_copy_actionable_failure_without_secrets() {
         SessionManager.markUnlocked()
         val initial = DeviceSyncState(enabled = false, phase = "transferring", manualSync = true,

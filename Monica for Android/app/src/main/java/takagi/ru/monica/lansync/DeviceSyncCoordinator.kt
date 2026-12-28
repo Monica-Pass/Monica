@@ -40,7 +40,8 @@ internal data class DeviceSyncState(
     val passkeyDiagnosticIssues: List<DevicePasskeySyncIssue>? = null,
     val checkingPasskeys: Boolean = false, val passkeyDiagnosticFailed: Boolean = false,
     val appVisible: Boolean = true, val nearbyAppCount: Int = 0, val nearbyDiscoveryAvailable: Boolean = true,
-    val deletionReview: DeviceDeletionReview? = null
+    val deletionReview: DeviceDeletionReview? = null,
+    val skippedItems: List<NearbySkippedItem> = emptyList()
 ) {
     override fun toString() = "DeviceSyncState(phase=$phase, error=$error, operation=$failureOperation)"
 }
@@ -91,6 +92,11 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
     private var failureKind = ""
     private var failureOperation = ""
     private var failureRecordName = ""
+    private var retryFiles = false
+    private var skippedItems: List<NearbySkippedItem> = emptyList()
+    private fun updateSkippedItems() {
+        skippedItems = if (appVisible.value && SessionManager.isUnlocked.value) data.localSkips + data.incomingSkips else emptyList()
+    }
     private var loadAfter = 0L
     private var running: Job? = null
     private var multicast: WifiManager.MulticastLock? = null
@@ -167,7 +173,10 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
         val active = combine(SessionManager.isUnlocked, appVisible) { unlocked, visible -> unlocked && visible }.distinctUntilChanged()
         scope.launch {
             active.collect { foreground ->
-                if (!foreground) activeHandles.forEach { handle -> runCatching { request("cancel", handle) } }
+                if (!foreground) {
+                    mutableState.update { it.copy(skippedItems = emptyList(), failureRecordName = "") }
+                    activeHandles.forEach { handle -> runCatching { request("cancel", handle) } }
+                }
             }
         }
         running = scope.launch {
@@ -192,7 +201,8 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
     fun setAppVisible(visible: Boolean) {
         appVisible.value = visible
         if (!visible) presence.stop()
-        mutableState.update { it.copy(appVisible = visible, failureRecordName = if (visible) it.failureRecordName else "") }
+        mutableState.update { it.copy(appVisible = visible, failureRecordName = if (visible) it.failureRecordName else "",
+            skippedItems = if (visible) it.skippedItems else emptyList()) }
     }
 
     private fun publish() {
@@ -223,6 +233,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             nearbyDiscoveryAvailable = presence.available, deletionReview = deletionDecision.get()?.first)
         // Re-read inside the CAS loop so a concurrent tap wins over old progress.
         mutableState.update { next.copy(enabled = automaticSyncEnabled(), appVisible = appVisible.value,
+            skippedItems = if (appVisible.value && SessionManager.isUnlocked.value && phase != "locked") skippedItems else emptyList(),
             failureRecordName = if (next.error != null && appVisible.value && SessionManager.isUnlocked.value) next.failureRecordName else "",
             passkeyNoticeSuppressed = store.passkeyNoticeSuppressed(),
             passkeyReview = next.passkeyReview.takeUnless { store.passkeyNoticeSuppressed() }).let {
@@ -304,6 +315,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
         manualPeers += settings.peers.map { it.deviceId }
         manualDeadline = SystemClock.elapsedRealtime() + 120_000
         manualConnectionReady = false
+        retryFiles = true
         settings.peers.forEach { force += it.deviceId; retry.remove(it.deviceId) }
         error = null; failureStage = ""; failureKind = ""; failureOperation = ""; failureRecordName = ""; connectionAttempts = 0
         loadAfter = 0; phase = "preparing"
@@ -350,6 +362,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             if (selected == null || !selected.isUsable) throw LanSyncException("sync_database_unavailable", "selected_database")
         }
         pause(locked = false)
+        skippedItems = emptyList()
         settings.databaseId = databaseId
         passkeyDiagnosticIssues = null; passkeyDiagnosticFailed = false
         settings.syncRequest = Math.addExact(settings.syncRequest, 1)
@@ -413,6 +426,7 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
         transfers.values.toList().forEach { stop(it) }; transfers.clear()
         passkeyConsent.clearPending()
         manualPeers.clear()
+        skippedItems = emptyList()
         settings.mode = mode; settings.syncRequest = nextRequest
         snapshot = null; dataProgress = null; phase = "idle"; error = null; loadAfter = 0
         failureStage = ""; failureKind = ""; failureOperation = ""; failureRecordName = ""; connectionAttempts = 0
@@ -505,9 +519,14 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
         }
         try {
             val receiveOnly = settings().mode == DeviceSyncMode.RECEIVE_ONLY
-            val revision = if (receiveOnly) receiveOnlyRevision else preparingDeviceSync("vault_revision") { data.revision() }
+            val revision = if (receiveOnly) receiveOnlyRevision else preparingDeviceSync("vault_revision") { data.revision(retryFiles) }
+            retryFiles = false
             val issues = if (receiveOnly) emptyList() else data.currentPasskeyIssues()
-            if (!receiveOnly) { passkeyDiagnosticIssues = issues; passkeyDiagnosticFailed = false }
+            if (!receiveOnly) {
+                passkeyDiagnosticIssues = issues
+                passkeyDiagnosticFailed = false
+                updateSkippedItems()
+            }
             snapshot?.takeIf { it.revision == revision && it.passkeyIssues == issues }?.let { return it }
             val directory = File(root, "out-${UUID.randomUUID()}").also { snapshots += it }
             snapshot = if (receiveOnly) {
@@ -774,7 +793,12 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
                 if (remote.getString("content_type") != "vault" || remote.optInt("vault_content_version") != 2) throw LanSyncException("unsupported_protocol")
                 if (remote.getString("device_id") == settings().deviceId) throw LanSyncException("same_device")
                 if (receiveContent) {
+                    val hadPending = data.incomingSkips.isNotEmpty()
                     data.apply(transfer.directory, remote) { count -> reviewReceivedDeletions(remote, count) }
+                    updateSkippedItems()
+                    // Applying some pending rows changes which versions may be relayed,
+                    // even when other pending rows still keep the same revision suffix.
+                    if (hadPending || data.incomingSkips.isNotEmpty()) snapshot = null
                     passkeyDiagnosticIssues = null
                 }
                 val settings = settings()
@@ -868,7 +892,10 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             retiring.values.toList().forEach { it.discardResume = true; stop(it) }
             if (!paused && dataProvider.isInitialized()) data.pause()
             snapshot = null; dataProgress = null; cleanSnapshots()
-            if (locked || !appVisible.value) failureRecordName = ""
+            if (locked || !appVisible.value) {
+                failureRecordName = ""
+                skippedItems = emptyList()
+            }
             passkeyConsent.clearPending()
             if (locked) { passkeyDiagnosticIssues = null; passkeyDiagnosticFailed = false }
             pairing = false; code = ""; invitations = emptyList(); phase = if (locked) "locked" else if (!appVisible.value) "background" else "paused"

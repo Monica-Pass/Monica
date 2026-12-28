@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">%1$d item belum disinkronkan</string>
+    <string name="nearby_skipped_hint">Lihat detail, perbaiki masalah, lalu sinkronkan lagi.</string>
+    <string name="nearby_skip_blob">Ekstensi blob kunci sandi tidak didukung</string>
+    <string name="nearby_skip_archive">Waktu pengarsipan tidak valid</string>
+    <string name="nearby_skip_image">Gambar tidak ditemukan</string>
+    <string name="nearby_skip_icon">Ikon tidak ditemukan</string>
+    <string name="nearby_skip_attachment">Lampiran tidak ditemukan</string>
+</resources>

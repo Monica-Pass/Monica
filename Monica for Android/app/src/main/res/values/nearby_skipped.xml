@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">%1$d items not synced</string>
+    <string name="nearby_skipped_hint">See details and retry after fixing the listed items.</string>
+    <string name="nearby_skip_blob">Unsupported Passkey blob</string>
+    <string name="nearby_skip_archive">Invalid archive time</string>
+    <string name="nearby_skip_image">Missing image</string>
+    <string name="nearby_skip_icon">Missing icon</string>
+    <string name="nearby_skip_attachment">Missing attachment</string>
+</resources>

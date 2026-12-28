@@ -46,6 +46,11 @@ internal class DeviceMetadataAssets(context: Context, private val database: Pass
         assets = rows(snapshot.localId).map { blob -> DeviceVaultAsset(blob.descriptor.getString("id"), "", 0,
             blob.descriptor.getLong("size"), metadata = blob) })
 
+    fun exists(blob: Blob): Boolean {
+        require(Regex("[0-9a-f-]{36}\\.enc").matches(blob.path)) { "invalid_asset_path" }
+        return storage.exists(blob.path)
+    }
+
     suspend fun read(blob: Blob): ByteArray {
         val size = blob.descriptor.getLong("size")
         if (size !in 0..MAX_BYTES) throw LanSyncException("asset_limit")

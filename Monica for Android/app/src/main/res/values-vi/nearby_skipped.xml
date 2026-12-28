@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">%1$d mục chưa đồng bộ</string>
+    <string name="nearby_skipped_hint">Xem chi tiết, khắc phục sự cố rồi đồng bộ lại.</string>
+    <string name="nearby_skip_blob">Chưa hỗ trợ tiện ích blob của khóa truy cập</string>
+    <string name="nearby_skip_archive">Thời gian lưu trữ không hợp lệ</string>
+    <string name="nearby_skip_image">Thiếu hình ảnh</string>
+    <string name="nearby_skip_icon">Thiếu biểu tượng</string>
+    <string name="nearby_skip_attachment">Thiếu tệp đính kèm</string>
+</resources>

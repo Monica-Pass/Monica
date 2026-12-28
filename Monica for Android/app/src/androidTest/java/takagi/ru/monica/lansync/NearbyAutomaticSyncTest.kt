@@ -92,6 +92,52 @@ class NearbyAutomaticSyncTest {
         }
     }
 
+    @Test fun blobPasskeyStaysLocalWhileArchivedPasswordSyncsAndDiagnosticsStayPrivate() = runBlocking {
+        SessionManager.markUnlocked()
+        val sender = Fixture("z-blob", "a-blob", DeviceSyncMode.SEND_ONLY)
+        val receiver = Fixture("a-blob", "z-blob", DeviceSyncMode.RECEIVE_ONLY)
+        try {
+            sender.toggle(false)
+            receiver.toggle(false)
+            val entry = takagi.ru.monica.data.PasskeyEntry(credentialId = UUID.randomUUID().toString(),
+                rpId = "synthetic.invalid", rpName = "Private fixture label", userId = "Zml4dHVyZQ==",
+                userName = "fixture", userDisplayName = "Fixture", publicKey = "",
+                privateKeyAlias = "monica-passkey-key-ref-v1:passkey_private_key_v1_blobs_fixture")
+            sender.db.passkeyDao().insert(entry)
+            val original = sender.db.passkeyDao().getAllPasskeysSync().single()
+            sender.db.passwordEntryDao().insertPasswordEntry(takagi.ru.monica.data.PasswordEntry(
+                title = "Healthy", website = "", username = "fixture", password = sender.security.encryptData("fixture"),
+                isArchived = true, archivedAt = java.util.Date(1700000000123L)))
+            sender.manual()
+            receiver.manual()
+            withTimeout(60_000) {
+                do {
+                    sender.tick()
+                    receiver.tick()
+                    assertNull(sender.coordinator.state.value.error)
+                    assertNull(receiver.coordinator.state.value.error)
+                    delay(25)
+                } while (sender.coordinator.state.value.manualSync || receiver.coordinator.state.value.manualSync)
+            }
+            val state = sender.coordinator.state.value
+            assertEquals(NearbySkippedItem.Reason.BLOB, state.skippedItems.single().reason)
+            assertEquals(entry.rpName, state.skippedItems.single().name)
+            assertFalse(state.toString().contains(entry.rpName))
+            assertFalse(takagi.ru.monica.ui.screens.nearbyDiagnostics(context, state, "fixture", "network").contains(entry.rpName))
+            assertEquals(original, sender.db.passkeyDao().getAllPasskeysSync().single())
+            assertTrue(receiver.db.passkeyDao().getAllPasskeysSync().isEmpty())
+            val received = receiver.db.passwordEntryDao().getDeviceSyncLocalPasswords().single()
+            assertEquals("Healthy", received.title)
+            assertEquals(1700000000123L, received.archivedAt!!.time)
+            sender.coordinator.setAppVisible(false)
+            assertTrue(sender.coordinator.state.value.skippedItems.isEmpty())
+        } finally {
+            sender.close()
+            receiver.close()
+            SessionManager.markLocked()
+        }
+    }
+
     @Test fun unavailableAttachmentWaitsForCadenceButAllowsManualRetry() = runBlocking {
         SessionManager.markUnlocked()
         val fixture = Fixture("z-sender", "a-receiver", DeviceSyncMode.BIDIRECTIONAL)

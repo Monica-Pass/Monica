@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">동기화되지 않은 항목 %1$d개</string>
+    <string name="nearby_skipped_hint">세부정보를 확인하고 문제를 해결한 후 다시 동기화하세요.</string>
+    <string name="nearby_skip_blob">패스키 blob 확장 기능은 동기화할 수 없음</string>
+    <string name="nearby_skip_archive">잘못된 보관 시간</string>
+    <string name="nearby_skip_image">이미지 없음</string>
+    <string name="nearby_skip_icon">아이콘 없음</string>
+    <string name="nearby_skip_attachment">첨부 파일 없음</string>
+</resources>

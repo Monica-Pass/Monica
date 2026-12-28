@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_skipped_count">未同期の項目 %1$d 件</string>
+    <string name="nearby_skipped_hint">詳細を確認し、問題を解消してから再同期してください。</string>
+    <string name="nearby_skip_blob">パスキーの blob 拡張機能は同期に未対応です</string>
+    <string name="nearby_skip_archive">アーカイブ日時が無効です</string>
+    <string name="nearby_skip_image">画像がありません</string>
+    <string name="nearby_skip_icon">アイコンがありません</string>
+    <string name="nearby_skip_attachment">添付ファイルがありません</string>
+</resources>
