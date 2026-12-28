@@ -206,7 +206,7 @@ import takagi.ru.monica.ui.MdbxPathSyncActions
 import takagi.ru.monica.ui.MdbxPathSyncState
 import takagi.ru.monica.ui.syncPathHeight
 import takagi.ru.monica.ui.syncRowHeight
-import takagi.ru.monica.ui.mdbxPathPendingSyncCount
+import takagi.ru.monica.ui.mdbxPathSyncState
 import takagi.ru.monica.ui.mdbxPathShouldFlushPendingUpload
 import takagi.ru.monica.ui.PasswordQuickFilterChipCallbacks
 import takagi.ru.monica.ui.PasswordQuickFilterChipState
@@ -2238,18 +2238,7 @@ fun VaultV2Pane(
             viewModel != null &&
             database.supports(MdbxCapability.REMOTE_SYNC)
         ) {
-			MdbxPathSyncState(
-				databaseId = database.id,
-                lastSyncStatus = database.lastSyncStatus,
-				pendingCount = database.mdbxPathPendingSyncCount(mdbxPendingSyncCounts[database.id]),
-				onSync = {
-					if (database.mdbxPathShouldFlushPendingUpload()) {
-						viewModel.flushPendingVaultUpload(database.id)
-					} else {
-						viewModel.syncVault(database.id)
-					}
-				}
-			)
+			database.mdbxPathSyncState(viewModel, mdbxPendingSyncCounts[database.id])
 		} else {
 			null
 		}

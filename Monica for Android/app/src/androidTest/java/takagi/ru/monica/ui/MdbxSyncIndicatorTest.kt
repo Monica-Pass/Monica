@@ -185,6 +185,33 @@ class MdbxSyncIndicatorTest {
         }
     }
 
+    @Test fun staleLocalPendingRowDoesNotFlashRetryWhileReturningToTheList() {
+        val first = CompletableDeferred<MdbxPathSyncState?>()
+        val second = CompletableDeferred<MdbxPathSyncState?>()
+        var retries = 0
+        fun pending(id: Long, check: CompletableDeferred<MdbxPathSyncState?>) = MdbxPathSyncState(
+            id, 1, MdbxSyncStatus.PENDING_UPLOAD.name, recheckPending = { check.await() }
+        ) { retries++ }
+        val row = mutableStateOf(pending(-1, first))
+        val sync = compose.activity.getString(R.string.legacy_ui_sync_mdbx)
+        val syncing = compose.activity.getString(R.string.keepass_remote_sync_status_syncing)
+        val unsynced = compose.activity.getString(R.string.legacy_ui_unsynced_count, 1)
+        compose.setContent { MaterialTheme { MdbxPathSyncActions(row.value) } }
+        val button = compose.onNodeWithContentDescription(sync)
+        fun status() = button.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        assertEquals(syncing, status())
+        button.assertIsNotEnabled()
+        first.complete(MdbxPathSyncState(-1, 0, MdbxSyncStatus.IN_SYNC.name) {})
+        compose.waitUntil { status().isEmpty() }
+        button.assertIsEnabled()
+        compose.runOnIdle { row.value = pending(-2, second) }
+        assertEquals(syncing, status())
+        second.complete(null)
+        compose.waitUntil { status() == unsynced }
+        button.assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
     @Test fun failedChecksStayVisibleWithoutClaimingUnsyncedItemsAndRetryStillWorks() {
         val status = mutableStateOf(MdbxSyncStatus.IN_SYNC)
         val count = mutableStateOf(0)

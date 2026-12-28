@@ -80,6 +80,7 @@ import takagi.ru.monica.data.KeePassSyncPhase
 import takagi.ru.monica.data.KeePassSyncStatus
 import takagi.ru.monica.data.LocalMdbxDatabase
 import takagi.ru.monica.data.MdbxSyncStatus
+import takagi.ru.monica.viewmodel.MdbxViewModel
 import takagi.ru.monica.workers.MdbxExternalPublishWorker
 import takagi.ru.monica.sync.SyncErrorKind
 import takagi.ru.monica.sync.SyncPhase
@@ -113,8 +114,29 @@ internal data class MdbxPathSyncState(
     val databaseId: Long,
     val pendingCount: Int,
     val lastSyncStatus: String? = null,
+    val recheckPending: (suspend () -> MdbxPathSyncState?)? = null,
     val onSync: () -> Unit
 )
+
+internal fun LocalMdbxDatabase.mdbxPathSyncState(viewModel: MdbxViewModel, cachedCount: Int?): MdbxPathSyncState {
+    val databaseId = id
+    val pending = mdbxPathShouldFlushPendingUpload()
+    return MdbxPathSyncState(
+        databaseId = databaseId,
+        lastSyncStatus = lastSyncStatus,
+        pendingCount = mdbxPathPendingSyncCount(cachedCount),
+        recheckPending = if (pending && MdbxExternalPublishWorker.eligible(this)) {
+            {
+                viewModel.findRegisteredDatabase(databaseId)
+                    ?.takeIf { MdbxExternalPublishWorker.eligible(it) && !it.mdbxPathShouldFlushPendingUpload() }
+                    ?.mdbxPathSyncState(viewModel, cachedCount)
+            }
+        } else null,
+        onSync = {
+            if (pending) viewModel.flushPendingVaultUpload(databaseId) else viewModel.syncVault(databaseId)
+        }
+    )
+}
 
 internal data class QuickStatusBitwardenSyncState(
     val vaultName: String,
@@ -521,8 +543,25 @@ internal fun MdbxPathSyncActions(state: MdbxPathSyncState, modifier: Modifier = 
         // Periodic inventory checks also run for clean vaults. Show only outstanding writes.
         val writing = publishing && (state.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name ||
             state.lastSyncStatus == MdbxSyncStatus.FAILED.name)
+        val busy = coordinatorRunning || writing
+        // The queue can finish before the list receives Room's new row, even before its first frame.
+        // Only offer manual retry after checking the persisted status of an idle local write.
+        val recheck = state.recheckPending
+        val verified = if (!busy && recheck != null) {
+            var result by remember(recheck) { mutableStateOf<MdbxPathSyncState?>(null) }
+            LaunchedEffect(recheck) {
+                result = try {
+                    recheck() ?: state
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    state
+                }
+            }
+            result
+        } else state
         CompositionLocalProvider(LocalExpansionAnimationsEnabled provides localExpressiveMotionEnabled()) {
-            MdbxSyncCapsule(state, busy = coordinatorRunning || writing, modifier = modifier)
+            MdbxSyncCapsule(verified ?: state, busy = busy || verified == null, modifier = modifier)
         }
     }
 }

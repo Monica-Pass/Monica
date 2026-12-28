@@ -1560,7 +1560,7 @@ class MultiPasswordSaveRegressionGuardTest {
                 quickFolderSectionsSource.contains("fun MdbxPathSyncActions") &&
                 quickFolderSectionsSource.contains("mdbxPathPendingSyncCount") &&
                 quickFolderSectionsSource.contains("MdbxExternalPublishWorker.observePublishing(state.databaseId)") &&
-                quickFolderSectionsSource.contains("MdbxSyncCapsule(state, busy = coordinatorRunning || writing, modifier = modifier)") &&
+                quickFolderSectionsSource.contains("MdbxSyncCapsule(verified ?: state, busy = busy || verified == null, modifier = modifier)") &&
                 !passwordListContentSource.contains("isSyncing = mdbxOperationState") &&
                 !vaultV2Source.contains("isSyncing = mdbxOperationState") &&
                 capsuleSource.contains("rememberBitwardenVaultMotion(expanded)") &&
@@ -1599,10 +1599,10 @@ class MultiPasswordSaveRegressionGuardTest {
         )
         assertTrue(
             "The MDBX quick status sync button must flush pending uploads first and otherwise run the normal vault sync.",
-            passwordListContentSource.contains("flushPendingVaultUpload(database.id)") &&
-                passwordListContentSource.contains("syncVault(database.id)") &&
-                vaultV2Source.contains("flushPendingVaultUpload(database.id)") &&
-                vaultV2Source.contains("syncVault(database.id)")
+            passwordListContentSource.contains("database.mdbxPathSyncState(viewModel,") &&
+                vaultV2Source.contains("database.mdbxPathSyncState(viewModel,") &&
+                quickFolderSectionsSource.contains("viewModel.flushPendingVaultUpload(databaseId)") &&
+                quickFolderSectionsSource.contains("viewModel.syncVault(databaseId)")
         )
         assertTrue(
             "The top-right MDBX sync menu must share the same pending-upload-first behavior as the path sync button.",

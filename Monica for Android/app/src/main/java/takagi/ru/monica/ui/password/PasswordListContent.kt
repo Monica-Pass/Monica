@@ -506,18 +506,7 @@ fun PasswordListContent(
             viewModel != null &&
             database.supports(MdbxCapability.REMOTE_SYNC)
         ) {
-            MdbxPathSyncState(
-                databaseId = database.id,
-                lastSyncStatus = database.lastSyncStatus,
-                pendingCount = database.mdbxPathPendingSyncCount(mdbxPendingSyncCounts[database.id]),
-                onSync = {
-                    if (database.mdbxPathShouldFlushPendingUpload()) {
-                        viewModel.flushPendingVaultUpload(database.id)
-                    } else {
-                        viewModel.syncVault(database.id)
-                    }
-                }
-            )
+            database.mdbxPathSyncState(viewModel, mdbxPendingSyncCounts[database.id])
         } else {
             null
         }
