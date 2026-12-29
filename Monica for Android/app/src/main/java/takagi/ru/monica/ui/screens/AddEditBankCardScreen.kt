@@ -75,6 +75,7 @@ import takagi.ru.monica.ui.components.CommonNameSuggestionState
 import takagi.ru.monica.ui.components.CommonNameSuggestionSource
 import takagi.ru.monica.ui.components.CommonNameSuggestionSheet
 import takagi.ru.monica.ui.components.DualPhotoPicker
+import takagi.ru.monica.ui.components.ItemEditorSaveFab
 import takagi.ru.monica.ui.components.MultiStorageTargetPickerBottomSheet
 import takagi.ru.monica.ui.components.MultiStorageTargetSelectorCard
 import takagi.ru.monica.ui.components.MonicaExpressiveFilterChip
@@ -1116,28 +1117,11 @@ fun AddEditBankCardScreen(
             },
             floatingActionButton = {
                 if (showFab) {
-                    FloatingActionButton(
+                    ItemEditorSaveFab(
+                        canSave = canSave,
+                        isSaving = isSaving,
                         onClick = save,
-                        containerColor = if (canSave) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        contentColor = if (canSave) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    ) {
-                        if (isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.save))
-                        }
-                    }
+                    )
                 }
             }
         ) { paddingValues ->

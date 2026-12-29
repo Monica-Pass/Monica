@@ -62,6 +62,7 @@ import takagi.ru.monica.data.model.withoutStorageTarget
 import takagi.ru.monica.ui.components.AppSelectorField
 import takagi.ru.monica.ui.components.CustomIconActionDialog
 import takagi.ru.monica.ui.components.InlineTotpPreviewCard
+import takagi.ru.monica.ui.components.ItemEditorSaveFab
 import takagi.ru.monica.ui.components.MultiStorageTargetPickerBottomSheet
 import takagi.ru.monica.ui.components.MultiStorageTargetSelectorCard
 import takagi.ru.monica.ui.components.MonicaExpressiveFilterChip
@@ -689,31 +690,11 @@ fun AddEditTotpScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            ItemEditorSaveFab(
+                canSave = canSave,
+                isSaving = isSaving,
                 onClick = save,
-                containerColor = if (canSave && !isSaving) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                contentColor = if (canSave && !isSaving) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.save)
-                    )
-                }
-            }
+            )
         }
     ) { paddingValues ->
         Box(

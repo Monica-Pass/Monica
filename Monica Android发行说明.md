@@ -27,6 +27,7 @@
 - 改善内嵌网页的自动填充，跳过可识别的 Turnstile 控件。无障碍填充会核对网站和当前表单，无法确认连接协议时暂停推荐和填充。修复不同高校之间误推荐账号，以及标记为「不自动填充」的字段仍弹出建议的问题。非填充字段、黑名单和不保存名单可分开管理。 [#223](https://github.com/Monica-Pass/Monica/issues/223)
 - 修复浏览器 CSV 缺少名称列时可能将密码导入用户名的问题。导入按表头对齐字段，缺少名称时使用网址作标题。
 - 修复账号模板和凭据字段字号偏小的问题，主密码、模板密钥等从左到右显示的字段同样沿用主题字号与行高。 [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232) · [#233](https://github.com/Monica-Pass/Monica/pull/233)
+- 密码、验证器、银行卡、证件、账单地址和 API 令牌编辑页统一使用带图标和文字的保存按钮。内容未就绪或正在保存时禁用按钮，保存进度同时提供无障碍提示。[#240](https://github.com/Monica-Pass/Monica/pull/240)
 
 ### 卡包、Steam 与验证器
 
@@ -89,6 +90,7 @@
 - Improved autofill in embedded web pages and skipped recognized Turnstile controls. Accessibility autofill checks the site and active form, and pauses suggestions and filling when it cannot confirm the connection protocol. Fixed suggestions crossing university domains and reappearing in fields marked for exclusion. Field exclusions, blocked apps and save exceptions have separate pages. [#223](https://github.com/Monica-Pass/Monica/issues/223)
 - Browser CSV import now matches fields by header and uses the URL as the title when the name column is missing, fixing cases where passwords landed in the username field.
 - Fixed undersized text in account templates and credential fields. Left-to-right fields such as the master password and template secrets also use the theme's font size and line height. [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232) · [#233](https://github.com/Monica-Pass/Monica/pull/233)
+- Password, authenticator, bank card, document, billing address and API token editors now share a labeled Save button. It stays disabled until the form is ready and while saving, with progress exposed to screen readers. [#240](https://github.com/Monica-Pass/Monica/pull/240)
 
 ### Wallet, Steam and authenticators
 
