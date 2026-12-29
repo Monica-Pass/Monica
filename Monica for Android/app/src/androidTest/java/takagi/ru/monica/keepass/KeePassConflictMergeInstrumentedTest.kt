@@ -14,7 +14,10 @@ import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryFields
 import app.keemobile.kotpass.models.EntryValue
 import app.keemobile.kotpass.models.Meta
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -25,6 +28,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import takagi.ru.monica.data.*
 import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.sync.KEEPASS_REMOTE_SYNC_DEDUPE_KEY
+import takagi.ru.monica.sync.SyncKey
+import takagi.ru.monica.sync.SyncPhase
+import takagi.ru.monica.sync.SyncRequest
+import takagi.ru.monica.sync.SyncTarget
+import takagi.ru.monica.sync.SyncTaskAwaitResult
+import takagi.ru.monica.sync.SyncTaskRunner
+import takagi.ru.monica.sync.SyncTrigger
+import takagi.ru.monica.ui.password.design.isCurrentForKeePass
 import takagi.ru.monica.utils.KeePassKdbxService
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -241,14 +253,33 @@ class KeePassConflictMergeInstrumentedTest {
         }
     }
 
-    @Test fun aConditionalFailureDuringNormalSyncAlsoBecomesAnActionableConflict() = runBlocking {
+    @Test fun aConditionalFailureIsVisibleUntilManualResolutionSucceeds() = runBlocking {
         scenario {
             remote.bytes = baseFile.readBytes()
             val state = room.keepassRemoteSyncStateDao().getState(id)!!
             room.keepassRemoteSyncStateDao().insertState(state.copy(remoteEtag = remote.etag))
             remote.raceOnPut = true
-            assertTrue(service.syncRemoteDatabase(id).isFailure)
+            val key = SyncKey(KEEPASS_REMOTE_SYNC_DEDUPE_KEY)
+            val request = SyncRequest(UUID.randomUUID().toString(), SyncTarget.KeePassDatabase(id),
+                SyncTrigger.MANUAL, System.currentTimeMillis(), dedupeKey = key)
+            val result = SyncTaskRunner.requestAndAwait(request) { service.syncRemoteDatabase(id).getOrThrow() }
+            assertTrue(result is SyncTaskAwaitResult.Failed)
             assertEquals(KeePassSyncStatus.CONFLICT, dao.getDatabaseById(id)!!.lastSyncStatus)
+            val tasks = SyncTaskRunner.observe(key).filterNotNull()
+            val failure = withTimeout(5_000) { tasks.first { it.lastFinishedAtMillis != null } }
+            assertTrue(failure.phase == SyncPhase.CONFLICT || failure.phase == SyncPhase.FAILED)
+            assertTrue(failure.isCurrentForKeePass(id, state.lastSuccessAt))
+
+            remote.raceOnPut = false
+            val review = service.inspectCurrentRemoteConflict(id).getOrThrow()
+            resolve(review, KeePassConflictDecision.USE_REMOTE).getOrThrow()
+            val resolved = dao.getDatabaseById(id)!!
+            assertEquals(KeePassSyncStatus.IN_SYNC, resolved.lastSyncStatus)
+            val successAt = requireNotNull(room.keepassRemoteSyncStateDao().getState(id)?.lastSuccessAt)
+            assertEquals(resolved.lastSyncedAt, successAt)
+            assertFalse(tasks.first().isCurrentForKeePass(id, successAt))
+            assertTrue(failure.copy(lastFinishedAtMillis = successAt + 1).isCurrentForKeePass(id, successAt))
+            assertFalse(failure.isCurrentForKeePass(id + 1, null))
         }
     }
 

@@ -49,13 +49,20 @@ import takagi.ru.monica.sync.*
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+internal fun SyncTaskStatus.isCurrentForKeePass(databaseId: Long, lastSuccessAt: Long?): Boolean {
+    if ((target as? SyncTarget.KeePassDatabase)?.databaseId != databaseId) return false
+    // Manual conflict resolution can commit a newer success outside the coordinator.
+    val finishedAt = lastFinishedAtMillis ?: return true
+    return lastSuccessAt == null || finishedAt >= lastSuccessAt
+}
+
 @Composable
 internal fun rememberGroupSync(database: LocalKeePassDatabase?, model: LocalKeePassViewModel): QuickStatusKeePassSyncState? {
     if (database == null || !database.isRemoteSource()) return null
     return key(database.id) {
         val state by remember(database.id, model) { model.getRemoteSyncState(database.id) }.collectAsState(initial = null)
         val task by remember { SyncTaskRunner.observe(SyncKey(KEEPASS_REMOTE_SYNC_DEDUPE_KEY)) }.collectAsState(initial = null)
-        val current = task?.takeIf { (it.target as? SyncTarget.KeePassDatabase)?.databaseId == database.id }
+        val current = task?.takeIf { it.isCurrentForKeePass(database.id, state?.lastSuccessAt ?: database.lastSyncedAt) }
         QuickStatusKeePassSyncState(database.id, database.name, database.lastSyncStatus, state?.syncPhase,
             current?.phase, current?.lastError?.kind, current?.lastError?.redactedMessage,
             provider = syncProvider(database.sourceType), progress = current?.vaultProgress) {
