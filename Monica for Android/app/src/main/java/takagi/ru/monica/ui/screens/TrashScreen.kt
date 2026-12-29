@@ -716,7 +716,7 @@ private fun TrashItemCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
-                onClick = onClick,
+                onClick = if (isSelectionMode) onClick else hapticClick(onClick),
                 onLongClick = onLongClick
             ),
         colors = CardDefaults.cardColors(

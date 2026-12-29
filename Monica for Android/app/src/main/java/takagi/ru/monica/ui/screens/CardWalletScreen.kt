@@ -1400,6 +1400,13 @@ fun CardWalletScreen(
                                             selectedIds = nextSelectedIds
                                             isSelectionMode = true
                                         }
+                                        val onItemClick = if (isSelectionMode) toggleSelection else hapticClick {
+                                            when (walletItem.type) {
+                                                WalletListItemType.BANK_CARD -> onCardClick(item.id)
+                                                WalletListItemType.DOCUMENT -> onDocumentClick(item.id)
+                                                WalletListItemType.BILLING_ADDRESS -> onBillingAddressClick(item.id)
+                                            }
+                                        }
                                         val cardModifier = if (canDrag) {
                                             Modifier.longPressDraggableHandle()
                                         } else {
@@ -1422,13 +1429,7 @@ fun CardWalletScreen(
                                                 WalletListItemType.BANK_CARD -> BankCardCard(
                                                     item = item,
                                                     useMatchedFace = true,
-                                                    onClick = {
-                                                        if (isSelectionMode) {
-                                                            toggleSelection()
-                                                        } else {
-                                                            onCardClick(item.id)
-                                                        }
-                                                    },
+                                                    onClick = onItemClick,
                                                     onDelete = { itemToDelete = item },
                                                     onToggleFavorite = { id, _ -> bankCardViewModel.toggleFavorite(id) },
                                                     isSelectionMode = isSelectionMode,
@@ -1441,13 +1442,7 @@ fun CardWalletScreen(
                                                 WalletListItemType.DOCUMENT -> DocumentCard(
                                                     item = item,
                                                     useMatchedFace = true,
-                                                    onClick = {
-                                                        if (isSelectionMode) {
-                                                            toggleSelection()
-                                                        } else {
-                                                            onDocumentClick(item.id)
-                                                        }
-                                                    },
+                                                    onClick = onItemClick,
                                                     onDelete = { itemToDelete = item },
                                                     onToggleFavorite = { id, _ -> documentViewModel.toggleFavorite(id) },
                                                     isSelectionMode = isSelectionMode,
@@ -1460,13 +1455,7 @@ fun CardWalletScreen(
                                                 WalletListItemType.BILLING_ADDRESS -> BillingAddressCard(
                                                     item = item,
                                                     useMatchedFace = true,
-                                                    onClick = {
-                                                        if (isSelectionMode) {
-                                                            toggleSelection()
-                                                        } else {
-                                                            onBillingAddressClick(item.id)
-                                                        }
-                                                    },
+                                                    onClick = onItemClick,
                                                     onDelete = { itemToDelete = item },
                                                     onToggleFavorite = { id, _ -> billingAddressViewModel.toggleFavorite(id) },
                                                     isSelectionMode = isSelectionMode,

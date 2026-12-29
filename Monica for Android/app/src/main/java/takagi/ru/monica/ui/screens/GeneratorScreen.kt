@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.haptic.hapticClick
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.util.PasswordGenerator
 import takagi.ru.monica.viewmodel.GeneratorViewModel
 import takagi.ru.monica.viewmodel.GeneratorType
@@ -279,7 +280,11 @@ fun GeneratorScreen(
     var isSshKeyGenerating by remember { mutableStateOf(false) }
     var symbolRulesExpanded by remember { mutableStateOf(false) }
 
+    val haptic = rememberHapticFeedback()
     val regenerateNow: () -> Unit = regenerate@{
+        if (selectedGenerator == GeneratorType.SSH_KEY && isSshKeyGenerating) return@regenerate
+        if (selectedGenerator == GeneratorType.GPG_KEY && gpgEditor.busy) return@regenerate
+        haptic.performLightClick()
         when (selectedGenerator) {
             GeneratorType.SYMBOL -> {
                 if (includeSymbols && filteredAllowedSymbols.isEmpty()) {
@@ -347,7 +352,6 @@ fun GeneratorScreen(
             }
             GeneratorType.GPG_KEY -> gpgEditor.generate()
             GeneratorType.SSH_KEY -> {
-                if (isSshKeyGenerating) return@regenerate
                 scope.launch {
                     isSshKeyGenerating = true
                     val request = buildSshKeyRequest(sshKeyAlgorithm, sshKeyRsaSize)

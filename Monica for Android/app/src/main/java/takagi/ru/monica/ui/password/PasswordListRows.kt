@@ -187,6 +187,7 @@ internal fun LazyListScope.passwordPageListRows(
 
     fun openCard(card: PasswordPageCardItemUi) {
         if (!canInteract()) return
+        haptic.performLightClick()
         when (card.type) {
             PasswordPageContentType.API_KEY, PasswordPageContentType.API_TOKEN, PasswordPageContentType.GPG_KEY, PasswordPageContentType.PASSWORD ->
                 onPasswordClick(card.entry)
@@ -319,6 +320,7 @@ internal fun LazyListScope.passwordPageListRows(
                         if (isSelectionMode) {
                             toggleSelectionForKey(passwordSelectionKey(password.id))
                         } else {
+                            haptic.performLightClick()
                             onPasswordClick(password)
                         }
                     },
@@ -368,6 +370,7 @@ internal fun LazyListScope.passwordPageListRows(
                     },
                     onOpenMultiPasswordDialog = callback@ { passwords ->
                         if (!canInteract()) return@callback
+                        haptic.performLightClick()
                         onPasswordClick(passwords.first())
                     },
                     onLongClick = callback@ { password ->

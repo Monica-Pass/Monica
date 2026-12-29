@@ -115,6 +115,7 @@ import takagi.ru.monica.ui.LocalAnimatedVisibilityScope
 import takagi.ru.monica.ui.animation.HighRefreshDuringMotion
 import takagi.ru.monica.ui.components.BankCardShape
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 
 /** A scene overlay keeps card scrolling independent from the list's pull/swipe actions. */
 @Composable
@@ -421,8 +422,10 @@ internal fun WalletStackBrowser(
         }
     }
 
+    val haptic = rememberHapticFeedback()
     fun openCard(slot: Int) {
         if (!isNavigationActive || closing || extracting || reorderState.isActive || changing) return
+        haptic.performLightClick()
         if (detailContent != null || animatePaneOpen) {
             startExtract(slot)
             settleExtract(slot, show = true, velocityRevealPerSec = 0f, tapped = detailContent != null)

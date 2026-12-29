@@ -16,6 +16,7 @@ import takagi.ru.monica.ui.applySharedPasswordStackMode
 import takagi.ru.monica.ui.common.selection.SelectionActionBar
 import takagi.ru.monica.ui.gestures.SwipeActions
 import takagi.ru.monica.ui.haptic.hapticClick
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.ui.vaultv2.*
 
 import androidx.compose.foundation.layout.*
@@ -87,7 +88,13 @@ fun NativeApiTokensScreen(
     }
     fun toggle(key: String) { if (key in selected) selected.remove(key) else selected.add(key) }
     val selectedItems = items.filter { it.key in selected }
-    val open: (VaultV2Item) -> Unit = { it.nativeToken?.let { token -> onOpen(token.databaseId, token.entryId) } }
+    val haptic = rememberHapticFeedback()
+    val open: (VaultV2Item) -> Unit = { item ->
+        item.nativeToken?.let { token ->
+            haptic.performLightClick()
+            onOpen(token.databaseId, token.entryId)
+        }
+    }
     val requestDelete: (List<VaultV2Item>) -> Unit = { group -> selected.clear(); selected.addAll(group.map { it.key }); delete = true }
     fun deleteSelected(targets: List<VaultV2Item>) { delete = false; scope.launch {
         try {

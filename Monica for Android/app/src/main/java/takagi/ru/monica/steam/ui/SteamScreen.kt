@@ -3776,7 +3776,7 @@ private fun ConfirmationRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    onClick = onClick,
+                    onClick = if (selectionMode) onClick else hapticClick(onClick),
                     onLongClick = onLongClick
                 )
                 .padding(horizontal = 12.dp, vertical = 10.dp),

@@ -496,7 +496,7 @@ internal fun OverviewItemRow(
         modifier = Modifier.clip(shape)
             .combinedClickable(
                 role = if (selectionMode) Role.Checkbox else Role.Button,
-                onClick = onClick,
+                onClick = if (selectionMode) onClick else hapticClick(onClick),
                 onLongClick = onLongClick,
                 onLongClickLabel = if (onLongClick != null) stringResource(R.string.swipe_action_select) else null,
             )

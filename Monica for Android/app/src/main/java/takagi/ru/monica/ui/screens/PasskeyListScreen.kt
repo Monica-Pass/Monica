@@ -1082,6 +1082,7 @@ fun PasskeyListScreen(
                                             onClick = {
                                                 passkey.managementRecordIdOrNull()?.let { recordId ->
                                                     if (recordId > 0L) {
+                                                        haptic.performLightClick()
                                                         onPasskeyClick(passkey)
                                                     }
                                                 }

@@ -669,7 +669,7 @@ private fun SendItemCard(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = { expanded = !expanded }
+                onClick = hapticClick { expanded = !expanded }
             ),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {

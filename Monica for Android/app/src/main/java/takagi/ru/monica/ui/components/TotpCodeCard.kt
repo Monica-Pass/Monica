@@ -336,6 +336,7 @@ fun TotpCodeCard(
                         haptic.performLightClick()
                         if (anchor != null) onActionMenuAt(anchor) else onCardClick?.invoke()
                     } else if (onCardClick != null) {
+                        haptic.performLightClick()
                         onCardClick()
                     } else if (hideCodeByDefault) {
                         haptic.performLightClick()

@@ -113,6 +113,7 @@ import takagi.ru.monica.data.toSymbolPasswordGeneratorOptions
 import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.util.PasswordGenerator
 
 internal data class GeneratorSuggestion(val label: String, val value: String)
@@ -785,7 +786,7 @@ private fun GeneratorHeroStage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Surface(
-                    onClick = onRegenerate,
+                    onClick = hapticClick(onRegenerate),
                     interactionSource = refreshInteractions,
                     shape = RoundedCornerShape(refreshCorner),
                     color = MaterialTheme.colorScheme.secondaryContainer,

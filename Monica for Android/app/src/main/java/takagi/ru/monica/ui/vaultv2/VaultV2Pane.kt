@@ -138,6 +138,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.haptic.hapticClick
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.ui.screens.key
 import takagi.ru.monica.ui.screens.rememberScreenStrings
 import takagi.ru.monica.ui.screens.toTrashScopeFilter
@@ -5010,6 +5011,7 @@ internal fun VaultV2List(
     KeePassRetainedList(listRead, listTransition, content = object : KeePassListContent {
         @Composable override fun Render() {
             val canInteract = LocalKeePassListInteraction.current
+            val haptic = rememberHapticFeedback()
             val interactionEnabled = canInteract()
             LaunchedEffect(interactionEnabled) { if (!interactionEnabled) listState.stopScroll() }
 	val categoryQuickFilterScrollState = rememberScrollState()
@@ -5138,7 +5140,10 @@ internal fun VaultV2List(
 				}
 				fun open(target: VaultV2Item) {
 					if (!canInteract()) return
-					if (selectedKeys.isEmpty()) onOpenItem(target) else toggleSelection()
+					if (selectedKeys.isEmpty()) {
+						haptic.performLightClick()
+						onOpenItem(target)
+					} else toggleSelection()
 				}
 				SwipeActions(
 					onSwipeLeft = { if (canInteract()) onRequestDeleteItems(listOf(item)) },

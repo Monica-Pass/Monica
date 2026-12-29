@@ -95,6 +95,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.res.stringResource
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.haptic.hapticClick
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.ui.components.M3IdentityVerifyDialog
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
 import takagi.ru.monica.ui.components.ExpressiveTopBar
@@ -184,6 +185,7 @@ fun NoteListScreen(
     }
 
     val context = LocalContext.current
+    val haptic = rememberHapticFeedback()
     val screenStrings = rememberScreenStrings()
     val activity = context as? FragmentActivity
     val database = remember { PasswordDatabase.getDatabase(context) }
@@ -922,6 +924,7 @@ fun NoteListScreen(
                     }
                 } else {
                     if (!isNavigating) {
+                        haptic.performLightClick()
                         isNavigating = true
                         val activeSearchQuery = searchQuery.trim()
                         if (activeSearchQuery.isNotBlank()) {

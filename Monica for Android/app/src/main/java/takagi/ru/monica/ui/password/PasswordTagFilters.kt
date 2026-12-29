@@ -1,6 +1,12 @@
 package takagi.ru.monica.ui.password
 
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.EnterExitState
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
@@ -10,7 +16,8 @@ import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.data.isUsable
 import takagi.ru.monica.data.model.PasswordTags
 import takagi.ru.monica.data.passwordProjectKey
-import takagi.ru.monica.security.SecurityManager
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.ui.LocalAnimatedVisibilityScope
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.viewmodel.PasswordViewModel
 
@@ -42,25 +49,32 @@ internal fun rememberPasswordTagFilter(
     bitwardenId: Long?,
     enabled: Boolean,
 ): PasswordTagFilter {
-    val active = enabled && read.visible && !read.locked
-    val dataGeneration by SecurityManager.dataReadGeneration.collectAsState()
+    // Navigation can demote the outgoing list to CREATED before the first exit frame.
+    // Only reuse the rendered index during that transition. Reads still require RESUMED.
+    val present = enabled && !read.locked &&
+        (read.visible || (read.databaseId == null && showingOutgoingList()))
     val sessions = vaults.map { vault ->
         val generation by repository.getVaultSessionGenerationFlow(vault.id).collectAsState()
         Triple(vault.id, generation, !vault.isLocked && repository.isVaultUnlocked(vault.id))
     }
     val usable = remember(databases) { databases.filter { it.isUsable }.mapTo(hashSetOf()) { it.id } }
     // Drop the selection and any late query results together on authorization changes.
-    return key(active, read.generation, dataGeneration, read.versions, sessions, usable, read.databaseId, mdbxId, bitwardenId) {
+    return key(
+        present, read.generation, read.readGeneration, read.foreground, read.versions,
+        sessions, usable, read.databaseId, mdbxId, bitwardenId,
+    ) {
         val selection = remember { mutableStateOf(emptySet<String>()) }
+        var index by remember { mutableStateOf(emptyMap<Long, List<String>>()) }
         val tags = when {
-            !active -> emptyMap()
+            !present -> emptyMap()
+            !read.visible -> index
             read.databaseId != null -> read.snapshot?.tagsById.orEmpty()
             else -> {
                 val fields by model.passwordTagFields.collectAsState(initial = emptyList())
                 val revisions by KeePassKdbxService.nativeIconVersions.collectAsState()
                 val unlocked = remember(sessions) { sessions.filter { it.third }.mapTo(hashSetOf()) { it.first } }
-                val index by produceState(emptyMap<Long, List<String>>(), entries, fields, revisions) {
-                    value = withContext(Dispatchers.Default) {
+                LaunchedEffect(entries, fields, revisions) {
+                    index = withContext(Dispatchers.Default) {
                         val rows = fields.groupBy { it.entryId }
                         passwordProjectTags(entries, usable, unlocked) { id ->
                             rows[id]?.let(PasswordTags::read).orEmpty()
@@ -72,6 +86,16 @@ internal fun rememberPasswordTagFilter(
         }
         PasswordTagFilter(tags, selection)
     }
+}
+
+@Composable
+private fun showingOutgoingList(): Boolean {
+    val host = (LocalActivity.current as? LifecycleOwner)?.lifecycle ?: return false
+    val navigation = LocalAnimatedVisibilityScope.current?.transition ?: return false
+    return SessionManager.isUnlocked.collectAsState().value &&
+        host.currentStateAsState().value == Lifecycle.State.RESUMED &&
+        LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.CREATED) &&
+        navigation.currentState == EnterExitState.Visible
 }
 
 /** Shared content is stored on the owner of an explicit multi-account project. */
