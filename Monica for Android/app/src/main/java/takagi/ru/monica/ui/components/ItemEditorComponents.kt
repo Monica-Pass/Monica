@@ -14,6 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.CustomFieldDraft
@@ -121,4 +125,59 @@ internal fun ItemEditorAddContent(
             }
         }
     }
+}
+
+/** Shared floating save action with consistent Material 3 Expressive styling and semantics. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ItemEditorSaveFab(
+    canSave: Boolean,
+    isSaving: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val enabled = canSave && !isSaving
+    val saveLabel = stringResource(R.string.save)
+    val contentColor = if (enabled) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    ExtendedFloatingActionButton(
+        onClick = { if (enabled) onClick() },
+        modifier = modifier.semantics {
+            contentDescription = saveLabel
+            if (!enabled) disabled()
+        },
+        text = { Text(saveLabel, maxLines = 1) },
+        icon = {
+            if (isSaving) {
+                androidx.compose.material3.LoadingIndicator(
+                    modifier = Modifier.size(22.dp).clearAndSetSemantics {},
+                    color = contentColor,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Save,
+                    contentDescription = null,
+                )
+            }
+        },
+        containerColor = if (enabled) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        contentColor = contentColor,
+        elevation = if (enabled) {
+            FloatingActionButtonDefaults.elevation()
+        } else {
+            FloatingActionButtonDefaults.elevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp,
+                focusedElevation = 0.dp,
+                hoveredElevation = 0.dp,
+            )
+        },
+    )
 }

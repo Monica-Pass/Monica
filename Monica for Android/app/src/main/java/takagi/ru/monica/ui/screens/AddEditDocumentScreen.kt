@@ -70,6 +70,7 @@ import takagi.ru.monica.data.model.withoutStorageTarget
 import takagi.ru.monica.keepass.KeePassSecureItemPhotoAttachments
 import takagi.ru.monica.ui.components.CommonNameSuggestionSheet
 import takagi.ru.monica.ui.components.DualPhotoPicker
+import takagi.ru.monica.ui.components.ItemEditorSaveFab
 import takagi.ru.monica.ui.components.MultiStorageTargetPickerBottomSheet
 import takagi.ru.monica.ui.components.MultiStorageTargetSelectorCard
 import takagi.ru.monica.ui.components.buildMultiStorageTarget
@@ -1196,29 +1197,12 @@ fun AddEditDocumentScreen(
             },
             floatingActionButton = {
                 if (showFab) {
-                    FloatingActionButton(
+                    ItemEditorSaveFab(
+                        canSave = canSave,
+                        isSaving = isSaving,
                         onClick = save,
                         modifier = Modifier.testTag("document_editor_save"),
-                        containerColor = if (canSave) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        contentColor = if (canSave) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    ) {
-                        if (isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.save))
-                        }
-                    }
+                    )
                 }
             }
         ) { paddingValues ->

@@ -14,8 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -38,6 +36,7 @@ import takagi.ru.monica.data.MdbxEngineType
 import takagi.ru.monica.data.NativeApiTokenSummary
 import takagi.ru.monica.ui.components.EntryTypeChip
 import takagi.ru.monica.ui.components.EntryTypeChipOption
+import takagi.ru.monica.ui.components.ItemEditorSaveFab
 import takagi.ru.monica.ui.components.OutlinedTextField
 import takagi.ru.monica.ui.icons.MonicaIcons
 import takagi.ru.monica.viewmodel.MdbxViewModel
@@ -225,13 +224,12 @@ fun AddEditApiTokenScreen(
                 scrolledContainerColor = Color.Transparent),
         ) },
         floatingActionButton = {
-            FloatingActionButton(onClick = { if (canSave) model.save() },
-                modifier = Modifier.testTag("api_token_save").semantics { if (!canSave) disabled() },
-                contentColor = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                containerColor = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest) {
-                if (state.saving) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Default.Check, stringResource(R.string.save))
-            }
+            ItemEditorSaveFab(
+                canSave = canSave,
+                isSaving = state.saving,
+                onClick = { model.save() },
+                modifier = Modifier.testTag("api_token_save"),
+            )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)

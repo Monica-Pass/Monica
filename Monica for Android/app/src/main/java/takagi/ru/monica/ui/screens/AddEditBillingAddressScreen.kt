@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -36,9 +35,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -78,6 +75,7 @@ import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.model.BillingAddressData
 import takagi.ru.monica.data.model.CardWalletDataCodec
 import takagi.ru.monica.data.model.StorageTarget
+import takagi.ru.monica.ui.components.ItemEditorSaveFab
 import takagi.ru.monica.data.model.isEmpty
 import takagi.ru.monica.data.model.normalizedStorageTargets
 import takagi.ru.monica.data.model.toStorageTarget
@@ -595,28 +593,11 @@ fun AddEditBillingAddressScreen(
             },
             floatingActionButton = {
                 if (showFab) {
-                    FloatingActionButton(
+                    ItemEditorSaveFab(
+                        canSave = canSave,
+                        isSaving = isSaving,
                         onClick = save,
-                        containerColor = if (canSave) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        contentColor = if (canSave) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    ) {
-                        if (isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.height(22.dp).width(22.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.save))
-                        }
-                    }
+                    )
                 }
             }
         ) { paddingValues ->

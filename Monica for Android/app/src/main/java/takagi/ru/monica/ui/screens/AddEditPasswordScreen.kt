@@ -66,13 +66,13 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import takagi.ru.monica.data.model.EntryContentFields
 import takagi.ru.monica.data.model.PasswordTags
 import takagi.ru.monica.ui.password.PasswordTagEditor
 import takagi.ru.monica.ui.components.EntrySupplementalSpecs
 import takagi.ru.monica.ui.components.EntrySupplementalFields
+import takagi.ru.monica.ui.components.ItemEditorSaveFab
 import takagi.ru.monica.ui.components.PasswordContentAddButton
 import takagi.ru.monica.ui.components.PasswordContentMenu
 import takagi.ru.monica.ui.components.PasswordContentSection
@@ -3424,15 +3424,11 @@ private fun PasswordEntryEditor(
                         }
                     }
 
-                    ExtendedFloatingActionButton(
-                        onClick = { if (canSave) requestSave() },
-                        modifier = Modifier.testTag("password_editor_save").semantics { if (!canSave) disabled() },
-                        text = { Text(stringResource(R.string.save)) },
-                        icon = {
-                            if (isSaving) androidx.compose.material3.LoadingIndicator(Modifier.size(22.dp))
-                            else Icon(Icons.Default.Save, contentDescription = stringResource(R.string.save))
-                        },
-                        containerColor = if (canSave) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    ItemEditorSaveFab(
+                        canSave = canSave,
+                        isSaving = isSaving,
+                        onClick = requestSave,
+                        modifier = Modifier.testTag("password_editor_save"),
                     )
                 }
             }
