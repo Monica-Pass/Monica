@@ -950,6 +950,7 @@ internal fun PasswordListTopSection(
                 initialLocalParentPath = initialLocalParentPath,
                 initialTarget = initialDialogTarget,
                 initialKeePassDbId = initialDialogKeePassDbId,
+                initialKeePassParentPath = (currentFilter as? CategoryFilter.KeePassGroupFilter)?.groupPath,
                 initialMdbxDbId = initialDialogMdbxDbId,
                 initialBitwardenVaultId = initialDialogBitwardenVaultId,
                 onCreateBitwardenFolder = { vaultId, name ->

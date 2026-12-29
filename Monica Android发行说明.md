@@ -47,6 +47,7 @@
 ### 数据库同步与性能
 
 - 选择存储位置、移动或复制条目时，可以逐级展开文件夹，也可以用完整路径搜索折叠目录中的子文件夹。搜索结果显示上级路径，展开、收起和选择文件夹时提供触觉反馈。 [#237](https://github.com/Monica-Pass/Monica/pull/237)
+- 新建分类或文件夹时，可先填写名称，再从底部面板选择数据库和上级目录。面板支持展开目录树、按完整路径搜索，切换数据库时会保留已填名称。
 - **在路径栏查看云同步进度。** MDBX 和 KDBX 连接 Google Drive、OneDrive 和 WebDAV 时，单行状态栏显示当前操作。长按可查看详情，包括 MDBX 分段收发、附件恢复和 KDBX 版本比对、写入验证。手动解决 KDBX 冲突后，状态栏会显示最新同步结果。
 
 - **KeePass 文件夹支持更换图标。** 长按文件夹打开属性，可选 69 个标准图标，也可复用库内图标，或从图片、Monica 图标库、订阅、已安装应用、图标包和表情符号中选择。图标随 KDBX 文件保存，列表和路径栏同步显示。
@@ -112,6 +113,7 @@
 ### Database sync and performance
 
 - Expand folders in the storage, move and copy pickers or search by full path, even inside collapsed branches. Results show the parent path. Expanding, collapsing and selecting folders now give haptic feedback. [#237](https://github.com/Monica-Pass/Monica/pull/237)
+- Enter a name first when creating a category or folder, then pick a database and parent folder from the storage bottom sheet. Expand the folder tree or search by full path. Switching databases keeps the name you entered.
 - **Follow cloud sync in the breadcrumb bar.** For MDBX and KDBX on Google Drive, OneDrive and WebDAV, the single-line indicator shows the current operation. Long-press for details about MDBX segment transfers and attachment recovery or KDBX version comparisons and write verification. After you resolve a KDBX conflict manually, the bar shows the latest sync result.
 
 - **Change KeePass folder icons.** Long-press a folder to open its properties. Choose from 69 standard icons, reuse an icon in the database, or pick an image, a Monica icon, a subscription icon, an installed app or icon pack, or an emoji. Icons are saved in the KDBX file and appear in lists and paths.

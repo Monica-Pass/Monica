@@ -196,6 +196,7 @@ fun CategoryManagementCreateDialog(
         initialLocalParentPath = initialLocalParentPath,
         initialTarget = initialDialogTarget,
         initialKeePassDbId = initialDialogKeePassDbId,
+        initialKeePassParentPath = (currentFilter as? UnifiedCategoryFilterSelection.KeePassGroupFilter)?.groupPath,
         initialMdbxDbId = initialDialogMdbxDbId,
         initialMdbxParentFolderId = initialMdbxParentFolderId,
         initialBitwardenVaultId = initialDialogBitwardenVaultId

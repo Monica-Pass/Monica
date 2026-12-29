@@ -1813,13 +1813,11 @@ class MultiPasswordSaveRegressionGuardTest {
             dialogSource.contains("onCreateMdbxProject: ((databaseId: Long, parentFolderId: String?, name: String) -> Unit)?") &&
                 dialogSource.contains("initialMdbxParentFolderId: String?") &&
                 dialogSource.contains("getMdbxFolders: (Long) -> Flow<List<MdbxStoredFolderEntry>>") &&
-                dialogSource.contains("val createMdbxFolders by (") &&
-                dialogSource.contains("getMdbxFolders(selectedCreateMdbxDbId!!)") &&
-                dialogSource.contains("text = stringResource(R.string.create_select_mdbx_parent_folder)") &&
-                dialogSource.contains("onClick = { createMdbxParentFolderId = folder.folderId }") &&
-                dialogSource.contains("mdbxFolderDisplayLabel(folder, createMdbxFolders)") &&
-                dialogSource.contains("createMdbxParentFolderId = initialMdbxParentFolderId") &&
-                dialogSource.contains("onCreateMdbxProject?.invoke(dbId, createMdbxParentFolderId, name)")
+                dialogSource.contains("getMdbxFolders(requireNotNull(source.id))") &&
+                dialogSource.contains("mdbxAddresses(folders).map { (id, address) -> ParentFolder(id, address) }") &&
+                dialogSource.contains("CreateDialogTarget.Mdbx -> initialMdbxParentFolderId") &&
+                dialogSource.contains("parent = row.item.value") &&
+                dialogSource.contains("onCreateMdbxProject?.invoke(requireNotNull(current.id), parent, child)")
         )
         assertTrue(
             "Password top create dialog must seed MDBX nested creation from the current folder filter.",
@@ -1856,17 +1854,14 @@ class MultiPasswordSaveRegressionGuardTest {
         val dialogSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/components/CreateCategoryDialog.kt"
         ).readSourceText()
-        val dialogTextBody = dialogSource.substringAfter("text = {")
-            .substringBefore("confirmButton = {")
-
+        val form = dialogSource.substringAfter("    Dialog(", "")
+            .substringBefore("private fun createParentFolders(")
         assertTrue(
-            "CreateCategoryDialog content must scroll vertically so long local/MDBX/KeePass folder lists cannot push the name field off-screen.",
-            dialogSource.contains("import androidx.compose.foundation.verticalScroll") &&
-                dialogSource.contains("val createDialogContentScroll = rememberScrollState()") &&
-                dialogTextBody.contains(".verticalScroll(createDialogContentScroll)") &&
-                dialogTextBody.contains("OutlinedTextField(") &&
-                dialogTextBody.indexOf(".verticalScroll(createDialogContentScroll)") <
-                    dialogTextBody.indexOf("OutlinedTextField(")
+            "Keep folder creation independent of the searchable storage sheet.",
+            form.contains(".verticalScroll(rememberScrollState())") &&
+                form.contains("FolderInput(name,") && form.contains("create_folder_submit") &&
+                !form.contains("LazyColumn(") && dialogSource.contains("MonicaModalBottomSheet(") &&
+                dialogSource.contains("StoragePickerBrowserContent(") && dialogSource.contains("folderTree(rows,")
         )
     }
 
