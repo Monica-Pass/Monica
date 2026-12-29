@@ -4182,9 +4182,9 @@
     <string name="card_face_replace_image">易图</string>
     <string name="card_face_remove">去自定卡面</string>
     <string name="card_face_display_title">卡面所示之识</string>
-    <string name="card_face_display_all">尽显卡片之识</string>
+    <string name="card_face_display_all">尽显</string>
     <string name="card_face_display_number">仅显卡号</string>
-    <string name="card_face_display_hidden">尽隐卡片之识</string>
+    <string name="card_face_display_hidden">尽隐</string>
     <string name="card_face_display_all_description">示题名、主要内容、姓名及诸可用之识。</string>
     <string name="card_face_display_number_description">仅于卡面中下方示掩隐之卡号。</string>
     <string name="card_face_display_hidden_description">仅留君之图，不示文字与卡片品牌图标。</string>
@@ -4195,7 +4195,7 @@
     <string name="card_face_identifier_bank">卡号</string>
     <string name="card_face_identifier_document">证件号</string>
     <string name="card_face_identifier_address">居址</string>
-    <string name="card_face_display_identifier">仅显 %1$s</string>
+    <string name="card_face_display_identifier">仅%1$s</string>
     <string name="card_face_display_identifier_description">于卡面中下方置 %1$s。</string>
     <string name="card_face_show_brand">显卡片品牌图标</string>
     <string name="card_face_brand_description">示 Visa、Mastercard 等卡片品牌标识。</string>

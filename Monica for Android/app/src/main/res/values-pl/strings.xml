@@ -4183,9 +4183,9 @@
     <string name="card_face_replace_image">Zmień obraz</string>
     <string name="card_face_remove">Usuń własny wygląd karty</string>
     <string name="card_face_display_title">Informacje na karcie</string>
-    <string name="card_face_display_all">Pokaż wszystkie dane karty</string>
+    <string name="card_face_display_all">Pokaż wszystko</string>
     <string name="card_face_display_number">Pokaż tylko numer karty</string>
-    <string name="card_face_display_hidden">Ukryj wszystkie dane karty</string>
+    <string name="card_face_display_hidden">Ukryj wszystko</string>
     <string name="card_face_display_all_description">Pokazuje tytuł, główne dane, imię i nazwisko oraz pozostałe dostępne informacje.</string>
     <string name="card_face_display_number_description">Pokazuje tylko zamaskowany numer karty, na środku u dołu.</string>
     <string name="card_face_display_hidden_description">Pokazuje wyłącznie obraz, bez tekstu i logo organizacji płatniczej.</string>
@@ -4196,7 +4196,7 @@
     <string name="card_face_identifier_bank">numer karty</string>
     <string name="card_face_identifier_document">numer dokumentu</string>
     <string name="card_face_identifier_address">adres</string>
-    <string name="card_face_display_identifier">Pokaż tylko %1$s</string>
+    <string name="card_face_display_identifier">Tylko %1$s</string>
     <string name="card_face_display_identifier_description">Umieszcza %1$s na środku u dołu karty.</string>
     <string name="card_face_show_brand">Pokaż logo organizacji płatniczej</string>
     <string name="card_face_brand_description">Wyświetl logo Visa, Mastercard lub innej organizacji płatniczej.</string>

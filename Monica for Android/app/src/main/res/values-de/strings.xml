@@ -4507,9 +4507,9 @@
     <string name="card_face_replace_image">Bild ersetzen</string>
     <string name="card_face_remove">Eigenes Kartenbild entfernen</string>
     <string name="card_face_display_title">Sichtbare Karteninformationen</string>
-    <string name="card_face_display_all">Alle Karteninformationen anzeigen</string>
+    <string name="card_face_display_all">Alles zeigen</string>
     <string name="card_face_display_number">Nur Kartennummer anzeigen</string>
-    <string name="card_face_display_hidden">Alle Karteninformationen ausblenden</string>
+    <string name="card_face_display_hidden">Alles ausblenden</string>
     <string name="card_face_display_all_description">Zeigt Titel, Hauptinformationen, Namen und weitere verfügbare Details.</string>
     <string name="card_face_display_number_description">Zeigt nur die maskierte Kartennummer unten in der Kartenmitte.</string>
     <string name="card_face_display_hidden_description">Zeigt nur Ihr Bild, ohne Text oder Kartenmarkensymbol.</string>
@@ -4520,7 +4520,7 @@
     <string name="card_face_identifier_bank">Kartennummer</string>
     <string name="card_face_identifier_document">Dokumentnummer</string>
     <string name="card_face_identifier_address">Adresse</string>
-    <string name="card_face_display_identifier">Nur %1$s anzeigen</string>
+    <string name="card_face_display_identifier">Nur %1$s</string>
     <string name="card_face_display_identifier_description">Zeigt %1$s unten in der Kartenmitte.</string>
     <string name="card_face_show_brand">Kartenmarkensymbol anzeigen</string>
     <string name="card_face_brand_description">Zeigt das Markensymbol von Visa, Mastercard oder einer anderen Kartenmarke.</string>

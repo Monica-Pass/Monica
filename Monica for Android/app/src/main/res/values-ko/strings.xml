@@ -4506,9 +4506,9 @@
     <string name="card_face_replace_image">이미지 변경</string>
     <string name="card_face_remove">맞춤 카드 앞면 제거</string>
     <string name="card_face_display_title">카드에 표시할 정보</string>
-    <string name="card_face_display_all">모든 카드 정보 표시</string>
+    <string name="card_face_display_all">모두 표시</string>
     <string name="card_face_display_number">카드 번호만 표시</string>
-    <string name="card_face_display_hidden">모든 카드 정보 숨기기</string>
+    <string name="card_face_display_hidden">모두 숨기기</string>
     <string name="card_face_display_all_description">제목, 주요 정보, 이름 및 기타 사용 가능한 상세 정보를 표시합니다.</string>
     <string name="card_face_display_number_description">일부가 가려진 카드 번호만 카드의 중앙 아래쪽에 표시합니다.</string>
     <string name="card_face_display_hidden_description">이미지만 표시하고 텍스트와 카드 브랜드 아이콘은 표시하지 않습니다.</string>
@@ -4519,7 +4519,7 @@
     <string name="card_face_identifier_bank">카드 번호</string>
     <string name="card_face_identifier_document">문서 번호</string>
     <string name="card_face_identifier_address">주소</string>
-    <string name="card_face_display_identifier">%1$s만 표시</string>
+    <string name="card_face_display_identifier">%1$s만</string>
     <string name="card_face_display_identifier_description">%1$s을(를) 카드의 중앙 아래쪽에 배치합니다.</string>
     <string name="card_face_show_brand">카드 브랜드 아이콘 표시</string>
     <string name="card_face_brand_description">Visa, Mastercard 또는 기타 카드 브랜드 로고를 표시합니다.</string>

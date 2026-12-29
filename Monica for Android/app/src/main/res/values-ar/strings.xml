@@ -4186,9 +4186,9 @@
     <string name="card_face_replace_image">استبدال الصورة</string>
     <string name="card_face_remove">إزالة وجه البطاقة المخصصة</string>
     <string name="card_face_display_title">المعلومات الموضحة على البطاقة</string>
-    <string name="card_face_display_all">إظهار كافة معلومات البطاقة</string>
+    <string name="card_face_display_all">إظهار الكل</string>
     <string name="card_face_display_number">إظهار رقم البطاقة فقط</string>
-    <string name="card_face_display_hidden">إخفاء كافة معلومات البطاقة</string>
+    <string name="card_face_display_hidden">إخفاء الكل</string>
     <string name="card_face_display_all_description">يظهر العنوان والمعلومات الرئيسية والاسم والتفاصيل الأخرى المتوفرة.</string>
     <string name="card_face_display_number_description">يظهر فقط رقم البطاقة المقنعة بالقرب من المنتصف السفلي للبطاقة.</string>
     <string name="card_face_display_hidden_description">يظهر صورتك فقط، بدون رمز العلامة التجارية للنص أو البطاقة.</string>
@@ -4199,7 +4199,7 @@
     <string name="card_face_identifier_bank">رقم البطاقة</string>
     <string name="card_face_identifier_document">رقم الوثيقة</string>
     <string name="card_face_identifier_address">العنوان</string>
-    <string name="card_face_display_identifier">إظهار %1$s فقط</string>
+    <string name="card_face_display_identifier">%1$s فقط</string>
     <string name="card_face_display_identifier_description">يضع %1$s بالقرب من المنتصف السفلي للبطاقة.</string>
     <string name="card_face_show_brand">إظهار أيقونة العلامة التجارية للبطاقة</string>
     <string name="card_face_brand_description">عرض العلامة التجارية لبطاقة Visa أو Mastercard أو أي علامة تجارية أخرى للبطاقة.</string>

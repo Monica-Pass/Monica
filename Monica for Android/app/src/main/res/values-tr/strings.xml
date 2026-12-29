@@ -4182,9 +4182,9 @@
     <string name="card_face_replace_image">Resmi değiştir</string>
     <string name="card_face_remove">Özel kart yüzünü kaldır</string>
     <string name="card_face_display_title">Kartta gösterilen bilgiler</string>
-    <string name="card_face_display_all">Tüm kart bilgilerini göster</string>
+    <string name="card_face_display_all">Tümünü göster</string>
     <string name="card_face_display_number">Yalnızca kart numarasını göster</string>
-    <string name="card_face_display_hidden">Tüm kart bilgilerini gizle</string>
+    <string name="card_face_display_hidden">Tümünü gizle</string>
     <string name="card_face_display_all_description">Başlığı, ana bilgileri, adı ve diğer mevcut ayrıntıları gösterir.</string>
     <string name="card_face_display_number_description">Yalnızca kartın alt orta kısmının yakınındaki maskelenmiş kart numarasını gösterir.</string>
     <string name="card_face_display_hidden_description">Metin veya kart marka simgesi olmadan yalnızca görselinizi gösterir.</string>
@@ -4195,7 +4195,7 @@
     <string name="card_face_identifier_bank">kart numarası</string>
     <string name="card_face_identifier_document">belge numarası</string>
     <string name="card_face_identifier_address">adresi</string>
-    <string name="card_face_display_identifier">Yalnızca %1$s\'yu göster</string>
+    <string name="card_face_display_identifier">Sadece %1$s</string>
     <string name="card_face_display_identifier_description">%1$s\'yu kartın alt ortasının yakınına yerleştirir.</string>
     <string name="card_face_show_brand">Kart markası simgesini göster</string>
     <string name="card_face_brand_description">Visa, Mastercard veya diğer kart markası işaretini görüntüleyin.</string>

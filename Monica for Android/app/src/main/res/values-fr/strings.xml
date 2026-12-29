@@ -4181,7 +4181,7 @@
     <string name="card_face_display_title">Informations visibles</string>
     <string name="card_face_display_all">Tout afficher</string>
     <string name="card_face_display_number">Numéro seul</string>
-    <string name="card_face_display_hidden">Image seule</string>
+    <string name="card_face_display_hidden">Tout masquer</string>
     <string name="card_face_display_all_description">Titre, numéro, nom et autres détails.</string>
     <string name="card_face_display_number_description">Numéro masqué, en bas au centre.</string>
     <string name="card_face_display_hidden_description">Image seule, sans texte ni logo.</string>
@@ -4192,7 +4192,7 @@
     <string name="card_face_identifier_bank">numéro de carte</string>
     <string name="card_face_identifier_document">numéro de document</string>
     <string name="card_face_identifier_address">adresse</string>
-    <string name="card_face_display_identifier">Afficher uniquement %1$s</string>
+    <string name="card_face_display_identifier">%1$s uniquement</string>
     <string name="card_face_display_identifier_description">%1$s, en bas au centre.</string>
     <string name="card_face_show_brand">Afficher le logo</string>
     <string name="card_face_brand_description">Logo Visa, Mastercard ou autre réseau.</string>

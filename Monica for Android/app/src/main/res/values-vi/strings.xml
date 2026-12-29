@@ -4421,9 +4421,9 @@
     <string name="card_face_replace_image">Thay ảnh</string>
     <string name="card_face_remove">Xóa mặt thẻ tùy chỉnh</string>
     <string name="card_face_display_title">Thông tin trên thẻ</string>
-    <string name="card_face_display_all">Hiện mọi thông tin thẻ</string>
+    <string name="card_face_display_all">Hiện tất cả</string>
     <string name="card_face_display_number">Chỉ hiện số thẻ</string>
-    <string name="card_face_display_hidden">Ẩn mọi thông tin thẻ</string>
+    <string name="card_face_display_hidden">Ẩn tất cả</string>
     <string name="card_face_display_all_description">Hiển thị tiêu đề, thông tin chính, tên và các chi tiết khác có sẵn.</string>
     <string name="card_face_display_number_description">Chỉ hiện số thẻ đã che ở gần giữa phần dưới thẻ.</string>
     <string name="card_face_display_hidden_description">Chỉ hiện ảnh của bạn, không có chữ hoặc biểu tượng thương hiệu thẻ.</string>
@@ -4434,7 +4434,7 @@
     <string name="card_face_identifier_bank">số thẻ</string>
     <string name="card_face_identifier_document">số giấy tờ</string>
     <string name="card_face_identifier_address">địa chỉ</string>
-    <string name="card_face_display_identifier">Chỉ hiện %1$s</string>
+    <string name="card_face_display_identifier">Chỉ %1$s</string>
     <string name="card_face_display_identifier_description">Đặt %1$s ở gần giữa phần dưới thẻ.</string>
     <string name="card_face_show_brand">Hiện biểu tượng thương hiệu thẻ</string>
     <string name="card_face_brand_description">Hiển thị biểu tượng Visa, Mastercard hoặc thương hiệu thẻ khác.</string>

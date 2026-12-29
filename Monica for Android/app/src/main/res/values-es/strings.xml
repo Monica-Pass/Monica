@@ -4507,9 +4507,9 @@
     <string name="card_face_replace_image">Reemplazar imagen</string>
     <string name="card_face_remove">Quitar imagen personalizada</string>
     <string name="card_face_display_title">Información visible en la tarjeta</string>
-    <string name="card_face_display_all">Mostrar toda la información</string>
+    <string name="card_face_display_all">Mostrar todo</string>
     <string name="card_face_display_number">Mostrar solo el número de tarjeta</string>
-    <string name="card_face_display_hidden">Ocultar toda la información</string>
+    <string name="card_face_display_hidden">Ocultar todo</string>
     <string name="card_face_display_all_description">Muestra el título, la información principal, el nombre y otros detalles disponibles.</string>
     <string name="card_face_display_number_description">Muestra solo el número de tarjeta enmascarado en la zona central inferior.</string>
     <string name="card_face_display_hidden_description">Muestra solo tu imagen, sin texto ni icono de la marca de la tarjeta.</string>
@@ -4520,7 +4520,7 @@
     <string name="card_face_identifier_bank">número de tarjeta</string>
     <string name="card_face_identifier_document">número de documento</string>
     <string name="card_face_identifier_address">dirección</string>
-    <string name="card_face_display_identifier">Mostrar solo %1$s</string>
+    <string name="card_face_display_identifier">Solo %1$s</string>
     <string name="card_face_display_identifier_description">Coloca %1$s en la zona central inferior de la tarjeta.</string>
     <string name="card_face_show_brand">Mostrar icono de la marca</string>
     <string name="card_face_brand_description">Muestra la marca de Visa, Mastercard u otra marca de tarjeta.</string>

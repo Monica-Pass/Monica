@@ -4182,9 +4182,9 @@
     <string name="card_face_replace_image">"Sostituisci immagine"</string>
     <string name="card_face_remove">"Rimuovere la faccia della carta personalizzata"</string>
     <string name="card_face_display_title">"Informazioni mostrate sulla scheda"</string>
-    <string name="card_face_display_all">"Mostra tutte le informazioni della carta"</string>
+    <string name="card_face_display_all">"Mostra tutto"</string>
     <string name="card_face_display_number">"Mostra solo il numero della carta"</string>
-    <string name="card_face_display_hidden">"Nascondi tutte le informazioni della carta"</string>
+    <string name="card_face_display_hidden">"Nascondi tutto"</string>
     <string name="card_face_display_all_description">"Mostra il titolo, le informazioni principali, il nome e altri dettagli disponibili."</string>
     <string name="card_face_display_number_description">"Mostra solo il numero di carta mascherata vicino al centro inferiore della carta."</string>
     <string name="card_face_display_hidden_description">"Mostra solo l\'immagine, senza testo o icona di marca della carta."</string>
@@ -4195,7 +4195,7 @@
     <string name="card_face_identifier_bank">"numero della carta"</string>
     <string name="card_face_identifier_document">"numero del documento"</string>
     <string name="card_face_identifier_address">"indirizzo"</string>
-    <string name="card_face_display_identifier">"Mostra solo %1$s"</string>
+    <string name="card_face_display_identifier">"Solo %1$s"</string>
     <string name="card_face_display_identifier_description">"Posiziona il %1$s vicino al centro inferiore della carta."</string>
     <string name="card_face_show_brand">"Mostra l\'icona del marchio della carta"</string>
     <string name="card_face_brand_description">"Visualizzare il marchio Visa, Mastercard o altri marchi di carte."</string>

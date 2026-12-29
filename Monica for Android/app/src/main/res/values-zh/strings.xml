@@ -4344,9 +4344,9 @@
     <string name="card_face_replace_image">更换图片</string>
     <string name="card_face_remove">移除自定义卡面</string>
     <string name="card_face_display_title">卡面信息显示</string>
-    <string name="card_face_display_all">显示全部卡片信息</string>
+    <string name="card_face_display_all">全部显示</string>
     <string name="card_face_display_number">仅显示卡号</string>
-    <string name="card_face_display_hidden">隐藏全部卡片信息</string>
+    <string name="card_face_display_hidden">全部隐藏</string>
     <string name="card_face_display_all_description">显示标题、主要信息、姓名及有效期等已有内容。</string>
     <string name="card_face_display_number_description">仅在卡面中部偏下显示脱敏卡号。</string>
     <string name="card_face_display_hidden_description">只保留图片，不显示文字或卡组织图标。</string>
@@ -4357,7 +4357,7 @@
     <string name="card_face_identifier_bank">卡号</string>
     <string name="card_face_identifier_document">证件号</string>
     <string name="card_face_identifier_address">地址</string>
-    <string name="card_face_display_identifier">仅显示%1$s</string>
+    <string name="card_face_display_identifier">仅%1$s</string>
     <string name="card_face_display_identifier_description">在卡面中间偏下的位置显示%1$s。</string>
     <string name="card_face_show_brand">显示卡组织图标</string>
     <string name="card_face_brand_description">显示 Visa、Mastercard 等卡组织标识。</string>

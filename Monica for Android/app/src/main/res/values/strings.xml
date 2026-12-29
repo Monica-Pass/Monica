@@ -4513,9 +4513,9 @@
     <string name="card_face_replace_image">Replace image</string>
     <string name="card_face_remove">Remove custom card face</string>
     <string name="card_face_display_title">Information shown on card</string>
-    <string name="card_face_display_all">Show all card information</string>
+    <string name="card_face_display_all">Show all</string>
     <string name="card_face_display_number">Show card number only</string>
-    <string name="card_face_display_hidden">Hide all card information</string>
+    <string name="card_face_display_hidden">Hide all</string>
     <string name="card_face_display_all_description">Shows the title, main information, name, and other available details.</string>
     <string name="card_face_display_number_description">Shows only the masked card number near the lower middle of the card.</string>
     <string name="card_face_display_hidden_description">Shows only your image, with no text or card brand icon.</string>
@@ -4526,7 +4526,7 @@
     <string name="card_face_identifier_bank">card number</string>
     <string name="card_face_identifier_document">document number</string>
     <string name="card_face_identifier_address">address</string>
-    <string name="card_face_display_identifier">Show %1$s only</string>
+    <string name="card_face_display_identifier">%1$s only</string>
     <string name="card_face_display_identifier_description">Places the %1$s near the lower middle of the card.</string>
     <string name="card_face_show_brand">Show card brand icon</string>
     <string name="card_face_brand_description">Display the Visa, Mastercard, or other card brand mark.</string>

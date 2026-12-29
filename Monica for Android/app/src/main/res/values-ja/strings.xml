@@ -4386,9 +4386,9 @@
     <string name="card_face_replace_image">画像を変更</string>
     <string name="card_face_remove">カスタムカード表面を解除</string>
     <string name="card_face_display_title">カードに表示する情報</string>
-    <string name="card_face_display_all">すべてのカード情報を表示</string>
+    <string name="card_face_display_all">すべて表示</string>
     <string name="card_face_display_number">カード番号のみ表示</string>
-    <string name="card_face_display_hidden">すべてのカード情報を非表示</string>
+    <string name="card_face_display_hidden">すべて隠す</string>
     <string name="card_face_display_all_description">タイトル、主要情報、名前など、利用可能な詳細を表示します。</string>
     <string name="card_face_display_number_description">一部非表示のカード番号のみを、カードの中央下寄りに表示します。</string>
     <string name="card_face_display_hidden_description">画像のみを表示し、テキストやカードブランドのアイコンは表示しません。</string>
@@ -4399,7 +4399,7 @@
     <string name="card_face_identifier_bank">カード番号</string>
     <string name="card_face_identifier_document">書類番号</string>
     <string name="card_face_identifier_address">住所</string>
-    <string name="card_face_display_identifier">%1$s のみ表示</string>
+    <string name="card_face_display_identifier">%1$sのみ</string>
     <string name="card_face_display_identifier_description">%1$s をカードの中央下寄りに配置します。</string>
     <string name="card_face_show_brand">カードブランドのアイコンを表示</string>
     <string name="card_face_brand_description">Visa、Mastercard などのカードブランドのマークを表示します。</string>

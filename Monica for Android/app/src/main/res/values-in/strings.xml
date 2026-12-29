@@ -4181,9 +4181,9 @@
     <string name="card_face_replace_image">Ganti gambar</string>
     <string name="card_face_remove">Hapus tampilan kartu khusus</string>
     <string name="card_face_display_title">Informasi ditampilkan pada kartu</string>
-    <string name="card_face_display_all">Tampilkan semua informasi kartu</string>
+    <string name="card_face_display_all">Tampilkan semua</string>
     <string name="card_face_display_number">Tampilkan nomor kartu saja</string>
-    <string name="card_face_display_hidden">Sembunyikan semua informasi kartu</string>
+    <string name="card_face_display_hidden">Sembunyikan semua</string>
     <string name="card_face_display_all_description">Menampilkan judul, informasi utama, nama, dan detail lain yang tersedia.</string>
     <string name="card_face_display_number_description">Hanya menampilkan nomor kartu bertopeng di dekat bagian tengah bawah kartu.</string>
     <string name="card_face_display_hidden_description">Hanya menampilkan gambar Anda, tanpa teks atau ikon merek kartu.</string>
@@ -4194,7 +4194,7 @@
     <string name="card_face_identifier_bank">nomor kartu</string>
     <string name="card_face_identifier_document">nomor dokumen</string>
     <string name="card_face_identifier_address">alamat</string>
-    <string name="card_face_display_identifier">Tampilkan %1$s saja</string>
+    <string name="card_face_display_identifier">Hanya %1$s</string>
     <string name="card_face_display_identifier_description">Tempatkan %1$s di dekat bagian tengah bawah kartu.</string>
     <string name="card_face_show_brand">Tampilkan ikon merek kartu</string>
     <string name="card_face_brand_description">Menampilkan merek Visa, Mastercard, atau merek kartu lainnya.</string>

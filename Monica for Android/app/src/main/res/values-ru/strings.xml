@@ -3654,11 +3654,11 @@
     <string name="card_face_crop_hint">Кадрирование по центру в стандартных пропорциях банковской карты</string>
     <string name="card_face_customize">Оформление карты</string>
     <string name="card_face_customize_description">Используйте своё изображение и выберите, какая информация о карте отображается.</string>
-    <string name="card_face_display_all">Показывать всю информацию о карте</string>
+    <string name="card_face_display_all">Показать всё</string>
     <string name="card_face_display_all_description">Показывает название, основную информацию, имя и другие доступные детали.</string>
-    <string name="card_face_display_hidden">Скрыть всю информацию о карте</string>
+    <string name="card_face_display_hidden">Скрыть всё</string>
     <string name="card_face_display_hidden_description">Показывает только ваше изображение, без текста и логотипа платёжной системы.</string>
-    <string name="card_face_display_identifier">Показывать только %1$s</string>
+    <string name="card_face_display_identifier">Только %1$s</string>
     <string name="card_face_display_identifier_description">Размещает %1$s около нижней середины карты.</string>
     <string name="card_face_display_number">Показывать только номер карты</string>
     <string name="card_face_display_number_description">Показывает только маскированный номер карты около нижней середины карты.</string>
