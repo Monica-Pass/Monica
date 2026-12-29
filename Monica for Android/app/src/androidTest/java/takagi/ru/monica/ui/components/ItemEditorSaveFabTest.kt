@@ -6,6 +6,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -72,6 +75,7 @@ class ItemEditorSaveFabTest {
         compose.onNodeWithTag("test_editor_save")
             .assertIsDisplayed()
             .assertIsNotEnabled()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ProgressBarRangeInfo))
             .assert(hasContentDescription(saveLabel))
 
         compose.onNodeWithText(saveLabel, useUnmergedTree = true).assertIsDisplayed()
@@ -99,6 +103,9 @@ class ItemEditorSaveFabTest {
             compose.onNodeWithTag("test_editor_save")
                 .assertIsDisplayed()
                 .assertIsNotEnabled()
+                .assert(SemanticsMatcher.expectValue(
+                    SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate
+                ))
                 .assert(hasContentDescription(saveLabel))
 
             compose.onNodeWithText(saveLabel, useUnmergedTree = true).assertIsDisplayed()
