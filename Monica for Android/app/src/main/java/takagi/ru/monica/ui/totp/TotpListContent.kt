@@ -88,6 +88,7 @@ import kotlin.math.absoluteValue
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import takagi.ru.monica.ui.components.EmptyState
 import takagi.ru.monica.ui.components.SwipeableAddFab
 import takagi.ru.monica.ui.components.SyncStatusIcon
 import takagi.ru.monica.ui.common.layout.DetailPane
@@ -976,26 +977,22 @@ fun TotpListContent(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(32.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Security,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                    val isFiltered = currentFilter != takagi.ru.monica.viewmodel.TotpCategoryFilter.All
+                    when (resolveTotpEmptyState(searchQuery, isFiltered)) {
+                        TotpEmptyState.Search -> EmptyState(
+                            icon = Icons.Default.Search,
+                            title = stringResource(R.string.no_results),
+                            description = stringResource(R.string.passkey_no_search_results_hint)
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.no_authenticators_title),
-                            style = MaterialTheme.typography.titleLarge
+                        TotpEmptyState.Filtered -> EmptyState(
+                            icon = Icons.Default.FilterList,
+                            title = stringResource(R.string.no_results),
+                            description = title
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.no_authenticators_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        TotpEmptyState.Empty -> EmptyState(
+                            icon = Icons.Default.Security,
+                            title = stringResource(R.string.no_authenticators_title),
+                            description = stringResource(R.string.no_authenticators_description)
                         )
                     }
                 }
@@ -1596,3 +1593,10 @@ private fun BoundTotpDeleteWarningDialog(
  * TOTP项卡片
  */
 
+internal enum class TotpEmptyState { Search, Filtered, Empty }
+
+internal fun resolveTotpEmptyState(query: String, isFiltered: Boolean): TotpEmptyState = when {
+    query.isNotBlank() -> TotpEmptyState.Search
+    isFiltered -> TotpEmptyState.Filtered
+    else -> TotpEmptyState.Empty
+}
