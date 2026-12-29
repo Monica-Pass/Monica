@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.data.isRemoteSource
 import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
@@ -2244,8 +2245,9 @@ fun VaultV2Pane(
 			MdbxPathSyncState(
 				databaseId = database.id,
                 lastSyncStatus = database.lastSyncStatus,
+                provider = takagi.ru.monica.ui.password.design.syncProvider(database.sourceTypeEnum),
 				pendingCount = database.mdbxPathPendingSyncCount(mdbxPendingSyncCounts[database.id]),
-				isSyncing = mdbxOperationState is MdbxViewModel.OperationState.Loading,
+				isSyncing = !database.isRemoteSource() && mdbxOperationState is MdbxViewModel.OperationState.Loading,
 				onSync = {
 					if (database.mdbxPathShouldFlushPendingUpload()) {
 						viewModel.flushPendingVaultUpload(database.id)

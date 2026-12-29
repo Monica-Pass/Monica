@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">Подключение</string>
+    <string name="vault_stage_scan">Поиск изменений</string>
+    <string name="vault_stage_check">Проверка файлов</string>
+    <string name="vault_stage_push_file">Отправка файла</string>
+    <string name="vault_stage_pull_file">Загрузка файла</string>
+    <string name="vault_stage_save_file">Сохранение %1$d%%</string>
+    <string name="vault_stage_sent">Отправлено %1$d</string>
+    <string name="vault_stage_receive">Загрузка %1$d/%2$d</string>
+    <string name="vault_stage_apply">Применение</string>
+    <string name="vault_stage_refresh">Обновление списка</string>
+    <string name="vault_stage_compare">Сравнение</string>
+    <string name="vault_stage_download">Загрузка</string>
+    <string name="vault_stage_merge">Слияние</string>
+    <string name="vault_stage_save">Сохранение на устройстве</string>
+    <string name="vault_stage_upload">Отправка</string>
+    <string name="vault_stage_verify">Проверка</string>
+    <string name="vault_stage_previous">До этого · %1$s</string>
+    <string name="vault_stage_summary">Сегментов отправлено: %1$d · получено: %2$d · вложений восстановлено: %3$d</string>
+    <string name="vault_stage_segments">Загружено сегментов: %1$d из %2$d.</string>
+    <string name="vault_stage_applied">Применено изменений: %1$d</string>
+</resources>

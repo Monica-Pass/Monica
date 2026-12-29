@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">Connexion</string>
+    <string name="vault_stage_scan">Recherche de mises à jour</string>
+    <string name="vault_stage_check">Vérification des pièces jointes</string>
+    <string name="vault_stage_push_file">Envoi de fichier</string>
+    <string name="vault_stage_pull_file">Réception de fichier</string>
+    <string name="vault_stage_save_file">Enregistrement %1$d%%</string>
+    <string name="vault_stage_sent">Envois %1$d</string>
+    <string name="vault_stage_receive">Reçu %1$d/%2$d</string>
+    <string name="vault_stage_apply">Application</string>
+    <string name="vault_stage_refresh">Actualisation</string>
+    <string name="vault_stage_compare">Comparaison</string>
+    <string name="vault_stage_download">Téléchargement</string>
+    <string name="vault_stage_merge">Fusion</string>
+    <string name="vault_stage_save">Enregistrement local</string>
+    <string name="vault_stage_upload">Envoi</string>
+    <string name="vault_stage_verify">Vérification</string>
+    <string name="vault_stage_previous">Étape précédente · %1$s</string>
+    <string name="vault_stage_summary">Segments envoyés : %1$d · reçus : %2$d · pièces jointes restaurées : %3$d</string>
+    <string name="vault_stage_segments">%1$d segments téléchargés sur %2$d.</string>
+    <string name="vault_stage_applied">Modifications appliquées : %1$d</string>
+</resources>

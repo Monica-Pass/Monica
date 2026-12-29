@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">Verbinden</string>
+    <string name="vault_stage_scan">Änderungen prüfen</string>
+    <string name="vault_stage_check">Anhänge prüfen</string>
+    <string name="vault_stage_push_file">Anhang senden</string>
+    <string name="vault_stage_pull_file">Anhang laden</string>
+    <string name="vault_stage_save_file">Anhang sichern %1$d%%</string>
+    <string name="vault_stage_sent">Gesendet %1$d</string>
+    <string name="vault_stage_receive">Laden %1$d/%2$d</string>
+    <string name="vault_stage_apply">Anwenden</string>
+    <string name="vault_stage_refresh">Liste erneuern</string>
+    <string name="vault_stage_compare">Vergleichen</string>
+    <string name="vault_stage_download">Herunterladen</string>
+    <string name="vault_stage_merge">Zusammenführen</string>
+    <string name="vault_stage_save">Lokal speichern</string>
+    <string name="vault_stage_upload">Hochladen</string>
+    <string name="vault_stage_verify">Überprüfen</string>
+    <string name="vault_stage_previous">Zuvor · %1$s</string>
+    <string name="vault_stage_summary">Segmente gesendet: %1$d · empfangen: %2$d · Anhänge wiederhergestellt: %3$d</string>
+    <string name="vault_stage_segments">%1$d von %2$d Segmenten geladen.</string>
+    <string name="vault_stage_applied">Übernommene Änderungen: %1$d</string>
+</resources>

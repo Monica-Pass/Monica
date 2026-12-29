@@ -94,6 +94,7 @@ internal data class MdbxPathSyncState(
     val pendingCount: Int,
     val isSyncing: Boolean,
     val lastSyncStatus: String? = null,
+    val provider: Int? = null,
     val onSync: () -> Unit
 )
 
@@ -110,6 +111,8 @@ internal data class QuickStatusKeePassSyncState(
     val coordinatorPhase: SyncPhase? = null,
     val coordinatorErrorKind: SyncErrorKind? = null,
     val coordinatorErrorMessage: String? = null,
+    val provider: Int? = null,
+    val progress: kotlinx.coroutines.flow.StateFlow<takagi.ru.monica.sync.VaultSyncProgress>? = null,
     val onSync: () -> Unit
 ) {
     val isRunning: Boolean
@@ -288,7 +291,9 @@ private fun QuickStatusKeePassSyncBar(state: QuickStatusKeePassSyncState) {
         else -> FolderTone.Normal
     }
     val busy = state.isRunning && !state.hasCoordinatorError
-    val title = keepassQuickSyncStatusLabel(state)
+    val title = if (!locked && state.provider != null) {
+        takagi.ru.monica.ui.password.design.remoteKeePassStatus(state, state.provider).label
+    } else keepassQuickSyncStatusLabel(state)
     key(state.databaseId, locked) {
         FolderStatusBar(
             label = if (locked) title else title + " · " + state.databaseName.ifBlank { "KeePass" },

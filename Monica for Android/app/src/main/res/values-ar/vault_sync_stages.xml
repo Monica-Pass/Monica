@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">جارٍ الاتصال</string>
+    <string name="vault_stage_scan">فحص التغييرات</string>
+    <string name="vault_stage_check">فحص المرفقات</string>
+    <string name="vault_stage_push_file">رفع مرفق</string>
+    <string name="vault_stage_pull_file">تنزيل مرفق</string>
+    <string name="vault_stage_save_file">حفظ مرفق %1$d%%</string>
+    <string name="vault_stage_sent">أُرسل %1$d</string>
+    <string name="vault_stage_receive">تنزيل %1$d/%2$d</string>
+    <string name="vault_stage_apply">تطبيق التغييرات</string>
+    <string name="vault_stage_refresh">تحديث القائمة</string>
+    <string name="vault_stage_compare">مقارنة الإصدارات</string>
+    <string name="vault_stage_download">جارٍ التنزيل</string>
+    <string name="vault_stage_merge">جارٍ الدمج</string>
+    <string name="vault_stage_save">حفظ محلي</string>
+    <string name="vault_stage_upload">جارٍ الرفع</string>
+    <string name="vault_stage_verify">جارٍ التحقق</string>
+    <string name="vault_stage_previous">السابق · %1$s</string>
+    <string name="vault_stage_summary">المقاطع المرسلة: %1$d، المستلمة: %2$d، المرفقات المستعادة: %3$d</string>
+    <string name="vault_stage_segments">تم تنزيل %1$d من %2$d من المقاطع.</string>
+    <string name="vault_stage_applied">التغييرات المطبقة: %1$d</string>
+</resources>

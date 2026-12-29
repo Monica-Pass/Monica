@@ -1,5 +1,7 @@
 package takagi.ru.monica.viewmodel
 
+import takagi.ru.monica.sync.VaultSyncReporter
+import takagi.ru.monica.sync.VaultSyncStep
 import takagi.ru.monica.repository.MdbxPasskeyPayload
 
 import takagi.ru.monica.repository.readMdbxSshKeyData
@@ -4991,6 +4993,8 @@ class MdbxViewModel(
     }
 
     private suspend fun synchronizeMdbx2Remote(database: LocalMdbxDatabase): MdbxSyncStatus {
+        val progress = VaultSyncReporter.forTarget(SyncTarget.MdbxVault(database.id))
+        progress?.report(VaultSyncStep.CONNECT)
         mdbx2Repository.requireRemoteSyncInfo(database.id)
         val source = database.sourceId?.let { remoteSourceDao.getSourceById(it) }
             ?: throw IllegalStateException("MDBX2 remote source not found")
@@ -5011,14 +5015,17 @@ class MdbxViewModel(
             repairMs = measureTimeMillis { mdbx2Repository.repairReadablePasswordCiphertexts(database.id) }
         }
         val syncMs = android.os.SystemClock.elapsedRealtime() - started
+        progress?.report(VaultSyncStep.REFRESH)
         val projectionMs = measureTimeMillis { importEntriesFromVault(database.id) }
         val status: MdbxSyncStatus
+        progress?.report(VaultSyncStep.VERIFY)
         val completionMs = measureTimeMillis { status = mdbx2Repository.completeRemoteSync(database.id, report) }
         MdbxDiagLogger.append(
             "[MDBX][perf][remoteSync] databaseId=${database.id} repairMs=$repairMs syncIncludingRepairMs=$syncMs " +
                 "projectionMs=$projectionMs completionMs=$completionMs uploaded=${report.uploadedSegments} " +
                 "downloaded=${report.downloadedSegments} applied=${report.appliedCommits}"
         )
+        progress?.recordPass(report.uploadedSegments, report.downloadedSegments, report.downloadedBlobs)
         return status
     }
 

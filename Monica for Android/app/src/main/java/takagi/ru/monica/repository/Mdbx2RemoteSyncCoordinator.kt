@@ -1,5 +1,8 @@
 package takagi.ru.monica.repository
 
+import takagi.ru.monica.sync.SyncTarget
+import takagi.ru.monica.sync.VaultSyncReporter
+import takagi.ru.monica.sync.VaultSyncStep
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -177,6 +180,8 @@ internal class Mdbx2RemoteSyncCoordinator(
             require(state.bootstrapCheckpoint != null && state.exportCheckpoint != null) {
                 "MDBX2 remote sync bootstrap state is missing"
             }
+            val progress = VaultSyncReporter.forTarget(SyncTarget.MdbxVault(databaseId))
+            progress?.report(VaultSyncStep.SCAN)
             // Take a fresh snapshot for every attempt. Only metadata overlaps local repair.
             // Do not let an incomplete tree advance a cursor or bypass ordinary discovery.
             val (tree, roots) = coroutineScope {
@@ -193,6 +198,7 @@ internal class Mdbx2RemoteSyncCoordinator(
             // A bootstrap or an interrupted receive can leave referenced Blobs
             // absent locally. Repair them before publishing: a subsequent local
             // edit must not prevent reaching the download that makes upload safe.
+            progress?.report(VaultSyncStep.CHECK_ATTACHMENTS)
             val recoveredBlobs = downloadMissingBlobs(
                 databaseId, remoteVaultPath, transport, engine, state
             )
@@ -212,6 +218,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                     engine = engine,
                     initialState = state
                 )
+                if (walk?.isCompleted == false) progress?.report(VaultSyncStep.SCAN)
                 sent to (tree ?: walk?.await())
             }
             state = publication.state
@@ -254,6 +261,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         initialState: MdbxSyncStateSnapshot
     ): PublicationResult {
         var state = initialState
+        val progress = VaultSyncReporter.forTarget(SyncTarget.MdbxVault(databaseId))
         var uploadedSegments = 0
         var uploadedBlobs = 0
         val verifiedBlobs = mutableMapOf<String, ULong>()
@@ -276,6 +284,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                 stateStore.write(databaseId, state)
             }
 
+            progress?.report(VaultSyncStep.CHECK_ATTACHMENTS)
             uploadedBlobs += uploadReferencedBlobs(
                 databaseId = databaseId,
                 remoteVaultPath = remoteVaultPath,
@@ -285,6 +294,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                 verifiedThisSync = verifiedBlobs
             )
             if (info.commitCount > 0u || info.deltaCount > 0u) {
+                progress?.report(VaultSyncStep.SEND_SEGMENTS, uploadedSegments)
                 val remotePath = MdbxRemoteSyncPaths.segmentPath(
                     remoteVaultPath = remoteVaultPath,
                     deviceId = info.sourceDeviceId,
@@ -299,6 +309,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                     mode = MdbxRemoteWriteMode.CREATE_ONLY
                 )
                 uploadedSegments += 1
+                progress?.report(VaultSyncStep.SEND_SEGMENTS, uploadedSegments)
             }
             state = state.copy(
                 generationId = info.transferId,
@@ -380,6 +391,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         val normalizedRemotePath = MdbxRemoteSyncPaths.normalizePath(remoteVaultPath)
         var sidecar = loadSidecar(databaseId, engine, normalizedRemotePath, generationId)
         var cursor: String? = null
+        val progress = VaultSyncReporter.forTarget(SyncTarget.MdbxVault(databaseId))
         var uploaded = 0
         do {
             val page = engine.listBlobReferences(cursor, BLOB_PAGE_SIZE)
@@ -427,6 +439,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                 }
                 val temporary = File.createTempFile("blob-upload-$databaseId-", ".bin", blobDirectory)
                 try {
+                    progress?.report(VaultSyncStep.UPLOAD_ATTACHMENT)
                     writeLocalBlobToFile(engine, reference.blobId, totalSize, temporary)
                     transport.ensureDirectory(parentPath(remotePath))
                     transport.writeFrom(remotePath, temporary, MdbxRemoteWriteMode.CREATE_ONLY)
@@ -438,6 +451,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                     sidecarStore.write(sidecarFile(databaseId), sidecar)
                     verifiedThisSync[reference.blobId] = totalSize
                     uploaded += 1
+                    progress?.report(VaultSyncStep.CHECK_ATTACHMENTS)
                 } finally {
                     temporary.delete()
                 }
@@ -492,6 +506,11 @@ internal class Mdbx2RemoteSyncCoordinator(
         var state = initialState
         var syncedCommitInventory = initialState.syncedCommitInventory
             ?: requireNotNull(initialState.exportCheckpoint).commitInventory
+        val progress = VaultSyncReporter.forTarget(SyncTarget.MdbxVault(databaseId))
+        // Discovery retains old digests for revision checks. They need no download.
+        val segmentCount = remaining.entries.sumOf { (stream, files) ->
+            files.count { it.sequence >= (next[stream] ?: 0L) }
+        }
         var downloadedSegments = 0
         var downloadedBlobs = 0
         var appliedCommits = 0
@@ -535,8 +554,10 @@ internal class Mdbx2RemoteSyncCoordinator(
                         val cached = downloaded[descriptor.path] ?: run {
                             val temporary = File.createTempFile("segment-receive-$databaseId-", ".mdbxsync", incomingDirectory)
                             try {
+                                progress?.report(VaultSyncStep.RECEIVE_SEGMENTS, downloadedSegments, segmentCount)
                                 transport.readTo(descriptor.path, temporary)
                                 downloadedSegments += 1
+                                progress?.report(VaultSyncStep.RECEIVE_SEGMENTS, downloadedSegments, segmentCount)
                                 val info = engine.inspectSegment(temporary)
                                 require(info.vaultId == engine.vaultId) { "MDBX2 remote segment belongs to another vault" }
                                 require(info.sourceDeviceId == descriptor.deviceId &&
@@ -560,6 +581,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                         // authenticated starting checkpoint until segment zero arrives.
                         val currentStream = stream?.takeIf { it.nextSequence > 0L }
                             ?: descriptor.initialStreamState(info.base)
+                        progress?.report(VaultSyncStep.APPLY, appliedCommits)
                         val apply = engine.applySegment(
                             source = cached.file,
                             expectedBase = currentStream.checkpoint,
@@ -579,6 +601,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                             break
                         }
                         appliedCommits += apply.appliedCommits.toInt()
+                        progress?.report(VaultSyncStep.APPLY, appliedCommits)
                         skippedCommits += apply.skippedCommits.toInt()
                         conflicts += apply.conflictCount.toInt()
                         // Applying a divergent edit can author a local conflict or merge
@@ -655,6 +678,7 @@ internal class Mdbx2RemoteSyncCoordinator(
     ): BlobDownloadResult {
         var state = initialState
         var cursor: String? = null
+        val progress = VaultSyncReporter.forTarget(SyncTarget.MdbxVault(databaseId))
         var downloaded = 0
         do {
             val page = engine.listBlobReferences(cursor, BLOB_PAGE_SIZE)
@@ -667,6 +691,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                     return@forEach
                 }
                 val remotePath = MdbxRemoteSyncPaths.blobPath(remoteVaultPath, reference.blobId)
+                progress?.report(VaultSyncStep.CHECK_ATTACHMENTS)
                 val remote = transport.stat(remotePath)
                     ?: throw IOException("MDBX2 remote Blob is missing: ${reference.blobId}")
                 val remoteSize = remote.sizeBytes
@@ -678,6 +703,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                     "MDBX2 remote Blob size mismatch"
                 }
                 val totalSize = remoteSize.toULong()
+                progress?.report(VaultSyncStep.DOWNLOAD_ATTACHMENT)
                 val temporary = File.createTempFile("blob-download-$databaseId-", ".bin", blobDirectory)
                 try {
                     transport.readTo(remotePath, temporary)
@@ -690,6 +716,7 @@ internal class Mdbx2RemoteSyncCoordinator(
                     }
                     val ownerId = existingTransfer?.ownerId ?: "android-$databaseId-${UUID.randomUUID()}"
                     var offset = existingTransfer?.nextOffset?.coerceIn(0L, totalSize.toLong()) ?: 0L
+                    progress?.report(VaultSyncStep.SAVE_ATTACHMENT, (offset * 100 / totalSize.toLong()).toInt(), 100)
                     // The network download has finished. Keep one unlock for this
                     // local file batch, including its durable resume updates.
                     engine.withBlobTransfer { local ->
@@ -718,6 +745,8 @@ internal class Mdbx2RemoteSyncCoordinator(
                                         finalize = nextOffset == totalSize.toLong()
                                     )
                                     offset = nextOffset
+                                    val percent = (offset * 100 / totalSize.toLong()).toInt()
+                                    progress?.report(VaultSyncStep.SAVE_ATTACHMENT, percent, 100)
                                     state = state.withBlobTransfer(
                                         MdbxBlobTransferState(
                                             blobId = reference.blobId,

@@ -20,6 +20,7 @@ class DefaultSyncCoordinator(
     private data class Runtime(
         var runningRequest: SyncRequest? = null,
         var runningJob: Job? = null,
+        var reporter: VaultSyncReporter? = null,
         val pendingRequests: MutableList<SyncRequest> = mutableListOf(),
         var startedAtMillis: Long? = null,
         var diagnosticStartedAtMillis: Long? = null
@@ -206,7 +207,10 @@ class DefaultSyncCoordinator(
             lastFinishedAtMillis = nowMillis(),
             lastError = error
         )
-        publish(status)
+        // A rejected retry must not replace another vault's live progress on a shared key.
+        mutex.withLock {
+            if (runtimes[request.dedupeKey]?.reporter == null) publish(status)
+        }
         return SyncEnqueueResult.Blocked(request, error)
     }
 
@@ -304,7 +308,12 @@ class DefaultSyncCoordinator(
                 extra = "pending=${runtime.pendingRequests.size}"
             )
         )
-        val job = scope.launch(start = CoroutineStart.LAZY) {
+        val reporter = when (request.target) {
+            is SyncTarget.MdbxVault, is SyncTarget.KeePassDatabase -> VaultSyncReporter(request.target)
+            else -> null
+        }
+        runtime.reporter = reporter
+        val job = scope.launch(reporter ?: kotlin.coroutines.EmptyCoroutineContext, start = CoroutineStart.LAZY) {
             executeAndFinish(key, request, executor)
         }
         runtime.runningJob = job
@@ -355,7 +364,9 @@ class DefaultSyncCoordinator(
             runtime.runningJob = null
             runtime.startedAtMillis = null
             runtime.diagnosticStartedAtMillis = null
-            publish(resultStatus(key, request, result))
+            val summary = runtime.reporter?.summary.takeIf { result is SyncExecutionResult.Success }
+            runtime.reporter = null
+            publish(resultStatus(key, request, result).copy(vaultSummary = summary))
             if (result is SyncExecutionResult.Success) {
                 lastSuccessAtByThrottleKey[request.throttleKey] = result.finishedAtMillis
             }
@@ -402,6 +413,7 @@ class DefaultSyncCoordinator(
             queuedCount = runtime.pendingRequests.size,
             runningRequestId = runtime.runningRequest?.requestId,
             lastTrigger = request.trigger,
+            vaultProgress = runtime.reporter?.progress,
             lastStartedAtMillis = runtime.startedAtMillis
         )
     }

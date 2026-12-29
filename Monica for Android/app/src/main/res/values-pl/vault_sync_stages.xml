@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">Łączenie</string>
+    <string name="vault_stage_scan">Szukam zmian</string>
+    <string name="vault_stage_check">Sprawdzam załączniki</string>
+    <string name="vault_stage_push_file">Wysyłam załącznik</string>
+    <string name="vault_stage_pull_file">Pobieram załącznik</string>
+    <string name="vault_stage_save_file">Zapis pliku %1$d%%</string>
+    <string name="vault_stage_sent">Wysłano %1$d</string>
+    <string name="vault_stage_receive">Pobrano %1$d/%2$d</string>
+    <string name="vault_stage_apply">Stosuję zmiany</string>
+    <string name="vault_stage_refresh">Odświeżam listę</string>
+    <string name="vault_stage_compare">Porównuję</string>
+    <string name="vault_stage_download">Pobieranie</string>
+    <string name="vault_stage_merge">Scalanie</string>
+    <string name="vault_stage_save">Zapis lokalny</string>
+    <string name="vault_stage_upload">Wysyłanie</string>
+    <string name="vault_stage_verify">Weryfikacja</string>
+    <string name="vault_stage_previous">Poprzednio · %1$s</string>
+    <string name="vault_stage_summary">Segmenty wysłane: %1$d · odebrane: %2$d · przywrócone załączniki: %3$d</string>
+    <string name="vault_stage_segments">Pobrano %1$d z %2$d segmentów.</string>
+    <string name="vault_stage_applied">Zastosowane zmiany: %1$d</string>
+</resources>

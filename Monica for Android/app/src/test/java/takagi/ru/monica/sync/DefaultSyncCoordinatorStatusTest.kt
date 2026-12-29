@@ -223,6 +223,44 @@ class DefaultSyncCoordinatorStatusTest {
         assertTrue(status?.lastError?.retryable == true)
     }
 
+    @Test
+    fun vaultProgressBelongsToOneExecutionAndOnlySuccessRetainsCounts() = runBlocking {
+        val target = SyncTarget.MdbxVault(42L)
+        val store = DefaultSyncStatusStore()
+        val job = Job()
+        val executor = object : SyncExecutor {
+            override fun canExecute(target: SyncTarget) = true
+
+            override suspend fun execute(request: SyncRequest): SyncExecutionResult {
+                val reporter = requireNotNull(VaultSyncReporter.forTarget(target))
+                check(VaultSyncReporter.forTarget(SyncTarget.MdbxVault(43L)) == null)
+                check(reporter.summary == null)
+                reporter.report(VaultSyncStep.RECEIVE_SEGMENTS, 3, 8)
+                reporter.report(VaultSyncStep.APPLY, 1)
+                reporter.recordPass(1, 3, 0)
+                reporter.recordPass(2, 0, 1)
+                return when (request.requestId) {
+                    "success" -> SyncExecutionResult.Success(30L)
+                    "cancel" -> SyncExecutionResult.Canceled(40L)
+                    else -> SyncExecutionResult.Failed(50L, SyncError(SyncErrorKind.NETWORK_UNAVAILABLE))
+                }
+            }
+        }
+        val coordinator = DefaultSyncCoordinator(CoroutineScope(coroutineContext + job), listOf(executor), store)
+        try {
+            for ((id, phase) in listOf("success" to SyncPhase.SUCCESS, "cancel" to SyncPhase.CANCELED, "fail" to SyncPhase.FAILED)) {
+                val result = coordinator.request(request(id, target, SyncTrigger.MANUAL))
+                val progress = requireNotNull((result as SyncEnqueueResult.Accepted).status.vaultProgress)
+                val status = awaitPhase(store, target.stableKey, phase)
+                assertEquals(VaultSyncProgress(VaultSyncStep.RECEIVE_SEGMENTS, 3, 8), progress.value.previous)
+                assertNull(status.vaultProgress)
+                assertEquals(if (phase == SyncPhase.SUCCESS) VaultSyncSummary(3, 3, 1) else null, status.vaultSummary)
+            }
+        } finally {
+            job.cancel()
+        }
+    }
+
     private suspend fun awaitPhase(
         store: DefaultSyncStatusStore,
         key: SyncKey,

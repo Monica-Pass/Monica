@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">연결 중</string>
+    <string name="vault_stage_scan">업데이트 확인</string>
+    <string name="vault_stage_check">첨부 확인</string>
+    <string name="vault_stage_push_file">첨부 업로드</string>
+    <string name="vault_stage_pull_file">첨부 다운로드</string>
+    <string name="vault_stage_save_file">첨부 저장 %1$d%%</string>
+    <string name="vault_stage_sent">전송 %1$d개</string>
+    <string name="vault_stage_receive">수신 %1$d/%2$d</string>
+    <string name="vault_stage_apply">변경 적용</string>
+    <string name="vault_stage_refresh">목록 갱신</string>
+    <string name="vault_stage_compare">버전 비교</string>
+    <string name="vault_stage_download">다운로드 중</string>
+    <string name="vault_stage_merge">병합 중</string>
+    <string name="vault_stage_save">기기에 저장</string>
+    <string name="vault_stage_upload">업로드 중</string>
+    <string name="vault_stage_verify">검증 중</string>
+    <string name="vault_stage_previous">이전 단계 · %1$s</string>
+    <string name="vault_stage_summary">세그먼트 전송 %1$d개, 수신 %2$d개, 첨부 복원 %3$d개</string>
+    <string name="vault_stage_segments">세그먼트 %2$d개 중 %1$d개를 받았습니다.</string>
+    <string name="vault_stage_applied">변경 %1$d개를 적용했습니다.</string>
+</resources>

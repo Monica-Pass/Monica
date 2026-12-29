@@ -260,22 +260,23 @@ class KeePassPathStatusUiTest {
     }
 
     @Test fun vaultStatusSharesPathSpaceAndLargeTextHeightMovesListSmoothly() {
+        val path = listOf(breadcrumbs.single().copy(title = "Work"))
         val state = mutableStateOf(KeePassFileState.READY)
         compose.setContent { MonicaTheme {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
-                // A full landscape window can fit the error on one line, leaving no height change to animate.
-                Column(Modifier.width(360.dp)) {
-                    VaultV2QuickStatusBar(false, "Synthetic path", "S", breadcrumbs, filter,
+                // Force wrapping even with short localized errors so the height animation is exercised.
+                Column(Modifier.width(212.dp)) {
+                    VaultV2QuickStatusBar(false, "Work", "W", path, filter,
                         null, null, null, {}, KeePassFileActions(state.value, true, true, {}, {}, {}))
                     Text("Synthetic list", Modifier.testTag("following-list"))
                 }
             }
         } }
         fun listY() = compose.onNodeWithTag("following-list").fetchSemanticsNode().boundsInRoot.top
-        compose.onNodeWithText("Synthetic path").assertExists()
+        compose.onNodeWithText("Work").assertExists()
         compose.onAllNodesWithTag("keepass-file-status").assertCountEquals(0)
         val pathY = listY()
-        compose.onNodeWithText("Synthetic path").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action ->
+        compose.onNodeWithText("Work").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { action ->
             val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             assertTrue(action(results))
             assertFalse("Large breadcrumb text must not be vertically clipped", results.single().didOverflowHeight)
@@ -291,7 +292,7 @@ class KeePassPathStatusUiTest {
         val errorY = listY()
         assertTrue("Error actions should expand the path container", errorY > pathY)
         assertTrue("List must move through an intermediate height", middleY > startY && middleY < errorY)
-        compose.onAllNodesWithText("Synthetic path").assertCountEquals(0)
+        compose.onAllNodesWithText("Work").assertCountEquals(0)
         compose.onNodeWithTag("keepass-file-status").assertExists()
         capture("error-large-text")
         compose.runOnIdle { state.value = KeePassFileState.READY }

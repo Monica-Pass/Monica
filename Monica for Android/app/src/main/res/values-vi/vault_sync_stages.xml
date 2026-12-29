@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">Đang kết nối</string>
+    <string name="vault_stage_scan">Kiểm tra thay đổi</string>
+    <string name="vault_stage_check">Kiểm tra tệp</string>
+    <string name="vault_stage_push_file">Tải tệp lên</string>
+    <string name="vault_stage_pull_file">Tải tệp xuống</string>
+    <string name="vault_stage_save_file">Lưu tệp %1$d%%</string>
+    <string name="vault_stage_sent">Đã gửi %1$d</string>
+    <string name="vault_stage_receive">Tải %1$d/%2$d</string>
+    <string name="vault_stage_apply">Đang áp dụng</string>
+    <string name="vault_stage_refresh">Làm mới danh sách</string>
+    <string name="vault_stage_compare">Đang so sánh</string>
+    <string name="vault_stage_download">Đang tải xuống</string>
+    <string name="vault_stage_merge">Đang hợp nhất</string>
+    <string name="vault_stage_save">Lưu trên máy</string>
+    <string name="vault_stage_upload">Đang tải lên</string>
+    <string name="vault_stage_verify">Đang xác minh</string>
+    <string name="vault_stage_previous">Trước đó · %1$s</string>
+    <string name="vault_stage_summary">Đoạn đã gửi: %1$d · đã nhận: %2$d · tệp đã khôi phục: %3$d</string>
+    <string name="vault_stage_segments">Đã tải xuống %1$d trong %2$d đoạn.</string>
+    <string name="vault_stage_applied">Thay đổi đã áp dụng: %1$d</string>
+</resources>

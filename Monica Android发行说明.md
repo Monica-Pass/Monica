@@ -38,6 +38,8 @@
 
 ### 数据库同步与性能
 
+- **在路径栏查看云同步进度。** MDBX 和 KDBX 连接 Google Drive、OneDrive 和 WebDAV 时，单行状态栏显示当前操作。长按可查看详情，包括 MDBX 分段收发、附件恢复和 KDBX 版本比对、写入验证。
+
 - **KeePass 文件夹支持更换图标。** 长按文件夹打开属性，可选 69 个标准图标，也可复用库内图标，或从图片、Monica 图标库、订阅、已安装应用、图标包和表情符号中选择。图标随 KDBX 文件保存，列表和路径栏同步显示。
 - 附近同步可继续传输正常条目。带 blob 扩展的通行密钥、归档时间异常或缺少图片、图标和附件的本地条目会保留，详情中可查看原因。修复后可重新同步。 [#234](https://github.com/Monica-Pass/Monica/issues/234)
 - **KeePass（KDBX）。** 解锁 Monica 后可用保存的凭据重新打开已接入的库。主动锁定的库仍需验证，锁定前打开的编辑页也会失去写入权限。重新接入同一路径时核对密钥文件。同步冲突就在发起同步的页面处理；遇到远端版本变化会核对内容，保留双方的冲突修改。WebDAV 新建时防止覆盖同名文件，上传前核对远端内容，并遵守服务器指定的重试时间。403 会明确提示权限问题，与 401 认证失败区分。新建或打开 KeePass、MDBX 库时可复用全量备份的 WebDAV 登录信息，目录和主密码仍可独立设置。
@@ -91,6 +93,8 @@
 - The authenticator now gives one light tap per second in the last five seconds. Returning to the list skips taps that would come too close together.
 
 ### Database sync and performance
+
+- **Follow cloud sync in the breadcrumb bar.** For MDBX and KDBX on Google Drive, OneDrive and WebDAV, the single-line indicator shows the current operation. Long-press for details about MDBX segment transfers and attachment recovery or KDBX version comparisons and write verification.
 
 - **Change KeePass folder icons.** Long-press a folder to open its properties. Choose from 69 standard icons, reuse an icon in the database, or pick an image, a Monica icon, a subscription icon, an installed app or icon pack, or an emoji. Icons are saved in the KDBX file and appear in lists and paths.
 - Nearby sync continues with other items when a local passkey has blob extensions, an archive time is invalid, or an image, icon or attachment is missing. Check the details for affected items and retry after repair. [#234](https://github.com/Monica-Pass/Monica/issues/234)

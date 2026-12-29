@@ -111,6 +111,105 @@ class MdbxSyncIndicatorTest {
         } finally { compose.mainClock.autoAdvance = true }
     }
 
+    @Test fun cloudProgressFollowsTheRunningVaultAndShowsOnlyConfirmedResults() {
+        val target = SyncTarget.MdbxVault(-System.nanoTime())
+        val selected = mutableStateOf(target.databaseId)
+        val release = CompletableDeferred<Unit>()
+        val ready = CompletableDeferred<Unit>()
+        val activity = compose.activity
+        val provider = R.string.keepass_gdrive_database_badge
+        val action = activity.getString(R.string.legacy_ui_sync_mdbx)
+        val step = activity.getString(R.string.vault_stage_receive, 3, 8)
+        val detail = activity.getString(R.string.vault_stage_segments, 3, 8)
+        val summary = activity.getString(R.string.vault_stage_summary, 2, 8, 4)
+        var clicks = 0
+        compose.setContent {
+            MaterialTheme {
+                val path = listOf(PasswordQuickFolderBreadcrumb("fixture", "Personal", CategoryFilter.All, true))
+                val sync = MdbxPathSyncState(selected.value, 0, false, MdbxSyncStatus.IN_SYNC.name, provider) { clicks++ }
+                PasswordQuickFolderBreadcrumbBanner(path, CategoryFilter.All, {}, sync)
+            }
+        }
+        fun capture(node: SemanticsNodeInteraction, name: String) {
+            File(activity.cacheDir, "$name.png").outputStream().use {
+                node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        val button = compose.onNodeWithContentDescription(action)
+        val popup = compose.onNodeWithTag("cloud-sync-details")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val job = scope.launch {
+            SyncTaskRunner.requestAndAwait(SyncRequest("cloud-$target", target, SyncTrigger.MANUAL, 1L)) {
+                val reporter = requireNotNull(VaultSyncReporter.forTarget(target))
+                reporter.report(VaultSyncStep.SCAN)
+                reporter.report(VaultSyncStep.RECEIVE_SEGMENTS, 3, 8)
+                ready.complete(Unit)
+                release.await()
+                reporter.recordPass(2, 8, 4)
+            }
+        }
+        try {
+            runBlocking { withTimeout(10_000) { ready.await() } }
+            val running = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
+                listOf(activity.getString(provider), step, detail).joinToString(" · "))
+            compose.waitUntil(10_000) { compose.onAllNodes(running).fetchSemanticsNodes().isNotEmpty() }
+            capture(compose.onRoot(), "cloud-stage")
+            button.performTouchInput { longClick() }
+            compose.onNodeWithText(detail).assertIsDisplayed()
+            capture(popup, "cloud-details")
+            compose.runOnIdle { selected.value-- }
+            popup.assertDoesNotExist()
+            compose.onNode(running).assertDoesNotExist()
+            compose.runOnIdle { selected.value = target.databaseId }
+            compose.waitUntil(10_000) { compose.onAllNodes(running).fetchSemanticsNodes().isNotEmpty() }
+            button.performClick()
+            popup.assertIsDisplayed()
+            assertEquals(0, clicks)
+            release.complete(Unit)
+            runBlocking { withTimeout(10_000) { job.join() } }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(summary).fetchSemanticsNodes().isNotEmpty() }
+            capture(popup, "cloud-complete")
+            compose.onNodeWithContentDescription(activity.getString(R.string.close)).performClick()
+            button.performClick()
+            compose.runOnIdle { assertEquals(1, clicks) }
+        } finally {
+            release.complete(Unit)
+            scope.cancel()
+        }
+    }
+
+    @Test fun compactCloudSyncRetainsTheFolderAndReportsKeePassErrors() {
+        val activity = compose.activity
+        val path = listOf("Vault", "Work", "Project").mapIndexed { index, name ->
+            PasswordQuickFolderBreadcrumb(index.toString(), name, CategoryFilter.All, index == 2)
+        }
+        val progress = kotlinx.coroutines.flow.MutableStateFlow(VaultSyncProgress(VaultSyncStep.VERIFY))
+        val failed = mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                androidx.compose.foundation.layout.Box(Modifier.width(270.dp)) {
+                    val state = QuickStatusKeePassSyncState(42, "Vault", takagi.ru.monica.data.KeePassSyncStatus.IN_SYNC,
+                        phase = null, provider = R.string.keepass_onedrive_database_badge,
+                        coordinatorPhase = if (failed.value) SyncPhase.FAILED else SyncPhase.RUNNING,
+                        coordinatorErrorKind = if (failed.value) SyncErrorKind.AUTH_REQUIRED else null,
+                        progress = if (failed.value) null else progress) {}
+                    takagi.ru.monica.ui.password.design.PasswordLocation(path, false, {}, null, state)
+                }
+            }
+        }
+        val button = compose.onNodeWithContentDescription(activity.getString(R.string.legacy_ui_sync_keepass))
+        button.assertWidthIsEqualTo(48.dp)
+        compose.onNodeWithText("Project").assertIsDisplayed()
+        File(activity.cacheDir, "cloud-compact.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        button.performTouchInput { longClick() }
+        compose.onNodeWithText(activity.getString(R.string.vault_stage_verify)).assertIsDisplayed()
+        compose.runOnIdle { failed.value = true }
+        compose.onNodeWithText(activity.getString(R.string.legacy_ui_login_expired)).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.vault_stage_verify)).assertDoesNotExist()
+    }
+
     @Test fun silentBackgroundTaskAnimatesOnlyItsVaultAndStopsOnEveryOutcome() {
         val databaseId = -System.nanoTime()
         val selected = mutableStateOf(databaseId)

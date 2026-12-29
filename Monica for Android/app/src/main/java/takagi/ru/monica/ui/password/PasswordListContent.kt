@@ -515,8 +515,9 @@ fun PasswordListContent(
             MdbxPathSyncState(
                 databaseId = database.id,
                 lastSyncStatus = database.lastSyncStatus,
+                provider = takagi.ru.monica.ui.password.design.syncProvider(database.sourceTypeEnum),
                 pendingCount = database.mdbxPathPendingSyncCount(mdbxPendingSyncCounts[database.id]),
-                isSyncing = mdbxOperationState is takagi.ru.monica.viewmodel.MdbxViewModel.OperationState.Loading,
+                isSyncing = !database.isRemoteSource() && mdbxOperationState is takagi.ru.monica.viewmodel.MdbxViewModel.OperationState.Loading,
                 onSync = {
                     if (database.mdbxPathShouldFlushPendingUpload()) {
                         viewModel.flushPendingVaultUpload(database.id)

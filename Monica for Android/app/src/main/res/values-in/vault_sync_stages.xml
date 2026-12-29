@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">Menghubungkan</string>
+    <string name="vault_stage_scan">Cek perubahan</string>
+    <string name="vault_stage_check">Cek lampiran</string>
+    <string name="vault_stage_push_file">Kirim lampiran</string>
+    <string name="vault_stage_pull_file">Unduh lampiran</string>
+    <string name="vault_stage_save_file">Simpan berkas %1$d%%</string>
+    <string name="vault_stage_sent">Terkirim %1$d</string>
+    <string name="vault_stage_receive">Unduh %1$d/%2$d</string>
+    <string name="vault_stage_apply">Menerapkan</string>
+    <string name="vault_stage_refresh">Segarkan daftar</string>
+    <string name="vault_stage_compare">Membandingkan</string>
+    <string name="vault_stage_download">Mengunduh</string>
+    <string name="vault_stage_merge">Menggabungkan</string>
+    <string name="vault_stage_save">Simpan lokal</string>
+    <string name="vault_stage_upload">Mengunggah</string>
+    <string name="vault_stage_verify">Memverifikasi</string>
+    <string name="vault_stage_previous">Sebelumnya · %1$s</string>
+    <string name="vault_stage_summary">Segmen terkirim: %1$d · diterima: %2$d · lampiran dipulihkan: %3$d</string>
+    <string name="vault_stage_segments">%1$d dari %2$d segmen diunduh.</string>
+    <string name="vault_stage_applied">Perubahan diterapkan: %1$d</string>
+</resources>

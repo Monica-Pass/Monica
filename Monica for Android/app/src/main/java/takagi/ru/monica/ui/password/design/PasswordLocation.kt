@@ -54,23 +54,27 @@ internal fun rememberGroupSync(database: LocalKeePassDatabase?, model: LocalKeeP
     if (database == null || !database.isRemoteSource()) return null
     return key(database.id) {
         val state by remember(database.id, model) { model.getRemoteSyncState(database.id) }.collectAsState(initial = null)
-        val task by remember { SyncTaskRunner.observe(SyncKey("keepass_visible_remote")) }.collectAsState(initial = null)
+        val task by remember { SyncTaskRunner.observe(SyncKey(KEEPASS_REMOTE_SYNC_DEDUPE_KEY)) }.collectAsState(initial = null)
         val current = task?.takeIf { (it.target as? SyncTarget.KeePassDatabase)?.databaseId == database.id }
         QuickStatusKeePassSyncState(database.id, database.name, database.lastSyncStatus, state?.syncPhase,
-            current?.phase, current?.lastError?.kind, current?.lastError?.redactedMessage) {
+            current?.phase, current?.lastError?.kind, current?.lastError?.redactedMessage,
+            provider = syncProvider(database.sourceType), progress = current?.vaultProgress) {
             model.syncRemoteDatabase(database.id)
         }
     }
 }
 
-private data class PathSync(
+internal data class PathSync(
     val icon: ImageVector, val label: String, val action: String, val busy: Boolean,
     val error: Boolean, val attention: Boolean, val tag: String, val sync: () -> Unit,
+    val provider: Int? = null, val format: Int = R.string.vault_format_mdbx,
+    val progress: Float? = null, val detail: String? = null, val previous: String? = null,
 )
 
 @Composable
 private fun pathSync(mdbx: MdbxPathSyncState?, keepass: QuickStatusKeePassSyncState?): PathSync? {
     if (keepass != null) {
+        if (keepass.provider != null) return remoteKeePassStatus(keepass, keepass.provider)
         val busy = keepass.isRunning && !keepass.hasCoordinatorError
         val error = keepass.hasCoordinatorError || !busy && keepass.status in setOf(KeePassSyncStatus.CONFLICT, KeePassSyncStatus.FAILED)
         val pending = !busy && !error && keepass.status in setOf(KeePassSyncStatus.REMOTE_CHANGED, KeePassSyncStatus.PENDING_UPLOAD)
@@ -82,6 +86,7 @@ private fun pathSync(mdbx: MdbxPathSyncState?, keepass: QuickStatusKeePassSyncSt
             busy, error, pending, "keepass-sync-emblem", keepass.onSync)
     }
     if (mdbx == null) return null
+    if (mdbx.provider != null) return remoteMdbxStatus(mdbx, mdbx.provider)
     val running by remember(mdbx.databaseId) {
         val target = SyncTarget.MdbxVault(mdbx.databaseId)
         SyncTaskRunner.statuses.map { tasks ->
@@ -130,16 +135,23 @@ private fun LocationRow(
     val widths = if (groups.isEmpty()) PathWidths(0.dp, 0.dp) else measurePasswordPath(labels)
     val hasSync = status != null
     val label = status?.label.orEmpty()
-    val labelPixels = rememberTextMeasurer().measure(label, MaterialTheme.typography.labelMedium, maxLines = 1).size.width
+    val remote = status?.provider != null
+    val style = MaterialTheme.typography.labelMedium
+    val labelStyle = if (remote) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else style
+    val labelPixels = rememberTextMeasurer().measure(label, labelStyle, maxLines = 1).size.width
     val labelWidth = with(LocalDensity.current) { labelPixels.toDp() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Decide both destinations before the animation starts. Intermediate widths must not
         // toggle the breadcrumb layout again while the sync label is sliding in or out.
         val available = maxWidth - (if (section == null) 0.dp else 40.dp) - (if (slow) 36.dp else 0.dp) - (if (hasSync) 8.dp else 0.dp)
-        // The 48dp icon target stays anchored. The label adds its width and 10dp padding.
-        val preferredWidth = labelWidth + 58.dp
+        val preferredWidth = if (remote) maxOf(labelWidth + 78.dp, if (status?.busy == true) 126.dp else 0.dp)
+            else labelWidth + 58.dp
         val expandedWidth = minOf(preferredWidth, maxOf(48.dp, available - 80.dp))
-        val compact = widths.total + preferredWidth > available
+        // Leave enough space for the current name and a collapsed parent link.
+        val reserve = if (groups.size <= 1) maxOf(84.dp, widths.current - 24.dp)
+            else maxOf(142.dp, widths.current + 48.dp)
+        val compact = if (remote && groups.size <= 2) reserve + preferredWidth > available
+            else widths.total + preferredWidth > available
         var revealed by remember(labels, label, compact) { mutableStateOf(false) }
         var menuOpen by remember { mutableStateOf(false) }
         val interactions = remember { MutableInteractionSource() }
@@ -176,7 +188,9 @@ private fun LocationRow(
                     FolderMark(Icons.Rounded.HourglassEmpty, busy = true, attention = false, motion = motion)
                 }
             }
-            if (status != null) {
+            if (status?.provider != null) {
+                CloudSyncAction(status, syncWidth, compact, motion)
+            } else if (status != null) {
                 PasswordSync(status, label, expandedWidth, showLabel, interactions,
                     onReveal = hapticClick { revealed = true }, sync = hapticClick(status.sync))
             }

@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">Connessione</string>
+    <string name="vault_stage_scan">Ricerca modifiche</string>
+    <string name="vault_stage_check">Verifica allegati</string>
+    <string name="vault_stage_push_file">Invio allegato</string>
+    <string name="vault_stage_pull_file">Scarico allegato</string>
+    <string name="vault_stage_save_file">Salvataggio %1$d%%</string>
+    <string name="vault_stage_sent">Inviati %1$d</string>
+    <string name="vault_stage_receive">Scarico %1$d/%2$d</string>
+    <string name="vault_stage_apply">Applico modifiche</string>
+    <string name="vault_stage_refresh">Aggiorno elenco</string>
+    <string name="vault_stage_compare">Confronto</string>
+    <string name="vault_stage_download">Download</string>
+    <string name="vault_stage_merge">Unione</string>
+    <string name="vault_stage_save">Salvo in locale</string>
+    <string name="vault_stage_upload">Caricamento</string>
+    <string name="vault_stage_verify">Verifica</string>
+    <string name="vault_stage_previous">Prima · %1$s</string>
+    <string name="vault_stage_summary">Segmenti inviati: %1$d · ricevuti: %2$d · allegati ripristinati: %3$d</string>
+    <string name="vault_stage_segments">Scaricati %1$d segmenti su %2$d.</string>
+    <string name="vault_stage_applied">Modifiche applicate: %1$d</string>
+</resources>

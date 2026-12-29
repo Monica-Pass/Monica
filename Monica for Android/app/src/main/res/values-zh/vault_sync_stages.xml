@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">连接中</string>
+    <string name="vault_stage_scan">检查更新</string>
+    <string name="vault_stage_check">核对附件</string>
+    <string name="vault_stage_push_file">上传附件</string>
+    <string name="vault_stage_pull_file">下载附件</string>
+    <string name="vault_stage_save_file">保存附件 %1$d%%</string>
+    <string name="vault_stage_sent">已传 %1$d 段</string>
+    <string name="vault_stage_receive">下载 %1$d/%2$d</string>
+    <string name="vault_stage_apply">应用改动</string>
+    <string name="vault_stage_refresh">刷新列表</string>
+    <string name="vault_stage_compare">比对版本</string>
+    <string name="vault_stage_download">下载中</string>
+    <string name="vault_stage_merge">合并改动</string>
+    <string name="vault_stage_save">保存到本机</string>
+    <string name="vault_stage_upload">上传中</string>
+    <string name="vault_stage_verify">验证中</string>
+    <string name="vault_stage_previous">上一步 · %1$s</string>
+    <string name="vault_stage_summary">已上传 %1$d 段，下载 %2$d 段，补齐 %3$d 个附件。</string>
+    <string name="vault_stage_segments">已下载 %1$d 个增量分段，共 %2$d 个。</string>
+    <string name="vault_stage_applied">已应用 %1$d 条改动。</string>
+</resources>

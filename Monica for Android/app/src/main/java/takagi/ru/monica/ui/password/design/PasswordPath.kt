@@ -95,7 +95,8 @@ internal fun PasswordPath(
         else -> 72.dp
     }
     val trailWidth by animateDpAsState(targetWidth, if (motion) tween(PathMotionMillis) else snap(), label = "trailWidth")
-    val showIcon = available - targetWidth >= 72.dp
+    val room = available - targetWidth
+    val showIcon = room >= 72.dp && (room >= widths.current || room < widths.current - 24.dp)
     val folderWidth = minOf(available - targetWidth, widths.current - if (showIcon) 0.dp else 24.dp)
     val animatedWidth by animateDpAsState(folderWidth.coerceAtLeast(0.dp),
         if (motion) tween(PathMotionMillis) else snap(), label = "folderWidth")

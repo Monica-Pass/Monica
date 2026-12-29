@@ -1,6 +1,7 @@
 package takagi.ru.monica.sync
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 const val KEEPASS_REMOTE_SYNC_DEDUPE_KEY = "keepass_visible_remote"
 const val KEEPASS_COMPATIBILITY_INDEX_DEDUPE_KEY = "keepass_compat"
@@ -217,7 +218,9 @@ data class SyncTaskStatus(
     val lastSuccessAtMillis: Long? = null,
     val lastError: SyncError? = null,
     val nextRetryAtMillis: Long? = null,
-    val progressLabel: String? = null
+    val progressLabel: String? = null,
+    val vaultProgress: StateFlow<VaultSyncProgress>? = null,
+    val vaultSummary: VaultSyncSummary? = null
 ) {
     init {
         require(queuedCount >= 0) { "queuedCount cannot be negative" }

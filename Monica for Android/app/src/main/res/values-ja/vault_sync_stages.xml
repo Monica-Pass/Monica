@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">接続中</string>
+    <string name="vault_stage_scan">更新を確認中</string>
+    <string name="vault_stage_check">添付を確認中</string>
+    <string name="vault_stage_push_file">添付を送信中</string>
+    <string name="vault_stage_pull_file">添付を受信中</string>
+    <string name="vault_stage_save_file">添付を保存 %1$d%%</string>
+    <string name="vault_stage_sent">送信済み %1$d</string>
+    <string name="vault_stage_receive">受信 %1$d/%2$d</string>
+    <string name="vault_stage_apply">変更を適用中</string>
+    <string name="vault_stage_refresh">一覧を更新中</string>
+    <string name="vault_stage_compare">比較中</string>
+    <string name="vault_stage_download">受信中</string>
+    <string name="vault_stage_merge">統合中</string>
+    <string name="vault_stage_save">端末に保存中</string>
+    <string name="vault_stage_upload">送信中</string>
+    <string name="vault_stage_verify">検証中</string>
+    <string name="vault_stage_previous">前の処理 · %1$s</string>
+    <string name="vault_stage_summary">送信 %1$d セグメント、受信 %2$d セグメント、添付ファイル %3$d 件を復元</string>
+    <string name="vault_stage_segments">全 %2$d セグメントのうち %1$d 件を受信しました。</string>
+    <string name="vault_stage_applied">変更を %1$d 件適用しました。</string>
+</resources>

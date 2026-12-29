@@ -1,0 +1,22 @@
+<resources>
+    <string name="vault_stage_connect">Bağlanıyor</string>
+    <string name="vault_stage_scan">Güncellemeler denetleniyor</string>
+    <string name="vault_stage_check">Ekler denetleniyor</string>
+    <string name="vault_stage_push_file">Ek yükleniyor</string>
+    <string name="vault_stage_pull_file">Ek indiriliyor</string>
+    <string name="vault_stage_save_file">Ek kaydı %1$d%%</string>
+    <string name="vault_stage_sent">Giden %1$d</string>
+    <string name="vault_stage_receive">İnen %1$d/%2$d</string>
+    <string name="vault_stage_apply">Uygulanıyor</string>
+    <string name="vault_stage_refresh">Liste yenileniyor</string>
+    <string name="vault_stage_compare">Karşılaştırma</string>
+    <string name="vault_stage_download">İndiriliyor</string>
+    <string name="vault_stage_merge">Birleştirme</string>
+    <string name="vault_stage_save">Cihaza kaydediliyor</string>
+    <string name="vault_stage_upload">Yükleniyor</string>
+    <string name="vault_stage_verify">Doğrulanıyor</string>
+    <string name="vault_stage_previous">Önceki · %1$s</string>
+    <string name="vault_stage_summary">Gönderilen bölüm: %1$d · alınan: %2$d · geri yüklenen ek: %3$d</string>
+    <string name="vault_stage_segments">%2$d bölümden %1$d tanesi indirildi.</string>
+    <string name="vault_stage_applied">Uygulanan değişiklik: %1$d</string>
+</resources>

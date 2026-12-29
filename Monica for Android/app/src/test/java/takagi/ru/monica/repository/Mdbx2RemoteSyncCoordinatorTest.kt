@@ -1,5 +1,8 @@
 package takagi.ru.monica.repository
 
+import takagi.ru.monica.sync.SyncTarget
+import takagi.ru.monica.sync.VaultSyncReporter
+import takagi.ru.monica.sync.VaultSyncStep
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -44,8 +47,22 @@ class Mdbx2RemoteSyncCoordinatorTest {
             target.expectBlob(blobId, bytes.size.toULong())
             target.advance("local-edit-before-attachment-download")
 
-            val report = targetSync.synchronize(2, path, transport)
-
+            val reporter = VaultSyncReporter(SyncTarget.MdbxVault(2))
+            val stages = mutableListOf<VaultSyncStep>()
+            val observed = object : MdbxRemoteTransport by transport {
+                override suspend fun readTo(path: String, destination: File) {
+                    val frame = reporter.progress.value
+                    stages += frame.step
+                    if (frame.step == VaultSyncStep.RECEIVE_SEGMENTS) {
+                        assertEquals(0, frame.completed)
+                        assertEquals(1, frame.total)
+                    }
+                    transport.readTo(path, destination)
+                }
+            }
+            val report = kotlinx.coroutines.withContext(reporter) { targetSync.synchronize(2, path, observed) }
+            assertTrue(stages.contains(VaultSyncStep.DOWNLOAD_ATTACHMENT))
+            assertTrue(stages.contains(VaultSyncStep.RECEIVE_SEGMENTS))
             assertTrue(target.hasBlob(blobId, bytes.size.toULong()))
             assertEquals(1, report.uploadedSegments)
             assertEquals(1, report.downloadedBlobs)
