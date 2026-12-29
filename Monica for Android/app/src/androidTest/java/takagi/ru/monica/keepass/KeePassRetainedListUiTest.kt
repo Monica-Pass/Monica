@@ -103,17 +103,44 @@ class KeePassRetainedListUiTest {
         assertEquals(1, actions)
     }
 
-    @Test fun rightSwipeReboundCannotSelectAfterSwitchingVault() {
+    @Test fun armedRightSwipeCannotSelectAfterSwitchingVault() {
         show()
+        val row = compose.onNodeWithTag("actual-row", useUnmergedTree = true)
+        val bounds = row.fetchSemanticsNode().boundsInRoot
+        row.performTouchInput {
+            down(center)
+            moveTo(centerRight, delayMillis = 100)
+        }
+        assertTrue(row.fetchSemanticsNode().boundsInRoot.left > bounds.left + bounds.width * 0.2f)
+        compose.runOnIdle { target++; pending = true }
+        row.performTouchInput { up() }
+        compose.runOnIdle {
+            assertEquals(0, actions)
+            pending = false
+        }
+        compose.runOnIdle { assertEquals(0, actions) }
+    }
+
+    @Test fun leftSwipeReboundCannotDeleteAfterSwitchingVault() {
+        show()
+        // With system animations disabled the delete happens synchronously on release.
+        val expectedAtRelease = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 0 else 1
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithTag("actual-row").performTouchInput { swipeRight(durationMillis = 200) }
-        compose.runOnUiThread { target++; pending = true }
-        compose.mainClock.advanceTimeBy(2000)
-        assertEquals("In-flight rebound callback must be revoked", 0, actions)
-        compose.runOnIdle { pending = false }
-        compose.mainClock.advanceTimeBy(2000)
-        assertEquals(0, actions)
-        compose.mainClock.autoAdvance = true
+        try {
+            compose.onNodeWithTag("actual-row").performTouchInput { swipeLeft(durationMillis = 200) }
+            compose.runOnUiThread {
+                assertEquals(expectedAtRelease, actions)
+                target++
+                pending = true
+            }
+            compose.mainClock.advanceTimeBy(2000)
+            assertEquals("In-flight rebound callback must be revoked", expectedAtRelease, actions)
+            compose.runOnIdle { pending = false }
+            compose.mainClock.advanceTimeBy(2000)
+            assertEquals(expectedAtRelease, actions)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun lockingPreviousSourceDropsItsActualRowsWhileTargetIsPending() {

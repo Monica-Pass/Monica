@@ -74,8 +74,9 @@ fun SwipeActions(
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val haptics = takagi.ru.monica.ui.haptic.rememberHapticFeedback()
     var width by remember { mutableIntStateOf(0) }
-    val threshold = width * .2f
-    val offset = remember(width, direction, motionEnabled, interactive) { mutableFloatStateOf(0f) }
+    // Only a resize needs to cancel a gesture. The first measurement should not recompose every row.
+    var resizeGeneration by remember { mutableIntStateOf(0) }
+    val offset = remember(resizeGeneration, direction, motionEnabled, interactive) { mutableFloatStateOf(0f) }
     val returnScope = key(offset) { rememberCoroutineScope() }
     var returning by remember(offset) { mutableStateOf<Job?>(null) }
     var actionReady by remember(offset) { mutableStateOf(false) }
@@ -91,7 +92,10 @@ fun SwipeActions(
     }
     val side by remember(offset) { derivedStateOf { offset.floatValue.sign } }
     Box(
-        modifier.fillMaxWidth().onSizeChanged { width = it.width }.clip(shape)
+        modifier.fillMaxWidth().onSizeChanged {
+            if (width != 0 && width != it.width) resizeGeneration++
+            width = it.width
+        }.clip(shape)
             .semantics {
                 customActions = buildList {
                     if (canSelect) add(CustomAccessibilityAction(selectionLabel) { select?.invoke(); true })
@@ -99,7 +103,8 @@ fun SwipeActions(
                 }
             }
             .pointerInput(offset, canDelete, canSelect) {
-                if (width == 0 || !(canSelect || canDelete)) return@pointerInput
+                if (size.width == 0 || !(canSelect || canDelete)) return@pointerInput
+                val threshold = size.width * .2f
                 fun settle(velocity: Float, requestDelete: Boolean = false) {
                     returning?.cancel()
                     val start = offset.floatValue
@@ -196,7 +201,7 @@ fun SwipeActions(
         if (side != 0f) {
             val destructive = side < 0f
             SwipeActionReveal(
-                revealPx = { abs(offset.floatValue) }, thresholdPx = threshold,
+                revealPx = { abs(offset.floatValue) }, thresholdPx = width * .2f,
                 icon = when {
                     destructive -> leftActionIcon
                     deselecting -> Icons.Rounded.Remove

@@ -3,10 +3,10 @@
 package takagi.ru.monica.ui.password
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -180,28 +180,32 @@ internal fun PasswordFavoriteButton(
             },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            AnimatedContent(
-                targetState = favorite,
-                transitionSpec = {
-                    if (!motionOn) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
+            // Most rows never change favorite state. Only mount the transition while it is needed.
+            val state = remember(motionOn) { MutableTransitionState(favorite) }
+            if (!motionOn || (state.isIdle && state.currentState == favorite)) {
+                FavoriteGlyph(favorite)
+            } else {
+                state.targetState = favorite
+                rememberTransition(state, label = "favBtnIcon").AnimatedContent(
+                    transitionSpec = {
                         (scaleIn(motion.fastSpatialSpec(), initialScale = 0.68f) +
                             fadeIn(motion.fastEffectsSpec()))
                             .togetherWith(
                                 scaleOut(motion.fastSpatialSpec(), targetScale = 0.68f) +
                                     fadeOut(motion.fastEffectsSpec()),
                             )
-                    }
-                },
-                label = "favBtnIcon",
-            ) { isFavorite ->
-                Icon(
-                    imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = null,
-                    modifier = Modifier.size(19.dp),
-                )
+                    },
+                ) { FavoriteGlyph(it) }
             }
         }
     }
+}
+
+@Composable
+private fun FavoriteGlyph(favorite: Boolean) {
+    Icon(
+        imageVector = if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+        contentDescription = null,
+        modifier = Modifier.size(19.dp),
+    )
 }

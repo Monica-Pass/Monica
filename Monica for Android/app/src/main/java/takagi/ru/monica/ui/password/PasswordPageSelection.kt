@@ -10,6 +10,7 @@ internal fun expandPasswordProjectSelection(keys: Set<String>, entries: List<Pas
 }
 
 internal fun selectedPasswordProjectCount(keys: Set<String>, entries: List<PasswordEntry>): Int {
+    if (keys.isEmpty()) return 0
     val byId = entries.associateBy { it.id }
     return keys.map { key -> passwordIdFromSelectionKey(key)?.let { byId[it]?.passwordProjectKey() } ?: key }.distinct().size
 }

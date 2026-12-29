@@ -388,9 +388,10 @@ fun PasswordListContent(
         }
         return
     }
-    val nativeRows = key(nativeListRead.snapshot, nativeScope) {
+    // Restart for each snapshot and scope without hashing the entire vault on every recomposition.
+    val nativeRowsKey = remember(snapshot, nativeScope) { Any() }
+    val nativeRows = key(nativeRowsKey) {
         produceState<List<PasswordEntry>?>(null) {
-            val snapshot = nativeListRead.snapshot
             if (snapshot != null && nativeScope != null) {
                 val scoped = withContext(Dispatchers.Default) {
                     viewModel.filterNativeListRows(snapshot.rows, nativeScope, "")
@@ -1303,7 +1304,8 @@ fun PasswordListContent(
         visiblePasswordEntries,
         manualAggregateStackBuildResult.stackedPasswordIds
     ) {
-        visiblePasswordEntries.filter { it.id !in manualAggregateStackBuildResult.stackedPasswordIds }
+        val stackedIds = manualAggregateStackBuildResult.stackedPasswordIds
+        if (stackedIds.isEmpty()) visiblePasswordEntries else visiblePasswordEntries.filter { it.id !in stackedIds }
     }
     val groupingSnapshotKey = remember(visiblePasswordsForAutoGrouping, groupingConfig, stackScope) {
         PasswordGroupingSnapshotKey(
@@ -1519,11 +1521,15 @@ fun PasswordListContent(
     val passwordPageListItemKeySet = remember(passwordPageListItemKeys) {
         passwordPageListItemKeys.toSet()
     }
-    val visiblePageCards = remember(passwordPageListItems) {
-        flattenPasswordPageCardItems(passwordPageListItems)
+    val visibleSelectableKeys = if (isSelectionMode || selectedItemKeys.isNotEmpty()) {
+        remember(passwordPageListItems) {
+            flattenPasswordPageCardItems(passwordPageListItems).mapTo(linkedSetOf()) { it.key }
+        }
+    } else {
+        emptySet()
     }
-    val visibleSelectableKeys = remember(visiblePageCards) {
-        visiblePageCards.mapTo(linkedSetOf<String>()) { card -> card.key }
+    val selectedProjectCount = remember(selectedItemKeys, passwordEntries) {
+        selectedPasswordProjectCount(selectedItemKeys, passwordEntries)
     }
     val selectedPageCards = remember(passwordPageListItems, selectedItemKeys) {
         resolveSelectedPasswordPageCardItems(
@@ -1718,7 +1724,7 @@ fun PasswordListContent(
 
     BindPasswordListSelectionModeChange(
         isSelectionMode = isSelectionMode,
-        selectedProjectCount = takagi.ru.monica.ui.password.selectedPasswordProjectCount(selectedItemKeys, passwordEntries),
+        selectedProjectCount = selectedProjectCount,
         selectedItemKeys = selectedItemKeys,
         selectedPasswords = selectedPasswords,
         selectedSupplementaryItems = selectedSupplementaryItems,
@@ -2063,7 +2069,7 @@ fun PasswordListContent(
         onShowManualStackConfirmDialogChange = { showManualStackConfirmDialog = it },
         selectedItemKeys = selectedItemKeys,
         selectedPasswords = selectedPasswords,
-        selectedCount = takagi.ru.monica.ui.password.selectedPasswordProjectCount(selectedItemKeys, passwordEntries),
+        selectedCount = selectedProjectCount,
         selectedManualStackMode = selectedManualStackMode,
         onSelectedManualStackModeChange = { selectedManualStackMode = it },
         onApplyManualStackMode = { dialogMode, itemKeys, passwordIds ->

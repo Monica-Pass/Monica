@@ -71,14 +71,13 @@ internal fun LazyListScope.passwordPageListRows(
     decryptAuthenticatorKey: ((String) -> String)? = null,
     nativeTokens: takagi.ru.monica.ui.screens.NativeTokenListUi? = null
 ) {
-    val orderedSelectionKeys = passwordPageListItems.flatMap { item ->
-        when (item) {
-            is PasswordGroupListItemUi ->
-                selectionKeysForPasswords(item.passwords.map(PasswordEntry::id)).toList()
-            is PasswordManualStackGroupListItemUi ->
-                item.cards.map(PasswordPageCardItemUi::key)
-            is PasswordSupplementaryListItemUi ->
-                listOf(item.key)
+    val orderedSelectionKeys by lazy(LazyThreadSafetyMode.NONE) {
+        passwordPageListItems.flatMap { item ->
+            when (item) {
+                is PasswordGroupListItemUi -> selectionKeysForPasswords(item.passwords.map(PasswordEntry::id))
+                is PasswordManualStackGroupListItemUi -> item.cards.map(PasswordPageCardItemUi::key)
+                is PasswordSupplementaryListItemUi -> listOf(item.key)
+            }
         }
     }
 

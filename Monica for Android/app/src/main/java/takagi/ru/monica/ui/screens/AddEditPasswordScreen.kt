@@ -3433,8 +3433,11 @@ private fun PasswordEntryEditor(
                         modifier = Modifier.testTag("password_editor_save").semantics { if (!canSave) disabled() },
                         text = { Text(stringResource(R.string.save)) },
                         icon = {
-                            if (isSaving) androidx.compose.material3.LoadingIndicator(Modifier.size(22.dp))
-                            else Icon(Icons.Default.Save, contentDescription = stringResource(R.string.save))
+                            if (isSaving) {
+                                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.Save, contentDescription = stringResource(R.string.save))
+                            }
                         },
                         containerColor = if (canSave) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                     )

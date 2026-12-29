@@ -20,9 +20,9 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SyncProblem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,6 +75,8 @@ import takagi.ru.monica.data.MdbxSyncStatus
 import takagi.ru.monica.ui.accountsync.ApprovalMorphingPolygonShape
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
 import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
+
+private val syncEmblemMorph by lazy { Morph(MaterialShapes.Circle, MaterialShapes.Cookie7Sided) }
 
 private val MdbxSyncStatus.isError: Boolean
     get() = this == MdbxSyncStatus.FAILED || this == MdbxSyncStatus.CONFLICT
@@ -278,7 +280,6 @@ private fun SyncEmblem(
         status == MdbxSyncStatus.REMOTE_CHANGED -> colors.onTertiary
         else -> colors.onPrimary
     }, spec, label = "sync glyph")
-    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie7Sided) }
     Box(
         modifier = Modifier.size(28.dp).testTag("mdbx-sync-emblem").graphicsLayer {
             val spin = reveal.expressiveProgress()
@@ -286,7 +287,7 @@ private fun SyncEmblem(
             scaleX = scale
             scaleY = scale
             rotationZ = 16f * spin * direction
-            shape = ApprovalMorphingPolygonShape(morph, (spin - pressed() * .65f).coerceIn(0f, 1f))
+            shape = ApprovalMorphingPolygonShape(syncEmblemMorph, (spin - pressed() * .65f).coerceIn(0f, 1f))
             clip = true
         }.background(container),
         contentAlignment = Alignment.Center,
@@ -304,7 +305,8 @@ private fun SyncEmblem(
             rotationZ = (344f * reveal.expressiveProgress() + if (motion) 90f * syncing.expressiveProgress() else 0f) * direction
         }, tint = ink)
         if (motion && syncing.retainsBody) {
-            LoadingIndicator(
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
                 modifier = Modifier.size(21.dp).clearAndSetSemantics {}.graphicsLayer {
                     val scale = vaultSmoothstep(.5f, 1f, syncing.spatialProgress())
                     scaleX = scale

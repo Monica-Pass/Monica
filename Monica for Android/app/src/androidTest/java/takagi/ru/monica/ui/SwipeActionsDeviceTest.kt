@@ -35,13 +35,14 @@ class SwipeActionsDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val row get() = compose.onNodeWithTag("swipe-row")
     private val actions = mutableListOf<String>()
+    private val widthFraction = mutableStateOf(1f)
 
     private fun show(direction: LayoutDirection = LayoutDirection.Ltr, toggleSelection: Boolean = false) {
         val selected = mutableStateOf(false)
         compose.setContent {
             MonicaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                    Box(Modifier.padding(16.dp)) {
+                    Box(Modifier.padding(16.dp).fillMaxWidth(widthFraction.value)) {
                         SwipeActions(
                             onSwipeLeft = { actions.add("delete") },
                             onSwipeRight = {
@@ -120,6 +121,19 @@ class SwipeActionsDeviceTest {
         drag(0.42f)
         assertTrue(displacement() > 0.20f)
         compose.runOnIdle { assertTrue(actions.isEmpty()) }
+        row.performTouchInput { up() }
+        assertSettled("select")
+    }
+
+    @Test
+    fun resizingCancelsAnArmedSwipeAndUsesTheNewThreshold() {
+        show()
+        drag(0.42f)
+        assertTrue(displacement() > 0.20f)
+        compose.runOnIdle { widthFraction.value = 0.5f }
+        row.performTouchInput { up() }
+        assertSettled()
+        drag(0.36f)
         row.performTouchInput { up() }
         assertSettled("select")
     }

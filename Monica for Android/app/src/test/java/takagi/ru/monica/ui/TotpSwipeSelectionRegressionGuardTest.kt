@@ -47,7 +47,8 @@ class TotpSwipeSelectionRegressionGuardTest {
         )
         assertTrue(
             "Pointer input must restart when direction gates change.",
-            source.contains("remember(width, direction, motionEnabled, interactive)") &&
+            source.contains("if (width != 0 && width != it.width) resizeGeneration++") &&
+                source.contains("remember(resizeGeneration, direction, motionEnabled, interactive)") &&
                 source.contains(".pointerInput(offset, canDelete, canSelect)")
         )
         assertTrue(
