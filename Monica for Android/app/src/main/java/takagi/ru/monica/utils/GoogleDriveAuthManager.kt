@@ -6,6 +6,7 @@ import android.accounts.Account
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
@@ -14,12 +15,15 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.security.MessageDigest
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -47,7 +51,7 @@ class GoogleDriveAuthManager(context: Context) {
     private val strings = AppLocaleStringResolver(context)
     private val appContext = context.applicationContext
     private val authClient by lazy { Identity.getAuthorizationClient(appContext) }
-    private val verifiedAccounts = java.util.concurrent.ConcurrentHashMap<String, GoogleDriveAccountSession>()
+    private val verificationLock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun beginAuthorization(expectedAccountId: String? = null): GoogleDriveAuthorizationStep =
@@ -98,7 +102,7 @@ class GoogleDriveAuthManager(context: Context) {
 
     suspend fun clearAccessToken(accessToken: String) {
         withContext(Dispatchers.IO) {
-            verifiedAccounts.remove(accessToken)
+            verifiedAccount = null
             val request = ClearTokenRequest.builder()
                 .setToken(accessToken)
                 .build()
@@ -106,14 +110,21 @@ class GoogleDriveAuthManager(context: Context) {
         }
     }
 
-    private suspend fun AuthorizationResult.toSession(expectedAccountId: String? = null): GoogleDriveAccountSession {
+    private suspend fun AuthorizationResult.toSession(expectedAccountId: String? = null): GoogleDriveAccountSession =
+        verificationLock.withLock { verifyAccount(expectedAccountId) }
+
+    private suspend fun AuthorizationResult.verifyAccount(expectedAccountId: String?): GoogleDriveAccountSession {
         val token = accessToken?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException(strings.get(R.string.cloud_message_provider_token_missing, "Google Drive"))
-        // GMS supplies the access token for every request. Reuse verification only for that exact token.
-        verifiedAccounts[token]?.let { cached ->
-            check(expectedAccountId == null || cached.accountId.equals(expectedAccountId, true)) {
+        // Each save creates a file source. Share only the verified identity of the exact token
+        // returned by GMS, never the bearer token itself. Interactive sign-in refreshes the profile.
+        val fingerprint = MessageDigest.getInstance("SHA-256").digest(token.toByteArray())
+        val cached = verifiedAccount
+        if (expectedAccountId != null && cached != null && cached.matches(fingerprint, SystemClock.elapsedRealtime())) {
+            check(cached.session.accountId.equals(expectedAccountId, true)) {
                 strings.get(R.string.cloud_message_google_account_mismatch, expectedAccountId)
-            }; return cached.copy(accessToken = token)
+            }
+            return cached.session.copy(accessToken = token)
         }
         val userInfo = fetchUserInfo(token)
         val email = userInfo.email?.trim().orEmpty()
@@ -129,8 +140,7 @@ class GoogleDriveAuthManager(context: Context) {
             displayName = userInfo.name?.takeIf { it.isNotBlank() } ?: email,
             accessToken = token
         ).also {
-            verifiedAccounts.clear()
-            verifiedAccounts[token] = it.copy(accessToken = null)
+            verifiedAccount = VerifiedAccount(fingerprint, it.copy(accessToken = null), SystemClock.elapsedRealtime())
         }
     }
 
@@ -157,7 +167,13 @@ class GoogleDriveAuthManager(context: Context) {
         }
     }
 
+    private class VerifiedAccount(val fingerprint: ByteArray, val session: GoogleDriveAccountSession, val verifiedAt: Long) {
+        fun matches(candidate: ByteArray, now: Long): Boolean =
+            now - verifiedAt in 0L until 300_000L && MessageDigest.isEqual(fingerprint, candidate)
+    }
+
     companion object {
+        @Volatile private var verifiedAccount: VerifiedAccount? = null
         private val httpClient = OkHttpClient.Builder().followRedirects(false).build()
         val SCOPES: List<Scope> = listOf(
             Scope("https://www.googleapis.com/auth/drive.file"),

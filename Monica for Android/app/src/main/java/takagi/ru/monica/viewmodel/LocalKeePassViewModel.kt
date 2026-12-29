@@ -38,7 +38,9 @@ import takagi.ru.monica.data.KeePassKdfAlgorithm
 import takagi.ru.monica.data.KeePassOpenMode
 import takagi.ru.monica.data.KeePassRemoteProviderType
 import takagi.ru.monica.data.KeePassStorageLocation
+import takagi.ru.monica.data.KeePassSyncPhase
 import takagi.ru.monica.data.KeePassSyncStatus
+import takagi.ru.monica.keepass.KeePassSourceSafety
 import takagi.ru.monica.data.KeepassRemoteSource
 import takagi.ru.monica.data.KeepassRemoteSyncState
 import takagi.ru.monica.data.isRemoteSource
@@ -110,6 +112,7 @@ import takagi.ru.monica.utils.KeePassCustomFieldData
 import takagi.ru.monica.utils.KeePassOperationException
 import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.KeePassKdbxService
+import takagi.ru.monica.workers.KeePassRemoteUploadWorker
 import takagi.ru.monica.utils.KeePassKeyFileStore
 import takagi.ru.monica.utils.KeePassFileNameResolver
 import takagi.ru.monica.utils.KeePassUriPermissionState
@@ -2352,6 +2355,17 @@ class LocalKeePassViewModel(
                 }
             }
 
+            if (database.lastSyncStatus == KeePassSyncStatus.PENDING_UPLOAD &&
+                appDatabase.keepassRemoteSyncStateDao().getState(databaseId)?.hasLocalChanges == true) {
+                // Returning from the editor must not queue a second full download behind the upload.
+                try {
+                    KeePassRemoteUploadWorker.enqueue(context, databaseId, keepExisting = true)
+                    SyncDiagnostics.skipped(taskId, targetLog, triggerLog, "pending_upload")
+                    return@launch
+                } catch (error: IllegalStateException) {
+                    Log.w(TAG, "Upload scheduler unavailable, continuing visible sync", error)
+                }
+            }
             val syncTarget = SyncTarget.KeePassDatabase(databaseId)
             val shouldBypassThrottle = database.lastSyncStatus == KeePassSyncStatus.PENDING_UPLOAD ||
                 database.lastSyncStatus == KeePassSyncStatus.REMOTE_CHANGED
@@ -2446,32 +2460,33 @@ class LocalKeePassViewModel(
         val result = kdbxService.syncRemoteDatabase(databaseId).getOrElse { throw it }
         return RemoteSyncResult(result.databaseName, result.message)
     }
-    private suspend fun handleSyncRemoteFailure(databaseId: Long, error: Exception) {
+    // Serialize failure bookkeeping with the editor's working-copy transaction.
+    private suspend fun handleSyncRemoteFailure(databaseId: Long, error: Exception) = appDatabase.withTransaction {
         val database = dao.getDatabaseById(databaseId)
         if (database != null && database.isRemoteSource()) {
+            val syncState = appDatabase.keepassRemoteSyncStateDao().getState(databaseId)
+            if (database.lastSyncStatus == KeePassSyncStatus.CONFLICT || syncState?.syncPhase == KeePassSyncPhase.CONFLICT) {
+                return@withTransaction
+            }
             val workingHash = database.workingCopyPath
                 ?.let { path -> File(context.filesDir, path) }
-                ?.takeIf { it.exists() }
-                ?.readBytes()
-                ?.let(GoogleDriveKeePassSupport::sha256Hex)
-            val syncState = appDatabase.keepassRemoteSyncStateDao().getState(databaseId)
+                ?.takeIf { it.isFile }
+                ?.let { KeePassSourceSafety.revisionOf(it).sha256 }
             val hasLocalChanges = syncState?.hasLocalChanges == true ||
                 database.lastSyncStatus == KeePassSyncStatus.PENDING_UPLOAD ||
                 (workingHash != null && syncState?.baseHash != null && syncState.baseHash != workingHash)
-            if (hasLocalChanges && workingHash != null && database.lastSyncStatus != KeePassSyncStatus.CONFLICT) {
+            if (hasLocalChanges && workingHash != null) {
                 remoteSyncService.markLocalChanges(databaseId, workingHash)
             }
-            if (database.lastSyncStatus != KeePassSyncStatus.CONFLICT) {
-                remoteSyncService.markSyncFailure(
-                    databaseId = databaseId,
-                    failureCode = when (database.sourceType) {
-                        KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE -> "GDRIVE_MANUAL_SYNC_FAILED"
-                        KeePassDatabaseSourceType.REMOTE_ONEDRIVE -> "ONEDRIVE_MANUAL_SYNC_FAILED"
-                        else -> "WEBDAV_MANUAL_SYNC_FAILED"
-                    },
-                    failureMessage = error.message ?: strings.get(R.string.keepass_operation_remote_sync_failed)
-                )
-            }
+            remoteSyncService.markSyncFailure(
+                databaseId = databaseId,
+                failureCode = when (database.sourceType) {
+                    KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE -> "GDRIVE_MANUAL_SYNC_FAILED"
+                    KeePassDatabaseSourceType.REMOTE_ONEDRIVE -> "ONEDRIVE_MANUAL_SYNC_FAILED"
+                    else -> "WEBDAV_MANUAL_SYNC_FAILED"
+                },
+                failureMessage = error.message ?: strings.get(R.string.keepass_operation_remote_sync_failed)
+            )
         }
     }
 

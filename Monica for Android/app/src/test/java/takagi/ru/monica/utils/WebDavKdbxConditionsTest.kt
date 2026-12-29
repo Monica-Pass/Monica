@@ -61,6 +61,24 @@ class WebDavKdbxConditionsTest {
         }
     }
 
+    @Test fun onlyStrongPutReceiptCanReplacePostflightMetadata() = runBlocking<Unit> {
+        fun metadata(tag: String) = MockResponse().setResponseCode(207).setHeader("Content-Type", "application/xml").setBody("""
+            <d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/file.kdbx</d:href>
+            <d:propstat><d:prop><d:resourcetype/><d:getetag>"$tag"</d:getetag></d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>""".trimIndent())
+        for (tag in listOf("\"v2\"", "W/\"weak\"")) {
+            MockWebServer().use { server ->
+                server.enqueue(metadata("v1"))
+                server.enqueue(MockResponse().setResponseCode(204).setHeader("ETag", tag))
+                server.enqueue(metadata("v2"))
+                assertEquals("\"v2\"", source(server).write(byteArrayOf(1), "\"v1\"").etag)
+                assertEquals(if (tag.startsWith("W/")) 3 else 2, server.requestCount)
+                assertEquals("PROPFIND", server.takeRequest().method)
+                assertEquals("\"v1\"", server.takeRequest().getHeader("If-Match"))
+            }
+        }
+    }
+
     @Test fun updateRejectsMissingVersionAndPreservesPreconditionAcrossPut() = runBlocking<Unit> {
         MockWebServer().use { server ->
             val file = source(server)

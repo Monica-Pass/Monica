@@ -361,13 +361,12 @@ fun PasswordListContent(
                 nativeRead.close()
                 // The overview index is refreshed outside the native edit/return path.
                 if ((localKeePassViewModel.nativeLockVersions.value[nativeScope.databaseId] ?: 0L) == lockVersion) {
-                    viewModel.refreshKeePassOverviewAfterNativeRead(nativeScope.databaseId)
+                    viewModel.refreshKeePassOverviewAfterNativeRead(nativeScope.databaseId, leavingScreen = true)
                 }
             }
         }
     }
     val coroutineScope = rememberCoroutineScope()
-    val sharedPasswordEntries by viewModel.passwordEntries.collectAsState()
     val nativeListRead = rememberKeePassListRead(nativeScope?.databaseId, viewModel, localKeePassViewModel)
     val folderFilter = nativeFilter as? CategoryFilter.KeePassGroupFilter
     val snapshot = nativeListRead.snapshot
@@ -388,9 +387,15 @@ fun PasswordListContent(
         }
         return
     }
-    val nativeRows = key(nativeListRead.snapshot, nativeScope) {
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val searching = searchQuery.isNotBlank()
+    val cachedRows = if (snapshot != null && nativeScope != null && !searching) {
+        viewModel.monicaKeePassStore?.cachedScopeRows(snapshot, nativeScope)
+    } else null
+    // Restart for each snapshot and scope without hashing the entire vault on every recomposition.
+    val nativeRowsKey = remember(snapshot, nativeScope, searching) { Any() }
+    val nativeRows = cachedRows ?: key(nativeRowsKey) {
         produceState<List<PasswordEntry>?>(null) {
-            val snapshot = nativeListRead.snapshot
             if (snapshot != null && nativeScope != null) {
                 val scoped = withContext(Dispatchers.Default) {
                     viewModel.filterNativeListRows(snapshot.rows, nativeScope, "")
@@ -399,11 +404,10 @@ fun PasswordListContent(
             }
         }.value
     }
-    val passwordEntries = if (nativeScope != null) nativeRows.orEmpty() else sharedPasswordEntries
-    val passwordEntriesReady by viewModel.passwordEntriesReady.collectAsState()
+    val passwordEntries = if (nativeScope != null) nativeRows.orEmpty() else viewModel.passwordEntries.collectAsState().value
+    val passwordEntriesReady = if (nativeScope != null) nativeRows != null else viewModel.passwordEntriesReady.collectAsState().value
     val allPasswords by viewModel.allPasswordsForUi.collectAsState()
-    val allPasswordsReady by viewModel.allPasswordsForUiReady.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
+    val allPasswordsReady = if (nativeScope != null) nativeRows != null else viewModel.allPasswordsForUiReady.collectAsState().value
     val categories by viewModel.categories.collectAsState()
     val categoriesReady by viewModel.categoriesReady.collectAsState()
     val currentFilter = nativeFilter
@@ -1044,8 +1048,11 @@ fun PasswordListContent(
         MdbxStackScope(currentFilter, selectedMdbxDatabase.resolvedActiveFilePath(),
             selectedMdbxDatabase.lastSyncedAt, lockGeneration, readGeneration)
     } else null
-    val manualStackEntryRevisions = remember(passwordEntries, deletedItemIds, shouldLoadManualStackMetadata) {
-        if (!shouldLoadManualStackMetadata) return@remember emptyList()
+    // Native fields belong to this exact file revision, even if an external editor kept the timestamps.
+    val nativeStackFields = if (nativeScope != null && shouldLoadManualStackMetadata) snapshot?.stackFields else null
+    val loadSharedStackFields = nativeScope == null && shouldLoadManualStackMetadata
+    val manualStackEntryRevisions = remember(passwordEntries, deletedItemIds, loadSharedStackFields) {
+        if (!loadSharedStackFields) return@remember emptyList()
         passwordEntries
             .asSequence()
             .filter { entry -> entry.id !in deletedItemIds }
@@ -1084,12 +1091,14 @@ fun PasswordListContent(
                         )
         )
     }
-    val effectiveManualStackGroupByEntryId =
-        stackMetadata?.manualStackGroupByEntryId.orEmpty()
-    val effectiveNoStackEntryIds =
-        stackMetadata?.noStackEntryIds.orEmpty() +
-            aggregateStackEntries.filter { it.stackOrder < 0 }
-                .mapNotNull { it.itemKey.removePrefix("password:").toLongOrNull() }
+    val effectiveManualStackGroupByEntryId = nativeStackFields?.groupByEntryId
+        ?: stackMetadata?.manualStackGroupByEntryId.orEmpty()
+    val noStackIds = nativeStackFields?.noStackEntryIds ?: stackMetadata?.noStackEntryIds.orEmpty()
+    val effectiveNoStackEntryIds = remember(noStackIds, aggregateStackEntries) {
+        if (aggregateStackEntries.isEmpty()) noStackIds else noStackIds + aggregateStackEntries
+            .filter { it.stackOrder < 0 }
+            .mapNotNull { it.itemKey.removePrefix("password:").toLongOrNull() }
+    }
     val groupingConfig = remember(
         isLocalOnlyView,
         effectiveStackCardMode,
@@ -1302,19 +1311,8 @@ fun PasswordListContent(
             viewModel.getCustomFieldsByEntryIds(allIds, stackOnly = true)
         }
         val metadata = withContext(Dispatchers.Default) {
-            val manualStack = fieldMap.mapNotNull { (entryId, fields) ->
-                val groupId = fields.firstOrNull {
-                    it.title == MONICA_MANUAL_STACK_GROUP_FIELD_TITLE
-                }?.value?.takeIf { value -> value.isNotBlank() }
-                groupId?.let { entryId to it }
-            }.toMap()
-            val noStack = fieldMap.mapNotNull { (entryId, fields) ->
-                val hasNoStack = fields.any {
-                    it.title == MONICA_NO_STACK_FIELD_TITLE && it.value != "0"
-                }
-                if (hasNoStack) entryId else null
-            }.toSet()
-            PasswordManualStackMetadata(manualStackEntryRevisions, manualStack, noStack, stackScope)
+            val fields = takagi.ru.monica.data.model.PasswordStackFields.from(fieldMap)
+            PasswordManualStackMetadata(manualStackEntryRevisions, fields.groupByEntryId, fields.noStackEntryIds, stackScope)
         }
         if (generation != retainedState.currentGeneration()) return@LaunchedEffect
         if (stackScope != null && (!SessionManager.isUnlocked.value ||
@@ -1339,6 +1337,7 @@ fun PasswordListContent(
         )
     }
     val groupSource = remember(
+        nativeScope?.databaseId, nativeListRead.readGeneration, nativeListRead.foreground,
         selectedMdbxDatabaseId, stackScope?.activePath, stackScope?.lockGeneration,
         stackScope?.readGeneration, canReadGroups,
     ) { Any() }
@@ -1346,7 +1345,8 @@ fun PasswordListContent(
         // The retained grouping is safe to show while metadata is being refreshed:
         // the input snapshot still carries the previous complete list and the
         // async computation below will replace it once the current data is ready.
-        if (canReadGroups) retainedState.groupingSeed(groupingSnapshotKey) else null
+        if (canReadGroups) retainedState.groupingSeed(groupingSnapshotKey)
+            .takeIf { nativeScope == null || it.isExactMatch } else null
     }
     // Keep the last complete grouping visible while a new folder is being calculated. Resetting
     // this state with groupingSnapshotKey causes a full-screen loading flash on every folder hop.
@@ -1380,7 +1380,7 @@ fun PasswordListContent(
             return@LaunchedEffect
         }
         val retainedSeed = aggregateRetainedStateViewModel.retainedState.groupingSeed(groupingSnapshotKey)
-        if (retainedSeed.hasSnapshot) {
+        if (retainedSeed.hasSnapshot && (nativeScope == null || retainedSeed.isExactMatch)) {
             groupedPasswords = retainedSeed.groups
             completedGroupingSnapshotKey = groupingSnapshotKey
             // Compatible snapshots may still have outdated manual-stack metadata.
@@ -1545,11 +1545,15 @@ fun PasswordListContent(
     val passwordPageListItemKeySet = remember(passwordPageListItemKeys) {
         passwordPageListItemKeys.toSet()
     }
-    val visiblePageCards = remember(passwordPageListItems) {
-        flattenPasswordPageCardItems(passwordPageListItems)
+    val visibleSelectableKeys = if (isSelectionMode || selectedItemKeys.isNotEmpty()) {
+        remember(passwordPageListItems) {
+            flattenPasswordPageCardItems(passwordPageListItems).mapTo(linkedSetOf()) { it.key }
+        }
+    } else {
+        emptySet()
     }
-    val visibleSelectableKeys = remember(visiblePageCards) {
-        visiblePageCards.mapTo(linkedSetOf<String>()) { card -> card.key }
+    val selectedProjectCount = remember(selectedItemKeys, passwordEntries) {
+        takagi.ru.monica.ui.password.selectedPasswordProjectCount(selectedItemKeys, passwordEntries)
     }
     val selectedPageCards = remember(passwordPageListItems, selectedItemKeys) {
         resolveSelectedPasswordPageCardItems(
@@ -1663,6 +1667,7 @@ fun PasswordListContent(
     val listState = rememberPasswordListLazyListState(
         viewModel = viewModel,
         currentListItemKeys = passwordPageListItemKeys,
+        currentListItemKeySet = passwordPageListItemKeySet,
         scrollToTopRequestKey = scrollToTopRequestKey,
         fastScrollRequestKey = fastScrollRequestKey,
         // A request recomposes this call via fastScrollRequestKey. Ordinary list
@@ -1744,7 +1749,7 @@ fun PasswordListContent(
 
     BindPasswordListSelectionModeChange(
         isSelectionMode = isSelectionMode,
-        selectedProjectCount = takagi.ru.monica.ui.password.selectedPasswordProjectCount(selectedItemKeys, passwordEntries),
+        selectedProjectCount = selectedProjectCount,
         selectedItemKeys = selectedItemKeys,
         selectedPasswords = selectedPasswords,
         selectedSupplementaryItems = selectedSupplementaryItems,
@@ -2091,7 +2096,7 @@ fun PasswordListContent(
         onShowManualStackConfirmDialogChange = { showManualStackConfirmDialog = it },
         selectedItemKeys = selectedItemKeys,
         selectedPasswords = selectedPasswords,
-        selectedCount = takagi.ru.monica.ui.password.selectedPasswordProjectCount(selectedItemKeys, passwordEntries),
+        selectedCount = selectedProjectCount,
         selectedManualStackMode = selectedManualStackMode,
         onSelectedManualStackModeChange = { selectedManualStackMode = it },
         onApplyManualStackMode = { dialogMode, itemKeys, passwordIds ->
@@ -2450,6 +2455,3 @@ private fun PasswordListMainPaneHost(
         }
     )
 }
-
-private const val MONICA_MANUAL_STACK_GROUP_FIELD_TITLE = "__monica_manual_stack_group"
-private const val MONICA_NO_STACK_FIELD_TITLE = "__monica_no_stack"

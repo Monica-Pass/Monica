@@ -6,6 +6,7 @@ import java.util.Locale
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeepassRemoteSource
 import takagi.ru.monica.keepass.KeePassSourceChangedException
+import takagi.ru.monica.keepass.KeePassSourceRevision
 
 class GoogleDriveKeePassFileSource(
     context: Context,
@@ -36,15 +37,28 @@ class GoogleDriveKeePassFileSource(
     }
     private fun DriveItem.entry(parent: String) = FileSourceEntry(id=id,name=name,
         path=if (parent.isEmpty()) name else "$parent/$name", isDirectory=folder,versionToken=version,lastModified=modified,sizeBytes=size)
-    override suspend fun stat(): FileSourceStat = resolve(path,itemId).let {
-        FileSourceStat(versionToken=it.version,lastModified=it.modified,sizeBytes=it.size,remoteId=it.id,isDirectory=it.folder,displayName=it.name)
+    override suspend fun stat(): FileSourceStat {
+        val item = if (itemId.isNullOrBlank()) resolve(path, null) else files.kdbxMetadata(itemId)
+        return FileSourceStat(versionToken = item.version, lastModified = item.modified, sizeBytes = item.size,
+            remoteId = item.id, isDirectory = item.folder, displayName = item.name, sha256Checksum = item.sha256)
     }
     override suspend fun read(): ByteArray = files.bytes(itemId ?: resolve(path,null).id)
-    override suspend fun write(bytes: ByteArray,expectedVersion: String?): FileSourceWriteResult {
+    internal fun confirms(receipt: FileSourceWriteResult, revision: KeePassSourceRevision): Boolean =
+        !itemId.isNullOrBlank() && receipt.remoteId == itemId && !receipt.versionToken.isNullOrBlank() &&
+            receipt.verifiedSha256 == revision.sha256 && receipt.verifiedSizeBytes == revision.sizeBytes
+
+    override suspend fun write(bytes: ByteArray, expectedVersion: String?): FileSourceWriteResult =
+        writeGuarded(bytes, expectedVersion) {}
+
+    internal suspend fun writeGuarded(
+        bytes: ByteArray, expectedVersion: String?, beforeWrite: suspend () -> Unit,
+    ): FileSourceWriteResult {
         if (expectedVersion.isNullOrBlank()) throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
-        return files.replace(itemId ?: resolve(path,null).id,expectedVersion,bytes).let {
-            FileSourceWriteResult(versionToken=it.version,lastModified=it.modified,remoteId=it.id)
-        }
+        val item = files.replace(itemId ?: resolve(path, null).id, expectedVersion, bytes, beforeWrite)
+        return FileSourceWriteResult(
+            versionToken = item.version, lastModified = item.modified, remoteId = item.id,
+            verifiedSha256 = item.sha256, verifiedSizeBytes = item.size
+        )
     }
     override suspend fun listChildren(): List<FileSourceEntry> {
         if (path.isBlank() && itemId == null) return listDirectory()

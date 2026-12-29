@@ -1,11 +1,18 @@
 package takagi.ru.monica.keepass
 
+import android.content.ContentResolver
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.database.Credentials
+import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.database.header.KdfParameters
+import takagi.ru.monica.utils.KeePassCodecSupport
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -52,7 +59,8 @@ class KeePassDxSaveComparisonTest {
     @Test fun officialEditorCommitsSameSyntheticVault() = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("compareKeePassDx") == "true")
         val context = instrumentation.targetContext
-        val fixture = java.io.File(context.getExternalFilesDir(null), "kdbx-comparator-original.kdbx")
+        val captured = java.io.File(context.cacheDir, COMPARISON_FIXTURE)
+        val fixture = if (captured.isFile) captured else java.io.File(context.getExternalFilesDir(null), COMPARISON_FIXTURE)
         require(fixture.isFile) { "Push the captured 300-entry synthetic editor fixture first" }
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
@@ -62,7 +70,10 @@ class KeePassDxSaveComparisonTest {
         }
         KeePassDeleteInvestigationTest().scenario { _, service, databaseId, _, uri ->
             val resolver = context.contentResolver
-            resolver.openOutputStream(uri, "wt")!!.use { it.write(fixture.readBytes()) }
+            resolver.openOutputStream(uri, "wt")!!.use { output ->
+                fixture.inputStream().use { it.copyTo(output) }
+            }
+            if (fixture == captured) captured.delete()
             context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/octet-stream")
                 .setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
             val checkbox = id("password_checkbox")
@@ -86,6 +97,7 @@ class KeePassDxSaveComparisonTest {
                     returned.compareAndSet(0L, SystemClock.elapsedRealtime())
                 }
             }
+            setSaveComparisonReadDelay(resolver, uri)
             val started = SystemClock.elapsedRealtime()
             try {
                 click(save)
@@ -107,18 +119,28 @@ class KeePassDxSaveComparisonTest {
                 val actual = service.openNativeBrowser(databaseId, true).getOrThrow()
                 assertEquals(300, actual.entries.size)
                 assertEquals(1, actual.entries.count { it.title == "DX same fixture saved" })
-                val saved = resolver.openInputStream(uri)!!.use {
-                    takagi.ru.monica.utils.KeePassCodecSupport.decode(it,
-                        app.keemobile.kotpass.database.Credentials.from(
-                            app.keemobile.kotpass.cryptography.EncryptedValue.fromString("Synthetic KDBX deletion test")))
-                } as app.keemobile.kotpass.database.KeePassDatabase.Ver4x
-                val kdf = saved.header.kdfParameters as app.keemobile.kotpass.database.header.KdfParameters.Argon2
-                assertEquals(32uL * 1024uL * 1024uL, kdf.memory)
-                assertEquals(8uL, kdf.iterations)
-                assertEquals(2U, kdf.parallelism)
-                assertEquals(0x13U, kdf.version)
-                assertEquals(app.keemobile.kotpass.database.header.KdfParameters.Argon2.Variant.Argon2d, kdf.variant)
+                assertComparisonKdf(resolver, uri)
             } finally { automation.setOnAccessibilityEventListener(null) }
         }
     }
+}
+
+internal const val COMPARISON_FIXTURE = "kdbx-comparator-original.kdbx"
+
+internal fun assertComparisonKdf(resolver: ContentResolver, uri: Uri) {
+    val credentials = Credentials.from(EncryptedValue.fromString("Synthetic KDBX deletion test"))
+    val database = resolver.openInputStream(uri)!!.use {
+        KeePassCodecSupport.decode(it, credentials)
+    } as KeePassDatabase.Ver4x
+    val kdf = database.header.kdfParameters as KdfParameters.Argon2
+    assertEquals(KdfParameters.Argon2.Variant.Argon2d, kdf.variant)
+    assertEquals(32uL * 1024uL * 1024uL, kdf.memory)
+    assertEquals(8uL, kdf.iterations)
+    assertEquals(2U, kdf.parallelism)
+    assertEquals(0x13U, kdf.version)
+}
+
+internal fun setSaveComparisonReadDelay(resolver: ContentResolver, uri: Uri) {
+    val delayMs = InstrumentationRegistry.getArguments().getString("compareProviderReadDelayMs")?.toInt() ?: return
+    resolver.call(uri, "set-read-delay", uri.toString(), Bundle().apply { putInt("delayMs", delayMs) })
 }

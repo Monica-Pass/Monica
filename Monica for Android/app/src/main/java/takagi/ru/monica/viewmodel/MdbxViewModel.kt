@@ -1899,7 +1899,8 @@ class MdbxViewModel(
         val drive = googleParentId?.let { parent -> GoogleDriveMdbxRemoteTransport.open(
             context, accountId, parent, normalizedRemotePath, requireNotNull(googleFileId)) }
         val transport = drive ?: OneDriveMdbxRemoteTransport(context, accountId)
-        transport.testConnection()
+        // Drive.open already checked both anchors. The download verifies them again before reading.
+        if (drive == null) transport.testConnection()
         val localVaultFile = File(
             File(context.filesDir, "mdbx2").also { check(it.exists() || it.mkdirs()) },
             "onedrive_${UUID.randomUUID()}.mdbx"

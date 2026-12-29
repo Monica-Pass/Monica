@@ -15,6 +15,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.keepass.KeePassMonicaPasswordStore
+import takagi.ru.monica.repository.Mdbx2NativeReadSessions
+import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
@@ -30,6 +32,8 @@ internal data class KeePassListRead(
     val failed: Boolean,
     val retry: () -> Unit,
     val unlock: () -> Unit,
+    val readGeneration: Long = SecurityManager.dataReadGeneration.value,
+    val foreground: Long? = Mdbx2NativeReadSessions.foregroundSession.value,
 )
 
 /** A selection owns its read. A previous selection can never satisfy this one's readiness. */
@@ -45,22 +49,33 @@ internal fun rememberKeePassListRead(
     val lifecycleState by lifecycle.currentStateAsState()
     val visible = unlocked && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     var retry by remember { mutableIntStateOf(0) }
-    val request = remember(databaseId, versions[databaseId], generation, visible, retry) { Any() }
-    var completed by remember(request) { mutableStateOf(false) }
+    val readGeneration by SecurityManager.dataReadGeneration.collectAsState()
+    val foreground by Mdbx2NativeReadSessions.foregroundSession.collectAsState()
+    val request = remember(store, databaseId, versions[databaseId], generation, readGeneration, foreground, visible, retry) { Any() }
+    var completed by remember(request) { mutableStateOf<KeePassMonicaPasswordStore.ListSelection?>(null) }
     var failed by remember(request) { mutableStateOf(false) }
     var showUnlock by remember(request) { mutableStateOf(false) }
     val snapshots = store?.presentationSnapshots?.collectAsState()?.value.orEmpty()
     val locked = databaseId != null && store?.isListAuthenticationRequired(databaseId) == true
     val currentRequest by rememberUpdatedState(request)
     LaunchedEffect(request, locked) {
-        if (databaseId == null || store == null || !visible || locked) return@LaunchedEffect
+        if (store == null || !visible) return@LaunchedEffect
+        val selection = store.selectList(databaseId) ?: return@LaunchedEffect
+        if (databaseId == null || locked) return@LaunchedEffect
         try {
             withContext(Dispatchers.IO) { store.refresh(databaseId) }
             ensureActive()
-            completed = true
-            localViewModel.refreshGroups(databaseId)
+            if (currentRequest !== request || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
+            if (store.finishListRead(selection, success = true)) {
+                completed = selection
+                localViewModel.refreshGroups(databaseId)
+            }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { failed = true }
+        catch (_: Exception) {
+            ensureActive()
+            store.finishListRead(selection, success = false)
+            failed = true
+        }
     }
     if (showUnlock && visible && databaseId != null && store != null) {
         SecondaryPasswordVerificationDialog(
@@ -70,6 +85,8 @@ internal fun rememberKeePassListRead(
             onDismiss = { showUnlock = false; retry++ },
             isRequestCurrent = {
                 currentRequest === request && showUnlock &&
+                    SecurityManager.dataReadGeneration.value == readGeneration &&
+                    Mdbx2NativeReadSessions.foregroundSession.value == foreground &&
                     lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                     SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
                     KeePassKdbxService.nativeLockVersions.value[databaseId] == versions[databaseId]
@@ -84,9 +101,13 @@ internal fun rememberKeePassListRead(
         )
     }
     return KeePassListRead(databaseId,
-        snapshots[databaseId]?.takeIf { completed && visible && !locked && it.appGeneration == generation && it.lockVersion == (versions[databaseId] ?: 0L) },
+        snapshots[databaseId]?.takeIf {
+            visible && !locked && !failed && store?.resumeList(databaseId, completed) === it &&
+                readGeneration == SecurityManager.dataReadGeneration.value && foreground == Mdbx2NativeReadSessions.foregroundSession.value &&
+                it.appGeneration == generation && it.lockVersion == (versions[databaseId] ?: 0L)
+        },
         versions, generation, visible, locked, failed,
-        retry = { retry++ }, unlock = { showUnlock = true })
+        retry = { retry++ }, unlock = { showUnlock = true }, readGeneration = readGeneration, foreground = foreground)
 }
 
 internal data class KeePassListTransition(
@@ -104,7 +125,7 @@ internal data class KeePassListTransition(
 internal fun rememberKeePassListTransition(
     read: KeePassListRead, name: String, ready: Boolean,
 ): KeePassListTransition? {
-    val cache = remember(read.generation) { KeePassListRetention<KeePassListSource>() }
+    val cache = remember(read.generation, read.readGeneration, read.foreground) { KeePassListRetention<KeePassListSource>() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(cache, lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) cache.clear() }

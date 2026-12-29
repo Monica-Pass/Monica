@@ -8,6 +8,7 @@ import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -71,9 +72,18 @@ class GoogleDriveMdbxInstrumentedTest {
 
     private class DrivePeer {
         val origin = "https://drive.test/".toHttpUrl()
-        private val metadata = mutableMapOf<String,JSONObject>()
-        private val bytes = mutableMapOf<String,ByteArray>()
-        private val pending = mutableMapOf<String,JSONObject>()
+        private val metadata = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+        private val bytes = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+        private val pending = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+
+        private fun store(info: JSONObject, data: ByteArray): String {
+            val id = info.getString("id")
+            val digest = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+            info.put("size", data.size.toString()).put("version", "1").put("sha256Checksum", digest)
+            check(bytes.putIfAbsent(id, data) == null)
+            check(metadata.putIfAbsent(id, info) == null)
+            return info.toString()
+        }
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             require(request.url.host == origin.host && request.header("Authorization") == "Bearer offline-test-token")
@@ -81,21 +91,34 @@ class GoogleDriveMdbxInstrumentedTest {
             val response = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
             fun body() = Buffer().apply { request.body!!.writeTo(this) }.readByteArray()
             val payload = when {
-                path.endsWith("/generateIds") -> JSONObject().put("ids", JSONArray().put(UUID.randomUUID().toString())).toString()
+                path.endsWith("/generateIds") -> {
+                    val count = requireNotNull(request.url.queryParameter("count")).toInt()
+                    JSONObject().put("ids", JSONArray(List(count) { UUID.randomUUID().toString() })).toString()
+                }
                 path == "/drive/v3/files" && request.method == "GET" -> {
                     val query = requireNotNull(request.url.queryParameter("q"))
-                    val parent = query.substringAfter("'").substringBefore("'")
-                    val name = if (" and name = '" in query) query.substringAfter(" and name = '").substringBefore("'") else null
-                    JSONObject().put("files",JSONArray(metadata.values.filter { it.getJSONArray("parents").getString(0) == parent && (name == null || it.getString("name") == name) })).toString()
+                    val terms = Regex("'([^']+)' in parents(?: and name = '([^']+)')?").findAll(query).toList()
+                    check(terms.isNotEmpty())
+                    val matches = metadata.values.filter { item ->
+                        terms.any { term ->
+                            item.getJSONArray("parents").getString(0) == term.groupValues[1] &&
+                                (term.groups[2] == null || item.getString("name") == term.groupValues[2])
+                        }
+                    }
+                    JSONObject().put("files", JSONArray(matches)).toString()
                 }
                 path == "/drive/v3/files" && request.method == "POST" -> JSONObject(String(body(),Charsets.UTF_8)).also { metadata[it.getString("id")] = it }.toString()
+                path == "/upload/drive/v3/files" && request.url.queryParameter("uploadType") == "multipart" -> {
+                    val parts = (request.body as MultipartBody).parts
+                    val header = Buffer().apply { parts.first().body.writeTo(this) }.readUtf8()
+                    store(JSONObject(header), Buffer().apply { parts.last().body.writeTo(this) }.readByteArray())
+                }
                 path == "/upload/drive/v3/files" && request.method == "POST" -> {
                     val info = JSONObject(String(body(),Charsets.UTF_8)); val key = info.getString("id"); pending[key] = info
                     response.header("Location","${origin}upload/drive/session/$key"); ""
                 }
                 path.startsWith("/upload/drive/session/") && request.method == "PUT" -> {
-                    val info = requireNotNull(pending.remove(id)); val data = body(); bytes[id] = data
-                    info.put("size",data.size.toString()).put("version","1").put("sha256Checksum",MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }); metadata[id] = info; info.toString()
+                    store(requireNotNull(pending.remove(id)), body())
                 }
                 path.startsWith("/drive/v3/files/") && request.url.queryParameter("alt") == "media" -> return@addInterceptor response.body(bytes.getValue(id).toResponseBody("application/octet-stream".toMediaType())).build()
                 path.startsWith("/drive/v3/files/") -> metadata.getValue(id).toString()

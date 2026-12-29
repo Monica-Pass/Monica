@@ -153,9 +153,14 @@ class KeePassStackContentRegressionTest {
                     val before = commits()
                     assertEquals(2, model.applyManualStackMode(ids, mode))
                     assertEquals("A KDBX selection must be one atomic file save", 1, commits() - before)
+                    val stackFields = store.presentationSnapshots.value.getValue(id).stackFields
                     KeePassKdbxService.invalidateProcessCache(id)
                     val browser = service.openNativeBrowser(id, true).getOrThrow()
                     val records = selected.map { browser.entry(KeePassNativeEntryIdentity(id, UUID.fromString(it.keepassEntryUuid)))!! }
+                    for ((entryId, record) in ids.zip(records)) {
+                        assertEquals(record.field("__monica_manual_stack_group")?.rawValue, stackFields.groupByEntryId[entryId])
+                        assertEquals(record.field("__monica_no_stack")?.rawValue == "1", entryId in stackFields.noStackEntryIds)
+                    }
                     when (mode) {
                         PasswordViewModel.ManualStackMode.STACK -> {
                             val groups = records.map { it.field("__monica_manual_stack_group")?.rawValue }

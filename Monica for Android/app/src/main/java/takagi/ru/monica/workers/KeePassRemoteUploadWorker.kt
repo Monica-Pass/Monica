@@ -37,6 +37,7 @@ import takagi.ru.monica.sync.SyncTaskAwaitResult
 import takagi.ru.monica.sync.SyncTaskRunner
 import takagi.ru.monica.sync.SyncTrigger
 import takagi.ru.monica.utils.KeePassKdbxService
+import takagi.ru.monica.utils.KeePassWorkingCopyJournal
 import takagi.ru.monica.utils.isOneDriveAuthTemporarilyUnavailable
 import java.util.concurrent.TimeUnit
 
@@ -62,6 +63,7 @@ class KeePassRemoteUploadWorker(
             }
             val initialTarget = requestedDatabaseId?.let { "keepass:$it" } ?: "keepass:any_pending"
             val targetDatabaseId = resolveTargetDatabaseId(requestedDatabaseId, skippedDatabaseIds)
+            val localSave = requestedDatabaseId != null && targetDatabaseId == requestedDatabaseId
             requestedDatabaseId = null
             if (targetDatabaseId == null) {
                 if (drainSteps == 0) {
@@ -80,7 +82,7 @@ class KeePassRemoteUploadWorker(
 
             drainSteps += 1
             skippedDatabaseIds += targetDatabaseId
-            when (val stepResult = uploadOnePendingDatabase(targetDatabaseId, drainSteps, generation)) {
+            when (val stepResult = uploadOnePendingDatabase(targetDatabaseId, drainSteps, generation, localSave)) {
                 is UploadStepResult.Completed -> {
                     if (stepResult.uploaded) {
                         drainedUploads += 1
@@ -91,6 +93,8 @@ class KeePassRemoteUploadWorker(
                     )
                 }
                 is UploadStepResult.Merged -> {
+                    // The active sync may already have captured an older working copy.
+                    retry = true
                     Log.d(TAG, "KeePass remote upload worker merged with active sync db=$targetDatabaseId")
                 }
                 is UploadStepResult.Skipped -> {
@@ -133,6 +137,7 @@ class KeePassRemoteUploadWorker(
         targetDatabaseId: Long,
         drainStep: Int,
         generation: Long,
+        localSave: Boolean,
     ): UploadStepResult {
         val taskId = SyncDiagnostics.nextTaskId("kp-worker")
         val target = "keepass:$targetDatabaseId"
@@ -147,7 +152,9 @@ class KeePassRemoteUploadWorker(
             request = SyncRequest(
                 requestId = taskId,
                 target = syncTarget,
-                trigger = SyncTrigger.WORKER_RECOVERY,
+                // A running request may already have captured older bytes. Queue one
+                // follow-up for this vault instead of waiting for WorkManager backoff.
+                trigger = if (localSave) SyncTrigger.LOCAL_MUTATION else SyncTrigger.WORKER_RECOVERY,
                 createdAtMillis = System.currentTimeMillis(),
                 priority = SyncPriority.BACKGROUND,
                 mode = SyncMode.BACKGROUND,
@@ -262,7 +269,7 @@ class KeePassRemoteUploadWorker(
         private const val MAX_RETRY_COUNT = 3
         private const val MAX_DRAIN_STEPS = 25
 
-        fun enqueue(context: Context, databaseId: Long? = null) {
+        fun enqueue(context: Context, databaseId: Long? = null, keepExisting: Boolean = false) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
@@ -280,7 +287,7 @@ class KeePassRemoteUploadWorker(
             WorkManager.getInstance(context.applicationContext)
                 .enqueueUniqueWork(
                     WORK_NAME,
-                    ExistingWorkPolicy.REPLACE,
+                    if (keepExisting) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
                     request
                 )
         }
@@ -290,11 +297,30 @@ class KeePassRemoteUploadWorker(
             val remote = database.localKeePassDatabaseDao().getAllDatabasesSync().filter { it.isRemoteSource() }
             if (remote.isEmpty()) return emptyList()
             val states = database.keepassRemoteSyncStateDao().getAllStates().first().associateBy { it.databaseId }
-            return remote.filter { hasPendingUpload(it.lastSyncStatus, states[it.id]) }
+            return remote.filter {
+                hasPendingUpload(it.lastSyncStatus, states[it.id]) || KeePassWorkingCopyJournal.exists(context, it.id)
+            }
         }
 
-        suspend fun enqueueIfPending(context: Context) {
-            if (pendingDatabases(context).isNotEmpty() && SessionManager.isUnlocked.value) {
+        suspend fun enqueueIfPending(context: Context) = withContext(Dispatchers.IO) {
+            if (!SessionManager.isUnlocked.value) return@withContext
+            val generation = SessionManager.lockGeneration.value
+            val targets = pendingDatabases(context)
+            if (targets.isEmpty()) return@withContext
+            // Repair offline too. WorkManager's network constraint only applies to uploading.
+            for (target in targets) {
+                if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation) return@withContext
+                if (!KeePassWorkingCopyJournal.exists(context, target.id)) continue
+                try {
+                    val dao = PasswordDatabase.getDatabase(context).localKeePassDatabaseDao()
+                    KeePassKdbxService(context, dao, SecurityManager(context)).recoverWorkingCopy(target.id)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "KeePass working copy recovery deferred: " + error.javaClass.simpleName)
+                }
+            }
+            if (SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation) {
                 enqueue(context.applicationContext)
             }
         }

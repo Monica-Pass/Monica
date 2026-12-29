@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.CustomField
+import takagi.ru.monica.data.model.PasswordStackFields
 import takagi.ru.monica.data.CustomFieldDraft
 import takagi.ru.monica.data.model.PasswordTags
 import takagi.ru.monica.data.PasswordEntry
@@ -11,6 +12,7 @@ import takagi.ru.monica.data.PasswordHistoryEntry
 import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasskeyEntry
+import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.KeePassKdbxService
@@ -49,8 +51,42 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val passkeys: List<PasskeyEntry>,
         val sourceBrowser: KeePassNativeBrowserSnapshot = browser,
         val passwordProjection: KeePassMonicaPasswordProjection? = null,
-        val tagsById: Map<Long, List<String>> = emptyMap(),
-    )
+        val tagsById: Map<Long, List<String>>,
+        private val parentGroupsById: Map<Long, KeePassNativeGroupIdentity>,
+        val stackFields: PasswordStackFields = PasswordStackFields.from(customFields),
+        val readGeneration: Long = SecurityManager.dataReadGeneration.value,
+    ) {
+        val rowsById by lazy { rows.associateBy { it.id } }
+        private val rootScope = KeePassPasswordNativeScope(browser.databaseId)
+        private val rootRows by lazy { collectScopeRows(rootScope) }
+
+        @Volatile
+        private var otherScopeRows: Pair<KeePassPasswordNativeScope, List<PasswordEntry>>? = null
+
+        fun cachedScopeRows(scope: KeePassPasswordNativeScope): List<PasswordEntry>? =
+            if (scope == rootScope) rootRows else otherScopeRows?.takeIf { it.first == scope }?.second
+
+        @Synchronized
+        fun scopeRows(scope: KeePassPasswordNativeScope): List<PasswordEntry> {
+            cachedScopeRows(scope)?.let { return it }
+            return collectScopeRows(scope).also { otherScopeRows = scope to it }
+        }
+
+        fun prepareListRows(previous: Snapshot?) {
+            scopeRows(rootScope)
+            previous?.otherScopeRows?.first?.let(::scopeRows)
+        }
+
+        private fun collectScopeRows(scope: KeePassPasswordNativeScope): List<PasswordEntry> {
+            val group = scope.resolveGroup(browser)?.identity ?: return emptyList()
+            val groups = browser.descendantGroupIdentities(group)
+            return rows.filter { row ->
+                val parent = parentGroupsById[row.id]
+                !row.isArchived && !row.isDeleted && (!scope.starred || row.isFavorite) &&
+                    parent in groups && (!scope.uncategorized || parent == browser.rootGroup.identity)
+            }
+        }
+    }
 
     private val mutex = Mutex()
     private val snapshots = MutableStateFlow<Map<Long, Snapshot>>(emptyMap())
@@ -59,13 +95,56 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     private val listAuthorizations = mutableMapOf<Long, ListGrant>()
 
     private fun Snapshot.isCurrent(): Boolean = SessionManager.isUnlocked.value &&
-        appGeneration == SessionManager.lockGeneration.value &&
+        appGeneration == SessionManager.lockGeneration.value && readGeneration == SecurityManager.dataReadGeneration.value &&
         lockVersion == (KeePassKdbxService.nativeLockVersions.value[browser.databaseId] ?: 0L)
 
     private fun currentSnapshot(databaseId: Long): Snapshot? =
         snapshots.value[databaseId]?.takeIf { it.isCurrent() }
 
-    fun isPublished(snapshot: Snapshot): Boolean = currentSnapshot(snapshot.browser.databaseId) == snapshot
+    fun isPublished(snapshot: Snapshot): Boolean = currentSnapshot(snapshot.browser.databaseId) === snapshot
+
+    // A list may resume a verified selection across editor/detail navigation. Only the
+    // store owns the current snapshot, so a save also advances the resumed list.
+    internal class ListSelection(val databaseId: Long) {
+        val foreground = Mdbx2NativeReadSessions.foregroundSession.value
+        val readGeneration = SecurityManager.dataReadGeneration.value
+        val generation = SessionManager.lockGeneration.value
+        val lockVersion = KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L
+
+        fun isCurrent() = SessionManager.isUnlocked.value && generation == SessionManager.lockGeneration.value &&
+            foreground == Mdbx2NativeReadSessions.foregroundSession.value &&
+            readGeneration == SecurityManager.dataReadGeneration.value &&
+            lockVersion == (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L)
+    }
+
+    private var selection: ListSelection? = null
+    private var listReady = false
+
+    @Synchronized
+    fun selectList(databaseId: Long?): ListSelection? {
+        val previous = selection
+        if (previous != null && previous.databaseId == databaseId && previous.isCurrent()) return previous
+        listReady = false
+        selection = databaseId?.let(::ListSelection)
+        return selection
+    }
+
+    @Synchronized
+    fun resumeList(databaseId: Long?, completed: ListSelection? = null): Snapshot? {
+        val selected = selection ?: return null
+        if (completed !== selected && (selected.foreground == null ||
+                _fileStates.value[databaseId]?.state == KeePassFileState.RELOAD_FAILED)) return null
+        if (!listReady || selected.databaseId != databaseId ||
+            !selected.isCurrent() || !isDatabaseAvailable(selected.databaseId)) return null
+        return currentSnapshot(selected.databaseId)
+    }
+
+    @Synchronized
+    fun finishListRead(request: ListSelection, success: Boolean): Boolean {
+        if (selection !== request || !request.isCurrent()) return false
+        listReady = success && currentSnapshot(request.databaseId) != null && !isListAuthenticationRequired(request.databaseId)
+        return listReady
+    }
 
     // Explicit lock epochs, never decoded-LRU membership, decide whether list access needs authentication.
     fun isListAuthenticationRequired(databaseId: Long): Boolean = synchronized(this) {
@@ -198,6 +277,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     @Synchronized
     fun clear(databaseId: Long) {
+        if (selection?.databaseId == databaseId) selectList(null)
         listAuthorizations.remove(databaseId)
         historyIdentities.entries.removeAll { it.value.entry.databaseId == databaseId }
         snapshots.update { it - databaseId }
@@ -295,6 +375,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     private suspend fun load(databaseId: Long): Snapshot {
         val generation = SessionManager.lockGeneration.value
+        val readGeneration = SecurityManager.dataReadGeneration.value
         requireReadable(databaseId)
         val lockVersion = KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L
         val previous = currentSnapshot(databaseId)
@@ -309,6 +390,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             synchronized(this) {
                 requireReadable(databaseId)
                 check(SessionManager.lockGeneration.value == generation && (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
+                check(SecurityManager.dataReadGeneration.value == readGeneration)
                 check(previous != null && snapshots.value[databaseId] === previous) { "KeePass snapshot was invalidated while reading" }
                 return previous
             }
@@ -320,12 +402,14 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         requireReadable(databaseId)
         val tagsById = mutableMapOf<Long, List<String>>()
         val custom = linkedMapOf<Long, List<CustomField>>()
+        val parentGroupsById = mutableMapOf<Long, KeePassNativeGroupIdentity>()
         val rows = workspace.passwords.filterNot { it.isInRecycleBin }.map { source ->
             val uuid = UUID.fromString(requireNotNull(source.entryUuid))
             val identity = KeePassNativeEntryIdentity(databaseId, uuid)
             val record = browser.entriesByIdentity[identity]?.singleOrNull()
                 ?: error("KeePass entry identity is missing or ambiguous")
             val id = idFor(identity)
+            if (!record.isInRecycleBin) parentGroupsById[id] = record.parentGroup
             if (record.tags.isNotEmpty()) tagsById[id] = record.tags
             val occurrences = mutableMapOf<String, Int>()
             custom[id] = source.customFields.filterNot { !it.fromPortableField && it.title in UI_FIELDS }.mapIndexed { index, field ->
@@ -368,7 +452,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             synchronized(this) { passkeyIdentities[id] = identity }
             row.copy(id = id)
         }
-        val previousRows = previous?.rows?.associateBy { it.id }.orEmpty()
+        val previousRows = previous?.rowsById.orEmpty()
         val presentedRows = rows.map { row ->
             val record = browser.entriesByIdentity[KeePassNativeEntryIdentity(databaseId, UUID.fromString(row.keepassEntryUuid))]!!.single()
             val ssoUuid = record.field("MonicaSsoRefEntryUuid")?.displayValue?.takeIf(String::isNotBlank)
@@ -378,10 +462,13 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 boundNoteId = noteUuid?.let { uuid -> secureRows.singleOrNull { it.itemType == ItemType.NOTE && it.keepassEntryUuid == uuid }?.id } ?: row.boundNoteId)
                 .let { updated -> previousRows[row.id]?.takeIf { it == updated } ?: updated }
         }
-        return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, generation, passkeys, read.sourceBrowser, read.passwordProjection, tagsById).also { snapshot ->
+        return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, generation, passkeys,
+            read.sourceBrowser, read.passwordProjection, tagsById, parentGroupsById, readGeneration = readGeneration).also { snapshot ->
+            snapshot.prepareListRows(previous)
             SessionManager.publishAtGeneration(generation) {
                 synchronized(this) {
                     requireReadable(databaseId)
+                    check(SecurityManager.dataReadGeneration.value == readGeneration)
                     check(snapshot.isCurrent()) { "KeePass database was locked while reading" }
                     snapshots.update { it + (databaseId to snapshot) }
                     _fileStates.update { if (databaseId in it) it else it + (databaseId to KeePassFileNotice(KeePassFileState.READY)) }
@@ -409,7 +496,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val identity = identities[id] ?: return null
         val snapshot = snapshots.value[identity.databaseId] ?: return null
         if (!snapshot.isCurrent()) return null
-        snapshot.rows.firstOrNull { it.id == id }?.also { if (forEdit) drafts.beginEdit(id, snapshot) }
+        snapshot.rowsById[id]?.also { if (forEdit) drafts.beginEdit(id, snapshot) }
     }
 
     /** All credentials loaded by one editor share the primary entry's opening revision. */
@@ -419,7 +506,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val current = snapshots.value[databaseId] ?: return false
         if (!origin.isCurrent() || !current.isCurrent() ||
             origin.browser.sourceRevision != current.browser.sourceRevision || entryIds.any { id ->
-                identities[id]?.databaseId != databaseId || origin.rows.none { it.id == id }
+                identities[id]?.databaseId != databaseId || id !in origin.rowsById
             }) return false
         entryIds.forEach { drafts.beginEdit(it, origin) }
         true
@@ -516,22 +603,12 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val snapshot = currentSnapshot(scope.databaseId) ?: return emptyList()
         // A refresh can reuse an entry ID while changing its fields or moving it to another group.
         if (rows != snapshot.rows) return emptyList()
-        val browser = snapshot.browser
-        val group = scope.resolveGroup(browser)?.identity ?: return emptyList()
-        val groups = browser.descendantGroupIdentities(group)
-        // Resolve the subtree once, then read the mutable identity map under the store lock.
-        val matches = synchronized(this) {
-            if (currentSnapshot(scope.databaseId) !== snapshot) return emptyList()
-            rows.filter { row ->
-                if (row.isArchived || row.isDeleted || (scope.starred && !row.isFavorite)) return@filter false
-                val identity = identities[row.id] ?: return@filter false
-                val record = browser.entriesByIdentity[identity]?.singleOrNull() ?: return@filter false
-                !record.isInRecycleBin && record.parentGroup in groups &&
-                    (!scope.uncategorized || record.parentGroup == browser.rootGroup.identity)
-            }
-        }
-        return if (currentSnapshot(scope.databaseId) === snapshot) matches else emptyList()
+        val matches = snapshot.scopeRows(scope)
+        return if (isPublished(snapshot)) matches else emptyList()
     }
+
+    fun cachedScopeRows(snapshot: Snapshot, scope: KeePassPasswordNativeScope): List<PasswordEntry>? =
+        snapshot.cachedScopeRows(scope)?.takeIf { isPublished(snapshot) }
 
     /** The portable passkey row has only a path; its native entry carries the actual parent UUID. */
     fun passkeysInGroup(snapshot: Snapshot, group: KeePassNativeGroupIdentity): List<PasskeyEntry> = synchronized(this) {
@@ -596,7 +673,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             requireReadable(identity.databaseId)
             val snapshot = requireNotNull(currentSnapshot(identity.databaseId)) { "KeePass database must be reloaded" }
             check(snapshot.isCurrent()) { "KeePass selection was locked" }
-            check(snapshot.rows.any { it.id == id }) { "KeePass selected password no longer exists" }
+            check(id in snapshot.rowsById) { "KeePass selected password no longer exists" }
             val record = requireNotNull(snapshot.browser.entriesByIdentity[identity]?.singleOrNull())
             check(!record.isInRecycleBin) { "KeePass selected password was deleted" }
             Triple(identity, snapshot, record)
@@ -691,7 +768,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 ssoRefEntryId = if (ssoIdentity != null) origin.browser.entriesByIdentity[ssoIdentity]?.singleOrNull()?.field("MonicaLocalId")?.rawValue?.toLongOrNull() else row.ssoRefEntryId,
                 boundNoteId = if (noteIdentity != null) origin.browser.entriesByIdentity[noteIdentity]?.singleOrNull()?.field("MonicaSecureItemId")?.rawValue?.toLongOrNull() else row.boundNoteId,
             )
-            val priorRow = origin.rows.firstOrNull { it.id == row.id }
+            val priorRow = origin.rowsById[row.id]
             val ssoUuid = ssoIdentity?.entryUuid?.toString() ?: record?.field("MonicaSsoRefEntryUuid")?.rawValue
                 ?.takeIf { row.ssoRefEntryId == priorRow?.ssoRefEntryId }
             val noteUuid = noteIdentity?.entryUuid?.toString() ?: record?.field("MonicaBoundNoteUuid")?.rawValue
@@ -708,7 +785,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val after = load(databaseId)
         return prepared.map { draft ->
             val id = idFor(KeePassNativeEntryIdentity(databaseId, draft.uuid))
-            requireNotNull(after.rows.firstOrNull { it.id == id }).also { synchronized(this) { drafts[id] = after } }
+            requireNotNull(after.rowsById[id]).also { synchronized(this) { drafts[id] = after } }
         }
     }
 

@@ -53,7 +53,7 @@ internal fun KeePassRetainedList(
     content: KeePassListContent,
     modifier: Modifier = Modifier,
 ) {
-    val retained = remember(read?.generation) { KeePassListRetention<TaggedList>() }
+    val retained = remember(read?.generation, read?.readGeneration, read?.foreground) { KeePassListRetention<TaggedList>() }
     val currentList = TaggedList(content, read?.snapshot?.tagsById.orEmpty())
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mounted = remember { booleanArrayOf(true) }
@@ -66,7 +66,7 @@ internal fun KeePassRetainedList(
         onDispose { mounted[0] = false; lifecycle.removeObserver(observer); retained.clear() }
     }
     val blocked = transition != null
-    val request = remember(read?.databaseId, read?.generation, read?.versions, blocked) { Any() }
+    val request = remember(read?.databaseId, read?.generation, read?.readGeneration, read?.foreground, read?.versions, blocked) { Any() }
     val latestRequest by rememberUpdatedState(request)
     val latestRead by rememberUpdatedState(read)
     val latestBlocked by rememberUpdatedState(blocked)
@@ -76,6 +76,8 @@ internal fun KeePassRetainedList(
             mounted[0] && latestRequest === request && !latestBlocked &&
                 (current?.databaseId == null || current.visible && !current.locked &&
                     lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                    takagi.ru.monica.security.SecurityManager.dataReadGeneration.value == current.readGeneration &&
+                    takagi.ru.monica.repository.Mdbx2NativeReadSessions.foregroundSession.value == current.foreground &&
                     takagi.ru.monica.security.SessionManager.isUnlocked.value &&
                     takagi.ru.monica.security.SessionManager.lockGeneration.value == current.generation &&
                     (takagi.ru.monica.utils.KeePassKdbxService.nativeLockVersions.value[current.databaseId] ?: 0L) ==

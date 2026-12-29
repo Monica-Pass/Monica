@@ -16,12 +16,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Disposable local content-URI files; never references user-selected documents. */
 public final class KdbxDeleteTestProvider extends ContentProvider {
+    private final ConcurrentHashMap<String, Integer> readDelaysMs = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicInteger> reads = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicInteger> writes = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicInteger> commits = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> commitStarted = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> writeOpened = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> writeFinished = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Bundle> writeFaults = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Boolean> denied = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, java.util.concurrent.CountDownLatch> barriers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Boolean> blocked = new ConcurrentHashMap<>();
@@ -64,6 +66,8 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         File f = file(uri);
         if (!mode.contains("w")) {
+            int delayMs = readDelaysMs.getOrDefault(f.getName(), 0);
+            if (delayMs > 0) android.os.SystemClock.sleep(delayMs);
             AtomicInteger blockCountdown = blockReadCountdown.get(f.getName());
             if (blockCountdown != null && blockCountdown.decrementAndGet() == 0) {
                 blockReadCountdown.remove(f.getName());
@@ -92,6 +96,23 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
         if (mode.contains("t")) {
             commitStarted.put(f.getName(), android.os.SystemClock.elapsedRealtime());
             commits.computeIfAbsent(f.getName(), k -> new AtomicInteger()).incrementAndGet();
+            Bundle fault = writeFaults.remove(f.getName());
+            if (fault != null) {
+                byte[] replacement = fault.getByteArray("bytes");
+                if (replacement != null) {
+                    try (java.io.FileOutputStream output = new java.io.FileOutputStream(f)) {
+                        output.write(replacement);
+                    } catch (java.io.IOException error) {
+                        throw new AssertionError(error);
+                    }
+                }
+                switch (fault.getString("failure", "")) {
+                    case "unsupported": throw new FileNotFoundException("Unsupported write mode");
+                    case "denied": throw new SecurityException("Permission revoked");
+                    case "broken-stream": return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+                    default: throw new AssertionError("Unknown write fault");
+                }
+            }
             if (denied.containsKey(f.getName())) throw new FileNotFoundException("Injected write denial");
             java.util.concurrent.CountDownLatch barrier = barriers.get(f.getName());
             if (barrier != null) {
@@ -122,6 +143,12 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
     @Override public Bundle call(String method, String arg, Bundle extras) {
         File f = file(Uri.parse(arg));
         switch (method) {
+            case "set-read-delay":
+                int delayMs = extras == null ? 0 : extras.getInt("delayMs");
+                if (delayMs < 0 || delayMs > 1000) throw new IllegalArgumentException("Invalid fixture delay");
+                if (delayMs == 0) readDelaysMs.remove(f.getName());
+                else readDelaysMs.put(f.getName(), delayMs);
+                break;
             case "block-read":
                 int read = extras == null ? 1 : extras.getInt("read", 1);
                 if (read < 1) throw new IllegalArgumentException("Positive read ordinal required");
@@ -139,6 +166,7 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
                 replaceReadCountdown.put(f.getName(), new AtomicInteger(extras.getInt("read", 2)));
                 break;
             case "arm-other-writer": takeover.put(f.getName(), extras.getByteArray("bytes")); break;
+            case "fail-next-write": writeFaults.put(f.getName(), new Bundle(extras)); break;
             case "deny-write": denied.put(f.getName(), true); break;
             case "block-next-write": barriers.put(f.getName(), new java.util.concurrent.CountDownLatch(1)); break;
             case "release-write":
@@ -151,5 +179,9 @@ public final class KdbxDeleteTestProvider extends ContentProvider {
     }
     @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
     @Override public int update(Uri uri, ContentValues values, String s, String[] a) { throw new UnsupportedOperationException(); }
-    @Override public int delete(Uri uri, String s, String[] a) { return file(uri).delete() ? 1 : 0; }
+    @Override public int delete(Uri uri, String s, String[] a) {
+        File fixture = file(uri);
+        readDelaysMs.remove(fixture.getName());
+        return fixture.delete() ? 1 : 0;
+    }
 }

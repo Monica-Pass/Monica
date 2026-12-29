@@ -581,8 +581,6 @@ internal data class VaultV2VisibleListConfig(
 private const val VAULT_V2_FAST_SCROLL_LOG_TAG = "VaultV2FastScroll"
 private const val VAULT_V2_EMPTY_STATE_DEBOUNCE_MS = 220L
 private const val VAULT_V2_CATEGORY_FILTER_SCOPE = "vault_v2"
-private const val MONICA_MANUAL_STACK_GROUP_FIELD_TITLE = "__monica_manual_stack_group"
-private const val MONICA_NO_STACK_FIELD_TITLE = "__monica_no_stack"
 private val vaultV2Transliterator: Transliterator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
 	Transliterator.getInstance("Any-Latin; Latin-ASCII")
 }
@@ -2106,7 +2104,7 @@ fun VaultV2Pane(
 			onDispose {
 				nativeRead.close()
 				if ((localKeePassViewModel.nativeLockVersions.value[nativeKeePassScope.databaseId] ?: 0L) == lockVersion) {
-					passwordViewModel.refreshKeePassOverviewAfterNativeRead(nativeKeePassScope.databaseId)
+					passwordViewModel.refreshKeePassOverviewAfterNativeRead(nativeKeePassScope.databaseId, leavingScreen = true)
 				}
 			}
 		}
@@ -2464,8 +2462,9 @@ fun VaultV2Pane(
 			(quickFilterNeverStack && PasswordListQuickFilterItem.NEVER_STACK in configuredQuickFilterItems) ||
 			(quickFilterUnstacked && PasswordListQuickFilterItem.UNSTACKED in configuredQuickFilterItems)
 	}
-	val manualStackEntryRevisions = remember(visiblePasswordEntries, shouldLoadManualStackMetadata) {
-		if (!shouldLoadManualStackMetadata) emptyList() else visiblePasswordEntries.map { entry ->
+	val loadSharedStackFields = shouldLoadManualStackMetadata && !useNativeList
+	val manualStackEntryRevisions = remember(visiblePasswordEntries, loadSharedStackFields) {
+		if (!loadSharedStackFields) emptyList() else visiblePasswordEntries.map { entry ->
 			VaultV2PasswordRevision(
 				id = entry.id,
 				updatedAtMillis = entry.updatedAt?.time ?: Long.MIN_VALUE,
@@ -2474,43 +2473,43 @@ fun VaultV2Pane(
 	}
 	val retainedManualStackMetadata = remember(
 		manualStackEntryRevisions,
-		shouldLoadManualStackMetadata,
+		loadSharedStackFields,
 	) {
-		if (shouldLoadManualStackMetadata) {
+		if (loadSharedStackFields) {
 			state.seedManualStackMetadata(manualStackEntryRevisions)
 		} else {
 			null
 		}
 	}
-	var manualStackGroupByEntryId by remember(
+	var sharedStackGroups by remember(
 		manualStackEntryRevisions,
-		shouldLoadManualStackMetadata,
+		loadSharedStackFields,
 	) {
 		mutableStateOf(retainedManualStackMetadata?.manualStackGroupByEntryId.orEmpty())
 	}
-	var noStackEntryIds by remember(
+	var sharedNoStackIds by remember(
 		manualStackEntryRevisions,
-		shouldLoadManualStackMetadata,
+		loadSharedStackFields,
 	) {
 		mutableStateOf(retainedManualStackMetadata?.noStackEntryIds.orEmpty())
 	}
 	var lastCustomFieldEntryRevisions by remember(
 		manualStackEntryRevisions,
-		shouldLoadManualStackMetadata,
+		loadSharedStackFields,
 	) {
 		mutableStateOf(retainedManualStackMetadata?.revisions.orEmpty())
 	}
-	LaunchedEffect(manualStackEntryRevisions, shouldLoadManualStackMetadata) {
-		if (!shouldLoadManualStackMetadata) {
-			manualStackGroupByEntryId = emptyMap()
-			noStackEntryIds = emptySet()
+	LaunchedEffect(manualStackEntryRevisions, loadSharedStackFields) {
+		if (!loadSharedStackFields) {
+			sharedStackGroups = emptyMap()
+			sharedNoStackIds = emptySet()
 			lastCustomFieldEntryRevisions = emptyList()
 			return@LaunchedEffect
 		}
 		val allIds = manualStackEntryRevisions.map(VaultV2PasswordRevision::id)
 		if (allIds.isEmpty()) {
-			manualStackGroupByEntryId = emptyMap()
-			noStackEntryIds = emptySet()
+			sharedStackGroups = emptyMap()
+			sharedNoStackIds = emptySet()
 			lastCustomFieldEntryRevisions = emptyList()
 			return@LaunchedEffect
 		}
@@ -2518,32 +2517,23 @@ fun VaultV2Pane(
 		val fieldMap = withContext(Dispatchers.IO) {
 			passwordViewModel.getCustomFieldsByEntryIds(allIds, stackOnly = true)
 		}
-		val (manualStackMap, noStackIds) = withContext(Dispatchers.Default) {
-			val manualStack = fieldMap.mapNotNull { (entryId, fields) ->
-				val groupId = fields.firstOrNull {
-					it.title == MONICA_MANUAL_STACK_GROUP_FIELD_TITLE
-				}?.value?.takeIf(String::isNotBlank)
-				groupId?.let { entryId to it }
-			}.toMap()
-			val noStack = fieldMap.mapNotNull { (entryId, fields) ->
-				val hasNoStack = fields.any {
-					it.title == MONICA_NO_STACK_FIELD_TITLE && it.value != "0"
-				}
-				if (hasNoStack) entryId else null
-			}.toSet()
-			manualStack to noStack
+		val fields = withContext(Dispatchers.Default) {
+			takagi.ru.monica.data.model.PasswordStackFields.from(fieldMap)
 		}
 		lastCustomFieldEntryRevisions = manualStackEntryRevisions
-		manualStackGroupByEntryId = manualStackMap
-		noStackEntryIds = noStackIds
+		sharedStackGroups = fields.groupByEntryId
+		sharedNoStackIds = fields.noStackEntryIds
 		state.updateManualStackMetadata(
 			VaultV2ManualStackMetadata(
 				revisions = manualStackEntryRevisions,
-				manualStackGroupByEntryId = manualStackMap,
-				noStackEntryIds = noStackIds,
+				manualStackGroupByEntryId = fields.groupByEntryId,
+				noStackEntryIds = fields.noStackEntryIds,
 			)
 		)
 	}
+	val nativeFields = listSnapshot?.stackFields.takeIf { useNativeList && shouldLoadManualStackMetadata }
+	val manualStackGroupByEntryId = nativeFields?.groupByEntryId ?: sharedStackGroups
+	val noStackEntryIds = nativeFields?.noStackEntryIds ?: sharedNoStackIds
     val effectiveStackGroups = remember(manualStackGroupByEntryId, aggregateStackEntries) {
         manualStackGroupByEntryId + aggregateStackEntries.filter { it.stackOrder >= 0 }.mapNotNull {
             takagi.ru.monica.ui.password.passwordIdFromSelectionKey(it.itemKey)?.let { id -> id to it.stackGroupId }

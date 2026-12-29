@@ -89,8 +89,7 @@ internal object KeePassXmlContentParser : XmlContentParser {
     }
 
     override fun marshalContent(context: XmlContext.Encode, content: DatabaseContent, pretty: Boolean): String {
-        // Single-line text elements in pretty mode retain whitespace-only text.
-        // XML parsers normalize literal CR, so encode it as a character reference.
+        if (!pretty) return DefaultXmlContentParser.marshalCompactContentPreservingText(context, content)
         val xml = DefaultXmlContentParser.marshalContent(context, content, pretty = true)
         val rootStart = xml.indexOf("<KeePassFile>")
         check(rootStart >= 0) { "KeePass XML writer did not produce its root element" }

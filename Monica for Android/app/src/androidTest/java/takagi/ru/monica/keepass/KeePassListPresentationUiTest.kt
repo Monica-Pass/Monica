@@ -24,6 +24,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.data.PasswordDatabase
+import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.PasswordQuickFolderBreadcrumbBanner
 import takagi.ru.monica.ui.password.*
@@ -35,6 +36,8 @@ import takagi.ru.monica.viewmodel.PasswordViewModel
 class KeePassListPresentationUiTest {
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val fixtureMaster = InstrumentationRegistry.getArguments().getString("syntheticMasterPassword")
+        ?: "Synthetic KeePass switching master 325!"
     private var selected by mutableLongStateOf(0)
     private var transition: KeePassListTransition? = null
     private var read: KeePassListRead? = null
@@ -68,7 +71,7 @@ class KeePassListPresentationUiTest {
 
     private suspend fun fixture(empty: Boolean = false, block: suspend (PasswordViewModel, LocalKeePassViewModel, Long, android.net.Uri) -> Unit) {
         val security = SecurityManager(context)
-        if (!security.isMasterPasswordSet()) assertTrue(security.setMasterPassword(MASTER))
+        if (!security.isMasterPasswordSet()) assertTrue(security.setMasterPassword(fixtureMaster))
         KeePassDeleteInvestigationTest().scenario(securityOverride = security, databaseTransform = {
             if (empty) it.modifyParentGroup { copy(entries = emptyList(), groups = emptyList()) } else it
         }) { model, _, id, _, uri ->
@@ -85,6 +88,53 @@ class KeePassListPresentationUiTest {
         .apply { if (hasAnyAncestor(hasScrollAction()).matches(fetchSemanticsNode())) performScrollTo() }
         .assertIsDisplayed()
 
+    @Test fun verifiedListFollowsSavesUntilSelectionBackgroundOrLockChanges() = runBlocking {
+        fixture { model, local, id, _ ->
+            val store = requireNotNull(model.monicaKeePassStore)
+            val wasForeground = Mdbx2NativeReadSessions.isForeground
+            Mdbx2NativeReadSessions.updateForeground(true)
+            try {
+                val selection = requireNotNull(store.selectList(id))
+                val previous = store.refresh(id)
+                assertNull(store.resumeList(id))
+                assertTrue(store.finishListRead(selection, success = true))
+                assertSame(previous, store.resumeList(id))
+                val root = KeePassPasswordNativeScope(id)
+                val starred = root.copy(starred = true)
+                val row = previous.rows.first()
+                assertSame(store.filterScope(previous.rows, root), store.cachedScopeRows(previous, root))
+                assertTrue(store.filterScope(previous.rows, starred).isEmpty())
+                val edited = requireNotNull(store.get(row.id, forEdit = true)).copy(title = "Saved revision", isFavorite = true)
+                val saved = store.save(id, listOf(edited), emptyMap()).single()
+                val current = store.presentationSnapshots.value.getValue(id)
+                assertNull(store.cachedScopeRows(previous, root))
+                assertEquals(listOf(saved), store.cachedScopeRows(current, starred))
+                delay(2100)
+                assertSame(current, store.resumeList(id))
+                assertSame(current, store.resumeList(id))
+                store.selectList(id + 1)
+                assertFalse(store.finishListRead(selection, success = true))
+                assertNull(store.resumeList(id))
+                val returned = requireNotNull(store.selectList(id))
+                assertNull(store.resumeList(id))
+                store.refresh(id)
+                assertTrue(store.finishListRead(returned, success = true))
+                Mdbx2NativeReadSessions.updateForeground(false)
+                Mdbx2NativeReadSessions.updateForeground(true)
+                assertFalse(store.finishListRead(returned, success = true))
+                assertNull(store.resumeList(id))
+                val reopened = requireNotNull(store.selectList(id))
+                store.refresh(id)
+                assertTrue(store.finishListRead(reopened, success = true))
+                compose.runOnIdle { local.lockKeePassDatabase(id) }
+                assertNull(store.resumeList(id))
+                assertNull(store.cachedScopeRows(current, root))
+            } finally {
+                if (!wasForeground) Mdbx2NativeReadSessions.updateForeground(false)
+            }
+        }
+    }
+
     @Test fun lockRemovesPreviewAndAuthenticationReopensOriginalWithoutWrites() = runBlocking {
         fixture { model, local, id, uri ->
             val original = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
@@ -97,7 +147,7 @@ class KeePassListPresentationUiTest {
             confirmUnlock().performClick()
             compose.waitUntil(20_000) { compose.onAllNodesWithText(context.getString(takagi.ru.monica.R.string.current_password_incorrect)).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("live-list").assertDoesNotExist()
-            compose.onNode(hasSetTextAction()).performTextReplacement(MASTER)
+            compose.onNode(hasSetTextAction()).performTextReplacement(fixtureMaster)
             confirmUnlock().performClick()
             compose.waitUntil(30_000) { read?.snapshot != null && transition == null }
             compose.onNodeWithTag("live-list").performClick()
@@ -230,7 +280,7 @@ class KeePassListPresentationUiTest {
             var held = true
             try {
                 compose.onNodeWithTag("keepass-list-unlock").performClick()
-                compose.onNode(hasSetTextAction()).performTextInput(MASTER)
+                compose.onNode(hasSetTextAction()).performTextInput(fixtureMaster)
                 confirmUnlock().performClick()
                 confirmUnlock().assertIsNotEnabled()
                 compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.cancel))
@@ -248,7 +298,7 @@ class KeePassListPresentationUiTest {
                 assertTrue(model.monicaKeePassStore!!.isListAuthenticationRequired(id))
                 compose.onNodeWithTag("live-list").assertDoesNotExist()
                 confirmUnlock().assertIsEnabled()
-                compose.onNode(hasSetTextAction()).performTextReplacement(MASTER)
+                compose.onNode(hasSetTextAction()).performTextReplacement(fixtureMaster)
                 confirmUnlock().performClick()
                 compose.waitUntil(30_000) { transition == null && read?.snapshot != null }
                 assertArrayEquals(original, context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
@@ -262,6 +312,4 @@ class KeePassListPresentationUiTest {
             compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
     }
-
-    companion object { const val MASTER = "Synthetic KeePass switching master 325!" }
 }

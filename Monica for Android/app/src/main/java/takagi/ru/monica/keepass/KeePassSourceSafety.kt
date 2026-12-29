@@ -46,9 +46,7 @@ internal object KeePassSourceSafety {
             }
         }
         return KeePassSourceRevision(
-            sha256 = digest.digest().joinToString(separator = "") { byte ->
-                "%02x".format(byte.toInt() and 0xff)
-            },
+            sha256 = digest.digest().toHexString(),
             sizeBytes = size
         )
     }
@@ -72,11 +70,27 @@ internal object KeePassSourceSafety {
             size += read
         }
         return KeePassSourceRevision(
-            sha256 = digest.digest().joinToString(separator = "") { byte ->
-                "%02x".format(byte.toInt() and 0xff)
-            },
+            sha256 = digest.digest().toHexString(),
             sizeBytes = size,
         )
+    }
+
+    /** Only a truncated document can qualify for repair after an interrupted write. */
+    fun isIncompleteWrite(current: InputStream, encoded: File): Boolean {
+        val actual = ByteArray(DEFAULT_BUFFER_SIZE)
+        val expected = ByteArray(DEFAULT_BUFFER_SIZE)
+        java.io.DataInputStream(encoded.inputStream()).use { source ->
+            var remaining = encoded.length()
+            while (remaining > 0) {
+                val count = current.read(actual)
+                if (count < 0) return true
+                if (count >= remaining) return false
+                source.readFully(expected, 0, count)
+                if ((0 until count).any { actual[it] != expected[it] }) return false
+                remaining -= count
+            }
+            return false
+        }
     }
 
     fun requireUnchanged(
@@ -109,7 +123,7 @@ internal object KeePassSourceSafety {
     private fun sha256(bytes: ByteArray): String {
         return MessageDigest.getInstance("SHA-256")
             .digest(bytes)
-            .joinToString(separator = "") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            .toHexString()
     }
 }
 
@@ -184,7 +198,11 @@ internal class KeePassRecoveryStore(
         return copy
     }
 
-    fun create(databaseId: Long, input: InputStream): KeePassRecoveryCopy {
+    fun create(
+        databaseId: Long,
+        input: InputStream,
+        validateSource: (KeePassSourceRevision) -> Unit = {},
+    ): KeePassRecoveryCopy {
         require(databaseId > 0) { "Recovery copy requires a database id" }
         val databaseDir = File(rootDir, databaseId.toString())
         if (!databaseDir.exists() && !databaseDir.mkdirs()) {
@@ -192,30 +210,14 @@ internal class KeePassRecoveryStore(
         }
         val timestamp = nowProvider().toEpochMilli()
         val staging = File(databaseDir, ".recovery-$timestamp-${System.nanoTime()}.tmp")
-        val digest = MessageDigest.getInstance("SHA-256")
-        var size = 0L
         try {
-            FileOutputStream(staging).use { output ->
-                input.use { source ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        val read = source.read(buffer)
-                        if (read < 0) break
-                        if (read == 0) continue
-                        output.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
-                        size += read
-                    }
-                }
+            val revision = FileOutputStream(staging).use { output ->
+                val copied = input.use { KeePassSourceSafety.copyAndRevision(it, output) }
+                validateSource(copied)
                 output.flush()
                 output.fd.sync()
+                copied
             }
-            val revision = KeePassSourceRevision(
-                sha256 = digest.digest().joinToString(separator = "") { byte ->
-                    "%02x".format(byte.toInt() and 0xff)
-                },
-                sizeBytes = size,
-            )
             val destination = File(
                 databaseDir,
                 "recovery-$timestamp-${revision.sha256.take(12)}.kdbx",

@@ -2,6 +2,9 @@ package takagi.ru.monica.keepass
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
+import takagi.ru.monica.data.KeePassSyncPhase
+import takagi.ru.monica.data.KeepassRemoteSyncState
 import takagi.ru.monica.data.KeePassRemoteProviderType
 import takagi.ru.monica.data.KeepassRemoteSource
 import takagi.ru.monica.localization.xmlTestStrings
@@ -14,6 +17,34 @@ class GoogleDriveKeePassRevisionTest {
         assertTrue(GoogleDriveKeePassRevision.isBoundFile(binding, "ONE@example.invalid", "alpha"))
         assertFalse(GoogleDriveKeePassRevision.isBoundFile(binding, "one@example.invalid", "beta"))
         assertFalse(GoogleDriveKeePassRevision.isBoundFile(binding, "two@example.invalid", "alpha"))
+    }
+
+    @Test fun onlyAnUnchangedBoundWorkingFileCanSkipTheDriveDownload() {
+        val working = File.createTempFile("drive-working", ".kdbx")
+        try {
+            working.writeText("data")
+            val hash = KeePassSourceSafety.revisionOf(working).sha256
+            val remote = FileSourceStat(versionToken = "17", remoteId = "alpha", sizeBytes = 4, sha256Checksum = hash)
+            val state = KeepassRemoteSyncState(1, baseHash = hash, workingHash = hash, syncPhase = KeePassSyncPhase.COMPARING)
+            fun matches(stat: FileSourceStat = remote, current: KeepassRemoteSyncState = state) =
+                GoogleDriveKeePassRevision.matchesSyncedCopy(stat, "alpha", current, working)
+            assertTrue(matches())
+            assertFalse(matches(remote.copy(remoteId = "beta")))
+            assertFalse(matches(remote.copy(sizeBytes = 5)))
+            assertFalse(matches(remote.copy(versionToken = null)))
+            assertFalse(matches(remote.copy(sha256Checksum = null)))
+            assertFalse(matches(remote.copy(sha256Checksum = "changed")))
+            assertFalse(matches(remote.copy(isDirectory = true)))
+            assertFalse(matches(current = state.copy(hasLocalChanges = true)))
+            assertFalse(matches(current = state.copy(hasRemoteChanges = true)))
+            assertFalse(matches(current = state.copy(syncPhase = KeePassSyncPhase.CONFLICT)))
+            assertFalse(matches(current = state.copy(baseHash = null)))
+            assertFalse(matches(current = state.copy(workingHash = "another")))
+            working.writeText("peer")
+            assertFalse(matches())
+        } finally {
+            working.delete()
+        }
     }
 
     @Test fun bindOnlyACompleteReadOfTheSelectedRevision() {

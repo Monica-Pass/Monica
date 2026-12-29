@@ -13,12 +13,17 @@ import app.keemobile.kotpass.xml.DefaultXmlContentParser
 import app.keemobile.kotpass.xml.XmlContentParser
 import okio.Buffer
 import okio.BufferedSink
+import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import okio.buffer
 import okio.sink
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.security.SecureRandom
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 import java.util.zip.GZIPOutputStream
 
 fun KeePassDatabase.encode(
@@ -27,23 +32,79 @@ fun KeePassDatabase.encode(
     cipherProviders: List<CipherProvider> = BaseCiphers.entries,
     random: SecureRandom = SecureRandom()
 ) = regenerateVectors(random, cipherProviders)
-    .encodeAsBinary(outputStream, contentParser, cipherProviders)
+    .encodeAsBinary(outputStream, contentParser, cipherProviders, contentExecutor = null)
+
+fun KeePassDatabase.encodeWithOverlappedContent(
+    outputStream: OutputStream,
+    contentParser: XmlContentParser,
+    cipherProviders: List<CipherProvider>,
+    random: SecureRandom,
+    contentExecutor: Executor
+) = regenerateVectors(random, cipherProviders)
+    .encodeAsBinary(outputStream, contentParser, cipherProviders, contentExecutor)
 
 private fun KeePassDatabase.encodeAsBinary(
     outputStream: OutputStream,
-    contentParser: XmlContentParser = DefaultXmlContentParser,
-    cipherProviders: List<CipherProvider>
+    contentParser: XmlContentParser,
+    cipherProviders: List<CipherProvider>,
+    contentExecutor: Executor?
 ) = apply {
-    val transformedKey = KeyTransform.transformedKey(
-        header = header,
-        credentials = credentials
-    )
-    val headerBuffer = Buffer().apply {
-        header.writeTo(this)
-    }
+    val headerBuffer = Buffer().apply { header.writeTo(this) }
     val headerHash = headerBuffer.sha256()
+    // The XML only needs the fresh header and inner stream vectors. Keep the KDF
+    // on the caller so thread-local transform providers stay in scope.
+    val contentJob = contentExecutor?.let { executor ->
+        try {
+            CompletableFuture.supplyAsync({ encodeContent(contentParser, headerHash) }, executor)
+        } catch (_: RejectedExecutionException) {
+            null
+        }
+    }
+    val transformedKey = try {
+        KeyTransform.transformedKey(header, credentials)
+    } catch (error: Throwable) {
+        // Join even on failure so no worker retains the database after encode returns.
+        contentJob?.handle { payload, _ -> payload?.fill(0) }?.join()
+        throw error
+    }
+    var rawContent: ByteArray? = null
+    try {
+        rawContent = contentJob?.awaitContent() ?: encodeContent(contentParser, headerHash)
+        if (header is DatabaseHeader.Ver4x) {
+            headerBuffer.authenticateHeader(headerHash, header.masterSeed, transformedKey)
+        }
+        outputStream.sink().buffer().use { sink ->
+            sink.write(headerBuffer, headerBuffer.size)
+            sink.writeEncryptedContent(header, rawContent, transformedKey, cipherProviders)
+        }
+    } finally {
+        rawContent?.fill(0)
+        transformedKey.fill(0)
+    }
+}
 
-    var rawContent = when (this) {
+private fun CompletableFuture<ByteArray>.awaitContent(): ByteArray = try {
+    join()
+} catch (error: CompletionException) {
+    throw error.cause ?: error
+}
+
+private fun Buffer.authenticateHeader(headerHash: ByteString, masterSeed: ByteString, transformedKey: ByteArray) {
+    val hmacKey = KeyTransform.hmacKey(masterSeed.toByteArray(), transformedKey)
+    try {
+        val signature = hmacSha256(hmacKey.toByteString())
+        write(headerHash)
+        write(signature)
+    } finally {
+        hmacKey.fill(0)
+    }
+}
+
+private fun KeePassDatabase.encodeContent(
+    contentParser: XmlContentParser,
+    headerHash: ByteString
+): ByteArray {
+    val rawContent = when (this) {
         is KeePassDatabase.Ver3x -> {
             val saltGenerator = EncryptionSaltGenerator.create(
                 id = header.innerRandomStreamId,
@@ -72,35 +133,29 @@ private fun KeePassDatabase.encodeAsBinary(
                 binaries = binaries,
                 isXmlExport = false
             )
-            val hmacKey = KeyTransform.hmacKey(
-                masterSeed = header.masterSeed.toByteArray(),
-                transformedKey = transformedKey
-            )
-            val hmacSha256 = headerBuffer.hmacSha256(hmacKey.toByteString())
-            headerBuffer.write(headerHash)
-            headerBuffer.write(hmacSha256)
-
             val rawContent = contentParser
                 .marshalContent(context, content)
                 .toByteArray(Charsets.UTF_8)
 
             val contentBuffer = Buffer()
-            innerHeader.writeTo(contentBuffer)
-            contentBuffer.write(rawContent)
+            try {
+                innerHeader.writeTo(contentBuffer)
+                contentBuffer.write(rawContent)
+            } finally {
+                rawContent.fill(0)
+            }
 
             contentBuffer.readByteArray()
         }
     }
 
-    if (header.compression == DatabaseHeader.Compression.GZip) {
+    if (header.compression != DatabaseHeader.Compression.GZip) return rawContent
+    return try {
         val gzipStream = ByteArrayOutputStream()
         GZIPOutputStream(gzipStream).use { it.write(rawContent) }
-        rawContent = gzipStream.toByteArray()
-    }
-
-    outputStream.sink().buffer().use { sink ->
-        sink.write(headerBuffer.snapshot().toByteArray())
-        sink.writeEncryptedContent(header, rawContent, transformedKey, cipherProviders)
+        gzipStream.toByteArray()
+    } finally {
+        rawContent.fill(0)
     }
 }
 

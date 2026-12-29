@@ -202,6 +202,7 @@ import takagi.ru.monica.viewmodel.MdbxViewModel
 import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.KeePassOperationBlockReason
 import takagi.ru.monica.data.bitwarden.BitwardenVault
+import takagi.ru.monica.data.passwordWriteAvailability
 import takagi.ru.monica.data.writeOperationAvailability
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.autofill_ng.ui.rememberFavicon
@@ -472,7 +473,7 @@ fun AddEditPasswordScreen(
             editorLifecycle.removeObserver(observer)
             nativeMdbxEditor?.close()
             nativeRead?.close()
-            nativeCreationTarget?.let { viewModel.refreshKeePassOverviewAfterNativeRead(it.databaseId) }
+            nativeCreationTarget?.let { viewModel.refreshKeePassOverviewAfterNativeRead(it.databaseId, leavingScreen = true) }
         }
     }
     val openings = LocalPasswordEditorOpenings.current
@@ -2477,7 +2478,9 @@ private fun PasswordEntryEditor(
                     reason = KeePassOperationBlockReason.MISSING_DATABASE
                 )
             }
-            val availability = database.writeOperationAvailability()
+            val availability = if (selectedStorageTargets.size == 1) {
+                database.passwordWriteAvailability()
+            } else database.writeOperationAvailability()
             if (!availability.canOperate) {
                 return KeePassOperationBlockUiState(
                     databaseName = database.name,
@@ -2716,7 +2719,7 @@ private fun PasswordEntryEditor(
                                     if (!EmbeddedWalletContent.isMetadata(field.title)) null else
                                         (EmbeddedWalletContent.read(field.value) as? EmbeddedWalletContent.ReadResult.Available)?.snapshot
                                 }
-                                walletDrafts.persist(target, snapshots, settings.isPlusActivated)
+                                if (snapshots.isNotEmpty()) walletDrafts.persist(target, snapshots, settings.isPlusActivated)
                                 if (commit != null) viewModel.publishEmbeddedContent(targetId, commit)
                             }
                         pendingAttachmentOwners.forEach { (attachmentOwnerId, pendingDrafts) ->

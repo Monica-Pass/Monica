@@ -31,10 +31,14 @@ class KeePassNativeManagerBrowserGuardTest {
         ).readText()
 
         assertTrue(source.contains("NativeCreateGroupDialog("))
-        assertTrue(source.contains("expires = expires"))
-        assertTrue(source.contains("expiryTime = expiryTime"))
-        assertTrue(source.contains("tags = parsedTags"))
-        assertTrue(source.contains("enableSearching = searching"))
+        assertTrue(source.contains("GroupSettingsSheet(null, customIcons, onDismiss, onConfirm)"))
+        val editor = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/design/GroupSettingsSheet.kt",
+        ).readText()
+        assertTrue(editor.contains("expires = expires"))
+        assertTrue(editor.contains("expiryTime = if (expires && expiryDate != originalDate)"))
+        assertTrue(editor.contains("tags = parsedTags"))
+        assertTrue(editor.contains("enableSearching = search.native"))
     }
 
     private fun projectFile(relativePath: String): File {

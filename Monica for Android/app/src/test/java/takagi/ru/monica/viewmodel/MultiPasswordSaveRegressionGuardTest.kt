@@ -1113,9 +1113,14 @@ class MultiPasswordSaveRegressionGuardTest {
                 remoteUpload.indexOf("fileSource.writeWorkingCopy(") < remoteUpload.indexOf("enqueueRemoteWorkingCopyUpload(database.id)")
         )
         assertTrue(
-            "Remote KeePass writes must read the remote bytes back and decode them before marking sync success, so a bad WebDAV/OneDrive write cannot be reported as synchronized.",
+            "WebDAV and OneDrive require read-back and decoding. Only Google Drive can confirm the same encrypted revision by receipt.",
             kdbxServiceSource.contains("private suspend fun verifyRemoteKdbxWrite(") &&
-                kdbxServiceSource.contains("val remoteBytes = fileSource.read()") &&
+                kdbxServiceSource.contains("val confirmed = fileSource is GoogleDriveKeePassFileSource && receipt != null &&") &&
+                kdbxServiceSource.contains("fileSource.confirms(receipt, expectedRevision)") &&
+                kdbxServiceSource.contains("val remoteBytes = if (confirmed) expectedBytes else readBack ?: fileSource.read()") &&
+                kdbxServiceSource.contains("if (confirmed && decodedUpload != null) decodedUpload else decodeDatabase(") &&
+                kdbxServiceSource.contains("readBack = written.readBack") &&
+                kdbxServiceSource.contains("\"foreground-upload\", upload.readBack") &&
                 kdbxServiceSource.contains("remoteRevision != expectedRevision") &&
                 kdbxServiceSource.contains("decodeDatabase(") &&
                 kdbxServiceSource.contains("Remote KDBX write verified") &&
@@ -1492,8 +1497,11 @@ class MultiPasswordSaveRegressionGuardTest {
         val passwordListTopSectionSource = projectFile(
             "app/src/main/java/takagi/ru/monica/ui/password/PasswordListTopSection.kt"
         ).readSourceText()
-        val quickStatusBarSource = projectFile(
-            "app/src/main/java/takagi/ru/monica/ui/components/QuickStatusBar.kt"
+        val locationSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/design/PasswordLocation.kt"
+        ).readSourceText()
+        val cloudStatusSource = projectFile(
+            "app/src/main/java/takagi/ru/monica/ui/password/design/CloudSyncStatus.kt"
         ).readSourceText()
         val mdbxStoreSource = projectFile(
             "app/src/main/java/takagi/ru/monica/repository/MdbxVaultStore.kt"
@@ -1545,15 +1553,15 @@ class MultiPasswordSaveRegressionGuardTest {
         )
         assertTrue(
             "MDBX database pages must expose sync as a quick status action beside, not inside, the breadcrumb path.",
-            quickStatusBarSource.contains("fun QuickStatusBar(") &&
-                quickStatusBarSource.contains("indicator: @Composable RowScope.() -> Unit") &&
-                quickStatusBarSource.contains("breadcrumb: @Composable RowScope.() -> Unit") &&
-                quickStatusBarSource.contains("actions: @Composable RowScope.() -> Unit") &&
-                vaultV2Source.contains("fun VaultV2QuickStatusBar(") &&
-                vaultV2Source.contains("QuickStatusBar(") &&
-                vaultV2Source.contains("VaultV2BreadcrumbPath(") &&
-                vaultV2Source.contains("MdbxPathSyncActions(state = state, modifier = Modifier.fillMaxHeight())") &&
-                !vaultV2Source.contains("private fun VaultV2NavigationBanner(")
+            vaultV2Source.contains("fun VaultV2QuickStatusBar(") &&
+                vaultV2Source.contains("PasswordLocation(location, slow, onNavigateFilter, mdbxSyncState, groupSync,") &&
+                quickFolderSectionsSource.contains("PasswordLocation(path, slow, onNavigate, mdbxSyncState, keePassSyncState)") &&
+                locationSource.contains("PasswordPath(groups, widths, available - syncWidth,") &&
+                locationSource.contains("CloudSyncAction(status, syncWidth, compact, motion)") &&
+                locationSource.contains("PasswordSync(status, label, expandedWidth,") &&
+                locationSource.contains("remoteMdbxStatus(mdbx, mdbx.provider)") &&
+                cloudStatusSource.contains("state.onSync, provider") &&
+                cloudStatusSource.contains("R.string.legacy_ui_unsynced_count, state.pendingCount")
         )
         assertTrue(
             "The shared MDBX quick status action must still show pending writes and an icon-only sync button.",
@@ -1577,18 +1585,17 @@ class MultiPasswordSaveRegressionGuardTest {
             "The MDBX sync capsule must keep its icon, accessible status and retry action.",
             capsuleSource.contains("SyncEmblem(status, motion, reveal, syncing)") &&
                 capsuleSource.contains("enabled = !busy") &&
-                capsuleSource.contains("onClick = state.onSync") &&
+                capsuleSource.contains("onClick = hapticClick(state.onSync)") &&
                 capsuleSource.contains("stringResource(R.string.legacy_ui_sync_mdbx)") &&
                 capsuleSource.contains("stateDescription = label")
         )
         assertTrue(
             "The quick status bar must let the breadcrumb path yield width to status actions when pending status appears.",
-            vaultV2Source.contains("modifier = Modifier.weight(1f)") &&
-                quickFolderSectionsSource.contains(".heightIn(min = 42.dp)") &&
-                capsuleSource.contains("MaxStatusWidth = 104.dp") &&
-                quickFolderSectionsSource.contains("animateContentSize") &&
-                !capsuleSource.contains("animateContentSize") &&
-                capsuleSource.contains("naturalWidth * open")
+            locationSource.contains("Modifier.weight(1f).testTag(\"quick-folder-path\")") &&
+                locationSource.contains("val expandedWidth = minOf(preferredWidth, maxOf(48.dp, available - 80.dp))") &&
+                locationSource.contains("showLabel -> expandedWidth") &&
+                quickFolderSectionsSource.contains("Modifier.animateContentSize(") &&
+                !locationSource.contains("animateContentSize")
         )
         assertTrue(
             "Password list must pass the MDBX path sync state into its breadcrumb banner.",

@@ -32,6 +32,7 @@ import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.Category
 import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.LocalMdbxDatabase
+import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.PasswordPageContentType
@@ -548,32 +549,24 @@ internal fun rememberPasswordAggregateUiState(
     useNativeSource: Boolean = false,
     nativeSnapshot: takagi.ru.monica.keepass.KeePassMonicaPasswordStore.Snapshot? = null,
 ): PasswordListAggregateUiState {
-    val emptySecureItems = remember { emptyList<SecureItem>() }
-    val emptyPasskeys = remember { emptyList<PasskeyEntry>() }
-    val aggregateTotpItemsState =
-        aggregateConfig?.totpViewModel?.totpItems?.collectAsState()
-            ?: remember { mutableStateOf(emptySecureItems) }
-    val aggregateBankCardsState =
-        aggregateConfig?.bankCardViewModel?.allCards?.collectAsState()
-            ?: remember { mutableStateOf(emptySecureItems) }
-    val aggregateDocumentsState =
-        aggregateConfig?.documentViewModel?.allDocuments?.collectAsState()
-            ?: remember { mutableStateOf(emptySecureItems) }
-    val aggregateBillingAddressesState =
-        aggregateConfig?.billingAddressViewModel?.allBillingAddresses?.collectAsState()
-            ?: remember { mutableStateOf(emptySecureItems) }
-    val aggregateNotesState =
-        aggregateConfig?.noteViewModel?.allNotes?.collectAsState()
-            ?: remember { mutableStateOf(emptySecureItems) }
-    val aggregatePasskeysState =
-        aggregateConfig?.passkeyViewModel?.allPasskeys?.collectAsState()
-            ?: remember { mutableStateOf(emptyPasskeys) }
-    val aggregateTotpItems = if (useNativeSource) nativeSnapshot?.secureItems.orEmpty().filter { it.itemType == takagi.ru.monica.data.ItemType.TOTP } else aggregateTotpItemsState.value
-    val aggregateBankCards = if (useNativeSource) nativeSnapshot?.secureItems.orEmpty().filter { it.itemType == takagi.ru.monica.data.ItemType.BANK_CARD } else aggregateBankCardsState.value
-    val aggregateDocuments = if (useNativeSource) nativeSnapshot?.secureItems.orEmpty().filter { it.itemType == takagi.ru.monica.data.ItemType.DOCUMENT } else aggregateDocumentsState.value
-    val aggregateBillingAddresses = if (useNativeSource) nativeSnapshot?.secureItems.orEmpty().filter { it.itemType == takagi.ru.monica.data.ItemType.BILLING_ADDRESS } else aggregateBillingAddressesState.value
-    val aggregateNotes = if (useNativeSource) nativeSnapshot?.secureItems.orEmpty().filter { it.itemType == takagi.ru.monica.data.ItemType.NOTE } else aggregateNotesState.value
-    val aggregatePasskeys = if (useNativeSource) nativeSnapshot?.passkeys.orEmpty() else aggregatePasskeysState.value
+    // An open KDBX provides all six inputs. Subscribe to the shared sources only in other views.
+    val shared = aggregateConfig.takeUnless { useNativeSource }
+    val secureItems = nativeSnapshot?.secureItems.takeIf { useNativeSource }
+    val nativeItems = remember(secureItems) {
+        secureItems?.groupBy { it.itemType }.orEmpty()
+    }
+    val aggregateTotpItems = shared?.totpViewModel?.totpItems?.collectAsState()?.value
+        ?: nativeItems[ItemType.TOTP].orEmpty()
+    val aggregateBankCards = shared?.bankCardViewModel?.allCards?.collectAsState()?.value
+        ?: nativeItems[ItemType.BANK_CARD].orEmpty()
+    val aggregateDocuments = shared?.documentViewModel?.allDocuments?.collectAsState()?.value
+        ?: nativeItems[ItemType.DOCUMENT].orEmpty()
+    val aggregateBillingAddresses = shared?.billingAddressViewModel?.allBillingAddresses?.collectAsState()?.value
+        ?: nativeItems[ItemType.BILLING_ADDRESS].orEmpty()
+    val aggregateNotes = shared?.noteViewModel?.allNotes?.collectAsState()?.value
+        ?: nativeItems[ItemType.NOTE].orEmpty()
+    val aggregatePasskeys = if (useNativeSource) nativeSnapshot?.passkeys.orEmpty()
+        else shared?.passkeyViewModel?.allPasskeys?.collectAsState()?.value.orEmpty()
     val aggregateVisibleContentTypes = remember(
         aggregateConfig?.visibleContentTypes,
         aggregateBankCards,
@@ -686,7 +679,8 @@ internal fun rememberPasswordAggregateUiState(
     val aggregateSnapshotGeneration = remember(retainedState, aggregateSnapshotKey) {
         retainedState.currentGeneration()
     }
-    val nativeComputationKey = if (useNativeSource) nativeSnapshot to aggregateSnapshotKey else null
+    val emptyNativeScope = useNativeSource && nativeItems.isEmpty() && aggregatePasskeys.isEmpty()
+    val nativeComputationKey = if (useNativeSource) remember(nativeSnapshot, aggregateSnapshotKey) { Any() } else null
     var nativeComputed by remember(nativeComputationKey) { mutableStateOf(false) }
     val aggregateAllVisibleItemsAsync = rememberPasswordAggregateAsyncItems(
         nativeComputationKey,
@@ -700,6 +694,7 @@ internal fun rememberPasswordAggregateUiState(
         currentFilter,
         localCategoryIdsInScope,
         aggregateDisplayedContentTypes,
+        emptyNativeScope = emptyNativeScope,
         stateKey = nativeComputationKey ?: aggregateSnapshotKey,
         initialValue = if (useNativeSource) emptyList() else aggregateSnapshotSeed.items,
         onComputed = { items ->
@@ -780,18 +775,20 @@ internal fun rememberPasswordAggregateUiState(
         billingAddressViewModel = aggregateConfig?.billingAddressViewModel,
         noteViewModel = aggregateConfig?.noteViewModel,
         passkeyViewModel = aggregateConfig?.passkeyViewModel,
-        isReady = !useNativeSource || nativeComputed,
+        isReady = !useNativeSource || emptyNativeScope || nativeComputed,
     )
 }
 
 @Composable
 internal fun rememberPasswordAggregateAsyncItems(
     vararg keys: Any?,
+    emptyNativeScope: Boolean,
     stateKey: Any?,
     initialValue: List<PasswordAggregateListItemUi>,
     onComputed: (List<PasswordAggregateListItemUi>) -> Unit,
     compute: suspend () -> List<PasswordAggregateListItemUi>,
 ): List<PasswordAggregateListItemUi> {
+    if (emptyNativeScope) return emptyList()
     var value by remember(stateKey) { mutableStateOf(initialValue) }
     val latestCompute by rememberUpdatedState(compute)
     val latestOnComputed by rememberUpdatedState(onComputed)
@@ -815,7 +812,8 @@ internal fun rememberPasswordListLazyListState(
     fastScrollProgress: Float,
     allowScrollPositionPersistence: Boolean,
     onBackToTopVisibilityChange: (Boolean) -> Unit,
-    waitingForList: Boolean = false
+    waitingForList: Boolean = false,
+    currentListItemKeySet: Set<String> = remember(currentListItemKeys) { currentListItemKeys.toSet() },
 ): LazyListState {
     // These values seed a new list only. Collecting their every-frame persistence
     // updates would recompose the complete password page during a fling.
@@ -825,9 +823,6 @@ internal fun rememberPasswordListLazyListState(
         initialFirstVisibleItemIndex = savedScrollIndex,
         initialFirstVisibleItemScrollOffset = savedScrollOffset
     )
-    val currentListItemKeySet = remember(currentListItemKeys) {
-        currentListItemKeys.toSet()
-    }
     val backToTopVisibilityCallback by rememberUpdatedState(onBackToTopVisibilityChange)
     val latestAllowScrollPositionPersistence by rememberUpdatedState(allowScrollPositionPersistence)
     val latestListItemKeySet by rememberUpdatedState(currentListItemKeySet)

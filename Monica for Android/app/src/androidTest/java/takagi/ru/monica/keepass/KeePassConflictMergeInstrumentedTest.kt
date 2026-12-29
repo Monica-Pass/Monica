@@ -17,7 +17,12 @@ import app.keemobile.kotpass.models.Meta
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -38,6 +43,8 @@ import takagi.ru.monica.sync.SyncTaskRunner
 import takagi.ru.monica.sync.SyncTrigger
 import takagi.ru.monica.ui.password.design.isCurrentForKeePass
 import takagi.ru.monica.utils.KeePassKdbxService
+import takagi.ru.monica.utils.KeePassWorkingCopyJournal
+import takagi.ru.monica.workers.KeePassRemoteUploadWorker
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
@@ -49,6 +56,215 @@ class KeePassConflictMergeInstrumentedTest {
     private val room = PasswordDatabase.getDatabase(context)
     private val dao = room.localKeePassDatabaseDao()
     private val pending = room.keepassPendingChangeDao()
+
+    @Test fun unlockFindsReplacedFileEvenWhenRoomStillReportsInSync() = runBlocking {
+        scenario {
+            startInSync()
+            val save = interruptPasswordSave()
+            assertFalse(room.keepassRemoteSyncStateDao().getState(id)!!.hasLocalChanges)
+            KeePassRemoteUploadWorker.enqueueIfPending(context)
+            withTimeout(15000) {
+                room.keepassRemoteSyncStateDao().getStateFlow(id).first {
+                    it?.workingHash == save.targetHash && !it.hasLocalChanges
+                }
+            }
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertFalse(KeePassWorkingCopyJournal.exists(context, id))
+            assertEquals(1, remote.putConditions.size)
+            assertArrayEquals(working.readBytes(), remote.bytes)
+            assertEquals(2, decode(remote.bytes).content.group.entries.size)
+            assertEquals(save.changes.single(), pending.getByChangeId(id, save.changes.single().changeId)!!.toChangeSet())
+        }
+    }
+
+    @Test fun interruptedBeforeReplacementDoesNotQueueAnEditOrWriteRemote() = runBlocking {
+        scenario {
+            startInSync()
+            interruptPasswordSave(replace = false)
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertFalse(KeePassWorkingCopyJournal.exists(context, id))
+            assertTrue(pending.getUnfinishedChangesByDatabase(id).isEmpty())
+            assertTrue(remote.putConditions.isEmpty())
+            assertArrayEquals(working.readBytes(), remote.bytes)
+        }
+    }
+
+    @Test fun manualSyncAfterInterruptedCommitPreservesBothSidesOfConflict() = runBlocking {
+        scenario {
+            val otherClient = remote.bytes
+            startInSync()
+            val save = interruptPasswordSave()
+            remote.bytes = otherClient
+            assertTrue(service.syncRemoteDatabase(id).isFailure)
+            assertEquals(KeePassSyncStatus.CONFLICT, dao.getDatabaseById(id)!!.lastSyncStatus)
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertEquals(save.changes, pending.getUnfinishedChangesByDatabase(id).map { it.toChangeSet() })
+            assertEquals(save.targetHash, KeePassSourceSafety.revisionOf(working).sha256)
+            assertArrayEquals(otherClient, remote.bytes)
+            assertTrue(remote.putConditions.isEmpty())
+        }
+    }
+
+    @Test fun unknownRevisionAndChangedRemoteBindingRetainTheInterruptedSave() = runBlocking {
+        scenario {
+            startInSync()
+            val save = interruptPasswordSave()
+            val target = working.readBytes()
+            working.writeBytes(encode(base))
+            assertTrue(runCatching { service.flushPendingRemoteUpload(id) }.isFailure)
+            working.writeBytes(target)
+            val sources = room.keepassRemoteSourceDao()
+            val source = sources.getSourceById(dao.getDatabaseById(id)!!.sourceId!!)!!
+            sources.updateSource(source.copy(remotePath = "elsewhere.kdbx"))
+            assertTrue(service.syncRemoteDatabase(id).isFailure)
+            assertEquals(save, journal.read(id))
+            assertFalse(room.keepassRemoteSyncStateDao().getState(id)!!.hasLocalChanges)
+            assertTrue(pending.getUnfinishedChangesByDatabase(id).isEmpty())
+            assertTrue(remote.putConditions.isEmpty())
+        }
+    }
+
+    @Test fun staleJournalAfterRoomCommitIsIdempotent() = runBlocking {
+        scenario {
+            startInSync()
+            val save = interruptPasswordSave()
+            service.recoverWorkingCopy(id)
+            journal.prepare(save)
+            service.recoverWorkingCopy(id)
+            assertEquals(save.changes, pending.getUnfinishedChangesByDatabase(id).map { it.toChangeSet() })
+            assertFalse(KeePassWorkingCopyJournal.exists(context, id))
+            assertTrue(service.flushPendingRemoteUpload(id))
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertEquals(1, remote.putConditions.size)
+        }
+    }
+
+    @Test fun passwordAddedDuringRemoteComparisonSurvivesAndUploadsOnce() = runBlocking {
+        scenario {
+            startInSync()
+            val blocked = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            remote.onRead = {
+                blocked.countDown()
+                check(release.await(15, TimeUnit.SECONDS))
+            }
+            val sync = async(Dispatchers.IO) { service.syncRemoteDatabase(id).getOrThrow() }
+            try {
+                assertTrue(blocked.await(5, TimeUnit.SECONDS))
+                val registration = requireNotNull(dao.getDatabaseById(id))
+                assertEquals(KeePassSyncStatus.SYNCING, registration.lastSyncStatus)
+                assertTrue(registration.passwordWriteAvailability().canOperate)
+                withTimeout(5000) { addPassword("during comparison") }
+                assertEquals(2, decode(working.readBytes()).content.group.entries.size)
+                assertTrue(remote.putConditions.isEmpty())
+            } finally { release.countDown() }
+            sync.await()
+            assertArrayEquals(working.readBytes(), remote.bytes)
+            assertEquals(1, remote.putConditions.size)
+            assertTrue(pending.getUnfinishedChangesByDatabase(id).isEmpty())
+        }
+    }
+
+    @Test fun anotherSaveDuringReadbackIsNotAcknowledgedByTheFirstUpload() = runBlocking {
+        scenario {
+            startInSync()
+            val blocked = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            remote.onRead = {
+                if (remote.putConditions.size == 1) {
+                    blocked.countDown()
+                    check(release.await(15, TimeUnit.SECONDS))
+                }
+            }
+            try {
+                addPassword("first")
+                assertTrue(blocked.await(10, TimeUnit.SECONDS))
+                withTimeout(5000) { addPassword("second") }
+                assertEquals(3, decode(working.readBytes()).content.group.entries.size)
+                assertEquals(2, decode(remote.bytes).content.group.entries.size)
+                assertTrue(requireNotNull(room.keepassRemoteSyncStateDao().getState(id)).hasLocalChanges)
+            } finally { release.countDown() }
+            withTimeout(25000) {
+                room.keepassRemoteSyncStateDao().getStateFlow(id).first { it?.hasLocalChanges == false }
+            }
+            assertArrayEquals(working.readBytes(), remote.bytes)
+            assertEquals(listOf("\"revision-1\"", "\"revision-2\""), remote.putConditions)
+            assertTrue(pending.getUnfinishedChangesByDatabase(id).isEmpty())
+        }
+    }
+
+    @Test fun passwordSaveDuringComparePreservesConcurrentRemoteEditForReview() = runBlocking {
+        scenario {
+            val otherClient = remote.bytes
+            startInSync()
+            remote.bytes = otherClient
+            val blocked = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            remote.onRead = {
+                blocked.countDown()
+                check(release.await(15, TimeUnit.SECONDS))
+            }
+            val sync = async(Dispatchers.IO) { service.syncRemoteDatabase(id) }
+            try {
+                assertTrue(blocked.await(5, TimeUnit.SECONDS))
+                withTimeout(5000) { addPassword("for review") }
+            } finally { release.countDown() }
+            assertTrue(sync.await().isFailure)
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertEquals(KeePassSyncStatus.CONFLICT, dao.getDatabaseById(id)!!.lastSyncStatus)
+            assertTrue(remote.putConditions.isEmpty())
+            assertArrayEquals(otherClient, remote.bytes)
+            assertEquals(2, decode(working.readBytes()).content.group.entries.size)
+            assertTrue(pending.getUnfinishedChangesByDatabase(id).isNotEmpty())
+        }
+    }
+
+    @Test fun manualSyncAfterLostReadbackSettlesTheAlreadyUploadedSave() = runBlocking {
+        recoverLostReadback { service.syncRemoteDatabase(id).getOrThrow() }
+    }
+
+    @Test fun lostReadbackLeavesLocalSavePendingAndRetryDoesNotDuplicateTheWrite() = runBlocking {
+        recoverLostReadback { service.flushPendingRemoteUpload(id) }
+    }
+
+    private suspend fun recoverLostReadback(retry: suspend Fixture.() -> Unit) {
+        scenario {
+            startInSync()
+            remote.failReadAfterWrite = true
+            addPassword("lost receipt")
+            val states = room.keepassRemoteSyncStateDao()
+            val failed = withTimeout(15000) {
+                states.getStateFlow(id).first { it?.syncPhase == KeePassSyncPhase.FAILED }
+            }
+            assertTrue(requireNotNull(failed).hasLocalChanges)
+            assertEquals(2, decode(working.readBytes()).content.group.entries.size)
+            assertTrue(pending.getUnfinishedChangesByDatabase(id).isNotEmpty())
+            remote.failReadAfterWrite = false
+            KeePassKdbxService.invalidateProcessCache(id)
+            retry()
+            assertEquals(1, remote.putConditions.size)
+            assertArrayEquals(working.readBytes(), remote.bytes)
+            assertFalse(requireNotNull(states.getState(id)).hasLocalChanges)
+            assertTrue(pending.getUnfinishedChangesByDatabase(id).isEmpty())
+        }
+    }
+
+    @Test fun failedRefreshOfAnExistingConflictKeepsBothCopiesAndBlocksUploads() = runBlocking {
+        scenario {
+            val local = working.readBytes()
+            val peer = remote.bytes.copyOf()
+            remote.failRead = true
+            assertTrue(service.syncRemoteDatabase(id).isFailure)
+            remote.failRead = false
+            assertEquals(KeePassSyncPhase.CONFLICT, room.keepassRemoteSyncStateDao().getState(id)?.syncPhase)
+            assertEquals(KeePassSyncStatus.CONFLICT, dao.getDatabaseById(id)?.lastSyncStatus)
+            assertFalse(service.flushPendingRemoteUpload(id))
+            assertTrue(remote.putConditions.isEmpty())
+            assertArrayEquals(local, working.readBytes())
+            assertArrayEquals(peer, remote.bytes)
+            assertTrue(pending.getUnfinishedChangesByDatabase(id).isNotEmpty())
+        }
+    }
 
     @Test fun failedUploadRecoversUsingRegisteredCredentialsButSkipsConflicts() = runBlocking {
         scenario {
@@ -355,7 +571,7 @@ class KeePassConflictMergeInstrumentedTest {
         }
     }
 
-    private suspend fun scenario(block: suspend Fixture.() -> Unit) {
+    internal suspend fun scenario(block: suspend Fixture.() -> Unit) {
         MockWebServer().use { server ->
             val fixture = Fixture(server)
             val restore = takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
@@ -370,7 +586,7 @@ class KeePassConflictMergeInstrumentedTest {
         }
     }
 
-    private inner class Fixture(server: MockWebServer) {
+    internal inner class Fixture(server: MockWebServer) {
         val root = File(context.filesDir, "keepass-conflict-test-${UUID.randomUUID()}").apply { mkdirs() }
         val working = File(root, "working.kdbx")
         val baseFile = File(root, "base.kdbx")
@@ -419,6 +635,44 @@ class KeePassConflictMergeInstrumentedTest {
             pending.insert(change(id, "fixture-change"))
         }
 
+        suspend fun startInSync(source: KeePassDatabase.Ver4x? = null) {
+            pending.deleteByDatabase(id)
+            if (source != null) baseFile.writeBytes(encode(source.copy(credentials = credentials)))
+            remote.bytes = baseFile.readBytes()
+            working.writeBytes(remote.bytes)
+            val hash = KeePassSourceSafety.revisionOf(working).sha256
+            room.keepassRemoteSyncStateDao().insertState(KeepassRemoteSyncState(
+                databaseId = id, remoteEtag = remote.etag, baseHash = hash, workingHash = hash
+            ))
+            dao.updateSyncStatus(id, KeePassSyncStatus.IN_SYNC, null, System.currentTimeMillis())
+        }
+
+        val journal = KeePassWorkingCopyJournal(context, security)
+
+        // Recreate the durable state on either side of rename with the Room transaction rolled back.
+        suspend fun interruptPasswordSave(replace: Boolean = true): KeePassWorkingCopyJournal.Save {
+            val change = KeePassChangeSet(databaseId = id, target = KeePassChangeTarget.PASSWORD,
+                operation = KeePassChangeOperation.CREATE_ENTRY, entryUuid = UUID.randomUUID().toString(),
+                baseFingerprint = null, entryPatch = KeePassEntryCreatePatch(
+                    targetGroupUuid = base.content.group.uuid.toString(),
+                    fields = listOf(KeePassFieldChange("Title", "Recovered entry"),
+                        KeePassFieldChange("Password", "synthetic recovery value", true))))
+            val target = encode(KeePassChangeSetApplier().apply(base, change).updatedDatabase)
+            val save = KeePassWorkingCopyJournal.Save(id, service.workingBinding(dao.getDatabaseById(id)!!),
+                KeePassSourceSafety.revisionOf(working).sha256, KeePassSourceSafety.revisionOf(target).sha256, listOf(change))
+            journal.prepare(save)
+            if (replace) working.writeBytes(target)
+            KeePassKdbxService.invalidateProcessCache(id)
+            return save
+        }
+
+        suspend fun addPassword(title: String) {
+            val browser = service.openNativeBrowser(id).getOrThrow()
+            val draft = KeePassMonicaPasswordDraft(UUID.randomUUID(), false, browser.rootGroup.identity.groupUuid,
+                listOf(KeePassFieldChange("Title", title), KeePassFieldChange("Password", "synthetic", true)))
+            service.saveMonicaPasswordDrafts(id, listOf(draft), emptySet(), browser.sourceRevision.sha256).getOrThrow()
+        }
+
         fun entry(user: String, note: String) = Entry(uuid = entryId, fields = EntryFields.of(
             "Title" to EntryValue.Plain("Account"), "UserName" to EntryValue.Plain(user),
             "Notes" to EntryValue.Plain(note), "Password" to EntryValue.Encrypted(EncryptedValue.fromString("fixture-password")),
@@ -431,6 +685,7 @@ class KeePassConflictMergeInstrumentedTest {
 
         suspend fun close() {
             if (id != 0L) {
+                journal.complete(id)
                 service.listRecoveryCopies(id).forEach { service.deleteRecoveryCopy(it).getOrThrow() }
                 KeePassKdbxService.invalidateProcessCache(id)
                 pending.deleteByDatabase(id)
@@ -452,11 +707,13 @@ class KeePassConflictMergeInstrumentedTest {
         status = KeePassPendingChange.STATUS_BLOCKED
     )
 
-    private class Remote(@Volatile var bytes: ByteArray) : Dispatcher() {
+    internal class Remote(@Volatile var bytes: ByteArray) : Dispatcher() {
         @Volatile var etag = "\"revision-1\""
         @Volatile var onRead: (() -> Unit)? = null
         @Volatile var raceOnPut = false
+        @Volatile var failRead = false
         @Volatile var failReadAfterWrite = false
+        @Volatile var responseDelayMs = 0L
         val putConditions = mutableListOf<String?>()
         @Synchronized override fun dispatch(request: RecordedRequest): MockResponse = when (request.method) {
             "HEAD" -> MockResponse().setResponseCode(200)
@@ -467,7 +724,7 @@ class KeePassConflictMergeInstrumentedTest {
                     <d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
                     </d:response></d:multistatus>""".trimIndent()
             )
-            "GET" -> if (failReadAfterWrite && putConditions.isNotEmpty()) MockResponse().setResponseCode(503)
+            "GET" -> if (failRead || (failReadAfterWrite && putConditions.isNotEmpty())) MockResponse().setResponseCode(503)
                 else {
                     onRead?.invoke()
                     MockResponse().setResponseCode(200).setBody(Buffer().write(bytes))
@@ -483,7 +740,7 @@ class KeePassConflictMergeInstrumentedTest {
                 }
             }
             else -> MockResponse().setResponseCode(405)
-        }
+        }.setHeadersDelay(responseDelayMs, TimeUnit.MILLISECONDS)
     }
 
     private companion object {
