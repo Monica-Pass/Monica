@@ -3,11 +3,8 @@
 package takagi.ru.monica.ui.password
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -42,8 +39,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.components.rememberChangeTransition
 
 internal val PasswordActionEndInset = 20.dp
 internal val PasswordActionSize = 36.dp
@@ -133,6 +132,13 @@ internal fun PasswordCapabilityBadge(
     }
 }
 
+private data class FavoriteStyle(
+    val favorite: Boolean,
+    val corner: Dp,
+    val background: Color,
+    val foreground: Color,
+)
+
 @Composable
 internal fun PasswordFavoriteButton(
     favorite: Boolean,
@@ -146,25 +152,29 @@ internal fun PasswordFavoriteButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
-    val corner by animateDpAsState(
-        targetValue = when {
+    val style = FavoriteStyle(
+        favorite = favorite,
+        corner = when {
             pressed -> 9.dp
             favorite -> 18.dp
             else -> 12.dp
         },
-        animationSpec = if (motionOn) motion.fastSpatialSpec() else snap(),
+        background = if (favorite) cs.primaryContainer else Color.Transparent,
+        foreground = if (favorite) cs.onPrimaryContainer else cs.onSurfaceVariant.copy(alpha = 0.62f),
+    )
+    val transition = rememberChangeTransition(style, motionOn, "favBtn")
+    val corner = transition?.animateDp(
+        transitionSpec = { motion.fastSpatialSpec() },
         label = "favBtnCorner",
-    )
-    val bg by animateColorAsState(
-        targetValue = if (favorite) cs.primaryContainer else Color.Transparent,
-        animationSpec = if (motionOn) motion.fastEffectsSpec() else snap(),
+    ) { it.corner }?.value ?: style.corner
+    val bg = transition?.animateColor(
+        transitionSpec = { motion.fastEffectsSpec() },
         label = "favBtnBg",
-    )
-    val fg by animateColorAsState(
-        targetValue = if (favorite) cs.onPrimaryContainer else cs.onSurfaceVariant.copy(alpha = 0.62f),
-        animationSpec = if (motionOn) motion.fastEffectsSpec() else snap(),
+    ) { it.background }?.value ?: style.background
+    val fg = transition?.animateColor(
+        transitionSpec = { motion.fastEffectsSpec() },
         label = "favBtnFg",
-    )
+    ) { it.foreground }?.value ?: style.foreground
 
     Surface(
         onClick = onClick,
@@ -180,13 +190,11 @@ internal fun PasswordFavoriteButton(
             },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            // Most rows never change favorite state. Only mount the transition while it is needed.
-            val state = remember(motionOn) { MutableTransitionState(favorite) }
-            if (!motionOn || (state.isIdle && state.currentState == favorite)) {
+            if (transition == null) {
                 FavoriteGlyph(favorite)
             } else {
-                state.targetState = favorite
-                rememberTransition(state, label = "favBtnIcon").AnimatedContent(
+                transition.AnimatedContent(
+                    contentKey = { it.favorite },
                     transitionSpec = {
                         (scaleIn(motion.fastSpatialSpec(), initialScale = 0.68f) +
                             fadeIn(motion.fastEffectsSpec()))
@@ -195,7 +203,7 @@ internal fun PasswordFavoriteButton(
                                     fadeOut(motion.fastEffectsSpec()),
                             )
                     },
-                ) { FavoriteGlyph(it) }
+                ) { FavoriteGlyph(it.favorite) }
             }
         }
     }

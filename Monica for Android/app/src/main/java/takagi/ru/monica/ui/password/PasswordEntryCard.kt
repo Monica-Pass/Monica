@@ -1,7 +1,6 @@
 package takagi.ru.monica.ui.password
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.animateColor
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -38,6 +37,7 @@ import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
 import takagi.ru.monica.ui.components.SyncStatusIcon
 import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.components.rememberChangeTransition
 import takagi.ru.monica.ui.icons.UnmatchedIconFallback
 import takagi.ru.monica.ui.icons.shouldShowFallbackSlot
 
@@ -130,15 +130,13 @@ fun PasswordEntryCard(
     }
     val effectiveHasOtp = hasOtp ?: (entry.authenticatorKey.isNotBlank() && authenticatorState == null)
 
-    val cardColor by animateColorAsState(
-        targetValue = when {
-            isSelected -> cs.secondaryContainer
-            tagsExpanded && cleanTags.isNotEmpty() -> lerp(cs.surfaceContainer, cs.secondaryContainer, 0.22f)
-            else -> cs.surfaceContainer
-        },
-        animationSpec = if (motionOn) motion.fastEffectsSpec() else snap(),
-        label = "passwordCardBg",
-    )
+    val targetColor = when {
+        isSelected -> cs.secondaryContainer
+        tagsExpanded && cleanTags.isNotEmpty() -> lerp(cs.surfaceContainer, cs.secondaryContainer, 0.22f)
+        else -> cs.surfaceContainer
+    }
+    val cardColor = rememberChangeTransition(targetColor, motionOn, "passwordCardBg")
+        ?.animateColor(transitionSpec = { motion.fastEffectsSpec() }) { it }?.value ?: targetColor
 
     Surface(
         modifier = Modifier

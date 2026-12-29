@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotion
 
@@ -84,7 +85,15 @@ internal fun FolderMark(
         attention -> FolderMarkMode.ATTENTION
         else -> FolderMarkMode.CALM
     }
-    val staticBusy = busy && !motion
+    // Show the progress arc immediately. Short reads can finish before the loading morph is needed.
+    var liveBusy by remember(busy, motion) { mutableStateOf(false) }
+    if (busy && motion) {
+        LaunchedEffect(Unit) {
+            delay(120)
+            liveBusy = true
+        }
+    }
+    val staticBusy = busy && !liveBusy
 
     var fromMode by remember { mutableStateOf(mode) }
     var toMode by remember { mutableStateOf(mode) }
@@ -107,11 +116,11 @@ internal fun FolderMark(
             toMode = mode
             morphProgress.snapTo(nextStart)
         }
-        launch {
-            morphProgress.animateTo(1f, animationSpec = motionScheme.defaultSpatialSpec())
+        if (morphProgress.value != 1f) {
+            launch { morphProgress.animateTo(1f, animationSpec = motionScheme.defaultSpatialSpec()) }
         }
-        launch {
-            badgeRotation.animateTo(targetRotation, animationSpec = motionScheme.defaultSpatialSpec())
+        if (badgeRotation.value != targetRotation) {
+            launch { badgeRotation.animateTo(targetRotation, animationSpec = motionScheme.defaultSpatialSpec()) }
         }
     }
 
@@ -150,7 +159,7 @@ internal fun FolderMark(
         null
     }
 
-    val face: FolderMarkFace = if (busy && motion) {
+    val face: FolderMarkFace = if (liveBusy) {
         FolderMarkFace.LiveBusy
     } else {
         FolderMarkFace.Glyph(icon = icon, staticBusy = staticBusy)
