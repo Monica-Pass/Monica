@@ -21,7 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -34,6 +36,13 @@ import takagi.ru.monica.ui.password.design.GroupGlyph
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import takagi.ru.monica.ui.haptic.hapticClick
+
+internal val ColorScheme.folderCardColor: Color
+    get() = if (surfaceContainerHighest.luminance() > surfaceContainerLowest.luminance()) {
+        surfaceContainerHighest
+    } else {
+        surfaceContainerLowest
+    }
 
 internal fun <T> LazyListScope.folderTree(
     visible: List<TreeEntry<T>>, searching: Boolean,
@@ -61,7 +70,7 @@ internal fun FolderTreeRow(
     val bottom = if (last) 23.dp else 5.dp
     val animate = localExpressiveMotionEnabled()
     val fill by animateColorAsState(
-        if (selected) colors.primaryContainer else colors.surfaceContainerLowest,
+        if (selected) colors.primaryContainer else colors.folderCardColor,
         animationSpec = if (animate) spring() else snap(), label = "folderFill",
     )
     val pick = hapticClick(onClick)

@@ -456,7 +456,7 @@ private fun LocationRow(
     val click = hapticClick(onClick)
     val action = if (enabled) Modifier.clickable(role = Role.Button, onClick = click) else Modifier
     Row(Modifier.fillMaxWidth().testTag(tag).clip(RoundedCornerShape(upper, upper, lower, lower))
-        .background(colors.surfaceContainerLowest).then(action).padding(14.dp),
+        .background(colors.folderCardColor).then(action).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(38.dp).background(if (top) colors.secondaryContainer else colors.tertiaryContainer, CircleShape),
             contentAlignment = Alignment.Center) {
