@@ -151,16 +151,21 @@ class DeviceVaultProviderTest {
             .put("media_type", "application/octet-stream").put("size", bytes.size) }
         try {
             val metadata = DeviceRoomVaultMetadata(sourceDb, security) { JSONObject() }
-            metadata.applyRootMetadata(UUID.randomUUID().toString(), null, null, false, JSONObject()
+            val rootId = UUID.randomUUID().toString()
+            val rootData = JSONObject()
                 .put("entry_type", "vault-metadata").put("title", "Root").put("folder", "")
                 .put("payload", JSONObject().put("tags", org.json.JSONArray()))
-                .put("assets", org.json.JSONArray().put(descriptors[0])))
+                .put("assets", org.json.JSONArray().put(descriptors[0]))
             val category = sourceDb.categoryDao().insert(Category(name = "Folder assets"))
-            metadata.save("folder:$category", JSONObject().put("assets", org.json.JSONArray().put(descriptors[1])))
+            val folderData = JSONObject().put("assets", org.json.JSONArray().put(descriptors[1]))
+            // Export checks both owners for readable attachment bytes before scanning.
+            DeviceMetadataAssets(context, sourceDb, security).transaction {
+                val root = adopt("metadata:$rootId", rootData, false) { payloads[0].copyOf() }
+                metadata.applyRootMetadata(rootId, null, null, false, root)
+                val folder = adopt("folder:$category", folderData, false) { payloads[1].copyOf() }
+                metadata.save("folder:$category", folder)
+            }
             val outgoing = source.prepare(File(context.filesDir, "metadata-source-${UUID.randomUUID()}"))
-            // Emulate a browser sender whose authenticated archive includes the actual files.
-            val transfer = DeviceAssetTransfer(outgoing.directory, outgoing.contentKey)
-            descriptors.forEachIndexed { index, descriptor -> transfer.append(descriptor.getString("id"), payloads[index]) }
             target.apply(outgoing.directory, JSONObject().put("pairing", JSONObject().put("content_key", outgoing.contentKey)))
             assertEquals(1, targetDb.categoryDao().getDeviceSyncCategories().size)
             val forwarded = target.prepare(File(context.filesDir, "metadata-forward-${UUID.randomUUID()}"))

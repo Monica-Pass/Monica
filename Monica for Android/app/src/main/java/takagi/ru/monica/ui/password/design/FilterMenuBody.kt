@@ -46,7 +46,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import takagi.ru.monica.R
-import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.components.MonicaTileGrid
 import takagi.ru.monica.ui.components.rememberDirectReorderScroller
 import takagi.ru.monica.ui.reorderList
@@ -83,6 +82,7 @@ internal data class FilterSection(
 )
 
 private const val DatabaseRows = 5
+private val FilterTileShape = RoundedCornerShape(6.dp)
 
 @Composable
 internal fun FilterMenuBody(
@@ -265,7 +265,7 @@ private fun ShortcutGrid(section: FilterSection, choose: (Int) -> Unit) {
                         val selected = index in section.selected
                         val ink = if (selected) colors.onPrimaryContainer else colors.onSurface
                         val weight = if (columns == 3) threeColumns[index % 3].value else 1f
-                        Row(Modifier.weight(weight).fillMaxHeight().clip(RoundedCornerShape(if (selected) 20.dp else 11.dp))
+                        Row(Modifier.weight(weight).fillMaxHeight().clip(FilterTileShape)
                             .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
                             .toggleable(selected, role = Role.Checkbox) { choose(index) }
                             .heightIn(min = 40.dp).padding(start = 6.dp, end = 3.dp, top = 5.dp, bottom = 5.dp),
@@ -305,7 +305,7 @@ private fun DatabaseRow(section: FilterSection, choose: (Int) -> Unit) {
 private fun DatabaseChoice(option: FilterOption, selected: Boolean, modifier: Modifier, maxLines: Int, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val ink = if (selected) colors.onPrimaryContainer else colors.onSurface
-    Row(modifier.clip(RoundedCornerShape(12.dp))
+    Row(modifier.clip(FilterTileShape)
         .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
         .selectable(selected, role = Role.RadioButton, onClick = onClick)
         .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
@@ -411,7 +411,7 @@ private fun EditFilters(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptic = rememberHapticFeedback()
-    val reducedMotion = LocalReduceAnimations.current
+    val animatePlacement = localExpressiveMotionEnabled()
     val up = stringResource(R.string.move_up)
     val down = stringResource(R.string.move_down)
     val folders = sections.first { it.group == FilterGroup.Folders }.options.filter { it.editable }
@@ -438,9 +438,15 @@ private fun EditFilters(
             haptic.performSliderTick()
         }
     }
-    MonicaTileGrid(state = grid, modifier = modifier, contentPadding = PaddingValues(0.dp)) {
+    MonicaTileGrid(
+        state = grid,
+        modifier = modifier,
+        contentPadding = PaddingValues(0.dp),
+        verticalSpacing = 2.dp,
+        horizontalSpacing = 4.dp,
+    ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(FilterGroup.Folders.title), Modifier.padding(start = 10.dp, top = 10.dp),
+            Text(stringResource(FilterGroup.Folders.title), Modifier.padding(start = 10.dp, top = 10.dp, bottom = 6.dp),
                 style = MaterialTheme.typography.titleSmall, color = colors.primary)
         }
         itemsIndexed(folders, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, folder ->
@@ -453,12 +459,17 @@ private fun EditFilters(
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(FilterGroup.Quick.title), Modifier.padding(start = 10.dp, top = 6.dp),
+            Text(stringResource(FilterGroup.Quick.title), Modifier.padding(start = 10.dp, top = 12.dp, bottom = 3.dp),
                 style = MaterialTheme.typography.titleSmall, color = colors.primary)
         }
         itemsIndexed(draft, key = { _, filter -> filter.key }) { index, filter ->
-            ReorderableItem(reorder, filter.key,
-                animateItemModifier = if (reducedMotion) Modifier else Modifier.animateItem()) { dragging ->
+            ReorderableItem(
+                reorder, filter.key,
+                modifier = Modifier.padding(vertical = 1.dp),
+                animateItemModifier = if (animatePlacement) {
+                    Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+                } else Modifier,
+            ) { dragging ->
                 Surface(
                     modifier = Modifier.testTag("edit_quick_filter_" + filter.key)
                         .longPressDraggableHandle(
@@ -472,7 +483,7 @@ private fun EditFilters(
                                 if (index < filters.lastIndex) add(CustomAccessibilityAction(down) { onMove(index, index + 1); true })
                             }
                         },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = FilterTileShape,
                     color = if (dragging) colors.secondaryContainer else colors.surfaceContainerLow,
                     shadowElevation = if (dragging) 3.dp else 0.dp,
                 ) {

@@ -69,7 +69,11 @@ class PasswordFilterPanelTest {
         }
         compose.setContent {
             val base = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(base.density * scale.value, base.fontScale * fontScale.value)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(base.density * scale.value, base.fontScale * fontScale.value),
+                // The main activity disables shared transitions even when local motion is enabled.
+                LocalReduceAnimations provides compact,
+            ) {
             MonicaTheme(darkTheme = dark.value) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
                 Box(Modifier.size(48.dp)) {
@@ -307,6 +311,40 @@ class PasswordFilterPanelTest {
         compose.runOnIdle { assertEquals(PasswordListQuickFilterItem.TWO_FA, order.value.first()) }
     }
 
+    @Test fun compactShortcutNeighborMovesBeforeDrop() {
+        org.junit.Assume.assumeTrue(android.animation.ValueAnimator.areAnimatorsEnabled())
+        dark.value = true
+        show(compact = true, categories = listOf(Category(81, "Work"), Category(82, "Personal")))
+        compose.onNodeWithText(context.getString(R.string.edit)).performClick()
+        compose.onNodeWithText("Personal").assertIsDisplayed()
+        snapshot("edit-folders")
+        compose.onNodeWithTag("filter_scroll_body").performScrollToKey("FAVORITE")
+        val tile = compose.onNodeWithTag("edit_quick_filter_FAVORITE")
+        val neighbor = compose.onNodeWithTag("edit_quick_filter_TWO_FA")
+        val destination = tile.fetchSemanticsNode().boundsInRoot.center
+        val start = neighbor.fetchSemanticsNode().boundsInRoot.center
+        compose.mainClock.autoAdvance = false
+        try {
+            tile.performTouchInput {
+                down(center)
+                advanceEventTime(650)
+                moveBy(start - destination, 400)
+            }
+            val positions = List(12) {
+                compose.mainClock.advanceTimeByFrame()
+                neighbor.fetchSemanticsNode().boundsInRoot.center.x
+            }
+            assertTrue("Expected an intermediate position during drag: $positions", positions.any {
+                it > minOf(start.x, destination.x) + 1 && it < maxOf(start.x, destination.x) - 1
+            })
+        } finally {
+            tile.performTouchInput { up() }
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitForIdle()
+        assertEquals(destination.x, neighbor.fetchSemanticsNode().boundsInRoot.center.x, 1f)
+    }
+
     @Test fun compactMenuLongPressReordersOnlyVisibleShortcuts() {
         val initial = listOf(PasswordListQuickFilterItem.FAVORITE, PasswordListQuickFilterItem.AUTHENTICATOR,
             PasswordListQuickFilterItem.TWO_FA, PasswordListQuickFilterItem.NOTES,
@@ -341,8 +379,11 @@ class PasswordFilterPanelTest {
         moving.assertHeightIsEqualTo(48.dp)
         compose.onNodeWithTag("edit_quick_filter_ATTACHMENTS").assertIsDisplayed().assertHeightIsEqualTo(48.dp)
         assertEquals(moving.bounds().top, neighbor.bounds().top, 1f)
-        assertTrue(moving.bounds().center.x != neighbor.bounds().center.x)
-        assertTrue(below.bounds().top >= neighbor.bounds().bottom)
+        val gap = with(compose.density) { 4.dp.toPx() }
+        val horizontalGap = maxOf(moving.bounds().left, neighbor.bounds().left) -
+            minOf(moving.bounds().right, neighbor.bounds().right)
+        assertEquals(gap, horizontalGap, 1f)
+        assertEquals(gap, below.bounds().top - neighbor.bounds().bottom, 2f)
         moving.performTouchInput { click() }
         compose.runOnIdle { assertEquals(initial, order.value) }
         dragTo(neighbor)
