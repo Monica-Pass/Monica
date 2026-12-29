@@ -5,6 +5,7 @@ package takagi.ru.monica.ui.password.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -50,6 +51,7 @@ import takagi.ru.monica.ui.reorderList
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
 import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
+import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import kotlinx.coroutines.launch
@@ -78,7 +80,7 @@ internal data class FilterSection(
     val selected: List<Int>,
 )
 
-private const val DatabaseRows = 3
+private const val DatabaseRows = 5
 
 @Composable
 internal fun FilterMenuBody(
@@ -130,13 +132,16 @@ internal fun FilterMenuBody(
                                 haptic.performLightClick()
                                 onOpen(if (expanded) null else section.group)
                             }
-                            MonicaExpandableContent(expanded) {
+                            MonicaExpandableContent(expanded || section.group == FilterGroup.Database) {
                                 Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
                                     val choose = { item: Int -> haptic.performLightClick(); onChoose(section.group, item) }
                                     when (section.group) {
                                         FilterGroup.Quick -> ShortcutGrid(section, choose)
                                         FilterGroup.Tags -> TagOptions(section, choose)
-                                        FilterGroup.Database -> DatabaseGrid(section, pager, columns, choose)
+                                        FilterGroup.Database -> Box(Modifier.fillMaxWidth().animateMonicaContentSize()) {
+                                            if (expanded) DatabaseGrid(section, pager, columns, choose)
+                                            else DatabaseRow(section, choose)
+                                        }
                                         FilterGroup.Folders -> FolderOptions(section, choose)
                                     }
                                 }
@@ -187,7 +192,7 @@ private fun SectionTitle(section: FilterSection, expanded: Boolean, pager: Pager
         if (!showPages || LocalDensity.current.fontScale <= 1.4f) {
             Icon(section.group.icon, null, Modifier.size(18.dp), tint = if (expanded) colors.primary else colors.onSurfaceVariant)
         }
-        val detail = summary.takeUnless { expanded }
+        val detail = summary.takeUnless { expanded || section.group == FilterGroup.Database }
         val stacked = LocalDensity.current.fontScale > 1.4f
         Column(Modifier.weight(1f)) {
             val fitPager = stacked && showPages
@@ -275,8 +280,46 @@ private fun ShortcutGrid(section: FilterSection, choose: (Int) -> Unit) {
 }
 
 @Composable
-private fun DatabaseGrid(section: FilterSection, pager: PagerState, columns: Int, choose: (Int) -> Unit) {
+private fun DatabaseRow(section: FilterSection, choose: (Int) -> Unit) {
+    val selected = section.selected.firstOrNull() ?: 0
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = if (selected == 1) 0 else selected)
+    LaunchedEffect(selected) {
+        val layout = state.layoutInfo
+        val item = layout.visibleItemsInfo.firstOrNull { it.index == selected }
+        if (item == null || item.offset < 0 || item.offset + item.size > layout.viewportEndOffset) {
+            state.scrollToItem(selected)
+        }
+    }
+    LazyRow(Modifier.fillMaxWidth().testTag("compact_database_row"), state = state,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        items(section.options.size) { index ->
+            DatabaseChoice(section.options[index], index == selected,
+                Modifier.widthIn(max = 180.dp).heightIn(min = 40.dp), maxLines = 1) { choose(index) }
+        }
+    }
+}
+
+@Composable
+private fun DatabaseChoice(option: FilterOption, selected: Boolean, modifier: Modifier, maxLines: Int, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val ink = if (selected) colors.onPrimaryContainer else colors.onSurface
+    Row(modifier.clip(RoundedCornerShape(12.dp))
+        .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+        .selectable(selected, role = Role.RadioButton, onClick = onClick)
+        .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box {
+            Icon(if (selected) Icons.Rounded.Check else option.icon, null, Modifier.size(16.dp),
+                tint = if (selected) ink else colors.onSurfaceVariant)
+            option.status?.let { Box(Modifier.align(Alignment.BottomEnd).size(5.dp).background(it, CircleShape)) }
+        }
+        Text(option.name, style = MaterialTheme.typography.labelMedium, color = ink,
+            maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun DatabaseGrid(section: FilterSection, pager: PagerState, columns: Int, choose: (Int) -> Unit) {
     val style = MaterialTheme.typography.labelMedium
     val rowHeight = with(LocalDensity.current) { maxOf(40.dp, style.lineHeight.toDp() * 2 + 6.dp) }
     val rows = section.options.indices.chunked(columns)
@@ -287,21 +330,8 @@ private fun DatabaseGrid(section: FilterSection, pager: PagerState, columns: Int
                 val indices = rows.getOrNull(page * DatabaseRows + row).orEmpty()
                 Row(Modifier.fillMaxWidth().height(rowHeight), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     indices.forEach { index ->
-                        val option = section.options[index]
-                        val selected = index in section.selected
-                        val ink = if (selected) colors.onPrimaryContainer else colors.onSurface
-                        Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
-                            .selectable(selected, role = Role.RadioButton) { choose(index) }
-                            .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Box {
-                                Icon(if (selected) Icons.Rounded.Check else option.icon, null, Modifier.size(16.dp),
-                                    tint = if (selected) ink else colors.onSurfaceVariant)
-                                option.status?.let { Box(Modifier.align(Alignment.BottomEnd).size(5.dp).background(it, CircleShape)) }
-                            }
-                            Text(option.name, style = style, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
+                        DatabaseChoice(section.options[index], index in section.selected,
+                            Modifier.weight(1f).fillMaxHeight(), maxLines = 2) { choose(index) }
                     }
                     if (indices.size < columns) Spacer(Modifier.weight(1f))
                 }

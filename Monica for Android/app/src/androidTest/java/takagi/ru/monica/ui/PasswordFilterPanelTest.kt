@@ -151,7 +151,38 @@ class PasswordFilterPanelTest {
         }
         compose.onNodeWithText(context.getString(groups.last().first)).performScrollTo().performClick()
         reopen()
-        groups.forEach { (_, option) -> compose.onNodeWithText(option).assertDoesNotExist() }
+        compose.onNodeWithTag("compact_database_row").assertIsDisplayed()
+        groups.filterNot { it.first == R.string.password_picker_filter_database }.forEach { (_, option) ->
+            compose.onNodeWithText(option).assertDoesNotExist()
+        }
+    }
+
+    @Test fun compactDatabasesScrollInOneRowAndExpandToFiveRowsPerPage() {
+        databases = (1..16).map { LocalKeePassDatabase(id = it.toLong(), name = "Vault $it", filePath = "test-$it") }
+        dark.value = true
+        if (compose.activity.resources.configuration.screenHeightDp < 450) scale.value = 0.6f
+        show(compact = true)
+        val row = compose.onNodeWithTag("compact_database_row")
+        val header = compose.onNodeWithText(context.getString(R.string.password_picker_filter_database))
+        row.assertIsDisplayed()
+        snapshot("database-row")
+        row.performScrollToIndex(15)
+        compose.onNodeWithText("Vault 14").performClick()
+        compose.runOnIdle { assertEquals(CategoryFilter.KeePassDatabase(14L), filter.value) }
+        header.performTouchInput { click(percentOffset(0.92f, 0.5f)) }
+        row.assertDoesNotExist()
+        compose.onNodeWithText("Vault 14").assertIsSelected()
+        compose.onNodeWithContentDescription(context.getString(R.string.qs_previous)).performClick()
+        compose.onNodeWithText("Vault 7").assertIsDisplayed()
+        compose.onNodeWithText("Vault 8").assertIsDisplayed()
+        compose.onNodeWithText("Vault 9").assertIsNotDisplayed()
+        compose.mainClock.advanceTimeBy(500)
+        snapshot("database-five-rows")
+        compose.onNodeWithText("Vault 8").performClick()
+        header.performTouchInput { click(percentOffset(0.92f, 0.5f)) }
+        row.assertIsDisplayed()
+        compose.onNodeWithText("Vault 8").assertIsDisplayed().assertIsSelected()
+        snapshot("database-selected-row")
     }
 
     @Test fun expandedFolderHeaderKeepsSmallCornersAndHasNoPressOverlay() {
@@ -182,7 +213,7 @@ class PasswordFilterPanelTest {
         header(R.string.password_list_quick_filter_favorite)
         compose.runOnIdle { assertTrue(favorite.value) }
         header(R.string.password_picker_filter_database)
-        compose.onNodeWithText("Vault 14").assertIsDisplayed()
+        compose.onNodeWithText("Vault 14").performScrollTo().assertIsDisplayed()
         snapshot("design-databases")
         compose.onNodeWithContentDescription(context.getString(R.string.qs_previous)).performClick()
         choose("Vault 7")
