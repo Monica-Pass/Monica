@@ -3,6 +3,8 @@ package takagi.ru.monica.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -38,6 +40,14 @@ internal class DirectDragState { var key by mutableStateOf<String?>(null) }
 internal data class ContentDrag(val modifier: Modifier = Modifier, val dragging: Boolean = false, val draggedIndex: Int? = null)
 internal val LocalContentDrag = compositionLocalOf { ContentDrag() }
 
+@Composable
+internal fun rememberDirectReorderScroller(list: LazyListState): Scroller =
+    rememberDirectReorderScroller(list) { list.layoutInfo.viewportSize.height }
+
+@Composable
+internal fun rememberDirectReorderScroller(grid: LazyGridState): Scroller =
+    rememberDirectReorderScroller(grid) { grid.layoutInfo.viewportSize.height }
+
 /** Reorderable 3.0 starts its scroll coroutine before sending the first request.
  * An immediate dispatcher can finish that coroutine with an empty channel and leave a
  * completed job installed forever. Queue its launch so the request is sent first.
@@ -45,11 +55,11 @@ internal val LocalContentDrag = compositionLocalOf { ContentDrag() }
  */
 @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 @Composable
-internal fun rememberDirectReorderScroller(list: LazyListState): Scroller {
+private fun rememberDirectReorderScroller(state: ScrollableState, viewportHeight: () -> Int): Scroller {
     val parent = rememberCoroutineScope()
-    return remember(list, parent) {
-        Scroller(list, CoroutineScope(parent.coroutineContext + Dispatchers.Main)) {
-            list.layoutInfo.viewportSize.height * 0.5f
+    return remember(state, parent) {
+        Scroller(state, CoroutineScope(parent.coroutineContext + Dispatchers.Main)) {
+            viewportHeight() * 0.5f
         }
     }
 }

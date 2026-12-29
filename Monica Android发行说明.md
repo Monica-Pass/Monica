@@ -14,7 +14,7 @@
 ### 密码、通行密钥与自动填充
 
 - **浏览文件夹更方便。** 密码和保险库列表的路径栏更靠近标题。滚动密码列表时，首字母背景会随方向旋转变形。长路径自动折叠，点省略号可在圆角菜单里选择上级目录，数据库用主题色突出显示。远程 KeePass 和 MDBX 的同步状态与路径共用一行，轻点同步，长按查看收起的状态。
-- 筛选菜单按数据库、文件夹、快捷筛选和标签分区，重新打开时会恢复上次展开的分组或全部收起的状态。中间分组展开时保留小圆角，按住标题时去掉白色高亮，点击仍有震动反馈。数据库默认显示一行，可横向滚动，展开后每页最多显示五行。编辑时可长按快捷筛选项并拖动排序，多个标签可组合使用。
+- 筛选菜单按数据库、文件夹、快捷筛选和标签分区，重新打开时会恢复上次展开的分组或全部收起的状态。中间分组展开时保留小圆角，按住标题时去掉白色高亮，点击仍有震动反馈。数据库默认显示一行，可横向滚动，展开后每页最多显示五行。编辑时，快捷筛选以双栏磁贴显示，图标和名称排在同一行。长按磁贴任意位置即可左右换位或跨行排序。多个标签可组合使用。
 - 删除本地通行密钥或仅删除 Steam 令牌的本地副本后，可从回收站恢复。回收站中的凭据不再用于登录。时间线新增笔记、验证器、卡包、密钥和 Steam 等条目的变更记录，支持按条目类型筛选并跳转到回收站。
 - 密码页恢复「时间线」，支持列表、月历和周历，可按名称、数据库、变更类型及时间筛选。新版开始加密记录本地登录备注的变更，可比较并单独恢复备注。 [#217](https://github.com/Monica-Pass/Monica/issues/217)
 - 新增「按账号堆叠」，可按相同邮箱或手机号合并显示不同网站或应用的密码，保留手动堆叠和「不堆叠」设置。密码卡片更紧凑，历史按版本分组。同一 KDBX 条目的密码、验证码和通行密钥集中在一张卡片。
@@ -68,7 +68,7 @@
 ### Passwords, passkeys and autofill
 
 - **Navigate folders more easily.** The path now sits closer to the title in the password and vault lists. The letter badge turns as you scroll. Tap the ellipsis in a long path to choose a parent folder from a rounded menu that highlights the database in your theme color. Remote KeePass and MDBX sync status shares the path row. Tap to sync or hold to reveal a collapsed status.
-- The filter menu groups databases, folders, shortcuts and tags. It remembers the last open section or keeps all sections collapsed. Middle sections keep their small corners when expanded. Tapping a header still gives haptic feedback, and holding it no longer shows a white highlight. Databases appear in a horizontally scrollable row by default. Expand the section to browse up to five rows per page. You can combine multiple tags. In edit mode, long-press and drag a quick filter to reorder it.
+- The filter menu groups databases, folders, shortcuts and tags. It remembers the last open section or keeps all sections collapsed. Middle sections keep their small corners when expanded. Tapping a header still gives haptic feedback, and holding it no longer shows a white highlight. Databases appear in a horizontally scrollable row by default. Expand the section to browse up to five rows per page. You can combine multiple tags. In edit mode, quick filters appear in two columns with each icon and label on one line. Long-press anywhere on a tile to drag it across or between rows.
 - Restore deleted local passkeys and local copies of Steam Guard tokens from Trash. Credentials in Trash cannot be used to sign in. The timeline now covers notes, authenticators, wallet items, keys and Steam, with filters by item type and a shortcut to the deleted item.
 - **Timeline** returns to the password menu with list, month and week views. Filter by name, database, change type or time. Monica now encrypts the history of local login note changes, so you can compare versions and restore just the note. [#217](https://github.com/Monica-Pass/Monica/issues/217)
 - **Stack by account** groups passwords across sites and apps by email address or phone number. Manual stacks and the option to keep entries unstacked still apply. Password cards are more compact and password history is grouped by version. One KDBX card shows the password, code and passkey from the same entry.

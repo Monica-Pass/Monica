@@ -6,9 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -43,9 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.MonicaTileGrid
 import takagi.ru.monica.ui.components.rememberDirectReorderScroller
 import takagi.ru.monica.ui.reorderList
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
@@ -414,10 +416,21 @@ private fun EditFilters(
     val down = stringResource(R.string.move_down)
     val folders = sections.first { it.group == FilterGroup.Folders }.options.filter { it.editable }
     val filters = sections.first { it.group == FilterGroup.Quick }.options
-    // Preview swaps locally and write the final order once when the row is released.
+    // Only tiles participate in sorting. Full-width rows share the same scroll area.
     var draft by remember(filters) { mutableStateOf(filters) }
-    val list = rememberLazyListState()
-    val reorder = rememberReorderableLazyListState(list, scroller = rememberDirectReorderScroller(list)) { from, to ->
+    // The gesture detector can outlive a reorder. Resolve both positions against the latest lists.
+    val finishDrag by rememberUpdatedState<(String) -> Unit> { key ->
+        val from = filters.indexOfFirst { it.key == key }
+        val to = draft.indexOfFirst { it.key == key }
+        if (from >= 0 && to >= 0 && from != to) onMove(from, to)
+    }
+    val grid = rememberLazyGridState()
+    val reorder = rememberReorderableLazyGridState(
+        grid,
+        // Keep the center of the first visible row outside the auto-scroll zone for horizontal drags.
+        scrollThreshold = 16.dp,
+        scroller = rememberDirectReorderScroller(grid),
+    ) { from, to ->
         val source = draft.indexOfFirst { it.key == from.key }
         val target = draft.indexOfFirst { it.key == to.key }
         if (source >= 0 && target >= 0 && source != target) {
@@ -425,12 +438,12 @@ private fun EditFilters(
             haptic.performSliderTick()
         }
     }
-    LazyColumn(modifier, state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        item {
-            Text(stringResource(FilterGroup.Folders.title), Modifier.padding(10.dp),
+    MonicaTileGrid(state = grid, modifier = modifier, contentPadding = PaddingValues(0.dp)) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(FilterGroup.Folders.title), Modifier.padding(start = 10.dp, top = 10.dp),
                 style = MaterialTheme.typography.titleSmall, color = colors.primary)
         }
-        itemsIndexed(folders) { index, folder ->
+        itemsIndexed(folders, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, folder ->
             Surface(shape = groupShape(index == 0, index == folders.lastIndex), color = colors.surfaceContainerLow) {
                 EditFilterRow(folder) {
                     IconButton({ onRename(index) }) {
@@ -439,8 +452,8 @@ private fun EditFilters(
                 }
             }
         }
-        item {
-            Text(stringResource(FilterGroup.Quick.title), Modifier.padding(10.dp),
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(FilterGroup.Quick.title), Modifier.padding(start = 10.dp, top = 6.dp),
                 style = MaterialTheme.typography.titleSmall, color = colors.primary)
         }
         itemsIndexed(draft, key = { _, filter -> filter.key }) { index, filter ->
@@ -451,11 +464,7 @@ private fun EditFilters(
                         .longPressDraggableHandle(
                             enabled = filters.size > 1,
                             onDragStarted = { haptic.performLongPress() },
-                            onDragStopped = {
-                                val from = filters.indexOf(filter)
-                                val to = draft.indexOf(filter)
-                                if (from >= 0 && to >= 0 && from != to) onMove(from, to)
-                            },
+                            onDragStopped = { finishDrag(filter.key) },
                         )
                         .semantics(mergeDescendants = true) {
                             customActions = buildList {
@@ -463,13 +472,19 @@ private fun EditFilters(
                                 if (index < filters.lastIndex) add(CustomAccessibilityAction(down) { onMove(index, index + 1); true })
                             }
                         },
-                    shape = groupShape(index == 0, index == filters.lastIndex),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (dragging) colors.secondaryContainer else colors.surfaceContainerLow,
                     shadowElevation = if (dragging) 3.dp else 0.dp,
                 ) {
-                    EditFilterRow(filter) {
-                        Icon(Icons.Rounded.DragHandle, null, Modifier.padding(horizontal = 12.dp).size(20.dp),
-                            tint = colors.onSurfaceVariant)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(filter.icon, null, Modifier.size(18.dp), tint = colors.primary)
+                        Text(filter.name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                            autoSize = TextAutoSize.StepBased(11.sp, 14.sp),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
