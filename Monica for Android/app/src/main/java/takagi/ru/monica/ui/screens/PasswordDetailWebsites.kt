@@ -7,6 +7,13 @@ import takagi.ru.monica.data.model.PasswordUrlRules.Rule
 
 internal data class DetailWebsite(val label: String, val browserUrl: String?)
 
+/** For flat URL lists, use the first browser link, just like the detail header. */
+internal fun primaryIconWebsite(raw: String): String {
+    if (raw.none { it == ',' || it == '，' || it == '\r' || it == '\n' }) return raw.trim()
+    val values = legacyWebsiteValues(raw)
+    return values.firstNotNullOfOrNull(::browserWebsite) ?: values.singleOrNull().orEmpty()
+}
+
 /** Prefer the same ordered rows as the editor. A valid empty native list is authoritative. */
 internal fun detailWebsiteRules(website: String, fields: List<CustomField>): List<Rule> {
     val metadata = fields.filter { it.title == PasswordUrlRules.FIELD }

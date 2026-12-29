@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.screens.primaryIconWebsite
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URI
@@ -127,7 +128,7 @@ private fun normalizeAutoSlugToken(value: String): String {
 }
 
 private fun parseWebsite(rawWebsite: String): ParsedWebsite {
-    val raw = rawWebsite.trim()
+    val raw = primaryIconWebsite(rawWebsite)
     if (raw.isBlank()) return ParsedWebsite(scheme = null, host = "")
     val withScheme = if (raw.contains("://")) raw else "https://$raw"
     val parsed = runCatching { URI(withScheme) }.getOrNull()

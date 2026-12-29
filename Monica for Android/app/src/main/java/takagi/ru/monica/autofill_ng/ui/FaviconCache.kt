@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import takagi.ru.monica.ui.screens.primaryIconWebsite
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -177,7 +178,7 @@ object FaviconCache {
  * the only automatic website fallback, even when an app binding is present.
  */
 fun isWebAddress(url: String): Boolean {
-    val raw = url.trim()
+    val raw = primaryIconWebsite(url)
     if (raw.isBlank()) return false
     val parsedRaw = runCatching { java.net.URI(raw) }.getOrNull()
     val uri = if (parsedRaw?.scheme != null) {
@@ -198,15 +199,16 @@ fun isWebAddress(url: String): Boolean {
 @Composable
 fun rememberFavicon(url: String, enabled: Boolean): ImageBitmap? {
     val context = LocalContext.current
-    var icon by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    val website = remember(url) { primaryIconWebsite(url) }
+    var icon by remember(website) { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(url, enabled) {
-        if (!enabled || url.isBlank()) return@LaunchedEffect
+    LaunchedEffect(website, enabled) {
+        if (!enabled || website.isBlank()) return@LaunchedEffect
 
         // 首次加载失败时自动做短重试，避免用户必须手动关开开关触发第二次请求。
         val maxAttempts = 3
         repeat(maxAttempts) { index ->
-            val loadedIcon = FaviconCache.getIcon(context, url)
+            val loadedIcon = FaviconCache.getIcon(context, website)
             if (loadedIcon != null) {
                 icon = loadedIcon
                 return@LaunchedEffect

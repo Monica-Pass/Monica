@@ -7,6 +7,29 @@ import org.junit.Test
 class PasswordCustomIconSupportTest {
 
     @Test
+    fun firstWebsiteKeepsItsBrandWhenAnotherUrlIsAdded() {
+        assertEquals(
+            "github",
+            resolveAutoMatchedSimpleIconSlugFromSlugs(
+                availableSlugs = setOf("github", "steam"),
+                website = "https://github.com/, https://steamcommunity.com/",
+                title = "Steam"
+            )
+        )
+    }
+
+    @Test
+    fun laterWebsitesAndAppsCannotOverrideTheFirstSitesFavicon() {
+        assertNull(
+            resolveAutoMatchedSimpleIconSlugFromSlugs(
+                availableSlugs = setOf("github"),
+                website = "https://linux.do，https://github.com/",
+                appPackageName = "com.github.android"
+            )
+        )
+    }
+
+    @Test
     fun webDomainCannotInheritAnIconFromAnAssociatedAppPackage() {
         assertNull(
             resolveAutoMatchedSimpleIconSlugFromSlugs(

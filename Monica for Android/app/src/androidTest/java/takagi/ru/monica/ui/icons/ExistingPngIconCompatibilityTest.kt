@@ -12,17 +12,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -36,6 +42,7 @@ import org.junit.runner.RunWith
 import takagi.ru.monica.utils.BackupContentScope
 import takagi.ru.monica.data.BackupPreferences
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.utils.PasswordWebsiteCodec
 import takagi.ru.monica.utils.WebDavHelper
 
 @RunWith(AndroidJUnit4::class)
@@ -162,6 +169,42 @@ class ExistingPngIconCompatibilityTest {
                 } finally { restored.content.portableAttachments?.close() }
             } finally { archive.delete() }
         } finally { expected.recycle() }
+    }
+
+    @Test fun vaultReloadsTheFirstSitesCachedFaviconAfterAddingAnotherUrl() {
+        val cacheContext = object : ContextWrapper(base) {
+            override fun getCacheDir() = root
+        }
+        val domain = "fixture-${UUID.randomUUID()}.invalid"
+        val first = "https://www.$domain/"
+        val cacheKey = MessageDigest.getInstance("MD5").digest("v2:$domain".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val bitmap = syntheticPngBitmap()
+        bitmap.eraseColor(android.graphics.Color.MAGENTA)
+        File(root, "favicons/$cacheKey.png").apply {
+            parentFile!!.mkdirs()
+            writeBytes(pngBytes(bitmap))
+        }
+        bitmap.recycle()
+
+        var website by mutableStateOf(first)
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides cacheContext) {
+                key(website) {
+                    VaultItemIcon(website, "Fixture", "", PASSWORD_ICON_TYPE_NONE, null, Icons.Default.Key,
+                        modifier = Modifier.testTag("vaultIcon"))
+                }
+            }
+        }
+        fun waitForCachedIcon() {
+            compose.waitUntil(5_000) {
+                val image = compose.onNodeWithTag("vaultIcon").captureToImage().asAndroidBitmap()
+                image.getPixel(image.width / 2, image.height / 2) == android.graphics.Color.MAGENTA
+            }
+        }
+        waitForCachedIcon()
+        compose.runOnIdle { website = PasswordWebsiteCodec.encode(listOf(first, "https://pan.$domain/")) }
+        waitForCachedIcon()
     }
 
     @Test fun bundledAutoMatchColdAndWarmNeverRequestsFaviconFallback() {

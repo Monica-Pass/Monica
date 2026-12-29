@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 修复为密码条目添加第二个网址后，密码库中的网站图标消失或显示成关联应用图标的问题。图标按第一个可打开的网址匹配。 [#241](https://github.com/Monica-Pass/Monica/issues/241)
 - 新建条目切换到「API 令牌」时保留已选的数据库和文件夹，使用通用表单保存，修复自动选中其他 MDBX 数据库的问题。
 - 通行密钥注册和登录统一核验调用应用、网站来源与服务域名，移除内置调试授权。USB/NFC 安全密钥操作前和返回结果前会复核网站委托授权。
 - 密码筛选菜单中的文件夹改用小圆角磁贴，相邻的短名称并排显示，长名称独占一行，超出整行时显示省略号。
@@ -79,6 +80,7 @@
 
 ### Passwords, passkeys and autofill
 
+- Fixed a vault icon disappearing or switching to a linked app’s icon after adding a second URL to a password entry. Icons now use the first web address that can be opened in a browser. [#241](https://github.com/Monica-Pass/Monica/issues/241)
 - Switching a new entry to API Token keeps the selected databases and folders in the shared editor instead of automatically selecting an MDBX database.
 - Passkey registration and sign-in now verify the caller, website origin and relying party consistently. Debug builds lose default trust. USB/NFC security keys recheck delegated access before an operation and before returning its result.
 - Folder filters now use small rounded tiles. Short names sit side by side, while longer names get a full row and an ellipsis only if they still overflow.
