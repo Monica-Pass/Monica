@@ -220,6 +220,47 @@ class PasswordFilterPanelTest {
         }
     }
 
+    @Test fun compactDatabaseGridStaysVisibleWhileCollapsingAndCanReverse() {
+        databases = (1..16).map { LocalKeePassDatabase(id = it.toLong(), name = "Vault $it", filePath = "test-$it") }
+        show(compact = true)
+        val header = compose.onNodeWithText(context.getString(R.string.password_picker_filter_database), useUnmergedTree = true)
+        fun toggle() {
+            header.performTouchInput { click() }
+            compose.mainClock.advanceTimeByFrame()
+        }
+        fun height() = compose.onNodeWithTag("compact_database_viewport").fetchSemanticsNode().size.height
+        val row = compose.onNodeWithTag("compact_database_row", useUnmergedTree = true)
+        val gridItem = compose.onNodeWithText("Vault 6", useUnmergedTree = true)
+        val collapsed = height()
+        compose.mainClock.autoAdvance = false
+        try {
+            toggle()
+            compose.mainClock.advanceTimeBy(64)
+            val expanding = height()
+            compose.mainClock.advanceTimeBy(1000)
+            val expanded = height()
+            assertTrue("Expected an intermediate height: $collapsed < $expanding < $expanded",
+                expanding in (collapsed + 1) until expanded)
+            row.assertDoesNotExist()
+            gridItem.assertIsDisplayed()
+            toggle()
+            compose.mainClock.advanceTimeBy(64)
+            assertTrue(height() in (collapsed + 1) until expanded)
+            gridItem.assertExists()
+            snapshot("compact-database-collapsing")
+            toggle()
+            compose.mainClock.advanceTimeBy(1000)
+            assertEquals(expanded, height())
+            toggle()
+            compose.mainClock.advanceTimeBy(1000)
+            assertEquals(collapsed, height())
+            row.assertIsDisplayed()
+            gridItem.assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
     @Test fun compactDatabasesScrollInOneRowAndExpandToFiveRowsPerPage() {
         databases = (1..16).map { LocalKeePassDatabase(id = it.toLong(), name = "Vault $it", filePath = "test-$it") }
         dark.value = true

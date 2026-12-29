@@ -2,6 +2,12 @@
 
 package takagi.ru.monica.ui.password.design
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -34,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -52,7 +59,7 @@ import takagi.ru.monica.ui.reorderList
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
 import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
-import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.animation.AnimationUtils
 import takagi.ru.monica.ui.components.localExpressiveMotionEnabled
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import kotlinx.coroutines.launch
@@ -140,10 +147,7 @@ internal fun FilterMenuBody(
                                     when (section.group) {
                                         FilterGroup.Quick -> ShortcutGrid(section, choose)
                                         FilterGroup.Tags -> TagOptions(section, choose)
-                                        FilterGroup.Database -> Box(Modifier.fillMaxWidth().animateMonicaContentSize()) {
-                                            if (expanded) DatabaseGrid(section, pager, columns, choose)
-                                            else DatabaseRow(section, choose)
-                                        }
+                                        FilterGroup.Database -> DatabaseOptions(section, expanded, pager, columns, choose)
                                         FilterGroup.Folders -> FolderOptions(section, choose)
                                     }
                                 }
@@ -277,6 +281,39 @@ private fun ShortcutGrid(section: FilterSection, choose: (Int) -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DatabaseOptions(
+    section: FilterSection,
+    expanded: Boolean,
+    pager: PagerState,
+    columns: Int,
+    choose: (Int) -> Unit,
+) {
+    if (!localExpressiveMotionEnabled()) {
+        if (expanded) DatabaseGrid(section, pager, columns, choose) else DatabaseRow(section, choose)
+        return
+    }
+    // Keep the grid behind the shrinking viewport until the single row takes over.
+    AnimatedContent(
+        targetState = expanded,
+        modifier = Modifier.fillMaxWidth().testTag("compact_database_viewport"),
+        contentAlignment = Alignment.TopStart,
+        transitionSpec = {
+            val handoff = if (targetState) 0 else AnimationUtils.DURATION_SHORT
+            fadeIn(tween(AnimationUtils.DURATION_SHORT, delayMillis = handoff))
+                .togetherWith(fadeOut(tween(AnimationUtils.DURATION_SHORT, delayMillis = handoff)))
+                .using(SizeTransform(clip = true) { _, _ -> AnimationUtils.expansionSizeSpec })
+        },
+        label = "databaseFilterLayout",
+    ) { grid ->
+        val active = grid == expanded
+        val select: (Int) -> Unit = if (active) choose else { _ -> }
+        Box(if (active) Modifier else Modifier.clearAndSetSemantics { }) {
+            if (grid) DatabaseGrid(section, pager, columns, select) else DatabaseRow(section, select)
         }
     }
 }
