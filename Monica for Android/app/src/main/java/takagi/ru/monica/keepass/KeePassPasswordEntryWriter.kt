@@ -198,14 +198,18 @@ internal class KeePassPasswordEntryWriter(
     ): KeePassEntryFieldPatch {
         val replacementFields = buildEntryFields(entry, plainPassword, customFields)
         val replacesOtp = entry.authenticatorKey.isNotBlank()
+        fun ownsTemplateField(name: String) = when {
+            entry.isApiKeyEntry() -> takagi.ru.monica.data.model.ApiKeyEntryFields.owns(name)
+            entry.isApiTokenEntry() -> takagi.ru.monica.data.model.ApiTokenEntryFields.owns(name)
+            entry.isGpgKeyEntry() -> takagi.ru.monica.data.model.GpgEntryFields.owns(name)
+            else -> false
+        }
         return KeePassEntryFieldPatch.fromEntryFields(
             replacementFields = replacementFields,
             removeManagedField = { name ->
                 KeePassFieldRegistry.isPasswordEntryOverlayField(name) ||
                     (replacesOtp && KeePassTotpCodec.isOtpField(name)) ||
-                    (entry.isApiKeyEntry() && takagi.ru.monica.data.model.ApiKeyEntryFields.owns(name)) ||
-                    (entry.loginType == takagi.ru.monica.data.model.GpgEntryFields.TYPE &&
-                        takagi.ru.monica.data.model.GpgEntryFields.owns(name))
+                    ownsTemplateField(name)
             },
             // Explicit removals survive conversion to the persisted change-set patch.
             // GPG custom fields are not part of the generic PASSWORD managed scope.
@@ -213,12 +217,7 @@ internal class KeePassPasswordEntryWriter(
                 (if (replacesOtp) existingEntry?.fields?.keys.orEmpty().filter {
                     KeePassTotpCodec.isOtpField(it)
                 } else emptyList()) +
-                (if (entry.isApiKeyEntry()) {
-                    existingEntry?.fields?.keys.orEmpty().filter(takagi.ru.monica.data.model.ApiKeyEntryFields::owns)
-                } else emptyList()) +
-                if (entry.loginType == takagi.ru.monica.data.model.GpgEntryFields.TYPE) {
-                    existingEntry?.fields?.keys.orEmpty().filter(takagi.ru.monica.data.model.GpgEntryFields::owns)
-                } else emptyList()
+                existingEntry?.fields?.keys.orEmpty().filter(::ownsTemplateField)
         )
     }
 
@@ -355,7 +354,7 @@ internal class KeePassPasswordEntryWriter(
         addPlain(FIELD_CARD_EXPIRY, entry.creditCardExpiry)
         addProtected(FIELD_CARD_CVV, entry.creditCardCVV)
 
-        if (entry.loginType == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE ||
+        if (entry.isApiTokenEntry() || entry.loginType == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE ||
             entry.loginType == takagi.ru.monica.data.model.LOGIN_TYPE_STEAM_MAFILE) {
             addPlain(FIELD_MONICA_LOGIN_TYPE, entry.loginType)
         }

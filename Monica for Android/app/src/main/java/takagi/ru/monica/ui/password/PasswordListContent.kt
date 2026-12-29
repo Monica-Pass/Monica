@@ -1145,10 +1145,10 @@ fun PasswordListContent(
         aggregateUiState.contentTypeFilterTypes
     ) {
         filterPreStackPasswordEntries(
-            passwordEntries = when {
-                nativeTokens.onlyTokens -> emptyList()
-                selectedTags.isEmpty() -> passwordEntries
-                else -> passwordEntries.filter { tagFilter.byId[it.id].orEmpty().containsAll(selectedTags) }
+            passwordEntries = if (!nativeTokens.onlyTokens && selectedTags.isEmpty()) passwordEntries
+            else passwordEntries.filter { entry ->
+                (!nativeTokens.onlyTokens || entry.isApiTokenEntry()) &&
+                    tagFilter.byId[entry.id].orEmpty().containsAll(selectedTags)
             },
             deletedItemIds = deletedItemIds,
             quickFoldersEnabledForCurrentFilter = quickFoldersEnabledForCurrentFilter,

@@ -34,10 +34,10 @@ internal class NativeTokenListUi(
 ) {
     fun openDisplayEntry(entry: PasswordEntry): Boolean = byDisplayId[entry.id]?.let {
         onOpen(it.databaseId, it.entryId); true
-    } ?: (entry.loginType == "API_TOKEN")
+    } ?: (entry.id < 0 && entry.isApiTokenEntry())
     fun favoriteDisplayEntry(entry: PasswordEntry): Boolean = byDisplayId[entry.id]?.let {
         onFavorite(it, !entry.isFavorite); true
-    } ?: (entry.loginType == "API_TOKEN")
+    } ?: (entry.id < 0 && entry.isApiTokenEntry())
 }
 
 internal fun filterNativeApiTokens(

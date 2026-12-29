@@ -4,8 +4,6 @@ import kotlinx.coroutines.CancellationException
 import takagi.ru.monica.bitwarden.api.CipherFieldApiData
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto
 import takagi.ru.monica.bitwarden.crypto.BitwardenCrypto.SymmetricCryptoKey
-import takagi.ru.monica.data.model.ApiKeyEntryFields
-import takagi.ru.monica.data.model.GpgEntryFields
 import takagi.ru.monica.steam.data.SteamExternalMaFileContract
 
 /** Optional fields may be opaque even when the authenticated login itself is readable.
@@ -57,7 +55,7 @@ internal object BitwardenCustomFieldRecovery {
     }
 
     internal fun ownsCompoundMetadata(name: String): Boolean =
-        ApiKeyEntryFields.owns(name) || GpgEntryFields.owns(name) ||
+        takagi.ru.monica.data.model.TemplateCredentialDraft.ownsField(name) ||
             name in setOf("monica_login_type", "monica_wifi_data", "monica_sso_provider") || name.startsWith("monica_ssh_") ||
             name.startsWith("monica.content.") || name == "monica_passkey_bindings" ||
             name == takagi.ru.monica.data.model.PasswordUrlRules.FIELD ||

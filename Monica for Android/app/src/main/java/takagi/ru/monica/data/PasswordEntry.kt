@@ -170,8 +170,10 @@ data class PasswordEntry(
 
     fun isApiKeyEntry(): Boolean = loginType.equals(takagi.ru.monica.data.model.ApiKeyEntryFields.TYPE, ignoreCase = true)
 
+    fun isApiTokenEntry(): Boolean = loginType.equals("API_TOKEN", ignoreCase = true)
+
     /** Stored keys must never be offered as website or app login passwords. */
-    fun isKeyCredential(): Boolean = isGpgKeyEntry() || isApiKeyEntry()
+    fun isKeyCredential(): Boolean = isGpgKeyEntry() || isApiKeyEntry() || isApiTokenEntry()
     
     /**
      * 获取SSO提供商枚举

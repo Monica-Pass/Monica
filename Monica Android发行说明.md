@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 新建条目切换到「API 令牌」时保留已选的数据库和文件夹，使用通用表单保存，修复自动选中其他 MDBX 数据库的问题。
 - 通行密钥注册和登录统一核验调用应用、网站来源与服务域名，移除内置调试授权。USB/NFC 安全密钥操作前和返回结果前会复核网站委托授权。
 - 密码筛选菜单中的文件夹改用小圆角磁贴，相邻的短名称并排显示，长名称独占一行，超出整行时显示省略号。
 - 密码筛选菜单里的数据库单行和分页网格可平滑展开、收起，收起时下方分组跟随上移，避免中途留白。
@@ -77,6 +78,7 @@
 
 ### Passwords, passkeys and autofill
 
+- Switching a new entry to API Token keeps the selected databases and folders in the shared editor instead of automatically selecting an MDBX database.
 - Passkey registration and sign-in now verify the caller, website origin and relying party consistently. Debug builds lose default trust. USB/NFC security keys recheck delegated access before an operation and before returning its result.
 - Folder filters now use small rounded tiles. Short names sit side by side, while longer names get a full row and an ellipsis only if they still overflow.
 - The password filter menu now transitions smoothly between the database row and paged grid. The sections below move up as the grid collapses without leaving a blank gap.

@@ -300,9 +300,9 @@ fun PasswordEntryCard(
                         }
                     }
 
-                    if (entry.isApiKeyEntry()) {
+                    if (entry.isApiKeyEntry() || (entry.id > 0 && entry.isApiTokenEntry())) {
                         Text(
-                            stringResource(R.string.api_key_title),
+                            stringResource(if (entry.isApiTokenEntry()) R.string.entry_type_api_token else R.string.api_key_title),
                             style = MaterialTheme.typography.labelMedium,
                             color = cs.primary
                         )

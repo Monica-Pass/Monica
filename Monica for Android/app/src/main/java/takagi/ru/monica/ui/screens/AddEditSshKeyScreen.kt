@@ -122,7 +122,6 @@ fun AddEditSshKeyScreen(
     initialBitwardenVaultId: Long? = null,
     initialBitwardenFolderId: String? = null,
     onNavigateBack: () -> Unit,
-    onNavigateToApiToken: () -> Unit = {},
     onNavigateToPassword: () -> Unit,
     onNavigateToBarcode: () -> Unit = onNavigateToPassword,
     onNavigateToWifi: () -> Unit,
@@ -133,6 +132,5 @@ fun AddEditSshKeyScreen(
         initialKeePassDatabaseId = initialKeePassDatabaseId, initialKeePassGroupPath = initialKeePassGroupPath,
         initialBitwardenVaultId = initialBitwardenVaultId, initialBitwardenFolderId = initialBitwardenFolderId,
         onNavigateBack = onNavigateBack, onSaveCompleted = onSaveCompleted,
-        onSwitchToApiToken = { onNavigateToApiToken() },
         onSwitchToWifi = { onNavigateToWifi() }, onSwitchToSshKey = {})
 }

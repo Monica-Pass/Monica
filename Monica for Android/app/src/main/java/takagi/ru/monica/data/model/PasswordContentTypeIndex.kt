@@ -27,7 +27,7 @@ internal fun matchesCredentialContentTypes(
 ): Boolean = selectedTypes.any { type ->
     type in embeddedTypes || when (type) {
         PasswordPageContentType.API_KEY -> entry.isApiKeyEntry()
-        PasswordPageContentType.API_TOKEN -> entry.loginType == "API_TOKEN"
+        PasswordPageContentType.API_TOKEN -> entry.isApiTokenEntry()
         PasswordPageContentType.GPG_KEY -> entry.isGpgKeyEntry()
         else -> false
     }

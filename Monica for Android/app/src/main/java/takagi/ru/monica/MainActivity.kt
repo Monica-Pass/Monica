@@ -216,12 +216,6 @@ private data class PendingAddStorageDefaults(
     val explicit: Boolean = false,
 ) : java.io.Serializable
 
-private fun nativeTokenCreateRoute(filter: CategoryFilter): String = when (filter) {
-    is CategoryFilter.MdbxDatabase -> Screen.AddEditApiToken.createRoute(filter.databaseId)
-    is CategoryFilter.MdbxFolderFilter -> Screen.AddEditApiToken.createRoute(filter.databaseId, folderId = filter.folderId)
-    else -> Screen.AddEditApiToken.createRoute()
-}
-
 private data class PendingSendDraft(
     val title: String? = null,
     val text: String? = null,
@@ -1450,10 +1444,6 @@ fun MonicaContent(
             ) {
             // V1 经典本地密码库界面
             SimpleMainScreen(
-                onCreateApiToken = { target ->
-                    navController.navigate(target?.let { Screen.AddEditApiToken.createRoute(it.databaseId, folderId = it.folderId) }
-                        ?: nativeTokenCreateRoute(viewModel.categoryFilter.value))
-                },
                 onOpenApiTokens = { id, tokenId -> navController.navigate(Screen.ApiTokens.createRoute(id, tokenId)) },
                 passwordViewModel = viewModel,
                 settingsViewModel = settingsViewModel,
@@ -1757,14 +1747,6 @@ fun MonicaContent(
             }
             key(passwordId) {
                 AddEditPasswordScreen(
-                    onSwitchToApiToken = { target ->
-                        val route = target?.let { Screen.AddEditApiToken.createRoute(it.databaseId, folderId = it.folderId) }
-                            ?: nativeTokenCreateRoute(viewModel.categoryFilter.value)
-                        navController.navigate(route) {
-                            popUpTo(Screen.AddEditPassword.route) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
                     viewModel = viewModel,
                     totpViewModel = totpViewModel,
                     bankCardViewModel = bankCardViewModel,
@@ -1836,12 +1818,6 @@ fun MonicaContent(
                 ?.savedStateHandle
                 ?.get<String>("qr_result")
             takagi.ru.monica.ui.screens.AddEditWifiScreen(
-                onNavigateToApiToken = {
-                    navController.navigate(nativeTokenCreateRoute(viewModel.categoryFilter.value)) {
-                        popUpTo(Screen.AddEditWifi.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                },
                 viewModel = viewModel,
                 localKeePassViewModel = localKeePassViewModel,
                 passwordId = if (passwordIdArg == -1L) null else passwordIdArg,
@@ -1950,12 +1926,6 @@ fun MonicaContent(
                 }
             }
             takagi.ru.monica.ui.screens.AddEditSshKeyScreen(
-                onNavigateToApiToken = {
-                    navController.navigate(nativeTokenCreateRoute(viewModel.categoryFilter.value)) {
-                        popUpTo(Screen.AddEditSshKey.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                },
                 viewModel = viewModel,
                 localKeePassViewModel = localKeePassViewModel,
                 passwordId = if (passwordIdArg == -1L) null else passwordIdArg,

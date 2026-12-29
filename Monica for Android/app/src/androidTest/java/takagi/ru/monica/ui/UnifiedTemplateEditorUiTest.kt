@@ -5,6 +5,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.cancel
@@ -14,7 +17,13 @@ import org.junit.Assert.*
 import takagi.ru.monica.R
 import takagi.ru.monica.data.*
 import takagi.ru.monica.data.model.*
+import takagi.ru.monica.navigation.Screen
 import takagi.ru.monica.repository.*
+import takagi.ru.monica.ui.components.LocalTemplateNavigation
+import takagi.ru.monica.ui.components.LocalTemplateTargets
+import takagi.ru.monica.ui.components.TEMPLATE_TARGETS_KEY
+import takagi.ru.monica.ui.components.decodeTemplateTargets
+import takagi.ru.monica.ui.components.navigateEntryTemplate
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.screens.AddEditPasswordScreen
 import takagi.ru.monica.ui.screens.AddEditPasswordInitialDraft
@@ -94,6 +103,55 @@ class UnifiedTemplateEditorUiTest {
             file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
         }
+    }
+
+    @Test fun switchingToApiTokenKeepsTheLocalFolderAndReopensInTheSharedEditor() {
+        val folder = runBlocking { db.categoryDao().insert(Category(name = "Token fixture")) }
+        compose.setContent {
+            val nav = rememberNavController()
+            CompositionLocalProvider(LocalUiSecurityManager provides security,
+                LocalTemplateNavigation provides nav::navigateEntryTemplate) {
+                MaterialTheme {
+                    NavHost(nav, startDestination = "create") {
+                        composable("create") {
+                            AddEditPasswordScreen(model, passwordId = null, initialCategoryId = folder,
+                                initialStorageExplicit = true, onSwitchToWifi = {}, onNavigateBack = {})
+                        }
+                        composable(Screen.AddEditPassword.route) { entry ->
+                            val keys = entry.savedStateHandle.get<ArrayList<String>>(TEMPLATE_TARGETS_KEY)
+                            CompositionLocalProvider(LocalTemplateTargets provides decodeTemplateTargets(keys)) {
+                                key(editId) {
+                                    AddEditPasswordScreen(model, passwordId = editId,
+                                        initialLoginType = if (editId == null) entry.arguments?.getString("initialType") else null,
+                                        onSaveCompleted = { savedId = it }, onNavigateBack = {})
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val menu = context.getString(R.string.entry_type_chip_content_description)
+        compose.waitUntil(15000) { compose.onAllNodesWithContentDescription(menu).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(menu).performClick()
+        compose.onNodeWithTag("password_template_API_TOKEN").performScrollTo().performClick()
+        compose.waitUntil(15000) { compose.onAllNodesWithTag("template_field_token").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("password_editor_title").performTextReplacement("Token fixture")
+        compose.onNodeWithTag("template_field_provider").performScrollTo().performTextReplacement("fixture")
+        compose.onNodeWithTag("template_field_api_base").performScrollTo().performTextReplacement("localhost/v1")
+        compose.onNodeWithTag("template_field_token").performScrollTo().performTextReplacement("  synthetic token  ")
+        closeFocusedKeyboard()
+        compose.onNodeWithTag("password_editor_save").assertIsEnabled().performClick()
+        compose.waitUntil(20000) { savedId != null }
+        val saved = runBlocking { model.getPasswordEntryById(requireNotNull(savedId))!! }
+        assertEquals(StorageTarget.MonicaLocal(folder), saved.toStorageTarget())
+        assertEquals("API_TOKEN", saved.loginType)
+        assertEquals("  synthetic token  ", saved.password)
+        compose.runOnIdle { editId = saved.id }
+        compose.waitUntil(15000) { compose.onAllNodesWithTag("template_field_token").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("template_field_provider").assertTextContains("fixture")
+        compose.onNodeWithTag("template_field_api_base").assertTextContains("localhost/v1")
+        compose.onNodeWithTag("template_field_token").assertTextContains(saved.password)
     }
 
     @Test fun apiKeyUsesSharedContentAndPreservesExactSecretWhenReopened() {

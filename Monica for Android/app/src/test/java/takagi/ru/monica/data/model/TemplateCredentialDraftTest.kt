@@ -81,6 +81,20 @@ class TemplateCredentialDraftTest {
         val key = takagi.ru.monica.utils.GpgKeyGenerator.Key("public", "", "fp", "id")
         assertEquals("GPG_KEY", TemplateCredentialDraft.load(entry("PASSWORD"), GpgEntryFields.encode(key))!!.type)
         assertNull(TemplateCredentialDraft.load(entry("PASSWORD"), emptyList()))
-        assertNull(TemplateCredentialDraft.load(entry("API_TOKEN"), emptyList()))
+    }
+
+    @Test fun apiTokenKeepsSecretInPasswordAndRoundTripsMetadata() {
+        val row = entry("API_TOKEN")
+        assertTrue(row.isKeyCredential())
+        val draft = requireNotNull(TemplateCredentialDraft.load(row, emptyList()))
+            .change("provider", "fixture").change("api_base", "localhost/v1")
+        assertTrue(draft.valid())
+        assertFalse(draft.change("token", "  ").valid())
+        assertEquals(row.password, draft.secret(""))
+        val extra = CustomFieldDraft(title = "unrelated", value = "keep")
+        val fields = draft.fields(listOf(extra))
+        assertTrue(fields.none { it.value == row.password })
+        assertEquals(draft, TemplateCredentialDraft.load(row, fields))
+        assertEquals(listOf(extra), draft.change("provider", "").change("api_base", "").fields(fields))
     }
 }

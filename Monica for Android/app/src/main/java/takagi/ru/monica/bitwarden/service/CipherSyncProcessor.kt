@@ -511,6 +511,7 @@ class CipherSyncProcessor(
             customFields["monica_login_type"]?.equals(LOGIN_TYPE_SSH_KEY, ignoreCase = true) == true ->
                 LOGIN_TYPE_SSH_KEY
             customFields["monica_login_type"]?.equals("SSO", true) == true -> "SSO"
+            customFields["monica_login_type"] == "API_TOKEN" -> "API_TOKEN"
             customFields["monica_login_type"] == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE
             customFields["monica_login_type"]?.equals("WIFI", true) == true ||
                 (customFields["monica_login_type"].isNullOrBlank() && !remoteWifi.isNullOrBlank()) -> "WIFI"
@@ -2059,7 +2060,7 @@ class CipherSyncProcessor(
         existing: PasswordEntry,
         remoteLoginType: String
     ): String = when {
-        remoteLoginType in setOf(takagi.ru.monica.data.model.ApiKeyEntryFields.TYPE,
+        remoteLoginType in setOf(takagi.ru.monica.data.model.ApiKeyEntryFields.TYPE, "API_TOKEN",
             takagi.ru.monica.data.model.GpgEntryFields.TYPE, takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE, "WIFI", "SSO") -> remoteLoginType
         remoteLoginType.equals(LOGIN_TYPE_STEAM_MAFILE, ignoreCase = true) ->
             LOGIN_TYPE_STEAM_MAFILE

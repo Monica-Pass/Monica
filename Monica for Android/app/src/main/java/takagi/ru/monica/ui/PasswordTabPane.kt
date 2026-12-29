@@ -49,7 +49,6 @@ internal fun PasswordTabPane(
     visibleContentTypes: List<PasswordPageContentType>,
     selectedContentTypes: Set<PasswordPageContentType>,
     onToggleContentType: (PasswordPageContentType) -> Unit,
-    onCreateApiToken: (takagi.ru.monica.data.model.StorageTarget.Mdbx?) -> Unit = {},
     onOpenApiTokens: (Long?, String?) -> Unit = { _, _ -> },
     onPasswordOpen: (Long) -> Unit,
     onNavigateToAddTotp: (Long?) -> Unit,
@@ -177,7 +176,6 @@ internal fun PasswordTabPane(
         hasDetail = hasAdaptiveDetail,
         list = { Column { listPaneContent() } },
         detail = { PasswordDetailPaneContent(
-                    onCreateApiToken = onCreateApiToken,
                     isAddingPasswordInline = isAddingPasswordInline,
                     inlinePasswordEditorId = inlinePasswordEditorId,
                     selectedPasswordId = selectedPasswordId,
@@ -208,7 +206,6 @@ internal fun PasswordTabPane(
 
 @Composable
 internal fun PasswordDetailPaneContent(
-    onCreateApiToken: (takagi.ru.monica.data.model.StorageTarget.Mdbx?) -> Unit = {},
     isAddingPasswordInline: Boolean,
     inlinePasswordEditorId: Long?,
     selectedPasswordId: Long?,
@@ -270,7 +267,6 @@ internal fun PasswordDetailPaneContent(
                         navigate(type, targets)
                     } }) {
                 AddEditPasswordScreen(
-                    onSwitchToApiToken = { target -> onInlinePasswordEditorBack(); onCreateApiToken(target) },
                     viewModel = passwordViewModel,
                     totpViewModel = totpViewModel,
                     bankCardViewModel = bankCardViewModel,

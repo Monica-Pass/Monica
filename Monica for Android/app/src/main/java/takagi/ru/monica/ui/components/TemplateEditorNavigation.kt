@@ -37,15 +37,13 @@ internal fun templateDefaultTarget(filter: CategoryFilter): StorageTarget = when
 }
 
 internal fun NavHostController.navigateEntryTemplate(type: EntryTypeChipOption, targets: List<StorageTarget>) {
-    val native = targets.filterIsInstance<StorageTarget.Mdbx>().firstOrNull()
     val route = when (type) {
         EntryTypeChipOption.PASSWORD -> Screen.AddEditPassword.createRoute()
-        EntryTypeChipOption.API_KEY -> Screen.AddEditPassword.createRoute(initialType = "API_KEY")
-        EntryTypeChipOption.GPG_KEY -> Screen.AddEditPassword.createRoute(initialType = "GPG_KEY")
+        EntryTypeChipOption.API_KEY, EntryTypeChipOption.API_TOKEN, EntryTypeChipOption.GPG_KEY ->
+            Screen.AddEditPassword.createRoute(initialType = type.name)
         EntryTypeChipOption.BARCODE -> Screen.AddEditPassword.createRoute(initialType = "barcode")
         EntryTypeChipOption.WIFI -> Screen.AddEditWifi.createRoute()
         EntryTypeChipOption.SSH_KEY -> Screen.AddEditSshKey.createRoute()
-        EntryTypeChipOption.API_TOKEN -> Screen.AddEditApiToken.createRoute(native?.databaseId, folderId = native?.folderId)
     }
     val previous = currentDestination?.route
     navigate(route) {

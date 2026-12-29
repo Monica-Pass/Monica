@@ -38,6 +38,7 @@ import takagi.ru.monica.data.CustomField
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.model.ApiKeyEntryFields
+import takagi.ru.monica.data.model.ApiTokenEntryFields
 import takagi.ru.monica.data.model.StorageTarget
 import takagi.ru.monica.data.model.toStorageTarget
 import takagi.ru.monica.security.SessionManager
@@ -68,8 +69,7 @@ fun ApiKeyScreen(
         AddEditPasswordScreen(viewModel = passwords, passwordId = passwordId, initialLoginType = "API_KEY",
             onNavigateBack = onBack, onSaveCompleted = onSaved,
             onSwitchToWifi = { onSelectType?.invoke(EntryTypeChipOption.WIFI) },
-            onSwitchToSshKey = { onSelectType?.invoke(EntryTypeChipOption.SSH_KEY) },
-            onSwitchToApiToken = { onSelectType?.invoke(EntryTypeChipOption.API_TOKEN) })
+            onSwitchToSshKey = { onSelectType?.invoke(EntryTypeChipOption.SSH_KEY) })
     }
 }
 
@@ -81,24 +81,33 @@ internal fun ApiKeyDetailContent(
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
 ) {
-    val apiUrl = fields.firstOrNull { it.title == ApiKeyEntryFields.API_URL }?.value.orEmpty()
+    val token = entry.isApiTokenEntry()
+    val typeLabel = stringResource(if (token) R.string.entry_type_api_token else R.string.api_key_title)
+    val urlField = if (token) ApiTokenEntryFields.BASE else ApiKeyEntryFields.API_URL
+    val apiUrl = fields.firstOrNull { it.title == urlField }?.value.orEmpty()
     Column(modifier.then(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 96.dp)), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(entry.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("api_key_detail_title"))
-        Text(stringResource(R.string.api_key_title), style = MaterialTheme.typography.labelLarge,
+        Text(typeLabel, style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
+        if (token) {
+            fields.firstOrNull { it.title == ApiTokenEntryFields.PROVIDER }?.let {
+                ApiKeyDetailField(stringResource(R.string.content_block_provider), it.value,
+                    Icons.Default.Business, "api_token_detail_provider")
+            }
+        }
         if (entry.website.isNotBlank()) ApiKeyDetailField(stringResource(R.string.api_key_website_label),
             entry.website, Icons.Default.Language, "api_key_detail_website", openUrl = true)
         secrets.forEachIndexed { index, secret ->
-            val label = stringResource(R.string.api_key_title)
+            val label = typeLabel
             if (secret == null) Text(stringResource(R.string.api_key_load_error), color = MaterialTheme.colorScheme.error)
             else ApiKeyDetailField(if (secrets.size == 1) label else "$label ${index + 1}", secret, Icons.Default.VpnKey,
                 if (index == 0) "api_key_detail_secret" else "api_key_detail_secret_${index + 1}", sensitive = true)
         }
-        if (apiUrl.isNotBlank()) ApiKeyDetailField(stringResource(R.string.api_key_url_label),
+        if (apiUrl.isNotBlank()) ApiKeyDetailField(stringResource(if (token) R.string.content_block_url else R.string.api_key_url_label),
             apiUrl, Icons.Default.Link, "api_key_detail_url")
         if (!embedded && entry.notes.isNotBlank()) ApiKeyDetailField(stringResource(R.string.notes), entry.notes,
             Icons.Default.Notes, "api_key_detail_notes")
-        fields.filterNot { embedded || ApiKeyEntryFields.owns(it.title) }.forEach { field ->
+        fields.filterNot { embedded || ApiKeyEntryFields.owns(it.title) || (token && ApiTokenEntryFields.owns(it.title)) }.forEach { field ->
             ApiKeyDetailField(field.title, field.value, Icons.Default.TextFields, "api_key_extra_${field.id}",
                 sensitive = field.isProtected)
         }

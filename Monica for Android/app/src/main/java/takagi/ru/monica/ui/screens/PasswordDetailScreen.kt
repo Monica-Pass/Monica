@@ -886,7 +886,7 @@ fun PasswordDetailScreen(
         passwordEntry?.let { selectedEntry ->
             val entry = groupPasswords.firstOrNull { it.id == projectContentOwnerId } ?: selectedEntry
             val isGpgTemplate = entry.isGpgKeyEntry() || customFields.any { it.title == takagi.ru.monica.data.model.GpgEntryFields.MARKER && it.value == "GPG_KEY" }
-            val isApiTemplate = entry.isApiKeyEntry() || takagi.ru.monica.data.model.ApiKeyEntryFields.isApiKey(customFields.associate { it.title to it.value })
+            val isApiTemplate = entry.isApiTokenEntry() || entry.isApiKeyEntry() || takagi.ru.monica.data.model.ApiKeyEntryFields.isApiKey(customFields.associate { it.title to it.value })
             val storageInfoEntries = remember(
         vaultRemarks,
                 groupPasswords,

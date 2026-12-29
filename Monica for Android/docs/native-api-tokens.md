@@ -2,7 +2,7 @@
 
 Android reads MDBX `api-token` objects directly. They appear in the Password and Vault lists, with an **API Token** quick filter, database/category filtering, and title/category search. The overview does not include a token module. These objects are not converted into Room password rows.
 
-Choose **API Token** in the add-password type menu to create a native token. The editor reuses Monica's entry type menu, storage selector, form fields and save FAB. It lets users select a native MDBX database and category; switching from password creation carries the selected MDBX location forward. Edits can change categories within the original database.
+The add-password type menu uses the shared credential editor for **API Token**. It keeps all selected destinations and stores the token in the protected password field. To create a native CLI token, use the MDBX token list. Editing a native token keeps its original database and allows category changes within it.
 
 Browsing, details and editing are separate navigation destinations with the same transitions as other entry pages. Details show the provider, API address, token, note and storage location. Native IDs, extensions and complete JSON are under **More information**. Copying, editing and native soft deletion are supported. The editor contract is `monica.gateway.credential.v1`; unknown schemas remain readable but cannot be overwritten by this editor.
 

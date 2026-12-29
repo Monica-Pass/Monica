@@ -6458,7 +6458,7 @@ class KeePassKdbxService(
             }
             monicaLoginType.equals("SSO", ignoreCase = true) || ssoProvider.isNotBlank() -> "SSO" to ""
             monicaLoginType.equals("SSH_KEY", ignoreCase = true) -> "SSH_KEY" to ""
-            monicaLoginType == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> monicaLoginType to ""
+            monicaLoginType == "API_TOKEN" || monicaLoginType == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> monicaLoginType to ""
             monicaLoginType == takagi.ru.monica.data.model.LOGIN_TYPE_STEAM_MAFILE ||
                 takagi.ru.monica.steam.data.SteamExternalMaFileContract.isMarked(customFields.map { it.title to it.value }) ->
                 takagi.ru.monica.data.model.LOGIN_TYPE_STEAM_MAFILE to ""

@@ -34,14 +34,17 @@ import takagi.ru.monica.viewmodel.ApiKeyEditorViewModel
 class ApiKeyStorageInstrumentedTest {
     private val key = "sk-synthetic-api-key-storage-12345"
 
-    private suspend fun scenario(block: suspend TransferFixture.(PasswordViewModel) -> Unit) {
+    private suspend fun scenario(loopback: Boolean = false, block: suspend TransferFixture.(PasswordViewModel) -> Unit) {
         val fixture = TransferFixture()
         val editor = PasswordViewModel(fixture.passwords, fixture.security,
             customFieldRepository = CustomFieldRepository(fixture.db.customFieldDao()), context = fixture.context,
             localKeePassDatabaseDao = fixture.db.localKeePassDatabaseDao(), strings = AppLocaleStringResolver(fixture.context))
+        val restoreTransport = if (loopback) takagi.ru.monica.repository.Mdbx2RealWebDavInstrumentedTest()
+            .configureLoopbackHttpFixture(fixture.context, "http://127.0.0.1/", fixture.prefix) else null
         try {
             editor.beginNativePasswordEditor().use { fixture.block(editor) }
         } finally {
+            restoreTransport?.invoke()
             editor.viewModelScope.cancel()
             fixture.close()
         }
@@ -77,6 +80,55 @@ class ApiKeyStorageInstrumentedTest {
         requireNotNull(withTimeout(30_000) { done.await() })
     }
 
+    @Test fun sharedApiTokenRetainsTypeAndSecretAcrossDestinations() = runBlocking {
+        scenario(loopback = true) { model ->
+            val token = TemplateCredentialDraft("API_TOKEN", mapOf(
+                "provider" to "fixture", "api_base" to "localhost/v1", "token" to "  synthetic token  "))
+            suspend fun create(target: StorageTarget) {
+                val done = CompletableDeferred<Long?>()
+                val entry = PasswordEntry(title = "$prefix-token", website = "", username = "",
+                    password = "", loginType = token.type)
+                model.savePasswordsAcrossTargets(emptyList(), entry, listOf(token.secret("")),
+                    listOf(target), token.fields(emptyList()), onComplete = { done.complete(it) })
+                requireNotNull(withTimeout(30_000) { done.await() })
+            }
+
+            val kdbx = keepass()
+            create(StorageTarget.KeePass(kdbx.databaseId, null))
+            KeePassKdbxService.invalidateProcessCache(kdbx.databaseId)
+            val reopened = KeePassKdbxService(context, db.localKeePassDatabaseDao(), security)
+                .loadWorkspace(kdbx.databaseId).getOrThrow().passwords.single()
+            assertEquals(token.type, reopened.loginType)
+            assertEquals(token.secret(""), reopened.password)
+            assertEquals("fixture", reopened.customFields.single { it.title == ApiTokenEntryFields.PROVIDER }.value)
+            assertTrue(keepassEntries(kdbx.databaseId).single().fields.getValue("Password") is EntryValue.Encrypted)
+
+            val native = mdbx()
+            create(StorageTarget.Mdbx(native.databaseId))
+            Mdbx2NativeReadSessions.clear()
+            val row = mdbx.readStoredEntries(native.databaseId).single { !it.deleted && it.entryType == "login" }
+            val payload = JSONObject(row.payloadJson)
+            assertEquals(token.type, payload.getString("login_type"))
+            assertEquals(token.secret(""), payload.getString("password_plain"))
+            assertTrue(payload.getJSONArray("custom_fields").toString().contains(ApiTokenEntryFields.BASE))
+
+            prepareBitwardenHistory()
+            val target = bitwarden()
+            create(StorageTarget.Bitwarden(target.databaseId, null))
+            val vault = requireNotNull(db.bitwardenVaultDao().getVaultById(target.databaseId))
+            val upload = BitwardenSyncService(context).uploadLocalEntries(vault, accessToken, vaultKey)
+            assertEquals(takagi.ru.monica.bitwarden.service.UploadResult.Success(1, 0), upload)
+            val cipher = Json { ignoreUnknownKeys = true }.decodeFromString<CipherApiResponse>(remote.created.single().toString())
+            importedPasswords(target).forEach { db.passwordEntryDao().deletePasswordEntryById(it.id) }
+            CipherSyncProcessor(context).syncCipherFromServer(vault, cipher, vaultKey)
+            val downloaded = importedPasswords(target).single()
+            assertEquals(token.type, downloaded.loginType)
+            assertEquals(token.secret(""), security.decryptData(downloaded.password))
+            val fields = model.getCustomFieldsByEntryIdSync(downloaded.id)
+            assertEquals("localhost/v1", fields.single { it.title == ApiTokenEntryFields.BASE }.value)
+        }
+    }
+
     @Test fun multipleKeysKeepTheirTypeAndOrderInKeePassAndMdbx() = runBlocking {
         scenario { model ->
             val kdbx = keepass()
@@ -104,7 +156,7 @@ class ApiKeyStorageInstrumentedTest {
     }
 
     @Test fun bitwardenDownloadsBothKeysIntoTheSameApiCredential() = runBlocking {
-        scenario { model ->
+        scenario(loopback = true) { model ->
             prepareBitwardenHistory()
             val target = bitwarden()
             saveKeyPair(model, StorageTarget.Bitwarden(target.databaseId, null), "$prefix-BW")
@@ -199,7 +251,7 @@ class ApiKeyStorageInstrumentedTest {
     }
 
     @Test fun bitwardenEncryptedUploadAndFreshDownloadPreserveApiTypeAndClearableUrls() = runBlocking {
-        scenario { viewModel ->
+        scenario(loopback = true) { viewModel ->
             prepareBitwardenHistory()
             val target = bitwarden()
             val storage = StorageTarget.Bitwarden(target.databaseId, null)

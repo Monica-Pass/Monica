@@ -1533,7 +1533,7 @@ internal fun prepareVaultV2Candidates(
 	allItems: List<VaultV2Item>,
 	config: VaultV2VisibleListConfig,
 ): List<VaultV2Item> {
-	val filteredItems = allItems.asSequence().filter { !config.nativeOnly || it.nativeToken != null }.filter { item ->
+	val filteredItems = allItems.asSequence().filter { !config.nativeOnly || it.nativeToken != null || it.passwordEntry?.isApiTokenEntry() == true }.filter { item ->
 		item.matchesStorageFilter(
 			selection = config.storageSelection,
 			localCategoryIdsInScope = config.localCategoryIdsInScope,

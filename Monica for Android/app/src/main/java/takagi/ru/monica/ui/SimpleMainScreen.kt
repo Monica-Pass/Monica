@@ -590,7 +590,6 @@ fun SimpleMainScreen(
     onNavigateToNoteDetail: (Long) -> Unit = {},
     onNavigateToPasswordDetail: (Long) -> Unit = {},
     onNavigateToPasskeyDetail: (Long) -> Unit,
-    onCreateApiToken: (takagi.ru.monica.data.model.StorageTarget.Mdbx?) -> Unit = {},
     onOpenApiTokens: (Long?, String?) -> Unit = { _, _ -> },
     onNavigateToMdbxCommitHistory: (Long) -> Unit = {},
     onNavigateToBankCardDetail: (Long) -> Unit, // Add this
@@ -2071,7 +2070,6 @@ fun SimpleMainScreen(
                 }
                 BottomNavItem.Passwords -> {
                     PasswordTabPane(
-                    onCreateApiToken = onCreateApiToken,
                     onOpenApiTokens = onOpenApiTokens,
                         isCompactWidth = isCompactWidth,
                         wideListPaneWidth = wideListPaneWidth,

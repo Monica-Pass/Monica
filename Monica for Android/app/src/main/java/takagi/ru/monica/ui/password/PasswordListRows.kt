@@ -324,7 +324,7 @@ internal fun LazyListScope.passwordPageListRows(
                     },
                     onSwipeLeft = callback@ { password ->
                         if (!canInteract()) return@callback
-                        if (password.loginType == "API_TOKEN") {
+                        if (nativeTokens?.byDisplayId?.containsKey(password.id) == true) {
                             requestDeleteForCards(listOf(password.toPasswordPageCardItemUi()))
                         } else if (itemToDelete == null) {
                             haptic.performWarning()

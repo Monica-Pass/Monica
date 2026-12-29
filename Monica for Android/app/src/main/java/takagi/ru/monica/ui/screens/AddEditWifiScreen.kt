@@ -118,7 +118,6 @@ fun AddEditWifiScreen(
     onConsumePendingQrResult: () -> Unit = {},
     onScanQrCode: (() -> Unit)? = null,
     onNavigateBack: () -> Unit,
-    onNavigateToApiToken: () -> Unit = {},
     onNavigateToPassword: () -> Unit,
     onNavigateToBarcode: () -> Unit = onNavigateToPassword,
     onNavigateToSshKey: (() -> Unit)? = null,
@@ -129,7 +128,6 @@ fun AddEditWifiScreen(
         initialKeePassDatabaseId = initialKeePassDatabaseId, initialKeePassGroupPath = initialKeePassGroupPath,
         initialBitwardenVaultId = initialBitwardenVaultId, initialBitwardenFolderId = initialBitwardenFolderId,
         onNavigateBack = onNavigateBack, onSaveCompleted = onSaveCompleted,
-        onSwitchToApiToken = { onNavigateToApiToken() },
         pendingQrResult = pendingQrResult, onConsumePendingQrResult = onConsumePendingQrResult,
         onScanAuthenticatorQrCode = onScanQrCode, onSwitchToWifi = {},
         onSwitchToSshKey = { onNavigateToSshKey?.invoke() })

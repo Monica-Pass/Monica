@@ -396,7 +396,6 @@ fun AddEditPasswordScreen(
     onConsumePendingQrResult: () -> Unit = {},
     onScanAuthenticatorQrCode: (() -> Unit)? = null,
     onSaveCompleted: ((Long?) -> Unit)? = null,
-    onSwitchToApiToken: ((StorageTarget.Mdbx?) -> Unit)? = null,
     onSwitchToWifi: ((Long?) -> Unit)? = null,
     onSwitchToSshKey: ((Long?) -> Unit)? = null,
     onNavigateBack: () -> Unit
@@ -513,42 +512,46 @@ fun AddEditPasswordScreen(
     val draftRegistry = androidx.compose.runtime.saveable.LocalSaveableStateRegistry.current
     CompositionLocalProvider(androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides
         if (passwordId != null) null else draftRegistry) {
-    key(passwordId, selectedTemplate) {
-    PasswordEntryEditor(
-        source = source, sourceVerified = sourceVerified, settings = presentation, settingsManager = settingsManager,
-        viewModel = viewModel,
-        totpViewModel = totpViewModel,
-        bankCards = banks,
-        notesModel = notesModel,
-        localKeePassViewModel = localKeePassViewModel,
-        localMdbxViewModel = localMdbxViewModel,
-        mdbxDatabasesFallback = mdbxDatabasesFallback,
-        passwordId = passwordId,
-        initialDraft = initialDraft,
-        autofillPasswordUpdate = autofillPasswordUpdate,
-        forceShowAppBinding = forceShowAppBinding,
-        initialCategoryId = initialCategoryId,
-        initialStorageExplicit = initialStorageExplicit,
-        initialKeePassDatabaseId = initialKeePassDatabaseId,
-        initialKeePassGroupPath = initialKeePassGroupPath,
-        initialMdbxDatabaseId = initialMdbxDatabaseId,
-        initialMdbxFolderId = initialMdbxFolderId,
-        initialBitwardenVaultId = initialBitwardenVaultId,
-        initialBitwardenFolderId = initialBitwardenFolderId,
-        pendingQrResult = pendingQrResult,
-        initialLoginType = selectedTemplate,
-        onConsumePendingQrResult = onConsumePendingQrResult,
-        onScanAuthenticatorQrCode = onScanAuthenticatorQrCode,
-        onSaveCompleted = onSaveCompleted,
-        onSwitchToApiToken = onSwitchToApiToken,
-        onSwitchToWifi = onSwitchToWifi,
-        onSwitchToSshKey = onSwitchToSshKey,
-        onNavigateBack = onNavigateBack,
-        creationTargets = creationTargets,
-        deferReferenceLoading = passwordId == null || nativeEditorAuthorization != null,
-        onSwitchToGpg = { selectedTemplate = "GPG_KEY" },
-        onSwitchToApiKey = { selectedTemplate = "API_KEY" }
-    )
+    key(passwordId) {
+        val isEditing = passwordId != null && passwordId > 0
+        val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {
+            (if (isEditing) source?.inputs?.targets.orEmpty() else creationTargets).normalizedStorageTargets()
+        }
+        key(selectedTemplate) {
+            PasswordEntryEditor(
+                source = source, sourceVerified = sourceVerified, settings = presentation, settingsManager = settingsManager,
+                viewModel = viewModel,
+                totpViewModel = totpViewModel,
+                bankCards = banks,
+                notesModel = notesModel,
+                localKeePassViewModel = localKeePassViewModel,
+                localMdbxViewModel = localMdbxViewModel,
+                mdbxDatabasesFallback = mdbxDatabasesFallback,
+                passwordId = passwordId,
+                initialDraft = initialDraft,
+                autofillPasswordUpdate = autofillPasswordUpdate,
+                forceShowAppBinding = forceShowAppBinding,
+                initialCategoryId = initialCategoryId,
+                initialStorageExplicit = initialStorageExplicit,
+                initialKeePassDatabaseId = initialKeePassDatabaseId,
+                initialKeePassGroupPath = initialKeePassGroupPath,
+                initialMdbxDatabaseId = initialMdbxDatabaseId,
+                initialMdbxFolderId = initialMdbxFolderId,
+                initialBitwardenVaultId = initialBitwardenVaultId,
+                initialBitwardenFolderId = initialBitwardenFolderId,
+                pendingQrResult = pendingQrResult,
+                initialLoginType = selectedTemplate,
+                onConsumePendingQrResult = onConsumePendingQrResult,
+                onScanAuthenticatorQrCode = onScanAuthenticatorQrCode,
+                onSaveCompleted = onSaveCompleted,
+                onSwitchToWifi = onSwitchToWifi,
+                onSwitchToSshKey = onSwitchToSshKey,
+                onNavigateBack = onNavigateBack,
+                selectedStorageTargets = selectedStorageTargets,
+                deferReferenceLoading = passwordId == null || nativeEditorAuthorization != null,
+                onSwitchTemplate = { selectedTemplate = it.name }
+            )
+        }
     }
     }
 }
@@ -584,13 +587,11 @@ private fun PasswordEntryEditor(
     onConsumePendingQrResult: () -> Unit = {},
     onScanAuthenticatorQrCode: (() -> Unit)? = null,
     onSaveCompleted: ((Long?) -> Unit)? = null,
-    onSwitchToApiToken: ((StorageTarget.Mdbx?) -> Unit)? = null,
     onSwitchToWifi: ((Long?) -> Unit)? = null,
     onSwitchToSshKey: ((Long?) -> Unit)? = null,
-    creationTargets: List<StorageTarget>,
+    selectedStorageTargets: SnapshotStateList<StorageTarget>,
     deferReferenceLoading: Boolean = false,
-    onSwitchToGpg: () -> Unit,
-    onSwitchToApiKey: (StorageTarget) -> Unit,
+    onSwitchTemplate: (EntryTypeChipOption) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -799,9 +800,6 @@ private fun PasswordEntryEditor(
     var creditCardExpiry by rememberSaveable { mutableStateOf(entry?.creditCardExpiry.orEmpty()) }
     var creditCardCVV by rememberSaveable { mutableStateOf(entry?.creditCardCVV.orEmpty()) }
 
-    val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {
-        (if (isEditing) source?.inputs?.targets.orEmpty() else creationTargets).normalizedStorageTargets()
-    }
     val creationTarget = if (isEditing) null else selectedStorageTargets.firstOrNull()
     var categoryId by rememberSaveable {
         mutableStateOf(entry?.categoryId ?: (creationTarget as? StorageTarget.MonicaLocal)?.categoryId)
@@ -3100,10 +3098,12 @@ private fun PasswordEntryEditor(
                             embeddedContentSave = deferredEmbeddedSave,
                     originalIds = (if (usesProjectCredentialSave) allProjectOriginalIds else originalIds).takeIf { isEditing }.orEmpty(),
                     projectCredentials = if (usesProjectCredentialSave) {
+                        val values = if (templateDraft != null) normalizedPasswords else passwords
+                        val primaryPasswords = if (isApiKey) primaryProjectGroup.passwords else values.mapIndexed { index, value ->
+                            (primaryProjectGroup.passwords.getOrNull(index) ?: ProjectCredentialGroup.Password()).copy(value = value)
+                        }
                         listOf(primaryProjectGroup.copy(username = currentUsername, otp = currentAuthKey,
-                            passwords = if (isApiKey) primaryProjectGroup.passwords else passwords.mapIndexed { index, value ->
-                                (primaryProjectGroup.passwords.getOrNull(index) ?: ProjectCredentialGroup.Password()).copy(value = value)
-                            })) + extraCredentialGroups.sortedBy { visibleContentTokens().indexOf(ProjectCredentialGroup.token(it.id)) }
+                            passwords = primaryPasswords)) + extraCredentialGroups.sortedBy { visibleContentTokens().indexOf(ProjectCredentialGroup.token(it.id)) }
                     } else null,
                     commonEntry = commonEntry.copy(
                         replicaGroupId = currentReplicaGroupId.takeIf { isEditing }
@@ -3206,7 +3206,7 @@ private fun PasswordEntryEditor(
                         if (onSwitchToWifi != null) {
                             EntryTypeChip(
                                 modifier = Modifier.widthIn(max = typeControlMaxWidth),
-                                showApiToken = !isEditing && onSwitchToApiToken != null,
+                                showApiToken = !isEditing,
                                 showGpg = !isEditing,
                                 showApiKey = !isEditing,
                                 current = if (templateDraft != null) EntryTypeChipOption.valueOf(templateDraft!!.type) else if (isBarcodeMode) {
@@ -3218,11 +3218,8 @@ private fun PasswordEntryEditor(
                                     if (option == (templateDraft?.let { EntryTypeChipOption.valueOf(it.type) } ?: if (isBarcodeMode) EntryTypeChipOption.BARCODE else EntryTypeChipOption.PASSWORD)) Unit
                                     else if (templateNavigation != null && option != EntryTypeChipOption.PASSWORD && option != EntryTypeChipOption.BARCODE) templateNavigation(option, selectedStorageTargets.toList())
                                     else when (option) {
-                                        EntryTypeChipOption.API_KEY -> onSwitchToApiKey(
-                                            selectedStorageTargets.firstOrNull() ?: StorageTarget.MonicaLocal(null))
-                                        EntryTypeChipOption.GPG_KEY -> onSwitchToGpg()
-                                        EntryTypeChipOption.API_TOKEN -> onSwitchToApiToken?.invoke(
-                                            selectedStorageTargets.filterIsInstance<StorageTarget.Mdbx>().firstOrNull())
+                                        EntryTypeChipOption.API_KEY, EntryTypeChipOption.API_TOKEN,
+                                        EntryTypeChipOption.GPG_KEY -> onSwitchTemplate(option)
                                         EntryTypeChipOption.WIFI ->
                                             onSwitchToWifi(if (isEditing) passwordId else null)
                                         EntryTypeChipOption.SSH_KEY ->

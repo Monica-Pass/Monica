@@ -81,8 +81,7 @@ fun GpgKeyScreen(
         AddEditPasswordScreen(viewModel = passwords, passwordId = passwordId, initialLoginType = "GPG_KEY", initialDraft = seed,
             onNavigateBack = onBack, onSaveCompleted = onSaved,
             onSwitchToWifi = { onSelectType?.invoke(EntryTypeChipOption.WIFI) },
-            onSwitchToSshKey = { onSelectType?.invoke(EntryTypeChipOption.SSH_KEY) },
-            onSwitchToApiToken = { onSelectType?.invoke(EntryTypeChipOption.API_TOKEN) })
+            onSwitchToSshKey = { onSelectType?.invoke(EntryTypeChipOption.SSH_KEY) })
     }
 }
 

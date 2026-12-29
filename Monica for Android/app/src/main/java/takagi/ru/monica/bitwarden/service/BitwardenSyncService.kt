@@ -951,6 +951,7 @@ class BitwardenSyncService(
                     isSteamMaFileEntry -> LOGIN_TYPE_STEAM_MAFILE
                     // monica_login_type 是 Monica 写出侧的权威记录；SSO 值只出自非 SSH 分支。
                     customFields["monica_login_type"] == "SSO" -> "SSO"
+                    customFields["monica_login_type"] == "API_TOKEN" -> "API_TOKEN"
                     customFields["monica_login_type"] == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE
                     sshKeyData.isNotBlank() -> LOGIN_TYPE_SSH_KEY
                     else -> "PASSWORD"
@@ -1047,6 +1048,7 @@ class BitwardenSyncService(
                     takagi.ru.monica.data.model.GpgEntryFields.isGpg(customFields) -> "GPG_KEY"
                     isSteamMaFileEntry -> LOGIN_TYPE_STEAM_MAFILE
                     remoteSshKeyData.isNotBlank() -> LOGIN_TYPE_SSH_KEY
+                    customFields["monica_login_type"] == "API_TOKEN" -> "API_TOKEN"
                     customFields["monica_login_type"] == takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE -> takagi.ru.monica.data.model.LOGIN_TYPE_BARCODE
                     entry.loginType.equals(LOGIN_TYPE_STEAM_MAFILE, ignoreCase = true) -> "PASSWORD"
                     else -> entry.loginType

@@ -5,6 +5,13 @@ import takagi.ru.monica.data.CustomFieldDraft
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.utils.GpgKeyGenerator
 
+internal object ApiTokenEntryFields {
+    const val PROVIDER = "monica_api_token_provider"
+    const val BASE = "monica_api_token_base"
+
+    fun owns(name: String) = name == PROVIDER || name == BASE
+}
+
 /** Core fields only. Common content continues through the password editor's existing save pipeline. */
 data class TemplateCredentialDraft(val type: String, val values: Map<String, String> = emptyMap(),
     val originalWifi: String = "", val originalSsh: String = "") {
@@ -13,12 +20,17 @@ data class TemplateCredentialDraft(val type: String, val values: Map<String, Str
     fun change(key: String, value: String) = copy(values = values + (key to value))
     fun secret(fallback: String): String = when (type) {
         "API_KEY" -> value("key")
+        "API_TOKEN" -> value("token")
         "GPG_KEY" -> value("privateKey")
         "WIFI" -> value("password")
         else -> fallback // Imported SSH entries may also have an independent login password.
     }
     fun fields(existing: List<CustomFieldDraft>): List<CustomFieldDraft> = when (type) {
         "API_KEY" -> existing.filterNot { ApiKeyEntryFields.owns(it.title) } + ApiKeyEntryFields.encode(value("url"))
+        "API_TOKEN" -> existing.filterNot { ApiTokenEntryFields.owns(it.title) } + listOf(
+            CustomFieldDraft(title = ApiTokenEntryFields.PROVIDER, value = value("provider")),
+            CustomFieldDraft(title = ApiTokenEntryFields.BASE, value = value("api_base")),
+        ).filter { it.value.isNotBlank() }
         "GPG_KEY" -> existing.filterNot { GpgEntryFields.owns(it.title) } + GpgEntryFields.encode(
             GpgKeyGenerator.Key(value("publicKey"), value("privateKey"), value("fingerprint"), value("userId")))
         else -> existing
@@ -41,6 +53,7 @@ data class TemplateCredentialDraft(val type: String, val values: Map<String, Str
         // An endpoint is stored metadata, not a request to open a URL. Local hostnames,
         // placeholders and imported values must not prevent saving the credential.
         "API_KEY" -> value("key").isNotBlank()
+        "API_TOKEN" -> value("token").isNotBlank()
         "SSH_KEY" -> value("publicKeyOpenSsh").isNotBlank() || value("privateKeyOpenSsh").isNotBlank()
         "GPG_KEY" -> value("publicKey").isNotBlank()
         "WIFI" -> value("ssid").isNotBlank()
@@ -53,14 +66,17 @@ data class TemplateCredentialDraft(val type: String, val values: Map<String, Str
         if (value("privateKey").isNotBlank()) require(GpgKeyGenerator.parse(value("privateKey")).fingerprint == public.fingerprint)
     }
     companion object {
-        val types = setOf("API_KEY", "GPG_KEY", "SSH_KEY", "WIFI")
-        fun ownsField(name: String) = ApiKeyEntryFields.owns(name) || GpgEntryFields.owns(name)
+        val types = setOf("API_KEY", "API_TOKEN", "GPG_KEY", "SSH_KEY", "WIFI")
+        fun ownsField(name: String) = ApiKeyEntryFields.owns(name) || ApiTokenEntryFields.owns(name) || GpgEntryFields.owns(name)
         fun load(entry: PasswordEntry, fields: List<CustomFieldDraft>, requestedType: String = entry.loginType): TemplateCredentialDraft? {
             val map = fields.associate { it.title to it.value }
             val type = when { GpgEntryFields.isGpg(map) -> "GPG_KEY"; ApiKeyEntryFields.isApiKey(map) -> "API_KEY"; else -> requestedType }
             if (type !in types) return null
             val values = when (type) {
                 "API_KEY" -> mapOf("key" to entry.password, "url" to map[ApiKeyEntryFields.API_URL].orEmpty())
+                "API_TOKEN" -> mapOf("token" to entry.password,
+                    "provider" to map[ApiTokenEntryFields.PROVIDER].orEmpty(),
+                    "api_base" to map[ApiTokenEntryFields.BASE].orEmpty())
                 "GPG_KEY" -> mapOf("privateKey" to entry.password, "publicKey" to
                     if (fields.any { GpgEntryFields.owns(it.title) }) GpgEntryFields.publicKey(map) else "",
                     "fingerprint" to map[GpgEntryFields.FINGERPRINT].orEmpty(), "userId" to map[GpgEntryFields.USER_ID].orEmpty())
