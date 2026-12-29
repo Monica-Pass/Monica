@@ -17,7 +17,7 @@
 - 新建条目切换到「API 令牌」时保留已选的数据库和文件夹，使用通用表单保存，修复自动选中其他 MDBX 数据库的问题。
 - 通行密钥注册和登录统一核验调用应用、网站来源与服务域名，移除内置调试授权。USB/NFC 安全密钥操作前和返回结果前会复核网站委托授权。
 - 密码筛选菜单中的文件夹改用小圆角磁贴，相邻的短名称并排显示，长名称独占一行，超出整行时显示省略号。
-- 密码筛选菜单里的数据库单行和分页网格可平滑展开、收起，收起时下方分组跟随上移，避免中途留白。
+- 密码筛选菜单里的数据库单行和分页网格可平滑展开、收起，收起时下方分组跟随上移，避免中途留白。横向浏览数据库时，列表加载完成后会保留滑动位置。
 - 从密码页移动或复制本地文件夹时，可以选择同级和其他层级的文件夹。源文件夹及其子文件夹不会出现在目标列表中。 [#235](https://github.com/Monica-Pass/Monica/issues/235) · [#236](https://github.com/Monica-Pass/Monica/pull/236)
 - **浏览文件夹更方便。** 密码和保险库列表的路径栏更靠近标题。滚动密码列表时，首字母背景会随方向旋转变形。长路径自动折叠，点省略号可在圆角菜单里选择上级目录，数据库用主题色突出显示。远程 KeePass 和 MDBX 的同步状态与路径共用一行，轻点同步，长按查看收起的状态。
 - 筛选菜单按数据库、文件夹、快捷筛选和标签分区，重新打开时会恢复上次展开的分组或全部收起的状态。中间分组展开时保留小圆角，按住标题时去掉白色高亮，点击仍有震动反馈。数据库默认显示一行，可横向滚动，展开后每页最多显示五行。数据库和快捷筛选卡片改用小圆角。编辑时，文件夹行距和快捷筛选卡片间距都更紧凑。快捷筛选采用双栏布局，图标和名称排在同一行。长按磁贴任意位置左右或跨行拖动时，其他磁贴会滑动让位。多个标签可组合使用。
@@ -84,7 +84,7 @@
 - Switching a new entry to API Token keeps the selected databases and folders in the shared editor instead of automatically selecting an MDBX database.
 - Passkey registration and sign-in now verify the caller, website origin and relying party consistently. Debug builds lose default trust. USB/NFC security keys recheck delegated access before an operation and before returning its result.
 - Folder filters now use small rounded tiles. Short names sit side by side, while longer names get a full row and an ellipsis only if they still overflow.
-- The password filter menu now transitions smoothly between the database row and paged grid. The sections below move up as the grid collapses without leaving a blank gap.
+- The password filter menu now transitions smoothly between the database row and paged grid. The sections below move up as the grid collapses without leaving a blank gap. The database row keeps its horizontal scroll position when the password list finishes loading.
 - When moving or copying a local folder from the Passwords page, you can now choose a sibling or a folder at another level. The picker excludes the source folder and its descendants. [#235](https://github.com/Monica-Pass/Monica/issues/235) · [#236](https://github.com/Monica-Pass/Monica/pull/236)
 - **Navigate folders more easily.** The path now sits closer to the title in the password and vault lists. The letter badge turns as you scroll. Tap the ellipsis in a long path to choose a parent folder from a rounded menu that highlights the database in your theme color. Remote KeePass and MDBX sync status shares the path row. Tap to sync or hold to reveal a collapsed status.
 - The filter menu groups databases, folders, shortcuts and tags. It remembers the last open section or keeps all sections collapsed. Middle sections keep their small corners when expanded. Tapping a header still gives haptic feedback, and holding it no longer shows a white highlight. Databases appear in a horizontally scrollable row by default. Expand the section to browse up to five rows per page. You can combine multiple tags. Database and quick filter tiles have smaller corners. In edit mode, folder rows and quick filter tiles sit closer together. Quick filters appear in two columns with each icon and label on one line. Long-press anywhere on a tile and drag it across or between rows. The other tiles slide out of the way.

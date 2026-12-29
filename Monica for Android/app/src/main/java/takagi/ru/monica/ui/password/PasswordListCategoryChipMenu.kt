@@ -139,18 +139,16 @@ internal fun PasswordListCategoryChipMenu(
                     onToggleAggregateType = onToggleAggregateType,
                 )?.let { item to it }
             }
-            key(hideFolderData) {
-                CompactPasswordFilters(databases, categories, if (hideFolderData) emptyList() else quickFolderShortcuts,
-                    choices, tagOptions, groupEditor, onDismiss,
-                    uiState, onExternalFolderChanged,
-                    onCreate = onCreateCategory?.let { create -> { onDismiss(); create() } },
-                    onMove = { from, to ->
-                        val items = choices.map { it.first }
-                        val reordered = mergeVisibleQuickFilterOrder(quickFilterState.order, reorderList(items, from, to))
-                        quickFilterState.onOrderChange(reordered)
-                        onQuickFilterItemsOrderChange(reordered)
-                    })
-            }
+            CompactPasswordFilters(databases, categories, if (hideFolderData) emptyList() else quickFolderShortcuts,
+                choices, tagOptions, groupEditor, onDismiss,
+                uiState, onExternalFolderChanged, hideFolderData,
+                onCreate = onCreateCategory?.let { create -> { onDismiss(); create() } },
+                onMove = { from, to ->
+                    val items = choices.map { it.first }
+                    val reordered = mergeVisibleQuickFilterOrder(quickFilterState.order, reorderList(items, from, to))
+                    quickFilterState.onOrderChange(reordered)
+                    onQuickFilterItemsOrderChange(reordered)
+                })
         } else {
             val moduleDragState = rememberCategoryMenuModuleDragState(topModulesOrder)
             BindCategoryMenuModuleDragState(
@@ -296,6 +294,7 @@ private fun CompactPasswordFilters(
     onDismiss: () -> Unit,
     uiState: PasswordCategoryMenuUiState,
     onExternalFolderChanged: (ExternalFolderTarget) -> Unit,
+    hideFolderData: Boolean,
     onCreate: (() -> Unit)?,
     onMove: (Int, Int) -> Unit,
 ) {
@@ -336,7 +335,8 @@ private fun CompactPasswordFilters(
             else FilterGroup.entries.firstOrNull { it.name == saved } ?: FilterGroup.Quick
         )
     }
-    var external by remember(root) { mutableStateOf<ExternalFolderTarget?>(null) }
+    // Discard folder actions on lock without recreating the database row when loading finishes.
+    var external by remember(root, hideFolderData) { mutableStateOf<ExternalFolderTarget?>(null) }
     val properties = (external as? ExternalFolderTarget.KeePass)?.let {
         groupEditor(CategoryFilter.KeePassGroupFilter(it.databaseId, it.path, it.uuid))
     }

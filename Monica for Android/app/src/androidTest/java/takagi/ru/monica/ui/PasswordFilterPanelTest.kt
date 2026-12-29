@@ -37,6 +37,7 @@ class PasswordFilterPanelTest {
     private val favorite = mutableStateOf(false)
     private val open = mutableStateOf(true)
     private val filter = mutableStateOf<CategoryFilter>(CategoryFilter.All)
+    private val hideFolderData = mutableStateOf(false)
     private val scale = mutableStateOf(1f)
     private val dark = mutableStateOf(false)
     private val fontScale = mutableStateOf(1f)
@@ -84,6 +85,7 @@ class PasswordFilterPanelTest {
                 PasswordFilterPanel(open.value, { open.value = false }) {
                 PasswordListCategoryChipMenu(
                     compact = compact,
+                    hideFolderData = hideFolderData.value,
                     tagMenu = { if (compact) takagi.ru.monica.ui.password.PasswordTagMenu(sequenceOf("blue", "gold"), tags) else null },
                     currentFilter = filter.value,
                     keepassDatabases = databases,
@@ -260,6 +262,27 @@ class PasswordFilterPanelTest {
         } finally {
             compose.mainClock.autoAdvance = true
         }
+    }
+
+    @Test fun loadingFoldersKeepsTheDatabaseRowWhereTheUserScrolled() {
+        databases = (1..16).map { LocalKeePassDatabase(id = it.toLong(), name = "Vault $it", filePath = "test-$it") }
+        filter.value = CategoryFilter.KeePassDatabase(14L)
+        hideFolderData.value = true
+        show(compact = true)
+        compose.onNodeWithText("Vault 14").assertIsSelected()
+        val row = compose.onNodeWithTag("compact_database_row")
+        row.performScrollToIndex(0)
+        val first = compose.onNodeWithText("Vault 1")
+        val left = first.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.left
+
+        compose.runOnIdle { hideFolderData.value = false }
+        assertEquals(left, first.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.left, 1f)
+        compose.onNodeWithText(context.getString(R.string.keepass_native_groups)).performScrollTo().performClick()
+        compose.onNodeWithText("Work").assertIsDisplayed()
+        compose.runOnIdle { hideFolderData.value = true }
+        compose.onNodeWithText("Work").assertDoesNotExist()
+        assertEquals(left, first.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.left, 1f)
+        compose.runOnIdle { assertEquals(CategoryFilter.KeePassDatabase(14L), filter.value) }
     }
 
     @Test fun compactDatabasesScrollInOneRowAndExpandToFiveRowsPerPage() {
