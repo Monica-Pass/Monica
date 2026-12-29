@@ -135,6 +135,20 @@ jobs:
           # Gradle builds the Android bridge at the app's minimum API level.
           ./gradlew :app:buildMonicaRustJniFromSource --no-daemon --stacktrace
 
+      # Robolectric resolves its Android SDKs outside the Gradle cache.
+      - name: Read Robolectric version
+        id: robolectric
+        run: |
+          version=$(sed -n "s/.*'org.robolectric:robolectric:\([^']*\)'.*/\1/p" app/build.gradle)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Robolectric Android SDKs
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-android-all-instrumented-${{ steps.robolectric.outputs.version }}
+
       - name: Verify nearby sync with real Room and host JNI
         run: bash ../.github/scripts/android-unit-tests.sh --tests 'takagi.ru.monica.lansync.*'
 

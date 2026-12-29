@@ -2,21 +2,33 @@
 set -euo pipefail
 
 args=(:app:testDebugUnitTest --stacktrace --no-daemon "$@")
-./gradlew "${args[@]}" && exit 0
+mirror=https://maven-central.storage-download.googleapis.com/maven2
+JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Drobolectric.dependency.repo.url=$mirror" \
+    ./gradlew "${args[@]}" && exit 0
 
-# Robolectric fetches SDK jars outside Gradle. Retry only Maven Central throttling.
-python3 - <<'PY'
+# Retry only when all failures are SDK download errors from the mirror.
+python3 - "$mirror" <<'PY'
 from pathlib import Path
+import sys
 import xml.etree.ElementTree as ET
 
 reports = Path('app/build/test-results/testDebugUnitTest')
-failures = [failure.text or '' for report in reports.glob('TEST-*.xml')
-            for failure in ET.parse(report).iterfind('.//failure')]
-if not failures or not all('429 for URL: https://repo1.maven.org/maven2/org/robolectric/' in failure
-                           for failure in failures):
+sdk_url = sys.argv[1] + '/org/robolectric/android-all-instrumented/'
+
+
+def download_error(trace):
+    return any(
+        sdk_url in line and ('java.io.IOException:' in line or 'java.io.FileNotFoundException:' in line)
+        for line in trace.splitlines()
+    )
+
+
+failures = [node.text or '' for report in reports.glob('TEST-*.xml')
+            for node in ET.parse(report).iter() if node.tag in ('failure', 'error')]
+if not failures or not all(map(download_error, failures)):
     raise SystemExit(1)
 PY
 
-echo 'Robolectric hit HTTP 429. Retrying once via repo.maven.apache.org.'
+echo 'Robolectric SDK download failed. Retrying once via repo.maven.apache.org.'
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
 ./gradlew "${args[@]}"
