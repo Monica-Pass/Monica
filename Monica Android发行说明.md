@@ -36,7 +36,7 @@
 - Steam 支持从令牌页或账号详情刷新登录状态，区分网络故障与登录过期。扫码和待批准登录共用核对界面，「记住此设备」默认关闭。确认请求支持预览、筛选和批量处理；库存可筛选可交易、可上架物品，并显示 Steam 提供的 CS2 磨损信息；市场分开显示买家支付和卖家实收。三个页面可切换账号、返回令牌页或添加账号。本地库配对后可手动发起 Wi-Fi 同步。 [#215](https://github.com/Monica-Pass/Monica/issues/215#issuecomment-7813324659) · [#224](https://github.com/Monica-Pass/Monica/issues/224)
 - 调整验证器标准卡片与双列磁贴，统一进度条模式减少留白，大字号下也能看到账号和下一组验证码。 [#227](https://github.com/Monica-Pass/Monica/pull/227)
 - 点击顶部菜单、搜索按钮或菜单项，展开或收起密码堆叠，以及展开卡叠时，都会按设置的强度震动一次。浏览文件夹、点击路径栏或同步按钮、修改分组属性和选择图标时也有触觉反馈。可在设置中关闭。
-- 开启验证器震动后，验证码到期前的最后 5 秒会按设置的触觉反馈强度每秒震动一次。快速切回页面时会跳过间隔过短的提醒。
+- 验证器最后 5 秒的震动提醒更明显，每秒只震一次，强档持续稍久。多个验证码同时到期或快速切回页面时会跳过重复提醒。
 
 ### 数据库同步与性能
 
@@ -94,7 +94,7 @@
 - Check Steam sign-in status from the authenticator or account details, with separate messages for network failures and expired sessions. QR and pending sign-ins share a review screen, with **Remember this device** off by default. Confirmations support previews, filters and batch actions. Inventory filters tradable and marketable items and shows CS2 wear when Steam provides it. Market lists show what buyers pay and sellers receive. All three pages can switch accounts, return to the authenticator or add an account. Paired devices can trigger manual Wi-Fi sync for the local vault. [#215](https://github.com/Monica-Pass/Monica/issues/215#issuecomment-7813324659) · [#224](https://github.com/Monica-Pass/Monica/issues/224)
 - Standard authenticator cards and two-column tiles use space more efficiently, keeping the account and next code visible at larger font sizes. [#227](https://github.com/Monica-Pass/Monica/pull/227)
 - Get one haptic tap at your chosen strength when you use top bar menus or search buttons, expand or collapse a password stack, or open a wallet stack. The same feedback applies when navigating folders and breadcrumbs, tapping sync, editing group properties or choosing icons. You can turn it off in Settings.
-- With authenticator reminders enabled, you get one tap per second at your chosen haptic strength during the final five seconds. Returning to the list skips taps that would come too close together.
+- Authenticator reminders now give one more noticeable pulse per second in the final five seconds, with a slightly longer pulse on the strong setting. Codes expiring together and quick returns to the list share the same reminder.
 
 ### Database sync and performance
 

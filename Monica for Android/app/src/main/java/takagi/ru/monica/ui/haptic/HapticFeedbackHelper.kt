@@ -105,6 +105,11 @@ class HapticFeedbackHelper(
         performSliderTick()
     }
 
+    /** Keep the original 50 ms pulse, with one beat per countdown second. */
+    fun performCountdownTick() {
+        performCustomVibration(duration = if (strength >= 2) 70L else 50L)
+    }
+
     /**
      * 下拉手势达到操作阈值时的反馈。
      *
