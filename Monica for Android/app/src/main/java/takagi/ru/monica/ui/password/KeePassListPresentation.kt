@@ -45,9 +45,11 @@ internal fun rememberKeePassListRead(
     val lifecycleState by lifecycle.currentStateAsState()
     val visible = unlocked && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     var retry by remember { mutableIntStateOf(0) }
-    val request = remember(databaseId, versions[databaseId], generation, visible, retry) { Any() }
+    val request = remember(store, databaseId, versions[databaseId], generation, visible, retry) { Any() }
     var completed by remember(request) { mutableStateOf(false) }
-    var saved by remember(request) { mutableStateOf<KeePassMonicaPasswordStore.Snapshot?>(null) }
+    var saved by remember(request) {
+        mutableStateOf(if (visible) store?.peekEditorReturn(databaseId) else null)
+    }
     var failed by remember(request) { mutableStateOf(false) }
     var showUnlock by remember(request) { mutableStateOf(false) }
     val snapshots = store?.presentationSnapshots?.collectAsState()?.value.orEmpty()

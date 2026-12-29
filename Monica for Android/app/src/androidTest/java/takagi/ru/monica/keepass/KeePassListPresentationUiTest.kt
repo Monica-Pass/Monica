@@ -91,14 +91,24 @@ class KeePassListPresentationUiTest {
     @Test fun savedListIsSingleUseAndCannotCrossSelectionBackgroundOrLock() = runBlocking {
         fixture { model, local, id, _ ->
             val store = requireNotNull(model.monicaKeePassStore)
-            val row = store.refresh(id).rows.first()
-            val edited = requireNotNull(store.get(row.id, forEdit = true)).copy(title = "Saved revision")
+            val previous = store.refresh(id)
+            val root = KeePassPasswordNativeScope(id)
+            val starred = root.copy(starred = true)
+            val row = previous.rows.first()
+            assertSame(store.filterScope(previous.rows, root), store.cachedScopeRows(previous, root))
+            assertTrue(store.filterScope(previous.rows, starred).isEmpty())
+            val edited = requireNotNull(store.get(row.id, forEdit = true)).copy(title = "Saved revision", isFavorite = true)
             val saved = store.save(id, listOf(edited), emptyMap()).single()
+            val current = store.presentationSnapshots.value.getValue(id)
+            assertNull(store.cachedScopeRows(previous, root))
+            assertEquals(listOf(saved), store.cachedScopeRows(current, starred))
             val wasForeground = Mdbx2NativeReadSessions.isForeground
             Mdbx2NativeReadSessions.updateForeground(true)
             try {
                 store.prepareEditorReturn(saved.id)
-                assertSame(store.presentationSnapshots.value.getValue(id), store.takeEditorReturn(id))
+                assertSame(current, store.peekEditorReturn(id))
+                assertSame(current, store.takeEditorReturn(id))
+                assertNull(store.peekEditorReturn(id))
                 assertNull(store.takeEditorReturn(id))
                 store.prepareEditorReturn(saved.id)
                 assertNull(store.takeEditorReturn(id + 1))
@@ -109,7 +119,9 @@ class KeePassListPresentationUiTest {
                 assertNull(store.takeEditorReturn(id))
                 store.prepareEditorReturn(saved.id)
                 compose.runOnIdle { local.lockKeePassDatabase(id) }
+                assertNull(store.peekEditorReturn(id))
                 assertNull(store.takeEditorReturn(id))
+                assertNull(store.cachedScopeRows(current, root))
             } finally {
                 if (!wasForeground) Mdbx2NativeReadSessions.updateForeground(false)
             }

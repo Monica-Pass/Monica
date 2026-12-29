@@ -388,9 +388,14 @@ fun PasswordListContent(
         }
         return
     }
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val searching = searchQuery.isNotBlank()
+    val cachedRows = if (snapshot != null && nativeScope != null && !searching) {
+        viewModel.monicaKeePassStore?.cachedScopeRows(snapshot, nativeScope)
+    } else null
     // Restart for each snapshot and scope without hashing the entire vault on every recomposition.
-    val nativeRowsKey = remember(snapshot, nativeScope) { Any() }
-    val nativeRows = key(nativeRowsKey) {
+    val nativeRowsKey = remember(snapshot, nativeScope, searching) { Any() }
+    val nativeRows = cachedRows ?: key(nativeRowsKey) {
         produceState<List<PasswordEntry>?>(null) {
             if (snapshot != null && nativeScope != null) {
                 val scoped = withContext(Dispatchers.Default) {
@@ -404,7 +409,6 @@ fun PasswordListContent(
     val passwordEntriesReady by viewModel.passwordEntriesReady.collectAsState()
     val allPasswords by viewModel.allPasswordsForUi.collectAsState()
     val allPasswordsReady by viewModel.allPasswordsForUiReady.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val categoriesReady by viewModel.categoriesReady.collectAsState()
     val currentFilter = nativeFilter

@@ -223,8 +223,16 @@ class KeePassMonicaUiInstrumentedTest {
         KeePassDeleteInvestigationTest().scenario { model, _, id, room, _ ->
             model.holdNativeKeePassRead(id).use {
                 select(model, id)
-                val row = model.passwordEntries.value.first().copy(password = "C2|literal-original-secret")
-                val copy = model.buildEncryptedPasswordCopy(row, takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget.Uncategorized)
+                val original = model.passwordEntries.value.first()
+                val target = takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget.Uncategorized
+                val literal = "C2|literal-original-secret"
+                model.getRawPasswordEntryById(original.id, true)
+                assertEquals(original.id, save(model, original, listOf(literal)))
+                assertTrue(runCatching { model.buildEncryptedPasswordCopy(original, target) }
+                    .exceptionOrNull() is IllegalStateException)
+                val row = requireNotNull(model.getRawPasswordEntryById(original.id))
+                assertEquals(literal, row.password)
+                val copy = model.buildEncryptedPasswordCopy(row, target)
                 assertNotEquals(row.password, copy.password)
                 val done = CompletableDeferred<Long?>()
                 withContext(Dispatchers.Main) { model.addPasswordEntryWithResult(copy, skipCategoryBinding = true, passwordAlreadyEncrypted = true) { done.complete(it) } }
