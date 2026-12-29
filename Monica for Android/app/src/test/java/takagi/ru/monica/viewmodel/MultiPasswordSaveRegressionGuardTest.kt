@@ -316,8 +316,9 @@ class MultiPasswordSaveRegressionGuardTest {
             pickerSource.contains("getMdbxFolders: (Long) -> Flow<List<MdbxStoredFolderEntry>>") &&
                 pickerSource.contains("val mdbxFoldersByDatabase") &&
                 pickerSource.contains("getMdbxFolders(database.id).collectAsState") &&
-                pickerSource.contains("StorageTarget.Mdbx(source.database.id, folder.folderId)") &&
-                pickerSource.contains("mdbxFolderDisplayLabel(folder, folders)") &&
+                pickerSource.contains("mdbxAddresses(mdbxFoldersByDatabase[source.database.id].orEmpty())") &&
+                pickerSource.contains("StorageTarget.Mdbx(source.database.id, id)") &&
+                pickerSource.contains("FolderTreeRow(") &&
                 addPasswordSource.contains("getMdbxFolders = viewModel::getMdbxFolders")
         )
         assertTrue(
@@ -1912,7 +1913,7 @@ class MultiPasswordSaveRegressionGuardTest {
                 moveSheetSource.contains("fun stageTarget(") &&
                 moveSheetSource.contains("fun confirmSelectedTarget()") &&
                 moveTargetListBody.contains("stageTarget(target.target, target.label)") &&
-                moveSheetSource.contains("onClick = ::confirmSelectedTarget") &&
+                moveSheetSource.contains("onClick = hapticClick(::confirmSelectedTarget)") &&
                 moveSheetSource.contains("enabled = selectedTarget.value in availableTargets") &&
                 moveSheetSource.contains("pendingConfirmation.value === request") &&
                 moveSheetSource.contains("canConfirmTarget(target)") &&
