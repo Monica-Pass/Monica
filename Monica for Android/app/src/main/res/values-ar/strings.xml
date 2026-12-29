@@ -4345,4 +4345,5 @@
     <string name="send_edit_invalid">تحقق من حد الوصول والتواريخ. يجب أن يتم الحذف خلال 31 يومًا ولا يمكن أن يتبعه انتهاء الصلاحية.</string>
     <string name="send_edit_failed">تعذر حفظ الإرسال. قم بالتحديث والتحقق من حالته الحالية قبل إعادة المحاولة.</string>
     <string name="send_edit_unsupported_auth">يستخدم هذا الإرسال طريقة وصول لا يمكن تغييرها هنا.</string>
+    <string name="wallet_empty_description">لا توجد عناصر لعرضها</string>
 </resources>

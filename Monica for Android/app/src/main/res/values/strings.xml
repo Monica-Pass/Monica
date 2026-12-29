@@ -4679,4 +4679,5 @@
     <string name="send_edit_invalid">Check the access limit and dates. Deletion must be within 31 days and expiration cannot follow it.</string>
     <string name="send_edit_failed">Send could not be saved. Refresh and check its current state before retrying.</string>
     <string name="send_edit_unsupported_auth">This Send uses an access method that cannot be changed here.</string>
+    <string name="wallet_empty_description">No items to display</string>
 </resources>

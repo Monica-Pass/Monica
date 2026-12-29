@@ -4325,4 +4325,5 @@
     <string name="wallet_pass_website">網站</string>
     <string name="wallet_rewards_card">積分卡</string>
     <string name="wallet_travel_pass">旅行票證</string>
+    <string name="wallet_empty_description">沒有可顯示的項目</string>
 </resources>

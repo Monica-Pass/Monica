@@ -4340,4 +4340,5 @@
     <string name="send_edit_invalid">Periksa batas akses dan tanggal. Penghapusan harus dalam waktu 31 hari dan masa berlakunya tidak dapat menyusul.</string>
     <string name="send_edit_failed">Pengiriman tidak dapat disimpan. Segarkan dan periksa statusnya saat ini sebelum mencoba lagi.</string>
     <string name="send_edit_unsupported_auth">Pengiriman ini menggunakan metode akses yang tidak dapat diubah di sini.</string>
+    <string name="wallet_empty_description">Tidak ada item untuk ditampilkan</string>
 </resources>

@@ -4330,4 +4330,5 @@
     <string name="wallet_rewards_card">积分卡</string>
     <string name="wallet_travel_pass">出行票证</string>
     <string name="wallet_work_contact">工作联系</string>
+    <string name="wallet_empty_description">暂无可示之条目</string>
 </resources>

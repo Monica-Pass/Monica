@@ -4654,4 +4654,5 @@
     <string name="wallet_rewards_card">Prämienkarte</string>
     <string name="wallet_travel_pass">Reisepass</string>
     <string name="wallet_work_contact">Arbeitskontakt</string>
+    <string name="wallet_empty_description">Keine Einträge zum Anzeigen</string>
 </resources>
