@@ -6,6 +6,10 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.exceptions.CreateCredentialUnknownException
+import androidx.credentials.exceptions.GetCredentialUnknownException
+import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
@@ -15,6 +19,8 @@ import org.junit.*
 import org.junit.Assert.*
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordDatabase
+import takagi.ru.monica.data.PasskeyEntry
+import java.util.UUID
 import takagi.ru.monica.passkey.*
 
 /** Uses the emulator's real installed Chromium certificate, never a production allowlist override. */
@@ -156,6 +162,102 @@ class HardwareBrowserTrustDeviceTest {
             compose.onNodeWithTag("hardware-error").assertExists()
         }
     }
+    @Test fun nativeOriginComesFromTheInstalledCertificateAndAcceptsNoDelegatedHash() {
+        val signing = context.packageManager.getPackageInfo(
+            context.packageName, PackageManager.GET_SIGNING_CERTIFICATES,
+        ).signingInfo!!
+        val caller = androidx.credentials.provider.CallingAppInfo(context.packageName, signing)
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(signing.apkContentsSigners.single().toByteArray())
+        val origin = "android:apk-key-hash:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
+        val verdict = PasskeyRequestValidator.validate(context, "{}", "example.com", caller)
+        assertEquals(origin, verdict.resolvedOrigin)
+        assertFalse(verdict.strictBlock)
+        assertNull(verdict.delegatedOrigin)
+        val web = """{"origin":"https://example.com"}"""
+        assertTrue(PasskeyRequestValidator.validate(context, web, "example.com", caller).strictBlock)
+        assertTrue(PasskeyRequestValidator.validate(context, "{}", "example.com", caller, ByteArray(32)).strictBlock)
+    }
+
+    @Test fun unapprovedDelegationRejectsSoftwareRegistrationAndSignInWithoutWriting() {
+        val signing = context.packageManager.getPackageInfo(
+            browser.packageName, PackageManager.GET_SIGNING_CERTIFICATES,
+        ).signingInfo!!
+        val caller = android.service.credentials.CallingAppInfo(browser.packageName, signing, "https://example.com")
+        val dao = PasswordDatabase.getDatabase(context).passkeyDao()
+        val before = runBlocking { dao.getAllPasskeysSync() }
+        val createJson = """{"challenge":"AQIDBA","rp":{"id":"example.com","name":"Example"},"user":{"id":"BQYH","name":"fixture","displayName":"Fixture"},"pubKeyCredParams":[{"type":"public-key","alg":-7}]}"""
+        val create = CreatePublicKeyCredentialRequest(createJson, clientDataHash = ByteArray(32))
+        val registration = Intent(context, PasskeyCreateActivity::class.java)
+            .putExtra("android.service.credentials.extra.CREATE_CREDENTIAL_REQUEST",
+                android.service.credentials.CreateCredentialRequest(caller, create.type, create.credentialData))
+        ActivityScenario.launchActivityForResult<PasskeyCreateActivity>(registration).use {
+            val error = PendingIntentHandler.retrieveCreateCredentialException(it.result.resultData)
+            assertTrue(error is CreateCredentialUnknownException)
+            assertEquals("Passkey request validation failed", error?.message)
+        }
+        val id = UUID.randomUUID().toString()
+        val row = PasskeyEntry(
+            credentialId = id, rpId = "example.com", rpName = "Example", userId = "BQYH",
+            userName = "fixture", userDisplayName = "Fixture", publicKey = "synthetic", privateKeyAlias = "fixture-$id",
+        )
+        val recordId = runBlocking { dao.insertCopy(row) }
+        try {
+            val json = """{"challenge":"AQIDBA","rpId":"example.com"}"""
+            val option = GetPublicKeyCredentialOption(json, clientDataHash = ByteArray(32))
+            val platform = android.service.credentials.GetCredentialRequest(caller, listOf(
+                android.credentials.CredentialOption.Builder(option.type, option.requestData, option.candidateQueryData).build(),
+            ))
+            val signIn = Intent(context, PasskeyAuthActivity::class.java)
+                .putExtra("android.service.credentials.extra.GET_CREDENTIAL_REQUEST", platform)
+                .putExtra(MonicaCredentialProviderService.EXTRA_REQUEST_JSON, json)
+                .putExtra(MonicaCredentialProviderService.EXTRA_CREDENTIAL_ID, id)
+                .putExtra(MonicaCredentialProviderService.EXTRA_RECORD_ID, recordId)
+            ActivityScenario.launchActivityForResult<PasskeyAuthActivity>(signIn).use {
+                val error = PendingIntentHandler.retrieveGetCredentialException(it.result.resultData)
+                assertTrue(error is GetCredentialUnknownException)
+                assertEquals("Passkey request validation failed", error?.message)
+            }
+            assertEquals(row.copy(id = recordId), runBlocking { dao.getPasskeyByRecordId(recordId) })
+        } finally {
+            runBlocking { dao.deleteByRecordId(recordId) }
+        }
+        assertEquals(before, runBlocking { dao.getAllPasskeysSync() })
+    }
+
+    @Test fun revocationWhileHardwareRequestIsOpenDiscardsItsLateResult() {
+        assertTrue(TrustedBrowsers.setTrusted(context, browser, true))
+        val signing = context.packageManager.getPackageInfo(
+            browser.packageName, PackageManager.GET_SIGNING_CERTIFICATES,
+        ).signingInfo!!
+        val caller = android.service.credentials.CallingAppInfo(browser.packageName, signing, "https://example.com")
+        val json = """{"challenge":"AQIDBA","rpId":"example.com"}"""
+        val option = GetPublicKeyCredentialOption(json, clientDataHash = ByteArray(32))
+        val platform = android.service.credentials.GetCredentialRequest(caller, listOf(
+            android.credentials.CredentialOption.Builder(option.type, option.requestData, option.candidateQueryData).build(),
+        ))
+        val target = Intent(context, HardwareSecurityKeyActivity::class.java)
+            .setAction(HardwareSecurityKeyActivity.ACTION_GET)
+            .putExtra("android.service.credentials.extra.GET_CREDENTIAL_REQUEST", platform)
+        ActivityScenario.launchActivityForResult<HardwareSecurityKeyActivity>(target).use { scenario ->
+            compose.waitUntil(5000) {
+                var ready = false
+                scenario.onActivity { ready = state(it).request != null }
+                ready
+            }
+            assertTrue(TrustedBrowsers.setTrusted(context, browser, false))
+            scenario.onActivity { activity ->
+                val complete = HardwareSecurityKeyActivity::class.java.getDeclaredMethod(
+                    "returnCredential", String::class.java, Boolean::class.javaPrimitiveType,
+                ).apply { isAccessible = true }
+                complete.invoke(activity, """{"id":"AQI","rawId":"AQI","type":"public-key","response":{"signature":"AQI"}}""", false)
+            }
+            assertEquals(android.app.Activity.RESULT_CANCELED, scenario.result.resultCode)
+            val error = PendingIntentHandler.retrieveGetCredentialException(scenario.result.resultData)
+            assertTrue(error is androidx.credentials.exceptions.GetCredentialCancellationException)
+        }
+    }
+
     private fun state(activity: HardwareSecurityKeyActivity): HardwareKeyUiState =
         (HardwareSecurityKeyActivity::class.java.getDeclaredField("state\$delegate").apply { isAccessible = true }.get(activity) as State<*>).value as HardwareKeyUiState
 }

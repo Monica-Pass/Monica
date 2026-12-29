@@ -21,8 +21,7 @@ class HardwareWebAuthn(val json: JSONObject, val rpId: String, val origin: Strin
             put("challenge", encode(challenge)); put("origin", origin); put("crossOrigin", false)
         }.toString().replace("\\/", "/")
         clientHash = suppliedHash?.copyOf() ?: FidoCommands.hashClientData(clientJson!!)
-        val requestedOrigin = json.optString("origin")
-        if (!(requestedOrigin.isEmpty() || requestedOrigin.removeSuffix("/") == origin)) {
+        if (!HardwareRequestOrigin.matchesRequestOrigin(json, origin)) {
             rejected(HardwareRequestFailure.ORIGIN_MISMATCH)
         }
         val extensions = json.optJSONObject("extensions")

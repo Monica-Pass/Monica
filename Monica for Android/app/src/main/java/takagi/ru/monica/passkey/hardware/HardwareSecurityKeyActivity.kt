@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.credentials.*
 import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -38,6 +39,7 @@ import takagi.ru.monica.utils.ScreenshotProtectionUtil
 
 class HardwareSecurityKeyActivity : FragmentActivity() {
     private var state by mutableStateOf(HardwareKeyUiState())
+    private var providerCaller: CallingAppInfo? = null
     private var transport: FidoTransport? = null
     private var job: Job? = null
     private var awaitingDevice: Int? = null
@@ -164,6 +166,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
                     cancelAndFinish()
                     return@launch
                 }
+                providerCaller = caller
                 state = state.copy(request = request, requestError = null, error = null, busy = false)
                 // Release the loading job before connect/disconnect replaces the active job.
                 job = null
@@ -273,9 +276,21 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         withContext(Dispatchers.Main) { if (transport === active && canUseHardware()) state = state.copy(credentials = snapshot) }
     }
 
+    // Native callers already passed app association. Delegated grants can change while a key is connected.
+    private fun stillAuthorized(request: HardwareWebAuthn): Boolean {
+        val caller = providerCaller ?: return false
+        if (!caller.isOriginPopulated()) return request.origin.startsWith("android:apk-key-hash:")
+        val current = PasskeyBrowserOrigin.read(this, caller, PasskeyBrowserOrigin.Scope.HARDWARE) ?: return false
+        return PasskeyBrowserOrigin.validateDelegatedOrigin(this, current, request.rpId) == request.origin
+    }
+
     private fun perform() {
         val request = state.request ?: return
         operation { active, info, pin ->
+            if (!stillAuthorized(request)) {
+                withContext(Dispatchers.Main) { if (transport === active) cancelAndFinish() }
+                return@operation
+            }
             if (request.create) {
                 val response = request.register(active, info, pin.ifEmpty { null })
                 withContext(Dispatchers.Main) { if (transport === active && Build.VERSION.SDK_INT >= 34) returnCredential(response, true) }
@@ -292,7 +307,25 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
 
     @RequiresApi(34)
     private fun returnCredential(json: String, create: Boolean) {
-        if (!canUseHardware()) { cancelAndFinish(); return }
+        val request = state.request
+        if (!canUseHardware() || request == null || request.create != create) {
+            cancelAndFinish()
+            return
+        }
+        val responseEpoch = epoch
+        lifecycleScope.launch {
+            val authorized = withContext(Dispatchers.IO) { stillAuthorized(request) }
+            if (responseEpoch != epoch || state.request !== request || isFinishing) return@launch
+            if (!authorized || !canUseHardware()) {
+                cancelAndFinish()
+                return@launch
+            }
+            sendCredential(json, create)
+        }
+    }
+
+    @RequiresApi(34)
+    private fun sendCredential(json: String, create: Boolean) {
         val data = Intent()
         if (create) PendingIntentHandler.setCreateCredentialResponse(data, CreatePublicKeyCredentialResponse(json))
         else PendingIntentHandler.setGetCredentialResponse(data, GetCredentialResponse(PublicKeyCredential(json)))
@@ -362,6 +395,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
     override fun onStop() {
         disconnect()
         // Returning from browser-trust settings must revalidate the caller before any key operation.
+        providerCaller = null
         if (providerMode) state = state.copy(request = null)
         super.onStop()
     }

@@ -331,7 +331,9 @@ class PasskeyAuthActivity : FragmentActivity() {
 
         val verdict = withTimeout(LOOKUP_TIMEOUT_MILLIS) {
             withContext(Dispatchers.IO) {
-                PasskeyRequestValidator.validate(this@PasskeyAuthActivity, requestJson, currentPasskey.rpId, pendingCallingAppInfo)
+                PasskeyRequestValidator.validate(
+                    this@PasskeyAuthActivity, requestJson, currentPasskey.rpId, pendingCallingAppInfo, pendingClientDataHash,
+                )
             }
         }
         lifecycle.withResumed {
@@ -663,7 +665,7 @@ class PasskeyAuthActivity : FragmentActivity() {
 
             val originMeta = withContext(Dispatchers.IO) {
                 PasskeyOriginResolver.resolveAfterConfirmation(
-                    this@PasskeyAuthActivity, requestJson, pendingCallingAppInfo, rpId, pendingInitialDelegatedOrigin,
+                    this@PasskeyAuthActivity, requestJson, pendingCallingAppInfo, rpId, pendingInitialDelegatedOrigin, pendingClientDataHash,
                 )
             }
             check(requestAllowed())

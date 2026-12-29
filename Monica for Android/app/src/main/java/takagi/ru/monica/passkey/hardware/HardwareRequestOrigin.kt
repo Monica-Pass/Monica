@@ -7,11 +7,12 @@ import androidx.credentials.provider.CallingAppInfo
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
 import takagi.ru.monica.passkey.PasskeyBrowserOrigin
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
-/** Hardware operations fail closed; do not reuse the software provider's compatibility fallbacks. */
+/** Shared web origin checks and hardware/native app association verification. */
 object HardwareRequestOrigin {
     private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(5, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build()
@@ -48,12 +49,31 @@ object HardwareRequestOrigin {
     fun requireWebOrigin(rpId: String, origin: String, rules: Set<String>): String {
         val rp = canonicalHost(rpId)
         require(registrable(rp, rules)) { "RP ID is a public suffix" }
-        val uri = URI(origin)
+        val (host, webOrigin) = parseWebOrigin(origin)
+        require(host == rp || host.endsWith(".$rp")) { "RP ID does not match origin" }
+        return webOrigin
+    }
+
+    private fun parseWebOrigin(origin: String): Pair<String, String> {
+        val uri = try {
+            URI(origin)
+        } catch (e: java.net.URISyntaxException) {
+            throw IllegalArgumentException("Malformed web origin", e)
+        }
+        require(uri.port in -1..65535 && uri.rawAuthority?.endsWith(':') == false) { "Invalid origin port" }
         require(uri.scheme == "https" && uri.userInfo == null && uri.query == null && uri.fragment == null &&
             (uri.path.isNullOrEmpty() || uri.path == "/")) { "Untrusted origin" }
         val host = canonicalHost(uri.host ?: error("Missing origin host"))
-        require(host == rp || host.endsWith(".$rp")) { "RP ID does not match origin" }
-        return "https://$host" + if (uri.port != -1 && uri.port != 443) ":${uri.port}" else ""
+        val port = if (uri.port == -1 || uri.port == 443) "" else ":${uri.port}"
+        return host to "https://$host$port"
+    }
+
+    /** A request field may confirm a verified origin, but cannot establish one. */
+    internal fun matchesRequestOrigin(request: JSONObject, verified: String): Boolean {
+        if (!request.has("origin")) return true
+        val supplied = request.opt("origin") as? String ?: return false
+        if (verified.startsWith("android:apk-key-hash:")) return supplied == verified
+        return runCatching { parseWebOrigin(supplied).second == verified }.getOrDefault(false)
     }
 
     internal fun publicSuffixRules(context: Context): Set<String> =

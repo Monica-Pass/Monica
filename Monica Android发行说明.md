@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 通行密钥注册和登录统一核验调用应用、网站来源与服务域名，移除内置调试授权。USB/NFC 安全密钥操作前和返回结果前会复核网站委托授权。
 - 从密码页移动或复制本地文件夹时，可以选择同级和其他层级的文件夹。源文件夹及其子文件夹不会出现在目标列表中。 [#235](https://github.com/Monica-Pass/Monica/issues/235) · [#236](https://github.com/Monica-Pass/Monica/pull/236)
 - **浏览文件夹更方便。** 密码和保险库列表的路径栏更靠近标题。滚动密码列表时，首字母背景会随方向旋转变形。长路径自动折叠，点省略号可在圆角菜单里选择上级目录，数据库用主题色突出显示。远程 KeePass 和 MDBX 的同步状态与路径共用一行，轻点同步，长按查看收起的状态。
 - 筛选菜单按数据库、文件夹、快捷筛选和标签分区，重新打开时会恢复上次展开的分组或全部收起的状态。中间分组展开时保留小圆角，按住标题时去掉白色高亮，点击仍有震动反馈。数据库默认显示一行，可横向滚动，展开后每页最多显示五行。数据库和快捷筛选卡片改用小圆角。编辑时，文件夹行距和快捷筛选卡片间距都更紧凑。快捷筛选采用双栏布局，图标和名称排在同一行。长按磁贴任意位置左右或跨行拖动时，其他磁贴会滑动让位。多个标签可组合使用。
@@ -20,7 +21,7 @@
 - 密码页恢复「时间线」，支持列表、月历和周历，可按名称、数据库、变更类型及时间筛选。新版开始加密记录本地登录备注的变更，可比较并单独恢复备注。 [#217](https://github.com/Monica-Pass/Monica/issues/217)
 - 新增「按账号堆叠」，可按相同邮箱或手机号合并显示不同网站或应用的密码，保留手动堆叠和「不堆叠」设置。密码卡片更紧凑，历史按版本分组。同一 KDBX 条目的密码、验证码和通行密钥集中在一张卡片。
 - 密码编辑支持批量添加标签，列表可同时按多个标签、文件夹和快捷筛选查看。KDBX 支持原生标签的读写及搜索。新建通行密钥会添加 Passkey 标签，可在自动填充设置中调整标题后缀。 [#220](https://github.com/Monica-Pass/Monica/issues/220)
-- 「受信任的浏览器与应用」可分别授权软件通行密钥与 USB/NFC 物理安全密钥。创建和登录时会显示调用应用和网站并复核授权，已有授权仅沿用物理密钥权限。继续验证 [LibreCaBLE](https://github.com/GN998/LibreCaBLE) 的签名，并兼容新旧包名。 [#225](https://github.com/Monica-Pass/Monica/pull/225)
+- 「受信任的浏览器与应用」可分别授权软件通行密钥与 USB/NFC 物理安全密钥。创建和登录时会显示调用应用和网站并复核授权，已有授权仅沿用物理密钥权限。[LibreCaBLE](https://github.com/GN998/LibreCaBLE) 仅默认信任新包名及其原发布证书，旧版用户请迁移至新版。 [#225](https://github.com/Monica-Pass/Monica/pull/225)
 - 改善内嵌网页的自动填充，跳过可识别的 Turnstile 控件。无障碍填充会核对网站和当前表单，无法确认连接协议时暂停推荐和填充。修复不同高校之间误推荐账号，以及标记为「不自动填充」的字段仍弹出建议的问题。非填充字段、黑名单和不保存名单可分开管理。 [#223](https://github.com/Monica-Pass/Monica/issues/223)
 - 修复浏览器 CSV 缺少名称列时可能将密码导入用户名的问题。导入按表头对齐字段，缺少名称时使用网址作标题。
 - 修复账号模板和凭据字段字号偏小的问题，主密码、模板密钥等从左到右显示的字段同样沿用主题字号与行高。 [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232) · [#233](https://github.com/Monica-Pass/Monica/pull/233)
@@ -70,6 +71,7 @@
 
 ### Passwords, passkeys and autofill
 
+- Passkey registration and sign-in now verify the caller, website origin and relying party consistently. Debug builds lose default trust. USB/NFC security keys recheck delegated access before an operation and before returning its result.
 - When moving or copying a local folder from the Passwords page, you can now choose a sibling or a folder at another level. The picker excludes the source folder and its descendants. [#235](https://github.com/Monica-Pass/Monica/issues/235) · [#236](https://github.com/Monica-Pass/Monica/pull/236)
 - **Navigate folders more easily.** The path now sits closer to the title in the password and vault lists. The letter badge turns as you scroll. Tap the ellipsis in a long path to choose a parent folder from a rounded menu that highlights the database in your theme color. Remote KeePass and MDBX sync status shares the path row. Tap to sync or hold to reveal a collapsed status.
 - The filter menu groups databases, folders, shortcuts and tags. It remembers the last open section or keeps all sections collapsed. Middle sections keep their small corners when expanded. Tapping a header still gives haptic feedback, and holding it no longer shows a white highlight. Databases appear in a horizontally scrollable row by default. Expand the section to browse up to five rows per page. You can combine multiple tags. Database and quick filter tiles have smaller corners. In edit mode, folder rows and quick filter tiles sit closer together. Quick filters appear in two columns with each icon and label on one line. Long-press anywhere on a tile and drag it across or between rows. The other tiles slide out of the way.
@@ -77,7 +79,7 @@
 - **Timeline** returns to the password menu with list, month and week views. Filter by name, database, change type or time. Monica now encrypts the history of local login note changes, so you can compare versions and restore just the note. [#217](https://github.com/Monica-Pass/Monica/issues/217)
 - **Stack by account** groups passwords across sites and apps by email address or phone number. Manual stacks and the option to keep entries unstacked still apply. Password cards are more compact and password history is grouped by version. One KDBX card shows the password, code and passkey from the same entry.
 - Add tags in batches and combine tag, folder and quick filters. KDBX supports reading, editing and searching native tags. New passkeys receive a Passkey tag, and their title suffix can be changed in Autofill settings. [#220](https://github.com/Monica-Pass/Monica/issues/220)
-- **Trusted browsers and apps** offers separate grants for software passkeys and USB/NFC security keys. Registration and sign-in show the calling app and site, then recheck access after confirmation. Existing grants apply to security keys. Both [LibreCaBLE](https://github.com/GN998/LibreCaBLE) package names remain subject to signature verification. [#225](https://github.com/Monica-Pass/Monica/pull/225)
+- **Trusted browsers and apps** offers separate grants for software passkeys and USB/NFC security keys. Registration and sign-in show the calling app and site, then recheck access after confirmation. Existing grants apply to security keys. Default trust for [LibreCaBLE](https://github.com/GN998/LibreCaBLE) now requires its new package name and original release certificate. Users of the old package should migrate to the new one. [#225](https://github.com/Monica-Pass/Monica/pull/225)
 - Improved autofill in embedded web pages and skipped recognized Turnstile controls. Accessibility autofill checks the site and active form, and pauses suggestions and filling when it cannot confirm the connection protocol. Fixed suggestions crossing university domains and reappearing in fields marked for exclusion. Field exclusions, blocked apps and save exceptions have separate pages. [#223](https://github.com/Monica-Pass/Monica/issues/223)
 - Browser CSV import now matches fields by header and uses the URL as the title when the name column is missing, fixing cases where passwords landed in the username field.
 - Fixed undersized text in account templates and credential fields. Left-to-right fields such as the master password and template secrets also use the theme's font size and line height. [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232) · [#233](https://github.com/Monica-Pass/Monica/pull/233)

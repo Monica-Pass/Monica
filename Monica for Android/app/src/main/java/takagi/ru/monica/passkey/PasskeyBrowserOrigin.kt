@@ -56,12 +56,12 @@ object PasskeyBrowserOrigin {
         return ResolvedDelegatedOrigin(userOrigin, userTrusted = true)
     }
 
-    internal fun validateUserTrustedOrigin(
+    internal fun validateDelegatedOrigin(
         context: Context,
         origin: String,
         rpId: String?,
     ): String? {
-        val targetRpId = rpId?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
+        val targetRpId = rpId.takeUnless { it.isNullOrEmpty() } ?: return null
         return runCatching {
             val rules = HardwareRequestOrigin.publicSuffixRules(context)
             HardwareRequestOrigin.requireWebOrigin(targetRpId, origin, rules)

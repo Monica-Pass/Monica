@@ -375,7 +375,9 @@ class PasskeyCreateActivity : FragmentActivity() {
             val verdict = try {
                 withTimeoutOrNull(15_000L) {
                     withContext(Dispatchers.IO) {
-                        PasskeyRequestValidator.validate(this@PasskeyCreateActivity, requestJson, rpId, pendingCallingAppInfo)
+                        PasskeyRequestValidator.validate(
+                            this@PasskeyCreateActivity, requestJson, rpId, pendingCallingAppInfo, pendingClientDataHash,
+                        )
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -1186,7 +1188,7 @@ class PasskeyCreateActivity : FragmentActivity() {
         verifiedOrigin: String?,
     ): String {
         val originMeta = PasskeyOriginResolver.resolveAfterConfirmation(
-            this, requestJson, pendingCallingAppInfo, rpId, pendingInitialDelegatedOrigin,
+            this, requestJson, pendingCallingAppInfo, rpId, pendingInitialDelegatedOrigin, pendingClientDataHash,
         )
         val origin = verifiedOrigin ?: originMeta.origin
         val hasDelegatedOrigin = originMeta.isDelegatedOrigin ||

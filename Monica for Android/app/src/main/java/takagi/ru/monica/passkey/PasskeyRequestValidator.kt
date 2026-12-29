@@ -24,7 +24,8 @@ object PasskeyRequestValidator {
         context: Context,
         requestJson: String,
         rpId: String?,
-        callingAppInfo: CallingAppInfo?
+        callingAppInfo: CallingAppInfo?,
+        suppliedClientDataHash: ByteArray? = null,
     ): PasskeyValidationVerdict {
         val reasons = mutableListOf<String>()
         val normalizedRpId = PasskeyRpIdNormalizer.normalize(rpId)
@@ -35,7 +36,9 @@ object PasskeyRequestValidator {
             caller = callingAppInfo,
             scope = PasskeyBrowserOrigin.Scope.SOFTWARE,
         )
-        val originMeta = PasskeyOriginResolver.resolveWithCaller(context, requestJson, callingAppInfo, rpId, delegated)
+        val originMeta = PasskeyOriginResolver.resolveWithCaller(
+            context, requestJson, callingAppInfo, rpId, delegated, suppliedClientDataHash,
+        )
         val callingOrigin = delegated?.origin
         val callingHost = extractHttpsHost(callingOrigin)
 
@@ -67,14 +70,10 @@ object PasskeyRequestValidator {
             reasons += "request_and_calling_origin_host_mismatch"
         }
 
-        if (originMeta.source == PasskeyOriginResolver.Source.SELF_SIGNING_FALLBACK ||
-            originMeta.source == PasskeyOriginResolver.Source.INVALID_FALLBACK
-        ) {
-            reasons += "origin_fallback_used"
-        }
+        val invalidOrigin = originMeta.source == PasskeyOriginResolver.Source.INVALID_FALLBACK
+        if (invalidOrigin) reasons += "origin_rejected"
 
-        val strictBlock = reasons.contains("request_origin_host_not_allowed_for_rp") ||
-            reasons.contains("user_trusted_origin_rejected")
+        val strictBlock = invalidOrigin || reasons.contains("request_origin_host_not_allowed_for_rp")
 
         return PasskeyValidationVerdict(
             resolvedOrigin = originMeta.origin,

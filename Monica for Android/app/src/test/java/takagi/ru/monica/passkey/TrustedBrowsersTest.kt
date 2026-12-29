@@ -5,6 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.*
 import android.net.Uri
+import androidx.credentials.provider.CallingAppInfo
+import takagi.ru.monica.passkey.hardware.HardwareRequestException
+import takagi.ru.monica.passkey.hardware.HardwareRequestFailure
+import takagi.ru.monica.passkey.hardware.HardwareRequestOrigin
 import org.robolectric.RuntimeEnvironment
 import android.content.IntentFilter
 import org.json.JSONObject
@@ -62,10 +66,102 @@ class TrustedBrowsersTest {
         }.toSet()
     }
 
-    @Test fun libreCaBLEPackageRenameKeepsOnlyTheOriginalReleaseCertificate() {
+    @Test fun onlyCurrentLibreCaBLEPackageHasBuiltInReleaseTrust() {
         val release = setOf("86:44:E2:17:76:07:C7:5C:BC:B7:E3:DE:0E:AB:3E:BB:E6:3B:0B:59:56:BC:1C:A0:DB:EC:53:3E:49:31:1F:E1")
-        assertEquals(release, customFingerprints("com.dev.fido.bridge"))
+        assertTrue(customFingerprints("com.dev.fido.bridge").isEmpty())
         assertEquals(release, customFingerprints("io.github.gn998.librecable"))
+    }
+
+    @Test fun shippedAllowlistPinsOnlyReleaseCertificatesAndUniquePackageNames() {
+        val apps = JSONObject(PasskeyBrowserOrigin.builtInAllowlistJson(context)).getJSONArray("apps")
+        val names = mutableSetOf<String>()
+        val sha256 = Regex("[0-9A-F]{2}(:[0-9A-F]{2}){31}")
+        for (index in 0 until apps.length()) {
+            val info = apps.getJSONObject(index).getJSONObject("info")
+            val name = info.getString("package_name")
+            assertTrue(name, names.add(name))
+            assertFalse(name, name.endsWith(".debug"))
+            val signatures = info.getJSONArray("signatures")
+            assertTrue(name, signatures.length() > 0)
+            for (i in 0 until signatures.length()) {
+                val signature = signatures.getJSONObject(i)
+                assertEquals(name, "release", signature.getString("build"))
+                assertTrue(name, sha256.matches(signature.getString("cert_fingerprint_sha256")))
+            }
+        }
+    }
+
+    @Test fun unapprovedOrWronglySignedCallersCannotDelegateInEitherScope() {
+        val origin = "https://example.com"
+        val request = JSONObject().put("origin", origin).toString()
+        for (name in listOf(pkg, "com.dev.fido.bridge", "io.github.gn998.librecable", "com.android.chrome")) {
+            install(name)
+            val signing = context.packageManager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+            val caller = CallingAppInfo(name, signing, origin)
+            for (json in listOf("{}", request)) {
+                val verdict = PasskeyRequestValidator.validate(context, json, "example.com", caller)
+                assertTrue(name, verdict.strictBlock)
+                assertNull(verdict.delegatedOrigin)
+                assertEquals(PasskeyOriginResolver.Source.INVALID_FALLBACK, verdict.resolvedSource)
+                assertThrows(IllegalArgumentException::class.java) {
+                    PasskeyOriginResolver.resolveAfterConfirmation(context, json, caller, "example.com", null)
+                }
+            }
+            val rejection = assertThrows(HardwareRequestException::class.java) {
+                HardwareRequestOrigin.resolve(context, caller, "example.com", ByteArray(32))
+            }
+            assertEquals(HardwareRequestFailure.BROWSER_NOT_TRUSTED, rejection.failure)
+        }
+        assertTrue(PasskeyRequestValidator.validate(context, request, "example.com", null).strictBlock)
+        assertTrue(PasskeyRequestValidator.validate(context, "{}", "example.com", null).strictBlock)
+    }
+
+    @Test fun builtInAndManualGrantsRequireTheSameWebsiteAndValidClientHash() {
+        install()
+        val signing = context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        fun resolve(origin: String, manual: Boolean, json: String = "{}", hashSize: Int = 32) =
+            PasskeyOriginResolver.resolveWithCaller(
+                context, json, CallingAppInfo(pkg, signing, origin), "example.com",
+                PasskeyBrowserOrigin.ResolvedDelegatedOrigin(origin, userTrusted = manual), ByteArray(hashSize),
+            )
+        val site = "https://login.example.com"
+        for (manual in listOf(false, true)) {
+            val equivalent = JSONObject().put("origin", "$site:443/").toString()
+            assertEquals(site, resolve(site, manual, equivalent).origin)
+            val invalid = PasskeyOriginResolver.Source.INVALID_FALLBACK
+            assertEquals(invalid, resolve("https://other.example", manual).source)
+            assertEquals(invalid, resolve("http://example.com", manual).source)
+            assertEquals(invalid, resolve("$site:65536", manual).source)
+            assertEquals(invalid, resolve(site, manual, hashSize = 31).source)
+            for (value in listOf("https://example.com", "$site:8443", "$site/path", "", JSONObject.NULL)) {
+                val request = JSONObject().put("origin", value).toString()
+                assertEquals(invalid, resolve(site, manual, request).source)
+            }
+        }
+    }
+
+    @Test fun revocationAndSignatureReplacementRejectPendingRequestsInBothScopes() {
+        install()
+        val item = TrustedBrowsers.installedBrowsers(context).single()
+        val signing = context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val site = "https://example.com"
+        val caller = CallingAppInfo(pkg, signing, site)
+        val hash = ByteArray(32)
+        fun software() = PasskeyRequestValidator.validate(context, "{}", "example.com", caller, hash)
+        fun hardware() = HardwareRequestOrigin.resolve(context, caller, "example.com", hash)
+        assertTrue(TrustedBrowsers.setTrustScopes(context, item, hardware = true, software = true))
+        assertEquals(site, software().delegatedOrigin)
+        assertEquals(site, hardware())
+        assertTrue(TrustedBrowsers.setTrustScopes(context, item, hardware = false, software = true))
+        assertThrows(HardwareRequestException::class.java) { hardware() }
+        assertEquals(site, software().delegatedOrigin)
+        assertTrue(TrustedBrowsers.setTrustScopes(context, item, hardware = true, software = true))
+        install(signatures = arrayOf(second))
+        assertTrue(software().strictBlock)
+        assertThrows(HardwareRequestException::class.java) { hardware() }
+        assertThrows(IllegalArgumentException::class.java) {
+            PasskeyOriginResolver.resolveAfterConfirmation(context, "{}", caller, "example.com", site, hash)
+        }
     }
 
     @Test fun revocationIsObservedAfterAnEarlierOriginLookup() {
