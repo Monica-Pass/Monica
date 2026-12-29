@@ -4533,4 +4533,5 @@
     <string name="wallet_rewards_card">ポイントカード</string>
     <string name="wallet_travel_pass">トラベルパス</string>
     <string name="wallet_work_contact">仕事上の連絡先</string>
+    <string name="wallet_empty_description">表示する項目がありません</string>
 </resources>

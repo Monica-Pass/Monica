@@ -55,6 +55,8 @@
 
 - 选择密码或绑定验证器时，可按来源、数据库和分组筛选。新建 KeePass 分组时，可在高级设置填写自动输入序列。新面板沿用应用配色和截屏保护设置。
 
+- 卡包搜索无匹配结果时显示统一的搜索提示；全部、会员卡、积分卡及交通卡的空状态不再使用银行卡或证件专属说明。
+
 ### Dock 与 Android 兼容性
 
 - 在「设置 → Dock 与 FAB」预览和长按排序，为每页配置两个快捷入口，也可把通行密钥单独放入 Dock。搜索快捷键可展开搜索或清空并收起，键盘显示时会移到右上方。「账号与同步」概览可直接上滑或横滑展开。Dock 切页和快捷入口遵循触觉反馈设置。
@@ -112,6 +114,8 @@
 - Fewer repeated queries during startup, unlock, Dock navigation and large vault searches. Search shows title and account matches while checking custom fields, and discards stale results when you switch vaults or lock Monica.
 
 - Filter by source, database and group when choosing a password or linking an authenticator. Set an auto-type sequence in advanced settings when creating a KeePass group. New panels follow the app theme and screen capture settings.
+
+- Wallet tabs show a consistent no-results message for unmatched searches. Empty All, Membership, Rewards, and Travel Pass views no longer use bank-card or document-specific descriptions.
 
 ### Dock and Android compatibility
 

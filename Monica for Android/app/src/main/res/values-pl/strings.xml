@@ -4331,4 +4331,5 @@
     <string name="wallet_rewards_card">Karta nagród</string>
     <string name="wallet_travel_pass">Bilet podróżny</string>
     <string name="wallet_work_contact">Kontakt służbowy</string>
+    <string name="wallet_empty_description">Brak elementów do wyświetlenia</string>
 </resources>

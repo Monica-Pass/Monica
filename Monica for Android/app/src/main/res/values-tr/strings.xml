@@ -4341,4 +4341,5 @@
     <string name="send_edit_invalid">Erişim sınırını ve tarihleri ​​kontrol edin. Silme işlemi 31 gün içinde olmalıdır ve sürenin dolması bunu takip edemez.</string>
     <string name="send_edit_failed">Gönderim kaydedilemedi. Yeniden denemeden önce yenileyin ve mevcut durumunu kontrol edin.</string>
     <string name="send_edit_unsupported_auth">Bu Gönderim, burada değiştirilemeyen bir erişim yöntemi kullanıyor.</string>
+    <string name="wallet_empty_description">Görüntülenecek öğe yok</string>
 </resources>

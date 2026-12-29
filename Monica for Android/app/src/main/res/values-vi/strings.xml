@@ -4546,4 +4546,5 @@
     <string name="wallet_rewards_card">Thẻ thưởng</string>
     <string name="wallet_travel_pass">Thẻ du lịch</string>
     <string name="wallet_work_contact">Liên hệ cơ quan</string>
+    <string name="wallet_empty_description">Không có mục nào để hiển thị</string>
 </resources>

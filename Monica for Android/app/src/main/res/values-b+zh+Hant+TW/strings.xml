@@ -4340,4 +4340,5 @@
     <string name="send_edit_invalid">請檢查存取次數和時間：刪除時間必須在31天內，到期時間不能晚於刪除時間。</string>
     <string name="send_edit_failed">無法儲存 Send。請重新整理並確認目前狀態後再重試。</string>
     <string name="send_edit_unsupported_auth">此 Send 使用的存取方式無法在此變更。</string>
+    <string name="wallet_empty_description">沒有可顯示的項目</string>
 </resources>

@@ -149,7 +149,7 @@ import takagi.ru.monica.ui.cardwallet.orderItemsByIds
 import takagi.ru.monica.ui.components.BankCardCard
 import takagi.ru.monica.ui.components.BillingAddressCard
 import takagi.ru.monica.ui.components.DocumentCard
-import takagi.ru.monica.ui.components.EmptyState
+import takagi.ru.monica.ui.cardwallet.WalletEmptyState
 import takagi.ru.monica.ui.components.ExpressiveTopBar
 import takagi.ru.monica.ui.components.LoadingIndicator
 import takagi.ru.monica.ui.components.M3IdentityVerifyDialog
@@ -1120,42 +1120,7 @@ fun CardWalletScreen(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            when (currentTab) {
-                                CardWalletTab.BANK_CARDS -> EmptyState(
-                                    icon = Icons.Default.CreditCard,
-                                    title = stringResource(R.string.no_bank_cards_title),
-                                    description = stringResource(R.string.no_bank_cards_description)
-                                )
-
-                                CardWalletTab.DOCUMENTS -> EmptyState(
-                                    icon = Icons.Default.Description,
-                                    title = stringResource(R.string.no_documents_title),
-                                    description = stringResource(R.string.no_documents_description)
-                                )
-
-                                CardWalletTab.BILLING_ADDRESSES -> EmptyState(
-                                    icon = Icons.Default.Home,
-                                    title = stringResource(R.string.billing_address),
-                                    description = stringResource(R.string.billing_address_empty)
-                                )
-
-                                CardWalletTab.MEMBERSHIP_CARDS, CardWalletTab.REWARDS_CARDS, CardWalletTab.TRAVEL_PASSES -> EmptyState(
-                                    icon = Icons.Default.Badge,
-                                    title = stringResource(when (currentTab) {
-                                        CardWalletTab.MEMBERSHIP_CARDS -> R.string.wallet_membership_card
-                                        CardWalletTab.REWARDS_CARDS -> R.string.wallet_rewards_card
-                                        else -> R.string.wallet_travel_pass
-                                    }), description = stringResource(R.string.no_documents_description))
-                                CardWalletTab.ALL -> EmptyState(
-                                    icon = Icons.Default.CreditCard,
-                                    title = stringResource(R.string.nav_card_wallet),
-                                    description = if (searchQuery.isBlank()) {
-                                        stringResource(R.string.no_bank_cards_description)
-                                    } else {
-                                        stringResource(R.string.passkey_no_search_results_hint)
-                                    }
-                                )
-                            }
+                            WalletEmptyState(currentTab, searchQuery)
                         }
                     }
 

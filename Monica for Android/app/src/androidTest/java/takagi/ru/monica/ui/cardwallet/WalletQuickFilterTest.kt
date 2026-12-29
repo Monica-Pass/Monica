@@ -58,6 +58,21 @@ class WalletQuickFilterTest {
         compose.waitUntil(15_000) { present(910001) == bank && present(910002) == document }
     }
 
+    private fun checkNoResultsAndRestoreRows(bank: Boolean, document: Boolean, emptyTitle: Int) {
+        compose.onNodeWithContentDescription(context.getString(R.string.search)).performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("unmatched-wallet-fixture-299")
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText(context.getString(R.string.no_results)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(context.getString(R.string.passkey_no_search_results_hint)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(emptyTitle)).assertDoesNotExist()
+        expectRows(bank = false, document = false)
+        compose.onNodeWithContentDescription(context.getString(R.string.clear_search)).performClick()
+        expectRows(bank = bank, document = document)
+        compose.onNodeWithText(context.getString(R.string.no_results)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.topbar_close_search)).performClick()
+    }
+
     @Test fun typeFilterAndExplicitAllSurviveReopening() = runBlocking {
         check(SecureStorageStartup.prepareWithRetry(context) is SecureStartupResult.Ready)
         val scope = SettingsManager.CategoryFilterScope.CARD_WALLET
@@ -111,8 +126,10 @@ class WalletQuickFilterTest {
             choose(R.string.nav_bank_cards_short, CardWalletTab.BANK_CARDS)
             reopen()
             expectRows(bank = true, document = false)
+            checkNoResultsAndRestoreRows(bank = true, document = false, emptyTitle = R.string.no_bank_cards_title)
             choose(R.string.nav_documents_short, CardWalletTab.DOCUMENTS)
             expectRows(bank = false, document = true)
+            checkNoResultsAndRestoreRows(bank = false, document = true, emptyTitle = R.string.no_documents_title)
             choose(R.string.filter_all, CardWalletTab.ALL)
             reopen()
             expectRows(bank = true, document = true)

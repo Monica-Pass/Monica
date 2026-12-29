@@ -4329,4 +4329,5 @@
     <string name="local_recovery_confirm_title">"Restaurar o armazenamento seguro neste dispositivo?"</string>
     <string name="local_recovery_confirm_description">"Sua senha mestra será verificada antes de criar novas chaves de armazenamento neste dispositivo. Os arquivos originais serão mantidos. Será necessário ativar o desbloqueio por biometria novamente. Se cancelar, seus dados não serão alterados."</string>
     <string name="local_recovery_confirm_action">"Confirmar recuperação"</string>
+    <string name="wallet_empty_description">Nenhum item para exibir</string>
 </resources>

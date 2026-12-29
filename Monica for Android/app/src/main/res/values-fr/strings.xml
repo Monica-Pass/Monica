@@ -4330,4 +4330,5 @@
     <string name="wallet_rewards_card">Carte de récompenses</string>
     <string name="wallet_travel_pass">Titre de voyage</string>
     <string name="wallet_work_contact">Contact professionnel</string>
+    <string name="wallet_empty_description">Aucun élément à afficher</string>
 </resources>

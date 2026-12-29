@@ -4653,4 +4653,5 @@
     <string name="wallet_rewards_card">보상 카드</string>
     <string name="wallet_travel_pass">여행 이용권</string>
     <string name="wallet_work_contact">직장 연락처</string>
+    <string name="wallet_empty_description">표시할 항목이 없습니다</string>
 </resources>
