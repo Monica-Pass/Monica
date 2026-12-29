@@ -43,6 +43,10 @@ class PasswordFilterPanelTest {
     private val order = mutableStateOf(listOf(PasswordListQuickFilterItem.FAVORITE,
         PasswordListQuickFilterItem.TWO_FA, PasswordListQuickFilterItem.CARD_WALLET,
         PasswordListQuickFilterItem.NOTES, PasswordListQuickFilterItem.PASSKEY))
+    private var folderShortcuts = listOf(
+        PasswordQuickFolderShortcut("work", "Work", "", false, CategoryFilter.Custom(81), null),
+        PasswordQuickFolderShortcut("personal", "Personal", "", false, CategoryFilter.Custom(82), null),
+    )
     private var databases: List<LocalKeePassDatabase> = emptyList()
     private val tags = mutableStateOf(emptySet<String>())
     private var restoreMenu: (() -> Unit)? = null
@@ -111,10 +115,7 @@ class PasswordFilterPanelTest {
                     aggregateSelectedTypes = selectedTypes.value,
                     aggregateVisibleTypes = emptyList(),
                     onToggleAggregateType = { type -> selectedTypes.value = if (type in selectedTypes.value) selectedTypes.value - type else selectedTypes.value + type },
-                    quickFolderShortcuts = listOf(
-                        PasswordQuickFolderShortcut("work", "Work", "", false, CategoryFilter.Custom(81), null),
-                        PasswordQuickFolderShortcut("personal", "Personal", "", false, CategoryFilter.Custom(82), null),
-                    ),
+                    quickFolderShortcuts = folderShortcuts,
                     topModulesOrder = listOf(PasswordListTopModule.QUICK_FOLDERS, PasswordListTopModule.QUICK_FILTERS),
                     onTopModulesOrderChange = {},
                     onQuickFilterItemsOrderChange = { order.value = it },
@@ -289,6 +290,42 @@ class PasswordFilterPanelTest {
         row.assertIsDisplayed()
         compose.onNodeWithText("Vault 8").assertIsDisplayed().assertIsSelected()
         snapshot("database-selected-row")
+    }
+
+    @Test fun compactFolderTilesPairShortNamesAndKeepLongNamesOnOneLine() {
+        val names = listOf("bitwarden测试文件夹", "新建分类测试1", "新建文件夹的", "超长文件夹名称".repeat(8), "甲", "乙")
+        folderShortcuts = names.mapIndexed { index, name ->
+            PasswordQuickFolderShortcut("folder-$index", name, "", false, CategoryFilter.Custom(81L + index), null)
+        }
+        dark.value = true
+        show(compact = true)
+        compose.onNodeWithText(context.getString(R.string.keepass_native_groups)).performScrollTo().performClick()
+        fun tile(index: Int) = compose.onNodeWithText(names[index])
+        fun bounds(index: Int) = tile(index).fetchSemanticsNode().boundsInRoot
+        fun checkLabel(index: Int, ellipsis: Boolean) {
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            compose.onNodeWithText(names[index], useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+            val layout = layouts.single()
+            assertEquals(1, layout.lineCount)
+            assertEquals(ellipsis, layout.isLineEllipsized(0))
+        }
+        val fullWidth = bounds(0).width
+        assertEquals(bounds(1).top, bounds(2).top, 1f)
+        assertTrue(bounds(1).width < fullWidth * 0.51f)
+        assertEquals(fullWidth, bounds(3).width, 1f)
+        for (index in 0..3) checkLabel(index, ellipsis = index == 3)
+        val before = bounds(1)
+        tile(1).performClick().assertIsSelected()
+        assertEquals(before, bounds(1))
+        compose.runOnIdle { assertEquals(CategoryFilter.Custom(82), filter.value) }
+        snapshot("folder-tiles")
+        compose.runOnIdle { fontScale.value = 1.5f }
+        assertEquals(fullWidth, bounds(1).width, 1f)
+        assertEquals(bounds(4).top, bounds(5).top, 1f)
+        checkLabel(1, ellipsis = false)
+        checkLabel(3, ellipsis = true)
+        snapshot("folder-tiles-large")
     }
 
     @Test fun expandedFolderHeaderKeepsSmallCornersAndHasNoPressOverlay() {

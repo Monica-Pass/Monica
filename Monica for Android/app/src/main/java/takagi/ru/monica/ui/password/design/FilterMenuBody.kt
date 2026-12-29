@@ -382,32 +382,51 @@ private fun DatabaseGrid(section: FilterSection, pager: PagerState, columns: Int
 @Composable
 private fun FolderOptions(section: FilterSection, choose: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val style = MaterialTheme.typography.labelLarge
+    val style = MaterialTheme.typography.labelMedium
     val measure = rememberTextMeasurer()
-    val density = LocalDensity.current
+    val gap = 4.dp
+    val iconSize = 16.dp
+    val iconGap = 5.dp
+    val padding = PaddingValues(start = 6.dp, end = 3.dp, top = 5.dp, bottom = 5.dp)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Reserve the same trailing space for a check mark before and after selection.
-        val full = maxWidth
-        val half = with(density) { ((constraints.maxWidth - 4.dp.roundToPx()) / 2).toDp() }
-        val available = with(density) { (half - 54.dp).roundToPx() }
-        val compact = density.fontScale <= 1.25f
-        val short = section.options.mapIndexed { i, item ->
-            compact && i > 0 && measure.measure(item.name, style, maxLines = 1).size.width <= available
+        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val labelWidth = with(LocalDensity.current) {
+            val halfWidth = (constraints.maxWidth - gap.roundToPx()) / 2
+            val insets = padding.calculateLeftPadding(direction).roundToPx() + padding.calculateRightPadding(direction).roundToPx()
+            halfWidth - insets - iconSize.roundToPx() - iconGap.roundToPx()
         }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            section.options.forEachIndexed { index, option ->
-                val checked = index in section.selected
-                val ink = if (checked) colors.onPrimaryContainer else colors.onSurface
-                val background = if (checked) colors.primaryContainer else colors.surfaceContainerHigh
-                Row(Modifier.width(if (short[index]) half else full).clip(RoundedCornerShape(14.dp))
-                    .background(background).selectable(checked, role = Role.RadioButton) { choose(index) }
-                    .heightIn(min = 40.dp).padding(horizontal = 6.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    option.FolderIcon(Modifier.size(16.dp), if (checked) ink else colors.onSurfaceVariant)
-                    Text(option.name, Modifier.weight(1f), style = style, color = ink,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (checked) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = ink)
+        val rows = remember(section.options, measure, style, labelWidth) {
+            val fits = section.options.mapIndexed { index, option ->
+                index > 0 && measure.measure(option.name, style, maxLines = 1).size.width <= labelWidth
+            }
+            // Keep “All folders” and unpaired names full width without reordering folders.
+            buildList {
+                var index = 0
+                while (index < fits.size) {
+                    val count = if (fits[index] && fits.getOrNull(index + 1) == true) 2 else 1
+                    add(index until index + count)
+                    index += count
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { index ->
+                        val option = section.options[index]
+                        val checked = index in section.selected
+                        val ink = if (checked) colors.onPrimaryContainer else colors.onSurface
+                        Row(Modifier.weight(1f).clip(FilterTileShape)
+                            .background(if (checked) colors.primaryContainer else colors.surfaceContainerHigh)
+                            .selectable(checked, role = Role.RadioButton) { choose(index) }
+                            .heightIn(min = 40.dp).padding(padding),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(iconGap)) {
+                            if (checked) Icon(Icons.Rounded.Check, null, Modifier.size(iconSize), tint = ink)
+                            else option.FolderIcon(Modifier.size(iconSize), colors.primary)
+                            Text(option.name, style = style, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
         }
