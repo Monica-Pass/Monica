@@ -28,6 +28,7 @@
 
 ### 卡包、Steam 与验证器
 
+- 卡包各分类在搜索无匹配结果时统一提示更换搜索词。全部、会员卡、积分卡和旅行票证分类为空时显示通用提示。[#238](https://github.com/Monica-Pass/Monica/pull/238)
 - **卡包新增层叠视图和六种卡面排版。** 层叠视图支持长按排序，快捷筛选会记住上次选择。可选内置图案或自选图片并调整样式。内置卡面可连续点选，手动点选会关闭自动匹配并立即更新预览。订阅图片加载时仍可返回。卡面编辑器的数值跟随当前语言格式。已有银行卡、证件和账单地址的卡面可单独保存。
 - 在密码、验证器和卡包等列表中，进入多选时，原按钮会像通行密钥页的箭头一样原地旋转成复选框。卡叠右上角的操作区会平滑展开和收起，反复取消多选后卡片仍留在原位。
 - 修复数字海报卡面在卡叠中被裁切，以及账单地址在本地库与 MDBX 之间移动失败的问题。移动时会核对目标记录及卡面附件。
@@ -54,8 +55,6 @@
 - 减少启动、解锁、Dock 切页及大库搜索时的重复查询。大列表先显示标题和账号等匹配结果，再补齐自定义字段。切库或锁定后丢弃过期搜索结果。
 
 - 选择密码或绑定验证器时，可按来源、数据库和分组筛选。新建 KeePass 分组时，可在高级设置填写自动输入序列。新面板沿用应用配色和截屏保护设置。
-
-- 卡包搜索无匹配结果时显示统一的搜索提示；全部、会员卡、积分卡及交通卡的空状态不再使用银行卡或证件专属说明。
 
 ### Dock 与 Android 兼容性
 
@@ -88,6 +87,7 @@
 
 ### Wallet, Steam and authenticators
 
+- Wallet now suggests a different search term when no items match. Empty All, Membership, Rewards and Travel Pass views use a generic message. [#238](https://github.com/Monica-Pass/Monica/pull/238)
 - **Wallet adds a layered view and six card face layouts.** Long-press to reorder cards in the layered view. Wallet remembers your quick filter. Choose built-in artwork or a photo and adjust the style. You can tap through built-in designs without interruption. A manual choice turns off automatic matching and updates the preview immediately. You can leave the subscription picker while images load and save card face changes separately for existing bank cards, IDs and billing addresses. The card editor formats numbers in the current language.
 - Action icons in Passwords, Authenticator, Wallet and other lists rotate into checkboxes just as they do in Passkeys. Wallet stack controls expand and shrink smoothly, and cards stay in place when you leave multi-select.
 - Fixed clipped number poster artwork in card stacks and failed moves of billing addresses between the local vault and MDBX. Moves verify the destination record and card face attachment.
@@ -114,8 +114,6 @@
 - Fewer repeated queries during startup, unlock, Dock navigation and large vault searches. Search shows title and account matches while checking custom fields, and discards stale results when you switch vaults or lock Monica.
 
 - Filter by source, database and group when choosing a password or linking an authenticator. Set an auto-type sequence in advanced settings when creating a KeePass group. New panels follow the app theme and screen capture settings.
-
-- Wallet tabs show a consistent no-results message for unmatched searches. Empty All, Membership, Rewards, and Travel Pass views no longer use bank-card or document-specific descriptions.
 
 ### Dock and Android compatibility
 
