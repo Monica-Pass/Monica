@@ -129,23 +129,6 @@ class HapticFeedbackHelper(
         }
     }
 
-    // One short pulse per beat. The pull gesture keeps its separate double pulse.
-    private val countdownTick by lazy {
-        val motor = requireNotNull(vibrator)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
-                motor.areAllEffectsSupported(VibrationEffect.EFFECT_TICK) == Vibrator.VIBRATION_EFFECT_SUPPORT_YES)
-        ) {
-            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
-        } else {
-            VibrationEffect.createOneShot(16L, if (motor.hasAmplitudeControl()) 50 else VibrationEffect.DEFAULT_AMPLITUDE)
-        }
-    }
-
-    fun performCountdownTick() {
-        if (isAvailable) vibrator?.vibrate(countdownTick)
-    }
-
     /**
      * 中断正在进行的振动。
      *

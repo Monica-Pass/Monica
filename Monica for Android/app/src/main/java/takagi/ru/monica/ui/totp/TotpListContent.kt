@@ -452,7 +452,7 @@ fun TotpListContent(
                 sharedTickSeconds, SystemClock.elapsedRealtime(), expiringRemainingSeconds
             )
         ) {
-            haptic.performCountdownTick()
+            haptic.performLightClick()
         }
     }
 
