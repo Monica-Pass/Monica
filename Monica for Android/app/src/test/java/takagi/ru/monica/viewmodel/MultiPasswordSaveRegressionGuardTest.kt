@@ -316,8 +316,10 @@ class MultiPasswordSaveRegressionGuardTest {
             pickerSource.contains("getMdbxFolders: (Long) -> Flow<List<MdbxStoredFolderEntry>>") &&
                 pickerSource.contains("val mdbxFoldersByDatabase") &&
                 pickerSource.contains("getMdbxFolders(database.id).collectAsState") &&
-                pickerSource.contains("StorageTarget.Mdbx(source.database.id, folder.folderId)") &&
-                pickerSource.contains("mdbxFolderDisplayLabel(folder, folders)") &&
+                pickerSource.contains("StorageTarget.Mdbx(source.database.id, node.folder.folderId)") &&
+                pickerSource.contains("buildMdbxFolderDisplayNodes(folders).forEach") &&
+                pickerSource.contains("label = node.display.title") &&
+                pickerSource.contains("supportingText = node.display.parentPathLabel") &&
                 addPasswordSource.contains("getMdbxFolders = viewModel::getMdbxFolders")
         )
         assertTrue(
