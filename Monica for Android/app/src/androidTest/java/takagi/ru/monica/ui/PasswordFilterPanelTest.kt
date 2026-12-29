@@ -3,6 +3,8 @@ package takagi.ru.monica.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,7 +44,19 @@ class PasswordFilterPanelTest {
         PasswordListQuickFilterItem.NOTES, PasswordListQuickFilterItem.PASSKEY))
     private var databases: List<LocalKeePassDatabase> = emptyList()
     private val tags = mutableStateOf(emptySet<String>())
+    private var restoreMenu: (() -> Unit)? = null
+
+    @After fun restoreCompactMenuPreference() {
+        restoreMenu?.invoke()
+    }
+
     private fun show(compact: Boolean = false) {
+        if (compact) {
+            val preferences = context.getSharedPreferences(FilterMenuPreferences, android.content.Context.MODE_PRIVATE)
+            val previous = preferences.getString(OpenFilterGroupKey, null)
+            restoreMenu = { preferences.edit().putString(OpenFilterGroupKey, previous).apply() }
+            preferences.edit().remove(OpenFilterGroupKey).apply()
+        }
         compose.runOnUiThread {
             compose.activity.setTurnScreenOn(true)
             compose.activity.setShowWhenLocked(true)
@@ -112,6 +127,51 @@ class PasswordFilterPanelTest {
             compose.onNodeWithText(context.getString(R.string.category_selection_menu_quick_filters)).performClick()
         }
     }
+    @Test fun compactMenuRestoresEachGroupAndAllCollapsedAfterDismissal() {
+        databases = listOf(LocalKeePassDatabase(id = 1L, name = "Vault 1", filePath = "test-1"))
+        show(compact = true)
+        fun reopen() {
+            compose.runOnIdle { open.value = false }
+            compose.onNodeWithTag("password_filter_panel").assertDoesNotExist()
+            compose.runOnIdle { open.value = true }
+            compose.onNodeWithTag("password_filter_panel").assertIsDisplayed()
+        }
+        val groups = listOf(
+            R.string.keepass_native_groups to "Work",
+            R.string.note_tags to "blue",
+            R.string.password_picker_filter_database to "Vault 1",
+            R.string.category_selection_menu_quick_filters to context.getString(R.string.password_list_quick_filter_favorite),
+        )
+        compose.onNodeWithText(groups.last().second).assertExists()
+        for ((header, option) in groups) {
+            compose.onNodeWithText(context.getString(header)).performScrollTo().performClick()
+            reopen()
+            compose.onNodeWithText(option).assertIsDisplayed()
+            if (header == R.string.note_tags) snapshot("restored-tags")
+        }
+        compose.onNodeWithText(context.getString(groups.last().first)).performScrollTo().performClick()
+        reopen()
+        groups.forEach { (_, option) -> compose.onNodeWithText(option).assertDoesNotExist() }
+    }
+
+    @Test fun expandedFolderHeaderKeepsSmallCornersAndHasNoPressOverlay() {
+        dark.value = true
+        show(compact = true)
+        val header = compose.onNodeWithText(context.getString(R.string.keepass_native_groups))
+        header.performScrollTo().performTouchInput { click() }
+        compose.onNodeWithText("Work").assertIsDisplayed()
+        snapshot("expanded-folders")
+        val before = header.captureToImage().asAndroidBitmap()
+        val inset = with(compose.density) { 3.dp.roundToPx() }
+        assertEquals(before.getPixel(before.width / 2, inset), before.getPixel(inset, inset))
+        header.performTouchInput { down(center); advanceEventTime(500) }
+        compose.mainClock.advanceTimeBy(500)
+        val pressed = header.captureToImage().asAndroidBitmap()
+        header.performTouchInput { up() }
+        assertTrue("Holding the header must not tint it", before.sameAs(pressed))
+        compose.onNodeWithText("Work").assertDoesNotExist()
+    }
+
     @Test fun compactMenuNavigatesPagesFoldersAndCombinesFilters() {
         databases = (1..16).map { LocalKeePassDatabase(id = it.toLong(), name = "Vault $it", filePath = "test-$it") }
         filter.value = CategoryFilter.KeePassDatabase(14L)
@@ -140,8 +200,57 @@ class PasswordFilterPanelTest {
         header(R.string.password_picker_filter_database)
         snapshot("design-large")
         compose.onNodeWithText(context.getString(R.string.edit)).performClick()
-        compose.onAllNodesWithContentDescription(context.getString(R.string.move_down))[0].performScrollTo().performClick()
+        compose.onNodeWithTag("filter_scroll_body").performScrollToKey("FAVORITE")
+        val actions = compose.onNodeWithTag("edit_quick_filter_FAVORITE")
+            .fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle {
+            assertEquals(context.getString(R.string.move_down), actions.single().label)
+            assertTrue(actions.single().action())
+        }
         compose.runOnIdle { assertEquals(PasswordListQuickFilterItem.TWO_FA, order.value.first()) }
+    }
+
+    @Test fun compactMenuLongPressReordersOnlyVisibleShortcuts() {
+        val initial = listOf(PasswordListQuickFilterItem.FAVORITE, PasswordListQuickFilterItem.AUTHENTICATOR,
+            PasswordListQuickFilterItem.TWO_FA, PasswordListQuickFilterItem.NOTES,
+            PasswordListQuickFilterItem.PASSKEY, PasswordListQuickFilterItem.ATTACHMENTS)
+        order.value = initial
+        dark.value = true
+        show(compact = true)
+        fun edit() {
+            compose.onNodeWithText(context.getString(R.string.edit)).performClick()
+            compose.onNodeWithTag("filter_scroll_body").performScrollToKey("FAVORITE")
+        }
+        edit()
+        compose.onNodeWithContentDescription(context.getString(R.string.move_up)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.move_down)).assertDoesNotExist()
+        val moving = compose.onNodeWithTag("edit_quick_filter_FAVORITE")
+        val target = compose.onNodeWithTag("edit_quick_filter_NOTES")
+        moving.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(initial, order.value) }
+        val distance = target.fetchSemanticsNode().boundsInRoot.center.y -
+            moving.fetchSemanticsNode().boundsInRoot.center.y
+        moving.performTouchInput {
+            down(center)
+            advanceEventTime(650)
+            moveBy(Offset(0f, distance), 400)
+        }
+        compose.mainClock.advanceTimeBy(300)
+        compose.runOnIdle { assertEquals(initial, order.value) }
+        moving.performTouchInput { up() }
+        val expected = listOf(initial[2], initial[1], initial[3], initial[0], initial[4], initial[5])
+        compose.runOnIdle {
+            assertEquals(expected, order.value)
+            assertFalse(favorite.value)
+        }
+        compose.onNodeWithText(context.getString(R.string.filter_panel_done)).performClick()
+        compose.runOnIdle { open.value = false }
+        compose.onNodeWithTag("password_filter_panel").assertDoesNotExist()
+        compose.runOnIdle { open.value = true }
+        edit()
+        compose.onNodeWithTag("filter_scroll_body").performScrollToKey("TWO_FA")
+        assertTrue(target.fetchSemanticsNode().boundsInRoot.top < moving.fetchSemanticsNode().boundsInRoot.top)
+        snapshot("drag-sorted")
     }
 
     private fun snapshot(name: String) {

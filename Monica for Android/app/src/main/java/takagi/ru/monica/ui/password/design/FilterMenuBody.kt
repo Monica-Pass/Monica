@@ -5,9 +5,14 @@ package takagi.ru.monica.ui.password.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -25,7 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -33,7 +41,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.rememberDirectReorderScroller
+import takagi.ru.monica.ui.reorderList
 import takagi.ru.monica.ui.accountsync.LocalApprovalMotionEnabled
 import takagi.ru.monica.ui.components.MonicaExpandableContent
 import takagi.ru.monica.ui.components.MonicaExpansionChevron
@@ -49,7 +62,8 @@ import takagi.ru.monica.ui.password.SoftTone
 import takagi.ru.monica.viewmodel.CategoryFilter
 
 internal data class FilterOption(val name: String, val icon: ImageVector, val tone: SoftTone? = null,
-    val target: CategoryFilter? = null, val editable: Boolean = false, val status: Color? = null)
+    val target: CategoryFilter? = null, val editable: Boolean = false, val status: Color? = null,
+    val key: String = name)
 
 internal enum class FilterGroup(val title: Int, val icon: ImageVector) {
     Database(R.string.password_picker_filter_database, Icons.Rounded.Storage),
@@ -89,31 +103,42 @@ internal fun FilterMenuBody(
         if (open == FilterGroup.Database && !editing) pager.scrollToPage(selectedPage)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        val scroll = rememberScrollState()
-        LaunchedEffect(editing) { scroll.scrollTo(0) }
-        Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).testTag("filter_scroll_body"),
-            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (editing) {
-                EditFilters(sections,
-                    onRename = { haptic.performLightClick(); onRename(it) },
-                    onMove = { from, to -> haptic.performLightClick(); onMove(from, to) })
-            } else sections.forEachIndexed { index, section ->
-                val expanded = open == section.group
-                Surface(shape = if (expanded) RoundedCornerShape(20.dp) else groupShape(index == 0, index == sections.lastIndex),
-                    color = colors.surfaceContainerLow) {
-                    Column {
-                        SectionTitle(section, expanded, pager) {
-                            haptic.performLightClick()
-                            onOpen(if (expanded) null else section.group)
-                        }
-                        MonicaExpandableContent(expanded) {
-                            Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
-                                val choose = { item: Int -> haptic.performLightClick(); onChoose(section.group, item) }
-                                when (section.group) {
-                                    FilterGroup.Quick -> ShortcutGrid(section, choose)
-                                    FilterGroup.Tags -> TagOptions(section, choose)
-                                    FilterGroup.Database -> DatabaseGrid(section, pager, columns, choose)
-                                    FilterGroup.Folders -> FolderOptions(section, choose)
+        val body = Modifier.weight(1f, fill = false).testTag("filter_scroll_body")
+        if (editing) {
+            EditFilters(sections, body,
+                onRename = { haptic.performLightClick(); onRename(it) },
+                onMove = { from, to -> haptic.performLightClick(); onMove(from, to) })
+        } else {
+            val scroll = rememberScrollState()
+            val expandedSection = remember { BringIntoViewRequester() }
+            // Reveal the restored section once, without moving the list on subsequent taps.
+            LaunchedEffect(Unit) {
+                if (open != null) {
+                    withFrameNanos { }
+                    expandedSection.bringIntoView()
+                }
+            }
+            Column(body.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                sections.forEachIndexed { index, section ->
+                    val expanded = open == section.group
+                    Surface(
+                        modifier = if (expanded) Modifier.bringIntoViewRequester(expandedSection) else Modifier,
+                        shape = groupShape(index == 0, index == sections.lastIndex),
+                        color = colors.surfaceContainerLow) {
+                        Column {
+                            SectionTitle(section, expanded, pager) {
+                                haptic.performLightClick()
+                                onOpen(if (expanded) null else section.group)
+                            }
+                            MonicaExpandableContent(expanded) {
+                                Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
+                                    val choose = { item: Int -> haptic.performLightClick(); onChoose(section.group, item) }
+                                    when (section.group) {
+                                        FilterGroup.Quick -> ShortcutGrid(section, choose)
+                                        FilterGroup.Tags -> TagOptions(section, choose)
+                                        FilterGroup.Database -> DatabaseGrid(section, pager, columns, choose)
+                                        FilterGroup.Folders -> FolderOptions(section, choose)
+                                    }
                                 }
                             }
                         }
@@ -154,7 +179,8 @@ private fun SectionTitle(section: FilterSection, expanded: Boolean, pager: Pager
         section.selected.single() == 0 && section.group != FilterGroup.Quick -> stringResource(R.string.generator_history_all)
         else -> section.options[section.selected.first()].name
     }
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
+    Row(Modifier.fillMaxWidth()
+        .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = toggle)
         .heightIn(min = 40.dp).padding(start = 11.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val showPages = expanded && section.group == FilterGroup.Database && pager.pageCount > 1
@@ -345,31 +371,90 @@ private fun TagOptions(section: FilterSection, choose: (Int) -> Unit) {
 }
 
 @Composable
-private fun EditFilters(sections: List<FilterSection>, onRename: (Int) -> Unit, onMove: (Int, Int) -> Unit) {
+private fun EditFilters(
+    sections: List<FilterSection>,
+    modifier: Modifier,
+    onRename: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
-    sections.filter { it.group == FilterGroup.Folders || it.group == FilterGroup.Quick }.forEach { section ->
-        Text(stringResource(section.group.title), Modifier.padding(10.dp),
-            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        val folders = section.group == FilterGroup.Folders
-        val options = if (folders) section.options.filter { it.editable } else section.options
-        options.forEachIndexed { i, item ->
-            Surface(shape = groupShape(i == 0, i == options.lastIndex), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Row(Modifier.fillMaxWidth().padding(start = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    item.FolderIcon(Modifier.size(18.dp), colors.onSurfaceVariant)
-                    Text(item.name, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
-                    if (folders) IconButton({ onRename(i) }) {
+    val haptic = rememberHapticFeedback()
+    val reducedMotion = LocalReduceAnimations.current
+    val up = stringResource(R.string.move_up)
+    val down = stringResource(R.string.move_down)
+    val folders = sections.first { it.group == FilterGroup.Folders }.options.filter { it.editable }
+    val filters = sections.first { it.group == FilterGroup.Quick }.options
+    // Preview swaps locally and write the final order once when the row is released.
+    var draft by remember(filters) { mutableStateOf(filters) }
+    val list = rememberLazyListState()
+    val reorder = rememberReorderableLazyListState(list, scroller = rememberDirectReorderScroller(list)) { from, to ->
+        val source = draft.indexOfFirst { it.key == from.key }
+        val target = draft.indexOfFirst { it.key == to.key }
+        if (source >= 0 && target >= 0 && source != target) {
+            draft = reorderList(draft, source, target)
+            haptic.performSliderTick()
+        }
+    }
+    LazyColumn(modifier, state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        item {
+            Text(stringResource(FilterGroup.Folders.title), Modifier.padding(10.dp),
+                style = MaterialTheme.typography.titleSmall, color = colors.primary)
+        }
+        itemsIndexed(folders) { index, folder ->
+            Surface(shape = groupShape(index == 0, index == folders.lastIndex), color = colors.surfaceContainerLow) {
+                EditFilterRow(folder) {
+                    IconButton({ onRename(index) }) {
                         Icon(Icons.Rounded.Edit, stringResource(R.string.rename_category), Modifier.size(18.dp))
-                    } else {
-                        IconButton({ onMove(i, i - 1) }, enabled = i > 0) {
-                            Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.move_up), Modifier.size(18.dp))
-                        }
-                        IconButton({ onMove(i, i + 1) }, enabled = i < options.lastIndex) {
-                            Icon(Icons.Rounded.ArrowDownward, stringResource(R.string.move_down), Modifier.size(18.dp))
-                        }
                     }
                 }
             }
         }
+        item {
+            Text(stringResource(FilterGroup.Quick.title), Modifier.padding(10.dp),
+                style = MaterialTheme.typography.titleSmall, color = colors.primary)
+        }
+        itemsIndexed(draft, key = { _, filter -> filter.key }) { index, filter ->
+            ReorderableItem(reorder, filter.key,
+                animateItemModifier = if (reducedMotion) Modifier else Modifier.animateItem()) { dragging ->
+                Surface(
+                    modifier = Modifier.testTag("edit_quick_filter_" + filter.key)
+                        .longPressDraggableHandle(
+                            enabled = filters.size > 1,
+                            onDragStarted = { haptic.performLongPress() },
+                            onDragStopped = {
+                                val from = filters.indexOf(filter)
+                                val to = draft.indexOf(filter)
+                                if (from >= 0 && to >= 0 && from != to) onMove(from, to)
+                            },
+                        )
+                        .semantics(mergeDescendants = true) {
+                            customActions = buildList {
+                                if (index > 0) add(CustomAccessibilityAction(up) { onMove(index, index - 1); true })
+                                if (index < filters.lastIndex) add(CustomAccessibilityAction(down) { onMove(index, index + 1); true })
+                            }
+                        },
+                    shape = groupShape(index == 0, index == filters.lastIndex),
+                    color = if (dragging) colors.secondaryContainer else colors.surfaceContainerLow,
+                    shadowElevation = if (dragging) 3.dp else 0.dp,
+                ) {
+                    EditFilterRow(filter) {
+                        Icon(Icons.Rounded.DragHandle, null, Modifier.padding(horizontal = 12.dp).size(20.dp),
+                            tint = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditFilterRow(item: FilterOption, trailing: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 11.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        item.FolderIcon(Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(item.name, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium)
+        trailing()
     }
 }
 

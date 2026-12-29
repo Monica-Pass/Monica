@@ -22,12 +22,14 @@ import takagi.ru.monica.ui.password.design.*
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import takagi.ru.monica.data.Category
+import takagi.ru.monica.data.PasswordListQuickFilterItem
 import takagi.ru.monica.data.PasswordListTopModule
 import takagi.ru.monica.data.PasswordPageContentType
 import takagi.ru.monica.data.bitwarden.BitwardenFolder
@@ -135,7 +137,7 @@ internal fun PasswordListCategoryChipMenu(
                     aggregateSelectedTypes = aggregateSelectedTypes,
                     aggregateVisibleTypes = aggregateVisibleTypes,
                     onToggleAggregateType = onToggleAggregateType,
-                )
+                )?.let { item to it }
             }
             key(hideFolderData) {
                 CompactPasswordFilters(databases, categories, if (hideFolderData) emptyList() else quickFolderShortcuts,
@@ -143,7 +145,8 @@ internal fun PasswordListCategoryChipMenu(
                     uiState, onExternalFolderChanged,
                     onCreate = onCreateCategory?.let { create -> { onDismiss(); create() } },
                     onMove = { from, to ->
-                        val reordered = mergeVisibleQuickFilterOrder(quickFilterState.order, reorderList(visible, from, to))
+                        val items = choices.map { it.first }
+                        val reordered = mergeVisibleQuickFilterOrder(quickFilterState.order, reorderList(items, from, to))
                         quickFilterState.onOrderChange(reordered)
                         onQuickFilterItemsOrderChange(reordered)
                     })
@@ -278,12 +281,16 @@ internal fun PasswordListCategoryChipMenu(
     }
 }
 
+internal const val FilterMenuPreferences = "password_filter_menu"
+internal const val OpenFilterGroupKey = "open_group"
+private const val CollapsedFilterMenu = "collapsed"
+
 @Composable
 private fun CompactPasswordFilters(
     params: PasswordDatabaseFiltersSectionParams,
     categories: List<Category>,
     shortcuts: List<PasswordQuickFolderShortcut>,
-    choices: List<PasswordQuickChoice>,
+    choices: List<Pair<PasswordListQuickFilterItem, PasswordQuickChoice>>,
     tags: takagi.ru.monica.ui.password.PasswordTagMenu?,
     groupEditor: GroupEditor,
     onDismiss: () -> Unit,
@@ -310,14 +317,25 @@ private fun CompactPasswordFilters(
         FilterSection(FilterGroup.Database, databases.map { FilterOption(it.label, it.icon, status = it.statusDotColor) },
             listOf(selectedDb)),
         FilterSection(FilterGroup.Folders, folders, listOfNotNull(selectedFolder.takeIf { it >= 0 })),
-        FilterSection(FilterGroup.Quick, choices.map { FilterOption(it.label, it.leadingIcon) },
-            choices.indices.filter { choices[it].selected }),
+        FilterSection(FilterGroup.Quick, choices.map { (item, choice) ->
+            FilterOption(choice.label, choice.leadingIcon, key = item.name)
+        }, choices.indices.filter { choices[it].second.selected }),
         FilterSection(FilterGroup.Tags, listOf(FilterOption(stringResource(R.string.note_all_tags),
             Icons.AutoMirrored.Rounded.Label)) + tagNames.map {
                 FilterOption(it, Icons.AutoMirrored.Rounded.Label, stableSoftTone(it, colors, dark))
             }, if (active.isEmpty()) listOf(0) else tagNames.indices.filter { tagNames[it] in active }.map { it + 1 }),
     )
-    var open by remember { mutableStateOf<FilterGroup?>(FilterGroup.Quick) }
+    val context = LocalContext.current.applicationContext
+    val preferences = remember(context) {
+        context.getSharedPreferences(FilterMenuPreferences, android.content.Context.MODE_PRIVATE)
+    }
+    var open by remember(preferences) {
+        val saved = preferences.getString(OpenFilterGroupKey, null)
+        mutableStateOf(
+            if (saved == CollapsedFilterMenu) null
+            else FilterGroup.entries.firstOrNull { it.name == saved } ?: FilterGroup.Quick
+        )
+    }
     var external by remember(root) { mutableStateOf<ExternalFolderTarget?>(null) }
     val properties = (external as? ExternalFolderTarget.KeePass)?.let {
         groupEditor(CategoryFilter.KeePassGroupFilter(it.databaseId, it.path, it.uuid))
@@ -338,7 +356,7 @@ private fun CompactPasswordFilters(
         when (group) {
             FilterGroup.Database -> params.onSelectFilter(databases[index].value)
             FilterGroup.Folders -> folders[index].target?.let(params.onSelectFilter)
-            FilterGroup.Quick -> choices[index].onClick()
+            FilterGroup.Quick -> choices[index].second.onClick()
             FilterGroup.Tags -> if (tags != null) {
                 val tag = tagNames.getOrNull(index - 1)
                 tags.selection.value = when {
@@ -348,7 +366,10 @@ private fun CompactPasswordFilters(
                 }
             }
         }
-    }, open = open, onOpen = { open = it }, onCreate = onCreate, editing = uiState.categoryEditMode,
+    }, open = open, onOpen = { group ->
+        open = group
+        preferences.edit().putString(OpenFilterGroupKey, group?.name ?: CollapsedFilterMenu).apply()
+    }, onCreate = onCreate, editing = uiState.categoryEditMode,
         onEdit = { uiState.onCategoryEditModeChange(!uiState.categoryEditMode) },
         onRename = { index ->
             val shortcut = shortcuts.filterIndexed { i, _ -> folders[i + 1].editable }[index]
