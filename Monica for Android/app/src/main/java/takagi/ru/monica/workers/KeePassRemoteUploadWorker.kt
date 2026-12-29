@@ -37,6 +37,7 @@ import takagi.ru.monica.sync.SyncTaskAwaitResult
 import takagi.ru.monica.sync.SyncTaskRunner
 import takagi.ru.monica.sync.SyncTrigger
 import takagi.ru.monica.utils.KeePassKdbxService
+import takagi.ru.monica.utils.KeePassWorkingCopyJournal
 import takagi.ru.monica.utils.isOneDriveAuthTemporarilyUnavailable
 import java.util.concurrent.TimeUnit
 
@@ -296,11 +297,30 @@ class KeePassRemoteUploadWorker(
             val remote = database.localKeePassDatabaseDao().getAllDatabasesSync().filter { it.isRemoteSource() }
             if (remote.isEmpty()) return emptyList()
             val states = database.keepassRemoteSyncStateDao().getAllStates().first().associateBy { it.databaseId }
-            return remote.filter { hasPendingUpload(it.lastSyncStatus, states[it.id]) }
+            return remote.filter {
+                hasPendingUpload(it.lastSyncStatus, states[it.id]) || KeePassWorkingCopyJournal.exists(context, it.id)
+            }
         }
 
-        suspend fun enqueueIfPending(context: Context) {
-            if (pendingDatabases(context).isNotEmpty() && SessionManager.isUnlocked.value) {
+        suspend fun enqueueIfPending(context: Context) = withContext(Dispatchers.IO) {
+            if (!SessionManager.isUnlocked.value) return@withContext
+            val generation = SessionManager.lockGeneration.value
+            val targets = pendingDatabases(context)
+            if (targets.isEmpty()) return@withContext
+            // Repair offline too. WorkManager's network constraint only applies to uploading.
+            for (target in targets) {
+                if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation) return@withContext
+                if (!KeePassWorkingCopyJournal.exists(context, target.id)) continue
+                try {
+                    val dao = PasswordDatabase.getDatabase(context).localKeePassDatabaseDao()
+                    KeePassKdbxService(context, dao, SecurityManager(context)).recoverWorkingCopy(target.id)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "KeePass working copy recovery deferred: " + error.javaClass.simpleName)
+                }
+            }
+            if (SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation) {
                 enqueue(context.applicationContext)
             }
         }

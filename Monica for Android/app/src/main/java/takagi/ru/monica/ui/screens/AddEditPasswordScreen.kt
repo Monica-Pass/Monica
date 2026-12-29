@@ -474,7 +474,7 @@ fun AddEditPasswordScreen(
             editorLifecycle.removeObserver(observer)
             nativeMdbxEditor?.close()
             nativeRead?.close()
-            nativeCreationTarget?.let { viewModel.refreshKeePassOverviewAfterNativeRead(it.databaseId) }
+            nativeCreationTarget?.let { viewModel.refreshKeePassOverviewAfterNativeRead(it.databaseId, leavingScreen = true) }
         }
     }
     val openings = LocalPasswordEditorOpenings.current
@@ -2759,7 +2759,6 @@ private fun PasswordEntryEditor(
                             }
                             // Navigation and its saved-state callbacks must run on the Android UI thread.
                             withContext(Dispatchers.Main.immediate) {
-                                viewModel.monicaKeePassStore?.prepareEditorReturn(primaryPasswordId)
                                 onSaveCompleted?.invoke(primaryPasswordId)
                                 onNavigateBack()
                             }

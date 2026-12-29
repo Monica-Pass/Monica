@@ -361,7 +361,7 @@ fun PasswordListContent(
                 nativeRead.close()
                 // The overview index is refreshed outside the native edit/return path.
                 if ((localKeePassViewModel.nativeLockVersions.value[nativeScope.databaseId] ?: 0L) == lockVersion) {
-                    viewModel.refreshKeePassOverviewAfterNativeRead(nativeScope.databaseId)
+                    viewModel.refreshKeePassOverviewAfterNativeRead(nativeScope.databaseId, leavingScreen = true)
                 }
             }
         }

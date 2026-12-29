@@ -2110,7 +2110,7 @@ fun VaultV2Pane(
 			onDispose {
 				nativeRead.close()
 				if ((localKeePassViewModel.nativeLockVersions.value[nativeKeePassScope.databaseId] ?: 0L) == lockVersion) {
-					passwordViewModel.refreshKeePassOverviewAfterNativeRead(nativeKeePassScope.databaseId)
+					passwordViewModel.refreshKeePassOverviewAfterNativeRead(nativeKeePassScope.databaseId, leavingScreen = true)
 				}
 			}
 		}

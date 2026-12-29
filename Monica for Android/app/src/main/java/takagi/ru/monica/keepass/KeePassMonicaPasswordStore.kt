@@ -19,7 +19,6 @@ import takagi.ru.monica.utils.KeePassEntryData
 import takagi.ru.monica.utils.KeePassCustomFieldData
 import takagi.ru.monica.utils.KeePassMonicaPasswordProjection
 import java.nio.ByteBuffer
-import java.lang.ref.WeakReference
 import java.security.MessageDigest
 import java.util.Date
 import java.util.UUID
@@ -53,6 +52,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val passwordProjection: KeePassMonicaPasswordProjection? = null,
         val tagsById: Map<Long, List<String>>,
         private val parentGroupsById: Map<Long, KeePassNativeGroupIdentity>,
+        val readGeneration: Long = SecurityManager.dataReadGeneration.value,
     ) {
         val rowsById by lazy { rows.associateBy { it.id } }
         private val rootScope = KeePassPasswordNativeScope(browser.databaseId)
@@ -93,7 +93,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     private val listAuthorizations = mutableMapOf<Long, ListGrant>()
 
     private fun Snapshot.isCurrent(): Boolean = SessionManager.isUnlocked.value &&
-        appGeneration == SessionManager.lockGeneration.value &&
+        appGeneration == SessionManager.lockGeneration.value && readGeneration == SecurityManager.dataReadGeneration.value &&
         lockVersion == (KeePassKdbxService.nativeLockVersions.value[browser.databaseId] ?: 0L)
 
     private fun currentSnapshot(databaseId: Long): Snapshot? =
@@ -101,40 +101,47 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     fun isPublished(snapshot: Snapshot): Boolean = currentSnapshot(snapshot.browser.databaseId) === snapshot
 
-    // Only the next list entry can use the exact snapshot published by a completed editor save.
-    // Never extend the lifetime of the vault or grant access across a lock or background transition.
-    private class EditorReturn(val published: WeakReference<Snapshot>, val foreground: Long) {
+    // A list may resume a verified selection across editor/detail navigation. Only the
+    // store owns the current snapshot, so a save also advances the resumed list.
+    internal class ListSelection(val databaseId: Long) {
+        val foreground = Mdbx2NativeReadSessions.foregroundSession.value
         val readGeneration = SecurityManager.dataReadGeneration.value
-        val createdAt = android.os.SystemClock.elapsedRealtime()
-    }
-    private var editorReturn: EditorReturn? = null
+        val generation = SessionManager.lockGeneration.value
+        val lockVersion = KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L
 
-    @Synchronized
-    fun prepareEditorReturn(entryId: Long) {
-        editorReturn = null
-        val foreground = Mdbx2NativeReadSessions.foregroundSession.value ?: return
-        val id = identities[entryId]?.databaseId ?: return
-        val snapshot = currentSnapshot(id) ?: return
-        if (!isListAuthenticationRequired(id) && drafts[entryId] === snapshot) {
-            editorReturn = EditorReturn(WeakReference(snapshot), foreground)
-        }
+        fun isCurrent() = SessionManager.isUnlocked.value && generation == SessionManager.lockGeneration.value &&
+            foreground == Mdbx2NativeReadSessions.foregroundSession.value &&
+            readGeneration == SecurityManager.dataReadGeneration.value &&
+            lockVersion == (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L)
     }
 
+    private var selection: ListSelection? = null
+    private var listReady = false
+
     @Synchronized
-    fun takeEditorReturn(databaseId: Long?): Snapshot? {
-        val snapshot = peekEditorReturn(databaseId)
-        editorReturn = null
-        return snapshot
+    fun selectList(databaseId: Long?): ListSelection? {
+        val previous = selection
+        if (previous != null && previous.databaseId == databaseId && previous.isCurrent()) return previous
+        listReady = false
+        selection = databaseId?.let(::ListSelection)
+        return selection
     }
 
     @Synchronized
-    fun peekEditorReturn(databaseId: Long?): Snapshot? {
-        val saved = editorReturn ?: return null
-        if (databaseId == null || isListAuthenticationRequired(databaseId) ||
-            saved.foreground != Mdbx2NativeReadSessions.foregroundSession.value ||
-            saved.readGeneration != SecurityManager.dataReadGeneration.value ||
-            android.os.SystemClock.elapsedRealtime() - saved.createdAt > 2000L) return null
-        return currentSnapshot(databaseId)?.takeIf { it === saved.published.get() }
+    fun resumeList(databaseId: Long?, completed: ListSelection? = null): Snapshot? {
+        val selected = selection ?: return null
+        if (completed !== selected && (selected.foreground == null ||
+                _fileStates.value[databaseId]?.state == KeePassFileState.RELOAD_FAILED)) return null
+        if (!listReady || selected.databaseId != databaseId ||
+            !selected.isCurrent() || !isDatabaseAvailable(selected.databaseId)) return null
+        return currentSnapshot(selected.databaseId)
+    }
+
+    @Synchronized
+    fun finishListRead(request: ListSelection, success: Boolean): Boolean {
+        if (selection !== request || !request.isCurrent()) return false
+        listReady = success && currentSnapshot(request.databaseId) != null && !isListAuthenticationRequired(request.databaseId)
+        return listReady
     }
 
     // Explicit lock epochs, never decoded-LRU membership, decide whether list access needs authentication.
@@ -268,6 +275,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     @Synchronized
     fun clear(databaseId: Long) {
+        if (selection?.databaseId == databaseId) selectList(null)
         listAuthorizations.remove(databaseId)
         historyIdentities.entries.removeAll { it.value.entry.databaseId == databaseId }
         snapshots.update { it - databaseId }
@@ -365,6 +373,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     private suspend fun load(databaseId: Long): Snapshot {
         val generation = SessionManager.lockGeneration.value
+        val readGeneration = SecurityManager.dataReadGeneration.value
         requireReadable(databaseId)
         val lockVersion = KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L
         val previous = currentSnapshot(databaseId)
@@ -379,6 +388,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             synchronized(this) {
                 requireReadable(databaseId)
                 check(SessionManager.lockGeneration.value == generation && (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
+                check(SecurityManager.dataReadGeneration.value == readGeneration)
                 check(previous != null && snapshots.value[databaseId] === previous) { "KeePass snapshot was invalidated while reading" }
                 return previous
             }
@@ -451,11 +461,12 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 .let { updated -> previousRows[row.id]?.takeIf { it == updated } ?: updated }
         }
         return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, generation, passkeys,
-            read.sourceBrowser, read.passwordProjection, tagsById, parentGroupsById).also { snapshot ->
+            read.sourceBrowser, read.passwordProjection, tagsById, parentGroupsById, readGeneration).also { snapshot ->
             snapshot.prepareListRows(previous)
             SessionManager.publishAtGeneration(generation) {
                 synchronized(this) {
                     requireReadable(databaseId)
+                    check(SecurityManager.dataReadGeneration.value == readGeneration)
                     check(snapshot.isCurrent()) { "KeePass database was locked while reading" }
                     snapshots.update { it + (databaseId to snapshot) }
                     _fileStates.update { if (databaseId in it) it else it + (databaseId to KeePassFileNotice(KeePassFileState.READY)) }

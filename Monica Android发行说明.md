@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 在同一次前台使用期间，从详情或编辑页返回 KDBX 列表时可直接显示当前库最新保存的内容。若远端库的本机文件已写入，但应用在登记上传前退出，下次解锁或同步时会核对文件版本并恢复待上传的修改。
 - 加快 KDBX 保存后返回列表及自定义字段查找。列表复用当前版本已筛选的条目，同时修复并发启动时可能重复打开 Room 数据库的问题。
 - 优化保存密码后返回列表的响应速度。快捷筛选项随横向滚动按需加载，减少首次显示卡片时的重复布局、图标加载和分组计算。进入多选时再准备批量操作数据，卡片、收藏按钮和快捷筛选项在外观变化时才启动配色动画。短时间读取数据库时立即显示进度弧，持续加载时再播放动画。
 - KDBX 密码保存成功后，返回同一密码库即可使用刚保存的列表，后台继续核对文件。KDBX 和 MDBX 同步时保留文件夹路径，已在本机保存的改动会显示提示，随后缩成进度图标。同步失败或发生冲突时可查看状态并重试。
@@ -151,6 +152,7 @@
 
 ## English
 
+- Returning from a KDBX entry or editor in the same foreground session shows the latest saved entries immediately. If Monica closes after saving a remote vault on this device but before queuing the upload, it checks the file revision and restores pending edits on unlock or sync.
 - Sped up returning to the KDBX list after saving and looking up custom fields. The list reuses the filtered entries for the current revision. Fixed a race that could open the Room database twice during startup.
 - Improved responsiveness when returning to the list after saving a password. Quick filters now load as you scroll horizontally, and the initial list needs fewer layout, icon loading and grouping operations. Monica prepares bulk actions on entering selection mode and starts color transitions on cards, favorite buttons and quick filters only when their appearance changes. A progress arc appears immediately during database reads and animates for longer waits.
 - After saving a KDBX password, you can use the updated list as soon as you return to the same vault while Monica rechecks the file. KDBX and MDBX sync now keeps the folder path available. A local save confirmation shrinks to a progress icon during sync. Failures and conflicts remain visible with a retry action.

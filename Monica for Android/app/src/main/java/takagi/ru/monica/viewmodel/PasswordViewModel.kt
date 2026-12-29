@@ -1791,7 +1791,7 @@ class PasswordViewModel internal constructor(
 
     internal fun holdNativeKeePassRead(databaseId: Long, refresh: Boolean = true): AutoCloseable {
         monicaKeePassStore?.activate(databaseId, true)
-        if (refresh) viewModelScope.launch(Dispatchers.IO) {
+        if (refresh && monicaKeePassStore?.resumeList(databaseId) == null) viewModelScope.launch(Dispatchers.IO) {
             runCatching { monicaKeePassStore?.refresh(databaseId) }.onFailure {
                 Log.w("PasswordViewModel", "KeePass original-vault refresh failed: ${it.javaClass.simpleName}")
             }
@@ -1814,7 +1814,7 @@ class PasswordViewModel internal constructor(
     internal fun holdNativeKeePassEntryRead(entryId: Long): AutoCloseable? =
         monicaKeePassStore?.get(entryId)?.keepassDatabaseId?.let { databaseId ->
             val read = holdNativeKeePassRead(databaseId)
-            AutoCloseable { read.close(); refreshKeePassOverviewAfterNativeRead(databaseId) }
+            AutoCloseable { read.close(); refreshKeePassOverviewAfterNativeRead(databaseId, leavingScreen = true) }
         }
 
     internal fun nativeKeePassDatabaseId(entryId: Long): Long? = monicaKeePassStore?.databaseId(entryId)
@@ -1956,7 +1956,11 @@ class PasswordViewModel internal constructor(
         }
     }
 
-    internal fun refreshKeePassOverviewAfterNativeRead(databaseId: Long) {
+    internal fun refreshKeePassOverviewAfterNativeRead(databaseId: Long, leavingScreen: Boolean = false) {
+        // Other native destinations observe the published revision. Explicit requests from
+        // the native manager must still reload changes made outside the password store.
+        if (leavingScreen && monicaKeePassStore != null && (synchronized(nativeKeePassReaders) { databaseId in nativeKeePassReaders } ||
+                takagi.ru.monica.keepass.KeePassPasswordNativeScope.from(_categoryFilter.value)?.databaseId == databaseId)) return
         if (!takagi.ru.monica.security.SessionManager.isUnlocked.value) return
         if (appContext == null || localKeePassDatabaseDao == null ||
             !KeePassKdbxService(appContext, localKeePassDatabaseDao, securityManager).isDatabaseUnlocked(databaseId)) return
