@@ -265,6 +265,32 @@ class StoragePickerPresentationTest {
         compose.runOnIdle { assertEquals(listOf(original), confirmed) }
     }
 
+    @Test fun folderArrowsOnlyToggleAndFullPathsFindCollapsedChildren() {
+        show(categories = listOf(Category(1, "Work"), Category(2, "Work/Design"),
+            Category(3, "Work/Design/Email"), Category(4, "Home/Email")), confirm = true)
+        compose.onNodeWithContentDescription(context.getString(R.string.expand) + " Work").performClick()
+        row("Design")
+        capture("tree-expanded")
+        compose.onNodeWithContentDescription(context.getString(R.string.collapse) + " Work").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(StorageTarget.MonicaLocal(1)), selected.value)
+            assertTrue(clicked.isEmpty())
+        }
+        search("work / design/email")
+        row("Email").performClick()
+        compose.onNodeWithTag("storage_picker_confirm").performClick()
+        compose.runOnIdle { assertEquals(listOf(StorageTarget.MonicaLocal(3)), confirmed) }
+    }
+
+    @Test fun keepassSearchUsesDecodedNamesAndKeepsEncodedTarget() {
+        selected.value = listOf(StorageTarget.KeePass(11, null))
+        show(groups = listOf(KeePassGroupInfo("Work", "Work", "one"),
+            KeePassGroupInfo("Team A", "Work/Team%20A", "two", parentUuid = "one")))
+        search("Work/Team A")
+        row("Team A").performClick()
+        compose.runOnIdle { assertEquals(listOf(StorageTarget.KeePass(11, "Work/Team%20A")), clicked) }
+    }
+
     @Test fun duplicateKeePassPathsRemainVisibleAndSelectable() {
         selected.value = listOf(StorageTarget.KeePass(11, null))
         show(groups = listOf(
@@ -378,6 +404,8 @@ class StoragePickerPresentationTest {
         } }
         compose.waitUntil { compose.onAllNodesWithTag("transfer_confirm").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         search("Branch 75")
+        row("Destination")
+        search("Branch 75/Destination")
         row("Destination").performClick()
         search("not a folder")
         compose.onNodeWithText(context.getString(R.string.no_results)).assertIsDisplayed()

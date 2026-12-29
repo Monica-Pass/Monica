@@ -55,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.data.Category
 import takagi.ru.monica.data.isMonicaLocalCategory
 import takagi.ru.monica.data.KeePassOperationBlockReason
@@ -76,9 +78,7 @@ import takagi.ru.monica.data.MdbxSourceType
 import takagi.ru.monica.data.bitwarden.BitwardenFolder
 import takagi.ru.monica.data.bitwarden.BitwardenVault
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
-import takagi.ru.monica.utils.KEEPASS_DISPLAY_PATH_SEPARATOR
 import takagi.ru.monica.utils.KeePassGroupInfo
-import takagi.ru.monica.utils.decodeKeePassPathSegments
 
 sealed interface UnifiedMoveCategoryTarget {
     data object Uncategorized : UnifiedMoveCategoryTarget
@@ -123,10 +123,8 @@ private sealed interface MovePickerSource {
 private data class MovePickerTarget(
     val target: UnifiedMoveCategoryTarget,
     val label: String,
-    val title: String,
+    val address: FolderAddress,
     val icon: ImageVector,
-    val supportingText: String? = null,
-    val depth: Int = 0,
 )
 
 // Sentinel target id for "Archive" in move sheet without introducing a new persisted category.
@@ -210,7 +208,9 @@ fun UnifiedMoveToCategoryBottomSheet(
     }
 
     val currentKeePassDatabases by rememberUpdatedState(keepassDatabases)
-    val monicaCategoryNodes = remember(categories) { buildMonicaCategoryNodes(categories) }
+    val localCategories = remember(categories) {
+        categories.filter(Category::isMonicaLocalCategory).sortedBy { it.name.lowercase() }
+    }
     val categoryNoneLabel = stringResource(R.string.category_none)
     val bitwardenRootLabel = stringResource(R.string.folder_no_folder_root)
     val keepassRootLabel = stringResource(R.string.storage_picker_keepass_root)
@@ -357,8 +357,10 @@ fun UnifiedMoveToCategoryBottomSheet(
             }
         }.collectAsState(initial = emptyList())
     }
-    val keepassGroupNodes = remember(keepassGroups) { buildKeePassGroupNodes(keepassGroups) }
-    val mdbxFolderNodes = remember(mdbxFolders) { buildMdbxFolderNodes(mdbxFolders) }
+    val keepassGroupNodes = remember(keepassGroups) {
+        keepassAddresses(keepassGroups.sortedBy { it.displayPath.lowercase() })
+    }
+    val mdbxFolderNodes = remember(mdbxFolders) { mdbxAddresses(mdbxFolders) }
 
     fun buildTargetsForSource(source: MovePickerSource): List<MovePickerTarget> {
         return when (source) {
@@ -368,7 +370,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                         MovePickerTarget(
                             target = UnifiedMoveCategoryTarget.MonicaCategory(UNIFIED_MOVE_ARCHIVE_SENTINEL_CATEGORY_ID),
                             label = "$monicaLabel / $archiveLabel",
-                            title = archiveLabel,
+                            address = FolderAddress(archiveLabel),
                             icon = Icons.Default.Archive
                         )
                     )
@@ -377,20 +379,18 @@ fun UnifiedMoveToCategoryBottomSheet(
                     MovePickerTarget(
                         target = UnifiedMoveCategoryTarget.Uncategorized,
                         label = "$monicaLabel / $categoryNoneLabel",
-                        title = categoryNoneLabel,
+                        address = FolderAddress(categoryNoneLabel),
                         icon = Icons.Default.FolderOff
                     )
                 )
-                monicaCategoryNodes.forEach { node ->
+                localCategories.forEach { category ->
+                    val address = pathAddress(category.name, splitPathSegments(category.name))
                     add(
                         MovePickerTarget(
-                            target = UnifiedMoveCategoryTarget.MonicaCategory(node.category.id),
-                            label = listOfNotNull(monicaLabel, node.parentPathLabel, node.displayName)
-                                .joinToString(" / "),
-                            title = node.displayName,
+                            target = UnifiedMoveCategoryTarget.MonicaCategory(category.id),
+                            label = "$monicaLabel / ${address.path}",
+                            address = address,
                             icon = Icons.Default.Folder,
-                            supportingText = node.parentPathLabel,
-                            depth = node.depth
                         )
                     )
                 }
@@ -401,27 +401,18 @@ fun UnifiedMoveToCategoryBottomSheet(
                     MovePickerTarget(
                         target = UnifiedMoveCategoryTarget.KeePassDatabaseTarget(source.database.id),
                         label = "${source.database.name} / $keepassRootLabel",
-                        title = keepassRootLabel,
+                        address = FolderAddress(keepassRootLabel),
                         icon = Icons.Default.FolderOff
                     )
                 )
-                keepassGroupNodes.forEach { groupNode ->
+                keepassGroupNodes.forEach { address ->
+                    val group = requireNotNull(address.group)
                     add(
                         MovePickerTarget(
-                            target = UnifiedMoveCategoryTarget.KeePassGroupTarget(
-                                databaseId = source.database.id,
-                                groupPath = groupNode.group.path,
-                                groupUuid = groupNode.group.uuid,
-                            ),
-                            label = listOfNotNull(
-                                source.database.name,
-                                groupNode.parentPathLabel,
-                                groupNode.displayName
-                            ).joinToString(" / "),
-                            title = groupNode.displayName,
+                            target = UnifiedMoveCategoryTarget.KeePassGroupTarget(source.database.id, group.path, group.uuid),
+                            label = "${source.database.name} / ${address.path}",
+                            address = address,
                             icon = Icons.Default.Folder,
-                            supportingText = groupNode.parentPathLabel,
-                            depth = groupNode.depth
                         )
                     )
                 }
@@ -432,26 +423,17 @@ fun UnifiedMoveToCategoryBottomSheet(
                     MovePickerTarget(
                         target = UnifiedMoveCategoryTarget.MdbxDatabaseTarget(source.database.id),
                         label = "${source.database.name} / $categoryNoneLabel",
-                        title = categoryNoneLabel,
+                        address = FolderAddress(categoryNoneLabel),
                         icon = Icons.Default.FolderOff
                     )
                 )
-                mdbxFolderNodes.forEach { folderNode ->
+                mdbxFolderNodes.forEach { (id, address) ->
                     add(
                         MovePickerTarget(
-                            target = UnifiedMoveCategoryTarget.MdbxFolderTarget(
-                                databaseId = source.database.id,
-                                folderId = folderNode.folder.folderId
-                            ),
-                            label = listOfNotNull(
-                                source.database.name,
-                                folderNode.parentPathLabel,
-                                folderNode.displayName
-                            ).joinToString(" / "),
-                            title = folderNode.displayName,
+                            target = UnifiedMoveCategoryTarget.MdbxFolderTarget(source.database.id, id),
+                            label = "${source.database.name} / ${address.path}",
+                            address = address,
                             icon = Icons.Default.Folder,
-                            supportingText = folderNode.parentPathLabel,
-                            depth = folderNode.depth
                         )
                     )
                 }
@@ -462,7 +444,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                     MovePickerTarget(
                         target = UnifiedMoveCategoryTarget.BitwardenVaultTarget(source.vault.id),
                         label = "${source.vault.displayLabel(vaultRemarks)} / $bitwardenRootLabel",
-                        title = bitwardenRootLabel,
+                        address = FolderAddress(bitwardenRootLabel),
                         icon = Icons.Default.FolderOff
                     )
                 )
@@ -475,7 +457,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                                     folderId = folder.bitwardenFolderId
                                 ),
                                 label = "${source.vault.displayLabel(vaultRemarks)} / ${folder.name}",
-                                title = folder.name,
+                                address = pathAddress(folder.name),
                                 icon = Icons.Default.Folder
                             )
                         )
@@ -576,10 +558,15 @@ fun UnifiedMoveToCategoryBottomSheet(
     val folderListState = rememberLazyListState()
     val activeQuery = if (browsingSources) sourceQuery else folderQuery
     val matchingSources = sources.filter { labelForSource(it).contains(sourceQuery.trim(), ignoreCase = true) }
-    val matchingTargets = remember(activeTargets, folderQuery) {
-        activeTargets.filter { it.title.contains(folderQuery.trim(), ignoreCase = true) ||
-            it.supportingText.orEmpty().contains(folderQuery.trim(), ignoreCase = true) }
-    }
+    val expansion = remember { mutableStateMapOf<String, Boolean>() }
+    val rows = visibleFolders(
+        entries = activeTargets,
+        keyOf = { activeSource.key + ":" + it.target },
+        address = { it.address },
+        isSelected = { it.target == selectedTarget.value },
+        expansion = expansion,
+        query = folderQuery,
+    )
     LaunchedEffect(browsingSources, activeQuery, activeSourceKey.value) {
         (if (browsingSources) sourceListState else folderListState).scrollToItem(0)
     }
@@ -690,7 +677,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                             item(key = "folders_title") {
                                 StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))
                             }
-                            if (matchingTargets.isEmpty()) {
+                            if (rows.isEmpty()) {
                                 item(key = "empty") {
                                     Text(if (folderQuery.isNotBlank()) stringResource(R.string.no_results) else categoryNoneLabel,
                                         style = MaterialTheme.typography.bodyMedium,
@@ -698,14 +685,14 @@ fun UnifiedMoveToCategoryBottomSheet(
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp))
                                 }
                             } else {
-                                itemsIndexed(matchingTargets) { index, target ->
-                                    StoragePickerRow(
-                                        label = target.title, icon = target.icon, depth = target.depth,
-                                        supportingText = target.supportingText ?: supportingLabelForSource(activeSource),
+                                folderTree(rows, folderQuery.isNotBlank()) { entry, first, last, rowModifier ->
+                                    val target = entry.item
+                                    FolderTreeRow(entry, first, last, rowModifier,
+                                        icon = target.icon,
+                                        databaseId = (activeSource as? MovePickerSource.KeePassDatabase)?.database?.id,
                                         selected = selectedTarget.value == target.target,
-                                        position = index, lastIndex = matchingTargets.lastIndex,
                                         onClick = {
-                                            if (browsingSources) return@StoragePickerRow
+                                            if (browsingSources) return@FolderTreeRow
                                             if (activeSource is MovePickerSource.KeePassDatabase) {
                                                 selectKeePassTarget(
                                                     database = activeSource.database,
@@ -732,7 +719,7 @@ fun UnifiedMoveToCategoryBottomSheet(
                         modifier = Modifier.padding(horizontal = 6.dp)
                     )
                     Button(
-                        onClick = ::confirmSelectedTarget,
+                        onClick = hapticClick(::confirmSelectedTarget),
                         enabled = selectedTarget.value in availableTargets,
                         modifier = Modifier.testTag("transfer_confirm").fillMaxWidth().heightIn(min = 52.dp)
                     ) {
@@ -750,133 +737,6 @@ private data class KeePassUnavailableMoveState(
     val databaseName: String,
     val reason: KeePassOperationBlockReason
 )
-
-private data class MonicaCategoryNode(
-    val category: Category,
-    val displayName: String,
-    val depth: Int,
-    val parentPathLabel: String?
-)
-
-private data class KeePassGroupNode(
-    val group: KeePassGroupInfo,
-    val displayName: String,
-    val depth: Int,
-    val parentPathLabel: String?
-)
-
-private data class MdbxFolderNode(
-    val folder: MdbxStoredFolderEntry,
-    val displayName: String,
-    val depth: Int,
-    val parentPathLabel: String?
-)
-
-private fun buildMonicaCategoryNodes(categories: List<Category>): List<MonicaCategoryNode> {
-    return categories
-        .filter(Category::isMonicaLocalCategory)
-        .sortedBy { it.name.lowercase() }
-        .map { category ->
-            val segments = splitPathSegments(category.name)
-            if (segments.isEmpty()) {
-                MonicaCategoryNode(
-                    category = category,
-                    displayName = category.name,
-                    depth = 0,
-                    parentPathLabel = null
-                )
-            } else {
-                MonicaCategoryNode(
-                    category = category,
-                    displayName = segments.last(),
-                    depth = (segments.size - 1).coerceAtLeast(0),
-                    parentPathLabel = segments.dropLast(1)
-                        .takeIf { it.isNotEmpty() }
-                        ?.joinToString(" / ")
-                )
-            }
-        }
-}
-
-private fun buildKeePassGroupNodes(groups: List<KeePassGroupInfo>): List<KeePassGroupNode> {
-    return groups
-        .sortedBy { it.displayPath.lowercase() }
-        .map { group ->
-            val pathSegments = decodeKeePassPathSegments(group.path)
-            val display = pathSegments.lastOrNull()
-                ?.takeIf { it.isNotBlank() }
-                ?: group.name.ifBlank { group.displayPath }
-            val parentPath = pathSegments
-                .dropLast(1)
-                .takeIf { it.isNotEmpty() }
-                ?.joinToString(KEEPASS_DISPLAY_PATH_SEPARATOR)
-            KeePassGroupNode(
-                group = group,
-                displayName = display.ifBlank { group.path },
-                depth = group.depth.coerceAtLeast(0),
-                parentPathLabel = parentPath
-            )
-        }
-}
-
-private fun buildMdbxFolderNodes(folders: List<MdbxStoredFolderEntry>): List<MdbxFolderNode> {
-    val validFolders = folders
-        .filter { it.folderId.isNotBlank() }
-        .distinctBy { it.folderId }
-    if (validFolders.isEmpty()) return emptyList()
-
-    val folderById = validFolders.associateBy { it.folderId }
-    val childrenByParent = validFolders.groupBy { it.parentFolderId.normalizedMdbxParentIdForMoveSheet() }
-    val result = mutableListOf<MdbxFolderNode>()
-
-    fun appendChildren(parentId: String?, parentNames: List<String>, depth: Int, seen: Set<String>) {
-        childrenByParent[parentId]
-            .orEmpty()
-            .sortedWith(compareBy<MdbxStoredFolderEntry>({ it.name.lowercase() }, { it.folderId }))
-            .forEach { folder ->
-                if (folder.folderId in seen) return@forEach
-                val name = folder.name.ifBlank { "Folder ${folder.folderId.take(8)}" }
-                result += MdbxFolderNode(
-                    folder = folder,
-                    displayName = name,
-                    depth = depth,
-                    parentPathLabel = parentNames.takeIf { it.isNotEmpty() }?.joinToString(" / ")
-                )
-                appendChildren(
-                    parentId = folder.folderId,
-                    parentNames = parentNames + name,
-                    depth = depth + 1,
-                    seen = seen + folder.folderId
-                )
-            }
-    }
-
-    appendChildren(parentId = null, parentNames = emptyList(), depth = 0, seen = emptySet())
-    validFolders
-        .filterNot { folder -> result.any { it.folder.folderId == folder.folderId } }
-        .sortedWith(compareBy<MdbxStoredFolderEntry>({ it.name.lowercase() }, { it.folderId }))
-        .forEach { folder ->
-            val parentNames = generateSequence(folder.parentFolderId.normalizedMdbxParentIdForMoveSheet()) { parentId ->
-                folderById[parentId]?.parentFolderId.normalizedMdbxParentIdForMoveSheet()
-            }
-                .take(16)
-                .toList()
-                .asReversed()
-                .mapNotNull { parentId -> folderById[parentId]?.name?.takeIf { it.isNotBlank() } }
-            result += MdbxFolderNode(
-                folder = folder,
-                displayName = folder.name.ifBlank { "Folder ${folder.folderId.take(8)}" },
-                depth = parentNames.size,
-                parentPathLabel = parentNames.takeIf { it.isNotEmpty() }?.joinToString(" / ")
-            )
-        }
-    return result
-}
-
-private fun String?.normalizedMdbxParentIdForMoveSheet(): String? {
-    val value = this?.trim()?.takeIf { it.isNotBlank() } ?: return null
-    return if (value.equals("root", ignoreCase = true)) null else value
-}
 
 private fun splitPathSegments(path: String): List<String> {
     return path

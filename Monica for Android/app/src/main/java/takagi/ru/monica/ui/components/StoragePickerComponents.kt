@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.ui.haptic.hapticClick
 
 @Composable
 internal fun StoragePickerBrowserBackHandler(enabled: Boolean, onBack: () -> Unit) {
@@ -69,7 +70,7 @@ internal fun StoragePickerBrowserBar(
         sourceIcon = sourceIcon,
         browsingSources = browsingSources,
         revealProgress = revealProgress,
-        onClick = { onBrowseSources(!browsingSources) },
+        onClick = hapticClick { onBrowseSources(!browsingSources) },
     )
     TextField(
         value = query, onValueChange = onQueryChange,
@@ -77,7 +78,7 @@ internal fun StoragePickerBrowserBar(
         placeholder = { Text(stringResource(R.string.search)) },
         leadingIcon = { Icon(Icons.Default.Search, null) },
         trailingIcon = if (query.isEmpty()) null else ({
-            IconButton(onClick = { onQueryChange("") }) {
+            IconButton(onClick = hapticClick { onQueryChange("") }) {
                 Icon(Icons.Default.Close, stringResource(R.string.clear_search))
             }
         }),
@@ -145,7 +146,6 @@ internal fun StoragePickerRow(
     supportingText: String? = null,
     multiSelect: Boolean = false,
     statusDotColor: Color? = null,
-    depth: Int = 0,
 ) {
     val shape = RoundedCornerShape(
         topStart = if (position == 0) 22.dp else 4.dp,
@@ -154,10 +154,11 @@ internal fun StoragePickerRow(
         bottomEnd = if (position == lastIndex) 22.dp else 4.dp,
     )
     val colors = MaterialTheme.colorScheme
+    val pick = hapticClick(onClick)
     val selectionModifier = if (multiSelect) {
-        Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
+        Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { pick() })
     } else {
-        Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = pick)
     }
     Row(
         modifier = modifier.fillMaxWidth().clip(shape)
@@ -167,11 +168,6 @@ internal fun StoragePickerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Keep deep paths readable on narrow screens. The complete parent path is text below.
-        if (depth > 0) {
-            Box(Modifier.padding(start = (depth.coerceAtMost(3) * 4).dp)
-                .width(2.dp).height(24.dp).background(colors.outlineVariant, CircleShape))
-        }
         Box(Modifier.size(36.dp).background(
             if (selected) colors.secondary else colors.surfaceContainerHighest, CircleShape),
             contentAlignment = Alignment.Center) {
@@ -220,8 +216,9 @@ internal fun StoragePickerModeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val toggle = hapticClick(onClick)
     ToggleButton(
-        checked = selected, onCheckedChange = { onClick() }, enabled = enabled,
+        checked = selected, onCheckedChange = { toggle() }, enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp).sizeIn(minWidth = 80.dp)
             .semantics { role = Role.RadioButton },
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),

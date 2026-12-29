@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -87,9 +88,9 @@ import takagi.ru.monica.data.model.withoutStorageTarget
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
 import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.buildLocalCategoryPathOptions
-import takagi.ru.monica.utils.decodeKeePassPathForDisplay
-import takagi.ru.monica.utils.localCategoryHierarchyLabel
 import takagi.ru.monica.R
+import kotlinx.coroutines.flow.first
+import takagi.ru.monica.ui.haptic.hapticClick
 
 private enum class StoragePickerSelectionMode {
     SINGLE,
@@ -123,9 +124,9 @@ private sealed interface StoragePickerSource {
 
 private data class StorageTargetChip(
     val target: StorageTarget,
-    val label: String,
+    val address: FolderAddress,
     val icon: ImageVector,
-    val sourceKey: String
+    val sourceKey: String,
 )
 
 @OptIn(
@@ -205,7 +206,7 @@ fun MultiStorageTargetPickerBottomSheet(
     // Existing targets are protected only while editing in multi-select mode.
     // Single-select is the explicit "move" workflow and replaces the target.
     val singleModeAllowed = true
-    var selectionMode by remember(visible, selectedTargets, singleModeAllowed) {
+    var selectionMode by remember(visible, forceMultiSelectionMode, singleModeAllowed) {
         mutableStateOf(
             if (forceMultiSelectionMode) {
                 StoragePickerSelectionMode.MULTI
@@ -281,7 +282,7 @@ fun MultiStorageTargetPickerBottomSheet(
                 add(
                     StorageTargetChip(
                         target = StorageTarget.MonicaLocal(null),
-                        label = categoryNoneLabel,
+                        address = FolderAddress(categoryNoneLabel),
                         icon = Icons.Default.FolderOff,
                         sourceKey = source.key
                     )
@@ -294,7 +295,7 @@ fun MultiStorageTargetPickerBottomSheet(
                     add(
                         StorageTargetChip(
                             target = StorageTarget.MonicaLocal(category.id),
-                            label = localCategoryHierarchyLabel(option.path),
+                            address = pathAddress(option.path),
                             icon = Icons.Default.Folder,
                             sourceKey = source.key
                         )
@@ -306,16 +307,16 @@ fun MultiStorageTargetPickerBottomSheet(
                 add(
                     StorageTargetChip(
                         target = StorageTarget.KeePass(source.database.id, null),
-                        label = keepassRootLabel,
+                        address = FolderAddress(keepassRootLabel),
                         icon = Icons.Default.FolderOff,
                         sourceKey = source.key
                     )
                 )
-                keepassGroupsByDatabase[source.database.id].orEmpty().forEach { group ->
+                keepassAddresses(keepassGroupsByDatabase[source.database.id].orEmpty()).forEach { address ->
                     add(
                         StorageTargetChip(
-                            target = StorageTarget.KeePass(source.database.id, group.path),
-                            label = decodeKeePassPathForDisplay(group.path),
+                            target = StorageTarget.KeePass(source.database.id, requireNotNull(address.group).path),
+                            address = address,
                             icon = Icons.Default.Folder,
                             sourceKey = source.key
                         )
@@ -327,33 +328,28 @@ fun MultiStorageTargetPickerBottomSheet(
                 add(
                     StorageTargetChip(
                         target = StorageTarget.Mdbx(source.database.id),
-                        label = categoryNoneLabel,
+                        address = FolderAddress(categoryNoneLabel),
                         icon = Icons.Default.FolderOff,
                         sourceKey = source.key
                     )
                 )
-                val folders = mdbxFoldersByDatabase[source.database.id].orEmpty()
-                folders
-                    .filter { it.folderId.isNotBlank() }
-                    .distinctBy { it.folderId }
-                    .sortedWith(compareBy<MdbxStoredFolderEntry>({ mdbxFolderDisplayLabel(it, folders).lowercase() }, { it.folderId }))
-                    .forEach { folder ->
-                        add(
-                            StorageTargetChip(
-                                target = StorageTarget.Mdbx(source.database.id, folder.folderId),
-                                label = mdbxFolderDisplayLabel(folder, folders),
-                                icon = Icons.Default.Folder,
-                                sourceKey = source.key
-                            )
+                mdbxAddresses(mdbxFoldersByDatabase[source.database.id].orEmpty()).forEach { (id, address) ->
+                    add(
+                        StorageTargetChip(
+                            target = StorageTarget.Mdbx(source.database.id, id),
+                            address = address,
+                            icon = Icons.Default.Folder,
+                            sourceKey = source.key
                         )
-                    }
+                    )
+                }
             }
 
             is StoragePickerSource.BitwardenVaultSource -> buildList {
                 add(
                     StorageTargetChip(
                         target = StorageTarget.Bitwarden(source.vault.id, null),
-                        label = bitwardenRootLabel,
+                        address = FolderAddress(bitwardenRootLabel),
                         icon = Icons.Default.FolderOff,
                         sourceKey = source.key
                     )
@@ -363,7 +359,7 @@ fun MultiStorageTargetPickerBottomSheet(
                         add(
                             StorageTargetChip(
                                 target = StorageTarget.Bitwarden(source.vault.id, folder.bitwardenFolderId),
-                                label = folder.name,
+                                address = pathAddress(folder.name),
                                 icon = Icons.Default.Folder,
                                 sourceKey = source.key
                             )
@@ -427,20 +423,17 @@ fun MultiStorageTargetPickerBottomSheet(
         keepassDatabases,
         mdbxDatabases,
         bitwardenVaults,
+        showBitwardenFolderTargets,
         bitwardenFoldersByVault,
         keepassGroupsByDatabase,
         mdbxFoldersByDatabase
     ) {
         if (selectionMode == StoragePickerSelectionMode.SINGLE) {
             buildTargetsForSource(sourceByKey(singleSourceKey))
-        } else {
-            activeSourceKeys
-                .map(::sourceByKey)
-                .flatMap(::buildTargetsForSource)
-                .distinctBy { it.target.stableKey }
-        }
+        } else emptyList()
     }
     val groupedFolderTargets = remember(
+        selectionMode,
         vaultRemarks,
         sources,
         activeSourceKeys.toList(),
@@ -448,10 +441,12 @@ fun MultiStorageTargetPickerBottomSheet(
         keepassDatabases,
         mdbxDatabases,
         bitwardenVaults,
+        showBitwardenFolderTargets,
         bitwardenFoldersByVault,
         keepassGroupsByDatabase,
         mdbxFoldersByDatabase
     ) {
+        if (selectionMode == StoragePickerSelectionMode.SINGLE) return@remember emptyMap()
         val activeSourceKeySet = activeSourceKeys.toSet()
         sources
             .filter { it.key in activeSourceKeySet }
@@ -466,7 +461,8 @@ fun MultiStorageTargetPickerBottomSheet(
     val activeQuery = if (browsingSources) sourceQuery else folderQuery
     val activeSingleSourceKey = if (selectionMode == StoragePickerSelectionMode.SINGLE) singleSourceKey else null
     LaunchedEffect(browsingSources, activeQuery, activeSingleSourceKey) {
-        (if (browsingSources) sourceListState else folderListState).scrollToItem(0)
+        if (browsingSources) sourceListState.scrollToItem(0)
+        else folderListState.requestScrollToItem(0)
     }
     val activeSources = sources.filter { it.key in activeSourceKeys }
     val browserSourceLabel = if (selectionMode == StoragePickerSelectionMode.SINGLE) {
@@ -489,22 +485,23 @@ fun MultiStorageTargetPickerBottomSheet(
     } else {
         sources.filter { labelForSource(it).contains(normalizedSourceQuery, ignoreCase = true) }
     }
-    val normalizedFolderQuery = folderQuery.trim()
-    val filteredFolderTargets = if (normalizedFolderQuery.isEmpty()) {
-        folderTargets
-    } else {
-        folderTargets.filter { it.label.contains(normalizedFolderQuery, ignoreCase = true) }
-    }
-    val filteredGroupedFolderTargets = if (normalizedFolderQuery.isEmpty()) {
-        groupedFolderTargets.filterValues { it.isNotEmpty() }
-    } else {
-        groupedFolderTargets
-            .mapValues { (_, chips) ->
-                chips.filter { it.label.contains(normalizedFolderQuery, ignoreCase = true) }
-            }
-            .filterValues { it.isNotEmpty() }
-    }
-
+    val expansion = remember { mutableStateMapOf<String, Boolean>() }
+    val initiallySelected = remember { selectedKeys }
+    val searching = folderQuery.isNotBlank()
+    fun rowsFor(chips: List<StorageTargetChip>) = visibleFolders(
+        entries = chips,
+        keyOf = { it.target.stableKey },
+        address = { it.address },
+        isSelected = { it.target.stableKey in selectedKeys },
+        expansion = expansion,
+        query = folderQuery,
+    )
+    val singleRows = if (selectionMode == StoragePickerSelectionMode.SINGLE) rowsFor(folderTargets) else emptyList()
+    val groups = if (selectionMode == StoragePickerSelectionMode.MULTI) {
+        groupedFolderTargets.mapValues { rowsFor(it.value) }.filterValues { it.isNotEmpty() }
+    } else emptyMap()
+    val initialIndex = singleRows.indexOfFirst { it.item.target.stableKey in initiallySelected }
+    var located by remember { mutableStateOf(false) }
     val callerDensity = LocalDensity.current
     val callerDirection = LocalLayoutDirection.current
     MonicaModalBottomSheet(
@@ -557,6 +554,19 @@ fun MultiStorageTargetPickerBottomSheet(
                     }
                     val selectFolder: ((StorageTarget) -> Unit)? = onTargetClicked?.let { onClick ->
                         { target -> if (!browsingSources) onClick(target) }
+                    }
+                    if (!showSources && !browsingSources && !located && initialIndex >= 0 && activeQuery.isEmpty()) {
+                        LaunchedEffect(initialIndex) {
+                            val headers = if (lockedTargetKeys.isEmpty()) 1 else 2
+                            val target = headers + initialIndex
+                            androidx.compose.runtime.snapshotFlow { folderListState.layoutInfo.totalItemsCount }
+                                .first { it > target }
+                            if (initialIndex >= 4 && singleRows[initialIndex].rails.isNotEmpty()) {
+                                androidx.compose.runtime.withFrameNanos { }
+                                folderListState.scrollToItem((target - 3).coerceAtLeast(headers))
+                            }
+                            located = true
+                        }
                     }
                     LazyColumn(
                         state = if (showSources) sourceListState else folderListState,
@@ -617,7 +627,7 @@ fun MultiStorageTargetPickerBottomSheet(
                                 StoragePickerSectionTitle(stringResource(R.string.category_selection_menu_folders))
                             }
                             if (selectionMode == StoragePickerSelectionMode.SINGLE) {
-                                if (filteredFolderTargets.isEmpty()) {
+                                if (singleRows.isEmpty()) {
                                     item(key = "folders_empty") {
                                         Text(
                                             text = stringResource(R.string.no_results),
@@ -627,7 +637,8 @@ fun MultiStorageTargetPickerBottomSheet(
                                         )
                                     }
                                 } else {
-                                    itemsIndexed(filteredFolderTargets, key = { index, chip -> "target:${chip.target.stableKey}:$index" }) { index, chip ->
+                                    folderTree(singleRows, searching) { entry, first, last, rowModifier ->
+                                        val chip = entry.item
                                         FolderTargetRow(
                                             chip = chip, selectedTargets = selectedTargets, selectedKeys = selectedKeys,
                                             targetLocked = chip.target.stableKey in lockedTargetKeys,
@@ -635,12 +646,12 @@ fun MultiStorageTargetPickerBottomSheet(
                                                 it.toSourceKey() == chip.sourceKey && it.stableKey in lockedTargetKeys
                                             },
                                             singleMode = true, onSelectedTargetsChange = changeFolderSelection,
-                                            onTargetClicked = selectFolder, position = index, lastIndex = filteredFolderTargets.lastIndex
+                                            onTargetClicked = selectFolder, entry = entry, first = first, last = last, modifier = rowModifier
                                         )
                                     }
                                 }
                             } else {
-                                if (filteredGroupedFolderTargets.isEmpty()) {
+                                if (groups.isEmpty()) {
                                     item(key = "folders_empty") {
                                         Text(
                                             text = stringResource(R.string.no_results),
@@ -650,11 +661,12 @@ fun MultiStorageTargetPickerBottomSheet(
                                         )
                                     }
                                 } else {
-                                    filteredGroupedFolderTargets.forEach { (source, chips) ->
+                                    groups.forEach { (source, chips) ->
                                         item(key = "group:${source.key}") {
                                             StoragePickerSectionTitle(labelForSource(source), source.icon)
                                         }
-                                        itemsIndexed(chips, key = { index, chip -> "target:${chip.target.stableKey}:$index" }) { index, chip ->
+                                        folderTree(chips, searching) { entry, first, last, rowModifier ->
+                                            val chip = entry.item
                                             FolderTargetRow(
                                                 chip = chip, selectedTargets = selectedTargets, selectedKeys = selectedKeys,
                                                 targetLocked = chip.target.stableKey in lockedTargetKeys,
@@ -662,7 +674,7 @@ fun MultiStorageTargetPickerBottomSheet(
                                                     it.toSourceKey() == chip.sourceKey && it.stableKey in lockedTargetKeys
                                                 },
                                                 singleMode = false, onSelectedTargetsChange = changeFolderSelection,
-                                                onTargetClicked = selectFolder, position = index, lastIndex = chips.lastIndex
+                                                onTargetClicked = selectFolder, entry = entry, first = first, last = last, modifier = rowModifier
                                             )
                                         }
                                     }
@@ -673,7 +685,7 @@ fun MultiStorageTargetPickerBottomSheet(
                 }
                 if (onConfirmSelection != null) {
                     Button(
-                        onClick = { onConfirmSelection.invoke(selectedTargets) },
+                        onClick = hapticClick { onConfirmSelection.invoke(selectedTargets) },
                         enabled = selectedTargets.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("storage_picker_confirm")
                     ) {
@@ -806,8 +818,7 @@ private fun FolderTargetRow(
     singleMode: Boolean,
     onSelectedTargetsChange: (List<StorageTarget>) -> Unit,
     onTargetClicked: ((StorageTarget) -> Unit)?,
-    position: Int,
-    lastIndex: Int,
+    entry: TreeEntry<StorageTargetChip>, first: Boolean, last: Boolean, modifier: Modifier,
 ) {
     val targetKey = chip.target.stableKey
     val selected = if (singleMode) {
@@ -816,8 +827,9 @@ private fun FolderTargetRow(
         targetKey in selectedKeys
     }
 
-    StoragePickerRow(
-        selected = selected,
+    FolderTreeRow(
+        entry, first, last, modifier, selected = selected,
+        enabled = singleMode || !(targetLocked || (!selected && sourceHasLockedTarget)),
         onClick = {
             if (singleMode) {
                 onSelectedTargetsChange(listOf(chip.target))
@@ -840,10 +852,9 @@ private fun FolderTargetRow(
                 }
             }
         },
-        label = chip.label,
         icon = chip.icon,
+        databaseId = (chip.target as? StorageTarget.KeePass)?.databaseId,
         multiSelect = !singleMode,
-        position = position, lastIndex = lastIndex,
     )
 }
 
@@ -854,29 +865,6 @@ private fun StorageTarget.toSourceKey(): String {
         is StorageTarget.Mdbx -> "mdbx:$databaseId"
         is StorageTarget.Bitwarden -> "bitwarden:$vaultId"
     }
-}
-
-private fun mdbxFolderDisplayLabel(
-    folder: MdbxStoredFolderEntry,
-    folders: List<MdbxStoredFolderEntry>
-): String {
-    val folderById = folders
-        .filter { it.folderId.isNotBlank() }
-        .associateBy { it.folderId }
-    val parentNames = generateSequence(folder.parentFolderId.normalizedMdbxParentIdForStoragePicker()) { parentId ->
-        folderById[parentId]?.parentFolderId.normalizedMdbxParentIdForStoragePicker()
-    }
-        .take(16)
-        .toList()
-        .asReversed()
-        .mapNotNull { parentId -> folderById[parentId]?.name?.takeIf { it.isNotBlank() } }
-    val name = folder.name.ifBlank { "Folder ${folder.folderId.take(8)}" }
-    return (parentNames + name).joinToString("/")
-}
-
-private fun String?.normalizedMdbxParentIdForStoragePicker(): String? {
-    val value = this?.trim()?.takeIf { it.isNotBlank() } ?: return null
-    return if (value.equals("root", ignoreCase = true)) null else value
 }
 
 private val StorageHealthyGreen = Color(0xFF22C55E)
