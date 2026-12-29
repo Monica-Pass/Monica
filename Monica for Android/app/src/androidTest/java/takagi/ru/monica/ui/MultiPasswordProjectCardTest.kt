@@ -143,13 +143,25 @@ class MultiPasswordProjectCardTest {
                 }
             }
         }
+        fun reopenEditor(id: Long) {
+            compose.runOnIdle {
+                editId = id
+                savedId = null
+                editorEpoch++
+            }
+            // Reopening reads the source asynchronously before mounting the editor.
+            compose.waitUntil(5000) {
+                compose.onAllNodesWithTag("password_content_editor").fetchSemanticsNodes().size == 1
+            }
+        }
+
         var originalId: Long? = null
         if (editExisting) {
             compose.onNodeWithTag("password_editor_save").performClick()
             compose.waitUntil(30000) { savedId != null }
             originalId = savedId
             assertEquals(1, runBlocking { db.passwordEntryDao().getAllPasswordEntriesSync() }.size)
-            compose.runOnIdle { editId = originalId; savedId = null; editorEpoch++ }
+            reopenEditor(requireNotNull(originalId))
         }
         val editor = compose.onNodeWithTag("password_content_editor")
         editor.performScrollToNode(hasTestTag("password_editor_add_password"))
@@ -171,7 +183,7 @@ class MultiPasswordProjectCardTest {
         if (editExisting) {
             assertEquals(originalId, stored.first().id)
             repeat(2) {
-                compose.runOnIdle { editId = stored.last().id; savedId = null; editorEpoch++ }
+                reopenEditor(stored.last().id)
                 compose.onNodeWithTag("password_content_editor").performScrollToNode(hasTestTag("password_editor_value_1"))
                 compose.onNodeWithTag("password_editor_value_1").assertTextContains("second-synthetic")
                 compose.onNodeWithTag("password_editor_save").performClick()

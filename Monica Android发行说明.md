@@ -4,7 +4,7 @@
 
 ## 中文
 
-- 优化保存密码后返回列表的响应速度。多选时再准备批量操作数据，切换收藏状态时再创建图标动画，并减少首次显示密码卡片时的重复布局。
+- 优化保存密码后返回列表的响应速度。快捷筛选项随横向滚动按需加载，减少首次显示卡片时的重复布局、图标加载和分组计算。进入多选时再准备批量操作数据，切换收藏状态时再创建图标动画。
 - KDBX 密码保存成功后，返回同一密码库即可使用刚保存的列表，后台继续核对文件。KDBX 和 MDBX 同步时保留文件夹路径，已在本机保存的改动会显示提示，随后缩成进度图标。同步失败或发生冲突时可查看状态并重试。
 - 加快本地外部 MDBX 保存时的历史校验。长时间编辑后返回列表时，若确认只新增了一条密码，就只重新读取并核对这一条。
 - 缩短本地外部 MDBX 保存后的自动同步等待。文件暂时打不开时，重试可复用已校验的快照。另一份副本有改动时，批量写入同步历史，加快合并。
@@ -150,7 +150,7 @@
 
 ## English
 
-- Improved responsiveness when returning to the list after saving a password. Monica now prepares bulk actions on entering selection mode, starts icon transitions when favorites change, and avoids redundant work when first displaying password cards.
+- Improved responsiveness when returning to the list after saving a password. Quick filters now load as you scroll horizontally, and the initial list needs fewer layout, icon loading and grouping operations. Monica prepares bulk actions on entering selection mode and starts icon transitions when favorites change.
 - After saving a KDBX password, you can use the updated list as soon as you return to the same vault while Monica rechecks the file. KDBX and MDBX sync now keeps the folder path available. A local save confirmation shrinks to a progress icon during sync. Failures and conflicts remain visible with a retry action.
 - Sped up history verification when saving to a local external MDBX file. When you return to the list after a long edit, Monica rereads and checks only the new password if it can confirm that this was the only change.
 - Reduced the wait for automatic sync after saving to a local external MDBX file. Retries can reuse a verified snapshot when the file is temporarily unavailable. When another copy has changed, buffered writes speed up the history merge.

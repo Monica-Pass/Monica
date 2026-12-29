@@ -8,12 +8,10 @@ import takagi.ru.monica.ui.screens.rememberNativeTokenList
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.LaunchedEffect
 import takagi.ru.monica.ui.password.LocalKeePassListInteraction
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Key
@@ -120,18 +119,17 @@ internal fun PasswordListScrollableContent(
             item(key = PASSWORD_LIST_QUICK_FILTERS_KEY) {
                 Column(Modifier.fillMaxWidth()) {
                     if (hasVisibleQuickFilters) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            userScrollEnabled = interactionEnabled,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-
                             if (appSettings.passwordListQuickFiltersEnabled) {
-                                configuredQuickFilterItems.forEach { item ->
-                                    if (shouldShowQuickFilterItem(item, aggregateUiState.visibleContentTypes)) {
+                                for (filter in configuredQuickFilterItems) {
+                                    if (!shouldShowQuickFilterItem(filter, aggregateUiState.visibleContentTypes)) continue
+                                    item(key = filter) {
                                         PasswordQuickFilterChipItem(
-                                            item = item,
+                                            item = filter,
                                             categoryEditMode = false,
                                             quickFilterFavorite = quickFilterFavorite,
                                             onQuickFilterFavoriteChange = onQuickFilterFavoriteChange,
@@ -162,7 +160,7 @@ internal fun PasswordListScrollableContent(
                                     }
                                 }
                             }
-                            if (wifiQuickFilterVisible) {
+                            if (wifiQuickFilterVisible) item(key = "wifi") {
                                 PasswordQuickFilterChip(
                                     selected = quickFilterWifi,
                                     onClick = { onQuickFilterWifiChange(!quickFilterWifi) },
@@ -170,7 +168,7 @@ internal fun PasswordListScrollableContent(
                                     leadingIcon = Icons.Default.Wifi
                                 )
                             }
-                            if (sshKeyQuickFilterVisible) {
+                            if (sshKeyQuickFilterVisible) item(key = "ssh_key") {
                                 PasswordQuickFilterChip(
                                     selected = quickFilterSshKey,
                                     onClick = { onQuickFilterSshKeyChange(!quickFilterSshKey) },
@@ -178,7 +176,7 @@ internal fun PasswordListScrollableContent(
                                     leadingIcon = Icons.Default.Key
                                 )
                             }
-                            if (barcodeQuickFilterVisible) {
+                            if (barcodeQuickFilterVisible) item(key = "barcode") {
                                 PasswordQuickFilterChip(
                                     selected = quickFilterBarcode,
                                     onClick = { onQuickFilterBarcodeChange(!quickFilterBarcode) },

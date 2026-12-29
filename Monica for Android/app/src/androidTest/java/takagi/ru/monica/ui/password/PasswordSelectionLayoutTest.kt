@@ -24,6 +24,7 @@ import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.data.PasswordCardDisplayMode
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 
 class PasswordSelectionLayoutTest {
     @get:Rule val ui = createComposeRule()
@@ -39,7 +40,9 @@ class PasswordSelectionLayoutTest {
 
     private fun show(rtl: Boolean = false) = ui.setContent {
         val density = LocalDensity.current.density
-        CompositionLocalProvider(LocalReduceAnimations provides reduced,
+        CompositionLocalProvider(
+            LocalReduceAnimations provides true,
+            LocalExpansionAnimationsEnabled provides !reduced,
             LocalDensity provides Density(density, if (rtl) 1.5f else 1f),
             LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
             MaterialTheme(colorScheme = darkColorScheme()) {

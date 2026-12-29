@@ -39,8 +39,8 @@ class PasswordListPreviewPrivacyUiTest {
             }
         }
         assertMasked()
-        compose.onNodeWithText("••••••").assertIsDisplayed()
-        compose.onNodeWithText("alice").assertIsDisplayed()
+        assertPreview("••••••")
+        assertPreview("alice")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         File(context.filesDir, "password-preview-masked.png").outputStream().use { out ->
             compose.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
@@ -60,10 +60,18 @@ class PasswordListPreviewPrivacyUiTest {
         assertMasked()
     }
 
+    private fun assertPreview(text: String) {
+        // Both cards isolate the preview direction even in RTL layouts.
+        val isolated = "\u2066$text\u2069"
+        compose.onNodeWithText(isolated).assertIsDisplayed()
+        compose.onNodeWithText(isolated, useUnmergedTree = true).assertIsDisplayed()
+    }
+
     private fun assertMasked() {
-        compose.onNodeWithText("示例银行 · •••• 5678").assertIsDisplayed()
-        compose.onNodeWithText("恢复••••••备份").assertIsDisplayed()
+        assertPreview("示例银行 · •••• 5678")
+        assertPreview("恢复••••••备份")
         for (raw in listOf(number, "6222", note, "需要离线")) {
+            compose.onAllNodesWithText(raw, substring = true).assertCountEquals(0)
             compose.onAllNodesWithText(raw, substring = true, useUnmergedTree = true).assertCountEquals(0)
         }
     }

@@ -197,12 +197,11 @@ fun isWebAddress(url: String): Boolean {
  */
 @Composable
 fun rememberFavicon(url: String, enabled: Boolean): ImageBitmap? {
-    val context = LocalContext.current
     var icon by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    if (!enabled || url.isBlank()) return null
 
-    LaunchedEffect(url, enabled) {
-        if (!enabled || url.isBlank()) return@LaunchedEffect
-
+    val context = LocalContext.current
+    LaunchedEffect(url) {
         // 首次加载失败时自动做短重试，避免用户必须手动关开开关触发第二次请求。
         val maxAttempts = 3
         repeat(maxAttempts) { index ->
@@ -217,20 +216,6 @@ fun rememberFavicon(url: String, enabled: Boolean): ImageBitmap? {
         }
     }
 
-    // If enabled is false, we should still return the cached icon if available?
-    // User requested: "if icon switch is off, do not load icons anymore. if cached, keep it?"
-    // Requirement: "if closed, do not load icon anymore"
-    // Requirement 2: "get once and cache" - handled by Cache logic
-    // Requirement 3: "if closed, won't clean cache for next time usage" - handled by persistent disk cache
-    
-    // If enabled is false, we simply don't trigger the fetch. 
-    // However, if we already have it in state (from previous render when enabled was true), 
-    // allow showing it? Or hide it?
-    // "如果关闭了带图标的卡片开关将不会再加载图标" -> If switch is OFF, just don't load.
-    // Use case implies: Switch OFF -> Do not show icons on UI.
-    // So if !enabled, return null.
-    
-    if (!enabled) return null
     return icon
 }
 

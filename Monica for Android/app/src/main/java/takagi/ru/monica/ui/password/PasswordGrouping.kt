@@ -46,6 +46,7 @@ fun buildPasswordSourceKey(entry: PasswordEntry): String {
 }
 
 fun getPasswordNoteStackLabel(entry: PasswordEntry): String? {
+    if (entry.notes.isEmpty()) return null
     return entry.notes
         .lineSequence()
         .firstOrNull { it.isNotBlank() }
@@ -59,31 +60,19 @@ fun getGroupKeyForMode(
     websiteStackMatchMode: String = WebsiteStackMatchMode.STRICT.storageValue,
     accountStackKeys: Map<Long, String> = emptyMap()
 ): String {
-    if (mode == "account") return accountStackKeys[entry.id] ?: "id-${entry.id}"
-    val noteLabel = getPasswordNoteStackLabel(entry)
-    val website = normalizeWebsiteForStackGroupKey(entry.website, websiteStackMatchMode)
-    val appName = entry.appName.trim()
-    val packageName = entry.appPackageName.trim()
-    val title = entry.title.trim()
-    val idKey = "id-${entry.id}"
+    fun website() = normalizeWebsiteForStackGroupKey(entry.website, websiteStackMatchMode).ifEmpty { null }
+    fun app() = entry.appName.trim().ifEmpty { entry.appPackageName.trim() }.ifEmpty { null }
+    fun title() = entry.title.trim().ifEmpty { null }
 
     return when (mode) {
+        "account" -> accountStackKeys[entry.id]
         "folder" -> getPasswordFolderStackKey(entry)
-        "note" -> noteLabel.takeUnless { it.isNullOrEmpty() } ?: idKey
-        "website" -> website.takeUnless { it.isEmpty() } ?: idKey
-        "app" -> appName.takeUnless { it.isEmpty() }
-            ?: packageName.takeUnless { it.isEmpty() }
-            ?: idKey
-        "title" -> title.takeUnless { it.isEmpty() } ?: idKey
-        else -> {
-            noteLabel.takeUnless { it.isNullOrEmpty() }
-                ?: website.takeUnless { it.isEmpty() }
-                ?: appName.takeUnless { it.isEmpty() }
-                ?: packageName.takeUnless { it.isEmpty() }
-                ?: title.takeUnless { it.isEmpty() }
-                ?: idKey
-        }
-    }
+        "note" -> getPasswordNoteStackLabel(entry)
+        "website" -> website()
+        "app" -> app()
+        "title" -> title()
+        else -> getPasswordNoteStackLabel(entry) ?: website() ?: app() ?: title()
+    } ?: "id-${entry.id}"
 }
 
 /** Stable folder identity for the password page. External database paths are preferred;

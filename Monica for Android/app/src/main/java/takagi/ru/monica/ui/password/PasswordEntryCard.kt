@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -141,11 +140,11 @@ fun PasswordEntryCard(
         label = "passwordCardBg",
     )
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .then(sharedModifier),
-        colors = CardDefaults.cardColors(containerColor = cardColor),
+        color = cardColor,
         shape = cardShape
     ) {
         // Keep outer corners stable and animate height on one inner container only.
@@ -153,7 +152,6 @@ fun PasswordEntryCard(
             Row(
                 modifier = rowModifier
                     .fillMaxWidth()
-                    .clip(cardShape)
                     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                     .then(if (motionOn) Modifier.animateMonicaContentSize() else Modifier)
                     .padding(

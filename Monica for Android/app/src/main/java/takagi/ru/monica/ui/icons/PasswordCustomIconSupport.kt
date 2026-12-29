@@ -501,14 +501,11 @@ fun rememberUploadedPasswordIcon(value: String?): ImageBitmap? {
 @Composable
 @Suppress("UNUSED_PARAMETER")
 fun rememberSimpleIconBitmap(slug: String?, tintColor: Color, enabled: Boolean = true): ImageBitmap? {
+    if (!enabled || slug.isNullOrBlank()) return null
     val context = LocalContext.current
     val darkTheme = isSystemInDarkTheme()
-    var icon by remember(slug, darkTheme, enabled) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(slug, darkTheme, enabled) {
-        if (!enabled || slug.isNullOrBlank()) {
-            icon = null
-            return@LaunchedEffect
-        }
+    var icon by remember(slug, darkTheme) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(slug, darkTheme) {
         icon = SimpleIconCache.getIcon(context, slug, darkTheme)
     }
     return icon
@@ -545,10 +542,6 @@ fun rememberAutoMatchedSimpleIcon(
         resolved = true
     }
 
-    val bitmap = rememberSimpleIconBitmap(
-        slug = matchedSlug,
-        tintColor = tintColor,
-        enabled = enabled && !matchedSlug.isNullOrBlank()
-    )
+    val bitmap = rememberSimpleIconBitmap(slug = matchedSlug, tintColor = tintColor)
     return AutoMatchedSimpleIcon(slug = matchedSlug, bitmap = bitmap, resolved = resolved)
 }
