@@ -55,11 +55,11 @@ internal fun PasswordListCategoryChipMenuBottomActions(
     var moveCategoryTargets by remember { mutableStateOf<List<StorageTarget>>(emptyList()) }
     var unifiedTransferCategoryTarget by remember { mutableStateOf<Category?>(null) }
     var unifiedTransferAction by remember { mutableStateOf(UnifiedMoveAction.MOVE) }
-    val availableMoveTargets = moveCategoryTarget?.let { moving ->
+
+    fun availableMoveTargets(moving: Category) =
         categories.filter { candidate ->
             candidate.id != moving.id && !isLocalCategoryDescendantPath(moving.name, candidate.name)
         }
-    }.orEmpty()
 
     if (showButtons) PasswordCategoryActionButtons(
         params = PasswordCategoryActionButtonsParams(
@@ -155,7 +155,7 @@ internal fun PasswordListCategoryChipMenuBottomActions(
             visible = true,
             onDismiss = { unifiedTransferCategoryTarget = null },
             initialSource = UnifiedMoveInitialSource.MonicaLocal,
-            categories = availableMoveTargets,
+            categories = availableMoveTargets(unifiedMovingCategory),
             keepassDatabases = keepassDatabases,
             mdbxDatabases = mdbxDatabases,
             bitwardenVaults = bitwardenVaults,
@@ -181,7 +181,7 @@ internal fun PasswordListCategoryChipMenuBottomActions(
             selectedTargets = moveCategoryTargets.ifEmpty { listOf(StorageTarget.MonicaLocal(null)) },
             lockedTargetKeys = emptySet(),
             onDismiss = { moveCategoryTarget = null },
-            categories = availableMoveTargets,
+            categories = availableMoveTargets(movingCategory),
             keepassDatabases = emptyList(),
             bitwardenVaults = bitwardenVaults,
             getBitwardenFolders = getBitwardenFolders,

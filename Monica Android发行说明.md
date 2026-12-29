@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 从密码页移动或复制本地文件夹时，可以选择同级和其他层级的文件夹。源文件夹及其子文件夹不会出现在目标列表中。 [#235](https://github.com/Monica-Pass/Monica/issues/235)
 - **浏览文件夹更方便。** 密码和保险库列表的路径栏更靠近标题。滚动密码列表时，首字母背景会随方向旋转变形。长路径自动折叠，点省略号可在圆角菜单里选择上级目录，数据库用主题色突出显示。远程 KeePass 和 MDBX 的同步状态与路径共用一行，轻点同步，长按查看收起的状态。
 - 筛选菜单按数据库、文件夹、快捷筛选和标签分区，重新打开时会恢复上次展开的分组或全部收起的状态。中间分组展开时保留小圆角，按住标题时去掉白色高亮，点击仍有震动反馈。数据库默认显示一行，可横向滚动，展开后每页最多显示五行。编辑时，快捷筛选以双栏磁贴显示，图标和名称排在同一行。长按磁贴任意位置即可左右换位或跨行排序。多个标签可组合使用。
 - 删除本地通行密钥或仅删除 Steam 令牌的本地副本后，可从回收站恢复。回收站中的凭据不再用于登录。时间线新增笔记、验证器、卡包、密钥和 Steam 等条目的变更记录，支持按条目类型筛选并跳转到回收站。
@@ -69,6 +70,7 @@
 
 ### Passwords, passkeys and autofill
 
+- When moving or copying a local folder from the Passwords page, you can now choose a sibling or a folder at another level. The picker excludes the source folder and its descendants. [#235](https://github.com/Monica-Pass/Monica/issues/235)
 - **Navigate folders more easily.** The path now sits closer to the title in the password and vault lists. The letter badge turns as you scroll. Tap the ellipsis in a long path to choose a parent folder from a rounded menu that highlights the database in your theme color. Remote KeePass and MDBX sync status shares the path row. Tap to sync or hold to reveal a collapsed status.
 - The filter menu groups databases, folders, shortcuts and tags. It remembers the last open section or keeps all sections collapsed. Middle sections keep their small corners when expanded. Tapping a header still gives haptic feedback, and holding it no longer shows a white highlight. Databases appear in a horizontally scrollable row by default. Expand the section to browse up to five rows per page. You can combine multiple tags. In edit mode, quick filters appear in two columns with each icon and label on one line. Long-press anywhere on a tile to drag it across or between rows.
 - Restore deleted local passkeys and local copies of Steam Guard tokens from Trash. Credentials in Trash cannot be used to sign in. The timeline now covers notes, authenticators, wallet items, keys and Steam, with filters by item type and a shortcut to the deleted item.

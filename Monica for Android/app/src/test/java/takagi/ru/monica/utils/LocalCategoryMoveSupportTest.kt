@@ -11,6 +11,23 @@ import takagi.ru.monica.data.Category
 class LocalCategoryMoveSupportTest {
 
     @Test
+    fun planLocalCategoryMove_movesSubtreeUnderSiblingWithSharedPrefix() {
+        val source = Category(2, "Team/Work")
+        val sibling = Category(3, "Team/Workshop")
+        val categories = listOf(
+            Category(1, "Team"), source, sibling,
+            Category(4, "Team/Work/Child"), Category(5, "Team/Workshop/Other")
+        )
+
+        val plan = planLocalCategoryMove(categories, source, sibling, strings = xmlTestStrings("en"))
+
+        assertEquals(
+            mapOf(2L to "Team/Workshop/Work", 4L to "Team/Workshop/Work/Child"),
+            plan.updatedCategories.associate { it.id to it.name }
+        )
+    }
+
+    @Test
     fun buildLocalCategoryPathOptions_includesVirtualParentDirectories() {
         val options = buildLocalCategoryPathOptions(
             listOf(
