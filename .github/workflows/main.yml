@@ -19,6 +19,7 @@ on:
       - 'Monica for Android/gradlew'
       - 'Monica for Android/gradlew.bat'
       - '.github/workflows/main.yml'
+      - '.github/scripts/android-unit-tests.sh'
   pull_request:
     branches: [ main, develop ]
     paths:
@@ -37,6 +38,7 @@ on:
       - 'Monica for Android/gradlew'
       - 'Monica for Android/gradlew.bat'
       - '.github/workflows/main.yml'
+      - '.github/scripts/android-unit-tests.sh'
   workflow_dispatch:
 
 permissions:
@@ -46,15 +48,59 @@ concurrency:
   group: android-ci-debug-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    working-directory: "Monica for Android"
+
 jobs:
-  android-ci:
-    name: Lint, unit tests, and debug build
+  lint:
+    name: Android lint
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    defaults:
-      run:
-        working-directory: "Monica for Android"
+    steps:
+      - uses: actions/checkout@v6
 
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run lint
+        shell: bash
+        run: |
+          # Lint can spend many minutes on one task without writing to the log.
+          while sleep 60; do
+            echo "Lint elapsed: ${SECONDS}s. Java processes (CPU time and resident KiB):"
+            ps -C java -o pid,time,rss || true
+          done &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+
+          lint_status=0
+          ./gradlew :app:lintDebug --build-cache --stacktrace --no-daemon || lint_status=$?
+
+          report="app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+          if [ -f "$report" ]; then
+            echo "::group::Full Android lint report"
+            cat "$report"
+            echo "::endgroup::"
+          fi
+
+          exit "$lint_status"
+
+  test-build:
+    name: Unit tests and debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v6
 
@@ -73,28 +119,8 @@ jobs:
         run: chmod +x gradlew
 
       - name: Verify bundled MDBX3 runtime provenance
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$GITHUB_WORKSPACE"
-          python3 .github/scripts/verify_mdbx3_bundled_runtime.py
-
-      - name: Run lint
-        shell: bash
-        run: |
-          set +e
-          ./gradlew :app:lintDebug --stacktrace --no-daemon
-          lint_status=$?
-          set -e
-
-          report="app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
-          if [ -f "$report" ]; then
-            echo "::group::Full Android lint report"
-            cat "$report"
-            echo "::endgroup::"
-          fi
-
-          exit "$lint_status"
+        working-directory: .
+        run: python3 .github/scripts/verify_mdbx3_bundled_runtime.py
 
       - name: Build native libraries for nearby sync tests and debug APKs
         shell: bash
@@ -127,7 +153,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+        run: ./gradlew :app:assembleDebug --build-cache --stacktrace --no-daemon
 
       - name: List debug APK outputs
         run: find app/build/outputs/apk/debug -maxdepth 1 -type f -print || true
@@ -141,3 +167,16 @@ jobs:
             Monica for Android/app/build/outputs/apk/debug/*.APK
           retention-days: 7
           if-no-files-found: error
+
+  android-ci:
+    name: Lint, unit tests, and debug build
+    needs: [lint, test-build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both checks
+        working-directory: .
+        run: |
+          echo "Lint: ${{ needs.lint.result }}, tests and APK: ${{ needs.test-build.result }}"
+          test "${{ needs.lint.result }}" = success
+          test "${{ needs.test-build.result }}" = success
