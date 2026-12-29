@@ -56,6 +56,8 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val stackFields: PasswordStackFields = PasswordStackFields.from(customFields),
         val readGeneration: Long = SecurityManager.dataReadGeneration.value,
     ) {
+        // UI cache keys identify this projection without keeping its decrypted rows alive.
+        val presentationId = Any()
         val rowsById by lazy { rows.associateBy { it.id } }
         private val rootScope = KeePassPasswordNativeScope(browser.databaseId)
         private val rootRows by lazy { collectScopeRows(rootScope) }

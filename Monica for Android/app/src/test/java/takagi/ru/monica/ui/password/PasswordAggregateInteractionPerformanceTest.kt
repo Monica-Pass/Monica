@@ -59,6 +59,23 @@ class PasswordAggregateInteractionPerformanceTest {
     }
 
     @Test
+    fun nativeAggregateRequiresTheSameProjectionForegroundAndFolder() {
+        val state = PasswordAggregateRetainedState()
+        val source = KeePassAggregateSource(Any(), 1L, null)
+        val key = PasswordAggregateSnapshotKey(
+            setOf(PasswordPageContentType.NOTE), "", CategoryFilter.KeePassDatabase(1L), emptySet(), source,
+        )
+        val items = listOf(item("note:1", PasswordPageContentType.NOTE))
+        assertTrue(state.updateIfCurrent(state.currentGeneration(), key, items))
+        assertSame(items, state.seed(key.copy(nativeSource = source.copy())).items)
+        assertFalse(state.seed(key.copy(nativeSource = source.copy(presentationId = Any()))).hasSnapshot)
+        assertFalse(state.seed(key.copy(nativeSource = source.copy(foreground = 2L))).hasSnapshot)
+        val folder = takagi.ru.monica.keepass.KeePassNativeGroupIdentity(1L, java.util.UUID.randomUUID())
+        assertFalse(state.seed(key.copy(nativeSource = source.copy(group = folder))).hasSnapshot)
+        assertFalse(state.seed(key.copy(nativeSource = null)).hasSnapshot)
+    }
+
+    @Test
     fun `retained password grouping snapshot survives dock removal and clears on lock`() {
         val state = PasswordAggregateRetainedState()
         val first = password(1L, "github.com")

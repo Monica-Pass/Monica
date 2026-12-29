@@ -1,17 +1,22 @@
 package takagi.ru.monica.ui.password
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -115,6 +120,47 @@ internal fun KeePassRetainedList(
         CompositionLocalProvider(
             LocalKeePassListInteraction provides canInteract,
             LocalKeePassTags provides shown?.tagsById.orEmpty(),
-        ) { shown?.content?.Render() }
+        ) {
+            if (shown != null) {
+                shown.content.Render()
+            } else if (transition != null && transition.visible && !transition.locked && !transition.failed) {
+                KeePassListPlaceholder()
+            }
+        }
+    }
+}
+
+/** Fixed, non-interactive shapes reveal neither the number of entries nor their contents. */
+@Composable
+private fun KeePassListPlaceholder() {
+    val colors = MaterialTheme.colorScheme
+    val fill = colors.onSurface.copy(alpha = 0.09f)
+    Column(
+        Modifier.fillMaxSize().clipToBounds().testTag("keepass-list-placeholder")
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(3) {
+                Spacer(Modifier.size(width = 84.dp, height = 32.dp).background(fill, CircleShape))
+            }
+        }
+        repeat(6) { index ->
+            Row(
+                Modifier.fillMaxWidth().height(60.dp)
+                    .background(colors.surfaceContainerHigh, MaterialTheme.shapes.large)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Spacer(Modifier.size(40.dp).background(fill, CircleShape))
+                val width = when (index % 3) {
+                    0 -> 0.45f
+                    1 -> 0.28f
+                    else -> 0.6f
+                }
+                Spacer(Modifier.fillMaxWidth(width).height(12.dp).background(fill, CircleShape))
+            }
+        }
     }
 }

@@ -208,6 +208,7 @@ class KeePassListPresentationUiTest {
             show(model, local, id)
             compose.waitUntil(30_000) { transition?.failed == true }
             compose.onNodeWithTag("live-list").assertDoesNotExist()
+            compose.onNodeWithTag("keepass-list-placeholder", useUnmergedTree = true).assertDoesNotExist()
             capture("failed")
             context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(original) }
             compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.kp_file_reload)).performClick()
@@ -224,9 +225,17 @@ class KeePassListPresentationUiTest {
             try {
                 show(model, local, id)
                 compose.waitUntil(5_000) { transition != null }
+                compose.onNodeWithTag("keepass-list-placeholder", useUnmergedTree = true).assertIsDisplayed()
+                compose.onNodeWithTag("live-list", useUnmergedTree = true).assertDoesNotExist()
+                capture("loading")
+                compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+                compose.onNodeWithTag("keepass-list-placeholder", useUnmergedTree = true).assertDoesNotExist()
+                compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+                compose.onNodeWithTag("keepass-list-placeholder", useUnmergedTree = true).assertIsDisplayed()
                 compose.runOnIdle { local.lockKeePassDatabase(id) }
             } finally { mutex.unlock() }
             compose.waitUntil(5_000) { transition?.locked == true }
+            compose.onNodeWithTag("keepass-list-placeholder", useUnmergedTree = true).assertDoesNotExist()
             compose.onNodeWithTag("live-list").assertDoesNotExist()
             assertNull(read?.snapshot)
             assertNull(transition?.previousSource)
@@ -239,6 +248,7 @@ class KeePassListPresentationUiTest {
             show(model, local, id)
             compose.waitUntil(30_000) { read?.snapshot != null && transition == null }
             assertTrue(read!!.snapshot!!.rows.isEmpty())
+            compose.onNodeWithTag("keepass-list-placeholder", useUnmergedTree = true).assertDoesNotExist()
             compose.onNodeWithTag("live-list").assertHasClickAction()
             assertArrayEquals(original, context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
         }

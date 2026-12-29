@@ -76,6 +76,7 @@ class VaultOverviewPaneTest {
     private var openedPasskey: Long? = null
     private var darkTheme by mutableStateOf(false)
     private var keyboardVisible = false
+    private var showPasswordList by mutableStateOf(true)
     private var testKeePassDatabases by mutableStateOf<List<LocalKeePassDatabase>>(emptyList())
     private lateinit var testPasswordModel: PasswordViewModel
     private lateinit var testKeepassModel: LocalKeePassViewModel
@@ -147,6 +148,7 @@ class VaultOverviewPaneTest {
             MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
                 state = rememberVaultV2PaneState(remember { VaultV2RetainedState() })
                 if (legacy) androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    if (!showPasswordList) return@Column
                     takagi.ru.monica.ui.PasswordListContent(viewModel = passwordModel, settingsViewModel = settingsModel,
                         securityManager = security, keepassDatabases = testKeePassDatabases, mdbxDatabases = emptyList(),
                         bitwardenVaults = emptyList(), localKeePassViewModel = keepass, mdbxViewModel = mdbx,
@@ -869,6 +871,50 @@ class VaultOverviewPaneTest {
         compose.runOnIdle { assertEquals(VaultV2LayoutMode.CLASSIC, appSettings.vaultV2LayoutMode) }
     }
 
+
+    @Test fun returningToVerifiedListShowsPasswordsAndNotesOnTheFirstFrame() = runBlocking {
+        val foreground = Mdbx2NativeReadSessions.isForeground
+        Mdbx2NativeReadSessions.updateForeground(true)
+        try {
+            KeePassDeleteInvestigationTest().scenario(databaseTransform = { file -> file.modifyParentGroup {
+                copy(entries = listOf(entries[0], entries[1].copy(fields = app.keemobile.kotpass.models.EntryFields.of(
+                    "Title" to app.keemobile.kotpass.models.EntryValue.Plain("Return note"),
+                    "MonicaItemType" to app.keemobile.kotpass.models.EntryValue.Plain("NOTE"),
+                    "MonicaItemData" to app.keemobile.kotpass.models.EntryValue.Plain("{\"content\":\"Synthetic note\"}"),
+                ))))
+            } }) { _, _, id, _, _ ->
+                val dao = PasswordDatabase.getDatabase(context).localKeePassDatabaseDao()
+                testKeePassDatabases = listOf(dao.getDatabaseById(id)!!)
+                showPane(legacy = true)
+                val store = testPasswordModel.monicaKeePassStore!!
+                val mutex = store.javaClass.getDeclaredField("mutex").apply { isAccessible = true }.get(store) as kotlinx.coroutines.sync.Mutex
+                mutex.lock()
+                try {
+                    compose.runOnIdle { testPasswordModel.setCategoryFilter(CategoryFilter.KeePassDatabase(id)) }
+                    compose.waitUntil(5_000) { compose.onAllNodesWithTag("keepass-list-status", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithTag("keepass-list-placeholder", useUnmergedTree = true).assertIsDisplayed()
+                    capture("keepass-initial-load.png")
+                } finally { mutex.unlock() }
+                compose.waitUntil(30_000) { compose.onAllNodesWithText("Return note").fetchSemanticsNodes().isNotEmpty() }
+                val title = store.presentationSnapshots.value.getValue(id).rows.first().title
+                compose.onNodeWithText(title).assertIsDisplayed()
+                compose.runOnIdle { showPasswordList = false }
+                compose.onNodeWithTag("keepass-retained-list", useUnmergedTree = true).assertDoesNotExist()
+                mutex.lock()
+                try {
+                    compose.mainClock.autoAdvance = false
+                    compose.runOnUiThread { showPasswordList = true }
+                    compose.mainClock.advanceTimeByFrame()
+                    compose.onNodeWithText(title).assertIsDisplayed()
+                    compose.onNodeWithText("Return note").assertIsDisplayed()
+                    compose.onNodeWithTag("keepass-list-status", useUnmergedTree = true).assertDoesNotExist()
+                } finally {
+                    compose.mainClock.autoAdvance = true
+                    mutex.unlock()
+                }
+            }
+        } finally { Mdbx2NativeReadSessions.updateForeground(foreground) }
+    }
 
     @Test fun legacySwitchWaitsForPasswordsAndSupplementaryNotesTogether() = runBlocking {
         fun seed(file: app.keemobile.kotpass.database.KeePassDatabase, label: String) = file.modifyParentGroup {

@@ -47,6 +47,7 @@ import takagi.ru.monica.notes.domain.NoteContentCodec
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
 import takagi.ru.monica.ui.password.PasswordAggregateCardStyle
 import takagi.ru.monica.ui.password.PasswordAggregateListItemUi
+import takagi.ru.monica.ui.password.KeePassAggregateSource
 import takagi.ru.monica.ui.password.PasswordAggregateRetainedState
 import takagi.ru.monica.ui.password.PasswordAggregateSnapshotKey
 import takagi.ru.monica.ui.password.PasswordAggregateWalletItemType
@@ -546,8 +547,9 @@ internal fun rememberPasswordAggregateUiState(
     localCategoryIdsInScope: Set<Long>,
     appSettings: AppSettings,
     retainedState: PasswordAggregateRetainedState,
-    useNativeSource: Boolean = false,
-    nativeSnapshot: takagi.ru.monica.keepass.KeePassMonicaPasswordStore.Snapshot? = null,
+    useNativeSource: Boolean,
+    nativeSnapshot: takagi.ru.monica.keepass.KeePassMonicaPasswordStore.Snapshot?,
+    nativeSource: KeePassAggregateSource?,
 ): PasswordListAggregateUiState {
     // An open KDBX provides all six inputs. Subscribe to the shared sources only in other views.
     val shared = aggregateConfig.takeUnless { useNativeSource }
@@ -661,12 +663,14 @@ internal fun rememberPasswordAggregateUiState(
         )
     }
     val aggregateSnapshotKey = remember(
+        nativeSource,
         aggregateDisplayedContentTypes,
         searchQuery,
         currentFilter,
         localCategoryIdsInScope,
     ) {
         PasswordAggregateSnapshotKey(
+            nativeSource = nativeSource,
             displayedContentTypes = aggregateDisplayedContentTypes,
             searchQuery = searchQuery,
             categoryFilter = currentFilter,
@@ -680,8 +684,10 @@ internal fun rememberPasswordAggregateUiState(
         retainedState.currentGeneration()
     }
     val emptyNativeScope = useNativeSource && nativeItems.isEmpty() && aggregatePasskeys.isEmpty()
-    val nativeComputationKey = if (useNativeSource) remember(nativeSnapshot, aggregateSnapshotKey) { Any() } else null
-    var nativeComputed by remember(nativeComputationKey) { mutableStateOf(false) }
+    // Only a verified projection of this folder in this foreground session can supply a warm frame.
+    val nativeComputationKey = aggregateSnapshotKey.takeIf { useNativeSource }
+    val resumeNative = nativeSource?.foreground != null && aggregateSnapshotSeed.hasSnapshot
+    var nativeComputed by remember(nativeComputationKey) { mutableStateOf(resumeNative) }
     val aggregateAllVisibleItemsAsync = rememberPasswordAggregateAsyncItems(
         nativeComputationKey,
         aggregateBankCards,
@@ -695,8 +701,9 @@ internal fun rememberPasswordAggregateUiState(
         localCategoryIdsInScope,
         aggregateDisplayedContentTypes,
         emptyNativeScope = emptyNativeScope,
-        stateKey = nativeComputationKey ?: aggregateSnapshotKey,
-        initialValue = if (useNativeSource) emptyList() else aggregateSnapshotSeed.items,
+        stateKey = aggregateSnapshotKey,
+        initialValue = aggregateSnapshotSeed.items,
+        reuseInitialValue = resumeNative,
         onComputed = { items ->
             nativeComputed = true
             retainedState.updateIfCurrent(
@@ -785,10 +792,12 @@ internal fun rememberPasswordAggregateAsyncItems(
     emptyNativeScope: Boolean,
     stateKey: Any?,
     initialValue: List<PasswordAggregateListItemUi>,
+    reuseInitialValue: Boolean,
     onComputed: (List<PasswordAggregateListItemUi>) -> Unit,
     compute: suspend () -> List<PasswordAggregateListItemUi>,
 ): List<PasswordAggregateListItemUi> {
     if (emptyNativeScope) return emptyList()
+    if (reuseInitialValue) return initialValue
     var value by remember(stateKey) { mutableStateOf(initialValue) }
     val latestCompute by rememberUpdatedState(compute)
     val latestOnComputed by rememberUpdatedState(onComputed)

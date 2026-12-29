@@ -3,14 +3,22 @@ package takagi.ru.monica.ui.password
 import androidx.lifecycle.ViewModel
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.data.PasswordPageContentType
+import takagi.ru.monica.keepass.KeePassNativeGroupIdentity
 import takagi.ru.monica.ui.PasswordGroupingConfig
 import takagi.ru.monica.viewmodel.CategoryFilter
+
+internal data class KeePassAggregateSource(
+    val presentationId: Any,
+    val foreground: Long?,
+    val group: KeePassNativeGroupIdentity?,
+)
 
 internal data class PasswordAggregateSnapshotKey(
     val displayedContentTypes: Set<PasswordPageContentType>,
     val searchQuery: String,
     val categoryFilter: CategoryFilter,
     val localCategoryIdsInScope: Set<Long>,
+    val nativeSource: KeePassAggregateSource? = null,
 )
 
 internal data class PasswordAggregateSnapshotSeed(

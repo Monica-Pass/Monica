@@ -10,23 +10,19 @@ class VaultV2BreadcrumbNavigationGuardTest {
     @Test
     fun `vault breadcrumbs navigate directly instead of opening the category picker`() {
         val pane = source("ui/vaultv2/VaultV2Pane.kt")
-        val sharedBreadcrumbs = source("ui/password/PasswordQuickFolderSections.kt")
+        val location = source("ui/password/design/PasswordLocation.kt")
         val statusBar = pane
             .substringAfter("internal fun VaultV2QuickStatusBar(")
-            .substringBefore("private fun VaultV2QuickStatusIndicator(")
-        val breadcrumbPath = pane
-            .substringAfter("private fun VaultV2BreadcrumbPath(")
-            .substringBefore("private fun VaultV2ItemCard(")
+            .substringBefore("internal fun VaultV2ItemCard(")
 
         assertTrue(statusBar.contains("currentFilter: CategoryFilter"))
         assertTrue(statusBar.contains("onNavigateFilter: (CategoryFilter) -> Unit"))
-        assertTrue(breadcrumbPath.contains("currentFilter: CategoryFilter"))
-        assertTrue(breadcrumbPath.contains("onNavigateFilter: (CategoryFilter) -> Unit"))
-        assertFalse(breadcrumbPath.contains("clickable(onClick = onOpenStorageFilter)"))
-        assertTrue(breadcrumbPath.contains("PasswordQuickFolderBreadcrumbPath("))
-        assertTrue(sharedBreadcrumbs.contains("internal fun PasswordQuickFolderBreadcrumbPath("))
-        assertTrue(sharedBreadcrumbs.contains("clickable(enabled = !crumb.isCurrent)"))
-        assertTrue(sharedBreadcrumbs.contains("onNavigate(crumb.targetFilter)"))
+        assertFalse(statusBar.contains("onOpenStorageFilter"))
+        assertTrue(statusBar.contains("PasswordQuickFolderBreadcrumbBanner("))
+        assertTrue(statusBar.contains("onNavigate = onNavigateFilter"))
+        assertTrue(statusBar.contains("PasswordLocation(location, slow, onNavigateFilter,"))
+        assertTrue(location.contains("target in groups && !target.isCurrent"))
+        assertTrue(location.contains("onNavigate(target.targetFilter)"))
         assertTrue(pane.contains("IconButton(onClick = hapticClick { isStorageFilterSheetVisible = true })"))
     }
 

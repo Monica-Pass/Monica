@@ -259,6 +259,7 @@ import takagi.ru.monica.data.Category
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.ui.components.UnifiedMoveAction
 import takagi.ru.monica.ui.components.UnifiedMoveCategoryTarget
+import takagi.ru.monica.ui.password.KeePassAggregateSource
 import takagi.ru.monica.ui.password.PasswordAggregateRetainedStateViewModel
 import takagi.ru.monica.ui.password.PasswordGroupingEntryRevision
 import takagi.ru.monica.ui.password.PasswordGroupingSnapshotKey
@@ -409,7 +410,8 @@ fun PasswordListContent(
     val allPasswords by viewModel.allPasswordsForUi.collectAsState()
     val allPasswordsReady = if (nativeScope != null) nativeRows != null else viewModel.allPasswordsForUiReady.collectAsState().value
     val categories by viewModel.categories.collectAsState()
-    val categoriesReady by viewModel.categoriesReady.collectAsState()
+    // KDBX folders come from the verified file, independently of Room categories.
+    val categoriesReady = nativeScope != null || viewModel.categoriesReady.collectAsState().value
     val currentFilter = nativeFilter
     val isAuthenticated by viewModel.isAuthenticated.collectAsState()
     val sessionUnlocked by SessionManager.isUnlocked.collectAsState()
@@ -446,6 +448,9 @@ fun PasswordListContent(
         retainedState = aggregateRetainedStateViewModel.retainedState,
         useNativeSource = nativeScope != null,
         nativeSnapshot = aggregateSnapshot,
+        nativeSource = snapshot?.let {
+            KeePassAggregateSource(it.presentationId, nativeListRead.foreground, selectedGroup?.identity)
+        },
     )
     val fastScrollRequestKey by viewModel.fastScrollRequestKey.collectAsState()
     val quickStatusTransferState by PasswordBatchTransferProgressTracker.progress.collectAsState()
@@ -1358,18 +1363,20 @@ fun PasswordListContent(
             if (initialRetainedGroupingSeed?.hasSnapshot == true) groupingSnapshotKey else null
         )
     }
-    // Render a narrow search in this frame with the same grouping rules as the worker.
-    val narrowSearch = selectedMdbxDatabaseId != null && searchQuery.isNotBlank() &&
+    // A small verified file or narrow search can use the worker's grouping rules in this frame.
+    val groupImmediately = (nativeRows != null || selectedMdbxDatabaseId != null && searchQuery.isNotBlank()) &&
         hasManualStackMetadataForCurrentInputs && visiblePasswordsForAutoGrouping.size <= 8 &&
         visiblePasswordsForAutoGrouping.sumOf {
-            it.title.length.toLong() + it.website.length + it.notes.length + it.appName.length + it.appPackageName.length
+            it.title.length.toLong() + it.website.length + it.notes.length + it.appName.length + it.appPackageName.length +
+                it.username.length + it.email.length + it.phone.length + it.passwordGroupId.orEmpty().length +
+                it.replicaGroupId.orEmpty().length + it.keepassGroupPath.orEmpty().length
         } <= 4096L
-    val immediateGroups = remember(groupingSnapshotKey, narrowSearch) {
-        if (narrowSearch) buildGroupedPasswordsForEntries(visiblePasswordsForAutoGrouping, groupingConfig) else null
+    val immediateGroups = remember(groupingSnapshotKey, groupImmediately) {
+        if (groupImmediately) buildGroupedPasswordsForEntries(visiblePasswordsForAutoGrouping, groupingConfig) else null
     }
     val hasGroupedPasswordsReadyForCurrentInputs = immediateGroups != null ||
         (hasManualStackMetadataForCurrentInputs && completedGroupingSnapshotKey == groupingSnapshotKey)
-    LaunchedEffect(groupingSnapshotKey, hasManualStackMetadataForCurrentInputs, narrowSearch, groupSource) {
+    LaunchedEffect(groupingSnapshotKey, hasManualStackMetadataForCurrentInputs, groupImmediately, groupSource) {
         val generation = retainedState.currentGeneration()
         val sourceEntries = visiblePasswordsForAutoGrouping
         if (!hasManualStackMetadataForCurrentInputs) return@LaunchedEffect
