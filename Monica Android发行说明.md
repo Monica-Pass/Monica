@@ -11,10 +11,10 @@
 - 加快在文件较多的目录中保存本地外部 MDBX 密码。文件暂时无法打开时，前台会自动重试一次。诊断日志新增写回和读回校验耗时。
 - 修复保存密码后，本地外部 MDBX 文件仍在自动写回或刚写回完成时，列表误报「未同步」的问题。右上角只显示当前库的同步进度，短时间内返回列表可避免重复导入整库。
 - 优化 WebDAV、OneDrive 和 Google Drive 上的 KDBX 与 MDBX 同步。连续保存 KDBX 密码时，返回列表可复用待上传任务。MDBX 减少重复读取，分批并行检查已上传附件，缩短多设备和多附件库的同步等待。
-- 缩短 Google Drive 连续保存的等待时间。KDBX 写回后同时核对云端版本和下载内容，下一次保存可复用该版本的条件写入标记。MDBX 合并目录查询，并在核对路径时一次申请增量目录和文件所需的 ID。
+- 缩短 Google Drive 连续保存的等待时间。KDBX 保存时优先用上传回执核对文件 ID、新版本、大小和 SHA-256。回执信息不足时再查元数据，仍缺少内容校验信息才下载整库。连续保存可复用该版本的条件写入标记。MDBX 合并目录查询，并在核对路径时一次申请增量目录和文件所需的 ID。
 - 加快 MDBX 待上传内容的恢复。解锁后若安全存储仍在初始化，自动同步会等它就绪再继续。前台上传遇到短暂断连或 WebDAV 网关异常时，会更快核对远端已收到的内容，再补传缺失的更改。
-- 在 Google Drive 新建 KDBX 和首次检查写入保护时，同时查询文件名和申请文件 ID。检查用的临时文件若已返回完整版本信息，可少等一次查询。
-- 在 Monica 内连接的远端 KeePass 库中新增或编辑密码时，写入本机加密工作副本后即可返回列表。上传和读回验证在后台完成，列表会显示待上传、同步失败或冲突状态。
+- 在 Google Drive 新建 KDBX 时并行查重和申请文件 ID。首次检查写入保护时，按预分配的 ID 创建临时文件，直接使用返回的版本信息，仍会验证过期写入被拒绝并读回测试内容。同一账号在一小时内重启应用可复用检查结果。设备重启或应用更新后重新检查，每次覆盖仍须匹配远端版本。
+- 在 Monica 内连接的远端 KeePass 库中新增或编辑密码时，写入本机加密工作副本后即可返回列表。上传和校验在后台完成，列表会显示待上传、同步失败或冲突状态。
 - 修复 Steam 邮箱激活成功却提示失败的问题。在线新建或迁入的令牌只保存到本地，完成后可手动移到其他库。新建时先加密保存并回读令牌，再提交激活码。若结果不明，可在本地查看标为「待确认激活」的令牌。
 - 修复常用账号模板内容文字偏小的问题。共享输入框现在跟随主题，默认字号为 16sp，行高为 24sp。 [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232)
 - 主密码、密码编辑、项目凭据、模板密钥和云备份输入框在从左到右显示时也会保留主题字号和行高。 [#233](https://github.com/Monica-Pass/Monica/pull/233)
@@ -40,7 +40,7 @@
 - 在 WebDAV 和 OneDrive 新建 KDBX 后核对读回的文件内容，防止误接入被其他设备替换的同名文件。
 - 修复 MDBX 验证器在设备无权读取时仍写入、同步后编辑或删除闪退的问题。旧版遗留条目经核对后可移入回收站。
 - 在发起同步的页面显示 KDBX 冲突。远端只有版本号变化时核对内容并按新版本写回，双方都修改时保留冲突。WebDAV 新建文件时防止覆盖同名文件，上传 KDBX 工作副本前核对文件内容，避免服务器复用版本标记时覆盖他人的修改。取消本地固定五分钟封锁，按服务器和账号遵守明确的等待时间。
-- 减少 Google Drive 新建小型 KDBX 和首次写入时的网络往返，保留回读校验。OneDrive 写回要求远端版本。
+- 减少 Google Drive 新建小型 KDBX 时的网络往返，保留新建后的回读校验。OneDrive 写回要求远端版本。
 - 分片上传时按 OneDrive 返回的续传范围发送后续数据，避免只按本地已发送范围推算进度。WebDAV 403 显示权限拒绝，不再误报为用户名或密码错误。
 
 - 新建或打开 KeePass、MDBX 数据库时，可选择复用全量备份的 WebDAV 服务器和登录凭据，数据库目录和主密码仍可单独设置。
@@ -157,9 +157,9 @@
 - Saving passwords to a local external MDBX file is faster in folders with many files. If the file is temporarily unavailable, Monica retries once in the foreground. Diagnostics now include write and readback verification times.
 - Fixed the password list showing “not synced” during or immediately after an automatic save to a local external MDBX file. The indicator now tracks the selected vault, and returning to the list shortly after a refresh avoids importing the entire vault again.
 - Improved KDBX and MDBX sync over WebDAV, OneDrive and Google Drive. Returning to the list after consecutive KDBX password saves reuses the pending upload. MDBX avoids redundant reads and checks previously uploaded attachments in parallel batches to reduce waiting on vaults with many devices or attachments.
-- Reduced waiting between saves on Google Drive. KDBX now checks the remote version and downloads the saved file in parallel, then reuses the matching ETag for the next conditional write. MDBX groups directory queries and reserves IDs for new folders and the segment file in one request while checking the upload path.
+- Reduced waiting between saves on Google Drive. KDBX saves verify the file ID, new version, size and SHA-256 in the upload response. Incomplete responses trigger a metadata check. Monica downloads the vault only if the size or checksum is still missing. Subsequent saves reuse the matching ETag for conditional writes. MDBX groups directory queries and reserves IDs for new folders and the segment file in one request while checking the upload path.
 - MDBX resumes pending uploads sooner after unlock by waiting for secure storage to finish starting up. After a dropped connection or a temporary WebDAV gateway error, foreground sync checks what reached the server sooner and sends only missing changes.
-- Google Drive now checks the filename and reserves a file ID in parallel when creating a KDBX file or testing conditional writes for the first time. A complete revision receipt for the temporary test file saves another lookup.
+- When creating a KDBX file on Google Drive, Monica checks the filename and reserves a file ID in parallel. The first conditional write check creates a temporary file by reserved ID and uses its returned revision. Monica still verifies that Drive rejects stale writes and reads back the test content. The check is valid for the same account across app restarts for up to an hour. A device restart or app update resets it. Each replacement still requires a matching remote revision.
 - When you add or edit a password in a remote KeePass vault connected through Monica, you can return to the list once the encrypted working copy is saved on your device. Monica uploads and verifies the file in the background. The list shows pending uploads, sync failures and conflicts.
 - Fixed a Steam email activation error that could discard a successfully activated authenticator. Online setup and transfers now save to the local vault only. You can move the authenticator afterward. Monica encrypts and verifies new authenticators before submitting the activation code. If the result is unclear, look for “Pending activation” in the local vault.
 - Fixed small text in the common account template editor. Shared input fields now follow the theme, with 16sp text and a 24sp line height by default. [#231](https://github.com/Monica-Pass/Monica/issues/231) · [#232](https://github.com/Monica-Pass/Monica/pull/232)
@@ -186,7 +186,7 @@
 - Verify newly created KDBX files on WebDAV and OneDrive before connecting them so a replacement at the same path cannot be registered by mistake.
 - Check MDBX read access before saving an authenticator. Editing or deleting an inaccessible authenticator no longer crashes the app. Verified entries left by an earlier save can be moved to trash.
 - Show KDBX conflicts where sync was requested. Check file contents before retrying a metadata-only version change and preserve conflicting edits. WebDAV creates use a no-overwrite condition. Check remote contents before uploading a KDBX working copy to detect edits even when the server reuses a version tag. Retry delays now follow server instructions per account and origin, removing the fixed five-minute lockout.
-- Reduce Google Drive round trips for small KDBX files and first writes while retaining read-back verification. Require a remote version for OneDrive updates.
+- Reduce Google Drive round trips when creating small KDBX files while retaining read-back verification after creation. Require a remote version for OneDrive updates.
 - Resume OneDrive chunk uploads from the ranges returned by the server. Report WebDAV 403 as a permission denial instead of a username or password error.
 
 - When creating or opening a KeePass or MDBX database, you can reuse the WebDAV server and sign-in credentials from full backups. The database location and master password stay separate.

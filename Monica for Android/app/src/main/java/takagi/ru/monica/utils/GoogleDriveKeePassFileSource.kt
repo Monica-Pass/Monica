@@ -6,6 +6,7 @@ import java.util.Locale
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeepassRemoteSource
 import takagi.ru.monica.keepass.KeePassSourceChangedException
+import takagi.ru.monica.keepass.KeePassSourceRevision
 
 class GoogleDriveKeePassFileSource(
     context: Context,
@@ -40,16 +41,17 @@ class GoogleDriveKeePassFileSource(
         FileSourceStat(versionToken=it.version,lastModified=it.modified,sizeBytes=it.size,remoteId=it.id,isDirectory=it.folder,displayName=it.name)
     }
     override suspend fun read(): ByteArray = files.bytes(itemId ?: resolve(path,null).id)
-    internal suspend fun uploadWorkingCopy(bytes: ByteArray, expectedVersion: String): WorkingCopyUpload {
-        val (item, readBack) = files.replaceKdbxAndReadBack(itemId ?: resolve(path, null).id, expectedVersion, bytes)
-        return WorkingCopyUpload(item.receipt(), readBack)
-    }
+    internal fun confirms(receipt: FileSourceWriteResult, revision: KeePassSourceRevision): Boolean =
+        !itemId.isNullOrBlank() && receipt.remoteId == itemId && !receipt.versionToken.isNullOrBlank() &&
+            receipt.verifiedSha256 == revision.sha256 && receipt.verifiedSizeBytes == revision.sizeBytes
 
-    private fun DriveItem.receipt() = FileSourceWriteResult(versionToken = version, lastModified = modified, remoteId = id)
-
-    override suspend fun write(bytes: ByteArray,expectedVersion: String?): FileSourceWriteResult {
+    override suspend fun write(bytes: ByteArray, expectedVersion: String?): FileSourceWriteResult {
         if (expectedVersion.isNullOrBlank()) throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
-        return files.replace(itemId ?: resolve(path,null).id,expectedVersion,bytes).receipt()
+        val item = files.replace(itemId ?: resolve(path, null).id, expectedVersion, bytes)
+        return FileSourceWriteResult(
+            versionToken = item.version, lastModified = item.modified, remoteId = item.id,
+            verifiedSha256 = item.sha256, verifiedSizeBytes = item.size
+        )
     }
     override suspend fun listChildren(): List<FileSourceEntry> {
         if (path.isBlank() && itemId == null) return listDirectory()

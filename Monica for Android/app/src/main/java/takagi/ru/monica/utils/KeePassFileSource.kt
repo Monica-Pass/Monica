@@ -31,7 +31,9 @@ data class FileSourceWriteResult(
     val etag: String? = null,
     val lastModified: Long? = null,
     val remoteId: String? = null,
-    val driveId: String? = null
+    val driveId: String? = null,
+    val verifiedSha256: String? = null,
+    val verifiedSizeBytes: Long? = null
 )
 
 interface KeePassFileSource {
@@ -81,8 +83,7 @@ internal suspend fun KeePassFileSource.writeWorkingCopy(
 ): WorkingCopyUpload {
     suspend fun upload(version: String): WorkingCopyUpload {
         beforeWrite()
-        return if (this is GoogleDriveKeePassFileSource) uploadWorkingCopy(bytes, version)
-        else WorkingCopyUpload(write(bytes, version))
+        return WorkingCopyUpload(write(bytes, version))
     }
 
     // Some DAV servers derive even strong-looking tags from whole seconds and file size.

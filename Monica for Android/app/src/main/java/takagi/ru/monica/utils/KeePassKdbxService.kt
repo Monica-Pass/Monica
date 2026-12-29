@@ -1131,7 +1131,7 @@ class KeePassKdbxService(
                 syncService.markUploadInProgress(databaseId, workingHash)
                 workingBytes to keePassPendingChangeRepository().getUnfinishedChangesByDatabase(databaseId).map { it.id }
             }
-            val (_, verifiedCredentials) = decodeDatabaseWithFallback(
+            val (workingDatabase, verifiedCredentials) = decodeDatabaseWithFallback(
                 workingBytes, buildCredentials(database), "service-sync-local"
             )
             val writeResult = try {
@@ -1155,7 +1155,9 @@ class KeePassKdbxService(
                 fileSource = fileSource,
                 credentials = verifiedCredentials,
                 expectedBytes = workingBytes,
-                sourceLabel = "service-sync-upload"
+                sourceLabel = "service-sync-upload",
+                receipt = writeResult,
+                decodedUpload = workingDatabase
             )
             fileLock.withLock {
                 checkSyncRegistration(scope, database)
@@ -3794,7 +3796,7 @@ class KeePassKdbxService(
                             val writeResult = fileSource.write(bytes, expectedVersion = requireNotNull(remoteVersion))
                             val verified = verifyRemoteKdbxWrite(database = registration, fileSource = fileSource,
                                 credentials = loaded.credentials, expectedBytes = bytes,
-                                expectedRevision = artifact.revision, sourceLabel = "merge-current")
+                                expectedRevision = artifact.revision, sourceLabel = "merge-current", receipt = writeResult)
                             // The upload may have finished while locking. Keep disk/cache sync
                             // bookkeeping, but never restore an unlocked in-memory session.
                             withContext(NonCancellable) {
@@ -7621,7 +7623,7 @@ class KeePassKdbxService(
             )
             val result = upload.receipt
             val verified = verifyRemoteKdbxWrite(
-                database, fileSource, credentials, bytes, sourceRevision, "foreground-upload", upload.readBack
+                database, fileSource, credentials, bytes, sourceRevision, "foreground-upload", upload.readBack, receipt = result
             )
             checkSyncRegistration(scope, database)
             updateRemoteSourceBindingIfNeeded(database, result)
@@ -7732,7 +7734,7 @@ class KeePassKdbxService(
             val fileSource = createRemoteFileSource(database, remoteSource)
             conflictFileSource = fileSource
             boundItemId = remoteSource.itemId
-            val (_, credentials) = decodeDatabaseWithFallback(
+            val (workingDatabase, credentials) = decodeDatabaseWithFallback(
                 workingBytes, buildCredentials(database), "worker-local"
             )
             val written = fileSource.writeWorkingCopy(
@@ -7745,7 +7747,9 @@ class KeePassKdbxService(
                 credentials = credentials,
                 expectedBytes = workingBytes,
                 sourceLabel = "worker-upload",
-                readBack = written.readBack
+                readBack = written.readBack,
+                receipt = written.receipt,
+                decodedUpload = workingDatabase
             )
             val writeResult = written.receipt
             fileLock.withLock {
@@ -7911,7 +7915,8 @@ class KeePassKdbxService(
             fileSource = fileSource,
             credentials = credentials,
             expectedBytes = rebasedBytes,
-            sourceLabel = "pending-rebase"
+            sourceLabel = "pending-rebase",
+            receipt = writeResult
         )
         checkRegistration()
         updateRemoteSourceBindingIfNeeded(
@@ -8009,25 +8014,31 @@ class KeePassKdbxService(
         expectedBytes: ByteArray,
         expectedRevision: KeePassSourceRevision = KeePassSourceSafety.revisionOf(expectedBytes),
         sourceLabel: String,
-        readBack: ByteArray? = null
+        readBack: ByteArray? = null,
+        receipt: FileSourceWriteResult? = null,
+        decodedUpload: KeePassDatabase? = null
     ): RemoteKdbxVerification {
         val expectedHash = expectedRevision.sha256
         return try {
-            val remoteBytes = readBack ?: fileSource.read()
+            // A Drive receipt binds the encrypted payload to this file and its new version.
+            // Reconciliation after a lost response and other providers still verify the actual download.
+            val confirmed = fileSource is GoogleDriveKeePassFileSource && receipt != null &&
+                fileSource.confirms(receipt, expectedRevision)
+            val remoteBytes = if (confirmed) expectedBytes else readBack ?: fileSource.read()
             val remoteRevision = KeePassSourceSafety.revisionOf(remoteBytes)
             if (remoteRevision != expectedRevision) {
                 throw IOException(
                     strings.get(R.string.keepass_error_upload_verification, remoteBytes.size, expectedBytes.size)
                 )
             }
-            val decoded = decodeDatabase(
+            val decoded = if (confirmed && decodedUpload != null) decodedUpload else decodeDatabase(
                 bytes = remoteBytes,
                 credentials = credentials,
                 sourceName = "databaseId=${database.id}:$sourceLabel"
             )
             Log.i(
                 TAG,
-                "Remote KDBX write verified db=${database.id} source=${database.sourceType} label=$sourceLabel bytes=${remoteBytes.size} hash=${remoteRevision.sha256.take(12)}"
+                "Remote KDBX write verified db=${database.id} source=${database.sourceType} label=$sourceLabel confirmedByDrive=$confirmed bytes=${remoteBytes.size} hash=${remoteRevision.sha256.take(12)}"
             )
             RemoteKdbxVerification(
                 bytes = remoteBytes,
@@ -8480,7 +8491,8 @@ class KeePassKdbxService(
                     fileSource = context.fileSource,
                     credentials = context.credentials,
                     expectedBytes = finalBytes,
-                    sourceLabel = "conflict-center"
+                    sourceLabel = "conflict-center",
+                    receipt = finalWriteResult
                 ).bytes
             }
             val verifiedDatabase = if (decision == KeePassConflictDecision.USE_REMOTE) {

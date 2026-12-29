@@ -1112,9 +1112,12 @@ class MultiPasswordSaveRegressionGuardTest {
                 remoteUpload.indexOf("fileSource.writeWorkingCopy(") < remoteUpload.indexOf("enqueueRemoteWorkingCopyUpload(database.id)")
         )
         assertTrue(
-            "Remote KeePass writes must read the remote bytes back and decode them before marking sync success, so a bad WebDAV/OneDrive write cannot be reported as synchronized.",
+            "WebDAV and OneDrive require read-back and decoding. Only Google Drive can confirm the same encrypted revision by receipt.",
             kdbxServiceSource.contains("private suspend fun verifyRemoteKdbxWrite(") &&
-                kdbxServiceSource.contains("val remoteBytes = readBack ?: fileSource.read()") &&
+                kdbxServiceSource.contains("val confirmed = fileSource is GoogleDriveKeePassFileSource && receipt != null &&") &&
+                kdbxServiceSource.contains("fileSource.confirms(receipt, expectedRevision)") &&
+                kdbxServiceSource.contains("val remoteBytes = if (confirmed) expectedBytes else readBack ?: fileSource.read()") &&
+                kdbxServiceSource.contains("if (confirmed && decodedUpload != null) decodedUpload else decodeDatabase(") &&
                 kdbxServiceSource.contains("readBack = written.readBack") &&
                 kdbxServiceSource.contains("\"foreground-upload\", upload.readBack") &&
                 kdbxServiceSource.contains("remoteRevision != expectedRevision") &&
