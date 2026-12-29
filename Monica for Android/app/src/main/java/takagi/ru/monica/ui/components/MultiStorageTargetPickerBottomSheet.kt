@@ -87,8 +87,6 @@ import takagi.ru.monica.data.model.withoutStorageTarget
 import takagi.ru.monica.repository.MdbxStoredFolderEntry
 import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.buildLocalCategoryPathOptions
-import takagi.ru.monica.utils.decodeKeePassPathForDisplay
-import takagi.ru.monica.utils.localCategoryHierarchyLabel
 import takagi.ru.monica.R
 
 private enum class StoragePickerSelectionMode {
@@ -125,7 +123,9 @@ private data class StorageTargetChip(
     val target: StorageTarget,
     val label: String,
     val icon: ImageVector,
-    val sourceKey: String
+    val sourceKey: String,
+    val supportingText: String? = null,
+    val depth: Int = 0,
 )
 
 @OptIn(
@@ -291,12 +291,15 @@ fun MultiStorageTargetPickerBottomSheet(
                     includeVirtualParents = false
                 ).forEach { option ->
                     val category = option.category ?: return@forEach
+                    val display = buildLocalCategoryFolderDisplay(option.path)
                     add(
                         StorageTargetChip(
                             target = StorageTarget.MonicaLocal(category.id),
-                            label = localCategoryHierarchyLabel(option.path),
+                            label = display.title,
                             icon = Icons.Default.Folder,
-                            sourceKey = source.key
+                            sourceKey = source.key,
+                            supportingText = display.parentPathLabel,
+                            depth = display.depth,
                         )
                     )
                 }
@@ -312,12 +315,15 @@ fun MultiStorageTargetPickerBottomSheet(
                     )
                 )
                 keepassGroupsByDatabase[source.database.id].orEmpty().forEach { group ->
+                    val display = buildKeePassGroupFolderDisplay(group)
                     add(
                         StorageTargetChip(
                             target = StorageTarget.KeePass(source.database.id, group.path),
-                            label = decodeKeePassPathForDisplay(group.path),
+                            label = display.title,
                             icon = Icons.Default.Folder,
-                            sourceKey = source.key
+                            sourceKey = source.key,
+                            supportingText = display.parentPathLabel,
+                            depth = display.depth,
                         )
                     )
                 }
@@ -333,20 +339,18 @@ fun MultiStorageTargetPickerBottomSheet(
                     )
                 )
                 val folders = mdbxFoldersByDatabase[source.database.id].orEmpty()
-                folders
-                    .filter { it.folderId.isNotBlank() }
-                    .distinctBy { it.folderId }
-                    .sortedWith(compareBy<MdbxStoredFolderEntry>({ mdbxFolderDisplayLabel(it, folders).lowercase() }, { it.folderId }))
-                    .forEach { folder ->
-                        add(
-                            StorageTargetChip(
-                                target = StorageTarget.Mdbx(source.database.id, folder.folderId),
-                                label = mdbxFolderDisplayLabel(folder, folders),
-                                icon = Icons.Default.Folder,
-                                sourceKey = source.key
-                            )
+                buildMdbxFolderDisplayNodes(folders).forEach { node ->
+                    add(
+                        StorageTargetChip(
+                            target = StorageTarget.Mdbx(source.database.id, node.folder.folderId),
+                            label = node.display.title,
+                            icon = Icons.Default.Folder,
+                            sourceKey = source.key,
+                            supportingText = node.display.parentPathLabel,
+                            depth = node.display.depth,
                         )
-                    }
+                    )
+                }
             }
 
             is StoragePickerSource.BitwardenVaultSource -> buildList {
@@ -493,14 +497,18 @@ fun MultiStorageTargetPickerBottomSheet(
     val filteredFolderTargets = if (normalizedFolderQuery.isEmpty()) {
         folderTargets
     } else {
-        folderTargets.filter { it.label.contains(normalizedFolderQuery, ignoreCase = true) }
+        folderTargets.filter {
+            matchesStoragePickerFolderQuery(it.label, it.supportingText, normalizedFolderQuery)
+        }
     }
     val filteredGroupedFolderTargets = if (normalizedFolderQuery.isEmpty()) {
         groupedFolderTargets.filterValues { it.isNotEmpty() }
     } else {
         groupedFolderTargets
             .mapValues { (_, chips) ->
-                chips.filter { it.label.contains(normalizedFolderQuery, ignoreCase = true) }
+                chips.filter {
+                    matchesStoragePickerFolderQuery(it.label, it.supportingText, normalizedFolderQuery)
+                }
             }
             .filterValues { it.isNotEmpty() }
     }
@@ -841,8 +849,10 @@ private fun FolderTargetRow(
             }
         },
         label = chip.label,
+        supportingText = chip.supportingText,
         icon = chip.icon,
         multiSelect = !singleMode,
+        depth = chip.depth,
         position = position, lastIndex = lastIndex,
     )
 }
@@ -854,29 +864,6 @@ private fun StorageTarget.toSourceKey(): String {
         is StorageTarget.Mdbx -> "mdbx:$databaseId"
         is StorageTarget.Bitwarden -> "bitwarden:$vaultId"
     }
-}
-
-private fun mdbxFolderDisplayLabel(
-    folder: MdbxStoredFolderEntry,
-    folders: List<MdbxStoredFolderEntry>
-): String {
-    val folderById = folders
-        .filter { it.folderId.isNotBlank() }
-        .associateBy { it.folderId }
-    val parentNames = generateSequence(folder.parentFolderId.normalizedMdbxParentIdForStoragePicker()) { parentId ->
-        folderById[parentId]?.parentFolderId.normalizedMdbxParentIdForStoragePicker()
-    }
-        .take(16)
-        .toList()
-        .asReversed()
-        .mapNotNull { parentId -> folderById[parentId]?.name?.takeIf { it.isNotBlank() } }
-    val name = folder.name.ifBlank { "Folder ${folder.folderId.take(8)}" }
-    return (parentNames + name).joinToString("/")
-}
-
-private fun String?.normalizedMdbxParentIdForStoragePicker(): String? {
-    val value = this?.trim()?.takeIf { it.isNotBlank() } ?: return null
-    return if (value.equals("root", ignoreCase = true)) null else value
 }
 
 private val StorageHealthyGreen = Color(0xFF22C55E)

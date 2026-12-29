@@ -54,6 +54,7 @@
 - 减少启动、解锁、Dock 切页及大库搜索时的重复查询。大列表先显示标题和账号等匹配结果，再补齐自定义字段。切库或锁定后丢弃过期搜索结果。
 
 - 选择密码或绑定验证器时，可按来源、数据库和分组筛选。新建 KeePass 分组时，可在高级设置填写自动输入序列。新面板沿用应用配色和截屏保护设置。
+- 新增或编辑条目时，目标位置选择器与移动/复制面板统一文件夹展示：嵌套目录显示缩进的子文件夹名称和上级路径，支持按名称或上级路径搜索，保留各后端原有目标标识、根位置、单选/多选和锁定规则。
 
 ### Dock 与 Android 兼容性
 
@@ -112,6 +113,7 @@
 - Fewer repeated queries during startup, unlock, Dock navigation and large vault searches. Search shows title and account matches while checking custom fields, and discards stale results when you switch vaults or lock Monica.
 
 - Filter by source, database and group when choosing a password or linking an authenticator. Set an auto-type sequence in advanced settings when creating a KeePass group. New panels follow the app theme and screen capture settings.
+- The storage target picker used when adding or editing entries now shares folder presentation with Move/Copy: nested folders show an indented leaf name with their parent breadcrumb, search matches both leaf and parent paths, and each backend keeps its original target identity, root rows, single/multi selection and locked-target rules.
 
 ### Dock and Android compatibility
 

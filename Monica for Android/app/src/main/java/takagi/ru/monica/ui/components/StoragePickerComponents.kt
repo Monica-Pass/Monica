@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.components
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
@@ -38,6 +39,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
+import takagi.ru.monica.repository.MdbxStoredFolderEntry
+import takagi.ru.monica.utils.KEEPASS_DISPLAY_PATH_SEPARATOR
+import takagi.ru.monica.utils.KeePassGroupInfo
+import takagi.ru.monica.utils.decodeKeePassPathSegments
 
 @Composable
 internal fun StoragePickerBrowserBackHandler(enabled: Boolean, onBack: () -> Unit) {
@@ -130,6 +135,152 @@ private fun StoragePickerDatabaseButton(
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     }
+}
+
+/** Shared display metadata only: callers keep their own target IDs and eligibility rules. */
+internal data class StoragePickerFolderDisplay(
+    val title: String,
+    val parentPathLabel: String? = null,
+    val depth: Int = 0,
+)
+
+internal data class StoragePickerMdbxFolderNode(
+    val folder: MdbxStoredFolderEntry,
+    val display: StoragePickerFolderDisplay,
+)
+
+internal fun matchesStoragePickerFolderQuery(
+    title: String,
+    parentPathLabel: String?,
+    query: String,
+): Boolean {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return true
+    if (title.contains(normalized, ignoreCase = true)) return true
+    val parent = parentPathLabel.orEmpty()
+    if (parent.isBlank()) return false
+    if (parent.contains(normalized, ignoreCase = true)) return true
+    val segments = parent.split(" / ", KEEPASS_DISPLAY_PATH_SEPARATOR) + title
+    return listOf("/", " / ", KEEPASS_DISPLAY_PATH_SEPARATOR).any { separator ->
+        segments.joinToString(separator).contains(normalized, ignoreCase = true)
+    }
+}
+
+internal fun buildLocalCategoryFolderDisplay(path: String): StoragePickerFolderDisplay {
+    val segments = splitStoragePickerPathSegments(path)
+    if (segments.isEmpty()) {
+        return StoragePickerFolderDisplay(title = path)
+    }
+    return StoragePickerFolderDisplay(
+        title = segments.last(),
+        parentPathLabel = segments.dropLast(1)
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(" / "),
+        depth = (segments.size - 1).coerceAtLeast(0),
+    )
+}
+
+internal fun buildKeePassGroupFolderDisplay(group: KeePassGroupInfo): StoragePickerFolderDisplay {
+    val pathSegments = decodeKeePassPathSegments(group.path)
+    val display = pathSegments.lastOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?: group.name.ifBlank { group.displayPath }
+    val parentPath = pathSegments
+        .dropLast(1)
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(KEEPASS_DISPLAY_PATH_SEPARATOR)
+    val pathDepth = (pathSegments.size - 1).coerceAtLeast(0)
+    return StoragePickerFolderDisplay(
+        title = display.ifBlank { group.path },
+        parentPathLabel = parentPath,
+        depth = maxOf(group.depth.coerceAtLeast(0), pathDepth),
+    )
+}
+
+internal fun buildMdbxFolderDisplayNodes(
+    folders: List<MdbxStoredFolderEntry>,
+): List<StoragePickerMdbxFolderNode> {
+    val validFolders = folders
+        .filter { it.folderId.isNotBlank() }
+        .distinctBy { it.folderId }
+    if (validFolders.isEmpty()) return emptyList()
+
+    val folderById = validFolders.associateBy { it.folderId }
+    val childrenByParent = validFolders.groupBy { it.parentFolderId.normalizedMdbxParentIdForPicker() }
+    val result = mutableListOf<StoragePickerMdbxFolderNode>()
+    val addedIds = mutableSetOf<String>()
+
+    fun appendChildren(parentId: String?, parentNames: List<String>, depth: Int, seen: Set<String>) {
+        childrenByParent[parentId]
+            .orEmpty()
+            .sortedWith(compareBy<MdbxStoredFolderEntry>({ it.name.lowercase() }, { it.folderId }))
+            .forEach { folder ->
+                if (folder.folderId in seen) return@forEach
+                val name = folder.name.ifBlank { "Folder ${folder.folderId.take(8)}" }
+                addedIds += folder.folderId
+                result += StoragePickerMdbxFolderNode(
+                    folder = folder,
+                    display = StoragePickerFolderDisplay(
+                        title = name,
+                        parentPathLabel = parentNames.takeIf { it.isNotEmpty() }?.joinToString(" / "),
+                        depth = depth,
+                    ),
+                )
+                appendChildren(
+                    parentId = folder.folderId,
+                    parentNames = parentNames + name,
+                    depth = depth + 1,
+                    seen = seen + folder.folderId,
+                )
+            }
+    }
+
+    appendChildren(parentId = null, parentNames = emptyList(), depth = 0, seen = emptySet())
+    validFolders
+        .filterNot { it.folderId in addedIds }
+        .sortedWith(compareBy<MdbxStoredFolderEntry>({ it.name.lowercase() }, { it.folderId }))
+        .forEach { folder ->
+            val visited = mutableSetOf(folder.folderId)
+            val parentNames = mutableListOf<String>()
+            var parentId = folder.parentFolderId.normalizedMdbxParentIdForPicker()
+            var depth = 0
+            while (parentId != null && depth < 16 && visited.add(parentId)) {
+                val parent = folderById[parentId] ?: break
+                parent.name.takeIf { it.isNotBlank() }?.let(parentNames::add)
+                parentId = parent.parentFolderId.normalizedMdbxParentIdForPicker()
+                depth++
+            }
+            parentNames.reverse()
+            result += StoragePickerMdbxFolderNode(
+                folder = folder,
+                display = StoragePickerFolderDisplay(
+                    title = folder.name.ifBlank { "Folder ${folder.folderId.take(8)}" },
+                    parentPathLabel = parentNames.takeIf { it.isNotEmpty() }?.joinToString(" / "),
+                    depth = parentNames.size,
+                ),
+            )
+        }
+    return result
+}
+
+private fun String?.normalizedMdbxParentIdForPicker(): String? {
+    val value = this?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    return if (value.equals("root", ignoreCase = true)) null else value
+}
+
+private fun splitStoragePickerPathSegments(path: String): List<String> {
+    return path
+        .split('/')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map(::decodeStoragePickerPathSegment)
+}
+
+private fun decodeStoragePickerPathSegment(segment: String): String {
+    val decoded = runCatching { Uri.decode(segment).trim() }
+        .getOrNull()
+        .orEmpty()
+    return decoded.ifBlank { segment }
 }
 
 /** Shared presentation only: each caller retains its selection and capability checks. */

@@ -43,13 +43,14 @@ class StoragePickerPresentationTest {
         local: Boolean = true, confirm: Boolean = false,
         dbs: List<LocalKeePassDatabase> = keepass, categories: List<Category> = listOf(Category(1, "Personal"), Category(2, "Projects")),
         groups: List<KeePassGroupInfo> = listOf(KeePassGroupInfo("Travel", "Travel", "11111111-1111-1111-1111-111111111111")),
+        mdbxFolders: List<MdbxStoredFolderEntry> = listOf(MdbxStoredFolderEntry("family", null, "Family", "Family", 0)),
         font: Float = 1f, scale: Float = 1f, dark: Boolean = false, rtl: Boolean = false,
         reduceMotion: Boolean = false,
     ): Float {
         var density = 0f
         val groupFlow = flowOf(groups)
         val bitwardenFlow = flowOf(listOf(BitwardenFolder(vaultId = 33, bitwardenFolderId = "office", name = "Office", revisionDate = "test")))
-        val mdbxFlow = flowOf(listOf(MdbxStoredFolderEntry("family", null, "Family", "Family", 0)))
+        val mdbxFlow = flowOf(mdbxFolders)
         compose.setContent {
             val base = LocalDensity.current
             density = base.density * scale
@@ -274,6 +275,66 @@ class StoragePickerPresentationTest {
         compose.onAllNodes(hasText("Travel") and !hasSetTextAction()).assertCountEquals(2)
         compose.onAllNodes(hasText("Travel") and !hasSetTextAction())[1].performClick()
         compose.runOnIdle { assertEquals(listOf(StorageTarget.KeePass(11, "Travel")), selected.value) }
+    }
+
+    @Test fun nestedLocalFoldersShowLeafAndParentAndMatchParentSearch() {
+        show(
+            categories = listOf(
+                Category(1, "Personal"),
+                Category(2, "Work/Email"),
+                Category(3, "Personal/Email"),
+            ),
+        )
+        compose.onAllNodes(hasText("Email") and !hasSetTextAction()).assertCountEquals(2)
+        compose.onAllNodes(hasText("|- Email", substring = true)).assertCountEquals(0)
+        compose.onAllNodes(hasText("Work") and !hasSetTextAction()).assertCountEquals(1)
+        search("Work")
+        compose.onAllNodes(hasText("Email") and !hasSetTextAction()).assertCountEquals(1)
+        row("Email").performClick()
+        compose.runOnIdle { assertEquals(listOf(StorageTarget.MonicaLocal(2)), selected.value) }
+        search("Personal")
+        compose.onAllNodes(hasText("Email") and !hasSetTextAction()).assertCountEquals(1)
+        row("Email").performClick()
+        compose.runOnIdle { assertEquals(listOf(StorageTarget.MonicaLocal(3)), selected.value) }
+    }
+
+    @Test fun nestedKeePassGroupsShowLeafParentAndPreservePathIdentity() {
+        selected.value = listOf(StorageTarget.KeePass(11, null))
+        show(
+            groups = listOf(
+                KeePassGroupInfo("Shared", "Work/Shared", "11111111-1111-1111-1111-111111111111", depth = 1),
+                KeePassGroupInfo("Shared", "Home/Shared", "22222222-2222-2222-2222-222222222222", depth = 1),
+            ),
+        )
+        compose.onAllNodes(hasText("Shared") and !hasSetTextAction()).assertCountEquals(2)
+        compose.onAllNodes(hasText("Work") and !hasSetTextAction()).assertCountEquals(1)
+        compose.onAllNodes(hasText("Home") and !hasSetTextAction()).assertCountEquals(1)
+        search("Home > Shared")
+        compose.onAllNodes(hasText("Shared") and !hasSetTextAction()).assertCountEquals(1)
+        row("Shared").performClick()
+        compose.runOnIdle { assertEquals(listOf(StorageTarget.KeePass(11, "Home/Shared")), selected.value) }
+    }
+
+    @Test fun nestedMdbxFoldersHandleParentsOrphansCyclesAndPreserveFolderId() {
+        selected.value = listOf(StorageTarget.Mdbx(22))
+        show(
+            mdbxFolders = listOf(
+                MdbxStoredFolderEntry("family", null, "Family", "Family", 0),
+                MdbxStoredFolderEntry("family-archive", "family", "Archive", "Family/Archive", 1),
+                MdbxStoredFolderEntry("work", null, "Work", "Work", 0),
+                MdbxStoredFolderEntry("work-archive", "work", "Archive", "Work/Archive", 1),
+                MdbxStoredFolderEntry("orphan", "missing-parent", "Orphan", "Orphan", 2),
+                MdbxStoredFolderEntry("cyc-a", "cyc-b", "Cycle A", "Cycle A", 3),
+                MdbxStoredFolderEntry("cyc-b", "cyc-a", "Cycle B", "Cycle B", 4),
+            ),
+        )
+        search("Orphan")
+        row("Orphan").performClick()
+        compose.runOnIdle { assertEquals(listOf(StorageTarget.Mdbx(22, "orphan")), selected.value) }
+        search("Work/Archive")
+        compose.onAllNodes(hasText("Archive") and !hasSetTextAction()).assertCountEquals(1)
+        row("Archive").performClick()
+        compose.runOnIdle { assertEquals(listOf(StorageTarget.Mdbx(22, "work-archive")), selected.value) }
     }
 
     @Test fun copyOnlyModeKeepsTheOnlyAllowedAction() {
