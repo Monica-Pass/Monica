@@ -3615,6 +3615,7 @@ fun VaultV2Pane(
 		} else {
 		Column(modifier = Modifier.fillMaxSize()) {
 			ExpressiveTopBar(
+				bottomPadding = 4.dp,
 				title = when {
 					state.isArchiveView -> topBarTitle
 					overviewItemType != null -> stringResource(overviewItemType.titleRes())
@@ -5206,6 +5207,7 @@ internal fun VaultV2QuickStatusBar(
 		keePassSyncState = groupSync,
 		bitwardenSyncState = vaultSync,
 		visible = visible,
+		hiddenSpacing = 12.dp,
 		breadcrumbs = breadcrumbs,
 		currentFilter = currentFilter,
 		onNavigate = onNavigateFilter,

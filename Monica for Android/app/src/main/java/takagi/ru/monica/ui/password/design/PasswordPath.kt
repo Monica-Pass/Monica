@@ -8,7 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -24,6 +26,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -200,20 +204,75 @@ private fun AnimatedContentScope.PathParents(
                     rotate(60f * progress) { drawOutline(outline, colors.secondaryContainer) }
                 }.padding(6.dp), tint = colors.onSecondaryContainer)
         }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            for (index in first until parents.size) {
-                DropdownMenuItem(
-                    text = { Text(parents[index].title) },
-                    leadingIcon = {
-                        if (index == 0) Icon(Icons.Rounded.Storage, null)
-                        else parents[index].PathIcon(Modifier.size(22.dp))
-                    },
-                    onClick = {
-                        expanded = false
-                        onNavigate(parents[index])
-                    },
-                )
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val window = LocalWindowInfo.current.containerSize
+        DropdownMenuPopup(expanded, onDismissRequest = { expanded = false }) {
+            // The popup has its own Android window. Keep the path's interface and font scale.
+            CompositionLocalProvider(LocalDensity provides density, LocalLayoutDirection provides direction) {
+                val maxWidth = with(density) { (window.width.toDp() - 32.dp).coerceIn(120.dp, 296.dp) }
+                val maxHeight = with(density) { (window.height.toDp() - 96.dp).coerceAtLeast(56.dp) }
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = colors.surfaceContainerLow,
+                    shadowElevation = 6.dp,
+                ) {
+                    Column(
+                        Modifier.widthIn(min = minOf(184.dp, maxWidth), max = maxWidth)
+                            .width(IntrinsicSize.Max).heightIn(max = maxHeight)
+                            .verticalScroll(rememberScrollState()).padding(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        for (index in first until parents.size) {
+                            val parent = parents[index]
+                            PathParentItem(parent, index == 0, index == first, index == parents.lastIndex) {
+                                expanded = false
+                                onNavigate(parent)
+                            }
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun PathParentItem(
+    parent: PasswordQuickFolderBreadcrumb,
+    isDatabase: Boolean,
+    first: Boolean,
+    last: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val top = if (first) 20.dp else 5.dp
+    val bottom = if (last) 20.dp else 5.dp
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(top, top, bottom, bottom),
+        color = if (isDatabase) colors.primaryContainer else colors.surfaceContainerHigh,
+        contentColor = if (isDatabase) colors.onPrimaryContainer else colors.onSurface,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                modifier = Modifier.size(32.dp),
+                shape = if (isDatabase) RoundedCornerShape(50) else RoundedCornerShape(10.dp),
+                color = if (isDatabase) colors.primary else colors.secondaryContainer,
+                contentColor = if (isDatabase) colors.onPrimary else colors.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (isDatabase) Icon(Icons.Rounded.Storage, null, Modifier.size(19.dp))
+                    else parent.PathIcon(Modifier.size(20.dp))
+                }
+            }
+            Text(parent.title, style = MaterialTheme.typography.titleSmall,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

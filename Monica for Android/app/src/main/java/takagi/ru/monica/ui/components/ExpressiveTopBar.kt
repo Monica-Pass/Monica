@@ -88,6 +88,7 @@ fun ExpressiveTopBar(
     searchBackEnabled: Boolean = true,
     searchTransitionMillis: Int? = null,
     searchAction: @Composable (() -> Unit)? = null,
+    bottomPadding: Dp = 16.dp,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val startupSearchRequest = LocalStartupSearchRequest.current
@@ -173,8 +174,8 @@ fun ExpressiveTopBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 88.dp)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = bottomPadding)
+            .heightIn(min = 56.dp),
         contentAlignment = Alignment.Center
     ) {
         // 1. 标题区 (在左侧，始终占位，只改变透明度)

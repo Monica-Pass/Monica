@@ -25,8 +25,6 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
@@ -220,6 +218,7 @@ internal fun PasswordListTopSection(
 
         ExpressiveTopBar(
             title = title,
+            bottomPadding = 4.dp,
             searchQuery = searchQuery,
             onSearchQueryChange = onSearchQueryChange,
             isSearchExpanded = isSearchExpanded,
@@ -850,8 +849,6 @@ internal fun PasswordListTopSection(
                 biometricHintText = if (biometricAction == null) context.getString(R.string.biometric_not_available) else null,
             )
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
 
         val unifiedSelectedFilter = when (val filter = currentFilter) {
             is CategoryFilter.All -> UnifiedCategoryFilterSelection.All

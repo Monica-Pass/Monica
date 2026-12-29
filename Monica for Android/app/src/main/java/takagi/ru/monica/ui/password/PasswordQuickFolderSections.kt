@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -156,6 +157,7 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
     databaseLockStatus: takagi.ru.monica.ui.password.DatabaseLockStatus? = null,
     allVaultLoadingState: AllVaultLoadingState? = null,
     visible: Boolean = true,
+    hiddenSpacing: Dp = 18.dp,
     pathContent: (@Composable (List<PasswordQuickFolderBreadcrumb>, Boolean) -> Unit)? = null,
 ) {
     val motion = localExpressiveMotionEnabled()
@@ -165,7 +167,11 @@ internal fun PasswordQuickFolderBreadcrumbBanner(
     Box(Modifier.fillMaxWidth().then(if (motion) Modifier.animateContentSize(
         animationSpec = tween(300, easing = EaseInOutSine), alignment = Alignment.TopStart
     ) else Modifier)) {
-        if (!visible) return@Box
+        // Keep the list inset inside the same height animation when the path disappears.
+        if (!visible) {
+            Spacer(Modifier.height(hiddenSpacing))
+            return@Box
+        }
         // Dispose the entire path, including outgoing content, as soon as access is revoked.
         if (databaseLockStatus != null) {
             takagi.ru.monica.ui.password.DatabaseLockedStatusBar(databaseLockStatus, inset)
