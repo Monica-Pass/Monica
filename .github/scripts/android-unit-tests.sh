@@ -3,8 +3,7 @@ set -euo pipefail
 
 args=(:app:testDebugUnitTest --stacktrace --no-daemon "$@")
 mirror=https://maven-central.storage-download.googleapis.com/maven2
-JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Drobolectric.dependency.repo.url=$mirror" \
-    ./gradlew "${args[@]}" && exit 0
+./gradlew "${args[@]}" "-Probolectric.dependency.repo.url=$mirror" && exit 0
 
 # Retry only when all failures are SDK download errors from the mirror.
 python3 - "$mirror" <<'PY'
@@ -30,5 +29,4 @@ if not failures or not all(map(download_error, failures)):
 PY
 
 echo 'Robolectric SDK download failed. Retrying once via repo.maven.apache.org.'
-export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
-./gradlew "${args[@]}"
+./gradlew "${args[@]}" -Probolectric.dependency.repo.url=https://repo.maven.apache.org/maven2

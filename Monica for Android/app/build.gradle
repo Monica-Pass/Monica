@@ -209,6 +209,11 @@ android {
         unitTests.includeAndroidResources = true
         // Release old Robolectric sandboxes between groups; keep production KDF headroom checks intact.
         unitTests.all {
+            // Scope the CI mirror to test workers. JAVA_TOOL_OPTIONS also changes child process output.
+            def sdkRepo = project.findProperty('robolectric.dependency.repo.url')
+            if (sdkRepo) {
+                systemProperty 'robolectric.dependency.repo.url', sdkRepo
+            }
             forkEvery = 64
             // Robolectric and the real Argon2 registration vectors share a test worker.
             maxHeapSize = '1024m'

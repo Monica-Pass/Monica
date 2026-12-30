@@ -17,7 +17,9 @@ class AuthenticatorTransferTest {
         val code = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 960, 960,
             mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M))
         val rgb = IntArray(code.width * code.height) { if (code[it % code.width, it / code.width]) 0 else 0xffffff }
-        return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(code.width, code.height, rgb)))).text
+        val bitmap = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(code.width, code.height, rgb)))
+        // The writer produces an aligned symbol on a blank background, with no camera perspective.
+        return QRCodeReader().decode(bitmap, mapOf(DecodeHintType.PURE_BARCODE to true)).text
     }
 
     @Test fun pagesRoundTripThroughRealQrAndAcceptOutOfOrder() {
