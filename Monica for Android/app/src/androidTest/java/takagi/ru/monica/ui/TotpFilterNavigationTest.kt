@@ -19,6 +19,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.R
@@ -29,6 +30,8 @@ import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.repository.SecureItemRepository
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.AppLocaleStringResolver
@@ -40,6 +43,11 @@ import takagi.ru.monica.viewmodel.TotpViewModel
 
 class TotpFilterNavigationTest {
     @get:Rule val compose = createComposeRule()
+
+    @Before fun prepareSecureStorage() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        check(SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready)
+    }
 
     @Test fun loadingSearchClearAndEmptyCategoryKeepTheOriginalAuthenticator(): Unit = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
