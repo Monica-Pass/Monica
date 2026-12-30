@@ -41,7 +41,7 @@ class NearbyHotspotSessionTest {
         DeviceSyncService::class.java.getDeclaredField("visible").apply { isAccessible = true }.setInt(null, 1)
         SessionManager.markUnlocked()
         session = NearbyHotspotSession.get(RuntimeEnvironment.getApplication())
-        session.close(); WifiDriver.callback = null; WifiDriver.requests = 0; OwnedReservation.closed = 0
+        session.close(); WifiDriver.callback = null; WifiDriver.requests = 0
         ConnectivityDriver.callback = null; ConnectivityDriver.requests = 0; ConnectivityDriver.cancelled = 0
         shadowOf(Looper.getMainLooper()).idle()
     }
@@ -51,6 +51,11 @@ class NearbyHotspotSessionTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
     private fun owned() = Shadow.newInstanceOf(WifiManager.LocalOnlyHotspotReservation::class.java)
+    // Android also invokes close() from finalize(). Count only the reservation under test.
+    private fun assertCloseCount(reservation: WifiManager.LocalOnlyHotspotReservation, expected: Int) {
+        assertEquals(expected, Shadow.extract<OwnedReservation>(reservation).closeCount)
+        java.lang.ref.Reference.reachabilityFence(reservation)
+    }
     private fun network() = Shadow.newInstanceOf(Network::class.java)
     private fun invite() = requireNotNull(NearbyHotspotInvitation.create("SyntheticHotspot", "SyntheticPassword",
         "monica-lan:2:192.168.43.1:54321:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 7 })))
@@ -61,8 +66,9 @@ class NearbyHotspotSessionTest {
         assertEquals(1, WifiDriver.requests)
         val callback = requireNotNull(WifiDriver.callback)
         session.close()
-        callback.onStarted(owned())
-        assertEquals(1, OwnedReservation.closed)
+        val late = owned()
+        callback.onStarted(late)
+        assertCloseCount(late, 1)
         assertEquals(0, accepted)
         assertEquals("idle", session.state.value.phase)
     }
@@ -72,14 +78,19 @@ class NearbyHotspotSessionTest {
         session.host { accepted++ }
         val stale = requireNotNull(WifiDriver.callback)
         session.host { accepted += 10 }
-        stale.onStarted(owned())
+        val previous = owned()
+        stale.onStarted(previous)
+        assertCloseCount(previous, 1)
         assertEquals(0, accepted)
-        requireNotNull(WifiDriver.callback).onStarted(owned())
+        val current = owned()
+        requireNotNull(WifiDriver.callback).onStarted(current)
+        assertCloseCount(current, 0)
         assertEquals(10, accepted)
         assertEquals("hosting", session.state.value.phase)
         assertEquals("SyntheticHotspot", session.state.value.networkName)
         session.close()
-        assertEquals(2, OwnedReservation.closed)
+        assertCloseCount(previous, 1)
+        assertCloseCount(current, 1)
     }
 
     @Test fun lockedOrBackgroundApplicationCannotCreateHotspots() {
@@ -160,8 +171,9 @@ class NearbyHotspotSessionTest {
 
     @Implements(WifiManager.LocalOnlyHotspotReservation::class)
     class OwnedReservation {
-        companion object { var closed = 0 }
-        @Implementation fun close() { closed++ }
+        var closeCount = 0
+            private set
+        @Implementation fun close() { closeCount++ }
         @Implementation fun getWifiConfiguration(): WifiConfiguration = WifiConfiguration().apply {
             SSID = "SyntheticHotspot"; preSharedKey = "SyntheticPassword"
         }
