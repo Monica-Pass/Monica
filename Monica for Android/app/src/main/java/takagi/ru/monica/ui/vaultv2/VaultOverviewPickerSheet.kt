@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -103,7 +104,7 @@ internal fun VaultOverviewPickerSheet(
     val recommend = if (cards) config.recommendCards else config.recommendItems
     val listState = rememberLazyListState()
     val horizontalPadding = if (copyAction != null) 12.dp else 20.dp
-    LaunchedEffect(query, scope) { listState.scrollToItem(0) }
+    LaunchedEffect(query, scope, candidates?.isEmpty() == true) { listState.scrollToItem(0) }
     val toggle: (String) -> Unit = { key ->
         onConfigChange { old ->
             if (cards) {
@@ -200,11 +201,32 @@ internal fun VaultOverviewPickerSheet(
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("overview_pin_results"))
             }
+            val compactHeight = LocalConfiguration.current.screenHeightDp < 480 || imeVisible
             LazyColumn(
                 state = listState, modifier = Modifier.fillMaxWidth().weight(1f).testTag("overview_pin_list"),
                 contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing),
             ) {
+                if (candidates?.isEmpty() == true) item(key = "empty") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compactHeight) 4.dp else 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (compactHeight) 2.dp else 8.dp)) {
+                        if (!compactHeight) {
+                            Icon(if (source?.locked == true) Icons.Default.Lock else Icons.Default.SearchOff,
+                                null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (source?.locked == true) {
+                            Text(stringResource(R.string.vault_overview_locked_hint), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            val state = resolveListEmptyState(query, scope != "all" || copyAction != null)
+                            val title = if (state == ListEmptyState.Empty) R.string.vault_overview_empty_pins else R.string.no_results
+                            val hint = if (state == ListEmptyState.Search) R.string.passkey_no_search_results_hint
+                                else R.string.vault_overview_picker_empty_hint
+                            Text(stringResource(title), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 if (copyAction == null && query.isBlank() && !imeVisible) item(key = "recommend", contentType = "recommend") {
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(GroupedItemDefaults.SingleShape)
                         .hapticSwitchToggleable(value = recommend, role = Role.Switch, interactionSource = remember { MutableInteractionSource() },
@@ -222,24 +244,6 @@ internal fun VaultOverviewPickerSheet(
                     candidates == null -> item(key = "loading") {
                         Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(28.dp))
-                        }
-                    }
-                    candidates.isEmpty() -> item(key = "empty") {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(if (source?.locked == true) Icons.Default.Lock else Icons.Default.SearchOff,
-                                null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (source?.locked == true) {
-                                Text(stringResource(R.string.vault_overview_locked_hint), style = MaterialTheme.typography.bodyMedium)
-                            } else {
-                                val state = resolveListEmptyState(query, scope != "all" || copyAction != null)
-                                val title = if (state == ListEmptyState.Empty) R.string.vault_overview_empty_pins else R.string.no_results
-                                val hint = if (state == ListEmptyState.Search) R.string.passkey_no_search_results_hint
-                                    else R.string.vault_overview_picker_empty_hint
-                                Text(stringResource(title), style = MaterialTheme.typography.bodyMedium)
-                                Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
                         }
                     }
                     else -> itemsIndexed(candidates, key = { _, row -> row.identity }, contentType = { _, _ -> "entry" }) { index, row ->

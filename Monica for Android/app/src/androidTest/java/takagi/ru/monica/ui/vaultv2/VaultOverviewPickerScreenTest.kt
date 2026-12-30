@@ -102,6 +102,7 @@ class VaultOverviewPickerScreenTest {
         val hint = context.getString(R.string.passkey_no_search_results_hint)
         compose.waitUntil(5000) { compose.onAllNodesWithText(hint).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(context.getString(R.string.no_results)).assertIsDisplayed()
+        compose.onNodeWithText(hint).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.vault_overview_empty_pins)).assertDoesNotExist()
         search.performTextClearance()
         val row = "overview_pin_row_password:10"
