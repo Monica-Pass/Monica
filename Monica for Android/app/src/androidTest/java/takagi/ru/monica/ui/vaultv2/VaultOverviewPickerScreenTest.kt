@@ -107,7 +107,7 @@ class VaultOverviewPickerScreenTest {
         search.performTextClearance()
         val row = "overview_pin_row_password:10"
         compose.waitUntil(5000) { compose.onAllNodesWithTag(row).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(row).assertIsOn()
+        compose.onNodeWithTag(row).assertIsDisplayed().assertIsOn()
         compose.onNodeWithText(hint).assertDoesNotExist()
         compose.runOnIdle { assertEquals(original, config.pinnedItems) }
     }
