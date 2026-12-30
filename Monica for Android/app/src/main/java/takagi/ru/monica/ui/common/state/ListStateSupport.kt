@@ -9,6 +9,14 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 
+internal enum class ListEmptyState { Search, Filtered, Empty }
+
+internal fun resolveListEmptyState(query: String, isFiltered: Boolean): ListEmptyState = when {
+    query.isNotBlank() -> ListEmptyState.Search
+    isFiltered -> ListEmptyState.Filtered
+    else -> ListEmptyState.Empty
+}
+
 internal enum class InitialListRenderState {
     Loading,
     Empty,

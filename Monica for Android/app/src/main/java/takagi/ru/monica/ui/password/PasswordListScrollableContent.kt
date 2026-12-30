@@ -99,7 +99,6 @@ internal fun PasswordListScrollableContent(
     onNavigateFilter: (CategoryFilter) -> Unit,
     hasVisibleListItems: Boolean,
     showEmptyState: Boolean,
-    searchQuery: String,
     emptyStateMessage: PasswordListEmptyStateMessage,
     renderPasswordRows: LazyListScope.() -> Unit
 ) {
@@ -232,16 +231,7 @@ internal fun PasswordListScrollableContent(
                         .padding(top = 84.dp, bottom = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    PasswordListEmptyState(
-                        message = if (searchQuery.isNotEmpty() || aggregateUiState.hasActiveContentTypeFilter || nativeTokens?.onlyTokens == true) {
-                            PasswordListEmptyStateMessage(
-                                titleRes = R.string.no_results,
-                                subtitleRes = R.string.passkey_no_search_results_hint.takeIf { searchQuery.isNotEmpty() }
-                            )
-                        } else {
-                            emptyStateMessage
-                        }
-                    )
+                    PasswordListEmptyState(message = emptyStateMessage)
                 }
             }
         } else {

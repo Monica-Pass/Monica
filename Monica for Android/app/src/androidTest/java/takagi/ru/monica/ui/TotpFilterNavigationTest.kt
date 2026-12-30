@@ -8,6 +8,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -16,6 +19,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import takagi.ru.monica.R
@@ -26,6 +30,8 @@ import takagi.ru.monica.data.SecureItem
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.repository.PasswordRepository
 import takagi.ru.monica.repository.SecureItemRepository
+import takagi.ru.monica.security.SecureStartupResult
+import takagi.ru.monica.security.SecureStorageStartup
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.ui.theme.MonicaTheme
 import takagi.ru.monica.utils.AppLocaleStringResolver
@@ -37,6 +43,85 @@ import takagi.ru.monica.viewmodel.TotpViewModel
 
 class TotpFilterNavigationTest {
     @get:Rule val compose = createComposeRule()
+
+    @Before fun prepareSecureStorage() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        check(SecureStorageStartup.prepareForEntry(context) is SecureStartupResult.Ready)
+    }
+
+    @Test fun loadingSearchClearAndEmptyCategoryKeepTheOriginalAuthenticator(): Unit = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val queries = Executors.newSingleThreadExecutor()
+        val startQueries = CountDownLatch(1)
+        // Hold the initial Room emission before any model can schedule a query.
+        queries.execute { startQueries.await(30, TimeUnit.SECONDS) }
+        val database = Room.inMemoryDatabaseBuilder(context, PasswordDatabase::class.java)
+            .setQueryExecutor(queries)
+            .build()
+        val passwords = PasswordRepository(database.passwordEntryDao())
+        val items = SecureItemRepository(database.secureItemDao())
+        val strings = AppLocaleStringResolver(context)
+        val model = TotpViewModel(items, passwords, strings = strings,
+            sensitiveValueEncryptor = takagi.ru.monica.security.SensitiveValueEncryptor { it })
+        val passwordModel = PasswordViewModel(passwords, SecurityManager(context), items, strings = strings)
+        val visible = mutableStateOf(true)
+        val title = "Search fixture OTP"
+        val empty = context.getString(R.string.no_authenticators_title)
+        val noResults = context.getString(R.string.no_results)
+        val hint = context.getString(R.string.passkey_no_search_results_hint)
+        try {
+            compose.setContent {
+                if (visible.value) MonicaTheme {
+                    TotpListContent(model, passwordModel,
+                        AppSettings(biometricEnabled = false, disablePasswordVerification = true,
+                            iconCardsEnabled = false, validatorVibrationEnabled = false),
+                        onAuthenticatorLayoutModeChange = {}, onTotpClick = {},
+                        onDeleteTotp = {}, onQuickScanTotp = {},
+                        onSelectionModeChange = { _, _, _, _, _, _ -> })
+                }
+            }
+            compose.onNodeWithText(context.getString(R.string.loading_default)).assertIsDisplayed()
+            compose.onNodeWithText(empty).assertDoesNotExist()
+            compose.onNodeWithText(noResults).assertDoesNotExist()
+            startQueries.countDown()
+            awaitText(empty)
+            val dao = database.secureItemDao()
+            val id = dao.insertItem(SecureItem(itemType = ItemType.TOTP, title = title,
+                itemData = Json.encodeToString(TotpData(secret = "JBSWY3DPEHPK3PXP", issuer = title,
+                    accountName = "fixture@filter.test"))))
+            awaitText(title)
+            val original = checkNotNull(dao.getItemById(id))
+            compose.onNodeWithContentDescription(context.getString(R.string.search)).performClick()
+            compose.waitForIdle()
+            compose.onNode(hasSetTextAction()).performTextInput("unmatched-987")
+            awaitText(hint)
+            compose.onNodeWithText(noResults).assertIsDisplayed()
+            compose.onNodeWithText(empty).assertDoesNotExist()
+            compose.onNodeWithText(title).assertDoesNotExist()
+            compose.onNodeWithContentDescription(context.getString(R.string.clear_search)).performClick()
+            awaitText(title)
+            compose.onNodeWithText(hint).assertDoesNotExist()
+            compose.onNodeWithContentDescription(context.getString(R.string.topbar_close_search)).performClick()
+            compose.runOnIdle { model.setCategoryFilter(TotpCategoryFilter.Starred) }
+            awaitText(noResults)
+            val resultsBottom = compose.onNodeWithText(noResults).fetchSemanticsNode().boundsInRoot.bottom
+            compose.onAllNodesWithText(context.getString(R.string.filter_starred))
+                .filterToOne(SemanticsMatcher("scope below empty title") { it.boundsInRoot.top >= resultsBottom })
+                .assertIsDisplayed()
+            compose.onNodeWithText(hint).assertDoesNotExist()
+            compose.onNodeWithText(empty).assertDoesNotExist()
+            compose.runOnIdle { model.setCategoryFilter(TotpCategoryFilter.All) }
+            awaitText(title)
+            assertEquals(original, dao.getItemById(id))
+        } finally {
+            startQueries.countDown()
+            compose.runOnIdle { visible.value = false }
+            model.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
+            passwordModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
+            database.close()
+            queries.shutdown()
+        }
+    }
 
     @Test fun returningAndRecreatingAuthenticatorKeepDatabaseFilter(): Unit = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

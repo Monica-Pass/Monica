@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.common.state.ListEmptyState
+import takagi.ru.monica.ui.common.state.resolveListEmptyState
 import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.password.rememberKeePassTags
 import takagi.ru.monica.ui.password.KeePassEntryTags
@@ -978,6 +980,14 @@ fun PasskeyListScreen(
                             CircularProgressIndicator()
                         }
                     } else if (visiblePasskeys.isEmpty()) {
+                        val emptyState = resolveListEmptyState(searchQuery, selectedCategoryFilter != UnifiedCategoryFilterSelection.All)
+                        val description = when (emptyState) {
+                            ListEmptyState.Search -> stringResource(R.string.passkey_no_search_results_hint)
+                            ListEmptyState.Filtered -> if (selectedCategoryFilter == UnifiedCategoryFilterSelection.Local) {
+                                stringResource(R.string.filter_monica)
+                            } else topBarTitle
+                            ListEmptyState.Empty -> if (isFullySupported) stringResource(R.string.passkey_empty_message) else null
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1002,17 +1012,14 @@ fun PasskeyListScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = if (searchQuery.isEmpty())
-                                        stringResource(R.string.passkey_empty_title)
-                                    else
-                                        stringResource(R.string.passkey_no_search_results),
+                                    text = stringResource(if (emptyState == ListEmptyState.Empty) R.string.passkey_empty_title else R.string.no_results),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 16.dp)
                                 )
-                                if (searchQuery.isEmpty() && isFullySupported) {
+                                if (description != null) {
                                     Text(
-                                        text = stringResource(R.string.passkey_empty_message),
+                                        text = description,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                         textAlign = TextAlign.Center,

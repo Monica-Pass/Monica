@@ -16,6 +16,14 @@ class WalletEmptyStateTest {
         }
     }
 
+    @Test fun clearingSearchInsideAFilterKeepsTheScopeInsteadOfOfferingToAddCards() {
+        CardWalletTab.entries.forEach { tab ->
+            assertEquals(resolveWalletEmptyState(tab, "missing"), resolveWalletEmptyState(tab, "missing", true))
+            assertEquals(WalletEmptySpec(WalletEmptyIcon.FILTER, R.string.no_results, null),
+                resolveWalletEmptyState(tab, "  ", true))
+        }
+    }
+
     @Test fun clearingQueryRestoresTheTabSpecificEmptyState() {
         val descriptions = mapOf(
             CardWalletTab.BANK_CARDS to R.string.no_bank_cards_description,

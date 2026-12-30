@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.ui.common.state.ListEmptyState
+import takagi.ru.monica.ui.common.state.resolveListEmptyState
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
@@ -26,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -101,7 +104,7 @@ internal fun VaultOverviewPickerSheet(
     val recommend = if (cards) config.recommendCards else config.recommendItems
     val listState = rememberLazyListState()
     val horizontalPadding = if (copyAction != null) 12.dp else 20.dp
-    LaunchedEffect(query, scope) { listState.scrollToItem(0) }
+    LaunchedEffect(query, scope, candidates?.isEmpty() == true) { listState.scrollToItem(0) }
     val toggle: (String) -> Unit = { key ->
         onConfigChange { old ->
             if (cards) {
@@ -129,6 +132,7 @@ internal fun VaultOverviewPickerSheet(
         val keyboard = LocalSoftwareKeyboardController.current
         val focus = LocalFocusManager.current
         val imeVisible = WindowInsets.isImeVisible
+        val compactHeight = LocalConfiguration.current.screenHeightDp < 480 || imeVisible
         val hideKeyboard = { keyboard?.hide(); focus.clearFocus() }
         // ModalBottomSheet applies IME insets to its available height. The list
         // takes the remaining space, keeping search and Done above the keyboard.
@@ -143,7 +147,7 @@ internal fun VaultOverviewPickerSheet(
                 )
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
             }
-            if (copyAction == null && !imeVisible) Text(
+            if (copyAction == null && !compactHeight) Text(
                 stringResource(R.string.vault_overview_pin_hint),
                 Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -169,7 +173,7 @@ internal fun VaultOverviewPickerSheet(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
             )
-            Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 6.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = if (compactHeight) 0.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f)) {
                     if (currentScope == "all") {
@@ -203,11 +207,32 @@ internal fun VaultOverviewPickerSheet(
                 contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(GroupedItemDefaults.Spacing),
             ) {
+                if (candidates?.isEmpty() == true) item(key = "empty") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compactHeight) 4.dp else 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (compactHeight) 2.dp else 8.dp)) {
+                        if (!compactHeight) {
+                            Icon(if (source?.locked == true) Icons.Default.Lock else Icons.Default.SearchOff,
+                                null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (source?.locked == true) {
+                            Text(stringResource(R.string.vault_overview_locked_hint), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            val state = resolveListEmptyState(query, scope != "all" || copyAction != null)
+                            val title = if (state == ListEmptyState.Empty) R.string.vault_overview_empty_pins else R.string.no_results
+                            val hint = if (state == ListEmptyState.Search) R.string.passkey_no_search_results_hint
+                                else R.string.vault_overview_picker_empty_hint
+                            Text(stringResource(title), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 if (copyAction == null && query.isBlank() && !imeVisible) item(key = "recommend", contentType = "recommend") {
-                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(GroupedItemDefaults.SingleShape)
+                    Row(Modifier.fillMaxWidth().padding(bottom = if (compactHeight) 0.dp else 12.dp).clip(GroupedItemDefaults.SingleShape)
                         .hapticSwitchToggleable(value = recommend, role = Role.Switch, interactionSource = remember { MutableInteractionSource() },
                             indication = null, onValueChange = setRecommend)
-                        .padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = if (compactHeight) 0.dp else 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(stringResource(R.string.vault_overview_recommend), style = MaterialTheme.typography.titleSmall)
                             Text(stringResource(R.string.vault_overview_recommend_hint), style = MaterialTheme.typography.bodySmall,
@@ -220,17 +245,6 @@ internal fun VaultOverviewPickerSheet(
                     candidates == null -> item(key = "loading") {
                         Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(28.dp))
-                        }
-                    }
-                    candidates.isEmpty() -> item(key = "empty") {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(if (source?.locked == true) Icons.Default.Lock else Icons.Default.SearchOff,
-                                null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(stringResource(if (source?.locked == true) R.string.vault_overview_locked_hint
-                                else if (copyAction != null) R.string.no_results else R.string.vault_overview_empty_pins), style = MaterialTheme.typography.bodyMedium)
-                            if (source?.locked != true) Text(stringResource(R.string.vault_overview_picker_empty_hint),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     else -> itemsIndexed(candidates, key = { _, row -> row.identity }, contentType = { _, _ -> "entry" }) { index, row ->
@@ -247,7 +261,7 @@ internal fun VaultOverviewPickerSheet(
             }
             if (copyAction == null) Surface(modifier = Modifier.testTag("overview_pin_footer"), shadowElevation = 0.dp,
                 color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (compactHeight) 4.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.vault_overview_picker_selected, selected.size), style = MaterialTheme.typography.titleSmall,

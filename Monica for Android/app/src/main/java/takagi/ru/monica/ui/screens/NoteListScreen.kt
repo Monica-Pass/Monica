@@ -903,6 +903,8 @@ fun NoteListScreen(
 
         NoteListContent(
             notes = filteredNoteUiItems,
+            searchQuery = searchQuery,
+            filterLabel = selectedTag ?: title.takeIf { selectedCategoryFilter != NoteCategoryFilter.All },
             allNotes = allNoteUiItems,
             isInitialLoading = !isProjectionReady,
             isGridLayout = isGridLayout,

@@ -1120,7 +1120,10 @@ fun CardWalletScreen(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            WalletEmptyState(currentTab, searchQuery)
+                            WalletEmptyState(
+                                currentTab, searchQuery,
+                                filterLabel = topBarTitle.takeIf { selectedCategoryFilter != UnifiedCategoryFilterSelection.All }
+                            )
                         }
                     }
 

@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import takagi.ru.monica.R
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.PasswordListQuickFilterItem
 import takagi.ru.monica.data.PasswordListQuickFolderStyle
@@ -185,16 +184,7 @@ internal fun PasswordListMainPane(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        PasswordListEmptyState(
-                            message = if (searchQuery.isNotEmpty() || aggregateUiState.hasActiveContentTypeFilter || nativeTokens?.onlyTokens == true) {
-                                PasswordListEmptyStateMessage(
-                                    titleRes = R.string.no_results,
-                                    subtitleRes = R.string.passkey_no_search_results_hint.takeIf { searchQuery.isNotEmpty() }
-                                )
-                            } else {
-                                emptyStateMessage
-                            }
-                        )
+                        PasswordListEmptyState(message = emptyStateMessage)
                     }
                 } else {
                     PasswordListScrollableContent(
@@ -250,7 +240,6 @@ internal fun PasswordListMainPane(
                         onNavigateFilter = { value -> if (canInteract()) onNavigateFilter(value) },
                         hasVisibleListItems = hasVisibleListItems,
                         showEmptyState = showEmptyState,
-                        searchQuery = searchQuery,
                         emptyStateMessage = emptyStateMessage,
                         renderPasswordRows = { renderPasswordRows(canInteract) }
                     )
