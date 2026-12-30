@@ -356,6 +356,7 @@ data class AddEditPasswordInitialDraft(
     val appPackageName: String = "",
     val appName: String = "",
     val template: takagi.ru.monica.data.model.TemplateCredentialDraft? = null,
+    val allowTypeSwitch: Boolean = false,
 )
 
 private data class KeePassOperationBlockUiState(
@@ -515,7 +516,7 @@ fun AddEditPasswordScreen(
     // Only fresh entry fields may seed a reopened edit. A saved Android Bundle has no vault revision.
     val draftRegistry = androidx.compose.runtime.saveable.LocalSaveableStateRegistry.current
     CompositionLocalProvider(androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides
-        if (passwordId != null) null else draftRegistry) {
+        if (passwordId != null || initialDraft?.allowTypeSwitch == true) null else draftRegistry) {
     key(passwordId) {
         val isEditing = passwordId != null && passwordId > 0
         val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {
@@ -860,6 +861,9 @@ private fun PasswordEntryEditor(
     var templateDraft by remember { mutableStateOf(if (source != null) source.template else takagi.ru.monica.data.model.TemplateCredentialDraft.load(
         PasswordEntry(title = "", website = "", username = "", password = "", loginType = defaultLoginType), emptyList())) }
     var templateLoadFailed by remember { mutableStateOf(source?.templateFailed == true) }
+    val autofillDrafts = remember(passwordId, initialDraft?.allowTypeSwitch) {
+        if (passwordId == null && initialDraft?.allowTypeSwitch == true) AutofillTemplateDrafts() else null
+    }
     var preservedWifiMetadata by remember { mutableStateOf(entry?.wifiMetadata.orEmpty()) }
     var ssoProvider by rememberSaveable { mutableStateOf(entry?.ssoProvider.orEmpty()) }
     var ssoRefEntryId by rememberSaveable { mutableStateOf<Long?>(entry?.ssoRefEntryId) }
@@ -2250,8 +2254,11 @@ private fun PasswordEntryEditor(
         }, onDismiss = { editingBlock = null }, qrValues = {
             takagi.ru.monica.data.model.PasswordQrTemplate.Values(mapOf(
                 "ACCOUNT" to authenticatorAccountName,
-                "PASSWORD" to if (isApiKey) primaryProjectGroup.passwords.firstOrNull()?.value.orEmpty()
-                    else passwords.getOrNull(if (isMultiCredentialMode) selectedCredentialEditorIndex else 0).orEmpty(),
+                "PASSWORD" to when {
+                    isApiKey -> primaryProjectGroup.passwords.firstOrNull()?.value.orEmpty()
+                    autofillDrafts != null && templateDraft != null -> templateDraft!!.secret("")
+                    else -> passwords.getOrNull(if (isMultiCredentialMode) selectedCredentialEditorIndex else 0).orEmpty()
+                },
                 "TITLE" to title, "URL" to website,
                 "EMAIL" to credentialScopedEmails.firstOrNull().orEmpty(), "PHONE" to credentialScopedPhones.firstOrNull().orEmpty(),
                 "NOTES" to credentialScopedNotes),
@@ -2355,6 +2362,7 @@ private fun PasswordEntryEditor(
     
     var previousCredentialCardMode by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(usesCredentialCards) {
+        if (autofillDrafts != null) return@LaunchedEffect
         val previousMode = previousCredentialCardMode
         if (previousMode != null && previousMode != usesCredentialCards && !isEditing && !isBarcodeMode) {
             if (usesCredentialCards) {
@@ -2547,7 +2555,8 @@ private fun PasswordEntryEditor(
             val normalizedPasswords = if (isApiKey) {
                 primaryProjectGroup.passwords.map { it.value }
             } else if (templateDraft != null) {
-                listOf(templateDraft!!.secret(passwords.firstOrNull().orEmpty()))
+                val fallback = if (autofillDrafts == null) passwords.firstOrNull().orEmpty() else ""
+                listOf(templateDraft!!.secret(fallback))
             } else if (isBarcodeMode) {
                 listOf(barcodePayload)
             } else {
@@ -3209,7 +3218,7 @@ private fun PasswordEntryEditor(
     val typeControlMaxWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp -
         120.dp - with(toolbarDensity) { minimumTitleWidth.toDp() }).coerceIn(64.dp, 220.dp)
     val entryTypeControl: @Composable () -> Unit = {
-                        if (onSwitchToWifi != null) {
+                        if (onSwitchToWifi != null || autofillDrafts != null) {
                             EntryTypeChip(
                                 modifier = Modifier.widthIn(max = typeControlMaxWidth),
                                 showApiToken = !isEditing,
@@ -3222,12 +3231,21 @@ private fun PasswordEntryEditor(
                                 },
                                 onSelect = { option ->
                                     if (option == (templateDraft?.let { EntryTypeChipOption.valueOf(it.type) } ?: if (isBarcodeMode) EntryTypeChipOption.BARCODE else EntryTypeChipOption.PASSWORD)) Unit
-                                    else if (templateNavigation != null && option != EntryTypeChipOption.PASSWORD && option != EntryTypeChipOption.BARCODE) templateNavigation(option, selectedStorageTargets.toList())
+                                    else if (autofillDrafts != null) {
+                                        resetPasswordFieldTransientState()
+                                        autofillDrafts.select(option, templateDraft, title, websiteUrls.firstOrNull().orEmpty(),
+                                            passwords, primaryProjectGroup) { draft, nextTitle, group ->
+                                            templateDraft = draft
+                                            loginType = option.name
+                                            title = nextTitle
+                                            primaryProjectGroup = group
+                                        }
+                                    } else if (templateNavigation != null && option != EntryTypeChipOption.PASSWORD && option != EntryTypeChipOption.BARCODE) templateNavigation(option, selectedStorageTargets.toList())
                                     else when (option) {
                                         EntryTypeChipOption.API_KEY, EntryTypeChipOption.API_TOKEN,
                                         EntryTypeChipOption.GPG_KEY -> onSwitchTemplate(option)
                                         EntryTypeChipOption.WIFI ->
-                                            onSwitchToWifi(if (isEditing) passwordId else null)
+                                            onSwitchToWifi?.invoke(if (isEditing) passwordId else null)
                                         EntryTypeChipOption.SSH_KEY ->
                                             onSwitchToSshKey?.invoke(if (isEditing) passwordId else null)
                                         EntryTypeChipOption.BARCODE -> {
@@ -3238,7 +3256,8 @@ private fun PasswordEntryEditor(
                                         }
                                     }
                                 },
-                                enabled = !isEditing
+                                enabled = !isEditing && !isSaving && retryWalletSave == null &&
+                                    (autofillDrafts == null || !isMultiCredentialMode)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                         }
@@ -3623,13 +3642,15 @@ private fun PasswordEntryEditor(
                                     modifier = Modifier.fillMaxWidth().testTag("template_website"))
                                 Spacer(Modifier.height(10.dp))
                             }
-                            takagi.ru.monica.ui.components.TemplateCredentialFields(draft,
-                                onChange = { updated ->
-                                    if (draft.type == "WIFI" && (title.isBlank() || title == draft.value("ssid"))) title = updated.value("ssid")
-                                    templateDraft = updated
-                                }, onScanWifi = onScanAuthenticatorQrCode, enabled = !isSaving, ssidInIdentity = true,
-                                apiKeys = if (isApiKey) primaryProjectGroup.passwords else null,
-                                onApiKeysChange = { keys -> primaryProjectGroup = primaryProjectGroup.copy(passwords = keys) })
+                            key(draft.type) {
+                                takagi.ru.monica.ui.components.TemplateCredentialFields(draft,
+                                    onChange = { updated ->
+                                        if (draft.type == "WIFI" && (title.isBlank() || title == draft.value("ssid"))) title = updated.value("ssid")
+                                        templateDraft = updated
+                                    }, onScanWifi = onScanAuthenticatorQrCode, enabled = !isSaving, ssidInIdentity = true,
+                                    apiKeys = if (isApiKey) primaryProjectGroup.passwords else null,
+                                    onApiKeysChange = { keys -> primaryProjectGroup = primaryProjectGroup.copy(passwords = keys) })
+                            }
                         }
                         if (templateLoadFailed) Text(stringResource(R.string.content_block_preserved), color = MaterialTheme.colorScheme.error)
                         if (isBarcodeMode) {

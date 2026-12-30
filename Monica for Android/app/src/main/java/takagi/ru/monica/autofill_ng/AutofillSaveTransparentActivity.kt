@@ -419,6 +419,7 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
                             passwordId = updateId,
                             autofillPasswordUpdate = password.takeIf { updateId != null },
                             initialDraft = AddEditPasswordInitialDraft(
+                                allowTypeSwitch = updateId == null,
                                 title = initialTitle,
                                 website = effectiveWebsite,
                                 username = username,
