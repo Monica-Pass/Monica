@@ -464,7 +464,7 @@ fun SendScreen(
                                 CircularProgressIndicator()
                             }
                         }
-                        sends.isEmpty() -> {
+                        sends.isEmpty() && searchQuery.isBlank() -> {
                             EmptyStateCard(
                                 title = stringResource(R.string.send_empty_none_title),
                                 message = stringResource(R.string.send_empty_none_message)

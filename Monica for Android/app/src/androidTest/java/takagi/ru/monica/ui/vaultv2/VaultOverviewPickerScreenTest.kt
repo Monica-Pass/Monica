@@ -94,6 +94,23 @@ class VaultOverviewPickerScreenTest {
         compose.runOnIdle { assertEquals("local", config.scope); assertEquals(3, config.pinnedCards.size) }
     }
 
+    @Test fun unmatchedSearchKeepsPinsAndRestoresCandidatesWhenCleared() {
+        val original = config.pinnedItems
+        showPicker(wallet = false)
+        val search = compose.onNodeWithTag("overview_pin_search")
+        search.performTextReplacement("missing-fixture-242")
+        val hint = context.getString(R.string.passkey_no_search_results_hint)
+        compose.waitUntil(5000) { compose.onAllNodesWithText(hint).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(context.getString(R.string.no_results)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.vault_overview_empty_pins)).assertDoesNotExist()
+        search.performTextClearance()
+        val row = "overview_pin_row_password:10"
+        compose.waitUntil(5000) { compose.onAllNodesWithTag(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(row).assertIsOn()
+        compose.onNodeWithText(hint).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(original, config.pinnedItems) }
+    }
+
     @Test fun accountIconsAndSearchRemainVisibleAfterKeyboardBackAndImeSearch() {
         showPicker(wallet = false)
         compose.onNodeWithTag("overview_pin_row_password:10").assertTextContains("Google").assertTextContains("demo10@example.test")
@@ -144,7 +161,8 @@ class VaultOverviewPickerScreenTest {
         compose.onNodeWithText(context.getString(R.string.vault_overview_locked_hint)).assertIsDisplayed()
         compose.onNodeWithTag("overview_pin_row_bank_card:1").assertDoesNotExist()
         chooseDatabase("Project MDBX")
-        compose.onNodeWithText(context.getString(R.string.vault_overview_empty_pins)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.no_results)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.vault_overview_empty_pins)).assertDoesNotExist()
         chooseDatabase(context.getString(R.string.category_all))
         compose.onNodeWithTag("overview_pin_row_bank_card:1").assertIsDisplayed()
     }

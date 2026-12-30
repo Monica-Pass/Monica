@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.vaultv2
 
+import takagi.ru.monica.ui.common.state.ListEmptyState
+import takagi.ru.monica.ui.common.state.resolveListEmptyState
 import takagi.ru.monica.ui.haptic.hapticSwitchToggleable
 
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
@@ -227,10 +229,17 @@ internal fun VaultOverviewPickerSheet(
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(if (source?.locked == true) Icons.Default.Lock else Icons.Default.SearchOff,
                                 null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(stringResource(if (source?.locked == true) R.string.vault_overview_locked_hint
-                                else if (copyAction != null) R.string.no_results else R.string.vault_overview_empty_pins), style = MaterialTheme.typography.bodyMedium)
-                            if (source?.locked != true) Text(stringResource(R.string.vault_overview_picker_empty_hint),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (source?.locked == true) {
+                                Text(stringResource(R.string.vault_overview_locked_hint), style = MaterialTheme.typography.bodyMedium)
+                            } else {
+                                val state = resolveListEmptyState(query, scope != "all" || copyAction != null)
+                                val title = if (state == ListEmptyState.Empty) R.string.vault_overview_empty_pins else R.string.no_results
+                                val hint = if (state == ListEmptyState.Search) R.string.passkey_no_search_results_hint
+                                    else R.string.vault_overview_picker_empty_hint
+                                Text(stringResource(title), style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                     else -> itemsIndexed(candidates, key = { _, row -> row.identity }, contentType = { _, _ -> "entry" }) { index, row ->

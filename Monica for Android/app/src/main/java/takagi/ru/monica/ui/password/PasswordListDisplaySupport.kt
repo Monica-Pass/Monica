@@ -18,6 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.ui.common.state.ListEmptyState
+import takagi.ru.monica.ui.common.state.resolveListEmptyState
 import takagi.ru.monica.R
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.viewmodel.CategoryFilter
@@ -99,6 +101,8 @@ internal fun PasswordListEmptyState(message: PasswordListEmptyStateMessage) {
 
 internal fun resolvePasswordListEmptyStateMessage(
     currentFilter: CategoryFilter,
+    searchQuery: String,
+    hasAdditionalFilters: Boolean,
     quickFoldersEnabledForCurrentFilter: Boolean,
     hasQuickFolderShortcuts: Boolean
 ): PasswordListEmptyStateMessage {
@@ -111,6 +115,16 @@ internal fun resolvePasswordListEmptyStateMessage(
         else -> false
     }
 
+    val filtered = hasAdditionalFilters ||
+        (currentFilter != CategoryFilter.All && currentFilter !is CategoryFilter.Archived && !isQuickFolderRootDatabaseView)
+    when (resolveListEmptyState(searchQuery, filtered)) {
+        ListEmptyState.Search -> return PasswordListEmptyStateMessage(R.string.no_results, R.string.passkey_no_search_results_hint)
+        ListEmptyState.Filtered -> return PasswordListEmptyStateMessage(R.string.no_results, null)
+        ListEmptyState.Empty -> Unit
+    }
+    if (currentFilter is CategoryFilter.Archived) {
+        return PasswordListEmptyStateMessage(R.string.archive_empty_hint, null)
+    }
     return if (isQuickFolderRootDatabaseView) {
         PasswordListEmptyStateMessage(
             titleRes = R.string.password_list_quick_folder_root_empty,

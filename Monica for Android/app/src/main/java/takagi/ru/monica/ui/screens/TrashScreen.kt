@@ -2,6 +2,8 @@ package takagi.ru.monica.ui.screens
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import takagi.ru.monica.ui.common.state.ListEmptyState
+import takagi.ru.monica.ui.common.state.resolveListEmptyState
 import takagi.ru.monica.repository.CustomFieldRepository
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.haptic.hapticClick
@@ -420,7 +422,7 @@ private fun TrashContent(
                             .fillMaxSize()
                             .weight(1f)
                     ) {
-                        TrashEmptyView()
+                        TrashEmptyView(resolveListEmptyState(searchQuery, selectedScope != TrashScopeFilter.All))
                     }
                 } else {
                     // 条目列表 - 直接平铺显示
@@ -1116,7 +1118,7 @@ private fun TrashDisabledView(
  * 回收站为空视图
  */
 @Composable
-private fun TrashEmptyView() {
+private fun TrashEmptyView(state: ListEmptyState) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1134,15 +1136,20 @@ private fun TrashEmptyView() {
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = stringResource(R.string.timeline_trash_empty_title),
+            text = stringResource(if (state == ListEmptyState.Empty) R.string.timeline_trash_empty_title else R.string.no_results),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        val hint = when (state) {
+            ListEmptyState.Search -> R.string.passkey_no_search_results_hint
+            ListEmptyState.Filtered -> R.string.vault_overview_picker_empty_hint
+            ListEmptyState.Empty -> R.string.timeline_trash_empty_hint
+        }
         Text(
-            text = stringResource(R.string.timeline_trash_empty_hint),
+            text = stringResource(hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         )

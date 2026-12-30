@@ -3531,7 +3531,9 @@ fun VaultV2Pane(
 	} else {
 		storageFilterLabel
 	}
-	val emptyStateText = if (state.isArchiveView && normalizedQuery.isBlank()) {
+	val emptyStateText = if (state.isArchiveView && normalizedQuery.isBlank() &&
+		!hasHierarchyBreakingQuickFilter && !nativeTokens.onlyTokens && overviewItemType == null
+	) {
 		stringResource(R.string.archive_empty_hint)
 	} else {
 		stringResource(R.string.no_results)

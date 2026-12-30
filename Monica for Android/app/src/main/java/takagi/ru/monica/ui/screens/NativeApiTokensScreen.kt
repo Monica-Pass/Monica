@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import takagi.ru.monica.ui.common.state.ListEmptyState
+import takagi.ru.monica.ui.common.state.resolveListEmptyState
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.repository.PasswordPageAggregateStackRepository
@@ -141,7 +143,17 @@ fun NativeApiTokensScreen(
             }
             if (tokens.loading && rows.isEmpty()) item("loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             if (tokens.failed) item("error") { TextButton(onClick = tokens.onRetry) { Text(stringResource(R.string.api_token_reload)) } }
-            if (rows.isEmpty() && !tokens.loading && !tokens.failed) item("empty") { Text(stringResource(R.string.api_token_empty)) }
+            if (databasesLoaded && databases.any { it.id == databaseId } &&
+                rows.isEmpty() && !tokens.loading && !tokens.failed
+            ) item("empty") {
+                val state = resolveListEmptyState(query, folderId != null)
+                Column {
+                    Text(stringResource(if (state == ListEmptyState.Empty) R.string.api_token_empty else R.string.no_results))
+                    if (state == ListEmptyState.Search) {
+                        Text(stringResource(R.string.passkey_no_search_results_hint), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             itemsIndexed(rows, key = { _, item -> item.key }) { index, item ->
                 if (item.stackedItems.isNotEmpty()) VaultV2PasswordStackCard(item, appSettings, securityManager, selected, open, requestDelete,
                     onFavoriteItem = { row -> tokens.onFavorite(checkNotNull(row.nativeToken), !row.isFavorite) },

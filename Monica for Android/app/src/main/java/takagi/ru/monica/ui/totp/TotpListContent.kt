@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui
 
+import takagi.ru.monica.ui.common.state.ListEmptyState
+import takagi.ru.monica.ui.common.state.resolveListEmptyState
 import takagi.ru.monica.ui.password.TopMenuQuickAction
 import takagi.ru.monica.ui.password.TopActionsMenuItem
 import android.app.Activity
@@ -978,18 +980,18 @@ fun TotpListContent(
                     contentAlignment = Alignment.Center
                 ) {
                     val isFiltered = currentFilter != takagi.ru.monica.viewmodel.TotpCategoryFilter.All
-                    when (resolveTotpEmptyState(searchQuery, isFiltered)) {
-                        TotpEmptyState.Search -> EmptyState(
+                    when (resolveListEmptyState(searchQuery, isFiltered)) {
+                        ListEmptyState.Search -> EmptyState(
                             icon = Icons.Default.Search,
                             title = stringResource(R.string.no_results),
                             description = stringResource(R.string.passkey_no_search_results_hint)
                         )
-                        TotpEmptyState.Filtered -> EmptyState(
+                        ListEmptyState.Filtered -> EmptyState(
                             icon = Icons.Default.FilterList,
                             title = stringResource(R.string.no_results),
                             description = title
                         )
-                        TotpEmptyState.Empty -> EmptyState(
+                        ListEmptyState.Empty -> EmptyState(
                             icon = Icons.Default.Security,
                             title = stringResource(R.string.no_authenticators_title),
                             description = stringResource(R.string.no_authenticators_description)
@@ -1587,16 +1589,4 @@ private fun BoundTotpDeleteWarningDialog(
             }
         }
     )
-}
-
-/**
- * TOTP项卡片
- */
-
-internal enum class TotpEmptyState { Search, Filtered, Empty }
-
-internal fun resolveTotpEmptyState(query: String, isFiltered: Boolean): TotpEmptyState = when {
-    query.isNotBlank() -> TotpEmptyState.Search
-    isFiltered -> TotpEmptyState.Filtered
-    else -> TotpEmptyState.Empty
 }

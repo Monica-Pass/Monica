@@ -1078,24 +1078,6 @@ fun PasswordListContent(
         mutableStateOf(seed)
     }
     val hasManualStackMetadataForCurrentInputs = canReadGroups && (manualStackEntryRevisions.isEmpty() || stackMetadata != null)
-    val emptyStateMessage = remember(
-        currentFilter,
-        quickFoldersEnabledForCurrentFilter,
-        quickFolderShortcuts,
-        appSettings.passwordListCategoryQuickFiltersEnabled,
-        categoryMenuQuickFolderShortcuts
-    ) {
-        resolvePasswordListEmptyStateMessage(
-            currentFilter = currentFilter,
-            quickFoldersEnabledForCurrentFilter = quickFoldersEnabledForCurrentFilter,
-            hasQuickFolderShortcuts =
-                quickFolderShortcuts.isNotEmpty() ||
-                    (
-                        appSettings.passwordListCategoryQuickFiltersEnabled &&
-                            categoryMenuQuickFolderShortcuts.isNotEmpty()
-                        )
-        )
-    }
     val effectiveManualStackGroupByEntryId = nativeStackFields?.groupByEntryId
         ?: stackMetadata?.manualStackGroupByEntryId.orEmpty()
     val noStackIds = nativeStackFields?.noStackEntryIds ?: stackMetadata?.noStackEntryIds.orEmpty()
@@ -1131,6 +1113,19 @@ fun PasswordListContent(
         enabled = isAuthenticated && !isArchiveView,
     )
     val selectedTags by tagFilter.selection
+    val hasAdditionalFilters = selectedTags.isNotEmpty() || aggregateUiState.hasActiveContentTypeFilter ||
+        nativeTokens.onlyTokens || quickFilterFavorite || quickFilter2fa || quickFilterNotes ||
+        quickFilterPasskey || quickFilterBoundNote || quickFilterAttachments || quickFilterUncategorized ||
+        quickFilterLocalOnly || quickFilterManualStackOnly || quickFilterNeverStack || quickFilterUnstacked ||
+        quickFilterWifi || quickFilterSshKey || quickFilterBarcode
+    val emptyStateMessage = resolvePasswordListEmptyStateMessage(
+        currentFilter = currentFilter,
+        searchQuery = searchQuery,
+        hasAdditionalFilters = hasAdditionalFilters,
+        quickFoldersEnabledForCurrentFilter = quickFoldersEnabledForCurrentFilter,
+        hasQuickFolderShortcuts = quickFolderShortcuts.isNotEmpty() ||
+            (appSettings.passwordListCategoryQuickFiltersEnabled && categoryMenuQuickFolderShortcuts.isNotEmpty())
+    )
     val preStackFilteredPasswordEntries = remember(
         tagFilter.byId, selectedTags,
         contentBlockTypes,

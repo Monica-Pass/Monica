@@ -15,6 +15,7 @@ import java.util.Date
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
 import takagi.ru.monica.notes.ui.model.NoteListItemUiModel
 import takagi.ru.monica.ui.screens.NoteListContent
@@ -41,6 +42,9 @@ class NoteListLoadingTest {
         var notes by mutableStateOf(listOf(cachedNote))
         var loading by mutableStateOf(true)
         var grid by mutableStateOf(true)
+        var query by mutableStateOf("")
+        var filter by mutableStateOf<String?>(null)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val repository = BitwardenRepository.getInstance(
             InstrumentationRegistry.getInstrumentation().targetContext
         )
@@ -48,6 +52,8 @@ class NoteListLoadingTest {
             MaterialTheme {
                 NoteListContent(
                     notes = notes,
+                    searchQuery = query,
+                    filterLabel = filter,
                     isInitialLoading = loading,
                     isGridLayout = grid,
                     isSearchExpanded = false,
@@ -77,6 +83,20 @@ class NoteListLoadingTest {
             }
             compose.onNodeWithText(selectedNote.title).assertIsDisplayed()
             compose.onNodeWithText(cachedNote.title).assertDoesNotExist()
+
+            compose.runOnIdle {
+                notes = emptyList()
+                filter = "Synthetic tag"
+                query = "missing"
+            }
+            compose.onNodeWithText(context.getString(R.string.passkey_no_search_results_hint)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.no_notes_description)).assertDoesNotExist()
+            compose.runOnIdle { query = "  " }
+            compose.onNodeWithText(context.getString(R.string.no_results)).assertIsDisplayed()
+            compose.onNodeWithText("Synthetic tag").assertIsDisplayed()
+            compose.runOnIdle { filter = null }
+            compose.onNodeWithText(context.getString(R.string.no_notes_title)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.no_results)).assertDoesNotExist()
         }
     }
 }

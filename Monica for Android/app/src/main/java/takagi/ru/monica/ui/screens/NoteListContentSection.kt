@@ -1,5 +1,7 @@
 package takagi.ru.monica.ui.screens
 
+import takagi.ru.monica.ui.common.state.ListEmptyState
+import takagi.ru.monica.ui.common.state.resolveListEmptyState
 import takagi.ru.monica.ui.LocalDockListMotion
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -61,7 +63,9 @@ fun NoteListContent(
     onUpdateSortOrders: (List<Pair<Long, Int>>) -> Unit = {},
     onNoteClick: (Long) -> Unit,
     onNoteLongClick: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    searchQuery: String = "",
+    filterLabel: String? = null
 ) {
     val density = LocalDensity.current
     val listState = rememberSaveableLazyListState()
@@ -114,6 +118,12 @@ fun NoteListContent(
                 }
             }
             InitialListRenderState.Empty -> {
+                val emptyState = resolveListEmptyState(searchQuery, filterLabel != null)
+                val description = when (emptyState) {
+                    ListEmptyState.Search -> stringResource(R.string.passkey_no_search_results_hint)
+                    ListEmptyState.Filtered -> filterLabel.orEmpty()
+                    ListEmptyState.Empty -> stringResource(R.string.no_notes_description)
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -133,8 +143,15 @@ fun NoteListContent(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = stringResource(R.string.no_results),
+                            text = stringResource(if (emptyState == ListEmptyState.Empty) R.string.no_notes_title else R.string.no_results),
                             style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = description,
+                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

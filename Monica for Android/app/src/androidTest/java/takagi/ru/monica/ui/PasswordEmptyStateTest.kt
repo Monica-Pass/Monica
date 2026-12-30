@@ -154,11 +154,19 @@ class PasswordEmptyStateTest {
         compose.runOnIdle { scale = 1.5f; dark = true; model.setCategoryFilter(CategoryFilter.Custom(category.id)) }
         compose.waitUntil(10_000) { compose.onAllNodesWithText(category.name).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(category.name).assertIsDisplayed()
-        awaitText(R.string.no_passwords_saved)
-        compose.onNodeWithText(context.getString(R.string.no_passwords_description)).assertIsDisplayed()
+        awaitText(R.string.no_results)
+        val searchHint = context.getString(R.string.passkey_no_search_results_hint)
+        compose.onNodeWithText(context.getString(R.string.no_passwords_description)).assertDoesNotExist()
+        compose.onNodeWithText(searchHint).assertDoesNotExist()
         capture("headers-category-dark-large")
         compose.runOnIdle { model.updateSearchQuery("missing") }
+        awaitText(R.string.passkey_no_search_results_hint)
+        compose.onNodeWithText(context.getString(R.string.no_results)).assertIsDisplayed()
+        compose.runOnIdle { model.updateSearchQuery("") }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(searchHint).fetchSemanticsNodes().isEmpty() }
         awaitText(R.string.no_results)
+        compose.runOnIdle { model.setCategoryFilter(CategoryFilter.All) }
+        awaitText(R.string.no_passwords_saved)
     }
 
     @Test fun lockedListKeepsUnlockStatusInsteadOfEmptyMessage() {
