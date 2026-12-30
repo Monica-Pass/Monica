@@ -85,8 +85,11 @@ jobs:
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
 
+          # Let lint reuse the compiler's heap instead of keeping an idle Kotlin JVM resident.
           lint_status=0
-          ./gradlew :app:lintDebug --build-cache --stacktrace --no-daemon || lint_status=$?
+          ./gradlew :app:lintDebug --build-cache --stacktrace --no-daemon \
+            -PstableDebugBuild=true -Pkotlin.compiler.execution.strategy=in-process \
+            "-Dorg.gradle.jvmargs=-Xmx11g -XX:ActiveProcessorCount=4 -Dfile.encoding=UTF-8" || lint_status=$?
 
           report="app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
           if [ -f "$report" ]; then
@@ -149,11 +152,15 @@ jobs:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
           key: robolectric-android-all-instrumented-${{ steps.robolectric.outputs.version }}
 
+      - name: Use one build timestamp for tests and the debug APK
+        run: echo "MONICA_CI_DEBUG_BUILD_TIME=$(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> "$GITHUB_ENV"
+
+      # Reuse compilation outputs, but always execute the test task against this run's JNI.
       - name: Verify nearby sync with real Room and host JNI
-        run: bash ../.github/scripts/android-unit-tests.sh --tests 'takagi.ru.monica.lansync.*'
+        run: bash ../.github/scripts/android-unit-tests.sh --build-cache --rerun --tests 'takagi.ru.monica.lansync.*'
 
       - name: Run unit tests
-        run: bash ../.github/scripts/android-unit-tests.sh
+        run: bash ../.github/scripts/android-unit-tests.sh --build-cache --rerun
 
       - name: Upload unit test reports
         if: always()

@@ -158,6 +158,10 @@ android {
         debug {
             minifyEnabled false
             shrinkResources false
+            def ciBuildTime = System.getenv('MONICA_CI_DEBUG_BUILD_TIME')
+            if (ciBuildTime) {
+                buildConfigField 'String', 'BUILD_TIME', groovy.json.JsonOutput.toJson(ciBuildTime)
+            }
         }
     }
     compileOptions {
