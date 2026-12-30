@@ -359,7 +359,8 @@
     <string name="symbols">符号（!@#$...）</string>
     <string name="exclude_similar">去易混之字</string>
     <string name="analyze_common_passwords">察常用密钥</string>
-    <string name="analyze_common_passwords_desc">察所存密钥之式，造相似而易记者。</string>
+    <string name="analyze_common_passwords_desc">循所存密鑰中字母、數字與符號之序，隨機生新字。</string>
+    <string name="analyze_common_passwords_empty">未得常式，依所設隨機生之。</string>
     <string name="analyze_weight_label">相似之度：%d</string>
     <string name="use_password">用此钥</string>
     <string name="generate_new_password">造新钥</string>

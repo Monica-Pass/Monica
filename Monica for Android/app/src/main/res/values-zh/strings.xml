@@ -420,7 +420,8 @@
     <string name="symbols">符号 (!@#$...)</string>
     <string name="exclude_similar">排除相似字符</string>
     <string name="analyze_common_passwords">常用密码分析</string>
-    <string name="analyze_common_passwords_desc">分析已保存的密码并生成相似且易记的密码</string>
+    <string name="analyze_common_passwords_desc">参考已存密码中大小写、数字和符号的排列，随机生成新字符。</string>
+    <string name="analyze_common_passwords_empty">未找到常用排列，已按当前设置随机生成。</string>
     <string name="analyze_weight_label">关联强度：%d</string>
     <string name="use_password">使用密码</string>
     <string name="generate_new_password">生成新密码</string>

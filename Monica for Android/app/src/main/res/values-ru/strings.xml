@@ -272,7 +272,8 @@
     <string name="symbols">Символы (!@#$...)</string>
     <string name="exclude_similar">Исключить похожие</string>
     <string name="analyze_common_passwords">Анализ частых паролей</string>
-    <string name="analyze_common_passwords_desc">Анализировать сохранённые пароли для генерации похожего и легко запоминаемого пароля</string>
+    <string name="analyze_common_passwords_desc">Случайные символы следуют привычному порядку прописных и строчных букв, цифр и знаков в сохранённых паролях.</string>
+    <string name="analyze_common_passwords_empty">Общий шаблон не найден. Пароль создаётся случайно по вашим настройкам.</string>
     <string name="analyze_weight_label">Степень сходства: %d</string>
     <string name="use_password">Использовать пароль</string>
     <string name="generate_new_password">Сгенерировать новый</string>

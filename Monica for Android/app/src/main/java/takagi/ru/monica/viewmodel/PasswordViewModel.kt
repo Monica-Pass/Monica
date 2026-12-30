@@ -82,6 +82,7 @@ import takagi.ru.monica.repository.asMdbxBatchMove
 import takagi.ru.monica.repository.findMdbxReplicaTargetConflictIds
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.util.PasswordPattern
 import takagi.ru.monica.data.SearchFieldRow
 import takagi.ru.monica.data.model.TotpData
 import takagi.ru.monica.data.ItemType
@@ -1480,6 +1481,49 @@ class PasswordViewModel internal constructor(
         }
         val entry = repository.getPasswordEntryById(id) ?: return null
         return normalizeLegacyOwnershipMetadata(entry)
+    }
+
+    internal class GeneratorAnalysis(val pattern: PasswordPattern, val isCurrent: () -> Boolean)
+
+    /** Analyze only while the generator is collecting. Never send stored secrets to Compose. */
+    internal fun generatorPattern(): Flow<GeneratorAnalysis?> {
+        val keepass = if (appContext != null && localKeePassDatabaseDao != null) {
+            KeePassKdbxService(appContext, localKeePassDatabaseDao, securityManager)
+        } else null
+        val vaults = bitwardenRepository?.getAllVaultsFlow()?.map { accounts ->
+            accounts.filterNot { it.isLocked }.map { it.id }.toSet()
+        }?.distinctUntilChanged() ?: flowOf(emptySet())
+        return combine(
+            repository.getAllPasswordEntries().distinctUntilChanged(), vaults,
+            KeePassKdbxService.nativeLockVersions, SessionManager.lockGeneration, SecurityManager.dataReadGeneration,
+        ) { entries, unlockedVaults, locks, generation, keys ->
+            val jobContext = currentCoroutineContext()
+            fun current() = SessionManager.isUnlocked.value &&
+                generation == SessionManager.lockGeneration.value && keys == SecurityManager.dataReadGeneration.value &&
+                locks == KeePassKdbxService.nativeLockVersions.value
+            if (!current()) return@combine null
+            val sessions = unlockedVaults.filter { bitwardenRepository?.isVaultUnlocked(it) == true }
+                .associateWith { bitwardenRepository?.getVaultSessionGeneration(it) }
+            val values = entries.asSequence().takeWhile {
+                jobContext.ensureActive()
+                current()
+            }.filter { entry ->
+                !entry.isArchived && !entry.isDeleted && !entry.hasOwnershipConflict() &&
+                    entry.loginType == "PASSWORD" && entry.bitwardenCipherType == 1 &&
+                    (entry.bitwardenVaultId == null || entry.bitwardenVaultId in sessions) &&
+                    (entry.keepassDatabaseId == null || keepass?.isDatabaseUnlocked(entry.keepassDatabaseId) == true)
+            }.mapNotNull { entry ->
+                (inspectSecretState(entry) as? SecretValueState.Available)?.value
+            }
+            val pattern = PasswordPattern.analyze(values)
+            val analysis = GeneratorAnalysis(pattern) {
+                current() && sessions.all { (id, stamp) ->
+                    bitwardenRepository?.isVaultUnlocked(id) == true &&
+                        bitwardenRepository.getVaultSessionGeneration(id) == stamp
+                }
+            }
+            analysis.takeIf { it.isCurrent() }
+        }.flowOn(Dispatchers.IO)
     }
 
     /** Read-only suggestion snapshot: never normalize ownership or expose encrypted values to UI. */

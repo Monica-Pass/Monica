@@ -358,7 +358,8 @@
     <string name="symbols">符號 (!@#$...)</string>
     <string name="exclude_similar">排除相似字元</string>
     <string name="analyze_common_passwords">常用密碼分析</string>
-    <string name="analyze_common_passwords_desc">分析已儲存的密碼並產生相似且易記的密碼</string>
+    <string name="analyze_common_passwords_desc">依已儲存密碼的大小寫、數字和符號排列，隨機產生新字元。</string>
+    <string name="analyze_common_passwords_empty">找不到常用排列，已依目前設定隨機產生。</string>
     <string name="analyze_weight_label">關聯強度：%d</string>
     <string name="use_password">使用密碼</string>
     <string name="generate_new_password">產生新密碼</string>

@@ -401,7 +401,8 @@
     <string name="symbols">기호(!@#$...)</string>
     <string name="exclude_similar">유사한 항목 제외</string>
     <string name="analyze_common_passwords">일반적인 비밀번호 분석</string>
-    <string name="analyze_common_passwords_desc">저장된 비밀번호를 분석하여 유사하고 기억하기 쉬운 비밀번호 생성</string>
+    <string name="analyze_common_passwords_desc">저장된 비밀번호의 대소문자, 숫자, 기호 배치에 따라 새 문자를 무작위로 생성합니다.</string>
+    <string name="analyze_common_passwords_empty">공통 패턴이 없어 현재 설정에 따라 무작위로 생성합니다.</string>
     <string name="analyze_weight_label">유사성 강도: %d</string>
     <string name="use_password">비밀번호 사용</string>
     <string name="generate_new_password">새 비밀번호 생성</string>

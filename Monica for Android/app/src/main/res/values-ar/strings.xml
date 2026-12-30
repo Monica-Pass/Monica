@@ -358,7 +358,8 @@
     <string name="symbols">الرموز (!@#$...)</string>
     <string name="exclude_similar">استبعاد مماثل</string>
     <string name="analyze_common_passwords">تحليل كلمة المرور الشائعة</string>
-    <string name="analyze_common_passwords_desc">تحليل كلمات المرور المخزنة لإنشاء كلمة مرور مشابهة وسهلة التذكر</string>
+    <string name="analyze_common_passwords_desc">توليد أحرف عشوائية جديدة وفق ترتيب الأحرف الكبيرة والصغيرة والأرقام والرموز الشائع في كلمات المرور المحفوظة.</string>
+    <string name="analyze_common_passwords_empty">لم يُعثر على نمط مشترك. يتم التوليد عشوائيًا وفق إعداداتك.</string>
     <string name="analyze_weight_label">قوة التشابه: %d</string>
     <string name="use_password">استخدم كلمة المرور</string>
     <string name="generate_new_password">إنشاء كلمة مرور جديدة</string>

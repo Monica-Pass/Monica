@@ -358,7 +358,8 @@
     <string name="symbols">"Símbolos (!@#$...)"</string>
     <string name="exclude_similar">"Excluir semelhantes"</string>
     <string name="analyze_common_passwords">"Análise de senhas comuns"</string>
-    <string name="analyze_common_passwords_desc">"Analisar as senhas armazenadas para gerar uma semelhante e fácil de lembrar"</string>
+    <string name="analyze_common_passwords_desc">Gera caracteres aleatórios seguindo a ordem habitual de maiúsculas, minúsculas, números e símbolos das senhas salvas.</string>
+    <string name="analyze_common_passwords_empty">Nenhum padrão comum encontrado. Geração aleatória conforme suas configurações.</string>
     <string name="analyze_weight_label">"Grau de semelhança: %d"</string>
     <string name="use_password">"Usar senha"</string>
     <string name="generate_new_password">"Gerar nova senha"</string>

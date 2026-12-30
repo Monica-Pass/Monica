@@ -152,7 +152,7 @@ class GeneratorViewModel(
     private val _analyzeCommonPasswords = MutableStateFlow(false)
     val analyzeCommonPasswords: StateFlow<Boolean> = _analyzeCommonPasswords.asStateFlow()
 
-    // 关联权重（0-100），数值越大越偏向沿用常见片段
+    // 关联权重（0-100），数值越大，按常用字符分组生成的位置越多
     private val _analyzeWeight = MutableStateFlow(60)
     val analyzeWeight: StateFlow<Int> = _analyzeWeight.asStateFlow()
 

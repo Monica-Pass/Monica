@@ -401,7 +401,8 @@
     <string name="symbols">Symbole (!@#$...)</string>
     <string name="exclude_similar">Ähnliche ausschließen</string>
     <string name="analyze_common_passwords">Gemeinsame Passwortanalyse</string>
-    <string name="analyze_common_passwords_desc">Gespeicherte Passwörter analysieren, um ein ähnliches und leicht zu merkendes Passwort zu generieren</string>
+    <string name="analyze_common_passwords_desc">Erzeugt zufällige Zeichen nach dem üblichen Muster aus Groß- und Kleinbuchstaben, Zahlen und Symbolen in gespeicherten Passwörtern.</string>
+    <string name="analyze_common_passwords_empty">Kein gemeinsames Muster gefunden. Das Passwort wird mit deinen Einstellungen zufällig erzeugt.</string>
     <string name="analyze_weight_label">Ähnlichkeitsstärke: %d</string>
     <string name="use_password">Passwort verwenden</string>
     <string name="generate_new_password">Neues Passwort generieren</string>

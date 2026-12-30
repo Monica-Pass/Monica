@@ -358,7 +358,8 @@
     <string name="symbols">"Símbolos (!@#$...)"</string>
     <string name="exclude_similar">"Excluir semelhantes"</string>
     <string name="analyze_common_passwords">"Análise de palavras-passe habituais"</string>
-    <string name="analyze_common_passwords_desc">"Analisar as palavras-passe armazenadas para gerar uma semelhante e fácil de memorizar"</string>
+    <string name="analyze_common_passwords_desc">Gera carateres aleatórios seguindo a ordem habitual de maiúsculas, minúsculas, números e símbolos das palavras-passe guardadas.</string>
+    <string name="analyze_common_passwords_empty">Não foi encontrado um padrão comum. Geração aleatória de acordo com as suas definições.</string>
     <string name="analyze_weight_label">"Grau de semelhança: %d"</string>
     <string name="use_password">"Usar palavra-passe"</string>
     <string name="generate_new_password">"Gerar nova palavra-passe"</string>

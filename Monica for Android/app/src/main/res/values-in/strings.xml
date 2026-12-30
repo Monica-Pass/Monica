@@ -358,7 +358,8 @@
     <string name="symbols">Simbol (!@#$...)</string>
     <string name="exclude_similar">Kecualikan yang serupa</string>
     <string name="analyze_common_passwords">Analisis Kata Sandi Umum</string>
-    <string name="analyze_common_passwords_desc">Analisis kata sandi yang disimpan untuk menghasilkan kata sandi yang serupa dan mudah diingat</string>
+    <string name="analyze_common_passwords_desc">Buat karakter acak baru mengikuti pola huruf besar, huruf kecil, angka, dan simbol pada sandi tersimpan.</string>
+    <string name="analyze_common_passwords_empty">Tidak ada pola umum. Sandi dibuat secara acak sesuai setelan Anda.</string>
     <string name="analyze_weight_label">Kekuatan kesamaan: %d</string>
     <string name="use_password">Gunakan Kata Sandi</string>
     <string name="generate_new_password">Buat kata sandi baru</string>

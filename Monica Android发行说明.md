@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 修复生成器把密文当作常用密码分析的问题。关联强度现在控制新密码中按常用大小写、数字和符号排列生成的位置比例。字符重新随机生成，遵循所选长度、排除规则和最少字符数。
 - 自动填充提示保存新条目时，可从右上角切换到 API 密钥、API 令牌等类型。切换时保留保存位置和已填内容，切回时可继续编辑各类型的草稿。
 - 打开带标签的密码时，卡片在转场中保持原有布局。轻点密码、笔记、卡包等列表项目或手动生成密码时，会按触觉设置轻震一次。
 - 修复为密码条目添加第二个网址后，密码库中的网站图标消失或显示成关联应用图标的问题。图标按第一个可打开的网址匹配。 [#241](https://github.com/Monica-Pass/Monica/issues/241)
@@ -88,6 +89,7 @@
 
 ### Passwords, passkeys and autofill
 
+- Fixed a bug that made the generator analyze encrypted text. The similarity slider now controls how much of the new password follows common patterns of uppercase and lowercase letters, digits and symbols. Characters are generated afresh using your length, exclusions and minimum counts.
 - When autofill offers to save a new entry, use the top-right menu to choose an API key, API token or another type. Switching keeps the save location and the fields you filled in, including separate drafts for each type.
 - Tagged password cards keep their layout while opening details. Tapping a password, note, wallet card or other list item, or manually generating a password, gives a single tap of feedback according to your haptic settings.
 - Fixed a vault icon disappearing or switching to a linked app’s icon after adding a second URL to a password entry. Icons now use the first web address that can be opened in a browser. [#241](https://github.com/Monica-Pass/Monica/issues/241)

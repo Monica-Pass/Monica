@@ -130,7 +130,8 @@
     <string name="symbols">Ký hiệu (!@#$...)</string>
     <string name="exclude_similar">Loại trừ ký tự giống nhau</string>
     <string name="analyze_common_passwords">Phân tích mật khẩu phổ biến</string>
-    <string name="analyze_common_passwords_desc">Phân tích mật khẩu đã lưu để tạo mật khẩu tương tự và dễ nhớ</string>
+    <string name="analyze_common_passwords_desc">Tạo ký tự ngẫu nhiên theo cách sắp xếp chữ hoa, chữ thường, số và ký hiệu thường gặp trong mật khẩu đã lưu.</string>
+    <string name="analyze_common_passwords_empty">Không tìm thấy mẫu chung. Tạo ngẫu nhiên theo cài đặt hiện tại.</string>
     <string name="analyze_weight_label">Mức độ tương đồng: %d</string>
     <string name="use_password">Sử dụng mật khẩu</string>
     <string name="generate_new_password">Tạo mật khẩu mới</string>

@@ -77,16 +77,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import takagi.ru.monica.R
 import takagi.ru.monica.ui.haptic.hapticClick
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.util.PasswordGenerator
+import takagi.ru.monica.util.PasswordPattern
 import takagi.ru.monica.viewmodel.GeneratorViewModel
 import takagi.ru.monica.viewmodel.GeneratorType
 import takagi.ru.monica.viewmodel.PasswordViewModel
 import takagi.ru.monica.data.PasswordHistoryManager
-import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.SymbolPasswordGeneratorOptions
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.data.PasswordGenerationHistory
 import takagi.ru.monica.data.HistoryFilterPreferences
 import takagi.ru.monica.data.HistoryFilterSettings
@@ -217,8 +221,20 @@ fun GeneratorScreen(
     }
     val excludedSymbolsSet = remember(excludedSymbols) { excludedSymbols.toSet() }
 
-    // 用户密码数据用于分析
-    val passwordEntries by passwordViewModel.passwordEntries.collectAsState()
+    val analysisEnabled = selectedGenerator == GeneratorType.SYMBOL && analyzeCommonPasswords && analyzeWeight > 0
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val analysis = if (analysisEnabled) {
+        val unlocked by SessionManager.isUnlocked.collectAsState()
+        val generation by SessionManager.lockGeneration.collectAsState()
+        val state by lifecycle.currentStateFlow.collectAsState()
+        if (unlocked && state == Lifecycle.State.RESUMED) {
+            key(passwordViewModel, generation) {
+                val patterns = remember { passwordViewModel.generatorPattern() }
+                patterns.collectAsState(initial = null).value
+            }
+        } else null
+    } else null
+    val pattern = analysis?.pattern
     val historySaveFailed by viewModel.historySaveFailed.collectAsState()
     LaunchedEffect(historySaveFailed) {
         if (historySaveFailed) {
@@ -281,48 +297,36 @@ fun GeneratorScreen(
     var symbolRulesExpanded by remember { mutableStateOf(false) }
 
     val haptic = rememberHapticFeedback()
+    fun generateSymbol() {
+        if (analysisEnabled && (analysis == null || !analysis.isCurrent() || lifecycle.currentState != Lifecycle.State.RESUMED)) return
+        if (includeSymbols && filteredAllowedSymbols.isEmpty()) {
+            viewModel.updateSymbolResult("")
+            return
+        }
+        val options = SymbolPasswordGeneratorOptions(
+            length = symbolLength,
+            includeUppercase = includeUppercase,
+            includeLowercase = includeLowercase,
+            includeNumbers = includeNumbers,
+            includeSymbols = includeSymbols,
+            allowedSymbols = allowedSymbols,
+            excludeSimilar = excludeSimilar,
+            excludeAmbiguous = excludeAmbiguous,
+            uppercaseMin = uppercaseMin,
+            lowercaseMin = lowercaseMin,
+            numbersMin = numbersMin,
+            symbolsMin = symbolsMin,
+        )
+        val result = PasswordGenerator.generateSymbolPassword(options, pattern, analyzeWeight)
+        publishGeneratedPassword(result, GeneratorType.SYMBOL)
+    }
+
     val regenerateNow: () -> Unit = regenerate@{
         if (selectedGenerator == GeneratorType.SSH_KEY && isSshKeyGenerating) return@regenerate
         if (selectedGenerator == GeneratorType.GPG_KEY && gpgEditor.busy) return@regenerate
         haptic.performLightClick()
         when (selectedGenerator) {
-            GeneratorType.SYMBOL -> {
-                if (includeSymbols && filteredAllowedSymbols.isEmpty()) {
-                    viewModel.updateSymbolResult("")
-                    return@regenerate
-                }
-                val result = if (analyzeCommonPasswords && passwordEntries.isNotEmpty()) {
-                    PasswordGenerator.generateSimilarPassword(
-                        passwords = passwordEntries,
-                        targetLength = symbolLength,
-                        includeUppercase = includeUppercase,
-                        includeLowercase = includeLowercase,
-                        includeNumbers = includeNumbers,
-                        includeSymbols = includeSymbols,
-                        allowedSymbols = allowedSymbols,
-                        excludeSimilar = excludeSimilar,
-                        excludeAmbiguous = excludeAmbiguous,
-                        weightPercent = analyzeWeight
-                    )
-                } else {
-                    PasswordGenerator.generatePassword(
-                        length = symbolLength,
-                        includeUppercase = includeUppercase,
-                        includeLowercase = includeLowercase,
-                        includeNumbers = includeNumbers,
-                        includeSymbols = includeSymbols,
-                        allowedSymbols = allowedSymbols,
-                        excludeSimilar = excludeSimilar,
-                        excludeAmbiguous = excludeAmbiguous,
-                        uppercaseMin = uppercaseMin,
-                        lowercaseMin = lowercaseMin,
-                        numbersMin = numbersMin,
-                        symbolsMin = symbolsMin
-                    )
-                }
-                publishGeneratedPassword(result, GeneratorType.SYMBOL)
-                if (result.isEmpty()) return@regenerate
-            }
+            GeneratorType.SYMBOL -> generateSymbol()
             GeneratorType.PASSWORD -> {
                 val result = generatePassword(
                     length = passwordLength,
@@ -387,7 +391,7 @@ fun GeneratorScreen(
     LaunchedEffect(
         selectedGenerator,
         symbolLength, includeUppercase, includeLowercase, includeNumbers, 
-        includeSymbols, useSymbolExclusionMode, excludedSymbols, customSymbols, excludeSimilar, excludeAmbiguous, analyzeCommonPasswords, analyzeWeight,
+        includeSymbols, useSymbolExclusionMode, excludedSymbols, customSymbols, excludeSimilar, excludeAmbiguous, analyzeCommonPasswords, analyzeWeight, pattern,
         uppercaseMin, lowercaseMin, numbersMin, symbolsMin,
         passwordLength, firstLetterUppercase, includeNumbersInPassword, 
         customSeparator, separatorCountsTowardsLength, segmentLength,
@@ -400,43 +404,7 @@ fun GeneratorScreen(
         kotlinx.coroutines.delay(100)
         
         when (selectedGenerator) {
-            GeneratorType.SYMBOL -> {
-                if (includeSymbols && filteredAllowedSymbols.isEmpty()) {
-                    viewModel.updateSymbolResult("")
-                    return@LaunchedEffect
-                }
-                val result = if (analyzeCommonPasswords && passwordEntries.isNotEmpty()) {
-                    PasswordGenerator.generateSimilarPassword(
-                        passwords = passwordEntries,
-                        targetLength = symbolLength,
-                        includeUppercase = includeUppercase,
-                        includeLowercase = includeLowercase,
-                        includeNumbers = includeNumbers,
-                        includeSymbols = includeSymbols,
-                        allowedSymbols = allowedSymbols,
-                        excludeSimilar = excludeSimilar,
-                        excludeAmbiguous = excludeAmbiguous,
-                        weightPercent = analyzeWeight
-                    )
-                } else {
-                    PasswordGenerator.generatePassword(
-                        length = symbolLength,
-                        includeUppercase = includeUppercase,
-                        includeLowercase = includeLowercase,
-                        includeNumbers = includeNumbers,
-                        includeSymbols = includeSymbols,
-                        allowedSymbols = allowedSymbols,
-                        excludeSimilar = excludeSimilar,
-                        excludeAmbiguous = excludeAmbiguous,
-                        uppercaseMin = uppercaseMin,
-                        lowercaseMin = lowercaseMin,
-                        numbersMin = numbersMin,
-                        symbolsMin = symbolsMin
-                    )
-                }
-                publishGeneratedPassword(result, GeneratorType.SYMBOL)
-                if (result.isEmpty()) return@LaunchedEffect
-            }
+            GeneratorType.SYMBOL -> generateSymbol()
             GeneratorType.PASSWORD -> {
                 val result = generatePassword(
                     length = passwordLength,
@@ -825,7 +793,10 @@ fun GeneratorScreen(
                                     )
                                     GeneratorToggleRow(
                                         title = stringResource(R.string.analyze_common_passwords),
-                                        supportingText = stringResource(R.string.analyze_common_passwords_desc),
+                                        supportingText = stringResource(
+                                            if (pattern == PasswordPattern.Empty) R.string.analyze_common_passwords_empty
+                                            else R.string.analyze_common_passwords_desc
+                                        ),
                                         checked = analyzeCommonPasswords,
                                         onCheckedChange = { viewModel.updateAnalyzeCommonPasswords(it) },
                                         glyph = GeneratorRowGlyph.Vector(Icons.Rounded.AutoAwesome),

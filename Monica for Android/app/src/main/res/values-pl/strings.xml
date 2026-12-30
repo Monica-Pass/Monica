@@ -358,7 +358,8 @@
     <string name="symbols">Symbole (!@#$…)</string>
     <string name="exclude_similar">Bez podobnych znaków</string>
     <string name="analyze_common_passwords">Analiza używanych haseł</string>
-    <string name="analyze_common_passwords_desc">Na podstawie zapisanych haseł twórz podobne, łatwe do zapamiętania</string>
+    <string name="analyze_common_passwords_desc">Losuj nowe znaki zgodnie z typowym układem wielkich i małych liter, cyfr i symboli w zapisanych hasłach.</string>
+    <string name="analyze_common_passwords_empty">Nie znaleziono wspólnego wzorca. Hasło jest losowane zgodnie z ustawieniami.</string>
     <string name="analyze_weight_label">Podobieństwo: %d</string>
     <string name="use_password">Użyj hasła</string>
     <string name="generate_new_password">Generuj nowe hasło</string>

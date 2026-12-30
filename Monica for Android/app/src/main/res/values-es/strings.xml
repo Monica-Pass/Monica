@@ -401,7 +401,8 @@
     <string name="symbols">Símbolos (!@#$...)</string>
     <string name="exclude_similar">Excluir similares</string>
     <string name="analyze_common_passwords">Análisis de contraseñas comunes</string>
-    <string name="analyze_common_passwords_desc">Analizar contraseñas almacenadas para generar una contraseña similar y fácil de recordar</string>
+    <string name="analyze_common_passwords_desc">Genera caracteres al azar siguiendo el orden habitual de mayúsculas, minúsculas, números y símbolos de las contraseñas guardadas.</string>
+    <string name="analyze_common_passwords_empty">Sin un patrón común. Se genera al azar con tus ajustes.</string>
     <string name="analyze_weight_label">Fuerza de similitud: %d</string>
     <string name="use_password">Usar contraseña</string>
     <string name="generate_new_password">Generar nueva contraseña</string>

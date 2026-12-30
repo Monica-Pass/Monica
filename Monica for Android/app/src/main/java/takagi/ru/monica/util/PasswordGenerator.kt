@@ -2,12 +2,11 @@ package takagi.ru.monica.util
 
 import android.content.Context
 import com.nulabinc.zxcvbn.Zxcvbn
-import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.SymbolPasswordGeneratorOptions
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.security.SecureRandom
 import java.util.Locale
-import kotlin.math.absoluteValue
 import kotlin.math.log2
 
 /**
@@ -60,205 +59,73 @@ class PasswordGenerator {
             lowercaseMin: Int = 0,
             numbersMin: Int = 0,
             symbolsMin: Int = 0
-        ): String {
-            if (length <= 0) return ""
-            
-            // 构建字符集
-            val uppercaseChars = if (includeUppercase) UPPERCASE else ""
-            val lowercaseChars = if (includeLowercase) LOWERCASE else ""
-            val numberChars = if (includeNumbers) NUMBERS else ""
-            val symbolBase = allowedSymbols ?: SYMBOLS
-            val symbolChars = if (includeSymbols) symbolBase else ""
-            
-            val allChars = buildString {
-                append(uppercaseChars)
-                append(lowercaseChars)
-                append(numberChars)
-                append(symbolChars)
-            }
-            
-            // 应用排除规则
-            val filteredChars = applyExclusionRules(allChars, excludeSimilar, excludeAmbiguous)
-            if (filteredChars.isEmpty()) return ""
-            
-            // ✨ Keyguard 核心算法：确保最小字符数要求
-            return generateWithMinimumRequirements(
-                length = length,
-                uppercaseChars = applyExclusionRules(uppercaseChars, excludeSimilar, excludeAmbiguous),
-                lowercaseChars = applyExclusionRules(lowercaseChars, excludeSimilar, excludeAmbiguous),
-                numberChars = applyExclusionRules(numberChars, excludeSimilar, excludeAmbiguous),
-                symbolChars = applyExclusionRules(symbolChars, excludeSimilar, excludeAmbiguous),
-                uppercaseMin = uppercaseMin,
-                lowercaseMin = lowercaseMin,
-                numbersMin = numbersMin,
-                symbolsMin = symbolsMin,
-                allChars = filteredChars
+        ): String = generateSymbolPassword(
+            SymbolPasswordGeneratorOptions(
+                length, includeUppercase, includeLowercase, includeNumbers, includeSymbols,
+                allowedSymbols ?: SYMBOLS, excludeSimilar, excludeAmbiguous,
+                uppercaseMin, lowercaseMin, numbersMin, symbolsMin
             )
-        }
-
-        /**
-         * Analyze stored passwords and generate a similar one.
-         */
-        fun generateSimilarPassword(
-            passwords: List<PasswordEntry>,
-            targetLength: Int,
-            includeUppercase: Boolean,
-            includeLowercase: Boolean,
-            includeNumbers: Boolean,
-            includeSymbols: Boolean,
-            allowedSymbols: String? = null,
-            excludeSimilar: Boolean,
-            excludeAmbiguous: Boolean,
-            weightPercent: Int
-        ): String {
-            if (passwords.isEmpty()) {
-                return generatePassword(
-                    length = targetLength,
-                    includeUppercase = includeUppercase,
-                    includeLowercase = includeLowercase,
-                    includeNumbers = includeNumbers,
-                    includeSymbols = includeSymbols,
-                    allowedSymbols = allowedSymbols,
-                    excludeSimilar = excludeSimilar,
-                    excludeAmbiguous = excludeAmbiguous
-                )
-            }
-
-            val weight = weightPercent.coerceIn(0, 100) / 100f // 0..1
-
-            // 1) 目标长度：根据用户长度滑条与历史平均长度混合
-            val avgLength = passwords.map { it.password.length }
-                .average()
-                .toInt()
-                .coerceIn(4, 128)
-            val mixedLength = ((targetLength * (1 - weight)) + (avgLength * weight)).toInt().coerceIn(4, 128)
-
-            // 2) 字符集：尊重用户复选框，历史仅作参考
-            val historyUse = analyzeCharUsage(passwords)
-            val finalIncludeUpper = includeUppercase && historyUse.useUpper
-            val finalIncludeLower = includeLowercase && historyUse.useLower
-            val finalIncludeNumber = includeNumbers && historyUse.useNumber
-            val finalIncludeSymbol = includeSymbols && historyUse.useSymbol
-
-            // 若全部被禁用，则回退为用户勾选的原始值（避免全 false）
-            val safeUpper = finalIncludeUpper || includeUppercase
-            val safeLower = finalIncludeLower || includeLowercase
-            val safeNumber = finalIncludeNumber || includeNumbers
-            val safeSymbol = finalIncludeSymbol || includeSymbols
-            val hasAny = safeUpper || safeLower || safeNumber || safeSymbol
-
-            val commonFragment = findCommonFragment(passwords)
-
-            // fragment 概率受权重影响：权重越高越倾向嵌入
-            val shouldEmbed = !commonFragment.isNullOrEmpty() && random.nextFloat() <= weight
-
-            // 基础长度预留 fragment 空间
-            val reserved = if (shouldEmbed) commonFragment!!.length else 0
-            val baseLength = (mixedLength - reserved).coerceAtLeast(3)
-
-            val base = generatePassword(
-                length = baseLength,
-                includeUppercase = if (hasAny) safeUpper else true,
-                includeLowercase = if (hasAny) safeLower else true,
-                includeNumbers = if (hasAny) safeNumber else true,
-                includeSymbols = if (hasAny) safeSymbol else true,
-                allowedSymbols = allowedSymbols,
-                excludeSimilar = excludeSimilar,
-                excludeAmbiguous = excludeAmbiguous
-            )
-
-            if (!shouldEmbed) return base
-
-            val placement = random.nextInt(3) // 0 start, 1 middle, 2 end
-            val builder = StringBuilder()
-            when (placement) {
-                0 -> builder.append(commonFragment).append(base)
-                1 -> {
-                    val split = base.length / 2
-                    builder.append(base.substring(0, split))
-                    builder.append(commonFragment)
-                    builder.append(base.substring(split))
-                }
-                else -> builder.append(base).append(commonFragment)
-            }
-
-            // 补齐长度（若 fragment 占用导致长度不足）
-            val remaining = (mixedLength - builder.length).coerceAtLeast(0)
-            if (remaining > 0) {
-                builder.append(
-                    generatePassword(
-                        length = remaining,
-                        includeUppercase = if (hasAny) safeUpper else true,
-                        includeLowercase = if (hasAny) safeLower else true,
-                        includeNumbers = if (hasAny) safeNumber else true,
-                        includeSymbols = if (hasAny) safeSymbol else true,
-                        allowedSymbols = allowedSymbols,
-                        excludeSimilar = excludeSimilar,
-                        excludeAmbiguous = excludeAmbiguous
-                    )
-                )
-            }
-
-            return builder.toString()
-        }
-
-        private data class CharUsage(
-            val useUpper: Boolean,
-            val useLower: Boolean,
-            val useNumber: Boolean,
-            val useSymbol: Boolean
         )
 
-        private fun analyzeCharUsage(passwords: List<PasswordEntry>): CharUsage {
-            var useUpper = 0
-            var useLower = 0
-            var useNumber = 0
-            var useSymbol = 0
-            val total = passwords.size.toDouble().coerceAtLeast(1.0)
-
-            passwords.forEach { entry ->
-                val p = entry.password
-                if (p.any { it.isUpperCase() }) useUpper++
-                if (p.any { it.isLowerCase() }) useLower++
-                if (p.any { it.isDigit() }) useNumber++
-                if (p.any { !it.isLetterOrDigit() }) useSymbol++
+        internal fun generateSymbolPassword(
+            options: SymbolPasswordGeneratorOptions,
+            pattern: PasswordPattern? = null,
+            weightPercent: Int = 0,
+        ): String = with(options) {
+            if (length <= 0) return ""
+            val pools = buildMap<CharacterGroup, String> {
+                fun addPool(group: CharacterGroup, enabled: Boolean, characters: String) {
+                    if (!enabled) return
+                    val filtered = applyExclusionRules(characters, excludeSimilar, excludeAmbiguous)
+                    if (filtered.isNotEmpty()) put(group, filtered)
+                }
+                addPool(CharacterGroup.UPPER, includeUppercase, UPPERCASE)
+                addPool(CharacterGroup.LOWER, includeLowercase, LOWERCASE)
+                addPool(CharacterGroup.DIGIT, includeNumbers, NUMBERS)
+                addPool(CharacterGroup.SYMBOL, includeSymbols, allowedSymbols)
+            }
+            if (pools.isEmpty()) return ""
+            val minimums = mapOf(
+                CharacterGroup.UPPER to uppercaseMin,
+                CharacterGroup.LOWER to lowercaseMin,
+                CharacterGroup.DIGIT to numbersMin,
+                CharacterGroup.SYMBOL to symbolsMin,
+            ).filterKeys { it in pools }
+            val allChars = pools.values.joinToString("")
+            val slots = arrayOfNulls<CharacterGroup>(length)
+            if (pattern != null && weightPercent > 0) {
+                val layout = pattern.layout(length, pools.keys)
+                val positions = layout.indices.shuffled(random)
+                val guided = (positions.size * weightPercent.coerceAtMost(100) + 50) / 100
+                for (position in positions.take(guided)) slots[position] = layout[position]
             }
 
-            return CharUsage(
-                useUpper = (useUpper / total) > 0.2,
-                useLower = (useLower / total) > 0.2,
-                useNumber = (useNumber / total) > 0.2,
-                useSymbol = (useSymbol / total) > 0.2
-            )
-        }
-
-        private fun findCommonFragment(passwords: List<PasswordEntry>): String? {
-            val freq = mutableMapOf<String, Int>()
-            passwords.forEach { entry ->
-                val p = entry.password
-                if (p.length < 3) return@forEach
-                val maxLen = minOf(11, p.length)
-                for (len in 3..maxLen) {
-                    for (i in 0..p.length - len) {
-                        val sub = p.substring(i, i + len)
-                        if (sub.isBlank()) continue
-                        freq[sub] = freq.getOrDefault(sub, 0) + 1
-                    }
+            // Fill unrestricted positions first, then replace only surplus groups.
+            val remaining = minimums.toMutableMap()
+            val free = mutableListOf<Int>()
+            val surplus = mutableListOf<Int>()
+            for (index in slots.indices.shuffled(random)) {
+                val group = slots[index]
+                when {
+                    group == null -> free.add(index)
+                    remaining.getValue(group) > 0 -> remaining[group] = remaining.getValue(group) - 1
+                    else -> surplus.add(index)
                 }
             }
-
-            if (freq.isEmpty()) return null
-
-            // Phone-like numeric片段加权，优先出现频率高且长度长的
-            return freq.entries
-                .maxByOrNull { (key, value) ->
-                    val isNumeric = key.all { it.isDigit() }
-                    val phoneBoost = if (isNumeric && key.length in 6..11) 1.5 else 1.0
-                    (value * key.length * phoneBoost).toInt()
+            val spare = (free + surplus).iterator()
+            for ((group, missing) in remaining) {
+                repeat(missing.coerceIn(0, length)) {
+                    if (spare.hasNext()) slots[spare.next()] = group
                 }
-                ?.key
+            }
+            buildString(length) {
+                for (group in slots) {
+                    val pool = group?.let(pools::getValue) ?: allChars
+                    append(pool[random.nextInt(pool.length)])
+                }
+            }
         }
-        
+
         /**
          * ✨ 新功能：生成密码短语（Diceware 风格）
          */
@@ -348,59 +215,6 @@ class PasswordGenerator {
         }
         
         // ===== 私有方法 =====
-        
-        /**
-         * 使用最小字符数要求生成密码（Keyguard 核心算法）
-         */
-        private fun generateWithMinimumRequirements(
-            length: Int,
-            uppercaseChars: String,
-            lowercaseChars: String,
-            numberChars: String,
-            symbolChars: String,
-            uppercaseMin: Int,
-            lowercaseMin: Int,
-            numbersMin: Int,
-            symbolsMin: Int,
-            allChars: String
-        ): String {
-            val output = mutableListOf<Char>()
-            
-            // Phase 1: 确保满足最小字符数要求
-            repeat(uppercaseMin) {
-                if (uppercaseChars.isNotEmpty()) {
-                    output += uppercaseChars[random.nextInt(uppercaseChars.length).absoluteValue % uppercaseChars.length]
-                }
-            }
-            repeat(lowercaseMin) {
-                if (lowercaseChars.isNotEmpty()) {
-                    output += lowercaseChars[random.nextInt(lowercaseChars.length).absoluteValue % lowercaseChars.length]
-                }
-            }
-            repeat(numbersMin) {
-                if (numberChars.isNotEmpty()) {
-                    output += numberChars[random.nextInt(numberChars.length).absoluteValue % numberChars.length]
-                }
-            }
-            repeat(symbolsMin) {
-                if (symbolChars.isNotEmpty()) {
-                    output += symbolChars[random.nextInt(symbolChars.length).absoluteValue % symbolChars.length]
-                }
-            }
-            
-            // Phase 2: 填充剩余长度
-            repeat(length - output.size) {
-                if (allChars.isNotEmpty()) {
-                    output += allChars[random.nextInt(allChars.length).absoluteValue % allChars.length]
-                }
-            }
-            
-            // Phase 3: 随机打乱（Keyguard 特性）
-            return output
-                .take(length)
-                .shuffled(random)
-                .joinToString("")
-        }
         
         /**
          * 应用排除规则

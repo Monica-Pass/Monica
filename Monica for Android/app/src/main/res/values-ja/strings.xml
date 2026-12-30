@@ -136,7 +136,8 @@
     <string name="symbols">記号 (!@#$...)</string>
     <string name="exclude_similar">類似文字を除外</string>
     <string name="analyze_common_passwords">よく使われるパスワード分析</string>
-    <string name="analyze_common_passwords_desc">保存されたパスワードを分析して似ていて覚えやすいパスワードを生成します</string>
+    <string name="analyze_common_passwords_desc">保存済みのパスワードでよく使う大文字・小文字・数字・記号の並びに合わせて、文字をランダムに生成します。</string>
+    <string name="analyze_common_passwords_empty">共通の並びが見つからないため、現在の設定でランダムに生成します。</string>
     <string name="analyze_weight_label">類似度の強さ: %d</string>
     <string name="use_password">パスワードを使用</string>
     <string name="generate_new_password">新しいパスワードを生成</string>

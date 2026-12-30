@@ -358,7 +358,8 @@
     <string name="symbols">Symboles ($!@#$...)</string>
     <string name="exclude_similar">Exclure les similaires</string>
     <string name="analyze_common_passwords">Analyse de mot de passe commune</string>
-    <string name="analyze_common_passwords_desc">Analysez les mots de passe stockés pour générer un mot de passe similaire et facile à retenir</string>
+    <string name="analyze_common_passwords_desc">Génère des caractères aléatoires en reprenant l’ordre habituel des majuscules, minuscules, chiffres et symboles des mots de passe enregistrés.</string>
+    <string name="analyze_common_passwords_empty">Aucun motif commun trouvé. Génération aléatoire selon vos réglages.</string>
     <string name="analyze_weight_label">Force de similarité : %d</string>
     <string name="use_password">Utiliser le mot de passe</string>
     <string name="generate_new_password">Générer un nouveau mot de passe</string>

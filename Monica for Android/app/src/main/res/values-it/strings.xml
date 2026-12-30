@@ -358,7 +358,8 @@
     <string name="symbols">"Simboli (!@#$...)"</string>
     <string name="exclude_similar">"Escludi simili"</string>
     <string name="analyze_common_passwords">"Analisi password comune"</string>
-    <string name="analyze_common_passwords_desc">"Analizzare le password memorizzate per generare una password simile e facile da ricordare"</string>
+    <string name="analyze_common_passwords_desc">Genera caratteri casuali seguendo la disposizione abituale di maiuscole, minuscole, numeri e simboli nelle password salvate.</string>
+    <string name="analyze_common_passwords_empty">Nessuno schema comune trovato. Generazione casuale in base alle impostazioni.</string>
     <string name="analyze_weight_label">"Forza di somiglianza: %d"</string>
     <string name="use_password">"Usa la password"</string>
     <string name="generate_new_password">"Genera nuova password"</string>

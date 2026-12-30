@@ -403,7 +403,8 @@
     <string name="symbols">Symbols (!@#$...)</string>
     <string name="exclude_similar">Exclude similar</string>
     <string name="analyze_common_passwords">Common Password Analysis</string>
-    <string name="analyze_common_passwords_desc">Analyze stored passwords to generate a similar and easy-to-remember password</string>
+    <string name="analyze_common_passwords_desc">Use common letter, number and symbol patterns from saved passwords. Each character is newly generated.</string>
+    <string name="analyze_common_passwords_empty">No common pattern found. Generating randomly with your settings.</string>
     <string name="analyze_weight_label">Similarity strength: %d</string>
     <string name="use_password">Use Password</string>
     <string name="generate_new_password">Generate new password</string>

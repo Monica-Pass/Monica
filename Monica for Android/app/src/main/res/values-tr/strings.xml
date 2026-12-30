@@ -358,7 +358,8 @@
     <string name="symbols">Semboller (!@#$...)</string>
     <string name="exclude_similar">Benzerleri hariç tut</string>
     <string name="analyze_common_passwords">Ortak Şifre Analizi</string>
-    <string name="analyze_common_passwords_desc">Benzer ve hatırlanması kolay bir şifre oluşturmak için saklanan şifreleri analiz edin</string>
+    <string name="analyze_common_passwords_desc">Kayıtlı parolalardaki büyük ve küçük harf, rakam ve simge düzenine göre rastgele yeni karakterler üretir.</string>
+    <string name="analyze_common_passwords_empty">Ortak bir düzen bulunamadı. Ayarlarınıza göre rastgele üretiliyor.</string>
     <string name="analyze_weight_label">Benzerlik gücü: %d</string>
     <string name="use_password">Şifreyi Kullan</string>
     <string name="generate_new_password">Yeni şifre oluştur</string>
