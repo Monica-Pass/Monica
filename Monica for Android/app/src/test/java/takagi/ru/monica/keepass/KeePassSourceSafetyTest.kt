@@ -144,11 +144,27 @@ class KeePassSourceSafetyTest {
         val foreground = service.substringAfter("private suspend fun syncRemoteWorkingCopy(")
             .substringBefore("private fun enqueueRemoteWorkingCopyUpload(")
         val worker = service.substringAfter("var conflictFileSource:").substringBefore("var rebaseFailure:")
-        for ((body, state) in listOf(foreground to "state", worker to "syncState")) {
-            assertTrue(body.contains("fileSource.writeWorkingCopy("))
-            assertTrue(body.contains("$state?.baseHash, $state?.remoteEtag ?: $state?.remoteVersionToken"))
-            assertTrue(body.contains("remoteSource.itemId, strings"))
+        fun writeArguments(body: String): List<String> {
+            val call = "fileSource.writeWorkingCopy("
+            assertTrue(body.contains(call))
+            return body.substringAfter(call).substringBefore("beforeWrite")
+                .trim().removeSuffix(",").split(",").map { it.trim() }
         }
+        assertEquals(
+            listOf("bytes", "sourceRevision.sha256", "state?.baseHash",
+                "state?.remoteEtag ?: state?.remoteVersionToken", "remoteSource.itemId", "strings"),
+            writeArguments(foreground)
+        )
+        val preparation = worker.substringBefore("fileSource.writeWorkingCopy(")
+        assertTrue(preparation.lineSequence().any {
+            it.trim() == "val expectedVersion = syncState?.remoteEtag ?: syncState?.remoteVersionToken"
+        })
+        assertTrue(preparation.contains("fileSource.prepareWrite(expectedVersion)"))
+        assertEquals(
+            listOf("workingBytes", "workingHash", "syncState?.baseHash",
+                "expectedVersion", "remoteSource.itemId", "strings"),
+            writeArguments(worker)
+        )
     }
 
     @Test
