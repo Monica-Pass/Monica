@@ -63,6 +63,127 @@ class GoogleDriveMdbxTransportTest {
         }
     }
 
+    @Test fun freshScanAcrossTransportsUsesOneRequestAndFollowsOnlyCurrentParents() = runBlocking {
+        MockWebServer().use { server ->
+            val streams = MdbxRemoteSyncPaths.streamsRoot("v.mdbx")
+            val device = item("device-id", "device", true).under("streams")
+            val generation = item("generation-id", "generation", true).under("device-id")
+            val segments = item("segments-id", "segments", true).under("generation-id")
+            val first = bound(server)
+            server.children(bootstrap, sidecar, streamsFolder)
+            server.children(device)
+            server.children(generation)
+            server.children(segments)
+            server.children()
+            val devices = first.openStreamDirectories(streams)
+            val generations = first.listChildren(devices.single())
+            assertTrue(first.listSubdirectories(generations, "segments").values.single().isEmpty())
+            assertEquals(5, server.requestCount)
+
+            val next = bound(server)
+            server.children(bootstrap, sidecar, streamsFolder, device, generation, segments,
+                item("new", "new.mdbxsync").under("segments-id"))
+            val fresh = next.listChildren(next.openStreamDirectories(streams).single())
+            val received = next.listSubdirectories(fresh, "segments").values.single().single()
+            assertEquals("$streams/device/generation/segments/new.mdbxsync", received.path)
+            assertEquals(6, server.requestCount)
+            repeat(5) { server.takeRequest() }
+            val query = server.takeRequest().requestUrl!!.queryParameter("q")!!
+            for (id in listOf("streams", "device-id", "generation-id", "segments-id")) {
+                assertTrue("'$id' in parents" in query)
+            }
+
+            server.children(bootstrap, sidecar, item("replacement", "streams", true).under("sidecar"), device)
+            server.children(item("current", "current", true).under("replacement"))
+            assertEquals("current", bound(server).openStreamDirectories(streams).single().directoryId)
+            assertEquals(8, server.requestCount)
+        }
+    }
+
+    @Test fun bootstrapRequiresStableBytesAndBothAnchorsWhenDriveAdvancesTheRevision() = runBlocking {
+        val source = tmp.newFile().apply { writeText("bootstrap") }
+        val first = item("bootstrap", "v.mdbx", sha = MdbxRemoteSyncPaths.sha256Hex(source), size = source.length())
+            .under("folder-id")
+        val next = first.replace("\"version\":\"2\"", "\"version\":\"3\"")
+        val replacement = item("other", "v.mdbx.sync", true).under("folder-id")
+        for (anchor in listOf(sidecar, replacement)) {
+            MockWebServer().use { server ->
+                val dest = tmp.newFile().apply { writeText("old") }
+                val drive = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id", "v.mdbx", "bootstrap", null)
+                server.children(first, sidecar)
+                server.enqueue(MockResponse().setBody(source.readText()))
+                server.enqueue(MockResponse().setBody(next))
+                server.children(next, anchor)
+                val result = runCatching { drive.downloadBootstrap("v.mdbx", dest) }
+                if (anchor == sidecar) {
+                    result.getOrThrow()
+                    assertEquals("sidecar", drive.binding().sidecar)
+                    assertEquals(source.readText(), dest.readText())
+                } else {
+                    assertTrue(result.isFailure)
+                    assertTrue(runCatching { drive.binding() }.isFailure)
+                    assertEquals("old", dest.readText())
+                }
+                assertEquals(4, server.requestCount)
+            }
+        }
+    }
+
+    @Test fun bootstrapBatchesCreationAndRejectsARacingDuplicateBeforeBinding() = runBlocking {
+        val source = tmp.newFile().apply { writeText("bootstrap") }
+        val hash = MdbxRemoteSyncPaths.sha256Hex(source)
+        val file = item("bootstrap", "v.mdbx", sha = hash, size = source.length()).under("folder-id")
+        val blobs = item("blobs", "blobs", true).under("sidecar")
+        val device = item("client", "client", true).under("streams")
+        for (duplicate in listOf(false, true)) {
+            MockWebServer().use { server ->
+                val reservations = java.util.concurrent.atomic.AtomicInteger()
+                server.dispatcher = object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        val url = request.requestUrl!!
+                        val query = url.queryParameter("q").orEmpty()
+                        val data = when {
+                            url.encodedPath.endsWith("generateIds") -> {
+                                reservations.incrementAndGet()
+                                """{"ids":["bootstrap","sidecar","streams","blobs","client"]}"""
+                            }
+                            url.encodedPath.startsWith("/upload/") -> file
+                            request.method == "POST" -> {
+                                val metadata = request.body.readUtf8()
+                                when {
+                                    "client" in metadata -> device
+                                    "streams" in metadata -> streamsFolder
+                                    "blobs" in metadata -> blobs
+                                    else -> sidecar
+                                }
+                            }
+                            "'sidecar' in parents" in query -> {
+                                val extra = if (duplicate) "," + item("other", "streams", true).under("sidecar") else ""
+                                """{"files":[$file,$sidecar,$streamsFolder,$blobs,$device$extra]}"""
+                            }
+                            "v.mdbx.sync" in query -> """{"files":[]}"""
+                            else -> """{"files":[$file]}"""
+                        }
+                        return MockResponse().setBody(data)
+                    }
+                }
+                val drive = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                    "v.mdbx", null, null, creating = true)
+                val result = runCatching { drive.publishBootstrap("v.mdbx", source, "client") }
+                if (duplicate) {
+                    assertTrue(result.isFailure)
+                    assertTrue(runCatching { drive.binding() }.isFailure)
+                } else {
+                    result.getOrThrow()
+                    assertEquals("bootstrap", drive.binding().bootstrap)
+                    assertEquals("sidecar", drive.binding().sidecar)
+                }
+                assertEquals(1, reservations.get())
+                assertEquals(8, server.requestCount)
+            }
+        }
+    }
+
     @Test fun groupedSegmentsPreserveParentsAcrossPagesAndRejectDuplicateOrUnrelatedFiles() = runBlocking {
         val streams = MdbxRemoteSyncPaths.streamsRoot("v.mdbx")
         val parents = listOf("a", "b", "c").map { MdbxRemoteObject("$streams/client/$it", true, directoryId = it) }
@@ -152,12 +273,15 @@ class GoogleDriveMdbxTransportTest {
             server.children(sidecar, streamsFolder, device, generation, segments, part)
             server.enqueue(MockResponse().setBody(source.readText()))
             server.enqueue(MockResponse().setBody(part.replace("\"version\":\"2\"", "\"version\":\"3\"")))
+            // A second observation of the old version cannot confirm the revision change.
+            server.children(sidecar, streamsFolder, device, generation, segments, part)
             assertTrue(runCatching { transport.readTo(path, dest) }.isFailure)
             assertEquals("old", dest.readText())
             val query = server.takeRequest().requestUrl!!.queryParameter("q")!!
             assertTrue("'s' in parents and name = 'part'" in query)
             assertEquals("media", server.takeRequest().requestUrl!!.queryParameter("alt"))
             assertEquals("/drive/v3/files/p", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals(query, server.takeRequest().requestUrl!!.queryParameter("q"))
             server.children(sidecar, streamsFolder, device, generation, segments, part)
             server.enqueue(MockResponse().setBody(source.readText()))
             server.enqueue(MockResponse().setBody(part))
@@ -167,9 +291,115 @@ class GoogleDriveMdbxTransportTest {
             server.children(sidecar, streamsFolder, device, generation, item("new", "segments", true).under("g"), part)
             server.children()
             assertTrue(runCatching { transport.readTo(path, dest) }.isFailure)
-            assertEquals(13, server.requestCount)
+            assertEquals(14, server.requestCount)
             repeat(4) { server.takeRequest() }
             assertTrue("'new' in parents" in server.takeRequest().requestUrl!!.queryParameter("q")!!)
+        }
+    }
+
+    @Test fun listedSegmentNeedsOnlyMediaAndFullPathConfirmationAndRejectsRedirection() = runBlocking {
+        val source = tmp.newFile().apply { writeText("one segment") }
+        val device = item("d", "client", true).under("streams")
+        val generation = item("g", "generation", true).under("d")
+        val segments = item("s", "segments", true).under("g")
+        val part = item("p", "part.mdbxsync", sha = MdbxRemoteSyncPaths.sha256Hex(source), size = source.length()).under("s")
+        for (moved in listOf(false, true)) {
+            MockWebServer().use { server ->
+                val dest = tmp.newFile().apply { writeText("old") }
+                val transport = bound(server)
+                server.children(bootstrap, sidecar, streamsFolder)
+                server.children(device)
+                server.children(generation)
+                server.children(segments)
+                server.children(part)
+                val client = transport.openStreamDirectories(MdbxRemoteSyncPaths.streamsRoot("v.mdbx")).single()
+                val generations = transport.listChildren(client)
+                val path = transport.listSubdirectories(generations, "segments").values.single().single().path
+                repeat(5) { server.takeRequest() }
+                server.enqueue(MockResponse().setBody(source.readText()))
+                val latest = if (moved) item("other", "v.mdbx.sync", true).under("folder-id") else sidecar
+                server.children(latest, streamsFolder, device, generation, segments, part)
+                val result = runCatching { transport.readTo(path, dest) }
+                if (moved) assertTrue(result.isFailure) else result.getOrThrow()
+                assertEquals(if (moved) "old" else source.readText(), dest.readText())
+                assertEquals(7, server.requestCount)
+                assertEquals("media", server.takeRequest().requestUrl!!.queryParameter("alt"))
+                val check = server.takeRequest().requestUrl!!.queryParameter("q")!!
+                assertTrue("'folder-id' in parents" in check && "'s' in parents" in check)
+            }
+        }
+    }
+
+    @Test fun speculativeReservationFailureStillAllowsReadingButCannotPublish() = runBlocking {
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val url = request.requestUrl!!
+                    if (url.encodedPath.endsWith("generateIds")) return MockResponse().setResponseCode(403)
+                    if ("'streams' in parents" in url.queryParameter("q").orEmpty()) return MockResponse().setBody("""{"files":[]}""")
+                    return MockResponse().setBody("""{"files":[$bootstrap,$sidecar,$streamsFolder]}""")
+                }
+            }
+            val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                "v.mdbx", "bootstrap", "sidecar", pendingUpload = true)
+            val streams = MdbxRemoteSyncPaths.streamsRoot("v.mdbx")
+            // No cached streams listing yet. Return an empty device list on the second lookup.
+            assertTrue(transport.openStreamDirectories(streams).isEmpty())
+            val source = tmp.newFile().apply { writeText("pending") }
+            val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "new", "generation", 0u, MdbxRemoteSyncPaths.sha256Hex(source))
+            val error = runCatching { transport.writeFrom(path, source) }.exceptionOrNull()
+            assertEquals(403, (error as GoogleDriveHttpException).statusCode)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test fun pendingSegmentUsesOneScanAndChecksEveryParentBeforeUploading() = runBlocking {
+        val source = tmp.newFile().apply { writeText("immutable segment") }
+        val hash = MdbxRemoteSyncPaths.sha256Hex(source)
+        val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "client", "new", 0u, hash)
+        val stream = MdbxRemoteSyncPaths.streamsRoot("v.mdbx")
+        val device = item("d", "client", true).under("streams")
+        val generation = item("g", "new", true).under("d")
+        val segments = item("s", "segments", true).under("g")
+        val part = item("p", path.substringAfterLast('/'), sha = hash, size = source.length()).under("s")
+        for (moved in listOf(false, true)) {
+            MockWebServer().use { server ->
+                val seed = bound(server)
+                server.children(bootstrap, sidecar, streamsFolder)
+                server.children(device)
+                seed.openStreamDirectories(stream)
+                val uploads = java.util.concurrent.atomic.AtomicInteger()
+                server.dispatcher = object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        val url = request.requestUrl!!
+                        val query = url.queryParameter("q").orEmpty()
+                        val current = if (moved) item("other", "client", true).under("streams") else device
+                        val body = when {
+                            url.encodedPath.endsWith("generateIds") -> """{"ids":["unused1","unused2","g","s","p"]}"""
+                            url.encodedPath.startsWith("/upload/") -> { uploads.incrementAndGet(); part }
+                            request.method == "POST" -> if ("segments" in request.body.readUtf8()) segments else generation
+                            "'s' in parents" in query && "'folder-id' in parents" in query ->
+                                """{"files":[$bootstrap,$sidecar,$streamsFolder,$current,$generation,$segments]}"""
+                            "'s' in parents" in query -> """{"files":[$part]}"""
+                            else -> """{"files":[$bootstrap,$sidecar,$streamsFolder,$device]}"""
+                        }
+                        return MockResponse().setBody(body)
+                    }
+                }
+                val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                    "v.mdbx", "bootstrap", "sidecar", pendingUpload = true)
+                transport.openStreamDirectories(stream)
+                val result = runCatching { transport.writeFrom(path, source) }
+                if (moved) {
+                    assertTrue(result.isFailure)
+                    assertEquals(0, uploads.get())
+                    assertEquals(7, server.requestCount)
+                } else {
+                    assertEquals(path, result.getOrThrow().path)
+                    assertEquals(1, uploads.get())
+                    assertEquals(9, server.requestCount)
+                }
+            }
         }
     }
 

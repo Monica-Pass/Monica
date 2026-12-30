@@ -21,6 +21,7 @@ import takagi.ru.monica.data.MdbxRemoteStreamState
 import takagi.ru.monica.data.MdbxSyncCheckpointState
 import takagi.ru.monica.data.MdbxSyncStateSnapshot
 import takagi.ru.monica.data.MdbxSyncStateStore
+import takagi.ru.monica.utils.MdbxBootstrapTransport
 import takagi.ru.monica.utils.MdbxDirectoryReader
 import takagi.ru.monica.utils.MdbxRemoteObject
 import takagi.ru.monica.utils.MdbxRemoteSyncPaths
@@ -61,7 +62,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         // Per-vault operations are serialized by [lock] once a database id
         // exists. Bootstrap download happens before that row exists.
         ensureLocalDirectories()
-        transport.testConnection()
+        if (transport !is MdbxBootstrapTransport) transport.testConnection()
         val normalizedPath = MdbxRemoteSyncPaths.normalizePath(remoteVaultPath)
         val parent = destination.parentFile
             ?: throw IOException("MDBX2 bootstrap destination has no parent")
@@ -70,7 +71,11 @@ internal class Mdbx2RemoteSyncCoordinator(
         }
         val temporary = File.createTempFile("bootstrap-download-", ".mdbx", parent)
         try {
-            transport.readTo(normalizedPath, temporary)
+            if (transport is MdbxBootstrapTransport) {
+                transport.downloadBootstrap(normalizedPath, temporary)
+            } else {
+                transport.readTo(normalizedPath, temporary)
+            }
             require(temporary.isFile && temporary.length() > 0L) {
                 "MDBX2 remote bootstrap is empty"
             }
@@ -87,7 +92,7 @@ internal class Mdbx2RemoteSyncCoordinator(
         transport: MdbxRemoteTransport
     ): Mdbx2RemoteBootstrapResult = lock(databaseId) {
         sessions.withSession(databaseId) { engine ->
-            transport.testConnection()
+            if (transport !is MdbxBootstrapTransport) transport.testConnection()
             ensureLocalDirectories()
             val bootstrapFile = File(
                 rootDirectory,
@@ -99,14 +104,18 @@ internal class Mdbx2RemoteSyncCoordinator(
             try {
                 val bootstrap = engine.createBootstrap(bootstrapFile)
                 require(bootstrap.vaultId == engine.vaultId) { "MDBX2 bootstrap vault identity mismatch" }
-                ensureRemoteParent(transport, remoteVaultPath)
-                transport.writeFrom(
-                    path = MdbxRemoteSyncPaths.normalizePath(remoteVaultPath),
-                    source = bootstrapFile,
-                    mode = MdbxRemoteWriteMode.CREATE_ONLY
-                )
-                transport.ensureDirectory(MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath))
-                transport.ensureDirectory(MdbxRemoteSyncPaths.blobsRoot(remoteVaultPath))
+                if (transport is MdbxBootstrapTransport) {
+                    transport.publishBootstrap(MdbxRemoteSyncPaths.normalizePath(remoteVaultPath), bootstrapFile, engine.deviceId)
+                } else {
+                    ensureRemoteParent(transport, remoteVaultPath)
+                    transport.writeFrom(
+                        path = MdbxRemoteSyncPaths.normalizePath(remoteVaultPath),
+                        source = bootstrapFile,
+                        mode = MdbxRemoteWriteMode.CREATE_ONLY
+                    )
+                    transport.ensureDirectory(MdbxRemoteSyncPaths.streamsRoot(remoteVaultPath))
+                    transport.ensureDirectory(MdbxRemoteSyncPaths.blobsRoot(remoteVaultPath))
+                }
                 stateStore.write(
                     databaseId,
                     MdbxSyncStateSnapshot(
@@ -869,11 +878,19 @@ internal class Mdbx2RemoteSyncCoordinator(
                 }
                 // Keep multi-parent Drive queries bounded, including when a device has years of history.
                 if (transport is MdbxDirectoryReader) {
-                    for (batch in generations.chunked(MAX_GROUPED_GENERATIONS)) {
-                        val grouped = transport.listSubdirectories(batch.map { it.second }, SEGMENTS_DIRECTORY)
-                        for ((device, generation) in batch) {
-                            addAll(parseGeneration(grouped.getValue(generation.path), device, generation, nextSequence))
+                    // Bound concurrent requests for long histories. A failed batch aborts the walk.
+                    for (window in generations.chunked(MAX_GROUPED_GENERATIONS * batchSize)) {
+                        val results = coroutineScope {
+                            window.chunked(MAX_GROUPED_GENERATIONS).map { batch ->
+                                async {
+                                    val grouped = transport.listSubdirectories(batch.map { it.second }, SEGMENTS_DIRECTORY)
+                                    batch.flatMap { (device, generation) ->
+                                        parseGeneration(grouped.getValue(generation.path), device, generation, nextSequence)
+                                    }
+                                }
+                            }.awaitAll()
                         }
+                        results.forEach { addAll(it) }
                     }
                     continue
                 }

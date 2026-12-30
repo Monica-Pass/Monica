@@ -20,6 +20,7 @@ import takagi.ru.monica.data.MdbxSyncResumeState
 import takagi.ru.monica.data.MdbxSyncStateDao
 import takagi.ru.monica.data.MdbxSyncStateEntity
 import takagi.ru.monica.data.MdbxSyncStateStore
+import takagi.ru.monica.utils.MdbxDirectoryReader
 import takagi.ru.monica.utils.MdbxRemoteObject
 import takagi.ru.monica.utils.MdbxRemoteSyncPaths
 import takagi.ru.monica.utils.MdbxRemoteTransport
@@ -693,6 +694,59 @@ class Mdbx2RemoteSyncCoordinatorTest {
             assertEquals(4, devicePeak)
             assertEquals(4, segmentPeak)
             assertEquals(9, memory.listPaths.filter { it.endsWith("/segments") }.distinct().size)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun groupedHistoryReadsOverlapAndRejectPartialWalks() = runBlocking {
+        val root = tempDirectory("mdbx2-grouped-history")
+        try {
+            val memory = MemoryTransport()
+            val engine = FakeEngine("vault-a", "receiver")
+            val dao = FakeStateDao()
+            val sync = coordinator(root, engine, dao)
+            val remote = "vaults/main.mdbx"
+            sync.registerDownloadedBootstrap(1, remote)
+            val before = MdbxSyncStateStore(dao).read(1)
+            publishFixtureSegment(root, memory, remote, "source", "c0", "c1")
+            repeat(64) { index ->
+                memory.ensureDirectory(MdbxRemoteSyncPaths.streamRoot(remote, "source", "z$index") + "/segments")
+            }
+            var active = 0
+            var peak = 0
+            var visited = 0
+            var failure: Exception? = null
+            val transport = object : MdbxRemoteTransport by memory, MdbxDirectoryReader {
+                override val parallelDirectoryReads = true
+                override suspend fun listChildren(parent: MdbxRemoteObject, subdirectory: String?) = memory.list(parent.path)
+                override suspend fun listSubdirectories(
+                    parents: List<MdbxRemoteObject>, subdirectory: String
+                ): Map<String, List<MdbxRemoteObject>> {
+                    check(parents.size in 1..16)
+                    active++
+                    peak = maxOf(peak, active)
+                    try {
+                        yield()
+                        if (parents.size == 1) failure?.let { throw it }
+                        visited += parents.size
+                        return parents.associate { it.path to memory.list(it.path + "/" + subdirectory) }
+                    } finally { active-- }
+                }
+            }
+            for (error in listOf(IOException("interrupted"), CancellationException("cancelled"))) {
+                failure = error
+                val thrown = runCatching { sync.synchronize(1, remote, transport) }.exceptionOrNull()
+                assertTrue(error.javaClass.isInstance(thrown))
+                assertEquals(0, active)
+                assertEquals(before, MdbxSyncStateStore(dao).read(1))
+                assertTrue(memory.segmentReads.isEmpty())
+            }
+            failure = null
+            visited = 0
+            assertEquals(1, sync.synchronize(1, remote, transport).appliedCommits)
+            assertEquals(4, peak)
+            assertEquals(65, visited)
+            assertEquals("c1", engine.checkpoint().commitInventory)
         } finally { root.deleteRecursively() }
     }
 

@@ -14,6 +14,7 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -160,9 +161,11 @@ class GoogleDriveAuthManager(context: Context) {
     }
 
     private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
-        addOnSuccessListener { result -> continuation.resume(result) }
-        addOnFailureListener { error -> continuation.resumeWithException(error) }
-        addOnCanceledListener {
+        // Completing authorization must not wait for the editor or list to finish rendering.
+        val executor = Dispatchers.IO.asExecutor()
+        addOnSuccessListener(executor) { result -> continuation.resume(result) }
+        addOnFailureListener(executor) { error -> continuation.resumeWithException(error) }
+        addOnCanceledListener(executor) {
             continuation.resumeWithException(IllegalStateException(strings.get(R.string.cloud_message_google_cancelled)))
         }
     }

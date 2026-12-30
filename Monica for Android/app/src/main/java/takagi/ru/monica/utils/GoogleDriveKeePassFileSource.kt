@@ -3,6 +3,7 @@ package takagi.ru.monica.utils
 import android.content.Context
 import java.io.IOException
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeepassRemoteSource
 import takagi.ru.monica.keepass.KeePassSourceChangedException
@@ -50,6 +51,12 @@ class GoogleDriveKeePassFileSource(
     override suspend fun write(bytes: ByteArray, expectedVersion: String?): FileSourceWriteResult =
         writeGuarded(bytes, expectedVersion) {}
 
+    internal suspend fun prepareWrite(expectedVersion: String?, beforeProbe: suspend () -> Unit) {
+        if (!itemId.isNullOrBlank() && !expectedVersion.isNullOrBlank()) {
+            files.prepareKdbxWrite(itemId, expectedVersion, beforeProbe)
+        }
+    }
+
     internal suspend fun writeGuarded(
         bytes: ByteArray, expectedVersion: String?, beforeWrite: suspend () -> Unit,
     ): FileSourceWriteResult {
@@ -77,9 +84,12 @@ class GoogleDriveKeePassFileSource(
         val parent = normalizeOptionalRemotePath(parentPath)
         return files.folder(directory(parent,parentId),name.trim()).entry(parent)
     }
-    suspend fun createFileInDirectory(parentPath: String?,name: String,bytes: ByteArray = byteArrayOf(),parentId: String? = null): FileSourceEntry {
+    suspend fun createFileInDirectory(
+        parentPath: String?, name: String, bytes: ByteArray = byteArrayOf(), parentId: String? = null,
+        preparationScope: CoroutineScope? = null, beforeWrite: () -> Unit = {},
+    ): FileSourceEntry {
         val parent = normalizeOptionalRemotePath(parentPath)
-        return files.createKdbx(directory(parent,parentId),name.trim(),bytes).entry(parent)
+        return files.createKdbx(directory(parent, parentId), name.trim(), bytes, preparationScope, beforeWrite).entry(parent)
     }
     companion object {
         internal fun normalizeRemotePath(remotePath: String, strings: StringResolver): String {

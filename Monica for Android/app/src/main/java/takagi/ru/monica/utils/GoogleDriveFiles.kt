@@ -11,7 +11,10 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -43,7 +46,7 @@ internal class GoogleDriveHttpException(val statusCode: Int, message: String, va
 internal class GoogleDriveFiles internal constructor(
     private val account: String, private val strings: StringResolver,
     private val token: suspend () -> String, private val invalidate: suspend (String) -> Unit,
-    private val origin: HttpUrl, private val http: OkHttpClient = client,
+    val origin: HttpUrl, private val http: OkHttpClient = client,
     private val appContext: Context? = null,
 ) {
     private constructor(context: Context, account: String, auth: GoogleDriveAuthManager) : this(
@@ -63,7 +66,9 @@ internal class GoogleDriveFiles internal constructor(
     // Consume and close the body inside the callback. Cancelling the coroutine also cancels a blocked body read.
     private suspend fun <T> send(request: Request, beforeSend: suspend () -> Unit = {}, consume: (Response) -> T): T {
         for (attempt in 0..1) {
+            val started = System.nanoTime()
             val access = token()
+            val authorized = System.nanoTime()
             beforeSend()
             try {
                 return suspendCancellableCoroutine { c ->
@@ -83,6 +88,19 @@ internal class GoogleDriveFiles internal constructor(
             } catch (e: GoogleDriveHttpException) {
                 if (e.statusCode != 401 || attempt != 0) throw e
                 invalidate(access) // only a definite unauthorized response is replayed, never a disconnect
+            } finally {
+                if (BuildConfig.DEBUG && appContext != null) {
+                    val operation = when {
+                        request.url.queryParameter("q") != null -> "list"
+                        request.url.queryParameter("alt") != null -> "media"
+                        request.url.queryParameter("uploadType") != null -> "upload"
+                        request.url.encodedPath.endsWith("/generateIds") -> "ids"
+                        else -> "metadata"
+                    }
+                    val authMs = (authorized - started) / 1_000_000
+                    val requestMs = (System.nanoTime() - authorized) / 1_000_000
+                    Log.d("MonicaSyncDiag", "drive-http " + request.method + " $operation authMs=$authMs requestMs=$requestMs")
+                }
             }
         }
         error("unreachable")
@@ -154,18 +172,35 @@ internal class GoogleDriveFiles internal constructor(
         search("${nameQuery(parentId, name)} and trashed = false", single = true).singleOrNull()
 
     /** Resolve several exact names in one paginated query. A missing parent is never evidence of absence. */
-    suspend fun children(keys: List<Pair<String, String>>): Map<Pair<String, String>, DriveItem?> {
-        require(keys.isNotEmpty())
-        val query = keys.distinct().joinToString(" or ") { (parent, name) -> "(${nameQuery(parent, name)})" }
-        val result = mutableMapOf<Pair<String, String>, DriveItem>()
+    suspend fun children(keys: List<Pair<String, String>>): Map<Pair<String, String>, DriveItem?> =
+        lookup(keys, emptySet()).named
+
+    data class DirectoryBatch(
+        val named: Map<Pair<String, String>, DriveItem?>,
+        val listings: Map<String, List<DriveItem>>,
+    )
+
+    /** Query named anchors and a bounded set of possible descendants in one paginated search. */
+    suspend fun lookup(keys: List<Pair<String, String>>, parents: Set<String>): DirectoryBatch {
+        require(keys.isNotEmpty() && keys.none { it.first in parents })
+        val terms = keys.distinct().map { (parent, name) -> "(" + nameQuery(parent, name) + ")" } +
+            parents.map { "'${safeId(it)}' in parents" }
+        val query = terms.joinToString(" or ")
+        val named = mutableMapOf<Pair<String, String>, DriveItem>()
+        val listings = parents.associateWith { mutableListOf<DriveItem>() }
         for (item in search("trashed = false and ($query)")) {
             val parent = item.parents.singleOrNull() ?: unconfirmed()
+            val listing = listings[parent]
+            if (listing != null) {
+                listing += item
+                continue
+            }
             // Drive expands the root alias to its concrete ID in the response.
             val key = (parent to item.name).takeIf { it in keys } ?: ("root" to item.name)
             if (key !in keys) unconfirmed()
-            if (result.put(key, item) != null) throw IOException(strings.get(R.string.drive_duplicate_name))
+            if (named.put(key, item) != null) throw IOException(strings.get(R.string.drive_duplicate_name))
         }
-        return keys.associateWith { result[it] }
+        return DirectoryBatch(keys.associateWith { named[it] }, listings)
     }
 
     suspend fun reserveIds(count: Int): List<String> {
@@ -212,11 +247,12 @@ internal class GoogleDriveFiles internal constructor(
         create(parentId, name, file.asRequestBody(BINARY.toMediaType()), file.inputStream().use { it.hash() },
             kind, allowMultipart = allowMultipart)
     }
-    suspend fun uploadReserved(id: String, parent: String, name: String, file: File): DriveItem =
-        withContext(Dispatchers.IO) {
-            create(parent, name, file.asRequestBody(BINARY.toMediaType()), file.inputStream().use { it.hash() },
-                null, allowMultipart = true, allocatedId = id)
-        }
+    suspend fun uploadReserved(
+        id: String, parent: String, name: String, file: File, groupedNameCheck: Boolean = false,
+    ): DriveItem = withContext(Dispatchers.IO) {
+        create(parent, name, file.asRequestBody(BINARY.toMediaType()), file.inputStream().use { it.hash() },
+            null, allowMultipart = true, allocatedId = id, groupedNameCheck = groupedNameCheck)
+    }
 
     // Each backup has its own random name and preallocated ID. No lookup by name is needed to create it.
     suspend fun uploadBackup(parent: String, file: File, automatic: Boolean, kind: String, hash: String,
@@ -236,13 +272,29 @@ internal class GoogleDriveFiles internal constructor(
         if (child(parent, name) != null) throw IOException(strings.get(R.string.cloud_message_item_exists))
     }
 
-    suspend fun createKdbx(parent: String, name: String, bytes: ByteArray): DriveItem = coroutineScope {
+    suspend fun createKdbx(
+        parent: String, name: String, bytes: ByteArray,
+        preparationScope: CoroutineScope? = null, beforeWrite: () -> Unit = {},
+    ): DriveItem = coroutineScope {
         validateName(name)
         val ids = async { reserveIds(1) }
         requireAvailableName(parent, name)
+        val id = ids.await().single()
+        beforeWrite()
+        // Only an explicit new-vault operation opts in. Probe a disposable file while the
+        // new vault uploads. The first edit still needs a validator for the vault itself.
+        preparationScope?.launch(Dispatchers.IO) {
+            try {
+                requireConditionalWrites { beforeWrite() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A transient failure is retried by the next edit. Unsupported writes stay blocked.
+            }
+        }
         create(parent, name, bytes.toRequestBody(BINARY.toMediaType()),
             MessageDigest.getInstance("SHA-256").digest(bytes).hex(), null,
-            allowMultipart = true, allocatedId = ids.await().single())
+            allowMultipart = true, allocatedId = id, beforeWrite = beforeWrite)
     }
 
     private suspend fun resumableRequest(meta: JsonObject, body: RequestBody, beforeWrite: () -> Unit): Request {
@@ -255,7 +307,7 @@ internal class GoogleDriveFiles internal constructor(
     }
     private suspend fun create(parent: String,name: String,body: RequestBody,hash: String,kind: String?,
         uniqueBackup: Boolean = false, allowMultipart: Boolean = uniqueBackup, allocatedId: String? = null,
-        beforeWrite: () -> Unit = {}): DriveItem {
+        groupedNameCheck: Boolean = false, beforeWrite: () -> Unit = {}): DriveItem {
         validateName(name)
         if (!uniqueBackup && allocatedId == null) requireAvailableName(parent, name)
         val meta = newMetadata(allocatedId ?: reserveIds(1).single(), parent, name, kind, folder = false)
@@ -277,11 +329,11 @@ internal class GoogleDriveFiles internal constructor(
             catch (_: IOException) { unconfirmed() }
         }
         if (item.id != meta.text("id") || item.size != body.contentLength() || item.sha256 != hash || item.kind != kind) unconfirmed()
-        if (uniqueBackup && (item.folder || item.name != name)) unconfirmed()
-        // Drive returns a concrete ID for the root alias. Confirm membership by query in that case.
-        if (uniqueBackup && parent != "root") {
+        if ((uniqueBackup || groupedNameCheck) && (item.folder || item.name != name)) unconfirmed()
+        // The bootstrap's final grouped query checks both anchors, including the concrete root ID.
+        if ((uniqueBackup || groupedNameCheck) && parent != "root") {
             if (item.parents.singleOrNull() != parent) unconfirmed()
-        } else if (child(parent,name)?.id != item.id) unconfirmed()
+        } else if (!groupedNameCheck && child(parent,name)?.id != item.id) unconfirmed()
         return item
     }
     private fun media(id: String) = Request.Builder().url(fileUrl(id,"alt" to "media")).build()
@@ -293,7 +345,10 @@ internal class GoogleDriveFiles internal constructor(
     }
 
     /** An exact-name lookup already returned the pre-download revision and digest. */
-    suspend fun download(item: DriveItem, to: File) = withContext(Dispatchers.IO) {
+    suspend fun download(
+        item: DriveItem, to: File, verifyListedPath: Boolean = false,
+        recheckImmutable: (suspend () -> DriveItem)? = null,
+    ) = withContext(Dispatchers.IO) {
         val id = item.id
         val before = if (item.version.isNullOrBlank() || item.sha256 == null || item.size == null) metadata(id) else item
         if (before.id != id || before.folder || before.version.isNullOrBlank() ||
@@ -309,9 +364,23 @@ internal class GoogleDriveFiles internal constructor(
                 }
             }
             if (hash != expected || temp.length() != before.size) conflict()
-            val after = metadata(id)
-            if (after.id != id || after.folder || after.version != before.version ||
-                after.size != before.size || after.sha256 != expected) conflict()
+            // A listed segment needs a fresh full path check after the transfer. That query
+            // also supplies the current revision and digest, replacing a separate metadata GET.
+            val after = if (verifyListedPath) requireNotNull(recheckImmutable).invoke() else metadata(id)
+            if (verifyListedPath && (after.name != item.name || after.parents != item.parents)) conflict()
+            if (after.id != id || after.folder || after.size != before.size || after.sha256 != expected) conflict()
+            if (after.version != before.version) {
+                // Drive can advance an immutable MDBX object's metadata immediately after publication.
+                // Require the same bytes, location and a second observation of the newer revision.
+                val previous = before.version.toLongOrNull() ?: conflict()
+                val current = after.version?.toLongOrNull() ?: conflict()
+                if (current <= previous || after.name != before.name || after.parents != before.parents) conflict()
+                val confirmed = if (verifyListedPath) metadata(id) else recheckImmutable?.invoke() ?: conflict()
+                if (confirmed.id != id || confirmed.folder || confirmed.version != after.version ||
+                    confirmed.name != after.name || confirmed.parents != after.parents ||
+                    confirmed.size != before.size || confirmed.sha256 != expected) conflict()
+                if (BuildConfig.DEBUG && appContext != null) Log.d("MonicaSyncDiag", "drive-mdbx immutable=metadata-advanced")
+            }
             currentCoroutineContext().ensureActive()
             Files.move(temp.toPath(),to.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
             Unit
@@ -389,7 +458,7 @@ internal class GoogleDriveFiles internal constructor(
 
     // Drive v3 exposes no documented file ETag. Before trusting v2 media PUT, exercise its exact
     // endpoint on our own disposable object. Servers that ignore If-Match never receive vault bytes.
-    private suspend fun requireConditionalWrites() {
+    private suspend fun requireConditionalWrites(beforeProbe: suspend () -> Unit = {}) {
         val key = origin to account
         capabilityLock.withLock {
             val previous = capabilities[key]
@@ -402,6 +471,7 @@ internal class GoogleDriveFiles internal constructor(
                 capabilities[key] = saved
                 return
             }
+            beforeProbe()
             if (!probeConditionalWrites()) {
                 capabilities[key] = UNSUPPORTED
                 throw IOException(strings.get(R.string.drive_conditional_unavailable))
@@ -415,8 +485,10 @@ internal class GoogleDriveFiles internal constructor(
 
     private suspend fun probeConditionalWrites(): Boolean {
         val probeId = reserveIds(1).single()
-        val probe = createProbe(probeId)
+        // If the editor closes during the insert, still obtain the receipt and remove our file.
+        val probe = withContext(NonCancellable) { createProbe(probeId) }
         return try {
+            currentCoroutineContext().ensureActive()
             val initialTag = probe.strongTag()
             val initialVersion = probe.text("version")
             val first = if (initialTag != null && !initialVersion.isNullOrBlank()) {
@@ -461,14 +533,27 @@ internal class GoogleDriveFiles internal constructor(
         return item
     }
 
-    private suspend fun replaceConditionally(
-        id: String, expectedVersion: String, body: RequestBody, beforeWrite: suspend () -> Unit = {},
-    ): JsonObject {
+    private suspend fun writeCondition(id: String, expectedVersion: String): Validator {
         // Only reuse a server-issued condition for this exact revision. Drive still arbitrates every PUT.
         val key = WriteKey(origin, account, id)
         val current = lastWrite?.takeIf { it.first == key && it.second.version == expectedVersion }?.second
             ?: validator(id).also { traceWrite("validator=fetched") }
         if (expectedVersion != current.version && expectedVersion != current.etag) conflict()
+        return current
+    }
+
+    /** Prepare only the account capability and exact revision. A future PUT still needs its own guard. */
+    suspend fun prepareKdbxWrite(id: String, expectedVersion: String, beforeProbe: suspend () -> Unit) {
+        val condition = writeCondition(id, expectedVersion)
+        if (condition.version.toLongOrNull() == null) unconfirmed()
+        lastWrite = WriteKey(origin, account, id) to condition
+        requireConditionalWrites(beforeProbe)
+    }
+
+    private suspend fun replaceConditionally(
+        id: String, expectedVersion: String, body: RequestBody, beforeWrite: suspend () -> Unit = {},
+    ): JsonObject {
+        val current = writeCondition(id, expectedVersion)
         val previousVersion = current.version.toLongOrNull() ?: unconfirmed()
         withContext(Dispatchers.IO) { requireConditionalWrites() }
         currentCoroutineContext().ensureActive()

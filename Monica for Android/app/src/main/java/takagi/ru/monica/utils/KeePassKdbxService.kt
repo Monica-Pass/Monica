@@ -101,6 +101,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -7856,6 +7858,25 @@ class KeePassKdbxService(
         )
     }
 
+    /** Only an explicit editor for a writable, unlocked Drive vault may start a disposable probe. */
+    internal suspend fun prepareDrivePasswordEdit(databaseId: Long) {
+        val scope = nativeRecordCountCache.capture(databaseId)
+        if (!scope.authorized || !isDatabaseUnlocked(databaseId) || isDatabaseReadOnly(databaseId)) return
+        val database = dao.getDatabaseById(databaseId) ?: return
+        if (database.sourceType != KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE) return
+        val sourceId = database.sourceId ?: return
+        val db = PasswordDatabase.getDatabase(context)
+        val state = db.keepassRemoteSyncStateDao().getState(databaseId) ?: return
+        if (state.syncPhase == KeePassSyncPhase.CONFLICT || database.lastSyncStatus == KeePassSyncStatus.CONFLICT) return
+        val source = db.keepassRemoteSourceDao().getSourceById(sourceId) ?: return
+        val drive = createRemoteFileSource(database, source) as? GoogleDriveKeePassFileSource ?: return
+        drive.prepareWrite(state.remoteEtag ?: state.remoteVersionToken) {
+            checkSyncRegistration(scope, database)
+            check(isDatabaseUnlocked(databaseId))
+            accessPolicy.requireWritable(databaseId)
+        }
+    }
+
     suspend fun flushPendingRemoteUpload(databaseId: Long): Boolean = withContext(Dispatchers.IO) {
         val scope = nativeRecordCountCache.capture(databaseId)
         if (!scope.authorized) return@withContext false
@@ -7914,12 +7935,24 @@ class KeePassKdbxService(
             val fileSource = createRemoteFileSource(database, remoteSource)
             conflictFileSource = fileSource
             boundItemId = remoteSource.itemId
-            val (workingDatabase, credentials) = decodeDatabaseWithFallback(
-                workingBytes, buildCredentials(database), "worker-local"
-            )
+            val expectedVersion = syncState?.remoteEtag ?: syncState?.remoteVersionToken
+            val (workingDatabase, credentials) = coroutineScope {
+                // Recovery can run without an editor. Overlap Drive setup with local verification,
+                // but never send the working copy until the entire encrypted file has decoded.
+                if (fileSource is GoogleDriveKeePassFileSource && !syncState?.baseHash.isNullOrBlank()) {
+                    launch {
+                        try {
+                            fileSource.prepareWrite(expectedVersion) { checkSyncRegistration(scope, database) }
+                        } catch (_: KeePassSourceChangedException) {
+                            // writeWorkingCopy handles a moved revision, including lost receipts.
+                        }
+                    }
+                }
+                decodeDatabaseWithFallback(workingBytes, buildCredentials(database), "worker-local")
+            }
             progress?.report(VaultSyncStep.UPLOAD)
             val written = fileSource.writeWorkingCopy(
-                workingBytes, workingHash, syncState?.baseHash, syncState?.remoteEtag ?: syncState?.remoteVersionToken,
+                workingBytes, workingHash, syncState?.baseHash, expectedVersion,
                 remoteSource.itemId, strings, beforeWrite = { checkSyncRegistration(scope, database) }
             )
             progress?.report(VaultSyncStep.VERIFY)
