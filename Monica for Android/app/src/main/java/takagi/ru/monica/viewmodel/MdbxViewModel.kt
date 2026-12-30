@@ -1830,7 +1830,7 @@ class MdbxViewModel(
         val drive = googleParentId?.let { parent -> GoogleDriveMdbxRemoteTransport(
             GoogleDriveFiles(context, accountId), accountId, parent, remotePath, null, null, creating = true) }
         val transport = drive ?: OneDriveMdbxRemoteTransport(context, accountId)
-        transport.testConnection()
+        if (drive == null) transport.testConnection()
         val credential = buildCredential(unlockMethod, masterPassword, keyFile)
         val protectedCredential = protectMdbxCredential(tigaMode, credential)
         val localVaultFile = mdbx2Repository.createInitializedVaultFile(tigaMode, credential)
@@ -1896,10 +1896,10 @@ class MdbxViewModel(
         require(masterPassword.isNotBlank()) { "MDBX2 requires a master password" }
         val displayName = name.trim().ifBlank { throw IllegalArgumentException("Vault name cannot be empty") }
         val normalizedRemotePath = MdbxRemoteSyncPaths.normalizePath(remoteFilePath)
-        val drive = googleParentId?.let { parent -> GoogleDriveMdbxRemoteTransport.open(
-            context, accountId, parent, normalizedRemotePath, requireNotNull(googleFileId)) }
+        val drive = googleParentId?.let { parent -> GoogleDriveMdbxRemoteTransport(
+            GoogleDriveFiles(context, accountId), accountId, parent, normalizedRemotePath, requireNotNull(googleFileId), null) }
         val transport = drive ?: OneDriveMdbxRemoteTransport(context, accountId)
-        // Drive.open already checked both anchors. The download verifies them again before reading.
+        // The bootstrap download resolves the sidecar together with the selected file.
         if (drive == null) transport.testConnection()
         val localVaultFile = File(
             File(context.filesDir, "mdbx2").also { check(it.exists() || it.mkdirs()) },
@@ -5051,7 +5051,8 @@ class MdbxViewModel(
             }
             MdbxSourceType.REMOTE_GOOGLE_DRIVE -> {
                 val binding = GoogleMdbxBinding.decode(securityManager.decryptData(requireNotNull(source.usernameEncrypted)))
-                GoogleDriveMdbxRemoteTransport.bound(context, binding, remotePath)
+                GoogleDriveMdbxRemoteTransport.bound(context, binding, remotePath,
+                    pendingUpload = database.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name)
             }
             MdbxSourceType.REMOTE_ONEDRIVE -> {
                 val accountId = source.usernameEncrypted?.let(securityManager::decryptData)

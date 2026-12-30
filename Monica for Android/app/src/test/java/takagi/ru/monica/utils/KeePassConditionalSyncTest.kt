@@ -3,6 +3,7 @@ package takagi.ru.monica.utils
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
+import takagi.ru.monica.keepass.GoogleDriveKeePassRevision
 import takagi.ru.monica.keepass.KeePassSourceChangedException
 
 class KeePassConditionalSyncTest {
@@ -14,8 +15,12 @@ class KeePassConditionalSyncTest {
     private class Source(val data: ByteArray, val changeOnRead: Boolean = false) : KeePassFileSource {
         val conditions = mutableListOf<String?>()
         var version = "v2"
-        override suspend fun stat() = FileSourceStat(versionToken = version, remoteId = "file", sizeBytes = data.size.toLong())
+        var digest: String? = null
+        var reads = 0
+        override suspend fun stat() = FileSourceStat(versionToken = version, remoteId = "file",
+            sizeBytes = data.size.toLong(), sha256Checksum = digest)
         override suspend fun read(): ByteArray {
+            reads++
             if (changeOnRead) version = "v3"
             return data
         }
@@ -30,6 +35,26 @@ class KeePassConditionalSyncTest {
     }
 
     private suspend fun upload(source: Source) = source.writeWorkingCopy(local, hash(local), hash(base), "v1", "file", strings)
+
+    @Test fun driveAttachmentOnlyReusesBytesOfTheConfirmedCreation() = runTest {
+        val source = Source(base)
+        val before = source.stat()
+        suspend fun attach(expected: ByteArray?) =
+            GoogleDriveKeePassRevision.readForAttachment(source, before, "file", expected, strings)
+        source.digest = hash(base)
+        assertSame(base, attach(base))
+        source.digest = hash(local)
+        assertTrue(runCatching { attach(base) }.exceptionOrNull() is KeePassSourceChangedException)
+        source.digest = hash(base)
+        source.version = "v3"
+        assertTrue(runCatching { attach(base) }.exceptionOrNull() is KeePassSourceChangedException)
+        assertEquals(0, source.reads)
+        source.version = "v2"
+        assertArrayEquals(base, attach(null))
+        source.digest = null
+        assertArrayEquals(base, attach(base))
+        assertEquals(2, source.reads)
+    }
 
     @Test fun creationReadBackRejectsAStableReplacementBeforeRegistration() = runTest {
         val source = Source(base)

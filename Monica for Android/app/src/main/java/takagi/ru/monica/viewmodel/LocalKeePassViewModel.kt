@@ -2012,7 +2012,9 @@ class LocalKeePassViewModel(
                         parentPath = normalizedDirectoryPath,
                         parentId = folderId,
                         name = remoteFileName,
-                        bytes = bytes
+                        bytes = bytes,
+                        preparationScope = viewModelScope,
+                        beforeWrite = { requireGoogleDriveSession(generation) }
                     )
                     attachGoogleDriveDatabaseBlocking(
                         generation = generation,
@@ -3580,11 +3582,7 @@ class LocalKeePassViewModel(
             takagi.ru.monica.utils.FileSourceStat(versionToken = it.versionToken, remoteId = it.id,
                 sizeBytes = it.sizeBytes, isDirectory = it.isDirectory)
         } ?: fileSource.stat()
-        val bytes = fileSource.read()
-        GoogleDriveKeePassRevision.requireStable(before, fileSource.stat(), fileId, bytes.size, strings)
-        if (expectedBytes != null && !bytes.contentEquals(expectedBytes)) {
-            throw takagi.ru.monica.keepass.KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
-        }
+        val bytes = GoogleDriveKeePassRevision.readForAttachment(fileSource, before, fileId, expectedBytes, strings)
         requireGoogleDriveSession(generation)
         val diagnostics = kdbxService.inspectGoogleDriveBytes(bytes, databasePassword, keyFileUri)
         val hash = GoogleDriveKeePassSupport.sha256Hex(bytes)

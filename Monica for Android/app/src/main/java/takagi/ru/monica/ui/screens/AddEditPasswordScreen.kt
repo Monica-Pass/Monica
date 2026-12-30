@@ -509,6 +509,9 @@ fun AddEditPasswordScreen(
         PasswordEditorSourceStatus(passwordId != null && passwordId > 0, sourceFailed || accessRevoked, onNavigateBack)
         return
     }
+    LaunchedEffect(viewModel, nativeDatabaseId, sourceVerified) {
+        if (sourceVerified && nativeDatabaseId != null) viewModel.prepareKeePassPasswordEdit(nativeDatabaseId)
+    }
     // Only fresh entry fields may seed a reopened edit. A saved Android Bundle has no vault revision.
     val draftRegistry = androidx.compose.runtime.saveable.LocalSaveableStateRegistry.current
     CompositionLocalProvider(androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides

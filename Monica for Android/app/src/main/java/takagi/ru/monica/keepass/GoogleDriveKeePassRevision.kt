@@ -7,6 +7,9 @@ import takagi.ru.monica.data.KeepassRemoteSyncState
 import takagi.ru.monica.data.KeePassRemoteProviderType
 import takagi.ru.monica.data.KeepassRemoteSource
 import takagi.ru.monica.utils.FileSourceStat
+import takagi.ru.monica.utils.GoogleDriveKeePassSupport
+import takagi.ru.monica.utils.KeePassFileSource
+import takagi.ru.monica.utils.readStable
 import takagi.ru.monica.utils.StringResolver
 
 internal object GoogleDriveKeePassRevision {
@@ -28,6 +31,24 @@ internal object GoogleDriveKeePassRevision {
         if (state == null || state.hasLocalChanges || state.hasRemoteChanges ||
             state.syncPhase != KeePassSyncPhase.COMPARING || state.baseHash != hash || state.workingHash != hash) return false
         return KeePassSourceSafety.revisionOf(working) == KeePassSourceRevision(hash, stat.sizeBytes)
+    }
+
+    /** Newly created vaults have a verified local ciphertext. An existing vault still needs a full read. */
+    suspend fun readForAttachment(
+        source: KeePassFileSource, before: FileSourceStat, fileId: String,
+        expectedBytes: ByteArray?, strings: StringResolver,
+    ): ByteArray {
+        if (expectedBytes != null) {
+            val current = source.stat()
+            requireStable(before, current, fileId, expectedBytes.size, strings)
+            if (current.sha256Checksum != null) {
+                if (current.sha256Checksum != GoogleDriveKeePassSupport.sha256Hex(expectedBytes)) {
+                    throw KeePassSourceChangedException(strings.get(R.string.cloud_message_remote_changed))
+                }
+                return expectedBytes
+            }
+        }
+        return source.readStable(before, fileId, strings, expectedBytes)
     }
 
     fun requireStable(before: FileSourceStat, after: FileSourceStat, expectedId: String?, byteCount: Int, strings: StringResolver) {

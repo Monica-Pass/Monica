@@ -44,6 +44,12 @@ interface MdbxRemoteTransport {
     ): MdbxRemoteObject
 }
 
+/** Providers that check the binding and transfer a bootstrap in the same operation. */
+internal interface MdbxBootstrapTransport {
+    suspend fun publishBootstrap(path: String, source: File, deviceId: String)
+    suspend fun downloadBootstrap(path: String, destination: File)
+}
+
 /** Continue a single directory walk using a provider-issued directory ID. */
 internal interface MdbxDirectoryReader {
     suspend fun listChildren(parent: MdbxRemoteObject, subdirectory: String? = null): List<MdbxRemoteObject>

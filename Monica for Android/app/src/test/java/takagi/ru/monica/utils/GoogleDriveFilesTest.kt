@@ -260,6 +260,37 @@ class GoogleDriveFilesTest {
             }
         }
     }
+    @Test fun preparingAnEditSharesTheProbeButStillGuardsTheActualPut() = runBlocking {
+        val drive = Drive(probeReceipt = true)
+        server.dispatcher = drive
+        var checked = false
+        files.prepareKdbxWrite("vault", "4") { checked = true }
+        assertTrue(checked && drive.trashed)
+        assertEquals(0, drive.writes)
+        val prepared = server.requestCount
+        val locked = IllegalStateException("locked")
+        val failure = runCatching { files.replace("vault", "4", byteArrayOf(1)) { throw locked } }
+        assertSame(locked, failure.exceptionOrNull())
+        assertEquals(prepared, server.requestCount)
+        drive.vaultRev++
+        val changed = runCatching { files.replace("vault", "4", byteArrayOf(2)) }
+        assertTrue(changed.exceptionOrNull() is KeePassSourceChangedException)
+        assertEquals(prepared + 1, server.requestCount)
+        assertArrayEquals("original".toByteArray(), drive.vaultBytes)
+    }
+
+    @Test fun revokedEditorAndStaleRevisionNeverCreateAProbe() = runBlocking {
+        val drive = Drive()
+        server.dispatcher = drive
+        val failure = runCatching { files.prepareKdbxWrite("vault", "3") { fail() } }
+        assertTrue(failure.exceptionOrNull() is KeePassSourceChangedException)
+        val locked = IllegalStateException("locked")
+        val revoked = runCatching { files.prepareKdbxWrite("vault", "4") { throw locked } }
+        assertSame(locked, revoked.exceptionOrNull())
+        assertEquals(2, server.requestCount)
+        assertNull(drive.probe)
+    }
+
     @Test fun lockDuringProbeStopsTheVaultWriteAfterProbeCleanup() = runBlocking {
         val drive = Drive(probeReceipt = true)
         server.dispatcher = drive
@@ -444,6 +475,42 @@ class GoogleDriveFilesTest {
         assertEquals("multipart", upload.requestUrl!!.queryParameter("uploadType"))
     }
 
+    @Test fun explicitCreationOverlapsProbeAndStillRequiresAVaultValidator() = runBlocking {
+        val drive = Drive(probeReceipt = true)
+        val bytes = byteArrayOf(7)
+        val receipt = item("vault", bytes, 4)
+        val reserved = java.util.concurrent.atomic.AtomicBoolean()
+        val uploaded = java.util.concurrent.atomic.AtomicBoolean()
+        val both = java.util.concurrent.CountDownLatch(2)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl!!.encodedPath
+                if (path.endsWith("/generateIds") && reserved.compareAndSet(false, true)) {
+                    return reply("""{"ids":["vault"]}""")
+                }
+                if (path == "/drive/v3/files") {
+                    return if (uploaded.get()) reply("""{"files":[$receipt]}""") else reply("""{"files":[]}""")
+                }
+                if (path == "/upload/drive/v3/files" || path == "/drive/v2/files") {
+                    both.countDown()
+                    if (!both.await(3, TimeUnit.SECONDS)) return code(400)
+                }
+                if (path == "/upload/drive/v3/files") {
+                    uploaded.set(true)
+                    return reply(receipt)
+                }
+                return drive.dispatch(request)
+            }
+        }
+        coroutineScope { files.createKdbx("root", "vault.kdbx", bytes, preparationScope = this) }
+        assertTrue(drive.trashed)
+        assertEquals(0, drive.writes)
+        val count = server.requestCount
+        files.replace("vault", "4", byteArrayOf(8))
+        assertEquals(count + 2, server.requestCount)
+        assertEquals(1, drive.writes)
+    }
+
     @Test fun reservedIdDoesNotAllowUploadingOverAnExistingName() = runBlocking {
         val existing = item("existing", byteArrayOf(1))
         server.dispatcher = object : Dispatcher() {
@@ -453,7 +520,7 @@ class GoogleDriveFilesTest {
                 else -> reply("""{"files":[$existing]}""")
             }
         }
-        val failure = runCatching { files.createKdbx("root", "vault.kdbx", byteArrayOf(2)) }.exceptionOrNull()
+        val failure = runCatching { files.createKdbx("root", "vault.kdbx", byteArrayOf(2), preparationScope = this) }.exceptionOrNull()
         assertTrue(failure is java.io.IOException)
         val requests = List(server.requestCount) { server.takeRequest() }
         assertTrue(requests.any { it.requestUrl!!.encodedPath == "/drive/v3/files" })

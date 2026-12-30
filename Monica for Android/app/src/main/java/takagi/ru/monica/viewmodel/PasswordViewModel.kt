@@ -1947,6 +1947,21 @@ class PasswordViewModel internal constructor(
         syncKeePassDatabase(databaseId, forceRefresh = forceRefresh)
     }
 
+    internal fun prepareKeePassPasswordEdit(databaseId: Long) {
+        if (appContext == null || localKeePassDatabaseDao == null || !SessionManager.isUnlocked.value) return
+        val generation = SessionManager.lockGeneration.value
+        viewModelScope.launch(Dispatchers.IO) {
+            if (SessionManager.lockGeneration.value != generation) return@launch
+            try {
+                KeePassKdbxService(appContext, localKeePassDatabaseDao, securityManager).prepareDrivePasswordEdit(databaseId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Offline editing stays available. The durable upload performs its own checks.
+            }
+        }
+    }
+
     internal suspend fun reloadNativeKeePassFile(databaseId: Long) {
         val store = requireNotNull(monicaKeePassStore)
         if (localKeePassDatabaseDao?.getDatabaseById(databaseId)?.isRemoteSource() == true) {
