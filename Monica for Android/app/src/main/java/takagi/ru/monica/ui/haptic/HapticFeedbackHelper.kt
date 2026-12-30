@@ -105,9 +105,9 @@ class HapticFeedbackHelper(
         performSliderTick()
     }
 
-    /** Keep the original 50 ms pulse, with one beat per countdown second. */
     fun performCountdownTick() {
-        performCustomVibration(duration = if (strength >= 2) 70L else 50L)
+        if (!isAvailable) return
+        vibrator?.vibrate(VibrationEffect.createWaveform(VibrationPatterns.TICK, -1))
     }
 
     /**
