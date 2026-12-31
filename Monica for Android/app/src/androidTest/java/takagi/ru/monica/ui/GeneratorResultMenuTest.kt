@@ -1,6 +1,7 @@
 package takagi.ru.monica.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
 import java.io.File
@@ -23,12 +24,32 @@ class GeneratorResultMenuTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Before fun openSyntheticSession() {
-        check(android.os.Process.myUid() / 100000 > 0)
+        val isolated = InstrumentationRegistry.getArguments().getString("isolatedPackage")
+        check(android.os.Process.myUid() / 100000 > 0 ||
+            (context.packageName.endsWith(".pickertest") && isolated == context.packageName))
         SessionManager.attachAppContext(context)
         SessionManager.markUnlocked()
     }
 
     @After fun closeSyntheticSession() { SessionManager.markLocked() }
+
+    @Test fun menuFollowsTapsAcrossTheResultCard() {
+        compose.setContent {
+            MaterialTheme { ResultCard("Synthetic", onCopy = {}) }
+        }
+        val card = compose.onNodeWithTag("generator_result")
+        fun openAt(fraction: Float): Float {
+            card.performTouchInput { click(Offset(width * fraction, height * 0.7f)) }
+            val popup = compose.onNodeWithTag("generator_result_menu").assertIsDisplayed()
+            val x = popup.fetchSemanticsNode().positionOnScreen.x
+            androidx.test.espresso.Espresso.pressBack()
+            compose.onNode(isPopup()).assertDoesNotExist()
+            return x
+        }
+        val left = openAt(0.08f)
+        val right = openAt(0.92f)
+        assertTrue("The popup should follow the tap across the card", right > left)
+    }
 
     @Test fun everyTextResultCopiesWholeValueAndOffersBothDraftFields() {
         val result = androidx.compose.runtime.mutableStateOf("symbols-%42-".repeat(16))

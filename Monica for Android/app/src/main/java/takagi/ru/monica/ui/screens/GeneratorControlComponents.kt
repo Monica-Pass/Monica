@@ -87,10 +87,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.LocalReduceAnimations
+import takagi.ru.monica.ui.components.FieldMenuAction
+import takagi.ru.monica.ui.components.TouchFieldMenu
 import takagi.ru.monica.ui.components.GroupedItemDefaults
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.components.MonicaExpandableContent
@@ -747,169 +750,49 @@ internal fun GeneratorSymbolRulesCard(
     }
 }
 
-/**
- * Expressive two-group anchored popup menu for generated text results.
- * Action names and icons are self-sufficient; never repeats the generated secret inside labels.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Only action labels belong in the popup. The card owns the generated value. */
 @Composable
 internal fun GeneratorResultActionMenu(
-    expanded: Boolean,
+    anchor: IntOffset,
     onDismiss: () -> Unit,
     onCopy: () -> Unit,
     onCreateUsername: (() -> Unit)?,
     onCreatePassword: (() -> Unit)?,
 ) {
-    val density = LocalDensity.current
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val menuWidth = (configuration.screenWidthDp * 0.78f).dp.coerceIn(244.dp, 324.dp)
-    val hasCreateActions = onCreateUsername != null || onCreatePassword != null
-    val groupCount = if (hasCreateActions) 2 else 1
-    val positionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
-        dropdownMenuAnchorPosition = MenuAnchorPosition.Below,
-        offset = DpOffset(0.dp, 6.dp),
+    val copy = FieldMenuAction(
+        id = "copy",
+        label = stringResource(R.string.copy),
+        icon = Icons.Rounded.ContentCopy,
+        testTag = "generator_result_menu_copy",
+        onClick = onCopy,
     )
-
-    DropdownMenuPopup(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        popupPositionProvider = positionProvider,
-    ) {
-        val popupDensity = LocalDensity.current
-        val maxHeight = with(density) {
-            with(popupDensity) {
-                (LocalConfiguration.current.screenHeightDp.dp - 96.dp).coerceAtLeast(120.dp).toPx()
-            }.toDp()
-        }
-        CompositionLocalProvider(
-            LocalDensity provides density,
-            LocalContext provides context,
-            LocalConfiguration provides configuration,
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(menuWidth)
-                    .heightIn(max = maxHeight)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                    .testTag("generator_result_menu"),
-            ) {
-                DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShape(index = 0, count = groupCount),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    DropdownMenuItem(
-                        onClick = {
-                            onDismiss()
-                            onCopy()
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(R.string.copy),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        },
-                        shape = MenuDefaults.standaloneItemShape,
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentCopy,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        },
-                        colors = MenuDefaults.itemColors(
-                            textColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("generator_result_menu_copy"),
-                    )
-                }
-
-                if (hasCreateActions) {
-                    Spacer(Modifier.height(6.dp))
-                    val hasBoth = onCreateUsername != null && onCreatePassword != null
-                    DropdownMenuGroup(
-                        shapes = MenuDefaults.groupShape(index = 1, count = 2),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 6.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        onCreateUsername?.let { create ->
-                            DropdownMenuItem(
-                                onClick = {
-                                    onDismiss()
-                                    create()
-                                },
-                                text = {
-                                    Text(
-                                        text = stringResource(R.string.generator_create_username),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                },
-                                shape = if (hasBoth) {
-                                    MenuDefaults.leadingItemShape
-                                } else {
-                                    MenuDefaults.standaloneItemShape
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PersonAdd,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                },
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("generator_result_menu_create_username"),
-                            )
-                        }
-                        onCreatePassword?.let { create ->
-                            DropdownMenuItem(
-                                onClick = {
-                                    onDismiss()
-                                    create()
-                                },
-                                text = {
-                                    Text(
-                                        text = stringResource(R.string.generator_create_password),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                },
-                                shape = if (hasBoth) {
-                                    MenuDefaults.trailingItemShape
-                                } else {
-                                    MenuDefaults.standaloneItemShape
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Password,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                },
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("generator_result_menu_create_password"),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    val createActions = listOfNotNull(
+        onCreateUsername?.let { create ->
+            FieldMenuAction(
+                id = "create_username",
+                label = stringResource(R.string.generator_create_username),
+                icon = Icons.Rounded.PersonAdd,
+                testTag = "generator_result_menu_create_username",
+                onClick = create,
+            )
+        },
+        onCreatePassword?.let { create ->
+            FieldMenuAction(
+                id = "create_password",
+                label = stringResource(R.string.generator_create_password),
+                icon = Icons.Rounded.Password,
+                testTag = "generator_result_menu_create_password",
+                onClick = create,
+            )
+        },
+    )
+    TouchFieldMenu(
+        anchor = anchor,
+        title = stringResource(R.string.generator_result),
+        groups = listOf(listOf(copy), createActions),
+        onDismiss = onDismiss,
+        popupTestTag = "generator_result_menu",
+    )
 }
 
 internal fun generatorModeIcon(type: GeneratorType): ImageVector = when (type) {

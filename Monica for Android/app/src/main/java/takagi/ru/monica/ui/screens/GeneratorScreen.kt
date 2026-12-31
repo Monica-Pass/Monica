@@ -2,6 +2,8 @@ package takagi.ru.monica.ui.screens
 
 import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.components.animateMonicaContentSize
+import takagi.ru.monica.ui.components.observeWindowTouchPoint
+import takagi.ru.monica.ui.components.rememberTouchPressLocation
 import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
@@ -75,6 +77,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -1627,12 +1630,10 @@ internal fun ResultCard(
 ) {
     val menuLock = rememberGeneratorMenuLockState()
     var showCopied by remember { mutableStateOf(false) }
-    var resultMenu by remember(result, menuLock.lockGeneration) { mutableStateOf(false) }
-    val effectiveResultMenu = resultMenu && !menuLock.locked
-    LaunchedEffect(menuLock.locked) {
-        if (menuLock.locked) {
-            resultMenu = false
-        }
+    val location = rememberTouchPressLocation()
+    val haptic = rememberHapticFeedback()
+    var menuAnchor by remember(result, menuLock.lockGeneration, menuLock.locked) {
+        mutableStateOf<IntOffset?>(null)
     }
     val colorScheme = MaterialTheme.colorScheme
     val progress = compactProgress.coerceIn(0f, 1f)
@@ -1741,11 +1742,17 @@ internal fun ResultCard(
     Box {
     ElevatedCard(
         onClick = {
-            if (!menuLock.locked) {
-                resultMenu = true
+            val point = location.resolveAnchor()
+            location.point = null
+            if (point != null) {
+                menuLock.dispatchIfCurrent {
+                    haptic.performLightClick()
+                    menuAnchor = point
+                }
             }
         },
         modifier = modifier.testTag("generator_result")
+            .observeWindowTouchPoint(location)
             .fillMaxWidth()
             .graphicsLayer { alpha = cardAlpha },
         elevation = CardDefaults.elevatedCardElevation(
@@ -1925,10 +1932,10 @@ internal fun ResultCard(
         }
     }
     if (!menuLock.locked) {
-        key(menuLock.lockGeneration) {
+        menuAnchor?.let { anchor ->
             GeneratorResultActionMenu(
-                expanded = effectiveResultMenu,
-                onDismiss = { resultMenu = false },
+                anchor = anchor,
+                onDismiss = { menuAnchor = null },
                 onCopy = {
                     menuLock.dispatchIfCurrent {
                         onCopy(result)

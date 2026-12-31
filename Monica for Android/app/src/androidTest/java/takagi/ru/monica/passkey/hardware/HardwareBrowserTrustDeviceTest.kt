@@ -107,7 +107,9 @@ class HardwareBrowserTrustDeviceTest {
             }
             waitForRow()
             compose.onNodeWithTag(softwareTag).performScrollTo().performClick()
-            compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.cancel)).performClick()
+            lateinit var cancelLabel: String
+            scenario.onActivity { cancelLabel = it.getString(R.string.cancel) }
+            compose.onNodeWithText(cancelLabel).performClick()
             compose.onNodeWithTag(softwareTag).assertIsOff().performClick()
             compose.onNodeWithTag("trusted-consent-confirm").performClick()
             compose.waitUntil(5000) { browser.packageName in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE) }

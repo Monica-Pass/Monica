@@ -378,77 +378,6 @@ fun TotpCodeCard(
             MaterialTheme.typography.bodySmall.lineHeight.toDp() * infoSlotCount).coerceAtLeast(48.dp)
     }
 
-    val hasContentDetails = showContentDetails || settings.passwordContentEditorEnabled || item.notes.isNotBlank()
-    val moreActions: @Composable () -> Unit = {
-        val press = rememberTouchPressLocation()
-        var menuAnchor by remember(item.id, isSelectionMode) { mutableStateOf<IntOffset?>(null) }
-        val buttonSize = if (compactTile) 32.dp else 48.dp
-        SelectionActionSlot(isSelectionMode, isSelected, { onToggleSelect?.invoke() }, size = buttonSize) {
-            IconButton(
-                modifier = Modifier.size(buttonSize).observeWindowTouchPoint(press),
-                onClick = {
-                    val anchor = press.resolveAnchor()
-                    press.point = null
-                    haptic.performLightClick()
-                    when {
-                        onActionMenuAt != null && anchor != null -> onActionMenuAt(anchor)
-                        onActionMenu != null -> onActionMenu()
-                        else -> menuAnchor = anchor
-                    }
-                },
-            ) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.more_options),
-                    modifier = Modifier.size(if (compactTile) 20.dp else 24.dp),
-                )
-            }
-        }
-        menuAnchor?.let { anchor ->
-            val actions = buildList {
-                if (hasContentDetails) {
-                    add(FieldMenuAction("details", stringResource(R.string.entry_content_details), Icons.Default.Info) {
-                        showContentDetail = true
-                    })
-                }
-                onToggleFavorite?.let { toggle ->
-                    val label = if (item.isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites
-                    val icon = if (item.isFavorite) Icons.Default.FavoriteBorder else Icons.Default.Favorite
-                    add(FieldMenuAction("favorite", stringResource(label), icon) { toggle(item.id, !item.isFavorite) })
-                }
-                onEdit?.let { edit ->
-                    add(FieldMenuAction("edit", stringResource(R.string.edit), Icons.Default.Edit) {
-                        withReadableTotp(edit)
-                    })
-                }
-                onShowQrCode?.let { showQr ->
-                    add(FieldMenuAction("qr", stringResource(R.string.show_qr_code), Icons.Default.QrCode) {
-                        withReadableTotp { showQr(item) }
-                    })
-                }
-            }
-            val ordering = buildList {
-                onMoveUp?.let { move ->
-                    add(FieldMenuAction("up", stringResource(R.string.move_up), Icons.Default.KeyboardArrowUp, onClick = move))
-                }
-                onMoveDown?.let { move ->
-                    add(FieldMenuAction("down", stringResource(R.string.move_down), Icons.Default.KeyboardArrowDown, onClick = move))
-                }
-            }
-            val removal = listOfNotNull(onDelete?.let { delete ->
-                FieldMenuAction("delete", stringResource(R.string.delete), Icons.Default.Delete,
-                    destructive = true, onClick = delete)
-            })
-            TouchFieldMenu(
-                anchor = anchor,
-                title = stringResource(R.string.more_options),
-                groups = listOf(actions, ordering, removal),
-                onDismiss = { menuAnchor = null },
-                popupTestTag = "authenticator_action_popup",
-            )
-        }
-    }
-
     if (compactTile) {
         val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
         val titleStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
@@ -554,7 +483,70 @@ fun TotpCodeCard(
                         }
                     }
 
-                    moreActions()
+                    var expanded by remember(isSelectionMode) { mutableStateOf(false) }
+                    Box {
+                        SelectionActionSlot(isSelectionMode, isSelected, { onToggleSelect?.invoke() }, size = 32.dp) {
+                            IconButton(onClick = { expanded = true }, modifier = Modifier.size(32.dp)) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.more_options),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        if (!isSelectionMode) {
+                            DropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false }
+                            ) {
+                                if (showContentDetails || settings.passwordContentEditorEnabled || item.notes.isNotBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.entry_content_details)) },
+                                        onClick = { expanded = false; showContentDetail = true },
+                                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                                    )
+                                }
+
+                                onToggleFavorite?.let { toggleFavorite ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(if (item.isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites)) },
+                                        onClick = {
+                                            expanded = false
+                                            toggleFavorite(item.id, !item.isFavorite)
+                                        },
+                                        leadingIcon = { Icon(Icons.Default.Favorite, contentDescription = null) }
+                                    )
+                                }
+                                onEdit?.let { edit ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.edit)) },
+                                        onClick = { expanded = false; withReadableTotp { edit() } },
+                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }
+                                    )
+                                }
+                                onShowQrCode?.let { showQr ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.show_qr_code)) },
+                                        onClick = { expanded = false; withReadableTotp { showQr(item) } },
+                                        leadingIcon = { Icon(Icons.Default.QrCode, contentDescription = null) }
+                                    )
+                                }
+                                onDelete?.let { delete ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.delete)) },
+                                        onClick = { expanded = false; delete() },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 val shouldBlink = hasReadableSecret && remainingSeconds in 1..5 && totpData.otpType != OtpType.HOTP
@@ -830,8 +822,150 @@ fun TotpCodeCard(
                         Spacer(modifier = Modifier.width(4.dp))
                     }
 
-                    if (isSelectionMode || onDelete != null || hasContentDetails) {
-                        moreActions()
+                    val hasMenu = onDelete != null || showContentDetails || settings.passwordContentEditorEnabled || item.notes.isNotBlank()
+                    if (isSelectionMode || hasMenu) {
+                        var expanded by remember(isSelectionMode) { mutableStateOf(false) }
+                        val headerMenuPress = rememberTouchPressLocation()
+                        Box(
+                            modifier = if (onActionMenuAt != null) {
+                                Modifier.observeWindowTouchPoint(headerMenuPress)
+                            } else {
+                                Modifier
+                            }
+                        ) {
+                            SelectionActionSlot(isSelectionMode, isSelected, { onToggleSelect?.invoke() }) {
+                                IconButton(onClick = {
+                                    if (onActionMenuAt != null) {
+                                        val anchor = headerMenuPress.resolveAnchor()
+                                        headerMenuPress.point = null
+                                        haptic.performLightClick()
+                                        if (anchor != null) onActionMenuAt(anchor) else onActionMenu?.invoke()
+                                    } else if (onActionMenu != null) {
+                                        onActionMenu()
+                                    } else {
+                                        expanded = true
+                                    }
+                                }) {
+                                    Icon(
+                                        Icons.Default.MoreVert,
+                                        contentDescription = stringResource(R.string.more_options)
+                                    )
+                                }
+                            }
+                            if (!isSelectionMode) DropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false }
+                            ) {
+                                if (showContentDetails || settings.passwordContentEditorEnabled || item.notes.isNotBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.entry_content_details)) },
+                                        onClick = { expanded = false; showContentDetail = true },
+                                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                                    )
+                                }
+
+                                // 收藏选项
+                                if (onToggleFavorite != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(if (item.isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites)) },
+                                        onClick = {
+                                            expanded = false
+                                            onToggleFavorite(item.id, !item.isFavorite)
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                if (item.isFavorite) Icons.Default.FavoriteBorder else Icons.Default.Favorite,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    )
+                                }
+
+                                // 上移选项
+                                if (onMoveUp != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.move_up)) },
+                                        onClick = {
+                                            expanded = false
+                                            onMoveUp()
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.KeyboardArrowUp,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    )
+                                }
+
+                                // 下移选项
+                                if (onMoveDown != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.move_down)) },
+                                        onClick = {
+                                            expanded = false
+                                            onMoveDown()
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.KeyboardArrowDown,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    )
+                                }
+
+                                // 编辑
+                                if (onEdit != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.edit)) },
+                                        onClick = {
+                                            expanded = false
+                                            withReadableTotp { onEdit() }
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Edit,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    )
+                                }
+
+                                // 显示二维码选项
+                                if (onShowQrCode != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.show_qr_code)) },
+                                        onClick = {
+                                            expanded = false
+                                            withReadableTotp { onShowQrCode(item) }
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.QrCode,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    )
+                                }
+
+                                if (onDelete != null) DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.delete)) },
+                                    onClick = {
+                                        expanded = false
+                                        onDelete()
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
