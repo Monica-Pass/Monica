@@ -73,12 +73,13 @@
     <string name="hardware_key_create_on_key">在物理密钥中创建</string>
     <string name="hardware_key_trusted_browsers">受信任的浏览器与应用</string>
     <string name="hardware_key_trusted_browsers_summary">允许向通行密钥传递网站来源的浏览器与自定义应用</string>
-    <string name="hardware_key_trusted_browsers_hint">只启用你完全信任的浏览器与应用。Monica 会核对已安装应用的单证书签名，并记录你确认时的应用版本。信任绑定到证书的 SHA-256 指纹；签名发生变化后将自动失效并需重新确认。</string>
+    <string name="trusted_apps_guide_title">只启用你信任的浏览器与应用</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica 会核对已安装应用的单证书签名，并记录你确认时的应用版本。信任绑定到证书的 SHA-256 指纹；签名发生变化后将自动失效并需重新确认。</string>
     <string name="hardware_key_trusted_browsers_empty">没有找到浏览器应用</string>
     <string name="hardware_key_trusted_browsers_not_installed">未安装</string>
     <string name="hardware_key_trusted_browsers_current_version">当前版本 %1$s</string>
     <string name="hardware_key_trusted_browsers_trusted_version">已信任版本 %1$s</string>
-    <string name="hardware_key_trusted_browsers_builtin">Monica 内置信任</string>
+    <string name="hardware_key_trusted_browsers_builtin">内置信任</string>
     <string name="hardware_key_trusted_browsers_signature_changed">签名与信任时不同，请重新确认。</string>
     <string name="hardware_key_trusted_browsers_refresh">重新记录当前版本</string>
     <string name="hardware_key_error_not_trusted">此浏览器或应用尚未获准使用物理密钥。如果你信任它，请前往设置 → 自动填充与通行密钥 → 受信任的浏览器与应用，开启物理密钥权限。</string>

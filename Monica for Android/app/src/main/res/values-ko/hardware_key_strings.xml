@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">물리 키에 만들기</string>
     <string name="hardware_key_trusted_browsers">신뢰할 수 있는 브라우저 및 앱</string>
     <string name="hardware_key_trusted_browsers_summary">패스키에 웹사이트 출처를 전달하도록 허용된 브라우저 및 사용자 지정 앱</string>
-    <string name="hardware_key_trusted_browsers_hint">완전히 신뢰하는 브라우저와 앱만 활성화하세요. Monica는 설치된 앱의 단일 서명 인증서를 확인하고 확인 시점의 버전을 기록합니다. 신뢰는 인증서의 SHA-256 지문에 고정되며 서명이 변경되면 다시 확인해야 합니다.</string>
+    <string name="trusted_apps_guide_title">완전히 신뢰하는 브라우저와 앱만 활성화하세요</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica는 설치된 앱의 단일 서명 인증서를 확인하고 확인 시점의 버전을 기록합니다. 신뢰는 인증서의 SHA-256 지문에 고정되며 서명이 변경되면 다시 확인해야 합니다.</string>
     <string name="hardware_key_trusted_browsers_empty">브라우저 앱을 찾을 수 없습니다</string>
     <string name="hardware_key_trusted_browsers_not_installed">설치되지 않음</string>
     <string name="hardware_key_trusted_browsers_current_version">설치됨 %1$s</string>

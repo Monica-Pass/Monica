@@ -82,6 +82,7 @@ internal data class FieldMenuAction(
     val label: String,
     val icon: ImageVector,
     val testTag: String? = null,
+    val destructive: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -390,7 +391,7 @@ internal fun FieldActionsMenuContent(
                                 imageVector = action.icon,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
-                                tint = colors.onSurfaceVariant,
+                                tint = if (action.destructive) colors.error else colors.onSurfaceVariant,
                             )
                         },
                         onClick = { onAction(action) },

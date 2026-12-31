@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Buat pada kunci fisik</string>
     <string name="hardware_key_trusted_browsers">Peramban &amp; aplikasi tepercaya</string>
     <string name="hardware_key_trusted_browsers_summary">Peramban dan aplikasi khusus yang diizinkan meneruskan asal situs web untuk kunci sandi</string>
-    <string name="hardware_key_trusted_browsers_hint">Hanya aktifkan peramban dan aplikasi yang sepenuhnya Anda percaya. Monica memverifikasi sertifikat penandatanganan tunggal dari aplikasi terinstal dan mencatat versinya saat Anda mengonfirmasi. Kepercayaan dikunci ke sidik jari SHA-256 sertifikat; perubahan tanda tangan memerlukan konfirmasi ulang.</string>
+    <string name="trusted_apps_guide_title">Hanya aktifkan peramban dan aplikasi yang sepenuhnya Anda percaya</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica memverifikasi sertifikat penandatanganan tunggal dari aplikasi terinstal dan mencatat versinya saat Anda mengonfirmasi. Kepercayaan dikunci ke sidik jari SHA-256 sertifikat; perubahan tanda tangan memerlukan konfirmasi ulang.</string>
     <string name="hardware_key_trusted_browsers_empty">Tidak ada aplikasi browser ditemukan</string>
     <string name="hardware_key_trusted_browsers_not_installed">Tidak terpasang</string>
     <string name="hardware_key_trusted_browsers_current_version">Terpasang %1$s</string>

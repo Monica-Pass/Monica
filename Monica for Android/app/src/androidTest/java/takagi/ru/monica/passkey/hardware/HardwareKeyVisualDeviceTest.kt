@@ -111,11 +111,51 @@ class HardwareKeyVisualDeviceTest {
         }
         ActivityScenario.launch<TrustedBrowsersActivity>(Intent(context, TrustedBrowsersActivity::class.java)).use { scenario ->
             ready(scenario)
-            compose.waitUntil(5000) { compose.onAllNodesWithTag("trusted-browser-org.mozilla.firefox").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("trusted-browser-org.mozilla.firefox").performScrollTo().assertIsNotEnabled()
+            compose.waitUntil(5000) { compose.onAllNodesWithTag("trusted-browser-builtin-org.mozilla.firefox").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("trusted-browser-builtin-org.mozilla.firefox").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("trusted-browser-org.mozilla.firefox").assertDoesNotExist()
+            compose.onNodeWithTag("trusted-browser-software-org.mozilla.firefox").assertDoesNotExist()
             capture("hardware-334-trusted-browsers")
         }
     }
+    @Test fun trustedAppsShowsSeparateScopesForInstalledBrowser() {
+        configure(Language.CHINESE, ThemeMode.LIGHT)
+        ActivityScenario.launch<TrustedBrowsersActivity>(Intent(context, TrustedBrowsersActivity::class.java)).use { scenario ->
+            ready(scenario)
+            val hardware = "trusted-browser-com.android.chromium"
+            compose.waitUntil(10000) { compose.onAllNodesWithTag(hardware).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(hardware).assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithTag("trusted-browser-software-com.android.chromium").assertIsDisplayed().assertIsEnabled()
+            capture("hardware-334-trusted-browsers")
+        }
+    }
+
+    @Test fun trustedAppsLargeTextKeepsGuideAndDetailsReachable() {
+        configure(Language.CHINESE, ThemeMode.DARK, "1.4")
+        ActivityScenario.launch<TrustedBrowsersActivity>(Intent(context, TrustedBrowsersActivity::class.java)).use { scenario ->
+            ready(scenario)
+            val row = "trusted-browser-row-com.android.chromium"
+            compose.waitUntil(10000) { compose.onAllNodesWithTag(row).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("trust-guide").performClick()
+            var hint = ""
+            scenario.onActivity {
+                assertEquals(1.4f, it.resources.configuration.fontScale, 0.01f)
+                hint = it.getString(R.string.hardware_key_trusted_browsers_hint)
+            }
+            compose.onNodeWithText(hint).assertIsDisplayed()
+            compose.onNodeWithTag("trust-guide").performClick()
+            compose.onNodeWithText(hint).assertDoesNotExist()
+            compose.onNodeWithTag(row).performScrollTo().assertIsDisplayed().performClick()
+            compose.onNodeWithText("SHA-256", substring = true).performScrollTo().assertIsDisplayed()
+            capture("trusted-apps-large-details")
+            instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            compose.waitUntil(5000) { compose.onAllNodesWithText("SHA-256", substring = true).fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag("trusted-browser-software-com.android.chromium").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("trusted-browser-com.android.chromium").performScrollTo().assertIsDisplayed()
+            capture("trusted-apps-large")
+        }
+    }
+
     @Test fun landscapeManagementKeepsConnectionActionReachable() {
         configure(Language.CHINESE, ThemeMode.LIGHT)
         ActivityScenario.launch<HardwareSecurityKeyActivity>(Intent(context, HardwareSecurityKeyActivity::class.java)).use { scenario ->

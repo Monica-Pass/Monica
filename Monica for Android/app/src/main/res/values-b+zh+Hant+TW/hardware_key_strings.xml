@@ -73,12 +73,13 @@
     <string name="hardware_key_create_on_key">在實體金鑰中建立</string>
     <string name="hardware_key_trusted_browsers">受信任的瀏覽器與應用程式</string>
     <string name="hardware_key_trusted_browsers_summary">允許向通行金鑰傳遞網站來源的瀏覽器與自訂應用程式</string>
-    <string name="hardware_key_trusted_browsers_hint">只啟用你完全信任的瀏覽器與應用程式。Monica 會核對已安裝應用程式的單一憑證簽章，並記錄你確認時的應用程式版本。信任綁定到憑證的 SHA-256 指紋；簽章發生變化後將自動失效並需重新確認。</string>
+    <string name="trusted_apps_guide_title">只啟用你信任的瀏覽器與應用程式</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica 會核對已安裝應用程式的單一憑證簽章，並記錄你確認時的應用程式版本。信任綁定到憑證的 SHA-256 指紋；簽章發生變化後將自動失效並需重新確認。</string>
     <string name="hardware_key_trusted_browsers_empty">找不到瀏覽器應用程式</string>
     <string name="hardware_key_trusted_browsers_not_installed">未安裝</string>
     <string name="hardware_key_trusted_browsers_current_version">目前版本 %1$s</string>
     <string name="hardware_key_trusted_browsers_trusted_version">已信任版本 %1$s</string>
-    <string name="hardware_key_trusted_browsers_builtin">Monica 內建信任</string>
+    <string name="hardware_key_trusted_browsers_builtin">內建信任</string>
     <string name="hardware_key_trusted_browsers_signature_changed">簽章與信任時不同，請重新確認。</string>
     <string name="hardware_key_trusted_browsers_refresh">重新記錄目前版本</string>
     <string name="hardware_key_error_not_trusted">此瀏覽器或應用程式尚未獲准使用實體金鑰。若你信任它，請前往設定 → 自動填入與通行金鑰 → 受信任的瀏覽器與應用程式，開啟實體金鑰權限。</string>

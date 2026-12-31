@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Auf physischem Schlüssel erstellen</string>
     <string name="hardware_key_trusted_browsers">Vertrauenswürdige Browser &amp; Apps</string>
     <string name="hardware_key_trusted_browsers_summary">Browser und benutzerdefinierte Apps, die Website-Ursprünge für Passkeys übergeben dürfen</string>
-    <string name="hardware_key_trusted_browsers_hint">Aktivieren Sie nur Browser und Apps, denen Sie vollständig vertrauen. Monica prüft das einzelne Signaturzertifikat der installierten App und zeichnet bei Ihrer Bestätigung deren Version auf. Das Vertrauen ist an den SHA-256-Fingerabdruck des Zertifikats gebunden; eine Signaturänderung erfordert eine erneute Bestätigung.</string>
+    <string name="trusted_apps_guide_title">Aktivieren Sie nur Browser und Apps, denen Sie vollständig vertrauen</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica prüft das einzelne Signaturzertifikat der installierten App und zeichnet bei Ihrer Bestätigung deren Version auf. Das Vertrauen ist an den SHA-256-Fingerabdruck des Zertifikats gebunden; eine Signaturänderung erfordert eine erneute Bestätigung.</string>
     <string name="hardware_key_trusted_browsers_empty">Keine Browser-Apps gefunden</string>
     <string name="hardware_key_trusted_browsers_not_installed">Nicht installiert</string>
     <string name="hardware_key_trusted_browsers_current_version">Installiert %1$s</string>

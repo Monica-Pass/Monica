@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Crear en la llave física</string>
     <string name="hardware_key_trusted_browsers">Navegadores y apps de confianza</string>
     <string name="hardware_key_trusted_browsers_summary">Navegadores y apps personalizadas con permiso para pasar orígenes web a las claves de acceso</string>
-    <string name="hardware_key_trusted_browsers_hint">Activa solo navegadores y apps en los que confíes plenamente. Monica verifica el certificado único de firma de la app instalada y registra su versión al confirmar. La confianza se vincula a la huella SHA-256 del certificado; un cambio de firma exige confirmar de nuevo.</string>
+    <string name="trusted_apps_guide_title">Activa solo navegadores y apps en los que confíes plenamente</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica verifica el certificado único de firma de la app instalada y registra su versión al confirmar. La confianza se vincula a la huella SHA-256 del certificado; un cambio de firma exige confirmar de nuevo.</string>
     <string name="hardware_key_trusted_browsers_empty">No se encontraron aplicaciones de navegador</string>
     <string name="hardware_key_trusted_browsers_not_installed">No instalado</string>
     <string name="hardware_key_trusted_browsers_current_version">Instalado %1$s</string>

@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Crea sulla chiave fisica</string>
     <string name="hardware_key_trusted_browsers">Browser e app attendibili</string>
     <string name="hardware_key_trusted_browsers_summary">Browser e app personalizzate autorizzate a fornire origini di siti web per le passkey</string>
-    <string name="hardware_key_trusted_browsers_hint">Abilita solo browser e app di cui ti fidi completamente. Monica verifica il singolo certificato di firma dell\'app installata e ne registra la versione al momento della conferma. La fiducia è vincolata all\'impronta SHA-256 del certificato; una modifica della firma richiede una nuova conferma.</string>
+    <string name="trusted_apps_guide_title">Abilita solo browser e app di cui ti fidi completamente</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica verifica il singolo certificato di firma dell\'app installata e ne registra la versione al momento della conferma. La fiducia è vincolata all\'impronta SHA-256 del certificato; una modifica della firma richiede una nuova conferma.</string>
     <string name="hardware_key_trusted_browsers_empty">Nessuna app browser trovata</string>
     <string name="hardware_key_trusted_browsers_not_installed">Non installato</string>
     <string name="hardware_key_trusted_browsers_current_version">Installato %1$s</string>

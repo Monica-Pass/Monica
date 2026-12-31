@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Create on physical key</string>
     <string name="hardware_key_trusted_browsers">Trusted browsers &amp; apps</string>
     <string name="hardware_key_trusted_browsers_summary">Browsers and custom apps allowed to supply website origins for passkeys</string>
-    <string name="hardware_key_trusted_browsers_hint">Only enable browsers and apps you fully trust. Monica verifies the installed app\'s single signing certificate and records its version when you confirm. Trust is pinned to the certificate\'s SHA-256 fingerprint; a signature change requires confirming again.</string>
+    <string name="trusted_apps_guide_title">Only enable browsers and apps you fully trust</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica verifies the installed app\'s single signing certificate and records its version when you confirm. Trust is pinned to the certificate\'s SHA-256 fingerprint; a signature change requires confirming again.</string>
     <string name="hardware_key_trusted_browsers_empty">No browser apps found</string>
     <string name="hardware_key_trusted_browsers_not_installed">Not installed</string>
     <string name="hardware_key_trusted_browsers_current_version">Installed %1$s</string>

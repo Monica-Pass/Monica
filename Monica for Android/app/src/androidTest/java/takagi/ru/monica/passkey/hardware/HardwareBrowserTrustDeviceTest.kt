@@ -54,6 +54,10 @@ class HardwareBrowserTrustDeviceTest {
             compose.onNodeWithTag("trusted-browser-${browser.packageName}").performScrollTo().performClick()
             compose.waitUntil(5000) { PasskeyBrowserOrigin.read(context, caller, allowUserTrusted = true) == "https://example.com" }
             assertNull(PasskeyBrowserOrigin.read(context, caller))
+            compose.waitUntil(5000) {
+                compose.onAllNodes(hasTestTag("trusted-browser-${browser.packageName}") and isEnabled() and isOn())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithTag("trusted-browser-${browser.packageName}").performClick()
             compose.waitUntil(5000) { PasskeyBrowserOrigin.read(context, caller, allowUserTrusted = true) == null }
         }
@@ -64,7 +68,11 @@ class HardwareBrowserTrustDeviceTest {
         }
         val intent = Intent(context, TrustedBrowsersActivity::class.java)
         ActivityScenario.launch<TrustedBrowsersActivity>(intent).use { scenario ->
-            compose.onNodeWithTag("trusted-custom-app-add").performScrollTo().performClick()
+            compose.waitUntil(5000) {
+                compose.onAllNodesWithTag("trusted-browser-${browser.packageName}").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("trusted-apps-list").performScrollToNode(hasTestTag("trusted-custom-app-add"))
+            compose.onNodeWithTag("trusted-custom-app-add").performClick()
             compose.onNode(hasSetTextAction()).performTextReplacement(app.packageName)
             val pick = "trusted-custom-app-pick-${app.packageName}"
             compose.waitUntil(10000) { compose.onAllNodesWithTag(pick).fetchSemanticsNodes().isNotEmpty() }
@@ -78,7 +86,11 @@ class HardwareBrowserTrustDeviceTest {
             assertTrue(app.packageName in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE))
             assertFalse(app.packageName in TrustedBrowsers.trustedPackages(context))
             scenario.recreate()
-            compose.waitUntil(5000) { hasRow() }
+            compose.waitUntil(5000) {
+                compose.onAllNodesWithTag("trusted-browser-${browser.packageName}").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("trusted-apps-list").performScrollToNode(hasTestTag(row))
+            compose.onNodeWithTag(row).performScrollTo().performClick()
             compose.onNodeWithTag("trusted-custom-app-remove-${app.packageName}").performScrollTo().performClick()
             compose.waitUntil(5000) { !hasRow() }
             assertFalse(app.packageName in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE))
@@ -96,12 +108,12 @@ class HardwareBrowserTrustDeviceTest {
             waitForRow()
             compose.onNodeWithTag(softwareTag).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.cancel)).performClick()
-            compose.onNodeWithTag(softwareTag).assertIsNotSelected().performClick()
+            compose.onNodeWithTag(softwareTag).assertIsOff().performClick()
             compose.onNodeWithTag("trusted-consent-confirm").performClick()
             compose.waitUntil(5000) { browser.packageName in TrustedBrowsers.trustedPackages(context, TrustedBrowsers.Scope.SOFTWARE) }
             scenario.recreate()
             waitForRow()
-            compose.onNodeWithTag(softwareTag).assertIsSelected()
+            compose.onNodeWithTag(softwareTag).assertIsOn()
             compose.onNodeWithTag(hardwareTag).assertIsOff().performScrollTo().performClick()
             compose.waitUntil(5000) { browser.packageName in TrustedBrowsers.trustedPackages(context) }
             compose.waitUntil(5000) { compose.onAllNodes(hasTestTag(softwareTag) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }

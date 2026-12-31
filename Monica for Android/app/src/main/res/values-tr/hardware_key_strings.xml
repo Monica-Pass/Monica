@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Fiziksel anahtarda oluşturun</string>
     <string name="hardware_key_trusted_browsers">Güvenilen tarayıcılar ve uygulamalar</string>
     <string name="hardware_key_trusted_browsers_summary">Geçiş anahtarları için web sitesi kaynağı iletmesine izin verilen tarayıcılar ve özel uygulamalar</string>
-    <string name="hardware_key_trusted_browsers_hint">Yalnızca tamamen güvendiğiniz tarayıcıları ve uygulamaları etkinleştirin. Monica yüklü uygulamanın tek imza sertifikasını doğrular ve onayladığınızda sürümünü kaydeder. Güven sertifikanın SHA-256 parmak izine sabitlenir; imza değişirse yeniden onay gerekir.</string>
+    <string name="trusted_apps_guide_title">Yalnızca tamamen güvendiğiniz tarayıcıları ve uygulamaları etkinleştirin</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica yüklü uygulamanın tek imza sertifikasını doğrular ve onayladığınızda sürümünü kaydeder. Güven sertifikanın SHA-256 parmak izine sabitlenir; imza değişirse yeniden onay gerekir.</string>
     <string name="hardware_key_trusted_browsers_empty">Tarayıcı uygulaması bulunamadı</string>
     <string name="hardware_key_trusted_browsers_not_installed">Yüklü değil</string>
     <string name="hardware_key_trusted_browsers_current_version">Yüklü %1$s</string>

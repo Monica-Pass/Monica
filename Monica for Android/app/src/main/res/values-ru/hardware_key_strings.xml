@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Создать на физическом ключе</string>
     <string name="hardware_key_trusted_browsers">Доверенные браузеры и приложения</string>
     <string name="hardware_key_trusted_browsers_summary">Браузеры и пользовательские приложения, которым разрешено передавать источник сайта для ключей доступа</string>
-    <string name="hardware_key_trusted_browsers_hint">Включайте только те браузеры и приложения, которым полностью доверяете. Monica проверяет единственный сертификат подписи установленного приложения и сохраняет его версию при подтверждении. Доверие привязано к отпечатку SHA-256 сертификата; при смене подписи требуется повторное подтверждение.</string>
+    <string name="trusted_apps_guide_title">Включайте только те браузеры и приложения, которым полностью доверяете</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica проверяет единственный сертификат подписи установленного приложения и сохраняет его версию при подтверждении. Доверие привязано к отпечатку SHA-256 сертификата; при смене подписи требуется повторное подтверждение.</string>
     <string name="hardware_key_trusted_browsers_empty">Приложения браузеров не найдены</string>
     <string name="hardware_key_trusted_browsers_not_installed">Не установлено</string>
     <string name="hardware_key_trusted_browsers_current_version">Установлено %1$s</string>

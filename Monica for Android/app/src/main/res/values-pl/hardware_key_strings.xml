@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Utwórz na kluczu sprzętowym</string>
     <string name="hardware_key_trusted_browsers">Zaufane przeglądarki i aplikacje</string>
     <string name="hardware_key_trusted_browsers_summary">Przeglądarki i własne aplikacje uprawnione do przekazywania źródeł witryn dla kluczy dostępu</string>
-    <string name="hardware_key_trusted_browsers_hint">Włączaj wyłącznie przeglądarki i aplikacje, którym w pełni ufasz. Monica sprawdza pojedynczy certyfikat podpisu zainstalowanej aplikacji i zapisuje jej wersję w chwili potwierdzenia. Zaufanie jest przypięte do odcisku SHA-256 certyfikatu; zmiana podpisu wymaga ponownego potwierdzenia.</string>
+    <string name="trusted_apps_guide_title">Włączaj wyłącznie przeglądarki i aplikacje, którym w pełni ufasz</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica sprawdza pojedynczy certyfikat podpisu zainstalowanej aplikacji i zapisuje jej wersję w chwili potwierdzenia. Zaufanie jest przypięte do odcisku SHA-256 certyfikatu; zmiana podpisu wymaga ponownego potwierdzenia.</string>
     <string name="hardware_key_trusted_browsers_empty">Nie znaleziono aplikacji przeglądarki</string>
     <string name="hardware_key_trusted_browsers_not_installed">Nie zainstalowano</string>
     <string name="hardware_key_trusted_browsers_current_version">Zainstalowano %1$s</string>

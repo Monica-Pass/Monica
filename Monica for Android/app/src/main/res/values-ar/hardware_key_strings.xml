@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">الإنشاء على المفتاح الفعلي</string>
     <string name="hardware_key_trusted_browsers">المتصفحات والتطبيقات الموثوقة</string>
     <string name="hardware_key_trusted_browsers_summary">المتصفحات والتطبيقات المخصصة المسموح لها بتمرير مصدر الموقع لمفاتيح المرور</string>
-    <string name="hardware_key_trusted_browsers_hint">قم بتفعيل المتصفحات والتطبيقات التي تثق بها تمامًا فقط. يتحقق Monica من شهادة التوقيع الواحدة للتطبيق المثبت ويسجّل إصداره عند تأكيدك. ترتبط الثقة ببصمة SHA-256 للشهادة؛ ويتطلب أي تغيير في التوقيع التأكيد مجددًا.</string>
+    <string name="trusted_apps_guide_title">قم بتفعيل المتصفحات والتطبيقات التي تثق بها تمامًا فقط</string>
+    <string name="hardware_key_trusted_browsers_hint">يتحقق Monica من شهادة التوقيع الواحدة للتطبيق المثبت ويسجّل إصداره عند تأكيدك. ترتبط الثقة ببصمة SHA-256 للشهادة؛ ويتطلب أي تغيير في التوقيع التأكيد مجددًا.</string>
     <string name="hardware_key_trusted_browsers_empty">لم يتم العثور على تطبيقات متصفح</string>
     <string name="hardware_key_trusted_browsers_not_installed">غير مثبت</string>
     <string name="hardware_key_trusted_browsers_current_version">الإصدار المثبت %1$s</string>

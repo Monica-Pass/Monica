@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">Tạo trên khóa vật lý</string>
     <string name="hardware_key_trusted_browsers">Trình duyệt và ứng dụng tin cậy</string>
     <string name="hardware_key_trusted_browsers_summary">Trình duyệt và ứng dụng tùy chỉnh được phép truyền nguồn trang web cho khóa truy cập</string>
-    <string name="hardware_key_trusted_browsers_hint">Chỉ bật các trình duyệt và ứng dụng bạn hoàn toàn tin tưởng. Monica kiểm tra chứng chỉ ký đơn của ứng dụng đã cài đặt và ghi lại phiên bản khi bạn xác nhận. Sự tin cậy được cố định theo dấu vân tay SHA-256 của chứng chỉ; thay đổi chữ ký sẽ cần xác nhận lại.</string>
+    <string name="trusted_apps_guide_title">Chỉ bật các trình duyệt và ứng dụng bạn hoàn toàn tin tưởng</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica kiểm tra chứng chỉ ký đơn của ứng dụng đã cài đặt và ghi lại phiên bản khi bạn xác nhận. Sự tin cậy được cố định theo dấu vân tay SHA-256 của chứng chỉ; thay đổi chữ ký sẽ cần xác nhận lại.</string>
     <string name="hardware_key_trusted_browsers_empty">Không tìm thấy ứng dụng trình duyệt</string>
     <string name="hardware_key_trusted_browsers_not_installed">Chưa cài đặt</string>
     <string name="hardware_key_trusted_browsers_current_version">Đã cài %1$s</string>

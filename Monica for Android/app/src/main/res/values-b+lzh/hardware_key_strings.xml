@@ -73,7 +73,8 @@
     <string name="hardware_key_create_on_key">于实体密钥中创建</string>
     <string name="hardware_key_trusted_browsers">可信瀏覽器與應用</string>
     <string name="hardware_key_trusted_browsers_summary">許為通行密鑰傳網站之源的瀏覽器與自定應用</string>
-    <string name="hardware_key_trusted_browsers_hint">惟爾所深信者啟之。Monica 驗所裝應用之單簽證書，並記爾確認時之版本。信任繫於證書之 SHA-256 指紋；簽易則自動失效，須復認之。</string>
+    <string name="trusted_apps_guide_title">惟爾所深信者啟之</string>
+    <string name="hardware_key_trusted_browsers_hint">Monica 驗所裝應用之單簽證書，並記爾確認時之版本。信任繫於證書之 SHA-256 指紋；簽易則自動失效，須復認之。</string>
     <string name="hardware_key_trusted_browsers_empty">未得瀏覽器之屬</string>
     <string name="hardware_key_trusted_browsers_not_installed">未裝</string>
     <string name="hardware_key_trusted_browsers_current_version">今裝 %1$s</string>

@@ -2,7 +2,12 @@ package takagi.ru.monica.ui
 
 import takagi.ru.monica.utils.AppLocaleStringResolver
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.activity.ComponentActivity
@@ -10,6 +15,7 @@ import android.content.pm.ActivityInfo
 import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
 import java.io.File
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -91,25 +97,29 @@ class TotpListInteractionTest {
             }
             withTimeout(10_000) { model.parsedTotpState.first { it.isReady && it.items.size == 2 } }
             compose.setContent {
-                if (visible.value) MonicaTheme {
-                    TotpListContent(
-                        viewModel = model,
-                        passwordViewModel = passwordModel,
-                        appSettings = AppSettings(
-                            authenticatorLayoutMode = selectedLayout.value,
-                            biometricEnabled = false,
-                            disablePasswordVerification = true,
-                            iconCardsEnabled = false,
-                            validatorVibrationEnabled = false
-                        ),
-                        onAuthenticatorLayoutModeChange = { selectedLayout.value = it },
-                        onTotpClick = {},
-                        onDeleteTotp = { singleDeletes += it.id },
-                        onQuickScanTotp = { authenticatorScans++ },
-                        onSelectionModeChange = { active, count, exit, _, _, delete ->
-                            selection.set(Selection(active, count, exit, delete))
+                if (visible.value) MonicaTheme(darkTheme = layout == AuthenticatorLayoutMode.TILE) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Box(Modifier.systemBarsPadding()) {
+                            TotpListContent(
+                                viewModel = model,
+                                passwordViewModel = passwordModel,
+                                appSettings = AppSettings(
+                                    authenticatorLayoutMode = selectedLayout.value,
+                                    biometricEnabled = false,
+                                    disablePasswordVerification = true,
+                                    iconCardsEnabled = false,
+                                    validatorVibrationEnabled = false
+                                ),
+                                onAuthenticatorLayoutModeChange = { selectedLayout.value = it },
+                                onTotpClick = {},
+                                onDeleteTotp = { singleDeletes += it.id },
+                                onQuickScanTotp = { authenticatorScans++ },
+                                onSelectionModeChange = { active, count, exit, _, _, delete ->
+                                    selection.set(Selection(active, count, exit, delete))
+                                }
+                            )
                         }
-                    )
+                    }
                 }
             }
             awaitCard(first)
@@ -156,6 +166,17 @@ class TotpListInteractionTest {
             compose.runOnIdle { selection.get().exit() }
             awaitSelection(selection, false, 0)
 
+            openMenu(first)
+            compose.onNodeWithTag("authenticator_action_popup").assertIsDisplayed()
+            compose.waitForIdle()
+            val screenshot = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            File(context.getExternalFilesDir(null), "authenticator-menu-${layout.name}.png").outputStream().use {
+                screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            screenshot.recycle()
+            compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.onNodeWithTag("authenticator_action_popup").assertDoesNotExist()
             openMenu(first)
             compose.onNodeWithText(context.getString(R.string.show_qr_code)).performClick()
             compose.onNode(isDialog()).assertExists()
@@ -215,7 +236,7 @@ class TotpListInteractionTest {
         val bounds = card(title).fetchSemanticsNode().boundsInRoot
         compose.onAllNodesWithContentDescription(context.getString(R.string.more_options))
             .filterToOne(SemanticsMatcher("inside $title") { bounds.contains(it.boundsInRoot.center) })
-            .performClick()
+            .performTouchInput { click(center) }
     }
 
     private fun awaitSelection(state: AtomicReference<Selection>, active: Boolean, count: Int) {

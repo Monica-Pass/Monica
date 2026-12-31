@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 受信任应用按浏览器和自定义应用分组，通行密钥和物理密钥可分别授权。点按应用可查看版本和签名证书指纹。
 - 修复生成器把密文当作常用密码分析的问题。关联强度现在控制新密码中按常用大小写、数字和符号排列生成的位置比例。字符重新随机生成，遵循所选长度、排除规则和最少字符数。
 - 自动填充提示保存新条目时，可从右上角切换到 API 密钥、API 令牌等类型。切换时保留保存位置和已填内容，切回时可继续编辑各类型的草稿。
 - 打开带标签的密码时，卡片在转场中保持原有布局。轻点密码、笔记、卡包等列表项目或手动生成密码时，会按触觉设置轻震一次。
@@ -36,6 +37,7 @@
 
 ### 卡包、Steam 与验证器
 
+- 验证器列表和磁贴的更多菜单从点按处展开，删除操作单独分组，菜单会避开屏幕边缘。
 - 文言文和法语的令牌保存提示现在明确写出 Steam Guard。
 - 卡包各分类在搜索无匹配结果时统一提示更换搜索词。全部、会员卡、积分卡和旅行票证分类为空时显示通用提示。[#238](https://github.com/Monica-Pass/Monica/pull/238)
 - 验证器搜索或筛选无匹配时显示“未找到结果”，仅在全部列表为空时提示添加。密码、卡包、通行密钥、笔记、回收站、API 令牌、Send 和保险库项目选择器也修正了类似提示。[#242](https://github.com/Monica-Pass/Monica/pull/242) · [#243](https://github.com/Monica-Pass/Monica/issues/243)
@@ -89,6 +91,7 @@
 
 ### Passwords, passkeys and autofill
 
+- The Trusted apps page now groups browsers and custom apps separately, with independent switches for software passkeys and physical keys. Tap an app to see its version and signing certificate fingerprint.
 - Fixed a bug that made the generator analyze encrypted text. The similarity slider now controls how much of the new password follows common patterns of uppercase and lowercase letters, digits and symbols. Characters are generated afresh using your length, exclusions and minimum counts.
 - When autofill offers to save a new entry, use the top-right menu to choose an API key, API token or another type. Switching keeps the save location and the fields you filled in, including separate drafts for each type.
 - Tagged password cards keep their layout while opening details. Tapping a password, note, wallet card or other list item, or manually generating a password, gives a single tap of feedback according to your haptic settings.
@@ -112,6 +115,7 @@
 
 ### Wallet, Steam and authenticators
 
+- In both authenticator layouts, the overflow menu opens at the tap position, stays within the screen edges and groups Delete separately.
 - The local storage notice now names Steam Guard in French and Classical Chinese.
 - Wallet now suggests a different search term when no items match. Empty All, Membership, Rewards and Travel Pass views use a generic message. [#238](https://github.com/Monica-Pass/Monica/pull/238)
 - The authenticator list shows “No results found” when a search or filter has no matches. The add prompt appears only when the full list is empty. Fixed similar messages in Passwords, Wallet, Passkeys, Notes, Trash, API tokens, Send and the vault item picker. [#242](https://github.com/Monica-Pass/Monica/pull/242) · [#243](https://github.com/Monica-Pass/Monica/issues/243)
