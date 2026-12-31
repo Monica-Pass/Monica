@@ -37,10 +37,31 @@ class GeneratorResultMenuTest {
         compose.setContent {
             MaterialTheme { ResultCard("Synthetic", onCopy = {}) }
         }
-        val card = compose.onNodeWithTag("generator_result")
+        assertMenuFollowsTap("generator_result", "generator_result_menu")
+    }
+
+    @Test fun sshMenuFollowsTapsAcrossTheResultCard() {
+        val key = SshKeyData(algorithm = "ED25519", publicKeyOpenSsh = "synthetic-public",
+            privateKeyOpenSsh = "synthetic-private", fingerprintSha256 = "SHA256:fixture")
+        compose.setContent { MaterialTheme { SshKeyResult(key) { _, _ -> } } }
+        assertMenuFollowsTap("ssh_result", "ssh_actions")
+    }
+
+    @Test fun gpgMenuFollowsTapsAcrossTheResultCard() {
+        val key = takagi.ru.monica.utils.GpgKeyGenerator.Key("public", "private", "AB12CD34", "Synthetic")
+        compose.setContent {
+            MaterialTheme {
+                takagi.ru.monica.ui.screens.GpgKeyResult(key, false, {}, { _, _ -> }, {}, {})
+            }
+        }
+        assertMenuFollowsTap("gpg_result", "gpg_actions")
+    }
+
+    private fun assertMenuFollowsTap(cardTag: String, menuTag: String) {
+        val card = compose.onNodeWithTag(cardTag)
         fun openAt(fraction: Float): Float {
             card.performTouchInput { click(Offset(width * fraction, height * 0.7f)) }
-            val popup = compose.onNodeWithTag("generator_result_menu").assertIsDisplayed()
+            val popup = compose.onNodeWithTag(menuTag).assertIsDisplayed()
             val x = popup.fetchSemanticsNode().positionOnScreen.x
             androidx.test.espresso.Espresso.pressBack()
             compose.onNode(isPopup()).assertDoesNotExist()

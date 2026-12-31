@@ -13,7 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
-- 点按生成结果，菜单会在手指附近展开并避开屏幕边缘。可以直接复制结果，或将它用作用户名或密码新建条目。
+- 生成器的六种结果菜单都会在点按处展开并避开屏幕边缘。符号、单词、短语和 PIN 可复制或用于新建条目。SSH 和 GPG 按公钥、私钥分组显示操作，GPG 还支持导出和新建条目。
 - 受信任应用按浏览器和自定义应用分组，通行密钥和物理密钥可分别授权。点按应用可查看版本和签名证书指纹。
 - 修复生成器把密文当作常用密码分析的问题。关联强度现在控制新密码中按常用大小写、数字和符号排列生成的位置比例。字符重新随机生成，遵循所选长度、排除规则和最少字符数。
 - 自动填充提示保存新条目时，可从右上角切换到 API 密钥、API 令牌等类型。切换时保留保存位置和已填内容，切回时可继续编辑各类型的草稿。
@@ -91,7 +91,7 @@
 
 ### Passwords, passkeys and autofill
 
-- Tap a generated result to copy it or create an entry with it as the username or password. The menu opens near your tap and adjusts to fit the screen.
+- All six generator menus open near your tap and adjust to fit the screen. Copy symbols, words, passphrases or PINs, or use them to create an entry. SSH and GPG group public and private key actions separately. GPG also offers export and entry creation.
 - The Trusted apps page now groups browsers and custom apps separately, with independent switches for software passkeys and physical keys. Tap an app to see its version and signing certificate fingerprint.
 - Fixed a bug that made the generator analyze encrypted text. The similarity slider now controls how much of the new password follows common patterns of uppercase and lowercase letters, digits and symbols. Characters are generated afresh using your length, exclusions and minimum counts.
 - When autofill offers to save a new entry, use the top-right menu to choose an API key, API token or another type. Switching keeps the save location and the fields you filled in, including separate drafts for each type.

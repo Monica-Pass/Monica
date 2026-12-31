@@ -4,7 +4,6 @@ import androidx.compose.material3.Scaffold
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +51,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.data.*
 import takagi.ru.monica.data.model.*
 import takagi.ru.monica.ui.components.MultiStorageTargetPickerBottomSheet
+import takagi.ru.monica.ui.components.observeWindowTouchPoint
 import takagi.ru.monica.utils.ClipboardUtils
 import takagi.ru.monica.utils.GpgKeyGenerator
 import takagi.ru.monica.viewmodel.*
@@ -267,51 +267,55 @@ internal enum class GpgExportKind { PUBLIC, PRIVATE, PAIR }
 internal fun GpgKeyResult(key: GpgKeyGenerator.Key, privateVisible: Boolean, onReveal: () -> Unit,
     onCopy: (String, Boolean) -> Unit, onExport: (GpgExportKind) -> Unit,
     onCreateEntry: (() -> Unit)? = null) {
-    val menuLock = rememberGeneratorMenuLockState()
-    var actions by remember(key, menuLock.lockGeneration) { mutableStateOf(false) }
+    val menu = rememberGeneratorResultMenu(key)
     Box {
-    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.testTag("gpg_result").clickable { menuLock.dispatchIfCurrent { actions = true } }) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(key.userId, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = { menuLock.dispatchIfCurrent { actions = true } }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
+        Card(
+            onClick = menu::open,
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            modifier = Modifier.testTag("gpg_result").observeWindowTouchPoint(menu.location),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(key.userId, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    IconButton(onClick = menu::open) {
+                        Icon(Icons.Default.MoreVert, stringResource(R.string.more_options))
+                    }
+                }
+                SelectionContainer { Text(key.fingerprint.chunked(4).joinToString(" "), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("gpg_fingerprint")) }
+                if (privateVisible) SelectionContainer { Text(key.privateKey, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("gpg_private")) }
             }
-            SelectionContainer { Text(key.fingerprint.chunked(4).joinToString(" "), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("gpg_fingerprint")) }
-            if (privateVisible) SelectionContainer { Text(key.privateKey, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("gpg_private")) }
         }
-    }
-    if (!menuLock.locked) {
-        key(menuLock.lockGeneration) {
+        if (menu.anchor != null) {
             val publicActions = listOf(
                 GeneratorKeyAction(R.string.gpg_copy_public, Icons.Rounded.Key) {
-                    menuLock.dispatchIfCurrent { onCopy(key.publicKey, false) }
+                    onCopy(key.publicKey, false)
                 },
                 GeneratorKeyAction(R.string.gpg_copy_fingerprint, Icons.Rounded.Fingerprint) {
-                    menuLock.dispatchIfCurrent { onCopy(key.fingerprint, false) }
+                    onCopy(key.fingerprint, false)
                 },
                 GeneratorKeyAction(R.string.gpg_export_public, Icons.Rounded.SaveAlt) {
-                    menuLock.dispatchIfCurrent { onExport(GpgExportKind.PUBLIC) }
+                    onExport(GpgExportKind.PUBLIC)
                 },
             )
             val privateActions = if (key.privateKey.isNotBlank()) listOf(
                 GeneratorKeyAction(R.string.gpg_copy_private, Icons.Rounded.Lock) {
-                    menuLock.dispatchIfCurrent { onCopy(key.privateKey, true) }
+                    onCopy(key.privateKey, true)
                 },
                 GeneratorKeyAction(R.string.gpg_export_private, Icons.Rounded.SaveAlt) {
-                    menuLock.dispatchIfCurrent { onExport(GpgExportKind.PRIVATE) }
+                    onExport(GpgExportKind.PRIVATE)
                 },
                 GeneratorKeyAction(R.string.gpg_export_pair, Icons.Rounded.SaveAlt) {
-                    menuLock.dispatchIfCurrent { onExport(GpgExportKind.PAIR) }
+                    onExport(GpgExportKind.PAIR)
                 },
             ) else emptyList()
             val createActions = onCreateEntry?.let { create ->
                 listOf(GeneratorKeyAction(R.string.gpg_create_entry, Icons.Rounded.Add) {
-                    menuLock.dispatchIfCurrent(create)
+                    create()
                 })
             }.orEmpty()
-            GeneratorKeyActionMenu(actions, { actions = false }, listOf(publicActions, privateActions, createActions), "gpg_actions")
+            GeneratorKeyActionMenu(menu, listOf(publicActions, privateActions, createActions), "gpg_actions")
         }
-    }
     }
 }
 

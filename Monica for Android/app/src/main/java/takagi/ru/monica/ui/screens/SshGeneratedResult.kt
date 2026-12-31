@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.model.SshKeyData
+import takagi.ru.monica.ui.components.observeWindowTouchPoint
 import takagi.ru.monica.utils.ClipboardUtils
 
 @Composable
@@ -32,15 +33,17 @@ internal fun SshKeyResult(
     modifier: Modifier = Modifier,
     onCopy: (String, Boolean) -> Unit
 ) {
-    val menuLock = rememberGeneratorMenuLockState()
-    var expanded by remember(key, menuLock.lockGeneration) { mutableStateOf(false) }
+    val menu = rememberGeneratorResultMenu(key)
     Box(modifier) {
-        ElevatedCard(onClick = { menuLock.dispatchIfCurrent { expanded = true } }, modifier = Modifier.fillMaxWidth().testTag("ssh_result")) {
+        ElevatedCard(
+            onClick = menu::open,
+            modifier = Modifier.fillMaxWidth().testTag("ssh_result").observeWindowTouchPoint(menu.location),
+        ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.generator_ssh_key), style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f))
-                    IconButton(onClick = { menuLock.dispatchIfCurrent { expanded = true } }) {
+                    IconButton(onClick = menu::open) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.more_options))
                     }
                 }
@@ -49,23 +52,21 @@ internal fun SshKeyResult(
                 Text(key.algorithm, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (!menuLock.locked) {
-            key(menuLock.lockGeneration) {
-                val publicActions = buildList {
-                    if (key.publicKeyOpenSsh.isNotBlank()) add(GeneratorKeyAction(R.string.ssh_key_copy_public, Icons.Rounded.Key) {
-                        menuLock.dispatchIfCurrent { onCopy(key.publicKeyOpenSsh, false) }
-                    })
-                    if (key.fingerprintSha256.isNotBlank()) add(GeneratorKeyAction(R.string.ssh_key_copy_fingerprint, Icons.Rounded.Fingerprint) {
-                        menuLock.dispatchIfCurrent { onCopy(key.fingerprintSha256, false) }
-                    })
-                }
-                val privateActions = if (key.privateKeyOpenSsh.isNotBlank()) listOf(
-                    GeneratorKeyAction(R.string.ssh_key_copy_private, Icons.Rounded.Lock) {
-                        menuLock.dispatchIfCurrent { onCopy(key.privateKeyOpenSsh, true) }
-                    }
-                ) else emptyList()
-                GeneratorKeyActionMenu(expanded, { expanded = false }, listOf(publicActions, privateActions), "ssh_actions")
+        if (menu.anchor != null) {
+            val publicActions = buildList {
+                if (key.publicKeyOpenSsh.isNotBlank()) add(GeneratorKeyAction(R.string.ssh_key_copy_public, Icons.Rounded.Key) {
+                    onCopy(key.publicKeyOpenSsh, false)
+                })
+                if (key.fingerprintSha256.isNotBlank()) add(GeneratorKeyAction(R.string.ssh_key_copy_fingerprint, Icons.Rounded.Fingerprint) {
+                    onCopy(key.fingerprintSha256, false)
+                })
             }
+            val privateActions = if (key.privateKeyOpenSsh.isNotBlank()) listOf(
+                GeneratorKeyAction(R.string.ssh_key_copy_private, Icons.Rounded.Lock) {
+                    onCopy(key.privateKeyOpenSsh, true)
+                }
+            ) else emptyList()
+            GeneratorKeyActionMenu(menu, listOf(publicActions, privateActions), "ssh_actions")
         }
     }
 }

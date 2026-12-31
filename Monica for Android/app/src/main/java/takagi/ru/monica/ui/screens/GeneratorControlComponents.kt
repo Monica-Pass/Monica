@@ -94,6 +94,9 @@ import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.ui.LocalReduceAnimations
 import takagi.ru.monica.ui.components.FieldMenuAction
 import takagi.ru.monica.ui.components.TouchFieldMenu
+import takagi.ru.monica.ui.components.TouchPressLocation
+import takagi.ru.monica.ui.haptic.HapticFeedbackHelper
+import takagi.ru.monica.ui.haptic.rememberHapticFeedback
 import takagi.ru.monica.ui.components.GroupedItemDefaults
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
 import takagi.ru.monica.ui.components.MonicaExpandableContent
@@ -748,6 +751,36 @@ internal fun GeneratorSymbolRulesCard(
             }
         }
     }
+}
+
+/** The card observes the press, but only a completed click opens the menu. */
+internal class GeneratorResultMenuState(
+    val lock: GeneratorMenuLockState,
+    private val haptic: HapticFeedbackHelper,
+) {
+    val location = TouchPressLocation()
+    var anchor by mutableStateOf<IntOffset?>(null)
+        private set
+
+    fun open() {
+        val point = location.resolveAnchor() ?: return
+        location.point = null
+        lock.dispatchIfCurrent {
+            haptic.performLightClick()
+            anchor = point
+        }
+    }
+
+    fun dismiss() {
+        anchor = null
+    }
+}
+
+@Composable
+internal fun rememberGeneratorResultMenu(result: Any): GeneratorResultMenuState {
+    val lock = rememberGeneratorMenuLockState()
+    val haptic = rememberHapticFeedback()
+    return remember(result, lock, haptic) { GeneratorResultMenuState(lock, haptic) }
 }
 
 /** Only action labels belong in the popup. The card owns the generated value. */

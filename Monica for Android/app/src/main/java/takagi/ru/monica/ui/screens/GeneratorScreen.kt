@@ -3,7 +3,6 @@ package takagi.ru.monica.ui.screens
 import takagi.ru.monica.ui.LocalDockListMotion
 import takagi.ru.monica.ui.components.animateMonicaContentSize
 import takagi.ru.monica.ui.components.observeWindowTouchPoint
-import takagi.ru.monica.ui.components.rememberTouchPressLocation
 import takagi.ru.monica.ui.components.MonicaSlider as Slider
 import takagi.ru.monica.ui.haptic.MonicaSwitch as Switch
 
@@ -77,7 +76,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -1628,13 +1626,8 @@ internal fun ResultCard(
     onCreateUsername: ((String) -> Unit)? = null,
     onCreatePassword: ((String) -> Unit)? = null
 ) {
-    val menuLock = rememberGeneratorMenuLockState()
-    var showCopied by remember { mutableStateOf(false) }
-    val location = rememberTouchPressLocation()
-    val haptic = rememberHapticFeedback()
-    var menuAnchor by remember(result, menuLock.lockGeneration, menuLock.locked) {
-        mutableStateOf<IntOffset?>(null)
-    }
+    val menu = rememberGeneratorResultMenu(result)
+    var showCopied by remember(result) { mutableStateOf(false) }
     val colorScheme = MaterialTheme.colorScheme
     val progress = compactProgress.coerceIn(0f, 1f)
     // Keep discrete text/layout changes until the continuous size transition is
@@ -1741,18 +1734,9 @@ internal fun ResultCard(
 
     Box {
     ElevatedCard(
-        onClick = {
-            val point = location.resolveAnchor()
-            location.point = null
-            if (point != null) {
-                menuLock.dispatchIfCurrent {
-                    haptic.performLightClick()
-                    menuAnchor = point
-                }
-            }
-        },
+        onClick = menu::open,
         modifier = modifier.testTag("generator_result")
-            .observeWindowTouchPoint(location)
+            .observeWindowTouchPoint(menu.location)
             .fillMaxWidth()
             .graphicsLayer { alpha = cardAlpha },
         elevation = CardDefaults.elevatedCardElevation(
@@ -1931,21 +1915,19 @@ internal fun ResultCard(
                 }
         }
     }
-    if (!menuLock.locked) {
-        menuAnchor?.let { anchor ->
-            GeneratorResultActionMenu(
-                anchor = anchor,
-                onDismiss = { menuAnchor = null },
-                onCopy = {
-                    menuLock.dispatchIfCurrent {
-                        onCopy(result)
-                        showCopied = true
-                    }
-                },
-                onCreateUsername = onCreateUsername?.let { create -> { menuLock.dispatchIfCurrent { create(result) } } },
-                onCreatePassword = onCreatePassword?.let { create -> { menuLock.dispatchIfCurrent { create(result) } } },
-            )
-        }
+    menu.anchor?.let { anchor ->
+        GeneratorResultActionMenu(
+            anchor = anchor,
+            onDismiss = menu::dismiss,
+            onCopy = {
+                menu.lock.dispatchIfCurrent {
+                    onCopy(result)
+                    showCopied = true
+                }
+            },
+            onCreateUsername = onCreateUsername?.let { create -> { menu.lock.dispatchIfCurrent { create(result) } } },
+            onCreatePassword = onCreatePassword?.let { create -> { menu.lock.dispatchIfCurrent { create(result) } } },
+        )
     }
     }
 
