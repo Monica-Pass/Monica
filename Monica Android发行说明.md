@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 注册或登录时，Monica 会隐藏不兼容的物理密钥选项。若最终请求被拒绝，页面会提示原因和重试方式。需要输入 PIN 时，可按键盘上的“完成”提交。
 - 修复生成器和密码详情弹出菜单按下首项或末项时，圆角边缘露出深色空隙的问题。
 - 生成器的六种结果菜单都会在点按处展开并避开屏幕边缘。符号、单词、短语和 PIN 可复制或用于新建条目。SSH 和 GPG 按公钥、私钥分组显示操作，GPG 还支持导出和新建条目。
 - 受信任应用按浏览器和自定义应用分组，通行密钥和物理密钥可分别授权。点按应用可查看版本和签名证书指纹。
@@ -92,6 +93,7 @@
 
 ### Passwords, passkeys and autofill
 
+- Monica hides incompatible security key options during registration and sign-in. If the final request is rejected, Monica explains why and how to retry. When prompted for a PIN, press Done on the keyboard to submit it.
 - Fixed a gap along the rounded edge when pressing the first or last menu item in the generator and password details.
 - All six generator menus open near your tap and adjust to fit the screen. Copy symbols, words, passphrases or PINs, or use them to create an entry. SSH and GPG group public and private key actions separately. GPG also offers export and entry creation.
 - The Trusted apps page now groups browsers and custom apps separately, with independent switches for software passkeys and physical keys. Tap an app to see its version and signing certificate fingerprint.

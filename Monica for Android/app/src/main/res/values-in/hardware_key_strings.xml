@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Browser atau aplikasi ini perlu izin untuk menggunakan kunci fisik. Jika Anda memercayainya, aktifkan izin di Setelan → Isi otomatis &amp; passkey → Peramban &amp; aplikasi tepercaya.</string>
     <string name="hardware_key_error_origin">Origin situs tidak cocok dengan domain kredensial permintaan ini.</string>
     <string name="hardware_key_error_app_link">Aplikasi pemanggil tidak terhubung dengan situs ini.</string>
-    <string name="hardware_key_error_unsupported">Permintaan ini memakai opsi yang tidak didukung jalur kunci fisik (ekstensi atau attestation).</string>
+    <string name="hardware_key_error_unsupported">Monica tidak dapat menggunakan kunci fisik untuk permintaan ini (%1$s). Batalkan lalu coba lagi. Jika tersedia, pilih langsung “Kunci keamanan” di dialog sistem.</string>
     <string name="trusted_browsers_section">Peramban</string>
     <string name="trusted_browsers_software_toggle">Kunci sandi perangkat lunak</string>
     <string name="trusted_custom_apps_section">Aplikasi istimewa khusus</string>

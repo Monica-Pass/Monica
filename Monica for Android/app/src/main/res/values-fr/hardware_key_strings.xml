@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Ce navigateur ou cette application doit être autorisé à utiliser une clé physique. Si vous lui faites confiance, activez cette autorisation dans Paramètres → Remplissage automatique et clés d\'accès → Navigateurs et apps de confiance.</string>
     <string name="hardware_key_error_origin">L\'origine du site ne correspond pas au domaine d\'identification de cette demande.</string>
     <string name="hardware_key_error_app_link">L\'application appelante n\'est pas associée à ce site.</string>
-    <string name="hardware_key_error_unsupported">Cette demande utilise des options non prises en charge par la voie de la clé physique (extensions ou attestation).</string>
+    <string name="hardware_key_error_unsupported">Monica ne peut pas utiliser de clé physique pour cette demande (%1$s). Annulez et réessayez. Si le système propose « Clé de sécurité », choisissez directement cette option.</string>
     <string name="trusted_browsers_section">Navigateurs</string>
     <string name="trusted_browsers_software_toggle">Clés d\'accès logicielles</string>
     <string name="trusted_custom_apps_section">Apps privilégiées personnalisées</string>

@@ -156,6 +156,33 @@ class HardwareBrowserTrustDeviceTest {
         assertEquals(before, runBlocking { dao.getAllPasskeysSync() })
     }
 
+    @Test fun unsupportedRegistrationExplainsTheOptionBeforeOpeningTheKey() {
+        assertTrue(TrustedBrowsers.setTrusted(context, browser, true))
+        val signing = context.packageManager.getPackageInfo(browser.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        val caller = android.service.credentials.CallingAppInfo(browser.packageName, signing, "https://example.com")
+        val json = """{"challenge":"AQIDBA","rp":{"id":"example.com","name":"Example"},
+            "user":{"id":"BQYH","name":"fixture"},"pubKeyCredParams":[{"type":"public-key","alg":-7}],
+            "extensions":{"prf":{}}}"""
+        val request = CreatePublicKeyCredentialRequest(json, clientDataHash = ByteArray(32))
+        val intent = Intent(context, HardwareSecurityKeyActivity::class.java).setAction(HardwareSecurityKeyActivity.ACTION_CREATE)
+            .putExtra("android.service.credentials.extra.CREATE_CREDENTIAL_REQUEST",
+                android.service.credentials.CreateCredentialRequest(caller, request.type, request.credentialData))
+        assertFalse(HardwareRegistrationRequest.allowsHardware(intent))
+        ActivityScenario.launch<HardwareSecurityKeyActivity>(intent).use { scenario ->
+            compose.waitUntil(5000) { compose.onAllNodesWithTag("hardware-error").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("prf", substring = true).assertIsDisplayed()
+            compose.onNodeWithTag("hardware-perform").assertDoesNotExist()
+            compose.onNodeWithTag("hardware-pin-card").assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.hardware_key_find_usb)).assertDoesNotExist()
+            scenario.onActivity { activity ->
+                assertNull(state(activity).request)
+                val canUseHardware = HardwareSecurityKeyActivity::class.java.getDeclaredMethod("canUseHardware")
+                canUseHardware.isAccessible = true
+                assertEquals(false, canUseHardware.invoke(activity))
+            }
+        }
+    }
+
     @Test fun returningFromSettingsRevalidatesPreviouslyAcceptedProviderRequest() {
         assertTrue(TrustedBrowsers.setTrusted(context, browser, true))
         val signing = context.packageManager.getPackageInfo(browser.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
@@ -172,7 +199,7 @@ class HardwareBrowserTrustDeviceTest {
             scenario.moveToState(Lifecycle.State.RESUMED)
             compose.waitUntil(5000) { var ready = false; scenario.onActivity { ready = state(it).requestError == R.string.hardware_key_error_not_trusted }; ready }
             scenario.onActivity { assertNull(state(it).request) }
-            compose.onNodeWithTag("hardware-perform").assertIsNotEnabled()
+            compose.onNodeWithTag("hardware-perform").assertDoesNotExist()
             compose.onNodeWithTag("hardware-error").assertExists()
         }
     }

@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Dieser Browser oder diese App benötigt die Berechtigung für physische Sicherheitsschlüssel. Bei Vertrauen unter Einstellungen → Autofill &amp; Passkeys → Vertrauenswürdige Browser &amp; Apps aktivieren.</string>
     <string name="hardware_key_error_origin">Der Website-Ursprung passt nicht zur Anmeldedaten-Domain dieser Anfrage.</string>
     <string name="hardware_key_error_app_link">Die aufrufende App ist nicht mit dieser Website verknüpft.</string>
-    <string name="hardware_key_error_unsupported">Diese Anfrage nutzt Optionen, die der Pfad für physische Schlüssel nicht unterstützt (Erweiterungen oder Attestation).</string>
+    <string name="hardware_key_error_unsupported">Monica kann für diese Anfrage keinen physischen Schlüssel verwenden (%1$s). Brich ab und versuche es erneut. Wähle im Systemdialog direkt „Sicherheitsschlüssel“, falls verfügbar.</string>
     <string name="trusted_browsers_section">Browser</string>
     <string name="trusted_browsers_software_toggle">Software-Passkeys</string>
     <string name="trusted_custom_apps_section">Benutzerdefinierte privilegierte Apps</string>

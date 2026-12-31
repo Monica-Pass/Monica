@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Этому браузеру или приложению нужно разрешение на использование физического ключа. Если вы ему доверяете, включите разрешение в разделе Настройки → Автозаполнение и ключи доступа → Доверенные браузеры и приложения.</string>
     <string name="hardware_key_error_origin">Источник сайта не совпадает с доменом учётных данных этого запроса.</string>
     <string name="hardware_key_error_app_link">Вызывающее приложение не связано с этим сайтом.</string>
-    <string name="hardware_key_error_unsupported">Запрос использует параметры, не поддерживаемые путём физического ключа (расширения или attestation).</string>
+    <string name="hardware_key_error_unsupported">Monica не может использовать физический ключ для этого запроса (%1$s). Отмените запрос и повторите попытку. Если в системном окне есть пункт «Ключ безопасности», выберите его напрямую.</string>
     <string name="trusted_browsers_section">Браузеры</string>
     <string name="trusted_browsers_software_toggle">Программные ключи доступа</string>
     <string name="trusted_custom_apps_section">Пользовательские привилегированные приложения</string>

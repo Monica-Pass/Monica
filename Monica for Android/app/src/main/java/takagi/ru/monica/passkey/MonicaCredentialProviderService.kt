@@ -31,6 +31,7 @@ import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import takagi.ru.monica.data.PasswordDatabase
+import takagi.ru.monica.passkey.hardware.HardwareWebAuthn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -164,6 +165,8 @@ class MonicaCredentialProviderService : CredentialProviderService() {
                 // Read the preference after all suspending software lookups complete.
                 if (hardwareAvailable()) {
                     for (option in request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()) {
+                        val json = runCatching { JSONObject(option.requestJson) }.getOrNull() ?: continue
+                        if (HardwareWebAuthn.unsupportedOption(json, create = false) != null) continue
                         val hardwareIntent = Intent(this@MonicaCredentialProviderService, takagi.ru.monica.passkey.hardware.HardwareSecurityKeyActivity::class.java)
                             .setAction(takagi.ru.monica.passkey.hardware.HardwareSecurityKeyActivity.ACTION_GET)
                             .setData(android.net.Uri.parse("monica-hardware://get/${option.id}"))
@@ -256,7 +259,7 @@ class MonicaCredentialProviderService : CredentialProviderService() {
             
             val response = BeginCreateCredentialResponse.Builder()
                 .addCreateEntry(createEntry)
-            if (hardwareAvailable() && json.optJSONObject("authenticatorSelection")?.optString("authenticatorAttachment") != "platform") {
+            if (hardwareAvailable() && HardwareWebAuthn.unsupportedOption(json, create = true) == null) {
                 val hardwareIntent = Intent(this, takagi.ru.monica.passkey.hardware.HardwareSecurityKeyActivity::class.java)
                     .setAction(takagi.ru.monica.passkey.hardware.HardwareSecurityKeyActivity.ACTION_CREATE)
                     .setData(android.net.Uri.parse("monica-hardware://create/${java.util.UUID.randomUUID()}"))

@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">このブラウザまたはアプリには物理キーの使用許可が必要です。信頼できる場合は、設定 → 自動入力とパスキー → 信頼するブラウザとアプリ で物理キーを許可してください。</string>
     <string name="hardware_key_error_origin">サイトのオリジンがこのリクエストの資格情報ドメインと一致しません。</string>
     <string name="hardware_key_error_app_link">呼び出し元アプリはこのサイトに関連付けられていません。</string>
-    <string name="hardware_key_error_unsupported">このリクエストは物理キーの経路で未対応のオプション（拡張または attestation）を使用しています。</string>
+    <string name="hardware_key_error_unsupported">このリクエスト（%1$s）では Monica で物理キーを使用できません。キャンセルして再試行し、システムのダイアログに「セキュリティ キー」があれば直接選択してください。</string>
     <string name="trusted_browsers_section">ブラウザ</string>
     <string name="trusted_browsers_software_toggle">ソフトウェアパスキー</string>
     <string name="trusted_custom_apps_section">カスタム特権アプリ</string>

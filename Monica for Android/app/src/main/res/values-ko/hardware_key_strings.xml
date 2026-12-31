@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">이 브라우저 또는 앱에 물리적 보안 키 사용 권한이 필요합니다. 신뢰할 수 있다면 설정 → 자동 완성 및 패스키 → 신뢰할 수 있는 브라우저 및 앱에서 권한을 켜세요.</string>
     <string name="hardware_key_error_origin">웹사이트 출처가 이 요청의 자격 증명 도메인과 일치하지 않습니다.</string>
     <string name="hardware_key_error_app_link">요청한 앱이 이 웹사이트와 연결되어 있지 않습니다.</string>
-    <string name="hardware_key_error_unsupported">이 요청은 물리 키 경로에서 지원하지 않는 옵션(확장 또는 attestation)을 사용합니다.</string>
+    <string name="hardware_key_error_unsupported">Monica에서 이 요청에 물리 키를 사용할 수 없습니다(%1$s). 취소한 후 다시 시도하세요. 시스템 대화상자에 ‘보안 키’가 있으면 직접 선택하세요.</string>
     <string name="trusted_browsers_section">브라우저</string>
     <string name="trusted_browsers_software_toggle">소프트웨어 패스키</string>
     <string name="trusted_custom_apps_section">사용자 지정 권한 앱</string>

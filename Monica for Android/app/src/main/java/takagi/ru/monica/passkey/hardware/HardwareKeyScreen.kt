@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -111,6 +112,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -128,6 +130,7 @@ data class HardwareKeyUiState(
     val busy: Boolean = false,
     val error: Int? = null,
     val requestError: Int? = null,
+    val unsupportedOption: String? = null,
     val status: Int? = null,
     val request: HardwareWebAuthn? = null,
     val featureEnabled: Boolean = true,
@@ -139,7 +142,11 @@ data class HardwareKeyUiState(
     val confirmPin: String = "",
     val credentials: HardwareCredentials.Snapshot? = null,
     val assertions: List<FidoCommands.GetAssertionResponse> = emptyList()
-)
+) {
+    val canPerform: Boolean
+        get() = providerMode && featureEnabled && !busy && request != null && info != null &&
+            (!request.requiresPin(info) || pin.isNotEmpty())
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -201,7 +208,7 @@ fun HardwareKeyScreen(
                 },
                 actions = {
                     AnimatedVisibility(
-                        visible = state.info != null,
+                        visible = state.info != null && (!state.providerMode || state.request != null),
                         enter = if (motion) {
                             fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
                                 scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.86f)
@@ -285,7 +292,24 @@ fun HardwareKeyScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = if (!state.providerMode) 12.dp else 0.dp),
-                        ) {
+                        ) keyContent@{
+                            if (state.providerMode && state.request == null) {
+                                if (state.requestError != null) {
+                                    HardwareFeedbackBanner(
+                                        text = if (state.unsupportedOption != null) {
+                                            stringResource(state.requestError, state.unsupportedOption)
+                                        } else {
+                                            stringResource(state.requestError)
+                                        },
+                                        isError = true,
+                                        modifier = Modifier.testTag("hardware-error"),
+                                    )
+                                } else if (state.busy) {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                }
+                                return@keyContent
+                            }
+
                             // WebAuthn provider request highlight card
                             state.request?.let { request ->
                                 ProviderRequestCard(
@@ -295,7 +319,7 @@ fun HardwareKeyScreen(
                             }
 
                             // Error feedback banner (smoothly revealed & dismissed with zero spacing pop)
-                            val activeError = state.requestError ?: state.error
+                            val activeError = state.error
                             var lastErrorRes by remember { mutableStateOf<Int?>(null) }
                             if (activeError != null) lastErrorRes = activeError
                             HardwareRevealBlock(visible = activeError != null) {
@@ -338,9 +362,11 @@ fun HardwareKeyScreen(
                             val canManagePin = info != null &&
                                 info.options.containsKey("clientPin") &&
                                 info.pinUvAuthProtocols.any { it in 1..2 }
-                            val needsPin = info != null &&
-                                info.clientPinSet &&
-                                (state.providerMode || info.supportsCredMgmt || info.supportsCredMgmtPreview)
+                            val needsPin = when {
+                                info == null -> false
+                                state.providerMode -> state.request?.requiresPin(info) == true
+                                else -> info.clientPinSet && (info.supportsCredMgmt || info.supportsCredMgmtPreview)
+                            }
 
                             if (info != null && (canManagePin || needsPin)) {
                                 PinManagementCard(
@@ -351,6 +377,7 @@ fun HardwareKeyScreen(
                                     needsPin = needsPin,
                                     canManagePin = canManagePin,
                                     onPinChange = onPin,
+                                    onSubmit = if (state.canPerform) onPerform else null,
                                     onTogglePinVisible = { pinVisible = !pinVisible },
                                     onOpenPinDialog = { onPinDialog(true) },
                                     modifier = Modifier.padding(top = 12.dp),
@@ -1209,6 +1236,7 @@ private fun PinManagementCard(
     needsPin: Boolean,
     canManagePin: Boolean,
     onPinChange: (String) -> Unit,
+    onSubmit: (() -> Unit)?,
     onTogglePinVisible: () -> Unit,
     onOpenPinDialog: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1289,7 +1317,12 @@ private fun PinManagementCard(
                             )
                         }
                     },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = if (onSubmit != null) {
+                        KeyboardActions(onDone = { onSubmit() })
+                    } else {
+                        KeyboardActions.Default
+                    },
                     enabled = !busy,
                     saveTextState = false,
                     shape = RoundedCornerShape(16.dp),
@@ -1624,10 +1657,6 @@ private fun ProviderActionDock(
     onCancel: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val canPerform = !state.busy &&
-        state.request != null &&
-        state.info != null &&
-        (!state.info.clientPinSet || state.pin.isNotEmpty())
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1648,32 +1677,34 @@ private fun ProviderActionDock(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
-                    onClick = onPerform,
-                    enabled = canPerform,
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .testTag("hardware-perform"),
-                ) {
-                    Icon(
-                        imageVector = if (state.request?.create == true) {
-                            Icons.Rounded.AddModerator
-                        } else {
-                            Icons.Rounded.VerifiedUser
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(19.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(
-                            if (state.request?.create == true) R.string.hardware_key_create else R.string.hardware_key_authenticate,
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                state.request?.let { request ->
+                    Button(
+                        onClick = onPerform,
+                        enabled = state.canPerform,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("hardware-perform"),
+                    ) {
+                        Icon(
+                            imageVector = if (request.create) {
+                                Icons.Rounded.AddModerator
+                            } else {
+                                Icons.Rounded.VerifiedUser
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(
+                                if (request.create) R.string.hardware_key_create else R.string.hardware_key_authenticate,
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
                 OutlinedButton(
                     onClick = onCancel,

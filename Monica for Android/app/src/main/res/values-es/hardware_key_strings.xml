@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Este navegador o aplicación necesita permiso para usar una llave física. Si confías en él, activa el permiso en Ajustes → Relleno automático y claves de acceso → Navegadores y apps de confianza.</string>
     <string name="hardware_key_error_origin">El origen del sitio no coincide con el dominio de credenciales de esta solicitud.</string>
     <string name="hardware_key_error_app_link">La aplicación que llama no está asociada a este sitio.</string>
-    <string name="hardware_key_error_unsupported">Esta solicitud usa opciones que la ruta de llave física no admite (extensiones o attestation).</string>
+    <string name="hardware_key_error_unsupported">Monica no puede usar una llave física para esta solicitud (%1$s). Cancela y vuelve a intentarlo. Si aparece «Llave de seguridad» en el diálogo del sistema, elige esa opción directamente.</string>
     <string name="trusted_browsers_section">Navegadores</string>
     <string name="trusted_browsers_software_toggle">Claves de acceso por software</string>
     <string name="trusted_custom_apps_section">Apps privilegiadas personalizadas</string>

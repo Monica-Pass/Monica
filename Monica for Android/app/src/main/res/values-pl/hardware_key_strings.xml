@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Ta przeglądarka lub aplikacja wymaga uprawnienia do używania klucza fizycznego. Jeśli jej ufasz, włącz uprawnienie w Ustawienia → Autouzupełnianie i klucze dostępu → Zaufane przeglądarki i aplikacje.</string>
     <string name="hardware_key_error_origin">Pochodzenie witryny nie pasuje do domeny poświadczeń tego żądania.</string>
     <string name="hardware_key_error_app_link">Aplikacja wywołująca nie jest powiązana z tą witryną.</string>
-    <string name="hardware_key_error_unsupported">To żądanie używa opcji nieobsługiwanych przez ścieżkę klucza fizycznego (rozszerzenia lub attestation).</string>
+    <string name="hardware_key_error_unsupported">Monica nie może użyć fizycznego klucza do tego żądania (%1$s). Anuluj i spróbuj ponownie. Jeśli w oknie systemowym jest opcja „Klucz bezpieczeństwa”, wybierz ją bezpośrednio.</string>
     <string name="trusted_browsers_section">Przeglądarki</string>
     <string name="trusted_browsers_software_toggle">Programowe klucze dostępu</string>
     <string name="trusted_custom_apps_section">Własne aplikacje uprzywilejowane</string>

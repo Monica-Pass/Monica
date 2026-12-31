@@ -24,6 +24,19 @@ class HardwareProviderTest {
     @After fun restoreHardwarePreference() = preference.restore()
     private val json = """{"challenge":"AQIDBA","rp":{"id":"example.com","name":"Example"},"user":{"id":"BQYH","name":"fixture","displayName":"Fixture"},"pubKeyCredParams":[{"type":"public-key","alg":-7}]}"""
 
+    @Test fun entryChecksRejectUnsupportedOptionsWithoutEchoingArbitraryExtensionNames() {
+        val options = JSONObject(json)
+        val extensions = JSONObject().put("credProps", true).put("uvm", false)
+        options.put("extensions", extensions)
+        assertNull(HardwareWebAuthn.unsupportedOption(options, create = true))
+        extensions.put("untrusted-name", true)
+        assertEquals("extensions", HardwareWebAuthn.unsupportedOption(options, create = false))
+        options.put("attestation", "enterprise")
+        assertEquals("attestation", HardwareWebAuthn.unsupportedOption(options, create = true))
+        options.put("authenticatorSelection", JSONObject().put("authenticatorAttachment", "platform"))
+        assertEquals("authenticatorAttachment", HardwareWebAuthn.unsupportedOption(options, create = true))
+    }
+
     @Test fun frameworkCreateRequestSuppliesTrustedCallerAndHashRatherThanIntentExtras() {
         val caller = trustedHardwareBrowserCaller(context)
         val hash = ByteArray(32) { it.toByte() }

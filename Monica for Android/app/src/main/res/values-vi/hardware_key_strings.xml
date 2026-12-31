@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Trình duyệt hoặc ứng dụng này cần quyền sử dụng khóa vật lý. Nếu bạn tin tưởng, hãy bật quyền trong Cài đặt → Tự động điền và passkey → Trình duyệt và ứng dụng tin cậy.</string>
     <string name="hardware_key_error_origin">Nguồn trang web không khớp với miền thông tin đăng nhập của yêu cầu này.</string>
     <string name="hardware_key_error_app_link">Ứng dụng gọi không được liên kết với trang web này.</string>
-    <string name="hardware_key_error_unsupported">Yêu cầu này dùng tùy chọn mà đường dẫn khóa vật lý không hỗ trợ (tiện ích mở rộng hoặc attestation).</string>
+    <string name="hardware_key_error_unsupported">Monica không thể dùng khóa vật lý cho yêu cầu này (%1$s). Hãy hủy và thử lại. Nếu có, hãy chọn trực tiếp “Khóa bảo mật” trong hộp thoại hệ thống.</string>
     <string name="trusted_browsers_section">Trình duyệt</string>
     <string name="trusted_browsers_software_toggle">Khóa truy cập phần mềm</string>
     <string name="trusted_custom_apps_section">Ứng dụng đặc quyền tùy chỉnh</string>

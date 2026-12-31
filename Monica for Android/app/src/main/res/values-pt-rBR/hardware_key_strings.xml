@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Este navegador ou aplicativo precisa de permissão para usar uma chave física. Se você confia nele, ative a permissão em Configurações → Preenchimento automático e chaves de acesso → Navegadores e apps confiáveis.</string>
     <string name="hardware_key_error_origin">A origem do site não corresponde ao domínio de credenciais desta solicitação.</string>
     <string name="hardware_key_error_app_link">O aplicativo que fez a chamada não está associado a este site.</string>
-    <string name="hardware_key_error_unsupported">Esta solicitação usa opções não suportadas pelo caminho da chave física (extensões ou attestation).</string>
+    <string name="hardware_key_error_unsupported">O Monica não pode usar uma chave física para esta solicitação (%1$s). Cancele e tente de novo. Se disponível, selecione “Chave de segurança” diretamente na janela do sistema.</string>
     <string name="trusted_browsers_section">Navegadores</string>
     <string name="trusted_browsers_software_toggle">Chaves de acesso por software</string>
     <string name="trusted_custom_apps_section">Apps privilegiados personalizados</string>

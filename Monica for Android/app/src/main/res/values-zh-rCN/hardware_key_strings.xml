@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">此浏览器或应用尚未获准使用物理密钥。如果你信任它，请前往设置 → 自动填充与通行密钥 → 受信任的浏览器与应用，开启物理密钥权限。</string>
     <string name="hardware_key_error_origin">网站来源与本次请求的凭据域不匹配。</string>
     <string name="hardware_key_error_app_link">发起请求的应用未与网站建立应用关联。</string>
-    <string name="hardware_key_error_unsupported">该请求使用了物理密钥路径不支持的选项（扩展或 attestation）。</string>
+    <string name="hardware_key_error_unsupported">Monica 暂不支持用物理密钥处理此请求（%1$s）。请取消后重试，在系统弹窗中直接选择“安全密钥”（如有）。</string>
     <string name="trusted_browsers_section">浏览器</string>
     <string name="trusted_browsers_software_toggle">允许用于软件通行密钥</string>
     <string name="trusted_custom_apps_section">自定义特权应用</string>

@@ -18,4 +18,7 @@ enum class HardwareRequestFailure {
     UNSUPPORTED_OPTION,
 }
 
-class HardwareRequestException(val failure: HardwareRequestFailure) : Exception(failure.name)
+class HardwareRequestException(
+    val failure: HardwareRequestFailure,
+    val unsupportedOption: String? = null,
+) : Exception(failure.name)

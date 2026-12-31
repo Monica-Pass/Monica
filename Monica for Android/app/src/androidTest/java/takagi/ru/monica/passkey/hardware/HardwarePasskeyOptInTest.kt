@@ -82,13 +82,12 @@ class HardwarePasskeyOptInTest {
         return checkNotNull(response)
     }
 
-    private fun get(): BeginGetCredentialResponse {
+    private fun get(json: String = """{"challenge":"AQIDBA","rpId":"$rpId"}"""): BeginGetCredentialResponse {
         var response: BeginGetCredentialResponse? = null
         var error: Exception? = null
         val done = CountDownLatch(1)
         service.onBeginGetCredentialRequest(
-            BeginGetCredentialRequest(listOf(BeginGetPublicKeyCredentialOption(Bundle(), "opt-in",
-                """{"challenge":"AQIDBA","rpId":"$rpId"}"""))), CancellationSignal(),
+            BeginGetCredentialRequest(listOf(BeginGetPublicKeyCredentialOption(Bundle(), "opt-in", json))), CancellationSignal(),
             object : OutcomeReceiver<BeginGetCredentialResponse, GetCredentialException> {
                 override fun onResult(result: BeginGetCredentialResponse) { response = result; done.countDown() }
                 override fun onError(failure: GetCredentialException) { error = failure; done.countDown() }
@@ -121,6 +120,17 @@ class HardwarePasskeyOptInTest {
         HardwarePasskeyPreferences.setEnabled(context, false)
         assertEquals(1, create().createEntries.size)
         assertTrue(get().credentialEntries.isEmpty())
+    }
+
+    @Test fun incompatibleOptionsDoNotOfferHardwareInEitherPicker() {
+        HardwarePasskeyPreferences.setEnabled(context, true)
+        val unsupported = JSONObject().put("prf", JSONObject())
+        val registration = create(JSONObject(createJson).put("extensions", unsupported).toString())
+        assertEquals(1, registration.createEntries.size)
+        assertTrue(registration.createEntries.none { it.icon?.resId == R.drawable.ic_hardware_key })
+        assertTrue(get("""{"challenge":"AQIDBA","rpId":"$rpId","extensions":$unsupported}""").credentialEntries.isEmpty())
+        val supported = JSONObject(createJson).put("extensions", JSONObject().put("credProps", true))
+        assertEquals(2, create(supported.toString()).createEntries.size)
     }
 
     @Test fun softwareCandidateMetadataAndRealSigningKeySurviveEnableDisable() = runBlocking {

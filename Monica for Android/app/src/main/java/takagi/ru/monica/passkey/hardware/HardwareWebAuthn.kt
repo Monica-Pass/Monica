@@ -24,22 +24,10 @@ class HardwareWebAuthn(val json: JSONObject, val rpId: String, val origin: Strin
         if (!HardwareRequestOrigin.matchesRequestOrigin(json, origin)) {
             rejected(HardwareRequestFailure.ORIGIN_MISMATCH)
         }
-        val extensions = json.optJSONObject("extensions")
-        if (extensions != null) {
-            // Unimplemented extensions must not be silently reported as having succeeded.
-            for (key in extensions.keys()) {
-                if (!(key == "credProps" || extensions.opt(key) == false || extensions.isNull(key))) {
-                    rejected(HardwareRequestFailure.UNSUPPORTED_OPTION)
-                }
-            }
+        unsupportedOption(json, create)?.let { option ->
+            throw HardwareRequestException(HardwareRequestFailure.UNSUPPORTED_OPTION, option)
         }
         if (create) {
-            if (json.optString("attestation", "none") !in listOf("none", "indirect", "direct")) {
-                rejected(HardwareRequestFailure.UNSUPPORTED_OPTION)
-            }
-            if (json.optJSONObject("authenticatorSelection")?.optString("authenticatorAttachment") == "platform") {
-                rejected(HardwareRequestFailure.UNSUPPORTED_OPTION)
-            }
             require(decode(json.getJSONObject("user").getString("id"), 64).isNotEmpty())
             require(algorithms().isNotEmpty())
         }
@@ -70,9 +58,13 @@ class HardwareWebAuthn(val json: JSONObject, val rpId: String, val origin: Strin
         }
     }
 
+    private fun wantsVerification(info: DeviceInfo) =
+        verification != "discouraged" || info.options["alwaysUv"] == true || (create && info.clientPinSet)
+
+    internal fun requiresPin(info: DeviceInfo) = info.clientPinSet && wantsVerification(info)
+
     private suspend fun uv(transport: FidoTransport, info: DeviceInfo, pin: String?): Pair<FidoCommands.UvMode, HardwarePin.Token?> {
-        val want = verification != "discouraged" || info.options["alwaysUv"] == true || (create && info.clientPinSet)
-        if (!want) return FidoCommands.UvMode.None to null
+        if (!wantsVerification(info)) return FidoCommands.UvMode.None to null
         if (info.clientPinSet) {
             require(!pin.isNullOrEmpty()) { "PIN required" }
             val protocol = HardwarePin(transport, HardwarePin.select(info))
@@ -181,6 +173,28 @@ class HardwareWebAuthn(val json: JSONObject, val rpId: String, val origin: Strin
     private fun credentialResponse(id: ByteArray) = JSONObject().put("id", encode(id)).put("rawId", encode(id)).put("type", "public-key").put("authenticatorAttachment", "cross-platform")
 
     companion object {
+        // Apply the same option checks when offering a key and when validating the final request.
+        // Only fixed identifiers may appear in the error UI, never arbitrary caller text or values.
+        internal fun unsupportedOption(json: JSONObject, create: Boolean): String? {
+            if (create) {
+                if (json.optJSONObject("authenticatorSelection")?.optString("authenticatorAttachment") == "platform") {
+                    return "authenticatorAttachment"
+                }
+                if (json.optString("attestation", "none") !in listOf("none", "indirect", "direct")) {
+                    return "attestation"
+                }
+            }
+            val extensions = json.optJSONObject("extensions") ?: return null
+            for (key in extensions.keys()) {
+                if (key == "credProps" || extensions.opt(key) == false || extensions.isNull(key)) continue
+                return when (key) {
+                    "prf", "largeBlob", "appid", "appidExclude", "hmacCreateSecret", "credProtect", "uvm" -> key
+                    else -> "extensions"
+                }
+            }
+            return null
+        }
+
         fun encode(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         fun decode(value: String, max: Int): ByteArray {
             require(value.length <= ((max + 2) / 3) * 4 && value.matches(Regex("[A-Za-z0-9_-]*={0,2}")))

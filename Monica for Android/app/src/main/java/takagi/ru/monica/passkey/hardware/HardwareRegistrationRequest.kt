@@ -14,7 +14,7 @@ internal object HardwareRegistrationRequest {
     fun allowsHardware(source: Intent): Boolean = runCatching {
         val request = PendingIntentHandler.retrieveProviderCreateCredentialRequest(source)?.callingRequest
             as? CreatePublicKeyCredentialRequest ?: return false
-        JSONObject(request.requestJson).optJSONObject("authenticatorSelection")?.optString("authenticatorAttachment") != "platform"
+        HardwareWebAuthn.unsupportedOption(JSONObject(request.requestJson), create = true) == null
     }.getOrDefault(false)
 
     /** Preserve the actual framework request, including caller and clientDataHash. */

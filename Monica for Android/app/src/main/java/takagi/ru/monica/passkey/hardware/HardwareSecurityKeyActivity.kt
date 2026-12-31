@@ -52,7 +52,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
     private var hardwareResumed = false
     private var initialConnectionPending = true
     private fun canUseHardware() = HardwarePasskeyPreferences.isEnabled(this) &&
-        hardwareResumed && !isFinishing && !isDestroyed
+        hardwareResumed && !isFinishing && !isDestroyed && (!providerMode || state.request != null)
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, data: Intent?) {
             if (data?.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
@@ -96,7 +96,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         if (providerMode) {
             if (!state.featureEnabled) { cancelAndFinish(); return }
             if (Build.VERSION.SDK_INT >= 34) loadProviderRequest()
-            else { state = state.copy(error = R.string.hardware_key_android14) }
+            else { state = state.copy(requestError = R.string.hardware_key_android14) }
         }
         setContent {
             val settingsManager = remember { SettingsManager(this@HardwareSecurityKeyActivity) }
@@ -133,7 +133,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
 
     @RequiresApi(34)
     private fun loadProviderRequest() {
-        state = state.copy(busy = true)
+        state = state.copy(busy = true, requestError = null, unsupportedOption = null)
         job = lifecycleScope.launch {
             try {
                 val create = intent.action == ACTION_CREATE
@@ -168,14 +168,25 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
                 }
                 providerCaller = caller
                 state = state.copy(request = request, requestError = null, error = null, busy = false)
-                // Release the loading job before connect/disconnect replaces the active job.
-                job = null
-                // The tag is only a connection hint. Request validation above remains authoritative.
-                connectInitialProviderKey()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 Log.w(TAG, "provider request rejected: ${(e as? HardwareRequestException)?.failure ?: HardwareRequestFailure.INVALID_REQUEST}")
-                state = state.copy(requestError = requestError(e), busy = false)
+                state = state.copy(
+                    requestError = requestError(e),
+                    unsupportedOption = (e as? HardwareRequestException)?.unsupportedOption,
+                    busy = false,
+                )
+                return@launch
+            }
+            // Start discovery only after validation, including when it finishes after onResume.
+            job = null
+            try {
+                enableNfcReader()
+                connectInitialProviderKey()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state = state.copy(error = errorString(e))
             }
         }
     }
@@ -212,7 +223,6 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         if (state.busy) return
         disconnect()
         val startedEpoch = epoch
-        // "error = null" would erase a request-validation failure the user still needs to see.
         state = state.copy(busy = true, status = null)
         job = lifecycleScope.launch {
             var opened: FidoTransport? = null
@@ -285,6 +295,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
     }
 
     private fun perform() {
+        if (!state.canPerform) return
         val request = state.request ?: return
         operation { active, info, pin ->
             if (!stillAuthorized(request)) {
@@ -361,13 +372,13 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
             return
         }
         connectAwaitingUsb()
-        if (providerMode && Build.VERSION.SDK_INT >= 34 && state.request == null && job?.isActive != true) loadProviderRequest()
+        if (providerMode && Build.VERSION.SDK_INT >= 34 && state.request == null && state.requestError == null && job?.isActive != true) loadProviderRequest()
         else if (providerMode && state.request != null && transport == null) connectInitialProviderKey()
         enableNfcReader()
     }
     private fun connectAwaitingUsb() {
         val id = awaitingDevice ?: return
-        if (!canUseHardware() || state.busy || (providerMode && state.request == null)) return
+        if (!canUseHardware() || state.busy) return
         val device = UsbTransport.candidates(usb).firstOrNull { it.deviceId == id } ?: run { awaitingDevice = null; return }
         if (!usb.hasPermission(device)) return
         awaitingDevice = null
@@ -382,7 +393,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         else if (UsbTransport.candidates(usb).isNotEmpty()) findUsb()
     }
     private fun enableNfcReader() {
-        if (nfc?.isEnabled == true && HardwarePasskeyPreferences.isEnabled(this)) nfc?.enableReaderMode(this, { tag ->
+        if (canUseHardware() && nfc?.isEnabled == true) nfc?.enableReaderMode(this, { tag ->
             lifecycleScope.launch(Dispatchers.Main) { if (canUseHardware() && !state.busy) connect { NfcTransport.connect(tag) } }
         }, NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK, null)
     }
@@ -396,7 +407,9 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
         disconnect()
         // Returning from browser-trust settings must revalidate the caller before any key operation.
         providerCaller = null
-        if (providerMode) state = state.copy(request = null)
+        if (providerMode && Build.VERSION.SDK_INT >= 34) {
+            state = state.copy(request = null, requestError = null, unsupportedOption = null)
+        }
         super.onStop()
     }
     override fun onDestroy() { runCatching { unregisterReceiver(receiver) }; disconnect(); super.onDestroy() }

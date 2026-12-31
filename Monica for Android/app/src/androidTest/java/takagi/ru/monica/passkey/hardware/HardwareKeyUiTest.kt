@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import takagi.ru.monica.utils.SettingsManager
+import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Before
@@ -81,11 +82,60 @@ class HardwareKeyUiTest {
         compose.onNodeWithTag("hardware-perform").assertDoesNotExist()
         compose.onNodeWithTag("hardware-pin").assertDoesNotExist()
     }
-    @Test fun providerSubmitDisabledWithoutDeviceAndAfterMissingPin() {
-        screen(HardwareKeyUiState(providerMode = true, info = DeviceInfo(options = mapOf("clientPin" to true)), transport = "usb"))
-        compose.onNodeWithTag("hardware-perform").assertIsNotEnabled()
-        compose.onNodeWithTag("hardware-pin").assertExists()
+    private fun providerState(create: Boolean, verification: String = "preferred"): HardwareKeyUiState {
+        val json = JSONObject("""{"challenge":"AQIDBA","userVerification":"$verification"}""")
+        if (create) {
+            json.put("user", JSONObject("""{"id":"BQYH","name":"fixture"}"""))
+            json.put("rp", JSONObject("""{"id":"example.com"}"""))
+            json.put("pubKeyCredParams", org.json.JSONArray("""[{"type":"public-key","alg":-7}]"""))
+        }
+        return HardwareKeyUiState(
+            providerMode = true,
+            request = HardwareWebAuthn(json, "example.com", "https://example.com", null, create),
+            info = DeviceInfo(options = mapOf("clientPin" to true)),
+            transport = "nfc",
+        )
     }
+
+    @Test fun providerPinDoneSubmitsOnlyReadyRequests() {
+        val state = androidx.compose.runtime.mutableStateOf(providerState(create = true))
+        var submitted = 0
+        compose.setContent {
+            MonicaTheme {
+                HardwareKeyScreen(state.value, {}, {}, {}, { state.value = state.value.copy(pin = it) },
+                    {}, { _, _, _ -> }, {}, {}, {
+                        submitted++
+                        state.value = state.value.copy(busy = true, pin = "")
+                    }, {})
+            }
+        }
+        for (create in listOf(true, false)) {
+            compose.runOnIdle { state.value = providerState(create) }
+            val pin = compose.onNodeWithTag("hardware-pin")
+            val button = compose.onNodeWithTag("hardware-perform")
+            button.assertIsNotEnabled()
+            pin.performScrollTo().performTextInput("1234")
+            button.assertIsEnabled()
+            if (create) {
+                pin.performImeAction()
+            } else {
+                pin.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+            }
+            button.assertIsNotEnabled()
+            compose.runOnIdle { assertEquals(if (create) 1 else 2, submitted) }
+        }
+    }
+
+    @Test fun discouragedSignInOnlyRequiresPinWhenTheKeyRequiresVerification() {
+        val state = providerState(create = false, verification = "discouraged")
+        assertFalse(state.copy(info = null).canPerform)
+        assertFalse(state.copy(info = DeviceInfo(options = mapOf("clientPin" to true, "alwaysUv" to true))).canPerform)
+        assertFalse(providerState(create = true, verification = "discouraged").canPerform)
+        screen(state)
+        compose.onNodeWithTag("hardware-pin").assertDoesNotExist()
+        compose.onNodeWithTag("hardware-perform").assertIsEnabled()
+    }
+
     @Test fun connectedManagementRendersActualCapabilitiesWithoutAddingNavigationDock() {
         val state = HardwareKeyUiState(info = DeviceInfo(versions = listOf("U2F_V2", "FIDO_2_0", "FIDO_2_1_PRE"), aaguid = Aaguid(ByteArray(16) { it.toByte() }),
             options = mapOf("rk" to true, "clientPin" to false), pinUvAuthProtocols = listOf(2)), transport = "usb")
@@ -129,7 +179,9 @@ class HardwareKeyUiTest {
                 Intent(context, HardwareSecurityKeyActivity::class.java).setAction(action)
             ).use { scenario ->
                 val labels = assertHardwareWindowGeometry(scenario)
-                compose.onNodeWithTag("hardware-perform").assertIsDisplayed().assertIsNotEnabled()
+                compose.onNodeWithTag("hardware-error").assertIsDisplayed()
+                compose.onNodeWithTag("hardware-perform").assertDoesNotExist()
+                compose.onNodeWithTag("hardware-pin").assertDoesNotExist()
                 compose.onNodeWithText(labels.cancel).assertIsDisplayed().performClick()
                 compose.waitUntil(5_000) { scenario.state == Lifecycle.State.DESTROYED }
                 val result = scenario.result

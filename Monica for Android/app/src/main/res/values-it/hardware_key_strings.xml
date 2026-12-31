@@ -85,7 +85,7 @@
     <string name="hardware_key_error_not_trusted">Questo browser o questa app richiede il permesso di usare una chiave fisica. Se ritieni che sia affidabile, attiva il permesso in Impostazioni → Compilazione automatica e passkey → Browser e app attendibili.</string>
     <string name="hardware_key_error_origin">L\'origine del sito non corrisponde al dominio delle credenziali di questa richiesta.</string>
     <string name="hardware_key_error_app_link">L\'app chiamante non è associata a questo sito.</string>
-    <string name="hardware_key_error_unsupported">La richiesta usa opzioni non supportate dal percorso della chiave fisica (estensioni o attestation).</string>
+    <string name="hardware_key_error_unsupported">Monica non può usare una chiave fisica per questa richiesta (%1$s). Annulla e riprova. Se disponibile, seleziona direttamente “Chiave di sicurezza” nella finestra di sistema.</string>
     <string name="trusted_browsers_section">Browser</string>
     <string name="trusted_browsers_software_toggle">Passkey software</string>
     <string name="trusted_custom_apps_section">App privilegiate personalizzate</string>

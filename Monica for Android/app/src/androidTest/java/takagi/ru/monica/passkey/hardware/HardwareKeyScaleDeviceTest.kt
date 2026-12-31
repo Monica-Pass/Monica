@@ -65,7 +65,8 @@ class HardwareKeyScaleDeviceTest {
                 Intent(context, HardwareSecurityKeyActivity::class.java).setAction(action)
             ).use { scenario ->
                 assertScale(scenario, 0.81f)
-                compose.onNodeWithTag("hardware-perform").assertIsDisplayed().assertIsNotEnabled()
+                compose.onNodeWithTag("hardware-error").assertIsDisplayed()
+                compose.onNodeWithTag("hardware-perform").assertDoesNotExist()
             }
         }
     }
