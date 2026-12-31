@@ -64,6 +64,7 @@
     <string name="steam_message_token_code_invalid">Steam Guard kodu geçersiz veya süresi dolmuş</string>
     <string name="steam_message_sms_email_code_invalid">SMS veya e-posta doğrulama kodu geçersiz veya süresi dolmuş</string>
     <string name="steam_import_conflict">Steam hesabı veya belirteci çakışıyor. maFile dosyasını kontrol edin. Hesaplar değiştirilmedi.</string>
+    <string name="steam_login_rebind_required">Steam oturumunuzun süresi doldu. Hesap ayrıntıları sayfasından hesabınızı yeniden bağlayın.</string>
     <string name="steam_session_verified">Steam oturumu doğrulandı.</string>
     <string name="steam_network_unverified">Ağ hatası. Steam oturumu doğrulanamadı.</string>
     <string name="steam_inventory_refresh_failed">Steam envanteri yenilenemedi.</string>

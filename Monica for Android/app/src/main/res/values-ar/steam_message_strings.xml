@@ -64,6 +64,7 @@
     <string name="steam_message_token_code_invalid">رمز Steam Guard غير صالح أو منتهي الصلاحية</string>
     <string name="steam_message_sms_email_code_invalid">رمز التحقق عبر الرسائل القصيرة أو البريد الإلكتروني غير صالح أو منتهي الصلاحية</string>
     <string name="steam_import_conflict">تعارض في حساب Steam أو الرمز. تحقق من maFile. لم تتغير الحسابات.</string>
+    <string name="steam_login_rebind_required">انتهت صلاحية جلسة Steam. أعد ربط حسابك من صفحة تفاصيل الحساب.</string>
     <string name="steam_session_verified">تم التحقق من جلسة Steam.</string>
     <string name="steam_network_unverified">خطأ في الشبكة. تعذر التحقق من جلسة Steam.</string>
     <string name="steam_inventory_refresh_failed">تعذر تحديث مخزون Steam.</string>

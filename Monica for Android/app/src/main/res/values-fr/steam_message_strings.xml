@@ -64,6 +64,7 @@
     <string name="steam_message_token_code_invalid">Le code Steam Guard est invalide ou a expiré</string>
     <string name="steam_message_sms_email_code_invalid">Le code de vérification SMS ou e-mail est invalide ou a expiré</string>
     <string name="steam_import_conflict">Conflit de compte ou de jeton Steam. Vérifiez le maFile. Aucun compte modifié.</string>
+    <string name="steam_login_rebind_required">Votre session Steam a expiré. Associez à nouveau votre compte depuis la page des détails du compte.</string>
     <string name="steam_session_verified">Session Steam vérifiée.</string>
     <string name="steam_network_unverified">Erreur réseau. Impossible de vérifier la session Steam.</string>
     <string name="steam_inventory_refresh_failed">Impossible de mettre à jour l’inventaire Steam.</string>

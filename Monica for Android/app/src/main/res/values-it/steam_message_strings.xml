@@ -64,6 +64,7 @@
     <string name="steam_message_token_code_invalid">"Il codice Steam Guard non è valido o è scaduto"</string>
     <string name="steam_message_sms_email_code_invalid">"Il codice di verifica SMS o e-mail non è valido o scaduto"</string>
     <string name="steam_import_conflict">Conflitto di account o token Steam. Controlla il maFile. Nessun account modificato.</string>
+    <string name="steam_login_rebind_required">La sessione di Steam è scaduta. Collega di nuovo il tuo account dalla pagina dei dettagli.</string>
     <string name="steam_session_verified">Sessione Steam verificata.</string>
     <string name="steam_network_unverified">Errore di rete. Impossibile verificare la sessione Steam.</string>
     <string name="steam_inventory_refresh_failed">Impossibile aggiornare l’inventario Steam.</string>

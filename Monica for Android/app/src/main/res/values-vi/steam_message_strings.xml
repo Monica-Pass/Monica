@@ -64,6 +64,7 @@
     <string name="steam_message_token_code_invalid">Mã Steam Guard không hợp lệ hoặc hết hạn</string>
     <string name="steam_message_sms_email_code_invalid">Mã xác minh SMS hoặc email không hợp lệ hoặc hết hạn</string>
     <string name="steam_import_conflict">Xung đột tài khoản hoặc mã Steam. Hãy kiểm tra maFile. Không có tài khoản nào bị thay đổi.</string>
+    <string name="steam_login_rebind_required">Phiên đăng nhập Steam đã hết hạn. Hãy liên kết lại tài khoản trên trang chi tiết tài khoản.</string>
     <string name="steam_session_verified">Đã xác minh phiên Steam.</string>
     <string name="steam_network_unverified">Lỗi mạng. Không thể xác minh phiên Steam.</string>
     <string name="steam_inventory_refresh_failed">Không thể làm mới kho đồ Steam.</string>

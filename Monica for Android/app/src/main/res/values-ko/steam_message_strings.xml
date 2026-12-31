@@ -64,6 +64,7 @@
     <string name="steam_message_token_code_invalid">Steam Guard 코드가 유효하지 않거나 만료되었습니다</string>
     <string name="steam_message_sms_email_code_invalid">SMS 또는 이메일 인증 코드가 유효하지 않거나 만료되었습니다</string>
     <string name="steam_import_conflict">Steam 계정 또는 토큰이 일치하지 않습니다. maFile을 확인하세요. 기존 계정은 변경되지 않았습니다.</string>
+    <string name="steam_login_rebind_required">Steam 로그인 세션이 만료되었습니다. 계정 상세 화면에서 계정을 다시 연결하세요.</string>
     <string name="steam_session_verified">Steam 로그인 상태를 확인했습니다.</string>
     <string name="steam_network_unverified">네트워크 오류로 Steam 로그인 상태를 확인할 수 없습니다.</string>
     <string name="steam_inventory_refresh_failed">Steam 보관함을 새로 고칠 수 없습니다.</string>

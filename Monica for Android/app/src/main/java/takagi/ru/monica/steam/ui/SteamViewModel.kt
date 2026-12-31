@@ -92,6 +92,33 @@ import takagi.ru.monica.steam.service.SteamLoginImportService
 import takagi.ru.monica.utils.AppLocaleStringResolver
 import takagi.ru.monica.utils.KeePassKdbxService
 
+private val SteamApiException.sessionRejected: Boolean
+    get() = httpStatus == 401 || eResult == 21 || eResult == 27
+
+@StringRes private fun steamReadFailure(error: Throwable, @StringRes fallback: Int): Int = when {
+    error is SteamApiException && error.sessionRejected -> R.string.steam_message_session_expired
+    error is SteamApiException && (error.httpStatus == 429 || error.eResult == 84) -> R.string.steam_message_rate_limited
+    error is SteamApiException && (error.httpStatus == 403 || error.eResult == 15) -> R.string.steam_message_access_denied
+    error is java.io.IOException -> R.string.steam_network_unverified
+    else -> fallback
+}
+
+@StringRes
+internal fun steamLoginFailure(error: Throwable, @StringRes fallback: Int): Int {
+    val apiError = error as? SteamApiException
+    val step = when (fallback) {
+        R.string.steam_qr_response_failed -> "qr_response"
+        R.string.steam_login_response_failed -> "pending_response"
+        else -> "read"
+    }
+    SteamDiagLogger.append(
+        "login_approval failed step=$step type=${error.javaClass.simpleName} " +
+            "http=${apiError?.httpStatus} eresult=${apiError?.eResult}"
+    )
+    return if (apiError?.sessionRejected == true) R.string.steam_login_rebind_required
+    else steamReadFailure(error, fallback)
+}
+
 enum class SteamMarketActionType {
     SELL,
     CANCEL_LISTING
@@ -1099,17 +1126,6 @@ class SteamViewModel(
         }
     }
 
-    private val SteamApiException.sessionRejected: Boolean
-        get() = httpStatus == 401 || eResult == 21 || eResult == 27
-
-    @StringRes private fun steamReadFailure(error: Throwable, @StringRes fallback: Int): Int = when {
-        error is SteamApiException && error.sessionRejected -> R.string.steam_message_session_expired
-        error is SteamApiException && (error.httpStatus == 429 || error.eResult == 84) -> R.string.steam_message_rate_limited
-        error is SteamApiException && (error.httpStatus == 403 || error.eResult == 15) -> R.string.steam_message_access_denied
-        error is java.io.IOException -> R.string.steam_network_unverified
-        else -> fallback
-    }
-
     private fun inventoryReadCurrent(account: SteamAccount, source: SteamStorageSource, lock: Long, generation: Long) =
         generation == inventoryLoadGeneration && source == _uiState.value.storageSource &&
             SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == lock &&
@@ -1738,23 +1754,8 @@ class SteamViewModel(
         val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val pending = loginSlots.withPermit {
-                    if (!current()) return@launch
-                    val freshAccount = ensureSteamSession(account, verifySession = true)
-                        ?: throw IllegalStateException(account.loginApprovalUnavailableMessage())
-                    if (!current()) return@launch
-                    try {
-                        withContext(Dispatchers.IO) { loginApprovalService.pendingLogins(freshAccount) }
-                    } catch (error: SteamApiException) {
-                        // Retry a rejected read once. Never retry an approval, sale or other write.
-                        if (!error.sessionRejected || freshAccount.refreshToken.isNullOrBlank() ||
-                            freshAccount.accessToken != account.accessToken || !current()) throw error
-                        val renewed = ensureSteamSession(
-                            freshAccount, rejectedToken = freshAccount.accessToken, verifySession = true
-                        ) ?: throw error
-                        if (!current()) return@launch
-                        withContext(Dispatchers.IO) { loginApprovalService.pendingLogins(renewed) }
-                    }
-                }
+                    readLogin(account, ::current, loginApprovalService::pendingLogins)
+                } ?: return@launch
                 if (!current()) return@launch
                 val previousSeenTimes = _uiState.value.loginsFor(account)?.requests.orEmpty().associate {
                     (it.clientId to it.version) to it.detectedAtMillis
@@ -1768,7 +1769,7 @@ class SteamViewModel(
                 throw cancelled
             } catch (error: Exception) {
                 if (current()) {
-                    val message = steamReadFailure(error, R.string.steam_cannot_refresh_logins)
+                    val message = steamLoginFailure(error, R.string.steam_cannot_refresh_logins)
                     publish(emptyList(), message)
                     if (!silent) setMessage(message)
                 }
@@ -1849,100 +1850,99 @@ class SteamViewModel(
         }
     }
 
-    fun respondPendingLogin(accountId: Long, login: SteamPendingLogin, approve: Boolean, rememberDevice: Boolean) {
-        val account = _uiState.value.accounts.firstOrNull { it.id == accountId } ?: return
-        if (!SessionManager.isUnlocked.value) return
-        val epoch = loginEpoch
-        val generation = SessionManager.lockGeneration.value
-        val source = _uiState.value.storageSource
-        fun current() = epoch == loginEpoch && SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
-            source == _uiState.value.storageSource && _uiState.value.accounts.any {
-                it.id == account.id && it.steamId == account.steamId && it.canApproveLogins
-            } && login in _uiState.value.loginsFor(account)?.requests.orEmpty()
-        if (!current() || !responding.add(epoch to accountId)) return
-        refreshAfterRead.remove(accountId)
-        loginReads.remove(account.id)?.cancel()
-        viewModelScope.launch {
-            setLoading(true)
-            val failureReason = account.loginApprovalUnavailableMessage()
-            val ok = if (failureReason != null) {
-                false
-            } else runCatching {
-                val freshAccount = ensureSteamSession(account) ?: return@runCatching false
-                withContext(Dispatchers.IO) {
-                    if (!current()) return@withContext false
-                    loginApprovalService.respondToSession(
-                        account = freshAccount,
-                        clientId = login.clientId,
-                        version = login.version,
-                        approve = approve,
-                        rememberDevice = rememberDevice
-                    )
-                }
-            }.getOrDefault(false)
-            responding.remove(epoch to accountId)
-            setLoading(false)
-            if (!current()) return@launch
-            if (ok) {
-                _uiState.value = _uiState.value.copy(pendingLogins = _uiState.value.pendingLogins.map {
-                    if (it.accountId == accountId) it.copy(requests = it.requests - login) else it
-                })
-            }
-            setMessage(if (ok) appContext.getString(R.string.steam_done) else failureReason ?: appContext.getString(R.string.steam_login_response_failed))
-            refreshPendingLogins(silent = true, accountId = accountId)
+    private suspend fun <T> readLogin(
+        account: SteamAccount,
+        current: () -> Boolean,
+        read: (SteamAccount) -> T
+    ): T? {
+        if (!current()) return null
+        val fresh = checkNotNull(ensureSteamSession(account, verifySession = true))
+        if (!current()) return null
+        return try {
+            withContext(Dispatchers.IO) { read(fresh) }
+        } catch (error: SteamApiException) {
+            // Only replay a read, and only if we have not already renewed this session.
+            if (!error.sessionRejected || fresh.refreshToken.isNullOrBlank() ||
+                fresh.accessToken != account.accessToken || !current()) throw error
+            val renewed = ensureSteamSession(fresh, rejectedToken = fresh.accessToken, verifySession = true)
+                ?: throw error
+            if (!current()) return null
+            withContext(Dispatchers.IO) { read(renewed) }
         }
     }
 
     internal suspend fun qrLoginInfo(account: SteamAccount, challenge: SteamQrChallenge): SteamPendingLogin? {
         val generation = SessionManager.lockGeneration.value
         val epoch = loginEpoch
+        val source = _uiState.value.storageSource
         fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
-            epoch == loginEpoch && _uiState.value.accounts.any {
+            epoch == loginEpoch && source == _uiState.value.storageSource && _uiState.value.accounts.any {
                 it.id == account.id && it.steamId == account.steamId && it.canApproveLogins
             }
-        if (!current()) return null
-        val fresh = ensureSteamSession(account, verifySession = true) ?: return null
-        if (!current()) return null
-        val info = withContext(Dispatchers.IO) { loginApprovalService.sessionInfo(fresh, challenge.clientId) }
+        val info = readLogin(account, ::current) { loginApprovalService.sessionInfo(it, challenge.clientId) }
         return info?.takeIf { current() && it.version == challenge.version }
     }
 
+    fun respondPendingLogin(accountId: Long, login: SteamPendingLogin, approve: Boolean, rememberDevice: Boolean) {
+        val account = _uiState.value.accounts.firstOrNull { it.id == accountId } ?: return
+        respondLogin(account, SteamQrChallenge(login.version, login.clientId), approve, rememberDevice, login)
+    }
+
     fun respondQr(account: SteamAccount, rawQr: String, approve: Boolean, rememberDevice: Boolean) {
-        val generation = SessionManager.lockGeneration.value
-        val epoch = loginEpoch
-        fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
-            epoch == loginEpoch && _uiState.value.accounts.any {
-                it.id == account.id && it.steamId == account.steamId && it.canApproveLogins
-            }
-        if (!current()) return
+        if (!SessionManager.isUnlocked.value) return
         val challenge = SteamQrChallenge.parse(rawQr)
         if (challenge == null) {
             setMessage(R.string.steam_invalid_qr_link)
             return
         }
-        if (!responding.add(epoch to account.id)) return
+        respondLogin(account, challenge, approve, rememberDevice)
+    }
+
+    private fun respondLogin(
+        account: SteamAccount,
+        challenge: SteamQrChallenge,
+        approve: Boolean,
+        rememberDevice: Boolean,
+        pending: SteamPendingLogin? = null
+    ) {
+        val generation = SessionManager.lockGeneration.value
+        val epoch = loginEpoch
+        val source = _uiState.value.storageSource
+        fun current() = SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation &&
+            epoch == loginEpoch && source == _uiState.value.storageSource && _uiState.value.accounts.any {
+                it.id == account.id && it.steamId == account.steamId && it.canApproveLogins
+            } && (pending == null || pending in _uiState.value.loginsFor(account)?.requests.orEmpty())
+        if (!current() || !responding.add(epoch to account.id)) return
         refreshAfterRead.remove(account.id)
         loginReads.remove(account.id)?.cancel()
         viewModelScope.launch {
             setLoading(true)
-            val failureReason = account.loginApprovalUnavailableMessage()
-            val ok = if (failureReason != null) {
-                false
-            } else runCatching {
-                val freshAccount = ensureSteamSession(account) ?: return@runCatching false
-                withContext(Dispatchers.IO) { current() && loginApprovalService.respondToQr(freshAccount, challenge, approve, rememberDevice) }
-            }.getOrDefault(false)
-            responding.remove(epoch to account.id)
-            setLoading(false)
-            if (!current()) return@launch
-            if (ok) {
-                _uiState.value = _uiState.value.copy(pendingLogins = _uiState.value.pendingLogins.map { result ->
-                    if (result.accountId != account.id) result else result.copy(requests = result.requests.filterNot {
-                        it.clientId == challenge.clientId && it.version == challenge.version
-                    })
-                })
+            val fallback = if (pending == null) R.string.steam_qr_response_failed else R.string.steam_login_response_failed
+            val failure = try {
+                val fresh = checkNotNull(ensureSteamSession(account, verifySession = true))
+                val ok = withContext(Dispatchers.IO) {
+                    current() && loginApprovalService.respondToQr(fresh, challenge, approve, rememberDevice)
+                }
+                if (ok) null else fallback
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                steamLoginFailure(error, fallback)
+            } finally {
+                responding.remove(epoch to account.id)
+                setLoading(false)
             }
-            setMessage(if (ok) appContext.getString(R.string.steam_done) else failureReason ?: appContext.getString(R.string.steam_qr_response_failed))
+            if (!current()) return@launch
+            if (failure != null) {
+                setMessage(failure)
+                return@launch
+            }
+            _uiState.value = _uiState.value.copy(pendingLogins = _uiState.value.pendingLogins.map { result ->
+                if (result.accountId != account.id) result else result.copy(requests = result.requests.filterNot {
+                    it.clientId == challenge.clientId && it.version == challenge.version
+                })
+            })
+            setMessage(R.string.steam_done)
             refreshPendingLogins(silent = true, accountId = account.id)
         }
     }
@@ -2667,7 +2667,10 @@ class SteamViewModel(
             authorize()
             val active = current()
             if (active.accessToken != latest.accessToken || active.refreshToken != latest.refreshToken) return@withLock active
-            if (result == null) return@withLock latest.takeUnless { it.accessToken.isNullOrBlank() || rejectedToken != null }
+            if (result == null) {
+                if (verifySession) SteamDiagLogger.append("session_refresh failed reason=no_result")
+                return@withLock latest.takeUnless { verifySession || it.accessToken.isNullOrBlank() || rejectedToken != null }
+            }
             val refreshed = active.copy(
                 accessToken = result.accessToken,
                 refreshToken = result.refreshToken ?: refresh,

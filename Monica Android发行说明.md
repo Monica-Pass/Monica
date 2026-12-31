@@ -40,6 +40,7 @@
 
 ### 卡包、Steam 与验证器
 
+- Steam 扫码或粘贴二维码读取登录请求时，若会话被拒，Monica 会尝试续期并重读一次。会话失效时会提示重新绑定账号，网络异常和限流也有对应提示。批准和拒绝操作只提交一次。
 - 文言文和法语的令牌保存提示现在明确写出 Steam Guard。
 - 卡包各分类在搜索无匹配结果时统一提示更换搜索词。全部、会员卡、积分卡和旅行票证分类为空时显示通用提示。[#238](https://github.com/Monica-Pass/Monica/pull/238)
 - 验证器搜索或筛选无匹配时显示“未找到结果”，仅在全部列表为空时提示添加。密码、卡包、通行密钥、笔记、回收站、API 令牌、Send 和保险库项目选择器也修正了类似提示。[#242](https://github.com/Monica-Pass/Monica/pull/242) · [#243](https://github.com/Monica-Pass/Monica/issues/243)
@@ -120,6 +121,7 @@
 
 ### Wallet, Steam and authenticators
 
+- When Steam rejects a session while reading a scanned or pasted QR code, Monica tries to renew the session and read the request once more. It now distinguishes expired sessions, network errors and rate limits, and tells you when to relink your account. Approval and denial actions are submitted only once.
 - The local storage notice now names Steam Guard in French and Classical Chinese.
 - Wallet now suggests a different search term when no items match. Empty All, Membership, Rewards and Travel Pass views use a generic message. [#238](https://github.com/Monica-Pass/Monica/pull/238)
 - The authenticator list shows “No results found” when a search or filter has no matches. The add prompt appears only when the full list is empty. Fixed similar messages in Passwords, Wallet, Passkeys, Notes, Trash, API tokens, Send and the vault item picker. [#242](https://github.com/Monica-Pass/Monica/pull/242) · [#243](https://github.com/Monica-Pass/Monica/issues/243)

@@ -3853,7 +3853,7 @@ private fun SteamConfirmationItemImage(confirmation: SteamConfirmation, selected
 }
 
 @Composable
-private fun SteamScannedQrActionDialog(
+internal fun SteamScannedQrActionDialog(
     account: SteamAccount,
     rawQr: String,
     busy: Boolean,
@@ -3874,7 +3874,7 @@ private fun SteamScannedQrActionDialog(
     if (state != Lifecycle.State.RESUMED) return
     var attempt by remember(account.id, rawQr) { mutableStateOf(0) }
     var login by remember(account.id, rawQr, attempt) { mutableStateOf<SteamPendingLogin?>(null) }
-    var failed by remember(account.id, rawQr, attempt) { mutableStateOf(false) }
+    var failure by remember(account.id, rawQr, attempt) { mutableStateOf<Int?>(null) }
     val unavailable = when {
         !account.canApproveLogins -> steamLoginApprovalUnavailableText(account)
         challenge == null -> stringResource(R.string.steam_invalid_qr_link)
@@ -3884,11 +3884,11 @@ private fun SteamScannedQrActionDialog(
         if (challenge == null || unavailable != null) return@LaunchedEffect
         try {
             login = loadQrLogin(challenge)
-            failed = login == null
+            if (login == null) failure = R.string.steam_message_qr_expired
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            failed = true
+        } catch (error: Exception) {
+            failure = steamLoginFailure(error, R.string.steam_cannot_refresh_logins)
         }
     }
     val request = login
@@ -3901,9 +3901,9 @@ private fun SteamScannedQrActionDialog(
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.steam_qr_login_title)) },
-            text = { Text(unavailable ?: stringResource(if (failed) R.string.steam_cannot_refresh_logins else R.string.loading)) },
+            text = { Text(unavailable ?: stringResource(failure ?: R.string.loading)) },
             confirmButton = {
-                if (failed && unavailable == null) {
+                if (failure != null && failure != R.string.steam_login_rebind_required && unavailable == null) {
                     TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
                 }
             },

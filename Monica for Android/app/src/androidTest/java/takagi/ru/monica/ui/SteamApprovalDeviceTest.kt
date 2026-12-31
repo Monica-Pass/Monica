@@ -35,7 +35,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import takagi.ru.monica.R
+import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.steam.data.SteamAccount
+import takagi.ru.monica.steam.network.SteamApiException
 import takagi.ru.monica.steam.network.SteamPendingLogin
+import takagi.ru.monica.steam.ui.SteamScannedQrActionDialog
 import takagi.ru.monica.steam.ui.SteamReviewStage
 import takagi.ru.monica.ui.components.SteamReviewSurface
 import takagi.ru.monica.ui.theme.MonicaTheme
@@ -115,6 +120,43 @@ class SteamApprovalDeviceTest {
         compose.onNodeWithTag("approval_steam_deny").assertIsNotEnabled()
         compose.onNodeWithTag("approval_sheet_back").performClick()
         compose.runOnIdle { assertEquals(listOf("dismiss"), events) }
+    }
+
+    @Test
+    fun qrRetryDistinguishesTimeoutFromExpiredSessionWithoutApproving() {
+        val account = SteamAccount(
+            id = 1, steamId = "76561198000012345", accountName = "fixture", displayName = "Fixture",
+            deviceId = "", sharedSecret = "c2VjcmV0", identitySecret = null, revocationCode = null,
+            tokenGid = null, accessToken = "fixture", refreshToken = null, steamLoginSecure = null,
+            rawSteamGuardJson = "{}", selected = true, sortOrder = 0, createdAt = 0, updatedAt = 0
+        )
+        val unlocked = SessionManager.isUnlocked.value
+        try {
+            SessionManager.markUnlocked()
+            compose.setContent {
+                MonicaTheme {
+                    SteamScannedQrActionDialog(
+                        account = account,
+                        rawQr = "https://s.team/q/1/42",
+                        busy = false,
+                        loadQrLogin = {
+                            events += "read"
+                            if (events.size == 1) throw java.net.SocketTimeoutException()
+                            throw SteamApiException("fixture", httpStatus = 401)
+                        },
+                        onDismiss = { events += "dismiss" },
+                        onRespondQr = { _, _, _ -> events += "respond" }
+                    )
+                }
+            }
+            compose.onNodeWithText(targetContext.getString(R.string.steam_network_unverified)).assertIsDisplayed()
+            compose.onNodeWithText(targetContext.getString(R.string.retry)).performClick()
+            compose.onNodeWithText(targetContext.getString(R.string.steam_login_rebind_required)).assertIsDisplayed()
+            compose.onNodeWithText(targetContext.getString(R.string.retry)).assertDoesNotExist()
+            compose.runOnIdle { assertEquals(listOf("read", "read"), events) }
+        } finally {
+            if (!unlocked) SessionManager.markLocked()
+        }
     }
 
     private fun showReview(busy: Boolean = false) {
