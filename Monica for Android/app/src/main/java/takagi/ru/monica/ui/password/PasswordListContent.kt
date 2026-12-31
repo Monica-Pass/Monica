@@ -565,12 +565,17 @@ fun PasswordListContent(
             }
         }
     }
-    val keepassGroupsForSelectedDbFlow = remember(selectedKeePassDatabaseId, localKeePassViewModel) {
+    val useVerifiedFolders = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB && nativeScope != null
+    val keepassGroupsForSelectedDbFlow = remember(selectedKeePassDatabaseId, localKeePassViewModel, useVerifiedFolders) {
         selectedKeePassDatabaseId?.let { databaseId ->
-            localKeePassViewModel.getGroups(databaseId)
+            if (useVerifiedFolders) localKeePassViewModel.cachedGroups(databaseId)
+            else localKeePassViewModel.getGroups(databaseId)
         } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }
-    val keepassGroupsForSelectedDb = key(selectedKeePassDatabaseId) { keepassGroupsForSelectedDbFlow.collectAsState(initial = emptyList()).value }
+    val keepassGroupsForSelectedDb = key(selectedKeePassDatabaseId) {
+        if (useVerifiedFolders && snapshot == null) emptyList()
+        else keepassGroupsForSelectedDbFlow.collectAsState(initial = snapshot?.groups.orEmpty()).value
+    }
     val isKeePassDatabaseView = selectedKeePassDatabaseId != null
     val selectedKeePassDatabase = remember(selectedKeePassDatabaseId, keepassDatabases) {
         selectedKeePassDatabaseId?.let { databaseId ->
@@ -1408,11 +1413,14 @@ fun PasswordListContent(
             )
             return@LaunchedEffect
         }
+        val expandedFile = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
+            (nativeRows != null || selectedMdbxDatabaseId != null)
         val computedGroups = withContext(Dispatchers.Default) {
-            buildGroupedPasswordsForEntries(
-                sourceEntries = sourceEntries,
-                config = groupingConfig
-            )
+            // Website normalization, project matching and sorting must not run during composition.
+            if (expandedFile) {
+                tryGroupExpandedProjects(sourceEntries, groupingConfig)?.let { return@withContext it }
+            }
+            buildGroupedPasswordsForEntries(sourceEntries, groupingConfig)
         }
         if (generation != retainedState.currentGeneration()) return@LaunchedEffect
         groupedPasswords = computedGroups
@@ -1443,7 +1451,9 @@ fun PasswordListContent(
         visiblePasswordsForAutoGrouping.map(PasswordEntry::id)
     }
     val groupedPasswordIds = remember(groupedPasswordsForRender) {
-        groupedPasswordsForRender.values.flatten().map(PasswordEntry::id)
+        buildList {
+            groupedPasswordsForRender.values.forEach { group -> group.mapTo(this, PasswordEntry::id) }
+        }
     }
     // 首次进入页面后保持稳定态，避免目录切换/返回父级时重复触发首帧门控
     var hasCompletedInitialPasswordListStabilization by rememberSaveable {

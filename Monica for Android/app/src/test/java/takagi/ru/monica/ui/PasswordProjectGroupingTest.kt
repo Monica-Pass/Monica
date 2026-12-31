@@ -44,6 +44,29 @@ class PasswordProjectGroupingTest {
             groups.values.map { it.map(PasswordEntry::id) })
     }
 
+    @Test fun firstFrameMatchesWorkerOrderForFavoritesTiesAndSharedProjects() {
+        val config = expanded.copy(effectiveGroupMode = "none")
+        val random = kotlin.random.Random(1234)
+        for (size in listOf(9, 10, 100, 255, 256, 300, 384)) {
+            val rows = List(size) { i ->
+                entry(i.toLong(), if (i % 7 == 0) "project" else null).copy(
+                    website = "https://$i.example", isFavorite = random.nextBoolean(),
+                    sortOrder = random.nextInt(-3, 4), keepassDatabaseId = 6,
+                )
+            }.shuffled(random)
+            val expected = buildKotlinPasswordGroups(rows, config)
+            val result = requireNotNull(tryGroupExpandedProjects(rows, config))
+            assertEquals(expected.toList(), result.toList())
+        }
+        val rows = List(10) { entry(it.toLong()).copy(website = "$it.example") }
+        assertNull(tryGroupExpandedProjects(rows + entry(42).copy(website = "https://0.example/path"), config))
+        assertNull(tryGroupExpandedProjects(rows + entry(43).copy(notes = "x".repeat(32768)), config))
+        assertNull(tryGroupExpandedProjects(rows, config.copy(effectiveNoStackEntryIds = setOf(1L))))
+        assertNull(tryGroupExpandedProjects(rows, config.copy(effectiveManualStackGroupByEntryId = mapOf(1L to "m"))))
+        assertNull(tryGroupExpandedProjects(rows, config.copy(effectiveStackCardMode = StackCardMode.AUTO)))
+        assertNull(tryGroupExpandedProjects(rows, expanded))
+    }
+
     @Test fun expandedNativeDecodeCombinesProjectMembersAcrossBucketsAfterValidation() {
         val rows = listOf(entry(1, "project"), entry(2), entry(3, "project"))
         val valid = intArrayOf(1, 2, 0, 2, 0, 1, 1, 1, 2)

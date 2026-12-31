@@ -1,7 +1,33 @@
 package takagi.ru.monica.ui
 
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.ui.password.StackCardMode
+import takagi.ru.monica.ui.password.getGroupKeyForMode
 import takagi.ru.monica.ui.password.getPasswordInfoKey
+
+/** With one entry per outer group the only scores are favorite and regular.
+ * Keep the full worker path for ambiguous groups and expensive normalization. */
+internal fun tryGroupExpandedProjects(
+    entries: List<PasswordEntry>,
+    config: PasswordGroupingConfig,
+): Map<String, List<PasswordEntry>>? {
+    if (entries.size !in 9..384 || config.isLocalOnlyView ||
+        config.effectiveStackCardMode != StackCardMode.ALWAYS_EXPANDED ||
+        config.effectiveGroupMode != "none" || config.effectiveManualStackGroupByEntryId.isNotEmpty() ||
+        config.effectiveNoStackEntryIds.isNotEmpty()
+    ) return null
+    val keys = HashSet<String>(entries.size)
+    var remaining = 32_768L
+    for (entry in entries) {
+        remaining -= entry.notes.length.toLong() + entry.title.length + entry.website.length +
+            entry.appName.length + entry.appPackageName.length + entry.passwordGroupId.orEmpty().length +
+            entry.replicaGroupId.orEmpty().length
+        if (remaining < 0 || entry.website.length > 256) return null
+        if (!keys.add(getGroupKeyForMode(entry, config.effectiveGroupMode, config.websiteStackMatchMode))) return null
+    }
+    val ordered = entries.sortedWith(compareByDescending<PasswordEntry> { it.isFavorite }.thenBy { it.sortOrder })
+    return buildUnstackedPasswordProjectGroups(ordered)
+}
 
 /** Unstack projects, never the password rows within an explicitly identified project.
  * Keep the existing first-occurrence order and singleton keys; matching content is not identity.

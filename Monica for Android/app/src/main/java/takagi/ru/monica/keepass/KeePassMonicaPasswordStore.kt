@@ -17,6 +17,7 @@ import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.utils.KeePassEntryData
+import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.KeePassCustomFieldData
 import takagi.ru.monica.utils.KeePassMonicaPasswordProjection
 import java.nio.ByteBuffer
@@ -55,6 +56,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         private val parentGroupsById: Map<Long, KeePassNativeGroupIdentity>,
         val stackFields: PasswordStackFields = PasswordStackFields.from(customFields),
         val readGeneration: Long = SecurityManager.dataReadGeneration.value,
+        val groups: List<KeePassGroupInfo> = emptyList(),
     ) {
         // UI cache keys identify this projection without keeping its decrypted rows alive.
         val presentationId = Any()
@@ -405,14 +407,29 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val tagsById = mutableMapOf<Long, List<String>>()
         val custom = linkedMapOf<Long, List<CustomField>>()
         val parentGroupsById = mutableMapOf<Long, KeePassNativeGroupIdentity>()
+        // The service retains the exact source object only for unchanged entries, with
+        // the same group and no REF dependencies. Resolve cross-row links afresh below.
+        val prior = previous?.takeIf { takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB }
+        val priorSources = prior?.passwordProjection?.passwords?.associateBy { it.entryUuid }.orEmpty()
+        val priorRows = prior?.rows?.associateBy { it.keepassEntryUuid }.orEmpty()
         val rows = workspace.passwords.filterNot { it.isInRecycleBin }.map { source ->
             val uuid = UUID.fromString(requireNotNull(source.entryUuid))
             val identity = KeePassNativeEntryIdentity(databaseId, uuid)
             val record = browser.entriesByIdentity[identity]?.singleOrNull()
                 ?: error("KeePass entry identity is missing or ambiguous")
-            val id = idFor(identity)
+            val unchanged = priorRows[source.entryUuid]?.takeIf {
+                priorSources[source.entryUuid] === source && synchronized(this) { identities[it.id] == identity }
+            }
+            val id = unchanged?.id ?: idFor(identity)
             if (!record.isInRecycleBin) parentGroupsById[id] = record.parentGroup
             if (record.tags.isNotEmpty()) tagsById[id] = record.tags
+            if (unchanged != null && unchanged.ssoRefEntryId == null &&
+                record.field("MonicaSsoRefEntryUuid")?.displayValue.isNullOrBlank() &&
+                record.field("MonicaBoundNoteUuid")?.displayValue.isNullOrBlank()
+            ) {
+                custom[id] = requireNotNull(prior).customFields.getValue(id)
+                return@map unchanged
+            }
             val occurrences = mutableMapOf<String, Int>()
             custom[id] = source.customFields.filterNot { !it.fromPortableField && it.title in UI_FIELDS }.mapIndexed { index, field ->
                 val count = occurrences.getOrDefault(field.title, 0)
@@ -456,6 +473,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         }
         val previousRows = previous?.rowsById.orEmpty()
         val presentedRows = rows.map { row ->
+            if (row === previousRows[row.id]) return@map row
             val record = browser.entriesByIdentity[KeePassNativeEntryIdentity(databaseId, UUID.fromString(row.keepassEntryUuid))]!!.single()
             val ssoUuid = record.field("MonicaSsoRefEntryUuid")?.displayValue?.takeIf(String::isNotBlank)
             val noteUuid = record.field("MonicaBoundNoteUuid")?.displayValue?.takeIf(String::isNotBlank)
@@ -465,7 +483,9 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 .let { updated -> previousRows[row.id]?.takeIf { it == updated } ?: updated }
         }
         return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, generation, passkeys,
-            read.sourceBrowser, read.passwordProjection, tagsById, parentGroupsById, readGeneration = readGeneration).also { snapshot ->
+            read.sourceBrowser, read.passwordProjection, tagsById, parentGroupsById, readGeneration = readGeneration,
+            groups = if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) workspace.groups else emptyList(),
+        ).also { snapshot ->
             snapshot.prepareListRows(previous)
             SessionManager.publishAtGeneration(generation) {
                 synchronized(this) {

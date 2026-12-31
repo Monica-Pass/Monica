@@ -29,6 +29,57 @@ import takagi.ru.monica.utils.MdbxRemoteWriteMode
 class Mdbx2RemoteSyncCoordinatorTest {
 
     @Test
+    fun busyVaultDefersOnlyNewReadDeltasAndNeverAcknowledgesThemEarly() = runBlocking {
+        val root = tempDirectory("mdbx2-audit-during-upload")
+        try {
+            val memory = MemoryTransport()
+            val engine = FakeEngine("vault-a", "device-a")
+            val dao = FakeStateDao()
+            val sync = coordinator(root, engine, dao)
+            val remote = "vaults/main.mdbx"
+            sync.publishBootstrap(1, remote, memory)
+            var duringUpload: () -> Unit = engine::recordReadAudit
+            val busy = object : MdbxRemoteTransport by memory {
+                override val deferConcurrentReadDeltas = true
+                override suspend fun writeFrom(
+                    path: String, source: File, mode: MdbxRemoteWriteMode, expectedVersion: String?,
+                ): MdbxRemoteObject {
+                    val result = memory.writeFrom(path, source, mode, expectedVersion)
+                    if (path.endsWith(".mdbxsync")) duringUpload()
+                    return result
+                }
+            }
+            engine.advance("c1")
+            val beforeRead = engine.checkpoint()
+            val first = sync.synchronize(1, remote, busy)
+            assertEquals(1, first.uploadedSegments)
+            assertEquals(beforeRead, first.publishedCheckpoint)
+            assertEquals(beforeRead, MdbxSyncStateStore(dao).read(1).exportCheckpoint)
+            assertTrue(beforeRead != engine.checkpoint())
+            duringUpload = {}
+            val next = coordinator(root, engine, dao).synchronize(1, remote, busy)
+            assertEquals(1, next.uploadedSegments)
+            assertEquals(engine.checkpoint(), next.publishedCheckpoint)
+
+            engine.advance("c2")
+            duringUpload = { engine.advance("c3") }
+            val edited = sync.synchronize(1, remote, busy)
+            assertEquals(2, edited.uploadedSegments)
+            assertEquals(engine.checkpoint(), edited.publishedCheckpoint)
+
+            engine.advance("c4")
+            memory.failNextSegmentWrite = true
+            assertTrue(runCatching { sync.synchronize(1, remote, busy) }.isFailure)
+            engine.recordReadAudit()
+            duringUpload = {}
+            val retry = coordinator(root, engine, dao).synchronize(1, remote, busy)
+            assertEquals(2, retry.uploadedSegments)
+            assertEquals(engine.checkpoint(), retry.publishedCheckpoint)
+            assertEquals(null, MdbxSyncStateStore(dao).read(1).pendingSegment)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun localEditWithMissingRemoteBlobRecoversBeforePublication() = runBlocking {
         val root = tempDirectory("mdbx2-missing-blob-local-edit")
         try {
@@ -648,12 +699,18 @@ class Mdbx2RemoteSyncCoordinatorTest {
             val paths = memory.writeOrder.filter { it.endsWith(".mdbxsync") }.map { it.removePrefix("$prefix/") }
             assertEquals(1, paths.size)
             var tree = paths
+            val planned = mutableListOf<String>()
             val transport = object : MdbxRemoteTransport by memory {
                 override suspend fun listStreamTree(streamsRoot: String): List<String> = tree
+                override fun planSegmentRead(path: String) { planned += path }
             }
             memory.listPaths.clear()
             assertEquals(1, sync.synchronize(1, remote, transport).appliedCommits)
             assertTrue(memory.listPaths.isEmpty())
+            assertEquals(listOf(prefix + "/" + paths.single()), planned)
+            planned.clear()
+            assertEquals(0, sync.synchronize(1, remote, transport).downloadedSegments)
+            assertTrue(planned.isEmpty())
             tree = emptyList()
             assertEquals(0, sync.synchronize(1, remote, transport).appliedCommits)
             assertTrue(memory.listPaths.contains(prefix))

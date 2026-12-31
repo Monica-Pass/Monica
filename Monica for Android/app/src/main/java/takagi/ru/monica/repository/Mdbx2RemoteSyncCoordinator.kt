@@ -275,14 +275,20 @@ internal class Mdbx2RemoteSyncCoordinator(
         var uploadedSegments = 0
         var uploadedBlobs = 0
         val verifiedBlobs = mutableMapOf<String, ULong>()
+        var completedFreshExport = false
         repeat(MAX_SEGMENTS_PER_SYNC) {
             val current = engine.checkpoint()
             val base = state.exportCheckpoint
                 ?: throw IllegalStateException("MDBX2 export checkpoint is missing")
-            if (current == base && state.pendingSegment == null) {
+            // The published cursor stays at the last confirmed segment. On a busy vault,
+            // let the next pass carry reads made during upload, but always send new edits.
+            val onlyConcurrentReads = completedFreshExport && transport.deferConcurrentReadDeltas &&
+                current.commitInventory == base.commitInventory
+            if ((current == base || onlyConcurrentReads) && state.pendingSegment == null) {
                 return PublicationResult(state, uploadedSegments, uploadedBlobs)
             }
 
+            val retrying = state.pendingSegment != null
             val (pendingFile, info) = restoreOrCreatePendingSegment(
                 databaseId = databaseId,
                 engine = engine,
@@ -350,6 +356,7 @@ internal class Mdbx2RemoteSyncCoordinator(
             }
             stateStore.write(databaseId, state)
             pendingFile.delete()
+            completedFreshExport = !retrying && info.isLast && info.nextResume == null
         }
         throw IOException("MDBX2 generated too many incremental segments in one synchronization")
     }
@@ -844,6 +851,8 @@ internal class Mdbx2RemoteSyncCoordinator(
             if (descriptor.sequence >= last) result += descriptor
         }
         if (streams.values.any { it.nextSequence > 0 && it.streamId !in verified }) return null
+        result.firstOrNull { it.sequence == (streams[it.streamKey]?.nextSequence ?: 0L) }
+            ?.let { transport.planSegmentRead(it.path) }
         return result
     }
 

@@ -51,6 +51,97 @@ class GoogleDriveMdbxTransportTest {
         }
     }
 
+    @Test fun preparedCreationObservesAnOccupiedNameBeforeEitherWrite() = runBlocking {
+        val src = tmp.newFile().apply { writeText("bootstrap") }
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when {
+                    request.method != "GET" -> MockResponse().setResponseCode(400)
+                    request.requestUrl!!.encodedPath.endsWith("/generateIds") -> MockResponse().setBody("""{"ids":["file","folder"]}""")
+                    else -> MockResponse().setBody("""{"files":[$bootstrap]}""")
+                }
+            }
+            val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                "v.mdbx", null, null, creating = true, driveLab = true)
+            kotlinx.coroutines.supervisorScope {
+                transport.prepareCreation(this)
+                assertTrue(runCatching { transport.publishBootstrap("v.mdbx", src, "device") }.isFailure)
+            }
+            repeat(server.requestCount) { assertEquals("GET", server.takeRequest().method) }
+            assertTrue(runCatching { transport.binding() }.isFailure)
+        }
+    }
+
+    @Test fun editDuringPullOverlapsReservationAndFreshScanButNeverWritesThroughAConflict() = runBlocking {
+        val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "d", "g", 0u, "a".repeat(64))
+        val other = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "d", "g", 0u, "b".repeat(64))
+        val conflict = item("competing", encoded(other)).under("flat")
+        val src = tmp.newFile().apply { writeText("segment") }
+        MockWebServer().use { server ->
+            val transport = compact(server)
+            server.children(bootstrap, flat)
+            transport.listStreamTree(MdbxRemoteSyncPaths.streamsRoot("v.mdbx"))
+            val both = java.util.concurrent.CountDownLatch(2)
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.method != "GET") return MockResponse().setResponseCode(400)
+                    both.countDown()
+                    if (!both.await(3, java.util.concurrent.TimeUnit.SECONDS)) return MockResponse().setResponseCode(400)
+                    return if (request.requestUrl!!.encodedPath.endsWith("/generateIds")) {
+                        MockResponse().setBody("""{"ids":["unused"]}""")
+                    } else MockResponse().setBody("""{"files":[$bootstrap,$flat,$conflict]}""")
+                }
+            }
+            val error = runCatching { transport.writeFrom(path, src) }.exceptionOrNull()
+            assertEquals("Conflicting MDBX segment sequence", error?.message)
+            assertEquals(3, server.requestCount)
+            repeat(3) { assertEquals("GET", server.takeRequest().method) }
+        }
+    }
+
+    @Test fun plannedPeerReadOverlapsUploadAndRequiresUnchangedPostUploadListing() = runBlocking {
+        val local = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "local", "g", 0u, "a".repeat(64))
+        val peer = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "peer", "g", 0u, "b".repeat(64))
+        val source = tmp.newFile().apply { writeText("local") }
+        val receipt = item("allocated", encoded(local), sha = MdbxRemoteSyncPaths.sha256Hex(source), size = source.length()).under("flat")
+        fun listed(text: String) = item("incoming", encoded(peer), sha = GoogleDriveKeePassSupport.sha256Hex(text.toByteArray()),
+            size = text.length.toLong()).under("flat")
+        for (after in listOf("first", "newer")) MockWebServer().use { server ->
+            val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                "v.mdbx", "bootstrap", "flat", pendingUpload = true, driveLab = true, compact = true)
+            val both = java.util.concurrent.CountDownLatch(2)
+            val media = java.util.concurrent.atomic.AtomicInteger()
+            val scans = java.util.concurrent.atomic.AtomicInteger()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val url = requireNotNull(request.requestUrl)
+                    if (url.encodedPath.endsWith("/generateIds")) return MockResponse().setBody("""{"ids":["allocated"]}""")
+                    if (url.queryParameter("q") != null) {
+                        val rows = when (scans.incrementAndGet()) {
+                            1 -> listed("first")
+                            2 -> receipt + "," + listed(after)
+                            else -> listed(after)
+                        }
+                        return MockResponse().setBody("""{"files":[$bootstrap,$flat,$rows]}""")
+                    }
+                    both.countDown()
+                    if (!both.await(3, java.util.concurrent.TimeUnit.SECONDS)) return MockResponse().setResponseCode(400)
+                    if (request.method == "POST") return MockResponse().setBody(receipt)
+                        .setBodyDelay(250, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    return MockResponse().setBody(if (media.incrementAndGet() == 1) "first" else after)
+                }
+            }
+            transport.listStreamTree(MdbxRemoteSyncPaths.streamsRoot("v.mdbx"))
+            transport.planSegmentRead(peer)
+            transport.writeFrom(local, source)
+            val dest = tmp.newFile()
+            transport.readTo(peer, dest)
+            assertEquals(after, dest.readText())
+            assertEquals(if (after == "first") 1 else 2, media.get())
+            assertEquals(if (after == "first") 2 else 3, scans.get())
+        }
+    }
+
     @Test fun compactPublicationRejectsACompetingDigestBeforeOrDuringUpload() = runBlocking {
         val src = tmp.newFile().apply { writeText("segment") }
         val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "d", "g", 0u, "a".repeat(64))

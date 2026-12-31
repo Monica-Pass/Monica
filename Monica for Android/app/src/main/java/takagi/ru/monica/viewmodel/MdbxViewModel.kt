@@ -1824,7 +1824,7 @@ class MdbxViewModel(
         directoryPath: String?,
         description: String?,
         googleParentId: String?
-    ) {
+    ) = kotlinx.coroutines.supervisorScope<Unit> {
         require(tigaMode != MdbxTigaMode.GLITTER) {
             strings.get(R.string.mdbx_client_mode_unsupported)
         }
@@ -1842,6 +1842,7 @@ class MdbxViewModel(
         if (drive == null) transport.testConnection()
         val credential = buildCredential(unlockMethod, masterPassword, keyFile)
         val protectedCredential = protectMdbxCredential(tigaMode, credential)
+        drive?.prepareCreation(this)
         val localVaultFile = mdbx2Repository.createInitializedVaultFile(tigaMode, credential)
         val encryptedToken = if (drive == null) securityManager.encryptData(
             requireNotNull(OneDriveAuthManager(context).acquireAccessToken(accountId).accessToken)) else null

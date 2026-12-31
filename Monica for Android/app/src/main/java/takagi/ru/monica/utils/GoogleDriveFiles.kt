@@ -275,11 +275,40 @@ internal class GoogleDriveFiles internal constructor(
     suspend fun createKdbx(
         parent: String, name: String, bytes: ByteArray,
         preparationScope: CoroutineScope? = null, beforeWrite: () -> Unit = {},
+    ): DriveItem = uploadNewKdbx(parent, name, preparationScope, beforeWrite, false) { bytes }
+
+    internal data class CreatedKdbx(val receipt: DriveItem, val current: DriveItem, val bytes: ByteArray)
+
+    /** Start preparing the ciphertext only for the confirmed destination. Join both
+     * read-only checks before the first write, then verify name and revision together. */
+    suspend fun createPreparedKdbx(
+        parent: String, name: String, preparationScope: CoroutineScope?, beforeWrite: () -> Unit,
+        produceBytes: () -> ByteArray,
+    ): CreatedKdbx = coroutineScope {
+        validateName(name)
+        beforeWrite()
+        val content = async(Dispatchers.Default) { produceBytes() }
+        val receipt = uploadNewKdbx(parent, name, preparationScope, beforeWrite, true) { content.await() }
+        val named = async { child(parent, name) }
+        val current = kdbxMetadata(receipt.id)
+        val listed = named.await() ?: conflict()
+        if (listed.id != receipt.id || listed.folder || listed.name != name || current.name != name || current.folder ||
+            (listed.version != null && listed.version != current.version) ||
+            (listed.size != null && listed.size != receipt.size) ||
+            (listed.sha256 != null && listed.sha256 != receipt.sha256)) conflict()
+        CreatedKdbx(receipt, current, content.await())
+    }
+
+    private suspend fun uploadNewKdbx(
+        parent: String, name: String, preparationScope: CoroutineScope?, beforeWrite: () -> Unit,
+        groupedNameCheck: Boolean, content: suspend () -> ByteArray,
     ): DriveItem = coroutineScope {
         validateName(name)
         val ids = async { reserveIds(1) }
         requireAvailableName(parent, name)
         val id = ids.await().single()
+        val bytes = content()
+        currentCoroutineContext().ensureActive()
         beforeWrite()
         // Only an explicit new-vault operation opts in. Probe a disposable file while the
         // new vault uploads. The first edit still needs a validator for the vault itself.
@@ -294,7 +323,7 @@ internal class GoogleDriveFiles internal constructor(
         }
         create(parent, name, bytes.toRequestBody(BINARY.toMediaType()),
             MessageDigest.getInstance("SHA-256").digest(bytes).hex(), null,
-            allowMultipart = true, allocatedId = id, beforeWrite = beforeWrite)
+            allowMultipart = true, allocatedId = id, groupedNameCheck = groupedNameCheck, beforeWrite = beforeWrite)
     }
 
     private suspend fun resumableRequest(meta: JsonObject, body: RequestBody, beforeWrite: () -> Unit): Request {

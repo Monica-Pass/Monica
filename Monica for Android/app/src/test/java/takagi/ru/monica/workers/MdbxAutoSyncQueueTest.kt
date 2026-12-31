@@ -2,7 +2,9 @@ package takagi.ru.monica.workers
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -11,6 +13,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MdbxAutoSyncQueueTest {
+    @Test fun completedDriveScanOnlyCoversTheSameVisibleSessionAndBinding() {
+        val scan = MdbxAutoSyncWorker.Companion.VisiblePull(4, 7, 100, retry = false, sourceId = 88)
+        assertTrue(scan.covers(4, 7, 10099, retrying = false, drive = true, source = 88))
+        assertFalse(scan.covers(4, 7, 10100, retrying = false, drive = true, source = 88))
+        assertFalse(scan.covers(4, 7, 150, retrying = true, drive = true, source = 88))
+        assertFalse(scan.covers(5, 7, 150, retrying = false, drive = true, source = 88))
+        assertFalse(scan.covers(4, 8, 150, retrying = false, drive = true, source = 88))
+        assertFalse(scan.covers(4, 7, 150, retrying = false, drive = true, source = 89))
+    }
+
+    @Test fun backupWaitsForSameVaultBatchIncludingEditsDuringFailedUpload() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val queue = MdbxForegroundSyncQueue(scope, 0)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val followUp = CompletableDeferred<Unit>()
+        try {
+            queue.enqueue(1) { entered.complete(Unit); release.await(); error("synthetic failure") }
+            withTimeout(5_000) { entered.await() }
+            val backup = async(start = CoroutineStart.UNDISPATCHED) { queue.awaitCurrent(1) }
+            withTimeout(5_000) { queue.awaitCurrent(2) }
+            assertFalse(backup.isCompleted)
+            queue.enqueue(1) { followUp.complete(Unit) }
+            release.complete(Unit)
+            withTimeout(5_000) { backup.await() }
+            assertTrue(followUp.isCompleted)
+        } finally { scope.cancel() }
+    }
+
     @Test fun burstDuringRunningSyncHasOneFollowUpAndLaterSaveStartsAgain() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val queue = MdbxForegroundSyncQueue(scope, 0)

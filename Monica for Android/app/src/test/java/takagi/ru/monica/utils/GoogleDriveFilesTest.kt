@@ -493,6 +493,64 @@ class GoogleDriveFilesTest {
         }
     }
 
+    @Test fun preparedCreationOverlapsLocalWorkAndBothPostUploadChecks() = runBlocking {
+        val bytes = byteArrayOf(3, 4)
+        val receipt = item("allocated", bytes)
+        val preparation = java.util.concurrent.CountDownLatch(3)
+        val confirmation = java.util.concurrent.CountDownLatch(2)
+        val uploaded = java.util.concurrent.atomic.AtomicBoolean()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl!!.encodedPath
+                if (request.method == "POST") {
+                    if (preparation.count != 0L || !uploaded.compareAndSet(false, true)) return code(400)
+                    return reply(receipt)
+                }
+                if (!uploaded.get()) {
+                    preparation.countDown()
+                    if (!preparation.await(3, TimeUnit.SECONDS)) return code(400)
+                    return if (path.endsWith("/generateIds")) reply("""{"ids":["allocated"]}""") else reply("""{"files":[]}""")
+                }
+                confirmation.countDown()
+                if (!confirmation.await(3, TimeUnit.SECONDS)) return code(400)
+                return when (path) {
+                    "/drive/v3/files" -> reply("""{"files":[$receipt]}""")
+                    "/drive/v2/files/allocated" -> reply("""{"id":"allocated","title":"vault.kdbx","mimeType":"application/octet-stream","fileSize":"2","version":"1","labels":{"trashed":false},"sha256Checksum":"${digest(bytes)}"}""")
+                    else -> code(400)
+                }
+            }
+        }
+        val created = files.createPreparedKdbx("root", "vault.kdbx", null, {}) {
+            preparation.countDown()
+            check(preparation.await(3, TimeUnit.SECONDS))
+            bytes
+        }
+        assertSame(bytes, created.bytes)
+        assertEquals(created.receipt.id, created.current.id)
+        assertEquals(digest(bytes), created.current.sha256)
+        assertEquals(5, server.requestCount)
+    }
+
+    @Test fun preparedCreationDoesNotUploadAfterCancellationOrRevocation() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.method != "GET" -> code(400)
+                request.requestUrl!!.encodedPath.endsWith("/generateIds") -> reply("""{"ids":["reserved"]}""")
+                else -> reply("""{"files":[]}""")
+            }
+        }
+        val cancelled = runCatching {
+            files.createPreparedKdbx("root", "vault.kdbx", null, {}) { throw CancellationException() }
+        }
+        assertTrue(cancelled.exceptionOrNull() is CancellationException)
+        var checks = 0
+        val expired = runCatching {
+            files.createPreparedKdbx("root", "vault.kdbx", null, { check(++checks == 1) }) { byteArrayOf(1) }
+        }
+        assertTrue(expired.exceptionOrNull() is IllegalStateException)
+        repeat(server.requestCount) { assertEquals("GET", server.takeRequest().method) }
+    }
+
     @Test fun smallKdbxCreationUsesOneUploadAndChecksTheAllocatedFile() = runBlocking {
         val bytes = byteArrayOf(1, 2, 3)
         val receipt = item("allocated", bytes)

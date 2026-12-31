@@ -56,6 +56,22 @@ class KeePassConditionalSyncTest {
         assertEquals(2, source.reads)
     }
 
+    @Test fun parallelConfirmationStillRequiresMatchingRevisionAndCiphertext() = runTest {
+        val source = Source(base)
+        val before = source.stat()
+        val confirmed = before.copy(sha256Checksum = hash(base))
+        suspend fun attach(stat: FileSourceStat) =
+            GoogleDriveKeePassRevision.readForAttachment(source, before, "file", base, strings, stat)
+        assertSame(base, attach(confirmed))
+        for (changed in listOf(confirmed.copy(versionToken = "v3"), confirmed.copy(remoteId = "different"),
+            confirmed.copy(sha256Checksum = hash(local)), confirmed.copy(sizeBytes = 1), confirmed.copy(isDirectory = true))) {
+            assertTrue(runCatching { attach(changed) }.exceptionOrNull() is KeePassSourceChangedException)
+        }
+        assertEquals(0, source.reads)
+        assertArrayEquals(base, attach(before))
+        assertEquals(1, source.reads)
+    }
+
     @Test fun creationReadBackRejectsAStableReplacementBeforeRegistration() = runTest {
         val source = Source(base)
         val stat = source.stat()

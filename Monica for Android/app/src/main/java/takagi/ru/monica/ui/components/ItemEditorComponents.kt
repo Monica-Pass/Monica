@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.R
 import takagi.ru.monica.data.CustomFieldDraft
 
@@ -154,7 +155,14 @@ internal fun ItemEditorSaveFab(
         },
         text = { Text(saveLabel, maxLines = 1) },
         icon = {
-            if (isSaving) {
+            if (isSaving && BuildConfig.DRIVE_SYNC_LAB) {
+                // Avoid building polygon morphs on the UI thread during the save-to-list transition.
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp).clearAndSetSemantics {},
+                    color = contentColor,
+                    strokeWidth = 2.dp,
+                )
+            } else if (isSaving) {
                 androidx.compose.material3.LoadingIndicator(
                     modifier = Modifier.size(22.dp).clearAndSetSemantics {},
                     color = contentColor,

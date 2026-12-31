@@ -861,10 +861,14 @@ class LocalKeePassViewModel(
         val message: String
     )
 
-    fun getGroups(databaseId: Long): Flow<List<KeePassGroupInfo>> {
-        return _groupsByDatabase
-            .map { cache -> cache[databaseId].orEmpty() }
-            .onStart { refreshGroups(databaseId) }
+    fun getGroups(databaseId: Long): Flow<List<KeePassGroupInfo>> =
+        cachedGroups(databaseId).onStart { refreshGroups(databaseId) }
+
+    internal fun cachedGroups(databaseId: Long): Flow<List<KeePassGroupInfo>> =
+        _groupsByDatabase.map { cache -> cache[databaseId].orEmpty() }
+
+    internal fun publishListGroups(databaseId: Long, groups: List<KeePassGroupInfo>) {
+        _groupsByDatabase.update { current -> current + (databaseId to groups) }
     }
 
     /** Overview can observe known folders without opening every database. */
@@ -877,7 +881,7 @@ class LocalKeePassViewModel(
     fun refreshGroups(databaseId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             val groups = workspaceRepository.listGroups(databaseId).getOrDefault(emptyList())
-            _groupsByDatabase.update { current -> current + (databaseId to groups) }
+            publishListGroups(databaseId, groups)
         }
     }
 
@@ -2009,29 +2013,23 @@ class LocalKeePassViewModel(
                         "$displayName.kdbx"
                     }
                     val keyFileBytes = readKeyFileBytes(keyFileUri)
-                    val bytes = createEmptyKdbxContent(
-                        password = databasePassword,
-                        keyFileBytes = keyFileBytes,
-                        options = creationOptions,
-                        databaseName = displayName
-                    )
-                    requireGoogleDriveSession(generation)
-                    val createdFile = fileSource.createFileInDirectory(
+                    val created = fileSource.createVault(
                         parentPath = normalizedDirectoryPath,
                         parentId = folderId,
                         name = remoteFileName,
-                        bytes = bytes,
                         preparationScope = viewModelScope,
                         beforeWrite = { requireGoogleDriveSession(generation) }
-                    )
+                    ) {
+                        createEmptyKdbxContent(databasePassword, keyFileBytes, creationOptions, displayName)
+                    }
+                    val createdFile = created.entry
                     attachGoogleDriveDatabaseBlocking(
                         generation = generation,
                         name = displayName,
                         accountId = accountId,
                         accountLabel = accountLabel,
                         remotePath = createdFile.path,
-                        expectedBytes = bytes,
-                        created = createdFile,
+                        created = created,
                         fileId = createdFile.id ?: throw IllegalStateException(strings.get(R.string.keepass_operation_google_file_id_missing)),
                         databasePassword = databasePassword,
                         keyFileUri = keyFileUri,
@@ -3592,8 +3590,7 @@ class LocalKeePassViewModel(
         databasePassword: String,
         keyFileUri: Uri?,
         description: String?,
-        expectedBytes: ByteArray? = null,
-        created: FileSourceEntry? = null,
+        created: GoogleDriveKeePassFileSource.NewVault? = null,
         selection: takagi.ru.monica.utils.DriveCiphertext? = null,
         session: DriveOpenSession? = null,
     ) {
@@ -3612,7 +3609,8 @@ class LocalKeePassViewModel(
             autoSyncEnabled = true, allowMeteredNetwork = true,
         )
         val fileSource = GoogleDriveKeePassSupport.createFileSource(context, registration)
-        val receipt = created?.takeIf { !it.versionToken.isNullOrBlank() && it.sizeBytes != null }?.let {
+        val expectedBytes = created?.bytes
+        val receipt = created?.entry?.takeIf { !it.versionToken.isNullOrBlank() && it.sizeBytes != null }?.let {
             takagi.ru.monica.utils.FileSourceStat(versionToken = it.versionToken, remoteId = it.id,
                 sizeBytes = it.sizeBytes, isDirectory = it.isDirectory)
         }
@@ -3641,7 +3639,9 @@ class LocalKeePassViewModel(
             Log.d("MonicaSyncDiag", "drive-open candidate=${candidate != null} reused=${prefetched != null} " +
                 "verifiedMs=${SystemClock.elapsedRealtime() - started}")
         }
-        val bytes = prefetched ?: GoogleDriveKeePassRevision.readForAttachment(fileSource, before, fileId, expectedBytes, strings)
+        val bytes = prefetched ?: GoogleDriveKeePassRevision.readForAttachment(
+            fileSource, before, fileId, expectedBytes, strings, created?.current?.takeIf { receipt != null }
+        )
         checkSession()
         val inspection = if (speculative != null && bytes === candidate) speculative.getOrThrow()
             else kdbxService.inspectGoogleDriveBytes(bytes, databasePassword, keyFileUri)

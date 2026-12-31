@@ -40,10 +40,11 @@ class GoogleDriveKeePassFileSource(
     private fun DriveItem.entry(parent: String) = FileSourceEntry(id=id,name=name,
         path=if (parent.isEmpty()) name else "$parent/$name", isDirectory=folder,versionToken=version,lastModified=modified,
         sizeBytes = size, sha256Checksum = sha256)
+    private fun DriveItem.toStat() = FileSourceStat(versionToken = version, lastModified = modified, sizeBytes = size,
+        remoteId = id, isDirectory = folder, displayName = name, sha256Checksum = sha256)
     override suspend fun stat(): FileSourceStat {
         val item = if (itemId.isNullOrBlank()) resolve(path, null) else files.kdbxMetadata(itemId)
-        return FileSourceStat(versionToken = item.version, lastModified = item.modified, sizeBytes = item.size,
-            remoteId = item.id, isDirectory = item.folder, displayName = item.name, sha256Checksum = item.sha256)
+        return item.toStat()
     }
     override suspend fun read(): ByteArray = files.bytes(itemId ?: resolve(path,null).id)
     internal fun confirms(receipt: FileSourceWriteResult, revision: KeePassSourceRevision): Boolean =
@@ -96,6 +97,23 @@ class GoogleDriveKeePassFileSource(
         val parent = normalizeOptionalRemotePath(parentPath)
         return files.createKdbx(directory(parent, parentId), name.trim(), bytes, preparationScope, beforeWrite).entry(parent)
     }
+    internal data class NewVault(val entry: FileSourceEntry, val bytes: ByteArray, val current: FileSourceStat?)
+
+    internal suspend fun createVault(
+        parentPath: String, parentId: String?, name: String, preparationScope: CoroutineScope,
+        beforeWrite: () -> Unit, produceBytes: () -> ByteArray,
+    ): NewVault {
+        if (!BuildConfig.DRIVE_SYNC_LAB) {
+            val bytes = produceBytes()
+            beforeWrite()
+            val entry = createFileInDirectory(parentPath, name, bytes, parentId, preparationScope, beforeWrite)
+            return NewVault(entry, bytes, null)
+        }
+        val created = files.createPreparedKdbx(directory(parentPath, parentId), name.trim(),
+            preparationScope, beforeWrite, produceBytes)
+        return NewVault(created.receipt.entry(parentPath), created.bytes, created.current.toStat())
+    }
+
     companion object {
         internal fun normalizeRemotePath(remotePath: String, strings: StringResolver): String {
             val normalized = remotePath

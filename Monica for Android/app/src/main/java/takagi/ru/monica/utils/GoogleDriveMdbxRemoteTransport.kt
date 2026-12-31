@@ -4,6 +4,8 @@ import android.content.Context
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.supervisorScope
@@ -81,6 +83,7 @@ internal class GoogleDriveMdbxRemoteTransport(
     fun binding() = GoogleMdbxBinding(account, parent, requireNotNull(bootstrap), requireNotNull(sidecar), objectFolder != null)
 
     override val parallelDirectoryReads = true
+    override val deferConcurrentReadDeltas get() = pendingUpload && objectFolder != null
 
     /** Only this new registration may consume the listing started alongside local setup. */
     suspend fun <T> withInitialScan(block: suspend (MdbxRemoteTransport) -> T): T = coroutineScope {
@@ -104,6 +107,10 @@ internal class GoogleDriveMdbxRemoteTransport(
         require(streamsRoot == MdbxRemoteSyncPaths.streamsRoot(vault))
         openingBatch = null
         return objectFolder?.scan(pendingUpload)
+    }
+
+    override fun planSegmentRead(path: String) {
+        if (pendingUpload) objectFolder?.planSegmentRead(path)
     }
 
     override suspend fun openStreamDirectories(streamsRoot: String): List<MdbxRemoteObject> {
@@ -152,12 +159,24 @@ internal class GoogleDriveMdbxRemoteTransport(
         return result
     }
 
+    private var creation: Deferred<List<String>>? = null
+
+    /** Owned by the single create operation. A failed check is observed inside its normal cleanup path. */
+    fun prepareCreation(scope: CoroutineScope) {
+        if (!driveLab) return
+        check(creating && bootstrap == null && sidecar == null && creation == null)
+        creation = scope.async { DriveMdbxObjectFolder.prepare(files, parent, vault) }
+    }
+
     override suspend fun publishBootstrap(path: String, source: File, deviceId: String) = coroutineScope {
         require(path == vault && creating && bootstrap == null && sidecar == null)
         MdbxRemoteSyncPaths.requireRegularFile(source)
         val device = MdbxRemoteSyncPaths.component(deviceId)
         if (driveLab) {
-            val ref = DriveMdbxObjectFolder.create(files, account, parent, vault, source)
+            val pending = creation
+            creation = null
+            val ids = pending?.await() ?: DriveMdbxObjectFolder.prepare(files, parent, vault)
+            val ref = DriveMdbxObjectFolder.create(files, account, parent, vault, source, ids)
             bootstrap = ref.bootstrap
             sidecar = ref.sidecar
             objectFolder = DriveMdbxObjectFolder(files, vault, ref)

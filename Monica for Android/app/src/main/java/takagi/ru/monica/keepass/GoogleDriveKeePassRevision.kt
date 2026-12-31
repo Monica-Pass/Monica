@@ -37,9 +37,10 @@ internal object GoogleDriveKeePassRevision {
     suspend fun readForAttachment(
         source: KeePassFileSource, before: FileSourceStat, fileId: String,
         expectedBytes: ByteArray?, strings: StringResolver,
+        postUploadStat: FileSourceStat? = null,
     ): ByteArray {
         if (expectedBytes != null) {
-            val current = source.stat()
+            val current = postUploadStat ?: source.stat()
             requireStable(before, current, fileId, expectedBytes.size, strings)
             if (current.sha256Checksum != null) {
                 if (current.sha256Checksum != GoogleDriveKeePassSupport.sha256Hex(expectedBytes)) {

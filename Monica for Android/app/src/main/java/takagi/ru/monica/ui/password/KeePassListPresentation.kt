@@ -91,7 +91,10 @@ internal fun rememberKeePassListRead(
             if (currentRequest !== request || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
             if (store.finishListRead(selection, success = true)) {
                 completed = selection
-                localViewModel.refreshGroups(databaseId)
+                if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) {
+                    // The verified workspace already contains the folders for this exact revision.
+                    store.resumeList(databaseId, selection)?.let { localViewModel.publishListGroups(databaseId, it.groups) }
+                } else localViewModel.refreshGroups(databaseId)
             }
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) {

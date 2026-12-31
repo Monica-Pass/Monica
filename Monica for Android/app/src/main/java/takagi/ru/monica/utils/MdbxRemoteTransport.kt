@@ -26,6 +26,12 @@ interface MdbxRemoteTransport {
 
     suspend fun stat(path: String): MdbxRemoteObject?
 
+    /** Hint for the next expected immutable segment. Only a later readTo may consume it. */
+    fun planSegmentRead(path: String) = Unit
+
+    /** Leave read-audit deltas generated during an upload for the next pass. */
+    val deferConcurrentReadDeltas: Boolean get() = false
+
     /** Opt in only when directory listings and independent metadata reads can share this transport. */
     val parallelDirectoryReads: Boolean get() = false
 

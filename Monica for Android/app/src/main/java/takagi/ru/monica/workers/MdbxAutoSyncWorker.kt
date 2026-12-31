@@ -27,6 +27,9 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
         // Only the initial visibility request is tied to the screen. Durable retries and
         // local edits that joined the queue still follow the normal worker policy.
         val visible = pull && runAttemptCount == 0 && inputData.getBoolean("visible", false)
+        // The durable backup may wake before a slow Drive upload finishes. Let the
+        // foreground batch checkpoint first, then re-read authorization and dirty state.
+        if (!pull && inputData.getBoolean("awaitDriveSave", false)) foreground.awaitCurrent(id)
         return synchronize(applicationContext, id, pull, runAttemptCount, visible = visible)
     }
 
@@ -69,7 +72,18 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
                         val after = db.localMdbxDatabaseDao().getDatabaseById(id)
                         if (after?.lastSyncStatus == MdbxSyncStatus.PENDING_UPLOAD.name) retryPending() else {
                             if (after?.lastSyncStatus == MdbxSyncStatus.IN_SYNC.name) {
-                                preferences.recordSuccess(id, before != states.read(id).syncedCommitInventory)
+                                val changed = before != states.read(id).syncedCommitInventory
+                                preferences.recordSuccess(id, changed)
+                                // A successful Drive edit just scanned this vault. Count it toward the
+                                // normal visibility cooldown, never across a lock, resume or rebind.
+                                if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB && localMutation && changed &&
+                                    after.sourceTypeEnum == MdbxSourceType.REMOTE_GOOGLE_DRIVE && after.sourceId == row.sourceId
+                                ) schedulerMutex.withLock {
+                                    if (stillForeground(generation, foregroundGeneration)) {
+                                        visiblePulls[id] = VisiblePull(generation, foregroundGeneration,
+                                            android.os.SystemClock.elapsedRealtime(), retry = false, sourceId = after.sourceId)
+                                    }
+                                }
                             }
                             Result.success()
                         }
@@ -106,7 +120,13 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             enqueue(context, row.id, pull = !pending, visible = visible)
         }
 
-        private data class VisiblePull(val generation: Long, val foreground: Long, val scheduledAt: Long, val retry: Boolean)
+        internal data class VisiblePull(
+            val generation: Long, val foreground: Long, val scheduledAt: Long, val retry: Boolean, val sourceId: Long?,
+        ) {
+            fun covers(lock: Long, session: Long, now: Long, retrying: Boolean, drive: Boolean, source: Long?): Boolean =
+                generation == lock && now - scheduledAt in 0L until VISIBLE_INTERVAL_MS && (!retrying || retry) &&
+                    (!drive || (foreground == session && sourceId == source))
+        }
         private val visiblePulls = mutableMapOf<Long, VisiblePull>() // guarded by schedulerMutex
         private const val VISIBLE_INTERVAL_MS = 10_000L
 
@@ -151,12 +171,11 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
                     val last = visiblePulls[id]
                     val now = android.os.SystemClock.elapsedRealtime()
                     // A failed first pull can enter backoff inside the normal visibility cooldown.
-                    val resumedDrive = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
-                        row.sourceTypeEnum == MdbxSourceType.REMOTE_GOOGLE_DRIVE && last?.foreground != foregroundGeneration
-                    if (!resumedDrive && last?.generation == generation && now - last.scheduledAt < VISIBLE_INTERVAL_MS &&
-                        (!retry || last.retry)) return@withLock
+                    val drive = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
+                        row.sourceTypeEnum == MdbxSourceType.REMOTE_GOOGLE_DRIVE
+                    if (last?.covers(generation, foregroundGeneration, now, retry, drive, row.sourceId) == true) return@withLock
                     if (retry) {
-                        visiblePulls[id] = VisiblePull(generation, foregroundGeneration, now, retry = true)
+                        visiblePulls[id] = VisiblePull(generation, foregroundGeneration, now, retry = true, sourceId = row.sourceId)
                         foregroundPulls.enqueue(id) {
                             if (isCurrent()) synchronize(app, id, pull = true, attempt = 0, visible = true)
                         }
@@ -167,14 +186,18 @@ class MdbxAutoSyncWorker(context: Context, params: WorkerParameters) : Coroutine
                 // If only the running job remains, append one successor to cover its final-checkpoint race.
                 if (active.any { it.state != WorkInfo.State.RUNNING } || (pull && active.isNotEmpty())) return@withLock
                 val request = OneTimeWorkRequestBuilder<MdbxAutoSyncWorker>()
-                    .setInputData(workDataOf("database" to id, "pull" to pull, "visible" to visible))
+                    .setInputData(workDataOf(
+                        "database" to id, "pull" to pull, "visible" to visible,
+                        "awaitDriveSave" to (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
+                            row.sourceTypeEnum == MdbxSourceType.REMOTE_GOOGLE_DRIVE),
+                    ))
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .setInitialDelay(if (pull) 0 else 3, TimeUnit.SECONDS)
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                     .build()
                 work.enqueueUniqueWork("mdbx-auto-$id", ExistingWorkPolicy.APPEND_OR_REPLACE, request).result.get()
                 if (pull && visible) visiblePulls[id] = VisiblePull(generation, foregroundGeneration,
-                    android.os.SystemClock.elapsedRealtime(), retry = false)
+                    android.os.SystemClock.elapsedRealtime(), retry = false, sourceId = row.sourceId)
               } } catch (_: Exception) {
                   // A committed save must remain successful. Pending state is recovered on unlock.
               }
