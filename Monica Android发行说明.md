@@ -13,6 +13,7 @@
 
 ### 密码、通行密钥与自动填充
 
+- 修复生成器和密码详情弹出菜单按下首项或末项时，圆角边缘露出深色空隙的问题。
 - 生成器的六种结果菜单都会在点按处展开并避开屏幕边缘。符号、单词、短语和 PIN 可复制或用于新建条目。SSH 和 GPG 按公钥、私钥分组显示操作，GPG 还支持导出和新建条目。
 - 受信任应用按浏览器和自定义应用分组，通行密钥和物理密钥可分别授权。点按应用可查看版本和签名证书指纹。
 - 修复生成器把密文当作常用密码分析的问题。关联强度现在控制新密码中按常用大小写、数字和符号排列生成的位置比例。字符重新随机生成，遵循所选长度、排除规则和最少字符数。
@@ -91,6 +92,7 @@
 
 ### Passwords, passkeys and autofill
 
+- Fixed a gap along the rounded edge when pressing the first or last menu item in the generator and password details.
 - All six generator menus open near your tap and adjust to fit the screen. Copy symbols, words, passphrases or PINs, or use them to create an entry. SSH and GPG group public and private key actions separately. GPG also offers export and entry creation.
 - The Trusted apps page now groups browsers and custom apps separately, with independent switches for software passkeys and physical keys. Tap an app to see its version and signing certificate fingerprint.
 - Fixed a bug that made the generator analyze encrypted text. The similarity slider now controls how much of the new password follows common patterns of uppercase and lowercase letters, digits and symbols. Characters are generated afresh using your length, exclusions and minimum counts.

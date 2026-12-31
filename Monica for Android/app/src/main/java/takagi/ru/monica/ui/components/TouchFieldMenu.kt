@@ -359,8 +359,7 @@ internal fun FieldActionsMenuContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
+                .verticalScroll(rememberScrollState()),
         ) {
             groups.filter { it.isNotEmpty() }.forEachIndexed { index, actions ->
                 if (index > 0) {
