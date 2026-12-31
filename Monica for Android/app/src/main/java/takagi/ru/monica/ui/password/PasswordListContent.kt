@@ -559,7 +559,10 @@ fun PasswordListContent(
             if (viewModel.categoryFilter.value == currentFilter) viewModel.setCategoryFilter(CategoryFilter.All)
         } else {
             viewModel.refreshMdbxFolders(selectedId)
-            mdbxViewModel?.autoSyncVisibleVault(selectedId)
+            if (!takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB ||
+                selectedMdbxDatabase?.sourceTypeEnum != takagi.ru.monica.data.MdbxSourceType.REMOTE_GOOGLE_DRIVE) {
+                mdbxViewModel?.autoSyncVisibleVault(selectedId)
+            }
         }
     }
     val keepassGroupsForSelectedDbFlow = remember(selectedKeePassDatabaseId, localKeePassViewModel) {
@@ -574,11 +577,17 @@ fun PasswordListContent(
             keepassDatabases.find { it.id == databaseId }
         }
     }
+    if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) {
+        takagi.ru.monica.ui.password.DriveForegroundRefresh(nativeListRead, selectedKeePassDatabase,
+            selectedMdbxDatabase.takeIf { mdbxDatabasesLoaded }, localKeePassViewModel, mdbxViewModel)
+    }
     LaunchedEffect(
         selectedKeePassDatabase?.id,
         selectedKeePassDatabase?.lastSyncStatus
     ) {
         val database = selectedKeePassDatabase ?: return@LaunchedEffect
+        if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
+            database.sourceType == takagi.ru.monica.data.KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE) return@LaunchedEffect
         if (database.isRemoteSource()) {
             localKeePassViewModel.autoSyncVisibleRemoteDatabase(database.id)
         }

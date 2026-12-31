@@ -1658,7 +1658,9 @@ private fun VisibleDatabaseSyncEffects(
 			if (databaseId in mdbxDatabaseIds) {
 				mdbxViewModel?.activateMdbxDatabase(databaseId, fromList = true)
 				passwordViewModel.refreshMdbxFolders(databaseId)
-				mdbxViewModel?.autoSyncVisibleVault(databaseId)
+				if (!takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB || mdbxDatabases.none {
+					it.id == databaseId && it.sourceTypeEnum == takagi.ru.monica.data.MdbxSourceType.REMOTE_GOOGLE_DRIVE
+				}) mdbxViewModel?.autoSyncVisibleVault(databaseId)
 			}
 		}
 	}
@@ -2220,6 +2222,10 @@ fun VaultV2Pane(
 		selectedMdbxDatabaseId?.let { databaseId ->
 			mdbxDatabases.find { it.id == databaseId }
 		}
+	}
+	if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB && !showOverview && !state.isArchiveView) {
+		DriveForegroundRefresh(nativeListRead, keepassDatabases.find { it.id == selectedKeePassDatabaseId },
+			selectedMdbxDatabase, localKeePassViewModel, mdbxViewModel)
 	}
 	val mdbxOperationState by (
 		mdbxViewModel?.operationState

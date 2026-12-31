@@ -120,6 +120,7 @@ import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.repository.MdbxOperationJournal
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.utils.DriveOpenSession
 import takagi.ru.monica.webdav.canResumeMdbxUpload
 import takagi.ru.monica.workers.MdbxAutoSyncPreferences
 import takagi.ru.monica.sync.SyncDiagnostics
@@ -202,6 +203,7 @@ class MdbxViewModel(
     }
 
     private val context: Context get() = getApplication()
+    internal val driveSelection by lazy { takagi.ru.monica.utils.DriveSelectionDownload(context, viewModelScope) }
     private val strings = StringResolver { id, arguments ->
         val localizedContext = LocaleHelper.setLocale(context, StartupLanguageCache.read(context))
         if (arguments.isEmpty()) localizedContext.getString(id)
@@ -1550,6 +1552,11 @@ class MdbxViewModel(
     ) {
         val displayName = remoteVaultDisplayName(remoteFilePath)
         val provider = if (googleParentId != null) "Google Drive" else "OneDrive"
+        val session = if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB && googleParentId != null &&
+            googleFileId != null && engineType == MdbxEngineType.RUST_MDBX2) {
+            DriveOpenSession()
+        } else null
+        val download = session?.let { driveSelection.claim(accountId, requireNotNull(googleFileId)) }
         viewModelScope.launch {
             _operationState.value = OperationState.Loading("Connecting to $provider MDBX vault...")
 
@@ -1564,7 +1571,8 @@ class MdbxViewModel(
                             accountId = accountId,
                             remoteFilePath = remoteFilePath,
                             description = description,
-                            googleParentId = googleParentId, googleFileId = googleFileId
+                            googleParentId = googleParentId, googleFileId = googleFileId,
+                            selection = download?.await(), session = session
                         )
                         return@withContext
                     }
@@ -1828,7 +1836,8 @@ class MdbxViewModel(
             OneDriveKeePassFileSource.buildChildPath(normalizedDir, remoteFileName, strings = strings)
         )
         val drive = googleParentId?.let { parent -> GoogleDriveMdbxRemoteTransport(
-            GoogleDriveFiles(context, accountId), accountId, parent, remotePath, null, null, creating = true) }
+            GoogleDriveFiles(context, accountId), accountId, parent, remotePath, null, null, creating = true,
+            driveLab = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) }
         val transport = drive ?: OneDriveMdbxRemoteTransport(context, accountId)
         if (drive == null) transport.testConnection()
         val credential = buildCredential(unlockMethod, masterPassword, keyFile)
@@ -1891,13 +1900,20 @@ class MdbxViewModel(
         accountId: String,
         remoteFilePath: String,
         description: String?,
-        googleParentId: String?, googleFileId: String?
+        googleParentId: String?, googleFileId: String?,
+        selection: takagi.ru.monica.utils.DriveCiphertext?,
+        session: DriveOpenSession?,
     ) {
+        fun checkSession() {
+            check(session == null || session.current()) { strings.get(R.string.legacy_ui_vault_locked) }
+        }
+        checkSession()
         require(masterPassword.isNotBlank()) { "MDBX2 requires a master password" }
         val displayName = name.trim().ifBlank { throw IllegalArgumentException("Vault name cannot be empty") }
         val normalizedRemotePath = MdbxRemoteSyncPaths.normalizePath(remoteFilePath)
         val drive = googleParentId?.let { parent -> GoogleDriveMdbxRemoteTransport(
-            GoogleDriveFiles(context, accountId), accountId, parent, normalizedRemotePath, requireNotNull(googleFileId), null) }
+            GoogleDriveFiles(context, accountId), accountId, parent, normalizedRemotePath, requireNotNull(googleFileId), null,
+            driveLab = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB, selection = selection) }
         val transport = drive ?: OneDriveMdbxRemoteTransport(context, accountId)
         // The bootstrap download resolves the sidecar together with the selected file.
         if (drive == null) transport.testConnection()
@@ -1908,7 +1924,44 @@ class MdbxViewModel(
         val credential = buildCredential(unlockMethod, masterPassword, keyFile)
         val detectedMode = mdbx2Repository.downloadRemoteVaultFile(localVaultFile, credential) { destination ->
             mdbx2RemoteSyncCoordinator.downloadBootstrapTo(normalizedRemotePath, transport, destination)
+            checkSession()
         }
+        suspend fun register() = registerDownloadedCloudVault(displayName, normalizedRemotePath, accountId,
+            drive, detectedMode, credential, unlockMethod, keyFile, description, localVaultFile)
+        val (sourceId, databaseId) = if (session == null) register() else try {
+            roomDatabase.withTransaction {
+                checkSession()
+                register().also { checkSession() }
+            }
+        } catch (error: Throwable) {
+            withContext(kotlinx.coroutines.NonCancellable) { mdbx2Repository.deleteOwnedVaultFile(localVaultFile) }
+            throw error
+        }
+        try {
+            suspend fun initialize(remote: MdbxRemoteTransport): Mdbx2RemoteSyncReport {
+                mdbx2Repository.withVaultForSync(databaseId) { _, vault -> vault.info() }
+                mdbx2RemoteSyncCoordinator.registerDownloadedBootstrap(databaseId, normalizedRemotePath)
+                checkSession()
+                return mdbx2RemoteSyncCoordinator.synchronize(databaseId, normalizedRemotePath, remote)
+            }
+            val report = if (session != null && drive != null) drive.withInitialScan(::initialize) else initialize(transport)
+            checkSession()
+            importEntriesFromVault(databaseId)
+            checkSession()
+            mdbx2Repository.completeRemoteSync(databaseId, report)
+        } catch (error: Throwable) {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                cleanupFailedMdbx2RemoteDatabase(databaseId, sourceId, localVaultFile)
+            }
+            throw error
+        }
+    }
+
+    private suspend fun registerDownloadedCloudVault(
+        displayName: String, normalizedRemotePath: String, accountId: String, drive: GoogleDriveMdbxRemoteTransport?,
+        detectedMode: MdbxTigaMode, credential: MdbxVaultCredential, unlockMethod: MdbxUnlockMethod,
+        keyFile: MdbxKeyFileSelection?, description: String?, localVaultFile: File,
+    ): Pair<Long, Long> {
         val protectedCredential = protectMdbxCredential(detectedMode, credential)
         val encryptedToken = if (drive == null) securityManager.encryptData(
             requireNotNull(OneDriveAuthManager(context).acquireAccessToken(accountId).accessToken)) else null
@@ -1944,16 +1997,7 @@ class MdbxViewModel(
                 lastSyncStatus = MdbxSyncStatus.SYNCING.name
             )
         )
-        try {
-            mdbx2Repository.withVaultForSync(databaseId) { _, vault -> vault.info() }
-            mdbx2RemoteSyncCoordinator.registerDownloadedBootstrap(databaseId, normalizedRemotePath)
-            val report = mdbx2RemoteSyncCoordinator.synchronize(databaseId, normalizedRemotePath, transport)
-            importEntriesFromVault(databaseId)
-            mdbx2Repository.completeRemoteSync(databaseId, report)
-        } catch (error: Throwable) {
-            cleanupFailedMdbx2RemoteDatabase(databaseId, sourceId, localVaultFile)
-            throw error
-        }
+        return sourceId to databaseId
     }
 
     private suspend fun cleanupFailedMdbx2RemoteDatabase(

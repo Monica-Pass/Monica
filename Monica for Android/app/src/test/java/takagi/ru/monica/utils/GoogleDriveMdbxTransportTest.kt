@@ -20,6 +20,164 @@ class GoogleDriveMdbxTransportTest {
     private fun String.under(parent: String) = dropLast(1) + ""","parents":["$parent"]}"""
     private val bootstrap = item("bootstrap", "v.mdbx").under("folder-id")
     private val sidecar = item("sidecar", "v.mdbx.sync", true).under("folder-id")
+    private val flat = item("flat", "v.mdbx.sync.drive-v2", true).under("folder-id")
+    private fun compact(server: MockWebServer) = GoogleDriveMdbxRemoteTransport(
+        files(server), "test-account", "folder-id", "v.mdbx", "bootstrap", "flat", driveLab = true, compact = true)
+
+    private fun encoded(path: String) = java.util.Base64.getUrlEncoder().withoutPadding()
+        .encodeToString(path.removePrefix("v.mdbx.sync/").toByteArray())
+
+    @Test fun legacyBindingAndAmbiguousSidecars() = runBlocking {
+        val old = """{"account":"a","parent":"p","bootstrap":"b","sidecar":"s"}"""
+        val binding = GoogleMdbxBinding.decode(old)
+        assertFalse(binding.compact)
+        assertEquals(old, binding.encode())
+        MockWebServer().use { server ->
+            val dest = tmp.newFile().apply { writeText("prior") }
+            val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                "v.mdbx", "bootstrap", null, driveLab = true)
+            server.children(bootstrap, sidecar, flat)
+            assertTrue(runCatching { transport.downloadBootstrap("v.mdbx", dest) }.isFailure)
+            assertEquals("prior", dest.readText())
+            assertTrue(runCatching { transport.binding() }.isFailure)
+            val legacy = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                "v.mdbx", "bootstrap", "sidecar", driveLab = true)
+            server.children(bootstrap, sidecar, flat)
+            assertTrue(runCatching { legacy.openStreamDirectories("v.mdbx.sync/streams") }.isFailure)
+            server.children(bootstrap, item("sidecar", "v.mdbx.sync.drive-v2", true).under("folder-id"))
+            assertTrue(runCatching { legacy.downloadBootstrap("v.mdbx", dest) }.isFailure)
+            assertFalse(legacy.binding().compact)
+            assertEquals("prior", dest.readText())
+        }
+    }
+
+    @Test fun compactPublicationRejectsACompetingDigestBeforeOrDuringUpload() = runBlocking {
+        val src = tmp.newFile().apply { writeText("segment") }
+        val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "d", "g", 0u, "a".repeat(64))
+        val other = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "d", "g", 0u, "b".repeat(64))
+        val conflict = item("competing", encoded(other)).under("flat")
+        val remote = item("allocated", encoded(path), sha = MdbxRemoteSyncPaths.sha256Hex(src), size = src.length()).under("flat")
+        MockWebServer().use { server ->
+            server.children(bootstrap, flat, conflict)
+            assertTrue(runCatching { compact(server).writeFrom(path, src) }.isFailure)
+            assertEquals(1, server.requestCount)
+            server.children(bootstrap, flat)
+            server.enqueue(MockResponse().setBody("""{"ids":["allocated"]}"""))
+            server.enqueue(MockResponse().setBody(remote))
+            server.children(bootstrap, flat, remote, conflict)
+            assertTrue(runCatching { compact(server).writeFrom(path, src) }.isFailure)
+            assertEquals(5, server.requestCount)
+        }
+    }
+
+    @Test fun compactScanIncludesLaterPagesAndRejectsSequenceCollisionsAndUnknownObjects() = runBlocking {
+        val streams = MdbxRemoteSyncPaths.streamsRoot("v.mdbx")
+        val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "device-1", "g-1", 0u, "a".repeat(64))
+        val other = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "device-1", "g-1", 0u, "b".repeat(64))
+        val segment = item("first", encoded(path)).under("flat")
+        val conflict = item("second", encoded(other)).under("flat")
+        MockWebServer().use { server ->
+            val transport = compact(server)
+            server.enqueue(MockResponse().setBody("""{"files":[$bootstrap,$flat],"nextPageToken":"more"}"""))
+            server.children(segment)
+            assertEquals(listOf(path.removePrefix("$streams/")), transport.listStreamTree(streams))
+            for (invalid in listOf(conflict, segment, item("unknown", "bad").under("flat"), sidecar)) {
+                server.children(bootstrap, flat, segment, invalid)
+                assertTrue(runCatching { transport.listStreamTree(streams) }.isFailure)
+            }
+            assertTrue(runCatching { transport.openStreamDirectories(streams) }.isFailure)
+        }
+    }
+
+    @Test fun compactLostReceiptRechecksReservedIdAndRetryNeverReplacesContent() = runBlocking {
+        val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "device", "gen", 0u, "a".repeat(64))
+        val src = tmp.newFile().apply { writeText("original") }
+        val remote = item("allocated", encoded(path), sha = MdbxRemoteSyncPaths.sha256Hex(src), size = src.length()).under("flat")
+        MockWebServer().use { server ->
+            server.children(bootstrap, flat)
+            server.enqueue(MockResponse().setBody("""{"ids":["allocated"]}"""))
+            server.enqueue(MockResponse().setResponseCode(503))
+            server.enqueue(MockResponse().setBody(remote))
+            server.children(bootstrap, flat, remote)
+            compact(server).writeFrom(path, src, MdbxRemoteWriteMode.CREATE_ONLY)
+            server.children(bootstrap, flat, remote)
+            compact(server).writeFrom(path, src, MdbxRemoteWriteMode.CREATE_ONLY)
+            src.writeText("modified")
+            server.children(bootstrap, flat, remote)
+            assertTrue(runCatching { compact(server).writeFrom(path, src, MdbxRemoteWriteMode.CREATE_ONLY) }.isFailure)
+            assertEquals(7, server.requestCount)
+            assertEquals(1, List(server.requestCount) { server.takeRequest().method }.count { it == "POST" })
+        }
+    }
+
+    @Test fun initialScanConsumesOnlyTheVerifiedFolderOnce() = runBlocking {
+        val src = tmp.newFile().apply { writeText("current") }
+        val hash = MdbxRemoteSyncPaths.sha256Hex(src)
+        val current = item("bootstrap", "v.mdbx", sha = hash, size = src.length()).under("folder-id")
+        val streams = MdbxRemoteSyncPaths.streamsRoot("v.mdbx")
+        val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "device", "gen", 0u, "a".repeat(64))
+        val segment = item("segment", encoded(path)).under("flat")
+        for (hint in listOf("flat", "stale")) {
+            MockWebServer().use { server ->
+                val data = DriveCiphertext("bootstrap", "2", src.readBytes(), hash, hint) { true }
+                val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                    "v.mdbx", "bootstrap", null, driveLab = true, selection = data)
+                if (hint == "flat") server.children(current, flat) else {
+                    server.children(current, flat, item("ignored", "bad").under(hint))
+                    server.children(current, flat)
+                }
+                transport.downloadBootstrap("v.mdbx", tmp.newFile())
+                server.children(current, flat, segment)
+                transport.withInitialScan { opening ->
+                    assertEquals(emptyList<String>(), opening.listStreamTree(streams))
+                    assertEquals(if (hint == "flat") 1 else 2, server.requestCount)
+                    assertEquals(listOf(path.removePrefix("$streams/")), opening.listStreamTree(streams))
+                }
+                assertEquals(if (hint == "flat") 2 else 3, server.requestCount)
+            }
+        }
+    }
+
+    @Test fun selectedKdbxRequiresMatchingBytesWhenDriveAdvancesMetadata() {
+        val src = tmp.newFile().apply { writeText("current") }
+        val hash = MdbxRemoteSyncPaths.sha256Hex(src)
+        val data = DriveCiphertext("id", "2", src.readBytes(), hash) { true }
+        val current = FileSourceStat(versionToken = "3", remoteId = "id", sizeBytes = src.length(), sha256Checksum = hash)
+        assertArrayEquals(src.readBytes(), data.verifiedKdbxBytes(current))
+        assertNull(data.verifiedKdbxBytes(current.copy(versionToken = "1")))
+        assertNull(data.verifiedKdbxBytes(current.copy(remoteId = "other")))
+        assertNull(data.verifiedKdbxBytes(current.copy(sizeBytes = src.length() + 1)))
+        assertNull(data.verifiedKdbxBytes(current.copy(sha256Checksum = "0".repeat(64))))
+        assertNull(DriveCiphertext("id", "2", src.readBytes()) { true }.verifiedKdbxBytes(current))
+        val expired = DriveCiphertext("id", "2", src.readBytes(), hash) { false }
+        assertTrue(runCatching { expired.verifiedKdbxBytes(current) }.isFailure)
+    }
+
+    @Test fun selectedCiphertextRequiresLiveSessionAndExactCurrentRevision() = runBlocking {
+        val src = tmp.newFile().apply { writeText("current") }
+        val hash = MdbxRemoteSyncPaths.sha256Hex(src)
+        val current = item("bootstrap", "v.mdbx", sha = hash, size = src.length()).under("folder-id")
+        val dest = tmp.newFile()
+        for (version in listOf("2", "1")) {
+            MockWebServer().use { server ->
+                val data = DriveCiphertext("bootstrap", version, src.readBytes()) { true }
+                assertNull(data.verifiedBytes("wrong", version, src.length(), hash))
+                assertNull(data.verifiedBytes("bootstrap", version, src.length(), "0".repeat(64)))
+                val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
+                    "v.mdbx", "bootstrap", null, driveLab = true, selection = data)
+                server.children(current, flat)
+                server.enqueue(MockResponse().setBody(src.readText()))
+                server.children(current, flat)
+                transport.downloadBootstrap("v.mdbx", dest)
+                assertTrue(transport.binding().compact)
+                assertArrayEquals(src.readBytes(), dest.readBytes())
+                assertEquals(if (version == "2") 1 else 3, server.requestCount)
+            }
+        }
+        val expired = DriveCiphertext("bootstrap", "2", src.readBytes()) { false }
+        assertTrue(runCatching { expired.verifiedBytes("bootstrap", "2", src.length(), hash) }.isFailure)
+    }
+
     private val streamsFolder = item("streams", "streams", true).under("sidecar")
     private fun files(server: MockWebServer) = GoogleDriveFiles("test-account", xmlTestStrings("en"), { "fixture" }, {}, server.url("/"))
     private fun bound(server: MockWebServer) = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id", "v.mdbx", "bootstrap", "sidecar")

@@ -101,6 +101,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
@@ -988,9 +989,41 @@ class KeePassKdbxService(
         }
     }
 
-    internal suspend fun inspectGoogleDriveBytes(bytes: ByteArray, password: String, keyFileUri: Uri?): KeePassDatabaseDiagnostics {
-        val (vault, _) = decodeDatabaseWithFallback(bytes, buildCredentialsFromRaw(password, keyFileUri), "google-drive-attach")
-        return buildDiagnostics(vault)
+    internal class DriveInspection(
+        val diagnostics: KeePassDatabaseDiagnostics,
+        val vault: KeePassDatabase,
+        val credentials: Credentials,
+        val revision: KeePassSourceRevision,
+    )
+
+    internal suspend fun inspectGoogleDriveBytes(bytes: ByteArray, password: String, keyFileUri: Uri?): DriveInspection {
+        val started = System.nanoTime()
+        val (vault, credentials) = decodeDatabaseWithFallback(bytes, buildCredentialsFromRaw(password, keyFileUri), "google-drive-attach")
+        val decoded = System.nanoTime()
+        val diagnostics = buildDiagnostics(vault, countOnly = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB)
+        if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) {
+            Log.d("MonicaSyncDiag", "drive-open decodeMs=${(decoded - started) / 1_000_000} " +
+                "countMs=${(System.nanoTime() - decoded) / 1_000_000}")
+        }
+        return DriveInspection(diagnostics, vault, credentials, KeePassSourceSafety.revisionOf(bytes))
+    }
+
+    /** Reuse the authenticated parse only after the new registration has committed. */
+    internal suspend fun cacheDriveAttachment(
+        registration: LocalKeePassDatabase,
+        inspection: DriveInspection,
+        scope: KeePassRecordCountCache.Scope,
+        session: DriveOpenSession,
+    ) {
+        val id = registration.id
+        if (!session.current() || !scope.authorized || scope.databaseId != id) return
+        mutationMutexForDatabase(id).withLock {
+            val current = dao.getDatabaseById(id) ?: return
+            if (!sameNativeSourceConfiguration(current, registration)) return
+            val file = File(context.filesDir, current.resolvedActiveFilePath())
+            if (KeePassSourceSafety.revisionOf(file) != inspection.revision || !session.current()) return
+            cachePersistedDatabase(current, inspection.credentials, inspection.vault, inspection.revision, null, null, scope)
+        }
     }
 
     suspend fun inspectExternalDatabase(
@@ -1233,18 +1266,19 @@ class KeePassKdbxService(
         }
     }
 
-    private fun buildDiagnostics(keePassDatabase: KeePassDatabase): KeePassDatabaseDiagnostics {
+    private fun buildDiagnostics(keePassDatabase: KeePassDatabase, countOnly: Boolean = false): KeePassDatabaseDiagnostics {
         val (entries, hasRecycleBinMeta) = collectEntryContexts(keePassDatabase)
         val resolutionContext = KeePassFieldReferenceResolver.buildContext(entries.map { it.entry })
         val count = entries.count { context ->
-            entryToData(
+            analyzePasswordEntry(
                 entry = context.entry,
                 groupPath = context.groupPath,
                 groupUuid = context.groupUuid,
                 isInRecycleBinByMeta = context.isInRecycleBinByMeta,
                 hasRecycleBinMeta = hasRecycleBinMeta,
-                resolutionContext = resolutionContext
-            ) != null
+                resolutionContext = resolutionContext,
+                countOnly = countOnly,
+            ).skipReason == null
         }
         return KeePassDatabaseDiagnostics(
             entryCount = count,
@@ -6308,29 +6342,14 @@ class KeePassKdbxService(
         return decodedCredentialId == targetCredentialId
     }
 
-    private fun entryToData(
-        entry: Entry,
-        groupPath: String?,
-        groupUuid: UUID?,
-        isInRecycleBinByMeta: Boolean,
-        hasRecycleBinMeta: Boolean,
-        resolutionContext: KeePassEntryResolutionContext? = null
-    ): KeePassEntryData? = analyzePasswordEntry(
-        entry = entry,
-        groupPath = groupPath,
-        groupUuid = groupUuid,
-        isInRecycleBinByMeta = isInRecycleBinByMeta,
-        hasRecycleBinMeta = hasRecycleBinMeta,
-        resolutionContext = resolutionContext
-    ).data
-
     private fun analyzePasswordEntry(
         entry: Entry,
         groupPath: String?,
         groupUuid: UUID?,
         isInRecycleBinByMeta: Boolean,
         hasRecycleBinMeta: Boolean,
-        resolutionContext: KeePassEntryResolutionContext? = null
+        resolutionContext: KeePassEntryResolutionContext? = null,
+        countOnly: Boolean = false,
     ): KeePassPasswordEntryAnalysis {
         fun result(
             data: KeePassEntryData? = null,
@@ -6402,6 +6421,10 @@ class KeePassKdbxService(
                 notes = notes
             )
         }
+        // All exclusion rules above also apply to registration counts. Only a reader needs
+        // the remaining fields, custom payloads and presentation of an accepted entry.
+        if (countOnly) return result(hasPasskeyFields = hasPasskeyFields, title = title,
+            username = username, password = password, url = url, notes = notes)
         val sshKeyData = SshKeyDataCodec.encode(
             SshKeyData(
                 algorithm = getFieldValue(entry, FIELD_MONICA_SSH_ALGORITHM, resolutionContext),
@@ -7870,7 +7893,7 @@ class KeePassKdbxService(
         if (state.syncPhase == KeePassSyncPhase.CONFLICT || database.lastSyncStatus == KeePassSyncStatus.CONFLICT) return
         val source = db.keepassRemoteSourceDao().getSourceById(sourceId) ?: return
         val drive = createRemoteFileSource(database, source) as? GoogleDriveKeePassFileSource ?: return
-        drive.prepareWrite(state.remoteEtag ?: state.remoteVersionToken) {
+        drive.prepareWrite(state.remoteEtag ?: state.remoteVersionToken, state.baseHash) {
             checkSyncRegistration(scope, database)
             check(isDatabaseUnlocked(databaseId))
             accessPolicy.requireWritable(databaseId)
@@ -7936,23 +7959,26 @@ class KeePassKdbxService(
             conflictFileSource = fileSource
             boundItemId = remoteSource.itemId
             val expectedVersion = syncState?.remoteEtag ?: syncState?.remoteVersionToken
-            val (workingDatabase, credentials) = coroutineScope {
+            val (decoded, preparedVersion) = coroutineScope {
                 // Recovery can run without an editor. Overlap Drive setup with local verification,
                 // but never send the working copy until the entire encrypted file has decoded.
-                if (fileSource is GoogleDriveKeePassFileSource && !syncState?.baseHash.isNullOrBlank()) {
-                    launch {
+                val prepared = if (fileSource is GoogleDriveKeePassFileSource && !syncState?.baseHash.isNullOrBlank()) {
+                    async {
                         try {
-                            fileSource.prepareWrite(expectedVersion) { checkSyncRegistration(scope, database) }
+                            fileSource.prepareWrite(expectedVersion, syncState?.baseHash) { checkSyncRegistration(scope, database) }
                         } catch (_: KeePassSourceChangedException) {
                             // writeWorkingCopy handles a moved revision, including lost receipts.
+                            null
                         }
                     }
-                }
-                decodeDatabaseWithFallback(workingBytes, buildCredentials(database), "worker-local")
+                } else null
+                val local = decodeDatabaseWithFallback(workingBytes, buildCredentials(database), "worker-local")
+                local to (prepared?.await() ?: expectedVersion)
             }
+            val (workingDatabase, credentials) = decoded
             progress?.report(VaultSyncStep.UPLOAD)
             val written = fileSource.writeWorkingCopy(
-                workingBytes, workingHash, syncState?.baseHash, expectedVersion,
+                workingBytes, workingHash, syncState?.baseHash, preparedVersion,
                 remoteSource.itemId, strings, beforeWrite = { checkSyncRegistration(scope, database) }
             )
             progress?.report(VaultSyncStep.VERIFY)

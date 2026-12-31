@@ -119,6 +119,7 @@ android {
         buildConfigField 'String', 'FULL_VERSION_NAME', "\"${fullVersionName}\""
         buildConfigField 'String', 'BUILD_DETAIL_TAG', "\"${buildDateTag}${buildVersionTag}-${buildDailySeq}\""
         buildConfigField 'int', 'BW_DIAG_SCHEMA', '1'
+        buildConfigField 'boolean', 'DRIVE_SYNC_LAB', 'false'
         buildConfigField 'String', 'BUNDLED_ICON_SLUGS', groovy.json.JsonOutput.toJson(bundledIconSlugs.join('\n'))
         
     }
@@ -158,6 +159,10 @@ android {
         debug {
             minifyEnabled false
             shrinkResources false
+            if (project.providers.gradleProperty('driveSyncLab').orNull == 'true') {
+                applicationIdSuffix '.kpsavelab1227.pickertest'
+                buildConfigField 'boolean', 'DRIVE_SYNC_LAB', 'true'
+            }
             def ciBuildTime = System.getenv('MONICA_CI_DEBUG_BUILD_TIME')
             if (ciBuildTime) {
                 buildConfigField 'String', 'BUILD_TIME', groovy.json.JsonOutput.toJson(ciBuildTime)

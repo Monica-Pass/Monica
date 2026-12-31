@@ -15,6 +15,9 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.room.withTransaction
 import takagi.ru.monica.security.SessionManager
+import takagi.ru.monica.utils.DriveOpenSession
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import takagi.ru.monica.keepass.GoogleDriveKeePassRevision
 import androidx.lifecycle.viewModelScope
 import app.keemobile.kotpass.models.Meta
@@ -161,9 +164,11 @@ class LocalKeePassViewModel(
     )
     
     private val context: Context get() = getApplication()
+    internal val driveSelection by lazy { takagi.ru.monica.utils.DriveSelectionDownload(context, viewModelScope) }
     private val strings = AppLocaleStringResolver(application)
     private val visibleRemoteAutoSyncFailures = mutableMapOf<Long, VisibleRemoteAutoSyncFailure>()
     private val visibleRemoteAutoSyncFailureMutex = Mutex()
+    private val lastDriveVisibility = mutableMapOf<Long, Pair<Long, Long>>()
     
     /** 所有数据库列表 */
     val allDatabases: StateFlow<List<LocalKeePassDatabase>> = dao.getAllDatabases()
@@ -1940,6 +1945,8 @@ class LocalKeePassViewModel(
         description: String? = null
     ) {
         val generation = SessionManager.lockGeneration.value
+        val session = if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) DriveOpenSession() else null
+        val download = session?.let { driveSelection.claim(accountId, fileId) }
         viewModelScope.launch {
             _operationState.value = OperationState.Loading(strings.get(R.string.keepass_operation_connecting, "Google Drive"))
 
@@ -1954,7 +1961,8 @@ class LocalKeePassViewModel(
                         fileId = fileId,
                         databasePassword = databasePassword,
                         keyFileUri = keyFileUri,
-                        description = description
+                        description = description,
+                        selection = download?.await(), session = session
                     )
                 }
 
@@ -2315,6 +2323,8 @@ class LocalKeePassViewModel(
     }
 
     fun autoSyncVisibleRemoteDatabase(databaseId: Long) {
+        val foreground = takagi.ru.monica.repository.Mdbx2NativeReadSessions.foregroundSession.value
+        val generation = SessionManager.lockGeneration.value
         val taskId = SyncDiagnostics.nextTaskId("kp-visible")
         val targetLog = "keepass:$databaseId"
         val triggerLog = "VISIBLE_REMOTE_AUTO_SYNC"
@@ -2323,6 +2333,14 @@ class LocalKeePassViewModel(
             val database = dao.getDatabaseById(databaseId)
             if (database == null || !database.isRemoteSource()) {
                 SyncDiagnostics.skipped(taskId, targetLog, triggerLog, "not_remote_or_missing")
+                return@launch
+            }
+            val drive = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
+                database.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE
+            suspend fun autoSyncEnabled(sourceId: Long?) = sourceId != null &&
+                appDatabase.keepassRemoteSourceDao().getSourceById(sourceId)?.autoSyncEnabled == true
+            if (drive && !autoSyncEnabled(database.sourceId)) {
+                SyncDiagnostics.skipped(taskId, targetLog, triggerLog, "auto_sync_disabled")
                 return@launch
             }
             if (database.lastSyncStatus == KeePassSyncStatus.CONFLICT) {
@@ -2369,7 +2387,15 @@ class LocalKeePassViewModel(
                 }
             }
             val syncTarget = SyncTarget.KeePassDatabase(databaseId)
-            val shouldBypassThrottle = database.lastSyncStatus == KeePassSyncStatus.PENDING_UPLOAD ||
+            fun current() = foreground != null && SessionManager.isUnlocked.value &&
+                generation == SessionManager.lockGeneration.value &&
+                foreground == takagi.ru.monica.repository.Mdbx2NativeReadSessions.foregroundSession.value
+            val firstVisible = if (drive) {
+                if (!current()) return@launch
+                val session = generation to requireNotNull(foreground)
+                visibleRemoteAutoSyncFailureMutex.withLock { lastDriveVisibility.put(databaseId, session) != session }
+            } else false
+            val shouldBypassThrottle = firstVisible || database.lastSyncStatus == KeePassSyncStatus.PENDING_UPLOAD ||
                 database.lastSyncStatus == KeePassSyncStatus.REMOTE_CHANGED
             val throttleMs = if (shouldBypassThrottle) 0L else VISIBLE_REMOTE_AUTO_SYNC_THROTTLE_MS
             val result = SyncTaskRunner.request(
@@ -2394,6 +2420,8 @@ class LocalKeePassViewModel(
                 )
                 try {
                     val latestDatabase = dao.getDatabaseById(databaseId)
+                    if (drive && (latestDatabase?.sourceId != database.sourceId ||
+                            !autoSyncEnabled(database.sourceId) || !current())) return@request
                     if (latestDatabase == null || !latestDatabase.isRemoteSource()) {
                         SyncDiagnostics.skipped(taskId, targetLog, triggerLog, "not_remote_or_missing", startedAt)
                         return@request
@@ -3566,8 +3594,14 @@ class LocalKeePassViewModel(
         description: String?,
         expectedBytes: ByteArray? = null,
         created: FileSourceEntry? = null,
+        selection: takagi.ru.monica.utils.DriveCiphertext? = null,
+        session: DriveOpenSession? = null,
     ) {
-        requireGoogleDriveSession(generation)
+        fun checkSession() {
+            requireGoogleDriveSession(generation)
+            check(session == null || session.current()) { strings.get(R.string.legacy_ui_vault_locked) }
+        }
+        checkSession()
         val path = GoogleDriveKeePassFileSource.normalizeRemotePath(remotePath, strings = strings)
         require(fileId.isNotBlank()) { strings.get(R.string.keepass_operation_google_file_id_missing) }
         val displayName = name.ifBlank { GoogleDriveKeePassSupport.displayNameFromRemotePath(path, strings).removeSuffix(".kdbx") }
@@ -3578,18 +3612,47 @@ class LocalKeePassViewModel(
             autoSyncEnabled = true, allowMeteredNetwork = true,
         )
         val fileSource = GoogleDriveKeePassSupport.createFileSource(context, registration)
-        val before = created?.takeIf { !it.versionToken.isNullOrBlank() && it.sizeBytes != null }?.let {
+        val receipt = created?.takeIf { !it.versionToken.isNullOrBlank() && it.sizeBytes != null }?.let {
             takagi.ru.monica.utils.FileSourceStat(versionToken = it.versionToken, remoteId = it.id,
                 sizeBytes = it.sizeBytes, isDirectory = it.isDirectory)
-        } ?: fileSource.stat()
-        val bytes = GoogleDriveKeePassRevision.readForAttachment(fileSource, before, fileId, expectedBytes, strings)
-        requireGoogleDriveSession(generation)
-        val diagnostics = kdbxService.inspectGoogleDriveBytes(bytes, databasePassword, keyFileUri)
-        val hash = GoogleDriveKeePassSupport.sha256Hex(bytes)
+        }
+        // Overlap the current metadata request with parsing a digest-checked picker download.
+        // A stale selection (even one with the wrong password) cannot decide the open result.
+        val started = SystemClock.elapsedRealtime()
+        val candidate = if (keyFileUri == null && session != null) selection?.listedBytes(fileId) else null
+        val (before, speculative) = if (candidate == null) {
+            (receipt ?: fileSource.stat()) to null
+        } else coroutineScope {
+            val current = async { fileSource.stat() }
+            val parsed = try {
+                Result.success(kdbxService.inspectGoogleDriveBytes(candidate, databasePassword, null))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+            current.await() to parsed
+        }
+        checkSession()
+        val prefetched = if (before.remoteId == fileId && !before.isDirectory && expectedBytes == null) {
+            selection?.verifiedKdbxBytes(before)
+        } else null
+        if (session != null) {
+            Log.d("MonicaSyncDiag", "drive-open candidate=${candidate != null} reused=${prefetched != null} " +
+                "verifiedMs=${SystemClock.elapsedRealtime() - started}")
+        }
+        val bytes = prefetched ?: GoogleDriveKeePassRevision.readForAttachment(fileSource, before, fileId, expectedBytes, strings)
+        checkSession()
+        val inspection = if (speculative != null && bytes === candidate) speculative.getOrThrow()
+            else kdbxService.inspectGoogleDriveBytes(bytes, databasePassword, keyFileUri)
+        val diagnostics = inspection.diagnostics
+        val hash = inspection.revision.sha256
+        checkSession()
+        val inspected = SystemClock.elapsedRealtime()
         val encrypted = databasePassword.takeIf { it.isNotEmpty() }?.let(securityManager::encryptData)
         val sourceDao = appDatabase.keepassRemoteSourceDao()
-        appDatabase.withTransaction {
-            requireGoogleDriveSession(generation)
+        val (registeredDatabase, scope) = appDatabase.withTransaction {
+            checkSession()
             val registered = dao.getAllDatabasesSync()
             if (sourceDao.getAllSourcesSync().any { source ->
                     GoogleDriveKeePassRevision.isBoundFile(source, accountId, fileId) && registered.any { it.sourceId == source.id }
@@ -3602,7 +3665,7 @@ class LocalKeePassViewModel(
                 GoogleDriveKeePassSupport.writeRelativeFile(context, mirrors.workingCopyPath, bytes)
                 GoogleDriveKeePassSupport.writeRelativeFile(context, mirrors.cacheCopyPath, bytes)
                 val now = System.currentTimeMillis()
-                val id = dao.insertDatabase(LocalKeePassDatabase(
+                val database = LocalKeePassDatabase(
                     name = displayName, filePath = path, keyFileUri = keyFileUri?.toString(),
                     storageLocation = KeePassStorageLocation.INTERNAL, sourceType = KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE,
                     sourceId = sourceId, openMode = KeePassOpenMode.WORKING_COPY,
@@ -3616,12 +3679,26 @@ class LocalKeePassViewModel(
                     kdfMemoryBytes = diagnostics.creationOptions.memoryBytes,
                     kdfParallelism = diagnostics.creationOptions.parallelism,
                     lastAccessedAt = now, lastSyncedAt = now, lastSyncStatus = KeePassSyncStatus.IN_SYNC,
-                ))
+                )
+                val id = dao.insertDatabase(database)
                 remoteSyncService.markSynchronized(id, before.versionToken, before.etag, hash, hash)
-                requireGoogleDriveSession(generation)
+                checkSession()
+                database.copy(id = id) to KeePassKdbxService.nativeRecordCountCache.capture(id)
             } catch (error: Throwable) {
                 cleanupRemoteLocalCopies(mirrors.workingCopyPath, mirrors.cacheCopyPath)
                 throw error
+            }
+        }
+        if (session != null) {
+            Log.d("MonicaSyncDiag", "drive-open registrationMs=${SystemClock.elapsedRealtime() - inspected}")
+        }
+        if (session != null && keyFileUri == null) {
+            try {
+                kdbxService.cacheDriveAttachment(registeredDatabase, inspection, scope, session)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The registration is committed. The first reader can still load the working file.
             }
         }
     }

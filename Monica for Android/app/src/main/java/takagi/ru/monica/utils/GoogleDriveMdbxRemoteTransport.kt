@@ -12,7 +12,10 @@ import kotlinx.serialization.json.Json
 
 /** One account, a selected parent, and the immutable identities of the bootstrap and its sidecar. */
 @Serializable
-internal data class GoogleMdbxBinding(val account: String, val parent: String, val bootstrap: String, val sidecar: String) {
+internal data class GoogleMdbxBinding(
+    val account: String, val parent: String, val bootstrap: String, val sidecar: String,
+    val compact: Boolean = false,
+) {
     fun encode(): String = Json.encodeToString(serializer(), this)
     companion object { fun decode(value: String) = Json.decodeFromString(serializer(), value) }
 }
@@ -22,8 +25,19 @@ internal class GoogleDriveMdbxRemoteTransport(
     private val vault: String, private var bootstrap: String?, private var sidecar: String?,
     private val creating: Boolean = false,
     private val pendingUpload: Boolean = false,
+    private val driveLab: Boolean = false,
+    compact: Boolean = false,
+    private var selection: DriveCiphertext? = null,
 ) : MdbxRemoteTransport, MdbxDirectoryReader, MdbxBootstrapTransport {
+    private var objectFolder = if (compact) {
+        require(driveLab)
+        DriveMdbxObjectFolder(files, vault, GoogleMdbxBinding(account, parent,
+            requireNotNull(bootstrap), requireNotNull(sidecar), compact = true))
+    } else null
     private val root = MdbxRemoteSyncPaths.syncRoot(vault)
+    private val anchorKeys = if (driveLab) DriveMdbxObjectFolder.anchorKeys(parent, vault) else listOf(parent to vault, parent to root)
+    private val compactKey = parent to DriveMdbxObjectFolder.folderName(vault)
+    private var openingBatch: GoogleDriveFiles.DirectoryBatch? = null
     private val directoryHints = ConcurrentHashMap<String, String>()
     private val prefetched = ConcurrentHashMap<String, List<DriveItem>>()
     private val listedSegments = ConcurrentHashMap<String, DriveItem>()
@@ -64,11 +78,38 @@ internal class GoogleDriveMdbxRemoteTransport(
 
     init { require(MdbxRemoteSyncPaths.component(vault) == vault && account.isNotBlank() && parent.isNotBlank()) }
 
-    fun binding() = GoogleMdbxBinding(account, parent, requireNotNull(bootstrap), requireNotNull(sidecar))
+    fun binding() = GoogleMdbxBinding(account, parent, requireNotNull(bootstrap), requireNotNull(sidecar), objectFolder != null)
 
     override val parallelDirectoryReads = true
 
+    /** Only this new registration may consume the listing started alongside local setup. */
+    suspend fun <T> withInitialScan(block: suspend (MdbxRemoteTransport) -> T): T = coroutineScope {
+        val folder = objectFolder ?: return@coroutineScope block(this@GoogleDriveMdbxRemoteTransport)
+        val batch = openingBatch
+        openingBatch = null
+        val listing = async { folder.scan(pending = false, openingBatch = batch) }
+        val transport = this@GoogleDriveMdbxRemoteTransport
+        block(object : MdbxRemoteTransport by transport, MdbxDirectoryReader by transport {
+            private var consumed = false
+            override suspend fun listStreamTree(streamsRoot: String): List<String>? {
+                require(streamsRoot == MdbxRemoteSyncPaths.streamsRoot(vault))
+                if (consumed) return transport.listStreamTree(streamsRoot)
+                consumed = true
+                return listing.await()
+            }
+        })
+    }
+
+    override suspend fun listStreamTree(streamsRoot: String): List<String>? {
+        require(streamsRoot == MdbxRemoteSyncPaths.streamsRoot(vault))
+        openingBatch = null
+        return objectFolder?.scan(pendingUpload)
+    }
+
     override suspend fun openStreamDirectories(streamsRoot: String): List<MdbxRemoteObject> {
+        // The flat scan is exhaustive. A missing previously applied segment cannot
+        // be recovered by falling back to an unrelated legacy directory tree.
+        check(objectFolder == null) { "Incomplete Drive MDBX history" }
         require(streamsRoot == MdbxRemoteSyncPaths.streamsRoot(vault))
         val syncId = sidecar
         if (syncId == null) {
@@ -93,9 +134,10 @@ internal class GoogleDriveMdbxRemoteTransport(
                     Result.failure(error)
                 }
             } else null
-            files.lookup(listOf(parent to vault, parent to root, streams), hints) to ids?.await()
+            files.lookup(anchorKeys + streams, hints) to ids?.await()
         }
         val entries = batch.named
+        check(entries[compactKey] == null) { "Ambiguous MDBX sync folders" }
         checkAnchor(entries[parent to vault], bootstrap, false)
         checkAnchor(entries[parent to root], syncId, true)
         val directory = entries[streams] ?: return emptyList()
@@ -114,6 +156,13 @@ internal class GoogleDriveMdbxRemoteTransport(
         require(path == vault && creating && bootstrap == null && sidecar == null)
         MdbxRemoteSyncPaths.requireRegularFile(source)
         val device = MdbxRemoteSyncPaths.component(deviceId)
+        if (driveLab) {
+            val ref = DriveMdbxObjectFolder.create(files, account, parent, vault, source)
+            bootstrap = ref.bootstrap
+            sidecar = ref.sidecar
+            objectFolder = DriveMdbxObjectFolder(files, vault, ref)
+            return@coroutineScope
+        }
         val reservation = async { files.reserveIds(5) }
         testConnection()
         val (fileId, syncId, streamsId, blobsId, deviceFolder) = reservation.await()
@@ -150,23 +199,45 @@ internal class GoogleDriveMdbxRemoteTransport(
 
     override suspend fun downloadBootstrap(path: String, destination: File) {
         require(path == vault && bootstrap != null)
-        val anchors = files.children(listOf(parent to vault, parent to root))
+        // The picker ID only widens the query. Resolve both anchors and the layout again
+        // and consume the complete listing once, only for a verified picker download.
+        openingBatch = null
+        val hint = selection?.syncFolderHint?.takeIf { driveLab && sidecar == null && it != parent }
+        val batch = files.lookup(anchorKeys, setOfNotNull(hint))
+        val anchors = batch.named
         val selected = requireNotNull(anchors[parent to vault])
-        val sync = requireNotNull(anchors[parent to root]) { "The matching MDBX sync folder is not available in Google Drive" }
+        val compact = anchors[compactKey] != null
+        check(sidecar == null || compact == (objectFolder != null)) { "MDBX layout changed" }
+        val syncKey = if (compact) compactKey else parent to root
+        val otherKey = if (compact) parent to root else compactKey
+        check(anchors[otherKey] == null) { "Ambiguous MDBX sync folders" }
+        val sync = requireNotNull(anchors[syncKey]) { "The matching MDBX sync folder is not available in Google Drive" }
         checkAnchor(selected, bootstrap, false)
         val expectedSidecar = sidecar ?: sync.id
         checkAnchor(sync, expectedSidecar, true)
-        files.download(selected, destination) {
-            val latest = files.children(listOf(parent to vault, parent to root))
-            checkAnchor(latest[parent to root], expectedSidecar, true)
+        val prefetched = selection?.verifiedBytes(selected.id, selected.version, selected.size, selected.sha256)
+        selection = null
+        if (prefetched != null) {
+            // The coordinator owns this temporary destination and atomically promotes it.
+            destination.writeBytes(prefetched)
+        } else files.download(selected, destination, verifyListedPath = driveLab) {
+            val latest = files.children(anchorKeys)
+            check(latest[otherKey] == null)
+            checkAnchor(latest[syncKey], expectedSidecar, true)
             requireNotNull(latest[parent to vault])
         }
         sidecar = expectedSidecar
+        if (compact) {
+            objectFolder = DriveMdbxObjectFolder(files, vault, binding().copy(compact = true))
+            if (prefetched != null && hint == expectedSidecar) openingBatch = batch
+        }
     }
 
     override suspend fun testConnection() {
+        objectFolder?.let { return it.checkConnection() }
         // Lookup by parent + name in addition to checking ID: duplicate, moved or replaced anchors are conflicts.
-        val anchors = files.children(listOf(parent to vault, parent to root))
+        val anchors = files.children(anchorKeys)
+        check(anchors[compactKey] == null) { "Ambiguous MDBX sync folders" }
         checkAnchor(anchors[parent to vault], bootstrap, false)
         checkAnchor(anchors[parent to root], sidecar, true)
     }
@@ -184,14 +255,19 @@ internal class GoogleDriveMdbxRemoteTransport(
     }
     // Hints only select predicates. Consume results by exact parent and name, starting at the pinned sidecar.
     private suspend fun lookupPath(parts: List<String>, syncId: String): Map<Pair<String, String>, DriveItem?> {
-        val keys = mutableListOf(parent to root)
+        val keys = if (driveLab) anchorKeys.toMutableList() else mutableListOf(parent to root)
         var id = syncId
         for (index in 1..parts.lastIndex) {
             keys += id to parts[index]
             val prefix = parts.take(index + 1).joinToString("/")
             id = directoryHints[prefix] ?: break
         }
-        return files.children(keys)
+        return files.children(keys).also { entries ->
+            if (driveLab) {
+                check(entries[compactKey] == null) { "Ambiguous MDBX sync folders" }
+                checkAnchor(entries[parent to vault], bootstrap, false)
+            }
+        }
     }
 
     private suspend fun publish(parts: List<String>, source: File): DriveItem = supervisorScope {
@@ -283,7 +359,10 @@ internal class GoogleDriveMdbxRemoteTransport(
     }
     private fun DriveItem.remote(path: String) = MdbxRemoteObject(path, folder, size, version, modified,
         directoryId = if (folder) id else null)
-    override suspend fun stat(path: String) = resolve(path)?.remote(path)
+    override suspend fun stat(path: String): MdbxRemoteObject? {
+        objectFolder?.let { return it.stat(path)?.remote(path) }
+        return resolve(path)?.remote(path)
+    }
     override suspend fun ensureDirectory(path: String) { requireNotNull(resolve(path, true)) }
     override suspend fun list(path: String?): List<MdbxRemoteObject> {
         val current = requireNotNull(path)
@@ -365,6 +444,7 @@ internal class GoogleDriveMdbxRemoteTransport(
         }
     }
     override suspend fun readTo(path: String, destination: File) {
+        objectFolder?.let { return it.read(path, destination) }
         val listed = listedSegments.remove(path)
         val item = listed ?: requireNotNull(resolve(path)) { "Google Drive MDBX file is missing" }
         check(!item.folder)
@@ -375,6 +455,7 @@ internal class GoogleDriveMdbxRemoteTransport(
     override suspend fun writeFrom(path: String, source: File, mode: MdbxRemoteWriteMode, expectedVersion: String?): MdbxRemoteObject {
         require(mode == MdbxRemoteWriteMode.CREATE_ONLY) { "MDBX sync objects are immutable" }
         MdbxRemoteSyncPaths.requireRegularFile(source)
+        objectFolder?.let { return it.publish(path, source).remote(path) }
         if (path != vault) {
             val parts = components(path)
             require(parts.size > 1)
@@ -394,6 +475,7 @@ internal class GoogleDriveMdbxRemoteTransport(
 
         fun bound(context: Context, ref: GoogleMdbxBinding, vault: String, pendingUpload: Boolean = false) =
             GoogleDriveMdbxRemoteTransport(GoogleDriveFiles(context, ref.account), ref.account, ref.parent,
-                vault, ref.bootstrap, ref.sidecar, pendingUpload = pendingUpload)
+                vault, ref.bootstrap, ref.sidecar, pendingUpload = pendingUpload,
+                driveLab = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB, compact = ref.compact)
     }
 }

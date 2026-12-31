@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
+import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeepassRemoteSource
 import takagi.ru.monica.keepass.KeePassSourceChangedException
@@ -37,7 +38,8 @@ class GoogleDriveKeePassFileSource(
         return resolve(path,null).takeIf { it.folder }?.id ?: throw IOException(strings.get(R.string.cloud_message_target_directory_invalid))
     }
     private fun DriveItem.entry(parent: String) = FileSourceEntry(id=id,name=name,
-        path=if (parent.isEmpty()) name else "$parent/$name", isDirectory=folder,versionToken=version,lastModified=modified,sizeBytes=size)
+        path=if (parent.isEmpty()) name else "$parent/$name", isDirectory=folder,versionToken=version,lastModified=modified,
+        sizeBytes = size, sha256Checksum = sha256)
     override suspend fun stat(): FileSourceStat {
         val item = if (itemId.isNullOrBlank()) resolve(path, null) else files.kdbxMetadata(itemId)
         return FileSourceStat(versionToken = item.version, lastModified = item.modified, sizeBytes = item.size,
@@ -51,10 +53,13 @@ class GoogleDriveKeePassFileSource(
     override suspend fun write(bytes: ByteArray, expectedVersion: String?): FileSourceWriteResult =
         writeGuarded(bytes, expectedVersion) {}
 
-    internal suspend fun prepareWrite(expectedVersion: String?, beforeProbe: suspend () -> Unit) {
-        if (!itemId.isNullOrBlank() && !expectedVersion.isNullOrBlank()) {
-            files.prepareKdbxWrite(itemId, expectedVersion, beforeProbe)
-        }
+    internal suspend fun prepareWrite(
+        expectedVersion: String?, baseHash: String?, beforeProbe: suspend () -> Unit,
+    ): String? {
+        if (itemId.isNullOrBlank() || expectedVersion.isNullOrBlank()) return expectedVersion
+        val digest = baseHash.takeIf { BuildConfig.DRIVE_SYNC_LAB }
+        val version = files.prepareKdbxWrite(itemId, expectedVersion, digest, beforeProbe)
+        return if (BuildConfig.DRIVE_SYNC_LAB) version else expectedVersion
     }
 
     internal suspend fun writeGuarded(

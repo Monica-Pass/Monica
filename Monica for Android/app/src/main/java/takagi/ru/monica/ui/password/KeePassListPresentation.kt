@@ -14,12 +14,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.data.KeePassDatabaseSourceType
+import takagi.ru.monica.data.LocalKeePassDatabase
+import takagi.ru.monica.data.LocalMdbxDatabase
+import takagi.ru.monica.data.MdbxSourceType
 import takagi.ru.monica.keepass.KeePassMonicaPasswordStore
 import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.KeePassKdbxService
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
+import takagi.ru.monica.viewmodel.MdbxViewModel
 import takagi.ru.monica.viewmodel.PasswordViewModel
 
 internal data class KeePassListRead(
@@ -35,6 +40,24 @@ internal data class KeePassListRead(
     val readGeneration: Long = SecurityManager.dataReadGeneration.value,
     val foreground: Long? = Mdbx2NativeReadSessions.foregroundSession.value,
 )
+
+/** The selected vault can stay composed during a round trip to another Drive client. */
+@Composable
+internal fun DriveForegroundRefresh(
+    read: KeePassListRead,
+    keepass: LocalKeePassDatabase?,
+    mdbx: LocalMdbxDatabase?,
+    libraries: LocalKeePassViewModel,
+    vaults: MdbxViewModel?,
+) {
+    if (!read.visible || read.foreground == null) return
+    val file = keepass?.takeIf { !read.locked && it.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE }
+    val vault = mdbx?.takeIf { it.sourceTypeEnum == MdbxSourceType.REMOTE_GOOGLE_DRIVE }
+    LaunchedEffect(read.foreground, read.generation, file?.id, vault?.id, libraries, vaults) {
+        file?.let { libraries.autoSyncVisibleRemoteDatabase(it.id) }
+        vault?.let { vaults?.autoSyncVisibleVault(it.id) }
+    }
+}
 
 /** A selection owns its read. A previous selection can never satisfy this one's readiness. */
 @Composable

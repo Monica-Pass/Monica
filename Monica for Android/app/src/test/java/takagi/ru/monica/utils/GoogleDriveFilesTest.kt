@@ -206,6 +206,7 @@ class GoogleDriveFilesTest {
         val race: Boolean = false,
         val probeReceipt: Boolean = false,
         val completeReceipt: Boolean = true,
+        val fullMetadata: Boolean = false,
         val receiptTransform: (String) -> String = { it },
     ) : Dispatcher() {
         var probe: ByteArray? = null; var probeRev=1; var vaultRev=4;var vaultBytes="original".toByteArray(); var writes=0; var trashed=false
@@ -223,6 +224,17 @@ class GoogleDriveFilesTest {
                     reply("""{"id":"probe","title":"$title","etag":"\"1\"","version":"1"}""")
                 }
                 path=="/drive/v2/files/probe" -> validator("probe",probeRev)
+                path == "/drive/v2/files/vault" && fullMetadata &&
+                    target.queryParameter("fields")?.contains("sha256Checksum") == true -> reply(buildJsonObject {
+                        put("id", "vault")
+                        put("title", "vault.kdbx")
+                        put("mimeType", "application/octet-stream")
+                        putJsonObject("labels") { put("trashed", false) }
+                        put("version", vaultRev.toString())
+                        put("etag", "\"$vaultRev\"")
+                        put("fileSize", vaultBytes.size.toString())
+                        put("sha256Checksum", digest(vaultBytes))
+                    }.toString())
                 path=="/drive/v2/files/vault" -> validator("vault",vaultRev)
                 path=="/upload/drive/v2/files/probe" -> if (!ignoresCondition && request.getHeader("If-Match")!="\"$probeRev\"") code(412) else {
                     probeRev++
@@ -277,6 +289,35 @@ class GoogleDriveFilesTest {
         assertTrue(changed.exceptionOrNull() is KeePassSourceChangedException)
         assertEquals(prepared + 1, server.requestCount)
         assertArrayEquals("original".toByteArray(), drive.vaultBytes)
+    }
+
+    @Test fun metadataAdvanceSharesOneValidatorAndStillRejectsAConcurrentEdit() = runBlocking {
+        val drive = Drive(fullMetadata = true)
+        server.dispatcher = drive
+        val hash = digest(drive.vaultBytes)
+        assertEquals("4", files.prepareKdbxWrite("vault", "3", hash) {})
+        val version = files.prepareKdbxWrite("vault", "3", hash) { fail() }
+        assertEquals("4", version)
+        val prepared = List(server.requestCount) { server.takeRequest() }
+        assertEquals(1, prepared.count { it.requestUrl!!.encodedPath == "/drive/v2/files/vault" })
+        drive.vaultRev++
+        drive.vaultBytes = "other client".toByteArray()
+        val result = runCatching { files.replace("vault", version, byteArrayOf(9)) }
+        assertTrue(result.exceptionOrNull() is KeePassSourceChangedException)
+        assertEquals("\"4\"", server.takeRequest().getHeader("If-Match"))
+        assertEquals(prepared.size + 1, server.requestCount)
+        assertArrayEquals("other client".toByteArray(), drive.vaultBytes)
+    }
+
+    @Test fun metadataAdvanceRequiresAnIdenticalBaseAndIncreasingVersion() = runBlocking {
+        val drive = Drive(fullMetadata = true)
+        server.dispatcher = drive
+        for ((version, hash) in listOf("3" to digest(byteArrayOf(9)), "5" to digest(drive.vaultBytes))) {
+            val result = runCatching { files.prepareKdbxWrite("vault", version, hash) { fail() } }
+            assertTrue(result.exceptionOrNull() is KeePassSourceChangedException)
+        }
+        assertNull(drive.probe)
+        assertEquals(0, drive.writes)
     }
 
     @Test fun revokedEditorAndStaleRevisionNeverCreateAProbe() = runBlocking {

@@ -13,6 +13,21 @@ import takagi.ru.monica.utils.*
 internal data class CloudLocationAccount(val accountId: String, val username: String, val displayName: String)
 internal fun OneDriveAccountSession.locationAccount() = CloudLocationAccount(accountId, username, displayName)
 
+@Composable
+internal fun PrefetchDriveSelection(
+    download: DriveSelectionDownload, account: String, entry: FileSourceEntry, syncFolderHint: String? = null,
+) {
+    val foreground by takagi.ru.monica.repository.Mdbx2NativeReadSessions.foregroundSession.collectAsState()
+    val unlocked by takagi.ru.monica.security.SessionManager.isUnlocked.collectAsState()
+    val generation by takagi.ru.monica.security.SessionManager.lockGeneration.collectAsState()
+    if (foreground != null && unlocked) {
+        DisposableEffect(download, account, entry, foreground, generation, syncFolderHint) {
+            val selection = download.start(account, entry, syncFolderHint)
+            onDispose { selection.close() }
+        }
+    }
+}
+
 internal class MdbxCloudBrowser {
     var account by mutableStateOf<CloudLocationAccount?>(null)
     var connecting by mutableStateOf(false)
@@ -44,7 +59,8 @@ internal fun rememberMdbxCloudBrowser(google: Boolean): MdbxCloudBrowser {
                 val path = breadcrumb.lastOrNull()?.path.orEmpty()
                 val rows = if (google) GoogleDriveFiles(ctx, account.accountId).list(breadcrumb.lastOrNull()?.id ?: "root")
                     .filter { (it.folder || it.name.endsWith(".mdbx", true)) && it.name.isNotBlank() && it.name.none { c -> c == '/' || c == '\\' || c == '\u0000' } }
-                    .map { FileSourceEntry(id = it.id, name = it.name, path = if (path.isEmpty()) it.name else "$path/${it.name}", isDirectory = it.folder) }
+                    .map { FileSourceEntry(id = it.id, name = it.name, path = if (path.isEmpty()) it.name else "$path/${it.name}",
+                        isDirectory = it.folder, sizeBytes = it.size, versionToken = it.version) }
                     .sortedWith(compareBy<FileSourceEntry> { !it.isDirectory }.thenBy { it.name.lowercase() })
                 else OneDriveMdbxFileSource(ctx, account.accountId).listDirectory(path)
                 if (sequence == seq) { state.entries = rows; state.current = breadcrumb }

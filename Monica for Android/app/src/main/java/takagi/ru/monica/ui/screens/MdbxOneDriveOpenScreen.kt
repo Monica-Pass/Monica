@@ -25,6 +25,7 @@ import takagi.ru.monica.data.MdbxEngineType
 import takagi.ru.monica.data.MdbxTigaMode
 import takagi.ru.monica.data.MdbxUnlockMethod
 import takagi.ru.monica.ui.components.LocalFilledEntryForm
+import takagi.ru.monica.utils.DriveMdbxObjectFolder
 import takagi.ru.monica.viewmodel.MdbxKeyFileSelection
 import takagi.ru.monica.viewmodel.MdbxViewModel
 
@@ -55,6 +56,14 @@ fun MdbxOneDriveOpenScreen(
     var keyFileError by remember { mutableStateOf<String?>(null) }
     var selectedEngine by remember { mutableStateOf(MdbxEngineType.RUST_MDBX2) }
     var submitted by remember { mutableStateOf(false) }
+    if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB && google && session != null && selectedFile != null &&
+        selectedEngine == MdbxEngineType.RUST_MDBX2 && !submitted) {
+        val syncFolderHint = remember(entries, selectedFile) {
+            val name = DriveMdbxObjectFolder.folderName(selectedFile.name)
+            entries.singleOrNull { it.isDirectory && it.name == name }?.id
+        }
+        PrefetchDriveSelection(viewModel.driveSelection, session.accountId, selectedFile, syncFolderHint)
+    }
 
     val passwordRequired = unlockMethod == MdbxUnlockMethod.MASTER_PASSWORD ||
         unlockMethod == MdbxUnlockMethod.MASTER_PASSWORD_AND_KEY_FILE

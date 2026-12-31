@@ -338,6 +338,12 @@ internal class GoogleDriveFiles internal constructor(
     }
     private fun media(id: String) = Request.Builder().url(fileUrl(id,"alt" to "media")).build()
     suspend fun bytes(id: String): ByteArray = send(media(id)) { requireNotNull(it.body).bytes() }
+    suspend fun selectedBytes(id: String, expectedSize: Int): ByteArray? = send(media(id)) { response ->
+        val body = requireNotNull(response.body)
+        if (body.contentLength() > expectedSize) return@send null
+        val input = java.io.DataInputStream(body.byteStream())
+        ByteArray(expectedSize).also { input.readFully(it) }.takeIf { input.read() < 0 }
+    }
     suspend fun download(id: String, to: File) {
         val item = metadata(id)
         if (item.id != id) conflict()
@@ -392,7 +398,10 @@ internal class GoogleDriveFiles internal constructor(
         val result = json(Request.Builder().url(fileUrl(id,"fields" to "id")).patch(changes.body()))
         if (result.text("id") != id) unconfirmed()
     }
-    private data class Validator(val version: String,val etag: String)
+    private data class Validator(val version: String, val etag: String, val digest: String? = null) {
+        fun matchesBase(expected: String, baseHash: String?): Boolean = version == expected ||
+            matchesAdvancedDriveRevision(expected, version, baseHash, digest)
+    }
     private data class WriteKey(val origin: HttpUrl, val account: String, val id: String)
 
     private fun traceWrite(detail: String) {
@@ -417,15 +426,22 @@ internal class GoogleDriveFiles internal constructor(
             info.text("modifiedDate")?.let { Instant.parse(it).toEpochMilli() }, version,
             null, null, emptyList(), info.text("sha256Checksum"))
         if (!item.folder) info.strongTag()?.let {
-            lastWrite = WriteKey(origin, account, id) to Validator(version, it)
+            val digest = item.sha256.takeIf { (item.size ?: 0) > 0 }
+            lastWrite = WriteKey(origin, account, id) to Validator(version, it, digest)
         }
         return item
     }
 
-    private suspend fun validator(id: String): Validator {
-        val info = json(Request.Builder().url(url("drive/v2/files/${safeId(id)}", "fields" to "id,etag,version,labels/trashed")))
+    private suspend fun validator(id: String, includeDigest: Boolean = false): Validator {
+        val fields = if (includeDigest) WRITE_FIELDS else "id,etag,version,labels/trashed"
+        val info = json(Request.Builder().url(url("drive/v2/files/${safeId(id)}", "fields" to fields)))
         if (info.text("id") != id || info["labels"]?.jsonObject?.get("trashed")?.jsonPrimitive?.booleanOrNull == true) conflict()
-        return Validator(info.text("version") ?: unconfirmed(), info.strongTag() ?: conflict())
+        val digest = info.text("sha256Checksum")?.takeIf {
+            includeDigest && info["labels"]?.jsonObject?.text("trashed") == "false" &&
+                !info.text("mimeType").isNullOrBlank() && info.text("mimeType") != FOLDER &&
+                (info.text("fileSize")?.toLongOrNull() ?: 0) > 0
+        }
+        return Validator(info.text("version") ?: unconfirmed(), info.strongTag() ?: conflict(), digest)
     }
     private suspend fun conditionalPut(
         id: String, etag: String, body: RequestBody, beforeWrite: suspend () -> Unit = {},
@@ -528,26 +544,29 @@ internal class GoogleDriveFiles internal constructor(
         val item = confirmReplacement(id, result, hash, bytes)
         currentCoroutineContext().ensureActive()
         result.strongTag()?.let {
-            lastWrite = WriteKey(origin, account, id) to Validator(requireNotNull(item.version), it)
+            lastWrite = WriteKey(origin, account, id) to Validator(requireNotNull(item.version), it, item.sha256)
         }
         return item
     }
 
-    private suspend fun writeCondition(id: String, expectedVersion: String): Validator {
-        // Only reuse a server-issued condition for this exact revision. Drive still arbitrates every PUT.
+    private suspend fun writeCondition(id: String, expectedVersion: String, baseHash: String? = null): Validator {
+        // Only preparation can advance the base. The PUT always requests an exact revision.
         val key = WriteKey(origin, account, id)
-        val current = lastWrite?.takeIf { it.first == key && it.second.version == expectedVersion }?.second
-            ?: validator(id).also { traceWrite("validator=fetched") }
-        if (expectedVersion != current.version && expectedVersion != current.etag) conflict()
+        val current = lastWrite?.takeIf { it.first == key && it.second.matchesBase(expectedVersion, baseHash) }?.second
+            ?: validator(id, includeDigest = baseHash != null).also { traceWrite("validator=fetched") }
+        if (!current.matchesBase(expectedVersion, baseHash) && expectedVersion != current.etag) conflict()
         return current
     }
 
     /** Prepare only the account capability and exact revision. A future PUT still needs its own guard. */
-    suspend fun prepareKdbxWrite(id: String, expectedVersion: String, beforeProbe: suspend () -> Unit) {
-        val condition = writeCondition(id, expectedVersion)
+    suspend fun prepareKdbxWrite(
+        id: String, expectedVersion: String, baseHash: String? = null, beforeProbe: suspend () -> Unit,
+    ): String {
+        val condition = writeCondition(id, expectedVersion, baseHash)
         if (condition.version.toLongOrNull() == null) unconfirmed()
         lastWrite = WriteKey(origin, account, id) to condition
         requireConditionalWrites(beforeProbe)
+        return condition.version
     }
 
     private suspend fun replaceConditionally(
