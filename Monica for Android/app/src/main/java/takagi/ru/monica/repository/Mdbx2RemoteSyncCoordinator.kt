@@ -489,6 +489,9 @@ internal class Mdbx2RemoteSyncCoordinator(
                 uploadedSizes[ref.blobId] != size.toLong()) return@mapNotNull null
             MdbxRemoteSyncPaths.blobPath(vaultPath, ref.blobId)
         }
+        if (paths.size > MAX_METADATA_READS && transport is MdbxDirectoryReader) {
+            transport.statBlobs(paths)?.let { return it }
+        }
         val results = mutableMapOf<String, MdbxRemoteObject?>()
         for (batch in paths.chunked(MAX_METADATA_READS)) {
             val stats = coroutineScope {

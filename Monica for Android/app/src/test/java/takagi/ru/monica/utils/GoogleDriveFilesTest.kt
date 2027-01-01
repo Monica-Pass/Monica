@@ -389,6 +389,40 @@ class GoogleDriveFilesTest {
         assertEquals(first.size + 2, server.requestCount)
     }
 
+    @Test fun alternatingVaultsReuseOnlyTheirOwnAccountAndFileValidators() = runBlocking {
+        val drive = Drive(probeReceipt = true, fullMetadata = true)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.requestUrl!!.encodedPath == "/drive/v2/files/other" ||
+                    request.getHeader("Authorization") == "Bearer second") {
+                    return reply(buildJsonObject {
+                        put("id", request.requestUrl!!.pathSegments.last())
+                        put("title", "other.kdbx")
+                        put("mimeType", "application/octet-stream")
+                        putJsonObject("labels") { put("trashed", false) }
+                        put("version", "5")
+                        put("etag", "\"different\"")
+                    }.toString())
+                }
+                return drive.dispatch(request)
+            }
+        }
+        files.replace("vault", "4", byteArrayOf(1))
+        files.kdbxMetadata("other")
+        val otherAccount = GoogleDriveFiles("second", strings, { "second" }, {}, server.url("/"))
+        otherAccount.kdbxMetadata("vault")
+        val before = server.requestCount
+        repeat(before) { server.takeRequest() }
+        val worker = GoogleDriveFiles("test", strings, { "worker" }, {}, server.url("/"))
+        worker.prepareKdbxWrite("vault", "5") { fail() }
+        worker.replace("vault", "5", byteArrayOf(2))
+        assertEquals(before + 1, server.requestCount)
+        val put = server.takeRequest()
+        assertEquals("/upload/drive/v2/files/vault", put.requestUrl!!.encodedPath)
+        assertEquals("\"5\"", put.getHeader("If-Match"))
+        assertEquals("Bearer worker", put.getHeader("Authorization"))
+    }
+
     @Test fun boundMetadataProvidesTheWriteConditionOnlyForItsOwnRevision() = runBlocking {
         val drive = Drive(probeReceipt = true)
         server.dispatcher = object : Dispatcher() {

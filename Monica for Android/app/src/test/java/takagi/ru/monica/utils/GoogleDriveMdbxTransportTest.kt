@@ -100,6 +100,12 @@ class GoogleDriveMdbxTransportTest {
     }
 
     @Test fun plannedPeerReadOverlapsUploadAndRequiresUnchangedPostUploadListing() = runBlocking {
+        checkPeerRead(pending = true)
+        checkPeerRead(pending = false)
+    }
+
+    private suspend fun checkPeerRead(pending: Boolean) {
+        val beforeUpload = if (pending) 1 else 2
         val local = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "local", "g", 0u, "a".repeat(64))
         val peer = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "peer", "g", 0u, "b".repeat(64))
         val source = tmp.newFile().apply { writeText("local") }
@@ -108,7 +114,7 @@ class GoogleDriveMdbxTransportTest {
             size = text.length.toLong()).under("flat")
         for (after in listOf("first", "newer")) MockWebServer().use { server ->
             val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
-                "v.mdbx", "bootstrap", "flat", pendingUpload = true, driveLab = true, compact = true)
+                "v.mdbx", "bootstrap", "flat", pendingUpload = pending, driveLab = true, compact = true)
             val both = java.util.concurrent.CountDownLatch(2)
             val media = java.util.concurrent.atomic.AtomicInteger()
             val scans = java.util.concurrent.atomic.AtomicInteger()
@@ -118,8 +124,8 @@ class GoogleDriveMdbxTransportTest {
                     if (url.encodedPath.endsWith("/generateIds")) return MockResponse().setBody("""{"ids":["allocated"]}""")
                     if (url.queryParameter("q") != null) {
                         val rows = when (scans.incrementAndGet()) {
-                            1 -> listed("first")
-                            2 -> receipt + "," + listed(after)
+                            in 1..beforeUpload -> listed("first")
+                            beforeUpload + 1 -> receipt + "," + listed(after)
                             else -> listed(after)
                         }
                         return MockResponse().setBody("""{"files":[$bootstrap,$flat,$rows]}""")
@@ -138,7 +144,7 @@ class GoogleDriveMdbxTransportTest {
             transport.readTo(peer, dest)
             assertEquals(after, dest.readText())
             assertEquals(if (after == "first") 1 else 2, media.get())
-            assertEquals(if (after == "first") 2 else 3, scans.get())
+            assertEquals(beforeUpload + if (after == "first") 1 else 2, scans.get())
         }
     }
 
@@ -472,6 +478,39 @@ class GoogleDriveMdbxTransportTest {
             server.children(bootstrap, sidecar, item("bad", "streams", true).under("elsewhere"))
             assertTrue(runCatching { transport.openStreamDirectories(streams) }.isFailure)
             assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test fun attachmentChecksShareParentsAndRejectAmbiguousOrReplacedBranches() = runBlocking {
+        val ids = List(17) { "abcd" + it.toString().padStart(60, '0') }
+        val paths = ids.map { MdbxRemoteSyncPaths.blobPath("v.mdbx", it) }
+        val blobs = item("blob-root", "blobs", true).under("sidecar")
+        val first = item("first", "ab", true).under("blob-root")
+        val second = item("second", "cd", true).under("first")
+        MockWebServer().use { server ->
+            val drive = bound(server)
+            server.children(bootstrap, sidecar, blobs)
+            server.children(first)
+            server.children(second)
+            server.children(*ids.take(16).mapIndexed { i, name ->
+                item("file-$i", name, size = i + 1L).under("second")
+            }.toTypedArray())
+            server.children()
+            val results = requireNotNull(drive.statBlobs(paths))
+            assertEquals(5, server.requestCount)
+            assertEquals(paths.toSet(), results.keys)
+            paths.take(16).forEachIndexed { i, path -> assertEquals(i + 1L, results[path]?.sizeBytes) }
+            assertNull(results.getValue(paths.last()))
+            server.children(bootstrap, sidecar, blobs)
+            server.children(first, item("other", "ab", true).under("blob-root"))
+            assertTrue(runCatching { drive.statBlobs(paths) }.isFailure)
+            server.children(bootstrap, item("moved", "v.mdbx.sync", true).under("folder-id"), blobs)
+            assertTrue(runCatching { drive.statBlobs(paths) }.isFailure)
+            server.children(bootstrap, sidecar, blobs)
+            server.children()
+            assertTrue(requireNotNull(drive.statBlobs(paths)).values.all { it == null })
+            assertEquals(10, server.requestCount)
+            repeat(server.requestCount) { assertEquals("GET", server.takeRequest().method) }
         }
     }
 

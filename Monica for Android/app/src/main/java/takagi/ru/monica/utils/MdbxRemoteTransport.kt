@@ -58,6 +58,9 @@ internal interface MdbxBootstrapTransport {
 
 /** Continue a single directory walk using a provider-issued directory ID. */
 internal interface MdbxDirectoryReader {
+    /** Return a complete path-to-stat map, or null to use individual reads. */
+    suspend fun statBlobs(paths: List<String>): Map<String, MdbxRemoteObject?>? = null
+
     suspend fun listChildren(parent: MdbxRemoteObject, subdirectory: String? = null): List<MdbxRemoteObject>
 
     /** Keyed by parent path, including empty listings. */

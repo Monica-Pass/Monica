@@ -456,7 +456,7 @@ internal class GoogleDriveFiles internal constructor(
             null, null, emptyList(), info.text("sha256Checksum"))
         if (!item.folder) info.strongTag()?.let {
             val digest = item.sha256.takeIf { (item.size ?: 0) > 0 }
-            lastWrite = WriteKey(origin, account, id) to Validator(version, it, digest)
+            rememberValidator(id, Validator(version, it, digest))
         }
         return item
     }
@@ -573,15 +573,25 @@ internal class GoogleDriveFiles internal constructor(
         val item = confirmReplacement(id, result, hash, bytes)
         currentCoroutineContext().ensureActive()
         result.strongTag()?.let {
-            lastWrite = WriteKey(origin, account, id) to Validator(requireNotNull(item.version), it, item.sha256)
+            rememberValidator(id, Validator(requireNotNull(item.version), it, item.sha256))
         }
         return item
+    }
+
+    // A metadata read for another open vault must not evict this editor's If-Match condition.
+    // Keep only the latest validator per file. Even a cache hit still requires a conditional PUT.
+    private fun rememberValidator(id: String, validator: Validator) {
+        synchronized(validators) {
+            validators[WriteKey(origin, account, id)] = validator
+            if (validators.size > MAX_VALIDATORS) validators.remove(validators.keys.first())
+        }
     }
 
     private suspend fun writeCondition(id: String, expectedVersion: String, baseHash: String? = null): Validator {
         // Only preparation can advance the base. The PUT always requests an exact revision.
         val key = WriteKey(origin, account, id)
-        val current = lastWrite?.takeIf { it.first == key && it.second.matchesBase(expectedVersion, baseHash) }?.second
+        val cached = synchronized(validators) { validators[key] }
+        val current = cached?.takeIf { it.matchesBase(expectedVersion, baseHash) }
             ?: validator(id, includeDigest = baseHash != null).also { traceWrite("validator=fetched") }
         if (!current.matchesBase(expectedVersion, baseHash) && expectedVersion != current.etag) conflict()
         return current
@@ -593,7 +603,7 @@ internal class GoogleDriveFiles internal constructor(
     ): String {
         val condition = writeCondition(id, expectedVersion, baseHash)
         if (condition.version.toLongOrNull() == null) unconfirmed()
-        lastWrite = WriteKey(origin, account, id) to condition
+        rememberValidator(id, condition)
         requireConditionalWrites(beforeProbe)
         return condition.version
     }
@@ -654,7 +664,8 @@ internal class GoogleDriveFiles internal constructor(
             .retryOnConnectionFailure(false).readTimeout(90, TimeUnit.SECONDS).writeTimeout(90,TimeUnit.SECONDS).build()
         private val endpoint = "https://www.googleapis.com/".toHttpUrl()
         private val capabilityLock = Mutex()
-        @Volatile private var lastWrite: Pair<WriteKey, Validator>? = null
+        private const val MAX_VALIDATORS = 16
+        private val validators = LinkedHashMap<WriteKey, Validator>(MAX_VALIDATORS, 0.75f, true)
         private const val UNSUPPORTED = -1L
         private val capabilities = mutableMapOf<Pair<HttpUrl, String>, Long>()
         private const val FOLDER = "application/vnd.google-apps.folder"

@@ -110,7 +110,7 @@ internal class GoogleDriveMdbxRemoteTransport(
     }
 
     override fun planSegmentRead(path: String) {
-        if (pendingUpload) objectFolder?.planSegmentRead(path)
+        objectFolder?.planSegmentRead(path)
     }
 
     override suspend fun openStreamDirectories(streamsRoot: String): List<MdbxRemoteObject> {
@@ -378,6 +378,39 @@ internal class GoogleDriveMdbxRemoteTransport(
     }
     private fun DriveItem.remote(path: String) = MdbxRemoteObject(path, folder, size, version, modified,
         directoryId = if (folder) id else null)
+    // A password edit must still check all previously uploaded attachments. Walk each
+    // level once per batch, following only parents resolved in this pass. A missing
+    // branch is reported to the coordinator, which verifies or republishes its blobs.
+    override suspend fun statBlobs(paths: List<String>): Map<String, MdbxRemoteObject?>? {
+        if (objectFolder != null || paths.isEmpty()) return null
+        val syncId = sidecar ?: return null
+        val parts = paths.associateWith { path ->
+            require(path == MdbxRemoteSyncPaths.blobPath(vault, path.substringAfterLast('/')))
+            path.split('/')
+        }
+        val blobs = syncId to "blobs"
+        val anchors = files.children(anchorKeys + blobs)
+        check(anchors[compactKey] == null) { "Ambiguous MDBX sync folders" }
+        checkAnchor(anchors[parent to vault], bootstrap, false)
+        checkAnchor(anchors[parent to root], syncId, true)
+        var current = parts.keys.associateWith { anchors[blobs] }
+        for (level in 2..4) {
+            val keys = mutableMapOf<String, Pair<String, String>>()
+            for ((path, directory) in current) {
+                if (directory == null) continue
+                check(directory.folder) { "Google Drive MDBX path is not a directory" }
+                keys[path] = directory.id to parts.getValue(path)[level]
+            }
+            if (keys.isEmpty()) break
+            val children = mutableMapOf<Pair<String, String>, DriveItem?>()
+            for (batch in keys.values.distinct().chunked(MAX_BLOB_KEYS)) {
+                children.putAll(files.children(batch))
+            }
+            current = parts.keys.associateWith { path -> keys[path]?.let { children.getValue(it) } }
+        }
+        return current.mapValues { (path, item) -> item?.remote(path) }
+    }
+
     override suspend fun stat(path: String): MdbxRemoteObject? {
         objectFolder?.let { return it.stat(path)?.remote(path) }
         return resolve(path)?.remote(path)
@@ -486,6 +519,8 @@ internal class GoogleDriveMdbxRemoteTransport(
     }
 
     companion object {
+        // Bound the encoded Drive query even when every encrypted blob has a different parent.
+        private const val MAX_BLOB_KEYS = 16
         private const val MAX_LISTED_SEGMENTS = 128
         private const val SEGMENT_DEPTH = 5
         private const val MAX_BINDINGS = 8

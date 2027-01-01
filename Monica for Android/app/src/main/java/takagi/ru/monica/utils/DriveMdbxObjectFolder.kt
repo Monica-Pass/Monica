@@ -121,6 +121,10 @@ internal class DriveMdbxObjectFolder(
     suspend fun publish(path: String, source: File): DriveItem {
         val name = objectName(path)
         val segment = path.startsWith(prefix + "streams/")
+        // A pull can become a publication after discovery. Carry only the requested path
+        // across its mandatory rescan. Resolve the file identity from the fresh listing.
+        val peerPath = plannedRead?.takeIf { segment && it != path }
+        if (segment) plannedRead = null
         if (segment && reservation == null) {
             // A pull may discover a local edit, or a second segment may be needed. Overlap
             // ID allocation with the fresh conflict check only after a successful first scan.
@@ -141,11 +145,9 @@ internal class DriveMdbxObjectFolder(
             return existing
         }
         val id = reserved?.getOrThrow() ?: files.reserveIds(1).single()
-        val peerPath = plannedRead?.takeIf { segment && it != path }
         val peer = snapshot[peerPath]?.takeIf {
             it.size != null && it.size in 1L..MAX_PREFETCH_BYTES && !it.version.isNullOrBlank() && it.sha256 != null
         }
-        plannedRead = null
         // Only overlap network I/O. Never wait for a speculative GET to finish before
         // checking the upload, and never inspect/apply a segment on the upload coroutine.
         val (receipt, bytes) = coroutineScope {
