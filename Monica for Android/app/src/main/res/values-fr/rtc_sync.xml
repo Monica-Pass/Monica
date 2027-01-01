@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">Synchronisation WebRTC</string>
+    <string name="rtc_summary">Échangez des codes ou utilisez votre serveur. Gardez les deux coffres déverrouillés.</string>
+    <string name="rtc_manual">Échange manuel</string>
+    <string name="rtc_ws">WebSocket auto-hébergé</string>
+    <string name="rtc_error">Vérifiez le serveur, les identifiants et le réseau.</string>
+    <string name="rtc_verify">Confirmez uniquement si les six chiffres sont identiques sur les deux appareils.</string>
+    <string name="rtc_response">Scannez l’invitation puis la réponse avec le premier appareil.</string>
+    <string name="rtc_relay">Relais TURN uniquement</string>
+    <string name="rtc_token">Jeton d’accès</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">Vérifier WebDAV toutes les %1$d secondes</string>
+</resources>

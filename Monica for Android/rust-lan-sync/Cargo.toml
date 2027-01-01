@@ -23,3 +23,10 @@ sha2 = "0.10"
 snow = "0.9"
 socket2 = "0.5"
 zeroize = "1"
+webrtc = "0.14"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+flate2 = "=1.1.9"
+hkdf = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", features = ["sink"] }

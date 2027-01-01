@@ -25,7 +25,7 @@ internal class NearbySyncMenuActions(
     fun open() {
         // Read the latest state: pairing/locking may have changed after the menu opened.
         val current = state.value
-        if (current.peers.isEmpty() || current.pairing || !current.appVisible || current.phase == "locked") return
+        if (current.peers.none { !it.webRtc } || current.pairing || !current.appVisible || current.phase == "locked") return
         openStatus()
         if (!current.hasSyncInProgress) syncNow()
     }
@@ -39,7 +39,7 @@ private val DeviceSyncState.hasSyncInProgress: Boolean
 internal fun NearbySyncTopActionsMenuItem(onDismissMenu: () -> Unit) {
     val actions = LocalNearbySyncMenu.current ?: return
     val state by actions.state.collectAsStateWithLifecycle()
-    if (state.peers.isEmpty()) return
+    if (state.peers.none { !it.webRtc }) return
     TopActionsMenuItem(
         text = { Text(stringResource(if (state.hasSyncInProgress) R.string.nearby_menu_progress else R.string.nearby_menu_sync)) },
         leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null) },

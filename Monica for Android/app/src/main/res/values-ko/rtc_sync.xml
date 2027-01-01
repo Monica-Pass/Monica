@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">WebRTC 동기화</string>
+    <string name="rtc_summary">코드를 교환하거나 자체 서버를 사용하세요. 두 기기를 잠금 해제 상태로 유지하세요.</string>
+    <string name="rtc_manual">수동 코드 교환</string>
+    <string name="rtc_ws">자체 WebSocket 서버</string>
+    <string name="rtc_error">서버, 인증 정보 및 네트워크를 확인하세요.</string>
+    <string name="rtc_verify">두 기기의 6자리 숫자가 일치할 때만 확인하세요.</string>
+    <string name="rtc_response">초대 코드를 스캔한 후 첫 기기로 응답 코드를 스캔하세요.</string>
+    <string name="rtc_relay">TURN 릴레이만 사용</string>
+    <string name="rtc_token">액세스 토큰</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">%1$d초마다 WebDAV 확인</string>
+</resources>

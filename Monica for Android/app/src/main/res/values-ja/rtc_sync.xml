@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">WebRTC 同期</string>
+    <string name="rtc_summary">コードを交換するか、自分のサーバーを使用します。両端末のロックを解除してください。</string>
+    <string name="rtc_manual">手動でコードを交換</string>
+    <string name="rtc_ws">自前の WebSocket</string>
+    <string name="rtc_error">サーバー、認証情報、ネットワークを確認してください。</string>
+    <string name="rtc_verify">両端末の6桁の数字が一致する場合のみ確認してください。</string>
+    <string name="rtc_response">招待をスキャンした後、最初の端末で応答コードをスキャンします。</string>
+    <string name="rtc_relay">TURN 中継のみ</string>
+    <string name="rtc_token">アクセストークン</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">%1$d 秒ごとに WebDAV を確認</string>
+</resources>

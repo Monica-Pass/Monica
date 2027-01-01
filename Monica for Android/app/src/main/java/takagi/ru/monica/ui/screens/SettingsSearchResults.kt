@@ -205,6 +205,7 @@ internal fun SettingsSearchEntry.searchResultIcon(): ImageVector = when (setting
     Setting.FOLDER_BACKUP_AUTOMATIC,
     Setting.FOLDER_BACKUP_CHANGES,
     Setting.FOLDER_BACKUP_KEEP -> Icons.Rounded.CloudSync
+    Setting.RTC_TITLE,
     Setting.LAN_TITLE,
     Setting.LAN_SCAN,
     Setting.NEARBY_LOCAL,

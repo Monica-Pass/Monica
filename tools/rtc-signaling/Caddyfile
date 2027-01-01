@@ -1,0 +1,8 @@
+{$RTC_DOMAIN} {
+    handle /rtc {
+        reverse_proxy signal:8765
+    }
+    handle {
+        respond "Not found" 404
+    }
+}

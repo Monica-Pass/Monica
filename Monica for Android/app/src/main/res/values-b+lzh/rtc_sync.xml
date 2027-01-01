@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">WebRTC 同步</string>
+    <string name="rtc_summary">互授連接碼，亦可自設伺服器。兩端皆須解鎖。</string>
+    <string name="rtc_manual">互授連接碼</string>
+    <string name="rtc_ws">自設 WebSocket</string>
+    <string name="rtc_error">請核址、憑據及網路。</string>
+    <string name="rtc_verify">兩端六數相符，方可確認。</string>
+    <string name="rtc_response">彼端掃邀碼，此端再掃回碼。</string>
+    <string name="rtc_relay">惟用 TURN 中繼</string>
+    <string name="rtc_token">存取令牌</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">每 %1$d 秒查 WebDAV</string>
+</resources>

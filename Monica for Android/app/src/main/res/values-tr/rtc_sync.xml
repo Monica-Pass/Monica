@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">WebRTC eşitlemesi</string>
+    <string name="rtc_summary">Kodları paylaşın veya kendi sunucunuzu kullanın. İki kasayı da açık tutun.</string>
+    <string name="rtc_manual">Elle kod değişimi</string>
+    <string name="rtc_ws">Kendi WebSocket sunucunuz</string>
+    <string name="rtc_error">Sunucuyu, kimlik bilgilerini ve ağı kontrol edin.</string>
+    <string name="rtc_verify">Yalnızca iki cihazda da altı rakam eşleşiyorsa onaylayın.</string>
+    <string name="rtc_response">Daveti tarayın, ardından ilk cihazla yanıtı tarayın.</string>
+    <string name="rtc_relay">Yalnızca TURN aktarımı</string>
+    <string name="rtc_token">Erişim belirteci</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">WebDAV her %1$d saniyede bir kontrol edilsin</string>
+</resources>

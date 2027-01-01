@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">Đồng bộ WebRTC</string>
+    <string name="rtc_summary">Trao đổi mã hoặc dùng máy chủ riêng. Giữ cả hai kho ở trạng thái mở khóa.</string>
+    <string name="rtc_manual">Trao đổi thủ công</string>
+    <string name="rtc_ws">WebSocket tự lưu trữ</string>
+    <string name="rtc_error">Kiểm tra máy chủ, thông tin đăng nhập và mạng.</string>
+    <string name="rtc_verify">Chỉ xác nhận khi sáu chữ số trên hai thiết bị trùng nhau.</string>
+    <string name="rtc_response">Quét lời mời rồi dùng thiết bị đầu tiên quét mã phản hồi.</string>
+    <string name="rtc_relay">Chỉ chuyển tiếp qua TURN</string>
+    <string name="rtc_token">Mã truy cập</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">Kiểm tra WebDAV mỗi %1$d giây</string>
+</resources>

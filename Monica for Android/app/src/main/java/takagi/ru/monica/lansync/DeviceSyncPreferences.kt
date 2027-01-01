@@ -18,7 +18,7 @@ internal enum class DeviceSyncMode(val wireName: String) {
 internal data class SavedSyncPeer(
     val deviceId: String, var name: String, val pairId: String, val trustedKey: String,
     var lastSyncedAt: Long = 0, var lastSentRevision: String = "", var lastReceivedRevision: String = "", var lastReceivedRequest: Long = 0,
-    var address: String = ""
+    var address: String = "", var webRtc: Boolean = false
 ) { override fun toString() = "SavedSyncPeer($name)" }
 
 internal data class DeviceSyncPreferences @JvmOverloads constructor(
@@ -31,8 +31,12 @@ internal data class DeviceSyncPreferences @JvmOverloads constructor(
     val peers: MutableList<SavedSyncPeer> = mutableListOf(),
     var syncRequest: Long = 0,
     var mode: DeviceSyncMode = DeviceSyncMode.BIDIRECTIONAL,
-    var databaseId: Long? = null
+    var databaseId: Long? = null,
+    var rtc: RtcSettings = RtcSettings()
 ) {
+    // Separate pairing identities let the same phone keep its existing LAN trust.
+    val rtcDeviceId: String get() = UUID.nameUUIDFromBytes("rtc:$deviceId".toByteArray()).toString()
+
     fun setInterval(seconds: Int) {
         require(seconds == 0 || seconds in 60..86400)
         intervalSeconds = seconds
@@ -102,12 +106,13 @@ internal class DeviceSyncPreferenceStore(context: Context, securityProvider: () 
         result.syncRequest = json.optLong("sync_request")
         result.mode = requireNotNull(DeviceSyncMode.fromWire(json.optString("sync_mode", "bidirectional")))
         result.databaseId = if (json.isNull("database_id")) null else json.getLong("database_id").also { require(it > 0) }
+        result.rtc = RtcSettings.from(json.optJSONObject("rtc"))
         val peers = json.getJSONArray("peers")
         require(peers.length() <= 8)
         for (index in 0 until peers.length()) {
             val peer = peers.getJSONObject(index)
             val saved = SavedSyncPeer(peer.getString("device_id"), peer.getString("name"), peer.getString("pair_id"), peer.getString("key"),
-                peer.optLong("last_sync"), peer.optString("sent_revision"), peer.optString("received_revision"), peer.optLong("received_request"), peer.optString("address"))
+                peer.optLong("last_sync"), peer.optString("sent_revision"), peer.optString("received_revision"), peer.optLong("received_request"), peer.optString("address"), peer.optBoolean("rtc"))
             require(saved.deviceId.matches(Regex("[A-Za-z0-9_-]{1,64}")) && saved.pairId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
             require(LanPairingInvitation.parse("monica-lan:2:127.0.0.1:1:${saved.trustedKey}") != null)
             result.peers += saved
@@ -118,11 +123,12 @@ internal class DeviceSyncPreferenceStore(context: Context, securityProvider: () 
         val peers = ExactJson.arrayValue()
         settings.peers.forEach { peer -> peers.put(ExactJson.objectValue().put("device_id", peer.deviceId).put("name", peer.name)
             .put("pair_id", peer.pairId).put("key", peer.trustedKey).put("last_sync", peer.lastSyncedAt)
-            .put("sent_revision", peer.lastSentRevision).put("received_revision", peer.lastReceivedRevision).put("received_request", peer.lastReceivedRequest).put("address", peer.address)) }
+            .put("sent_revision", peer.lastSentRevision).put("received_revision", peer.lastReceivedRevision).put("received_request", peer.lastReceivedRequest).put("address", peer.address).put("rtc", peer.webRtc)) }
         val json = ExactJson.objectValue().put("version", 1).put("device_id", settings.deviceId).put("replica_key", settings.replicaKey)
             .put("enabled", settings.enabled).put("interval", settings.intervalSeconds).put("settings_version", settings.settingsVersion)
             .put("settings_writer", settings.settingsWriter).put("sync_request", settings.syncRequest).put("peers", peers)
-            .put("sync_mode", settings.mode.wireName)
+            .put("sync_mode", settings.mode.wireName).put("rtc", settings.rtc.json().put("enabled", settings.rtc.enabled).put("wifi_only", settings.rtc.wifiOnly)
+                .put("use_backup", settings.rtc.useBackup))
             .put("database_id", settings.databaseId ?: JSONObject.NULL)
         check(preferences.edit().putString("protected", security.encryptData(json.toString()))
             .putBoolean("enabled", settings.enabled).putInt("peer-count", settings.peers.size).commit())

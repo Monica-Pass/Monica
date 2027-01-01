@@ -85,14 +85,20 @@ pub(super) fn connect(
     Err(last_failure.0)
 }
 
+mod rtc_session;
+pub(super) use rtc_session::run_session;
+
+trait Wire: Read + Write {}
+impl<T: Read + Write> Wire for T {}
+
 struct Channel<'a> {
-    stream: TcpStream,
+    stream: Box<dyn Wire>,
     noise: snow::TransportState,
     job: &'a Job,
 }
 
 fn read_exact(
-    stream: &mut TcpStream,
+    stream: &mut dyn Wire,
     mut bytes: &mut [u8],
     job: &Job,
     timeout: Duration,
@@ -121,7 +127,7 @@ fn read_exact(
     Ok(())
 }
 
-fn write_all(stream: &mut TcpStream, mut bytes: &[u8], job: &Job) -> Result<()> {
+fn write_all(stream: &mut dyn Wire, mut bytes: &[u8], job: &Job) -> Result<()> {
     let deadline = Instant::now() + IO_TIMEOUT;
     while !bytes.is_empty() {
         job.check()?;
@@ -144,7 +150,7 @@ fn write_all(stream: &mut TcpStream, mut bytes: &[u8], job: &Job) -> Result<()> 
     Ok(())
 }
 
-fn write_frame(stream: &mut TcpStream, bytes: &[u8], job: &Job) -> Result<()> {
+fn write_frame(stream: &mut dyn Wire, bytes: &[u8], job: &Job) -> Result<()> {
     if bytes.len() > MAX_FRAME {
         return Err("invalid_frame");
     }
@@ -152,7 +158,7 @@ fn write_frame(stream: &mut TcpStream, bytes: &[u8], job: &Job) -> Result<()> {
     write_all(stream, bytes, job)
 }
 
-fn read_frame(stream: &mut TcpStream, job: &Job, timeout: Duration) -> Result<Vec<u8>> {
+fn read_frame(stream: &mut dyn Wire, job: &Job, timeout: Duration) -> Result<Vec<u8>> {
     let mut length = [0u8; 4];
     read_exact(stream, &mut length, job, timeout)?;
     let length = u32::from_be_bytes(length) as usize;
@@ -166,7 +172,7 @@ fn read_frame(stream: &mut TcpStream, job: &Job, timeout: Duration) -> Result<Ve
 
 impl<'a> Channel<'a> {
     fn handshake(
-        mut stream: TcpStream,
+        stream: TcpStream,
         key: &[u8; 32],
         initiator: bool,
         job: &'a Job,
@@ -179,7 +185,20 @@ impl<'a> Channel<'a> {
             .set_write_timeout(Some(Duration::from_millis(250)))
             .map_err(|_| "connection_failed")?;
         let _ = stream.set_nodelay(true);
-        let prologue: &[u8] = if protocol == 2 {
+        Self::open(Box::new(stream), key, initiator, job, protocol, None)
+    }
+
+    fn open(
+        mut stream: Box<dyn Wire>,
+        key: &[u8; 32],
+        initiator: bool,
+        job: &'a Job,
+        protocol: u32,
+        check: Option<&mut String>,
+    ) -> Result<Self> {
+        let prologue: &[u8] = if check.is_some() {
+            b"Monica WebRTC device sync v1"
+        } else if protocol == 2 {
             b"Monica device sync v2"
         } else {
             b"Monica LAN sync v1"
@@ -202,11 +221,20 @@ impl<'a> Channel<'a> {
                     .map_err(|_| "pairing_rejected")?;
                 write_frame(&mut stream, &buffer[..length], job)?;
             } else {
-                let message = read_frame(&mut stream, job, Duration::from_secs(3))?;
+                let message = read_frame(
+                    &mut stream,
+                    job,
+                    Duration::from_secs(if check.is_some() { 20 } else { 3 }),
+                )?;
                 noise
                     .read_message(&message, &mut buffer)
                     .map_err(|_| "pairing_rejected")?;
             }
+        }
+        if let Some(digits) = check {
+            let hash = noise.get_handshake_hash();
+            let value = u32::from_be_bytes(hash[..4].try_into().unwrap());
+            *digits = format!("{:06}", value % 1_000_000);
         }
         Ok(Self {
             stream,
@@ -422,6 +450,17 @@ fn exchange(
                 .is_some_and(|expected| expected != device.device_id)
         {
             return Err("different_device");
+        }
+        if job.rtc.active.load(Ordering::Acquire) {
+            let enrollment = prepared.expected_device.is_none();
+            if (device.revision == "pairing-only-v1") != enrollment
+                || !enrollment
+                    && prepared.device.as_ref().map(|d| &d.pair_id) != Some(&device.pair_id)
+                || needs_bootstrap
+                || remote_needs_bootstrap
+            {
+                return Err("different_device");
+            }
         }
         let mut outgoing = prepared.secrets.clone();
         if !flow.send {

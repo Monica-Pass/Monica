@@ -92,6 +92,81 @@ class NearbyAutomaticSyncTest {
         }
     }
 
+    @Test fun webRtcPairsThenSyncsWithoutReplacingLanTrust() = runBlocking {
+        SessionManager.markUnlocked()
+        val left = Fixture("rtc-left", "rtc-right", DeviceSyncMode.SEND_ONLY)
+        val right = Fixture("rtc-right", "rtc-left", DeviceSyncMode.RECEIVE_ONLY)
+        val sides = listOf(left, right)
+        suspend fun until(ready: () -> Boolean) {
+            withTimeout(45_000) {
+                while (!ready()) {
+                    for (side in sides) {
+                        side.tick()
+                        val state = side.coordinator.state.value
+                        assertNull(state.toString(), state.error)
+                    }
+                    delay(50)
+                }
+            }
+        }
+        try {
+            for (side in sides) {
+                side.toggle(false)
+                side.coordinator.configureRtc(RtcSettings(enabled = true))
+            }
+            until { sides.all { it.coordinator.state.value.rtcSettings?.enabled == true } }
+            suspend fun exchangeCodes(paired: Boolean) {
+                fun Fixture.peerId() = if (paired) settings.peers.single { it.webRtc }.deviceId else null
+                left.coordinator.rtcConnect(peerId = left.peerId())
+                until { left.coordinator.state.value.rtcCode.isNotEmpty() }
+                right.coordinator.rtcConnect(left.coordinator.state.value.rtcCode, right.peerId())
+                until { right.coordinator.state.value.rtcCode.startsWith("MRTC1:A:") }
+                left.coordinator.rtcConnect(right.coordinator.state.value.rtcCode)
+            }
+            left.db.passwordEntryDao().insertPasswordEntry(takagi.ru.monica.data.PasswordEntry(
+                title = "First", website = "", username = "fixture", password = left.security.encryptData("fixture")))
+            exchangeCodes(false)
+            until { sides.all { it.coordinator.state.value.rtcCheck.length == 6 } }
+            val digits = left.coordinator.state.value.rtcCheck
+            assertTrue(digits == right.coordinator.state.value.rtcCheck)
+            left.coordinator.rtcConfirm(digits)
+            left.tick()
+            right.tick()
+            assertTrue(right.db.passwordEntryDao().getDeviceSyncLocalPasswords().isEmpty())
+            right.coordinator.rtcConfirm(digits)
+            until { sides.all { it.settings.peers.any { peer -> peer.webRtc && peer.lastSyncedAt > 0 } } }
+            for (side in sides) {
+                val peers = side.store.load().peers
+                assertEquals(2, peers.size)
+                assertEquals("automatic-fixture", peers.single { !it.webRtc }.pairId)
+            }
+            assertEquals("First", right.db.passwordEntryDao().getDeviceSyncLocalPasswords().single().title)
+            left.db.passwordEntryDao().insertPasswordEntry(takagi.ru.monica.data.PasswordEntry(
+                title = "Second", website = "", username = "fixture", password = left.security.encryptData("fixture")))
+            for (side in sides) {
+                side.coordinator.forget(side.settings.peers.single { !it.webRtc }.deviceId)
+            }
+            until { sides.all { it.settings.peers.size == 1 } }
+            sides.forEach { it.toggle(true) }
+            exchangeCodes(true)
+            until { sides.all { it.coordinator.state.value.phase == "rtc_idle" } }
+            assertEquals(setOf("First", "Second"), right.db.passwordEntryDao().getDeviceSyncLocalPasswords().map { it.title }.toSet())
+            val previous = right.settings.peers.single().lastSyncedAt
+            left.db.passwordEntryDao().insertPasswordEntry(takagi.ru.monica.data.PasswordEntry(
+                title = "Third", website = "", username = "fixture", password = left.security.encryptData("fixture")))
+            until { right.settings.peers.single().lastSyncedAt > previous }
+            assertEquals(setOf("First", "Second", "Third"), right.db.passwordEntryDao().getDeviceSyncLocalPasswords().map { it.title }.toSet())
+            left.coordinator.setAppVisible(false)
+            left.tick()
+            assertFalse(left.coordinator.state.value.rtcBusy)
+            assertNull(left.coordinator.state.value.rtcSettings)
+        } finally {
+            left.close()
+            right.close()
+            SessionManager.markLocked()
+        }
+    }
+
     @Test fun blobPasskeyStaysLocalWhileArchivedPasswordSyncsAndDiagnosticsStayPrivate() = runBlocking {
         SessionManager.markUnlocked()
         val sender = Fixture("z-blob", "a-blob", DeviceSyncMode.SEND_ONLY)

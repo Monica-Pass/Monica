@@ -400,6 +400,8 @@ enum class Setting(
         listOf(R.string.settings_title, R.string.page_adjust_custom_title, R.string.password_field_customization_title), summaryRes = R.string.password_field_customization_preset_section_subtitle),
     UPDATE_AUTO_CHECK(R.string.update_auto_check, Screen.Settings.route,
         listOf(R.string.settings_title, R.string.about), summaryRes = R.string.update_auto_check_summary),
+    RTC_TITLE(R.string.rtc_title, Screen.SyncBackup.route,
+        listOf(R.string.settings_title, R.string.sync_backup_title), summaryRes = R.string.rtc_summary),
     LAN_TITLE(R.string.lan_title, Screen.SyncBackup.route,
         listOf(R.string.settings_title, R.string.sync_backup_title), summaryRes = R.string.device_sync_description),
     HYPEROS_HOOK_RESET(R.string.hyperos_hook_reset, Screen.Settings.route,

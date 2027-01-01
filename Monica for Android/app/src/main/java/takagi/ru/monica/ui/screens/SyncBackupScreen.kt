@@ -38,6 +38,7 @@ fun SyncBackupScreen(
     onNavigateToMdbx: () -> Unit = {},
     onNavigateToBitwarden: () -> Unit = {},  // Bitwarden 集成入口
     onNavigateToLanSync: () -> Unit = {},
+    onNavigateToRtcSync: () -> Unit = {},
     isPlusActivated: Boolean = false,
     onNavigateToGoogleDrive: () -> Unit = {},
 ) {
@@ -90,6 +91,8 @@ fun SyncBackupScreen(
             SyncBackupSection(title = stringResource(R.string.nav_v2_sync)) {
                 SyncBackupItem(Icons.Default.Wifi, Setting.LAN_TITLE,
                     Setting.LAN_TITLE.summary(), onNavigateToLanSync)
+                SyncBackupItem(Icons.Default.Public, Setting.RTC_TITLE,
+                    Setting.RTC_TITLE.summary(), onNavigateToRtcSync)
                 SyncBackupItem(Icons.Default.CloudSync, Setting.SYNC_BACKUP_BITWARDEN_SYNC_TITLE,
                     Setting.SYNC_BACKUP_BITWARDEN_SYNC_TITLE.summary(), onNavigateToBitwarden,
                     enabled = isPlusActivated, badge = if (isPlusActivated) null else "Plus")

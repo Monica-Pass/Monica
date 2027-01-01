@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">مزامنة WebRTC</string>
+    <string name="rtc_summary">تبادل الرموز أو استخدم خادمك. أبق الخزنتين مفتوحتين.</string>
+    <string name="rtc_manual">تبادل يدوي</string>
+    <string name="rtc_ws">WebSocket مستضاف ذاتيًا</string>
+    <string name="rtc_error">تحقق من الخادم وبيانات الدخول والشبكة.</string>
+    <string name="rtc_verify">تأكد من تطابق الأرقام الستة على الجهازين قبل التأكيد.</string>
+    <string name="rtc_response">امسح الدعوة ثم امسح الرد بالجهاز الأول.</string>
+    <string name="rtc_relay">الترحيل عبر TURN فقط</string>
+    <string name="rtc_token">رمز الوصول</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">تحقق من WebDAV كل %1$d ثانية</string>
+</resources>

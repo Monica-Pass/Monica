@@ -39,6 +39,58 @@ class NearbySyncNavigationTest {
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
     }
+    @Test fun webRtcSettingsPairingCancellationAndLock() {
+        SessionManager.markUnlocked()
+        val coordinator = DeviceSyncCoordinator.get(compose.activity)
+        compose.setContent { MonicaTheme {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = Screen.SyncBackup.route) {
+                composable(Screen.SyncBackup.route) {
+                    takagi.ru.monica.ui.screens.SyncBackupScreen(onNavigateBack = {},
+                        onNavigateToRtcSync = { nav.navigate(Screen.RtcSync.route) })
+                }
+                nearbySyncDestinations(nav)
+            }
+        } }
+        compose.onNodeWithText(text(R.string.rtc_title)).performScrollTo().performClick()
+        compose.waitUntil(15_000) { coordinator.state.value.rtcSettings != null }
+        compose.runOnIdle { assertEquals(Screen.RtcSync.route, nav.currentDestination?.route) }
+        val original = requireNotNull(coordinator.state.value.rtcSettings)
+        check(!original.enabled && original.mode == "manual") { "Requires a fresh isolated application ID" }
+        compose.onNodeWithText(text(R.string.rtc_manual), substring = true).performClick()
+        compose.onNodeWithText(text(R.string.rtc_ws)).performClick()
+        compose.onNodeWithText(text(R.string.rtc_token)).assertExists()
+        compose.onNodeWithText(text(R.string.rtc_dav)).performClick()
+        compose.onNodeWithText(text(R.string.webdav_reuse_backup)).assertExists()
+        compose.onNodeWithText(text(R.string.rtc_manual)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.rtc_title)).performClick()
+        compose.onNodeWithText(text(R.string.mdbx_test_connection), substring = true).performScrollTo().performClick()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithText(text(R.string.mdbx_connection_success), substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { coordinator.state.value.rtcSettings?.enabled == true }
+        repeat(2) { round ->
+            compose.onNodeWithText(text(R.string.device_sync_show_qr)).performScrollTo().performClick()
+            compose.waitUntil(30_000) { coordinator.state.value.rtcCode.isNotEmpty() || coordinator.state.value.error != null }
+            assertNull(coordinator.state.value.error)
+            assertTrue(coordinator.state.value.rtcCode.startsWith("MRTC1:P:"))
+            if (round == 0) {
+                compose.onNodeWithText(text(R.string.cancel)).performScrollTo().performClick()
+                compose.waitUntil(10_000) { !coordinator.state.value.pairing && coordinator.state.value.rtcCode.isEmpty() }
+            } else {
+                SessionManager.markLocked()
+                compose.waitUntil(10_000) { coordinator.state.value.rtcSettings == null && coordinator.state.value.rtcCode.isEmpty() }
+                compose.onNodeWithText(text(R.string.copy)).assertDoesNotExist()
+            }
+        }
+        SessionManager.markUnlocked()
+        coordinator.configureRtc(original)
+        compose.waitUntil(15_000) { coordinator.state.value.rtcSettings == original }
+        compose.onNodeWithContentDescription(text(R.string.go_back)).performClick()
+        compose.runOnIdle { assertEquals(Screen.SyncBackup.route, nav.currentDestination?.route) }
+    }
+
     private fun open() {
         grantLocalNetworkForSyncFixture()
         InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(compose.activity.packageName, Manifest.permission.CAMERA)

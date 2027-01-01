@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">WebRTC-Synchronisierung</string>
+    <string name="rtc_summary">Codes austauschen oder eigenen Server nutzen. Beide Tresore entsperrt lassen.</string>
+    <string name="rtc_manual">Manueller Austausch</string>
+    <string name="rtc_ws">Eigener WebSocket-Server</string>
+    <string name="rtc_error">Server, Zugangsdaten und Netzwerk prüfen.</string>
+    <string name="rtc_verify">Nur bestätigen, wenn alle sechs Ziffern übereinstimmen.</string>
+    <string name="rtc_response">Einladung scannen, dann die Antwort mit dem ersten Gerät scannen.</string>
+    <string name="rtc_relay">Nur TURN-Relay</string>
+    <string name="rtc_token">Zugriffstoken</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">WebDAV alle %1$d Sekunden prüfen</string>
+</resources>

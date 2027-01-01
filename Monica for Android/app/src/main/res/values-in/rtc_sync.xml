@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">Sinkronisasi WebRTC</string>
+    <string name="rtc_summary">Tukar kode atau gunakan server sendiri. Biarkan kedua brankas terbuka.</string>
+    <string name="rtc_manual">Pertukaran manual</string>
+    <string name="rtc_ws">WebSocket pribadi</string>
+    <string name="rtc_error">Periksa server, kredensial, dan jaringan.</string>
+    <string name="rtc_verify">Konfirmasi hanya jika enam digit di kedua perangkat sama.</string>
+    <string name="rtc_response">Pindai undangan, lalu pindai balasan dengan perangkat pertama.</string>
+    <string name="rtc_relay">Hanya relai TURN</string>
+    <string name="rtc_token">Token akses</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">Periksa WebDAV setiap %1$d detik</string>
+</resources>

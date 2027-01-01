@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">Synchronizacja WebRTC</string>
+    <string name="rtc_summary">Wymień kody lub użyj własnego serwera. Pozostaw oba sejfy odblokowane.</string>
+    <string name="rtc_manual">Wymiana ręczna</string>
+    <string name="rtc_ws">Własny serwer WebSocket</string>
+    <string name="rtc_error">Sprawdź serwer, dane logowania i sieć.</string>
+    <string name="rtc_verify">Potwierdź tylko wtedy, gdy sześć cyfr na obu urządzeniach jest identycznych.</string>
+    <string name="rtc_response">Zeskanuj zaproszenie, a następnie odpowiedź pierwszym urządzeniem.</string>
+    <string name="rtc_relay">Tylko przez TURN</string>
+    <string name="rtc_token">Token dostępu</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">Sprawdzaj WebDAV co %1$d s</string>
+</resources>

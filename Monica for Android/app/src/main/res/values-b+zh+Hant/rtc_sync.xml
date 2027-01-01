@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">WebRTC 同步</string>
+    <string name="rtc_summary">手動交換連線碼，或使用自己的伺服器。請保持兩端解鎖。</string>
+    <string name="rtc_manual">手動交換連線碼</string>
+    <string name="rtc_ws">自架 WebSocket</string>
+    <string name="rtc_error">請檢查伺服器位址、憑證和網路連線。</string>
+    <string name="rtc_verify">兩端的六位數字一致後再確認。</string>
+    <string name="rtc_response">另一台裝置掃描邀請後，請用發起裝置掃描回覆碼。</string>
+    <string name="rtc_relay">僅透過 TURN 中繼</string>
+    <string name="rtc_token">存取權杖</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">每 %1$d 秒檢查 WebDAV</string>
+</resources>

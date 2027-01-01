@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">Синхронизация WebRTC</string>
+    <string name="rtc_summary">Обменяйтесь кодами или используйте свой сервер. Оставьте оба хранилища разблокированными.</string>
+    <string name="rtc_manual">Обмен вручную</string>
+    <string name="rtc_ws">Свой сервер WebSocket</string>
+    <string name="rtc_error">Проверьте сервер, учётные данные и сеть.</string>
+    <string name="rtc_verify">Подтвердите, только если все шесть цифр совпадают на обоих устройствах.</string>
+    <string name="rtc_response">Отсканируйте приглашение, затем ответ первым устройством.</string>
+    <string name="rtc_relay">Только через TURN</string>
+    <string name="rtc_token">Токен доступа</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">Проверять WebDAV каждые %1$d с</string>
+</resources>

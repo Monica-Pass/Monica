@@ -4234,6 +4234,7 @@ fun MonicaContent(
                     navController.navigate(Screen.BitwardenSettings.route)
                 },
                 onNavigateToLanSync = { navController.navigate(Screen.LanSync.route) },
+                onNavigateToRtcSync = { navController.navigate(Screen.RtcSync.route) },
                 isPlusActivated = settingsViewModel.settings.collectAsState().value.isPlusActivated
             )
             }

@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">WebRTC sync</string>
+    <string name="rtc_summary">Exchange codes or use your own server. Keep both vaults unlocked.</string>
+    <string name="rtc_manual">Manual exchange</string>
+    <string name="rtc_ws">Self-hosted WebSocket</string>
+    <string name="rtc_error">Check the server, credentials and network.</string>
+    <string name="rtc_verify">Confirm only if both devices show the same six digits.</string>
+    <string name="rtc_response">Scan the invitation, then scan the reply on the first device.</string>
+    <string name="rtc_relay">TURN relay only</string>
+    <string name="rtc_token">Access token</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">Check WebDAV every %1$d seconds</string>
+</resources>

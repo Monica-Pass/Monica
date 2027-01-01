@@ -82,7 +82,7 @@ fun LanSyncScreen(onNavigateBack: () -> Unit, onScanPairingQr: () -> Unit) {
         NearbyPasskeyPreflightDialog(review, onCancel = coordinator::cancelPasskeySync,
             onContinue = { dontAskAgain -> coordinator.confirmPasskeySync(review, dontAskAgain) })
     }
-    NearbySyncContent(state, NearbySyncActions(onNavigateBack, onScanPairingQr, { coordinator.pair() },
+    NearbySyncContent(state.copy(peers = state.peers.filterNot { it.webRtc }), NearbySyncActions(onNavigateBack, onScanPairingQr, { coordinator.pair() },
         { coordinator.pair(it) }, coordinator::cancelPairing, coordinator::setEnabled, coordinator::setMode,
         coordinator::setInterval, coordinator::syncNow, coordinator::forget, coordinator::setDatabase, coordinator::cancelSync,
         coordinator::setPasskeyNoticeSuppressed, coordinator::refreshPasskeyDiagnostics, coordinator::forgetDevices,
@@ -205,7 +205,8 @@ internal data class NearbySyncActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncActions, databases: List<LocalMdbxDatabase> = emptyList(),
-    hotspot: NearbyHotspotState = NearbyHotspotState(), networkGranted: Boolean = true) {
+    hotspot: NearbyHotspotState = NearbyHotspotState(), networkGranted: Boolean = true,
+    rtcPanel: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     var sheet by rememberSaveable(networkGranted) { mutableStateOf<String?>(null) }
     var invitation by remember { mutableStateOf("") }
@@ -354,16 +355,16 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
             }
         }
     }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.lan_title)) }, navigationIcon = {
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(if (rtcPanel == null) R.string.lan_title else R.string.rtc_title)) }, navigationIcon = {
         IconButton(actions.back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.go_back)) }
     }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (networkGranted) {
+            if (rtcPanel != null) rtcPanel() else if (networkGranted) {
                 NearbySyncStatus(state, diagnostics = { sheet = "details" }, cancelPairing = actions.cancelPairing,
                     sync = actions.sync, cancelSync = actions.cancelSync)
             } else LocalNetworkPermissionCard()
-            Text(stringResource(R.string.nearby_intro), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            if (rtcPanel == null) Text(stringResource(R.string.nearby_intro), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SettingsPanelGroup(stringResource(R.string.nearby_settings)) {
                 SettingsPanelRow(Icons.Default.Storage, Setting.NEARBY_DATABASE, databaseName,
@@ -379,7 +380,7 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
             NearbyPairedDevices(state.peers) { ids ->
                 actions.forgetDevices?.invoke(ids) ?: ids.forEach(actions.forget)
             }
-            if (networkGranted) SettingsPanelGroup(stringResource(R.string.nearby_add_device)) {
+            if (rtcPanel == null && networkGranted) SettingsPanelGroup(stringResource(R.string.nearby_add_device)) {
                 SettingsPanelRow(Icons.Default.QrCode2, Setting.DEVICE_SYNC_SHOW_QR, Setting.DEVICE_SYNC_SHOW_QR.summary(),
                     onClick = { sheet = "qr"; actions.showQr() }, enabled = !state.pairing)
                 SettingsPanelRow(Icons.Default.QrCodeScanner, Setting.LAN_SCAN, Setting.LAN_SCAN.summary(),
@@ -393,7 +394,7 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
                         }, enabled = hotspot.hosting || !state.pairing && !state.manualSync)
                 }
             }
-            SettingsPanelGroup("") {
+            if (rtcPanel == null) SettingsPanelGroup("") {
                 SettingsPanelRow(Icons.Default.Info, Setting.NEARBY_DETAILS, nearbyStageLabel(context, state), onClick = { sheet = "details" })
             }
             Spacer(Modifier.height(20.dp))
@@ -415,7 +416,7 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
 @Composable private fun frequencyName(seconds: Int): String = if (seconds == 0) stringResource(R.string.device_sync_realtime)
     else stringResource(R.string.device_sync_every_minutes, seconds / 60)
 
-@Composable private fun NearbyPairingCode(link: String) {
+@Composable internal fun NearbyPairingCode(link: String) {
     val pixels = with(LocalDensity.current) { 264.dp.roundToPx() }
     val bitmap by produceState<Bitmap?>(null, link, pixels) {
         value = withContext(Dispatchers.Default) { runCatching { BarcodeEncoder().encodeBitmap(link, BarcodeFormat.QR_CODE, pixels, pixels) }.getOrNull() }
@@ -425,7 +426,7 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
             Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f).background(Color.White).padding(8.dp), filterQuality = FilterQuality.None) }
     }
 }
-private fun copyNearbyText(context: Context, value: String, sensitive: Boolean) {
+internal fun copyNearbyText(context: Context, value: String, sensitive: Boolean) {
     val clip = ClipData.newPlainText("Monica", value)
     if (sensitive) clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
@@ -435,6 +436,7 @@ private fun copyNearbyText(context: Context, value: String, sensitive: Boolean) 
     return stringResource(when (error) {
         "connection_failed", "listen_failed", "discovery_unavailable" -> R.string.device_sync_connection_failed
         "pairing_rejected", "authentication_failed", "different_device" -> R.string.device_sync_pairing_failed
+        "rtc_config", "rtc_signaling" -> R.string.rtc_error
         "peer_merge_failed" -> R.string.lan_peer_failed
         "unsupported_protocol", "invalid_invitation" -> R.string.device_sync_qr_invalid
         "pairing_expired" -> R.string.lan_expired

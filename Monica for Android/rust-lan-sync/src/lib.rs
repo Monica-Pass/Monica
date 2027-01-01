@@ -10,6 +10,7 @@ mod replica;
 mod resume;
 #[cfg(test)]
 mod resume_transfer_tests;
+mod rtc;
 mod storage;
 mod transport;
 
@@ -40,6 +41,10 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Clone, Serialize)]
 struct Progress {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rtc_check: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rtc_code: Option<String>,
     phase: &'static str,
     transferred: u64,
     resumed: u64,
@@ -55,6 +60,7 @@ struct Progress {
 }
 
 struct Job {
+    rtc: rtc::Control,
     cancel: AtomicBool,
     applied: AtomicU8,
     progress: Mutex<Progress>,
@@ -63,9 +69,12 @@ struct Job {
 impl Job {
     fn new(phase: &'static str) -> Arc<Self> {
         Arc::new(Self {
+            rtc: rtc::Control::default(),
             cancel: AtomicBool::new(false),
             applied: AtomicU8::new(0),
             progress: Mutex::new(Progress {
+                rtc_check: None,
+                rtc_code: None,
                 phase,
                 transferred: 0,
                 resumed: 0,
@@ -524,6 +533,9 @@ fn connect(value: &Value) -> Result<Value> {
 }
 
 fn request(value: Value) -> Result<Value> {
+    if string(&value, "operation")?.starts_with("rtc_") {
+        return rtc::request(&value);
+    }
     if string(&value, "operation")?.starts_with("resume_") {
         let path = Path::new(string(&value, "root")?);
         if !path.is_absolute() {

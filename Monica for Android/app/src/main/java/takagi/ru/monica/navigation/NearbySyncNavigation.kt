@@ -28,6 +28,9 @@ internal fun rememberNearbySyncMenu(navController: NavHostController): NearbySyn
 
 /** A separate scanner destination keeps both toolbar and system Back on the pairing page. */
 fun NavGraphBuilder.nearbySyncDestinations(navController: NavHostController) {
+    composable(Screen.RtcSync.route) {
+        takagi.ru.monica.ui.screens.RtcSyncScreen { navController.popBackStack() }
+    }
     composable(Screen.LanSync.route,
         enterTransition = { easyNotesScreenEnter() }, exitTransition = { easyNotesScreenExit() },
         popEnterTransition = { easyNotesScreenEnter() }, popExitTransition = { easyNotesScreenExit() }) {

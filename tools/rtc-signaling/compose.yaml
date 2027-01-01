@@ -1,0 +1,23 @@
+services:
+  signal:
+    build: .
+    environment:
+      RTC_TOKEN: ${RTC_TOKEN:?Set RTC_TOKEN}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      RTC_DOMAIN: ${RTC_DOMAIN:?Set RTC_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    restart: unless-stopped
+volumes:
+  certificates:

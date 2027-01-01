@@ -1,0 +1,13 @@
+<resources>
+    <string name="rtc_title">Sincronização WebRTC</string>
+    <string name="rtc_summary">Troque códigos ou use o seu servidor. Mantenha os dois cofres desbloqueados.</string>
+    <string name="rtc_manual">Troca manual</string>
+    <string name="rtc_ws">WebSocket próprio</string>
+    <string name="rtc_error">Verifique o servidor, as credenciais e a rede.</string>
+    <string name="rtc_verify">Confirme apenas se os seis dígitos coincidirem nos dois dispositivos.</string>
+    <string name="rtc_response">Leia o convite e depois a resposta com o primeiro dispositivo.</string>
+    <string name="rtc_relay">Apenas retransmissão TURN</string>
+    <string name="rtc_token">Token de acesso</string>
+    <string name="rtc_dav">WebDAV</string>
+    <string name="rtc_poll">Verificar o WebDAV a cada %1$d segundos</string>
+</resources>
