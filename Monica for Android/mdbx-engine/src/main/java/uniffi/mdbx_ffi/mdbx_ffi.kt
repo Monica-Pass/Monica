@@ -1032,6 +1032,8 @@ external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_acquire_external_blob_lea
 ): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_apply_incremental_sync_segment(
 ): Short
+external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_apply_incremental_sync_segment_with_receipt(
+): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_apply_manual_sync_bundle(
 ): Short
 external fun uniffi_mdbx_ffi_checksum_method_mdbxvault_create_incremental_sync_bootstrap(
@@ -1507,6 +1509,8 @@ external fun uniffi_mdbx_ffi_fn_method_mdbxvault_abort_external_blob_transfer(`p
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_acquire_external_blob_lease(`ptr`: Long,`blobId`: RustBuffer.ByValue,`ownerId`: RustBuffer.ByValue,`nowUnixSecs`: Long,`ttlSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_apply_incremental_sync_segment(`ptr`: Long,`source`: RustBuffer.ByValue,`expectedBase`: RustBuffer.ByValue,`expectedResume`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_mdbx_ffi_fn_method_mdbxvault_apply_incremental_sync_segment_with_receipt(`ptr`: Long,`source`: RustBuffer.ByValue,`expectedBase`: RustBuffer.ByValue,`expectedResume`: RustBuffer.ByValue,`localBefore`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
 ): RustBuffer.ByValue
 external fun uniffi_mdbx_ffi_fn_method_mdbxvault_apply_manual_sync_bundle(`ptr`: Long,`source`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -2420,6 +2424,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_apply_incremental_sync_segment() != 61829.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_apply_incremental_sync_segment_with_receipt() != 37938.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_mdbx_ffi_checksum_method_mdbxvault_apply_manual_sync_bundle() != 911.toShort()) {
@@ -4887,6 +4894,12 @@ public interface MdbxVaultInterface {
      * advances its durable per-stream cursor only after this method returns.
      */
     fun `applyIncrementalSyncSegment`(`source`: kotlin.String, `expectedBase`: MdbxIncrementalSyncCheckpoint, `expectedResume`: MdbxIncrementalSyncResume?): MdbxIncrementalSyncApplyResult
+
+    /**
+     * The caller captures local_before under its vault write lock and must still
+     * match it against the durable export cursor after all referenced blobs arrive.
+     */
+    fun `applyIncrementalSyncSegmentWithReceipt`(`source`: kotlin.String, `expectedBase`: MdbxIncrementalSyncCheckpoint, `expectedResume`: MdbxIncrementalSyncResume?, `localBefore`: MdbxIncrementalSyncCheckpoint): MdbxIncrementalSyncReceipt
     
     /**
      * Authenticate and atomically apply one complete manual bundle. Complete
@@ -7497,6 +7510,24 @@ open class MdbxVault: Disposable, AutoCloseable, MdbxVaultInterface
     UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_apply_incremental_sync_segment(
         it,
         FfiConverterString.lower(`source`),FfiConverterTypeMdbxIncrementalSyncCheckpoint.lower(`expectedBase`),FfiConverterOptionalTypeMdbxIncrementalSyncResume.lower(`expectedResume`),_status)
+}
+    }
+    )
+    }
+
+
+
+    /**
+     * The caller captures local_before under its vault write lock and must still
+     * match it against the durable export cursor after all referenced blobs arrive.
+     */
+    @Throws(MdbxFfiException::class)override fun `applyIncrementalSyncSegmentWithReceipt`(`source`: kotlin.String, `expectedBase`: MdbxIncrementalSyncCheckpoint, `expectedResume`: MdbxIncrementalSyncResume?, `localBefore`: MdbxIncrementalSyncCheckpoint): MdbxIncrementalSyncReceipt {
+            return FfiConverterTypeMdbxIncrementalSyncReceipt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MdbxFfiException) { _status ->
+    UniffiLib.uniffi_mdbx_ffi_fn_method_mdbxvault_apply_incremental_sync_segment_with_receipt(
+        it,
+        FfiConverterString.lower(`source`),FfiConverterTypeMdbxIncrementalSyncCheckpoint.lower(`expectedBase`),FfiConverterOptionalTypeMdbxIncrementalSyncResume.lower(`expectedResume`),FfiConverterTypeMdbxIncrementalSyncCheckpoint.lower(`localBefore`),_status)
 }
     }
     )
@@ -11061,6 +11092,52 @@ public object FfiConverterTypeMdbxIncrementalSyncCheckpoint: FfiConverterRustBuf
     override fun write(value: MdbxIncrementalSyncCheckpoint, buf: ByteBuffer) {
             FfiConverterString.write(value.`commitInventory`, buf)
             FfiConverterString.write(value.`deltaInventory`, buf)
+    }
+}
+
+
+
+/**
+ * Local export coverage is distinct from the sender's per-stream result.
+ */
+data class MdbxIncrementalSyncReceipt (
+    var `applied`: MdbxIncrementalSyncApplyResult
+    ,
+    var `localAfter`: MdbxIncrementalSyncCheckpoint
+    ,
+    var `receivedOnly`: kotlin.Boolean
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMdbxIncrementalSyncReceipt: FfiConverterRustBuffer<MdbxIncrementalSyncReceipt> {
+    override fun read(buf: ByteBuffer): MdbxIncrementalSyncReceipt {
+        return MdbxIncrementalSyncReceipt(
+            FfiConverterTypeMdbxIncrementalSyncApplyResult.read(buf),
+            FfiConverterTypeMdbxIncrementalSyncCheckpoint.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MdbxIncrementalSyncReceipt) = (
+            FfiConverterTypeMdbxIncrementalSyncApplyResult.allocationSize(value.`applied`) +
+            FfiConverterTypeMdbxIncrementalSyncCheckpoint.allocationSize(value.`localAfter`) +
+            FfiConverterBoolean.allocationSize(value.`receivedOnly`)
+    )
+
+    override fun write(value: MdbxIncrementalSyncReceipt, buf: ByteBuffer) {
+            FfiConverterTypeMdbxIncrementalSyncApplyResult.write(value.`applied`, buf)
+            FfiConverterTypeMdbxIncrementalSyncCheckpoint.write(value.`localAfter`, buf)
+            FfiConverterBoolean.write(value.`receivedOnly`, buf)
     }
 }
 

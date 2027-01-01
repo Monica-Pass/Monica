@@ -57,6 +57,7 @@
 
 ### 数据库同步与性能
 
+- 修复了两台设备同时编辑 MDBX，或一端查看详情、另一端编辑时，后续同步可能重复上传修改和读取审计记录的问题。附件下载中断后重试时，也会跳过已核实的远端修改。
 - MDBX 通过 Google Drive 分层目录或 WebDAV 双向同步时，上传期间可提前下载一个远端分段，上传确认后再校验并应用。Google Drive 会复用本轮目录查询结果，并行核对多批附件，减少等待。
 - **新增可选的 WebRTC 同步。** 两台 Android 设备可手动交换连接码，或通过自己的 WebDAV、自建 WebSocket 配对和重连。首次连接需双方核对六位数字，可自行配置 STUN 和 TURN。详见[使用与部署指南](Monica%20for%20Android/docs/webrtc-sync.md)。
 - WebRTC 同步会在核对设备身份的同时清理 WebDAV 临时连接文件，减少配对等待。传输记录和附件时合并小包，断点续传时减少重复读取，仍会校验完整文件。
@@ -143,6 +144,7 @@
 
 ### Database sync and performance
 
+- Fixed duplicate MDBX uploads of edits and read audit records when two devices edited the vault or one viewed details while the other made an edit. Retrying an interrupted attachment download also skips verified changes already on the server.
 - During two-way MDBX sync over Google Drive (standard folders) or WebDAV, Monica can download one incoming segment while uploading local changes. It verifies and applies the segment after the upload is confirmed. Google Drive reuses the current folder scan and checks independent batches of attachments in parallel.
 - **Optional WebRTC sync for Android.** Exchange codes manually or use your own WebDAV or self-hosted WebSocket service to pair and reconnect. Verify six digits on both devices before the first sync. You can supply your own STUN and TURN servers. See the [setup guide in Chinese](Monica%20for%20Android/docs/webrtc-sync.md).
 - WebRTC sync now cleans up temporary WebDAV signaling files while authenticating devices. It batches small writes and reads less data when resuming transfers, while still verifying the entire file.

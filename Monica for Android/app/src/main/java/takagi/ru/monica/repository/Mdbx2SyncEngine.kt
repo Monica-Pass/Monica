@@ -104,7 +104,8 @@ internal data class Mdbx2SegmentApplyResult(
     // Both snapshots are captured under the same local lock as the Rust apply.
     val localCheckpointBefore: MdbxSyncCheckpointState,
     val localCheckpointAfter: MdbxSyncCheckpointState,
-    val missingStateDependencies: Boolean = false
+    val missingStateDependencies: Boolean = false,
+    val receivedOnly: Boolean = false
 )
 
 internal enum class Mdbx2BlobAvailability {
@@ -195,11 +196,12 @@ private class NativeMdbx2SyncEngine(
         expectedResume: MdbxSyncResumeState?
     ): Mdbx2SegmentApplyResult = mutate { vault ->
         val before = vault.incrementalSyncCheckpoint().toState()
-        val result = try {
-            vault.applyIncrementalSyncSegment(
+        val receipt = try {
+            vault.applyIncrementalSyncSegmentWithReceipt(
                 source = source.absolutePath,
                 expectedBase = expectedBase.toFfi(),
-                expectedResume = expectedResume?.toFfi()
+                expectedResume = expectedResume?.toFfi(),
+                localBefore = before.toFfi()
             )
         } catch (error: MdbxFfiException.Storage) {
             // Native apply rolls back the entire segment. Auxiliary state can
@@ -225,6 +227,7 @@ private class NativeMdbx2SyncEngine(
                 missingStateDependencies = missingState
             )
         }
+        val result = receipt.applied
         Mdbx2SegmentApplyResult(
             result = result.result.toState(),
             nextResume = result.nextResume?.toState(),
@@ -233,7 +236,8 @@ private class NativeMdbx2SyncEngine(
             conflictCount = result.conflictCount,
             missingParentCount = result.missingParentCount,
             localCheckpointBefore = before,
-            localCheckpointAfter = vault.incrementalSyncCheckpoint().toState()
+            localCheckpointAfter = receipt.localAfter.toState(),
+            receivedOnly = receipt.receivedOnly
         )
     }
 

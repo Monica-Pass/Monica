@@ -651,20 +651,23 @@ internal class Mdbx2RemoteSyncCoordinator(
                         progress?.report(VaultSyncStep.APPLY, appliedCommits)
                         skippedCommits += apply.skippedCommits.toInt()
                         conflicts += apply.conflictCount.toInt()
-                        // Applying a divergent edit can author a local conflict or merge
-                        // commit. Only fast-forward over the authenticated remote interval;
-                        // otherwise leave the local history for the normal immutable upload.
                         val before = apply.localCheckpointBefore
                         val after = apply.localCheckpointAfter
-                        val remoteOnlyCommits = apply.skippedCommits == 0u && apply.conflictCount == 0u &&
-                            before.commitInventory == info.base.commitInventory &&
+                        // The sender's checkpoint belongs to its stream. Rust verifies
+                        // coverage against this replica's own commit and delta journals.
+                        val cleanApply = apply.skippedCommits == 0u && apply.conflictCount == 0u
+                        val commitsMatch = before.commitInventory == info.base.commitInventory &&
                             after.commitInventory == info.result.commitInventory
-                        if (remoteOnlyCommits && syncedCommitInventory == before.commitInventory) {
+                        val receivedOnly = cleanApply && apply.receivedOnly
+                        if (cleanApply && (commitsMatch || receivedOnly) &&
+                            syncedCommitInventory == before.commitInventory
+                        ) {
                             syncedCommitInventory = after.commitInventory
                         }
-                        // Read-audit deltas can differ even when every user edit is accounted for.
-                        if (remoteOnlyCommits && state.exportCheckpoint == before &&
-                            before == info.base && after == info.result
+                        // The segment is already remote. Persist only its verified local
+                        // export boundary so an interrupted Blob download cannot echo it.
+                        if (receivedOnly && state.exportCheckpoint == before &&
+                            state.pendingSegment == null && state.exportResume == null
                         ) {
                             state = state.copy(exportCheckpoint = after)
                             stateStore.write(databaseId, state)

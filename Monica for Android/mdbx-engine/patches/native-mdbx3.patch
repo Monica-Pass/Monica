@@ -799,6 +799,125 @@ index 1db3d4e..2917050 100644
  #[cfg(test)]
  mod tests {
      use super::*;
+diff --git a/crates/mdbx-ffi/src/sync_facade.rs b/crates/mdbx-ffi/src/sync_facade.rs
+index 4739282..2c23eda 100644
+--- a/crates/mdbx-ffi/src/sync_facade.rs
++++ b/crates/mdbx-ffi/src/sync_facade.rs
+@@ -133,6 +133,14 @@ pub struct MdbxIncrementalSyncApplyResult {
+     pub missing_parent_count: u32,
+ }
+ 
++/// Local export coverage is distinct from the sender's per-stream result.
++#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
++pub struct MdbxIncrementalSyncReceipt {
++    pub applied: MdbxIncrementalSyncApplyResult,
++    pub local_after: MdbxIncrementalSyncCheckpoint,
++    pub received_only: bool,
++}
++
+ /// Metadata for one authenticated complete bundle intended for explicit,
+ /// user-mediated transfer. The binary payload remains in the caller-owned
+ /// file so UniFFI never needs to allocate an unbounded byte vector.
+@@ -1321,27 +1329,49 @@ impl MdbxVault {
+         expected_base: MdbxIncrementalSyncCheckpoint,
+         expected_resume: Option<MdbxIncrementalSyncResume>,
+     ) -> Result<MdbxIncrementalSyncApplyResult, MdbxFfiError> {
+-        let expected_base = expected_base.into_core()?;
+-        let expected_resume = expected_resume
+-            .map(MdbxIncrementalSyncResume::into_core)
+-            .transpose()?;
+         let mut conn = self.conn.write().map_err(MdbxFfiError::from)?;
+         let (bundle, _) = read_incremental_segment(&conn, Path::new(&source))?;
+-        let applied = PeerSyncService::apply_incremental_segment(
++        apply_segment(
+             &mut conn,
+             &self.device_id,
+             &bundle,
+-            &expected_base,
+-            expected_resume.as_ref(),
++            expected_base,
++            expected_resume,
++        )
++    }
++
++    /// The caller captures local_before under its vault write lock and must still
++    /// match it against the durable export cursor after all referenced blobs arrive.
++    pub fn apply_incremental_sync_segment_with_receipt(
++        &self,
++        source: String,
++        expected_base: MdbxIncrementalSyncCheckpoint,
++        expected_resume: Option<MdbxIncrementalSyncResume>,
++        local_before: MdbxIncrementalSyncCheckpoint,
++    ) -> Result<MdbxIncrementalSyncReceipt, MdbxFfiError> {
++        let before = local_before.into_core()?;
++        let mut conn = self.conn.write().map_err(MdbxFfiError::from)?;
++        let (bundle, _) = read_incremental_segment(&conn, Path::new(&source))?;
++        let applied = apply_segment(
++            &mut conn,
++            &self.device_id,
++            &bundle,
++            expected_base,
++            expected_resume,
+         )?;
+-        let next_resume = PeerSyncService::next_resume(&bundle)?;
+-        Ok(MdbxIncrementalSyncApplyResult {
+-            result: bundle.manifest.result.into(),
+-            next_resume: next_resume.map(Into::into),
+-            applied_commits: applied.applied_commits,
+-            skipped_commits: applied.skipped_commits,
+-            conflict_count: applied.conflict_count,
+-            missing_parent_count: applied.missing_parent_count,
++        let after = PeerSyncService::current_checkpoint(&conn)?;
++        // A failed optional proof leaves the ordinary export path responsible for
++        // the interval. Never turn a committed apply into a missing-parent retry.
++        let received_only = applied.conflict_count == 0
++            && applied.skipped_commits == 0
++            && applied.missing_parent_count == 0
++            && ((before == bundle.manifest.base && after == bundle.manifest.result)
++                || PeerSyncService::covers_local_interval(&conn, &bundle, &before, &after)
++                    .unwrap_or(false));
++        Ok(MdbxIncrementalSyncReceipt {
++            applied,
++            local_after: after.into(),
++            received_only,
+         })
+     }
+ 
+@@ -1679,6 +1709,34 @@ fn sha256_file(path: &Path) -> Result<Vec<u8>, MdbxFfiError> {
+     Ok(hasher.finalize().to_vec())
+ }
+ 
++fn apply_segment(
++    conn: &mut mdbx_storage::connection::VaultConnection,
++    device_id: &str,
++    bundle: &IncrementalSyncBundle,
++    expected_base: MdbxIncrementalSyncCheckpoint,
++    expected_resume: Option<MdbxIncrementalSyncResume>,
++) -> Result<MdbxIncrementalSyncApplyResult, MdbxFfiError> {
++    let expected_base = expected_base.into_core()?;
++    let expected_resume = expected_resume
++        .map(MdbxIncrementalSyncResume::into_core)
++        .transpose()?;
++    let applied = PeerSyncService::apply_incremental_segment(
++        conn,
++        device_id,
++        bundle,
++        &expected_base,
++        expected_resume.as_ref(),
++    )?;
++    Ok(MdbxIncrementalSyncApplyResult {
++        result: bundle.manifest.result.clone().into(),
++        next_resume: PeerSyncService::next_resume(bundle)?.map(Into::into),
++        applied_commits: applied.applied_commits,
++        skipped_commits: applied.skipped_commits,
++        conflict_count: applied.conflict_count,
++        missing_parent_count: applied.missing_parent_count,
++    })
++}
++
+ fn read_incremental_segment(
+     conn: &mdbx_storage::connection::VaultConnection,
+     source: &Path,
 diff --git a/crates/mdbx-ffi/src/tests.rs b/crates/mdbx-ffi/src/tests.rs
 index 0d13089..ccb7c35 100644
 --- a/crates/mdbx-ffi/src/tests.rs
@@ -3355,6 +3474,127 @@ index dddbb9c..2a6a413 100644
      ///
      /// The destination and its SQLite sidecars must not already exist. The copy
      /// is verified before it is published and is never allowed to replace an
+diff --git a/crates/mdbx-storage-sync/src/peer_sync.rs b/crates/mdbx-storage-sync/src/peer_sync.rs
+index 884c3c0..8fbf5f5 100644
+--- a/crates/mdbx-storage-sync/src/peer_sync.rs
++++ b/crates/mdbx-storage-sync/src/peer_sync.rs
+@@ -305,6 +305,65 @@ impl PeerSyncService {
+         )
+     }
+ 
++    /// Check the local interval immediately after a successful authenticated apply.
++    /// Device-local sequence numbers may differ even for identical batches. Never
++    /// advance past a locally authored merge, acknowledgement or unrelated write.
++    pub fn covers_local_interval(
++        conn: &VaultConnection,
++        bundle: &IncrementalSyncBundle,
++        before: &IncrementalBundleCheckpoint,
++        after: &IncrementalBundleCheckpoint,
++    ) -> StorageResult<bool> {
++        let (Some(commits), Some(deltas)) = (&before.commit_inventory, &before.delta_inventory)
++        else {
++            return Ok(false);
++        };
++        let manifest = &bundle.manifest;
++        if manifest.vault_id != vault_id(conn)? {
++            return Ok(false);
++        }
++        let page =
++            CommitInventoryRepo::list(conn, Some(commits), MAX_COMMIT_INVENTORY_PAGE_SIZE, None)?;
++        if page.next_cursor.is_some() || Some(&page.checkpoint) != after.commit_inventory.as_ref() {
++            return Ok(false);
++        }
++        let received: HashSet<_> = manifest
++            .commit_inventory
++            .iter()
++            .map(|c| &c.commit_id)
++            .collect();
++        if page.items.iter().any(|c| !received.contains(&c.commit_id)) {
++            return Ok(false);
++        }
++        let page = SyncDeltaInventoryRepo::list(
++            conn,
++            Some(deltas),
++            MAX_SYNC_DELTA_INVENTORY_PAGE_SIZE,
++            None,
++        )?;
++        if page.next_cursor.is_some() || Some(&page.checkpoint) != after.delta_inventory.as_ref() {
++            return Ok(false);
++        }
++        let limits = SyncDeltaLimits::default();
++        for item in page.items {
++            let Some(delta) = manifest
++                .delta_inventory
++                .iter()
++                .find(|d| d.batch_id == item.batch_id)
++            else {
++                return Ok(false);
++            };
++            let Some(envelope) = load_sync_delta_envelope(conn, &item.batch_id, limits)? else {
++                return Ok(false);
++            };
++            let payload = sync_delta_object_payload(&envelope, limits)?;
++            if Sha256::digest(&payload.ciphertext)[..] != delta.object_payload_sha256[..] {
++                return Ok(false);
++            }
++        }
++        Ok(true)
++    }
++
+     pub fn next_resume(
+         bundle: &IncrementalSyncBundle,
+     ) -> StorageResult<Option<IncrementalBundleResume>> {
+@@ -922,6 +981,7 @@ mod tests {
+         )
+         .unwrap();
+ 
++        let before = PeerSyncService::current_checkpoint(&left_conn).unwrap();
+         PeerSyncService::apply_incremental_segment(
+             &mut left_conn,
+             "left-device",
+@@ -938,6 +998,42 @@ mod tests {
+             None,
+         )
+         .unwrap();
++        let after = PeerSyncService::current_checkpoint(&left_conn).unwrap();
++        assert_ne!(before, right_segment.manifest.base);
++        assert_ne!(after, right_segment.manifest.result);
++        assert!(PeerSyncService::covers_local_interval(
++            &left_conn,
++            &right_segment,
++            &before,
++            &after
++        )
++        .unwrap());
++        // Starting before the local edit must not acknowledge that edit.
++        assert!(
++            !PeerSyncService::covers_local_interval(&left_conn, &right_segment, &base, &after)
++                .unwrap()
++        );
++        let mut different = right_segment.clone();
++        different.manifest.delta_inventory[0].object_payload_sha256[0] ^= 1;
++        assert!(
++            !PeerSyncService::covers_local_interval(&left_conn, &different, &before, &after)
++                .unwrap()
++        );
++        ProjectRepo::create(
++            &left_conn,
++            &CommitContext::new("left-device".to_string()),
++            "Later",
++            None,
++            None,
++        )
++        .unwrap();
++        assert!(!PeerSyncService::covers_local_interval(
++            &left_conn,
++            &right_segment,
++            &before,
++            &after
++        )
++        .unwrap());
+         for connection in [&left_conn, &right_conn] {
+             assert!(title_exists(connection, "Left only"));
+             assert!(title_exists(connection, "Right only"));
 diff --git a/crates/mdbx-storage/src/lib.rs b/crates/mdbx-storage/src/lib.rs
 index 84ac5c2..77ecfaf 100644
 --- a/crates/mdbx-storage/src/lib.rs

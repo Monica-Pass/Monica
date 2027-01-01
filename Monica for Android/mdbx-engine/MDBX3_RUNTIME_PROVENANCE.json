@@ -1,9 +1,9 @@
 {
   "schema": "monica-android-mdbx3-runtime-v1",
   "source_manifest": "MDBX3_SOURCE_MANIFEST.json",
-  "source_manifest_sha256": "cfa013f8464e2d7f4a887a0838d6cb402ca37052f760b9dff27d434a534096f6",
+  "source_manifest_sha256": "04d07be126bd7d40ae7e8bc614403ed1af8c57b5c31fc2d8ff4376170e4f7cab",
   "base_commit": "903920d3fb3f8a7acee25da683b6c5c97f49bb51",
-  "android_tree": "bb0608bd2ef9fb384e35f65a426d38db9405a04c",
+  "android_tree": "d0fb28135fbc87389e1380063e1b39e88a1b54f5",
   "runtime": {
     "name": "MDBX3",
     "storage_format": "MDBX-3",
@@ -24,46 +24,46 @@
     "fdroid": "Gradle buildMdbxFfiFromSource from vendored Mdbx-ffi"
   },
   "binding": {
-    "sha256": "d63238b88249f591350769e884621d798f04bb3e483f6675d49e9f46f76f4ef7",
+    "sha256": "394421db010f3a0e2c1e075ef2831750cade397b6b78ad66d8b640fb1aa398ed",
     "normalization": "LF",
     "uniffi_contract_version": 30
   },
   "validation": {
-    "release": "MuMu API 35 x86_64, synthetic same-signature R8 upgrade, editing, cold restart and independent MDBX2 ZIP restore",
+    "release": "MuMu API 35 x86_64, isolated same-signature R8 upgrade, synthetic Multi vault, edit, cold restart, portable backup reopen and incremental sync receipt",
     "artifacts": "SHA-256 of libmdbx_ffi.so inside each release APK"
   },
   "main_native_artifacts": {
     "x86_64": {
-      "bytes": 9477776,
-      "sha256": "69272cd1717584244f6b4599cb53fb7399e0aae38368f14b03ae1aea5e157db4",
-      "build_id": "cb0a6409cf4ea29baa8d1eaeac72c9b629ac929e"
+      "bytes": 9488384,
+      "sha256": "1b55b9cc47f7de325d08d93a07a4413e99846000f403d0568c1329d91781305b",
+      "build_id": "fbaaac6c420becf91d4f16ec0bc177794872b325"
     },
     "arm64-v8a": {
-      "bytes": 8192392,
-      "sha256": "c94294d530f2d6cd43286e33c15f4dbc064557b350c4a7237b491dd310607072",
-      "build_id": "adadba4843796d121195d4ecf8a2aa009779b448"
+      "bytes": 8200696,
+      "sha256": "d8d87645eccba1ec8e6eb883d51335df841c137c86318ee5cb9d2ae7feceb8e4",
+      "build_id": "d50accaa4afb517c761820f7a147a8cf406c7b87"
     },
     "armeabi-v7a": {
-      "bytes": 5968888,
-      "sha256": "3bb464e30b189a70553c7f181f4bc768ad3a4d98f9266bfc80a9f3a1f30489e2",
-      "build_id": "1bd8da0c7f10f97eb87beecdac75a0dedc8b62f1"
+      "bytes": 5974864,
+      "sha256": "943e3f25e7efef6042a654c6c862c02b67226b0787b380c00c4d8d6deccecfec",
+      "build_id": "eda981eb830470f515e8e8f429479780d86a85f9"
     }
   },
   "fdroid_native_artifacts": {
     "x86_64": {
-      "bytes": 9478256,
-      "sha256": "309e874acd4618532e941a1bad978921f30d395f6d2d266a265320d620f5d1d5",
-      "build_id": "cb0a6409cf4ea29baa8d1eaeac72c9b629ac929e"
+      "bytes": 9488864,
+      "sha256": "d626b7f0535415b7962caf5cf47396ad31454ca3a858ac23f6eeb3c45ed938bd",
+      "build_id": "fbaaac6c420becf91d4f16ec0bc177794872b325"
     },
     "arm64-v8a": {
-      "bytes": 8192872,
-      "sha256": "70992f40a639a272d54bf64fc9b58bdd577175b6bade17c77146cf3146e02dc5",
-      "build_id": "adadba4843796d121195d4ecf8a2aa009779b448"
+      "bytes": 8201176,
+      "sha256": "62729df7bce95b5755931c67771023833df166dfd680661b5b005bb47bcfddf5",
+      "build_id": "d50accaa4afb517c761820f7a147a8cf406c7b87"
     },
     "armeabi-v7a": {
-      "bytes": 5969528,
-      "sha256": "431b753cc417d2b7bfb8587711e63fc28ec437e113fb5276febe5fc5292233bc",
-      "build_id": "1bd8da0c7f10f97eb87beecdac75a0dedc8b62f1"
+      "bytes": 5975504,
+      "sha256": "8133db923119e79e4f10ef0d223c0fdc703658deb825933eea60792154caa9a5",
+      "build_id": "eda981eb830470f515e8e8f429479780d86a85f9"
     }
   }
 }

@@ -30,6 +30,55 @@ import uniffi.mdbx_ffi.openVault
 @RunWith(AndroidJUnit4::class)
 class Mdbx2SyncDependencyInstrumentedTest {
     @Test
+    fun publishedReadAuditAndRemoteEditNeedNoReturnSegments() = runBlocking {
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val dir = File(cache, "sync-audit-" + UUID.randomUUID()).apply { mkdirs() }
+        val password = "incremental-audit-fixture"
+        val folder = UUID.randomUUID().toString()
+        val entry = UUID.randomUUID().toString()
+        Mdbx2NativeRuntime.ensureLoaded()
+        try {
+            createVaultWithTigaMode(File(dir, "a.mdbx").path, password, "sender", MdbxTigaMode.MULTI).use { a ->
+                a.executeWriteOperation(UUID.randomUUID().toString(), "seed", listOf(
+                    MdbxWriteCommand.CreateProject(folder, "Folder"),
+                    MdbxWriteCommand.CreateEntry(entry, folder, "login", "Before", "{}")
+                ))
+                val replica = File(dir, "b.mdbx")
+                val base = a.createIncrementalSyncBootstrap(replica.path).checkpoint
+                openVault(replica.path, password, "receiver").use { b ->
+                    readMdbxNativeObject(b, entry)
+                    val auditPath = File(dir, "audit.mdbxsync").path
+                    val audit = b.exportIncrementalSyncSegment(auditPath, base, null, 128u)
+                    assertEquals(0u, audit.commitCount)
+                    assertEquals(1u, audit.deltaCount)
+                    a.executeWriteOperation(UUID.randomUUID().toString(), "edit", listOf(
+                        MdbxWriteCommand.UpdateEntry(entry, folder, "login", "After", "{}")
+                    ))
+                    val editPath = File(dir, "edit.mdbxsync").path
+                    val edit = a.exportIncrementalSyncSegment(editPath, base, null, 128u)
+                    val atB = b.applyIncrementalSyncSegmentWithReceipt(editPath, base, null, audit.result)
+                    val atA = a.applyIncrementalSyncSegmentWithReceipt(auditPath, base, null, edit.result)
+                    assertEquals("After", b.getObjectSummary(entry)?.title)
+                    for ((vault, receipt) in listOf(a to atA, b to atB)) {
+                        assertTrue(receipt.receivedOnly)
+                        assertEquals(1, vault.listSecurityAuditEvents(100u).size)
+                        assertEquals(vault.incrementalSyncCheckpoint(), receipt.localAfter)
+                        val next = vault.exportIncrementalSyncSegment(
+                            File(dir, UUID.randomUUID().toString()).path, receipt.localAfter, null, 128u
+                        )
+                        assertEquals(0u, next.commitCount)
+                        assertEquals(0u, next.deltaCount)
+                    }
+                }
+            }
+        } finally {
+            check(dir.canonicalFile.parentFile == cache.canonicalFile)
+            dir.deleteRecursively()
+        }
+        Unit
+    }
+
+    @Test
     fun nativeMissingParentRollbackIsDeferredAndResolvedFromAnotherStream() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val room = PasswordDatabase.getDatabase(context)

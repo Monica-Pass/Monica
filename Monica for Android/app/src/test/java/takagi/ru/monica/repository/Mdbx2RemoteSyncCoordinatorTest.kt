@@ -293,12 +293,42 @@ class Mdbx2RemoteSyncCoordinatorTest {
     }
 
     @Test
+    fun publishedAuditDoesNotEchoAnIncomingEditUnlessCoverageIsUnknown() = runBlocking {
+        for (verified in listOf(true, false)) {
+            val root = tempDirectory("mdbx2-audit-coverage")
+            try {
+                val remote = "vaults/main.mdbx"
+                val transport = MemoryTransport()
+                val engine = FakeEngine("vault-a", "receiver").apply { verifyDivergentInterval = verified }
+                val dao = FakeStateDao()
+                val sync = coordinator(root, engine, dao)
+                sync.registerDownloadedBootstrap(1, remote)
+                engine.recordReadAudit()
+                val audit = engine.checkpoint()
+                publishFixtureSegment(root, transport, remote, "source", "c0", "c1")
+                val report = sync.synchronize(1, remote, transport)
+                assertEquals(1, report.uploadedSegments)
+                assertEquals(1, report.appliedCommits)
+                val state = MdbxSyncStateStore(dao).read(1)
+                assertEquals(if (verified) engine.checkpoint() else audit, state.exportCheckpoint)
+                val peer = state.remoteStreams.single { it.streamId.startsWith("source/") }
+                assertEquals("dc1", peer.checkpoint.deltaInventory)
+                val reopened = coordinator(root, engine, dao)
+                assertEquals(if (verified) 0 else 1, reopened.synchronize(1, remote, transport).uploadedSegments)
+                assertEquals(0, reopened.synchronize(1, remote, transport).uploadedSegments)
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
     fun readOnlyAuditDuringDownloadDoesNotMakeReceivedCommitsLookUnsynced() = runBlocking {
         val root = tempDirectory("mdbx2-coordinator-audit-during-download")
         try {
             val transport = MemoryTransport()
             val source = FakeEngine("vault-a", "device-a")
-            val target = FakeEngine("vault-a", "device-b")
+            val target = FakeEngine("vault-a", "device-b").apply { verifyDivergentInterval = true }
             val targetDao = FakeStateDao()
             val sourceSync = coordinator(root, source, FakeStateDao())
             val targetSync = coordinator(root, target, targetDao)
@@ -525,6 +555,28 @@ class Mdbx2RemoteSyncCoordinatorTest {
             targetCoordinator.synchronize(2L, remotePath, transport)
             assertTrue(target.hasBlob(blobId, ciphertext.size.toULong()))
             assertTrue(transport.writeOrder.none { "/device-b/" in it && it.endsWith(".mdbxsync") })
+
+            // This reference is introduced by the incoming segment, after the initial repair scan.
+            val incoming = byteArrayOf(1, 2, 3)
+            val incomingBlob = source.addAvailableBlob(incoming)
+            source.advance("c2")
+            sourceCoordinator.synchronize(1L, remotePath, transport)
+            val duringReceive = object : MdbxRemoteTransport by transport {
+                override suspend fun readTo(path: String, destination: File) {
+                    transport.readTo(path, destination)
+                    if (path.endsWith(".mdbxsync")) target.expectBlob(incomingBlob, incoming.size.toULong())
+                }
+            }
+            val previousStreams = MdbxSyncStateStore(targetDao).read(2L).remoteStreams
+            transport.failNextBlobRead = true
+            assertTrue(runCatching { targetCoordinator.synchronize(2L, remotePath, duringReceive) }.isFailure)
+            assertEquals("c2", target.checkpoint().commitInventory)
+            assertEquals(previousStreams, MdbxSyncStateStore(targetDao).read(2L).remoteStreams)
+            val restarted = coordinator(root, target, targetDao)
+            val repaired = restarted.synchronize(2L, remotePath, transport)
+            assertTrue(target.hasBlob(incomingBlob, incoming.size.toULong()))
+            assertEquals(0, repaired.uploadedSegments)
+            assertEquals(1, repaired.downloadedSegments)
         } finally {
             root.deleteRecursively()
         }
@@ -1168,6 +1220,7 @@ class Mdbx2RemoteSyncCoordinatorTest {
         private val blobContents = linkedMapOf<String, ByteArray>()
         private val blobWrites = linkedMapOf<String, ByteArrayOutputStream>()
         private val knownCommits = mutableSetOf("c0")
+        var verifyDivergentInterval = false
         var requireParents = false
         var requireState = false
         private val queuedPages = ArrayDeque<String>()
@@ -1248,7 +1301,11 @@ class Mdbx2RemoteSyncCoordinatorTest {
             }
             token = info.result.commitInventory
             knownCommits += token
-            return Mdbx2SegmentApplyResult(info.result, info.nextResume, 1u, 0u, 0u, 0u, before, checkpoint())
+            val after = checkpoint()
+            return Mdbx2SegmentApplyResult(
+                info.result, info.nextResume, 1u, 0u, 0u, 0u, before, after,
+                receivedOnly = verifyDivergentInterval || (before == info.base && after == info.result)
+            )
         }
 
         override suspend fun listBlobReferences(cursor: String?, pageSize: UInt) =
