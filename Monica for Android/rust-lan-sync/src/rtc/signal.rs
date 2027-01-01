@@ -289,15 +289,14 @@ impl<'a> Signaling<'a> {
         }
     }
 
-    pub(super) async fn cleanup(&self) {
-        if let Some((slot, etag)) = &self.written {
-            let _ = timeout(
-                Duration::from_secs(2),
-                self.dav(reqwest::Method::DELETE, slot)
-                    .header("If-Match", etag)
-                    .send(),
-            )
-            .await;
-        }
+    // Removal of our own envelope must not delay the user's six-digit check.
+    pub(super) fn cleanup(&self) -> Option<tokio::task::JoinHandle<()>> {
+        let (slot, etag) = self.written.as_ref()?;
+        let request = self
+            .dav(reqwest::Method::DELETE, slot)
+            .header("If-Match", etag);
+        Some(tokio::spawn(async move {
+            let _ = timeout(Duration::from_secs(2), request.send()).await;
+        }))
     }
 }

@@ -184,8 +184,17 @@ fn hash_prefix(
 ) -> Result<String> {
     file.seek(SeekFrom::Start(0))
         .map_err(|_| "storage_read_failed")?;
-    let mut remaining = length;
     let mut hash = Sha256::new();
+    hash_next(file, length, &mut hash, check)?;
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+fn hash_next(
+    file: &mut File,
+    mut remaining: u64,
+    hash: &mut Sha256,
+    check: &mut dyn FnMut() -> Result<()>,
+) -> Result<()> {
     let mut buffer = [0u8; MAX_WRITE];
     while remaining > 0 {
         check()?;
@@ -199,8 +208,7 @@ fn hash_prefix(
         hash.update(&buffer[..count]);
         remaining -= count as u64;
     }
-    check()?;
-    Ok(format!("{:x}", hash.finalize()))
+    check()
 }
 
 /// The sender independently verifies the offered prefix. A malformed, corrupt,
@@ -222,8 +230,13 @@ pub(super) fn accept_offset(
         return Ok(0);
     }
     let mut file = File::open(source).map_err(|_| "storage_read_failed")?;
-    let actual = hash_prefix(&mut file, offer.offset, check)?;
-    if hash_prefix(&mut file, artifact.size, check)? != artifact.sha256 {
+    // Check both digests in one sequential pass. Never trust a cached prefix
+    // from a different offer or skip the independent final send-time check.
+    let mut hash = Sha256::new();
+    hash_next(&mut file, offer.offset, &mut hash, check)?;
+    let actual = format!("{:x}", hash.clone().finalize());
+    hash_next(&mut file, artifact.size - offer.offset, &mut hash, check)?;
+    if format!("{:x}", hash.finalize()) != artifact.sha256 {
         return Err("artifact_changed");
     }
     Ok(if actual.eq_ignore_ascii_case(&offer.prefix_sha256) {
@@ -499,6 +512,24 @@ mod tests {
         resumed.finish(&destination, &mut ok).unwrap();
         assert_eq!(std::fs::read(destination).unwrap(), bytes);
         assert!(scan(&directory.root()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn sender_checks_partial_and_complete_prefixes_across_buffer_boundaries() {
+        let directory = Directory::new();
+        let bytes: Vec<u8> = (0..MAX_WRITE * 2 + 17).map(|i| (i % 251) as u8).collect();
+        let source = directory.source(&bytes);
+        let artifact = descriptor(&bytes);
+        for end in [0, MAX_WRITE - 1, MAX_WRITE, MAX_WRITE + 1, bytes.len()] {
+            let offer = Offer {
+                offset: end as u64,
+                prefix_sha256: format!("{:x}", Sha256::digest(&bytes[..end])),
+            };
+            assert_eq!(
+                accept_offset(&source, &artifact, &offer, &mut ok).unwrap(),
+                offer.offset
+            );
+        }
     }
 
     #[test]

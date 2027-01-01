@@ -255,10 +255,18 @@ fn start_rtc(value: &Value, config: Config) -> Result<Value> {
                     _ = async { while job.check().is_ok() { sleep(Duration::from_millis(100)).await; } } => Err("cancelled"),
                 }
             })?;
-            let (wire, pc) = connected;
+            let (wire, pc, cleanup) = connected;
             let result = transport::run_session(wire, prepared, &job, host, &key, &mut incoming, previous);
             runtime.block_on(async {
-                let _ = timeout(Duration::from_secs(2), pc.close()).await;
+                let close = timeout(Duration::from_secs(2), pc.close());
+                let _ = tokio::join!(close, async {
+                    if let Some(task) = cleanup {
+                        if job.check().is_err() {
+                            task.abort();
+                        }
+                        let _ = task.await;
+                    }
+                });
             });
             result
         })).unwrap_or(Err("connection_failed"));
@@ -376,7 +384,11 @@ async fn connect(
     host: bool,
     trusted: bool,
     invitation: String,
-) -> Result<(stream::Wire, webrtc::peer_connection::RTCPeerConnection)> {
+) -> Result<(
+    stream::Wire,
+    webrtc::peer_connection::RTCPeerConnection,
+    Option<tokio::task::JoinHandle<()>>,
+)> {
     let (pc, channel) = create_transport(&config).await?;
     let wire = stream::Wire::new(channel.clone());
     let mut signaling = signal::Signaling::new(&config, key, job, trusted, invitation)?;
@@ -407,6 +419,5 @@ async fn connect(
         p.phase = "authenticating";
         p.rtc_code = None;
     });
-    signaling.cleanup().await;
-    Ok((wire, pc))
+    Ok((wire, pc, signaling.cleanup()))
 }
