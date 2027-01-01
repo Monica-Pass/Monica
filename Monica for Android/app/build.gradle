@@ -119,7 +119,11 @@ android {
         buildConfigField 'String', 'FULL_VERSION_NAME', "\"${fullVersionName}\""
         buildConfigField 'String', 'BUILD_DETAIL_TAG', "\"${buildDateTag}${buildVersionTag}-${buildDailySeq}\""
         buildConfigField 'int', 'BW_DIAG_SCHEMA', '1'
-        buildConfigField 'boolean', 'DRIVE_SYNC_LAB', 'false'
+        // Both production and debug must be able to reopen compact Drive vaults.
+        // Keep the field name for the existing comparison and instrumentation tools.
+        buildConfigField 'boolean', 'DRIVE_SYNC_LAB', 'true'
+        // Older clients require the hierarchical .sync tree when opening a new vault.
+        buildConfigField 'boolean', 'CREATE_COMPACT_DRIVE_MDBX', 'false'
         buildConfigField 'String', 'BUNDLED_ICON_SLUGS', groovy.json.JsonOutput.toJson(bundledIconSlugs.join('\n'))
         
     }
@@ -161,7 +165,7 @@ android {
             shrinkResources false
             if (project.providers.gradleProperty('driveSyncLab').orNull == 'true') {
                 applicationIdSuffix '.kpsavelab1227.pickertest'
-                buildConfigField 'boolean', 'DRIVE_SYNC_LAB', 'true'
+                buildConfigField 'boolean', 'CREATE_COMPACT_DRIVE_MDBX', 'true'
             }
             def ciBuildTime = System.getenv('MONICA_CI_DEBUG_BUILD_TIME')
             if (ciBuildTime) {

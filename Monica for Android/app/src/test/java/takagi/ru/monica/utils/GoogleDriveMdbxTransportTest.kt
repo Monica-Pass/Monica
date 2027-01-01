@@ -10,6 +10,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.localization.xmlTestStrings
 
 class GoogleDriveMdbxTransportTest {
@@ -51,14 +52,40 @@ class GoogleDriveMdbxTransportTest {
         }
     }
 
+    @Test fun standardTreeReopensAcrossOldAndNewReadersWithoutChangingItsBinding() = runBlocking {
+        val bytes = "fixture".toByteArray()
+        val file = item("bootstrap", "v.mdbx", sha = GoogleDriveKeePassSupport.sha256Hex(bytes),
+            size = bytes.size.toLong()).under("folder-id")
+        val original = GoogleMdbxBinding("test-account", "folder-id", "bootstrap", "sidecar").encode()
+        var binding = original
+        for (optimized in listOf(false, BuildConfig.DRIVE_SYNC_LAB, false)) {
+            MockWebServer().use { server ->
+                val saved = GoogleMdbxBinding.decode(binding)
+                val transport = GoogleDriveMdbxRemoteTransport(files(server), saved.account, saved.parent,
+                    "v.mdbx", saved.bootstrap, saved.sidecar, driveLab = optimized, compact = saved.compact)
+                server.children(file, sidecar)
+                server.enqueue(MockResponse().setBody("fixture"))
+                if (optimized) server.children(file, sidecar) else server.enqueue(MockResponse().setBody(file))
+                val dest = tmp.newFile()
+                transport.downloadBootstrap("v.mdbx", dest)
+                assertArrayEquals(bytes, dest.readBytes())
+                binding = transport.binding().encode()
+                assertEquals(original, binding)
+                repeat(server.requestCount) { assertEquals("GET", server.takeRequest().method) }
+            }
+        }
+    }
+
     @Test fun preparedCreationObservesAnOccupiedNameBeforeEitherWrite() = runBlocking {
         val src = tmp.newFile().apply { writeText("bootstrap") }
         MockWebServer().use { server ->
             server.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse = when {
                     request.method != "GET" -> MockResponse().setResponseCode(400)
-                    request.requestUrl!!.encodedPath.endsWith("/generateIds") -> MockResponse().setBody("""{"ids":["file","folder"]}""")
-                    else -> MockResponse().setBody("""{"files":[$bootstrap]}""")
+                    request.requestUrl!!.encodedPath.endsWith("/generateIds") -> MockResponse().setBody(
+                        if (request.requestUrl!!.queryParameter("count") == "2") """{"ids":["file","folder"]}"""
+                        else """{"ids":["file","folder","streams","blobs","client"]}""")
+                    else -> MockResponse().setBody("""{"files":[$flat]}""")
                 }
             }
             val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
@@ -439,7 +466,8 @@ class GoogleDriveMdbxTransportTest {
         val file = item("bootstrap", "v.mdbx", sha = hash, size = source.length()).under("folder-id")
         val blobs = item("blobs", "blobs", true).under("sidecar")
         val device = item("client", "client", true).under("streams")
-        for (duplicate in listOf(false, true)) {
+        val lab = BuildConfig.APPLICATION_ID.endsWith(".kpsavelab1227.pickertest")
+        for (conflict in listOf("none", "duplicate", "otherLayout")) {
             MockWebServer().use { server ->
                 val reservations = java.util.concurrent.atomic.AtomicInteger()
                 server.dispatcher = object : Dispatcher() {
@@ -449,20 +477,34 @@ class GoogleDriveMdbxTransportTest {
                         val data = when {
                             url.encodedPath.endsWith("generateIds") -> {
                                 reservations.incrementAndGet()
-                                """{"ids":["bootstrap","sidecar","streams","blobs","client"]}"""
+                                if (lab) """{"ids":["bootstrap","flat"]}"""
+                                else """{"ids":["bootstrap","sidecar","streams","blobs","client"]}"""
                             }
                             url.encodedPath.startsWith("/upload/") -> file
                             request.method == "POST" -> {
                                 val metadata = request.body.readUtf8()
                                 when {
+                                    "v.mdbx.sync.drive-v2" in metadata -> flat
                                     "client" in metadata -> device
                                     "streams" in metadata -> streamsFolder
                                     "blobs" in metadata -> blobs
                                     else -> sidecar
                                 }
                             }
+                            "'flat' in parents" in query -> {
+                                val extra = when (conflict) {
+                                    "duplicate" -> "," + item("other", "v.mdbx.sync.drive-v2", true).under("folder-id")
+                                    "otherLayout" -> ",$sidecar"
+                                    else -> ""
+                                }
+                                """{"files":[$file,$flat$extra]}"""
+                            }
                             "'sidecar' in parents" in query -> {
-                                val extra = if (duplicate) "," + item("other", "streams", true).under("sidecar") else ""
+                                val extra = when (conflict) {
+                                    "duplicate" -> "," + item("other", "streams", true).under("sidecar")
+                                    "otherLayout" -> if ("v.mdbx.sync.drive-v2" in query) ",$flat" else ""
+                                    else -> ""
+                                }
                                 """{"files":[$file,$sidecar,$streamsFolder,$blobs,$device$extra]}"""
                             }
                             "v.mdbx.sync" in query -> """{"files":[]}"""
@@ -472,18 +514,23 @@ class GoogleDriveMdbxTransportTest {
                     }
                 }
                 val drive = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
-                    "v.mdbx", null, null, creating = true)
-                val result = runCatching { drive.publishBootstrap("v.mdbx", source, "client") }
-                if (duplicate) {
+                    "v.mdbx", null, null, creating = true, driveLab = BuildConfig.DRIVE_SYNC_LAB)
+                val result = kotlinx.coroutines.supervisorScope {
+                    drive.prepareCreation(this)
+                    runCatching { drive.publishBootstrap("v.mdbx", source, "client") }
+                }
+                if (conflict != "none") {
                     assertTrue(result.isFailure)
                     assertTrue(runCatching { drive.binding() }.isFailure)
                 } else {
                     result.getOrThrow()
                     assertEquals("bootstrap", drive.binding().bootstrap)
-                    assertEquals("sidecar", drive.binding().sidecar)
+                    assertEquals(if (lab) "flat" else "sidecar", drive.binding().sidecar)
+                    assertEquals(lab, drive.binding().compact)
+                    assertEquals(lab, drive.binding().encode().contains("compact"))
                 }
                 assertEquals(1, reservations.get())
-                assertEquals(8, server.requestCount)
+                assertEquals(if (lab) 5 else 8, server.requestCount)
             }
         }
     }
@@ -699,7 +746,7 @@ class GoogleDriveMdbxTransportTest {
         val generation = item("g", "new", true).under("d")
         val segments = item("s", "segments", true).under("g")
         val part = item("p", path.substringAfterLast('/'), sha = hash, size = source.length()).under("s")
-        for (moved in listOf(false, true)) {
+        for (conflict in listOf("none", "moved", "compact")) {
             MockWebServer().use { server ->
                 val seed = bound(server)
                 server.children(bootstrap, sidecar, streamsFolder)
@@ -710,13 +757,14 @@ class GoogleDriveMdbxTransportTest {
                     override fun dispatch(request: RecordedRequest): MockResponse {
                         val url = request.requestUrl!!
                         val query = url.queryParameter("q").orEmpty()
-                        val current = if (moved) item("other", "client", true).under("streams") else device
+                        val current = if (conflict == "moved") item("other", "client", true).under("streams") else device
+                        val extra = if (conflict == "compact" && "v.mdbx.sync.drive-v2" in query) ",$flat" else ""
                         val body = when {
                             url.encodedPath.endsWith("generateIds") -> """{"ids":["unused1","unused2","g","s","p"]}"""
                             url.encodedPath.startsWith("/upload/") -> { uploads.incrementAndGet(); part }
                             request.method == "POST" -> if ("segments" in request.body.readUtf8()) segments else generation
                             "'s' in parents" in query && "'folder-id' in parents" in query ->
-                                """{"files":[$bootstrap,$sidecar,$streamsFolder,$current,$generation,$segments]}"""
+                                """{"files":[$bootstrap,$sidecar,$streamsFolder,$current,$generation,$segments$extra]}"""
                             "'s' in parents" in query -> """{"files":[$part]}"""
                             else -> """{"files":[$bootstrap,$sidecar,$streamsFolder,$device]}"""
                         }
@@ -724,10 +772,10 @@ class GoogleDriveMdbxTransportTest {
                     }
                 }
                 val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
-                    "v.mdbx", "bootstrap", "sidecar", pendingUpload = true)
+                    "v.mdbx", "bootstrap", "sidecar", pendingUpload = true, driveLab = BuildConfig.DRIVE_SYNC_LAB)
                 transport.openStreamDirectories(stream)
                 val result = runCatching { transport.writeFrom(path, source) }
-                if (moved) {
+                if (conflict != "none") {
                     assertTrue(result.isFailure)
                     assertEquals(0, uploads.get())
                     assertEquals(7, server.requestCount)

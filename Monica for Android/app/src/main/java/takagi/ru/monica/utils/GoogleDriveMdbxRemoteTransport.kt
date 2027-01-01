@@ -160,31 +160,36 @@ internal class GoogleDriveMdbxRemoteTransport(
     }
 
     private var creation: Deferred<List<String>>? = null
+    private val createCompact = driveLab && takagi.ru.monica.BuildConfig.CREATE_COMPACT_DRIVE_MDBX
+
+    private suspend fun reserveBootstrap() = coroutineScope {
+        val reservation = async { files.reserveIds(if (createCompact) 2 else 5) }
+        testConnection()
+        reservation.await()
+    }
 
     /** Owned by the single create operation. A failed check is observed inside its normal cleanup path. */
     fun prepareCreation(scope: CoroutineScope) {
         if (!driveLab) return
         check(creating && bootstrap == null && sidecar == null && creation == null)
-        creation = scope.async { DriveMdbxObjectFolder.prepare(files, parent, vault) }
+        creation = scope.async { reserveBootstrap() }
     }
 
     override suspend fun publishBootstrap(path: String, source: File, deviceId: String) = coroutineScope {
         require(path == vault && creating && bootstrap == null && sidecar == null)
         MdbxRemoteSyncPaths.requireRegularFile(source)
         val device = MdbxRemoteSyncPaths.component(deviceId)
-        if (driveLab) {
-            val pending = creation
-            creation = null
-            val ids = pending?.await() ?: DriveMdbxObjectFolder.prepare(files, parent, vault)
+        val pending = creation
+        creation = null
+        val ids = pending?.await() ?: reserveBootstrap()
+        if (createCompact) {
             val ref = DriveMdbxObjectFolder.create(files, account, parent, vault, source, ids)
             bootstrap = ref.bootstrap
             sidecar = ref.sidecar
             objectFolder = DriveMdbxObjectFolder(files, vault, ref)
             return@coroutineScope
         }
-        val reservation = async { files.reserveIds(5) }
-        testConnection()
-        val (fileId, syncId, streamsId, blobsId, deviceFolder) = reservation.await()
+        val (fileId, syncId, streamsId, blobsId, deviceFolder) = ids
         // Both names are free. All creates target fresh IDs, even if a response is lost.
         val upload = async { files.uploadReserved(fileId, parent, vault, source, groupedNameCheck = true) }
         files.createReservedFolder(syncId, parent, root)
@@ -199,8 +204,9 @@ internal class GoogleDriveMdbxRemoteTransport(
         val uploaded = upload.await()
 
         // Check the completed tree, including competing creates, before exposing a binding.
-        val keys = listOf(parent to vault, parent to root, syncId to "streams", syncId to "blobs", streamsId to device)
+        val keys = anchorKeys + listOf(syncId to "streams", syncId to "blobs", streamsId to device)
         val created = files.children(keys)
+        check(created[compactKey] == null) { "Ambiguous MDBX sync folders" }
         val published = requireNotNull(created[parent to vault])
         checkAnchor(published, fileId, false)
         check(published.sha256 == uploaded.sha256 && published.size == uploaded.size)
@@ -329,9 +335,17 @@ internal class GoogleDriveMdbxRemoteTransport(
         val name = parts.last()
         val key = parentId to name
         val existing = if (verifyFolders.isNotEmpty()) {
-            val anchors = if (branch != null) listOf(parent to vault) else emptyList()
+            val anchors = when {
+                driveLab -> anchorKeys
+                branch != null -> listOf(parent to vault)
+                else -> emptyList()
+            }
             val confirmed = files.children(anchors + verifyFolders.keys + key)
-            if (branch != null) checkAnchor(confirmed[parent to vault], bootstrap, false)
+            if (driveLab || branch != null) checkAnchor(confirmed[parent to vault], bootstrap, false)
+            if (driveLab) {
+                check(confirmed[compactKey] == null) { "Ambiguous MDBX sync folders" }
+                checkAnchor(confirmed[parent to root], syncId, true)
+            }
             for ((directory, id) in verifyFolders) checkAnchor(confirmed[directory], id, true)
             confirmed[key]
         } else if (key in entries) entries[key] else files.child(parentId, name)

@@ -3635,7 +3635,7 @@ class LocalKeePassViewModel(
         val prefetched = if (before.remoteId == fileId && !before.isDirectory && expectedBytes == null) {
             selection?.verifiedKdbxBytes(before)
         } else null
-        if (session != null) {
+        if (takagi.ru.monica.BuildConfig.DEBUG && session != null) {
             Log.d("MonicaSyncDiag", "drive-open candidate=${candidate != null} reused=${prefetched != null} " +
                 "verifiedMs=${SystemClock.elapsedRealtime() - started}")
         }
@@ -3689,7 +3689,7 @@ class LocalKeePassViewModel(
                 throw error
             }
         }
-        if (session != null) {
+        if (takagi.ru.monica.BuildConfig.DEBUG && session != null) {
             Log.d("MonicaSyncDiag", "drive-open registrationMs=${SystemClock.elapsedRealtime() - inspected}")
         }
         if (session != null && keyFileUri == null) {

@@ -10,7 +10,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Drive lab only. Preserve the engine's canonical paths, but store each one as a
+/** Compact Drive vaults preserve the engine's canonical paths, but store each one as a
  * single immutable Drive object. The distinct sidecar prevents legacy readers
  * from opening a bootstrap and silently overlooking this vault's history. */
 internal class DriveMdbxObjectFolder(
@@ -197,12 +197,6 @@ internal class DriveMdbxObjectFolder(
         fun anchorKeys(parent: String, vault: String) = listOf(
             parent to vault, parent to MdbxRemoteSyncPaths.syncRoot(vault), parent to folderName(vault)
         )
-
-        suspend fun prepare(files: GoogleDriveFiles, parent: String, vault: String) = coroutineScope {
-            val reservation = async { files.reserveIds(2) }
-            check(files.children(anchorKeys(parent, vault)).values.all { it == null })
-            reservation.await()
-        }
 
         suspend fun create(
             files: GoogleDriveFiles, account: String, parent: String, vault: String, source: File,

@@ -985,7 +985,7 @@ class KeePassKdbxService(
         val (vault, credentials) = decodeDatabaseWithFallback(bytes, buildCredentialsFromRaw(password, keyFileUri), "google-drive-attach")
         val decoded = System.nanoTime()
         val diagnostics = buildDiagnostics(vault, countOnly = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB)
-        if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) {
+        if (takagi.ru.monica.BuildConfig.DEBUG) {
             Log.d("MonicaSyncDiag", "drive-open decodeMs=${(decoded - started) / 1_000_000} " +
                 "countMs=${(System.nanoTime() - decoded) / 1_000_000}")
         }
