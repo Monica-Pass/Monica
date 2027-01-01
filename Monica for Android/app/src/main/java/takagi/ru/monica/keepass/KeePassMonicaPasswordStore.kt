@@ -47,7 +47,7 @@ internal class KeePassFileNotice(val state: KeePassFileState)
 internal class KeePassMonicaPasswordStore(
     private val service: KeePassKdbxService,
     private val security: SecurityManager? = null,
-    private val prepareProjects: ((List<PasswordEntry>) -> Map<String, List<PasswordEntry>>?)? = null,
+    private val prepareProjects: ((List<PasswordEntry>, String) -> Map<String, List<PasswordEntry>>?)? = null,
 ) {
     internal data class Snapshot(
         val browser: KeePassNativeBrowserSnapshot,
@@ -85,27 +85,35 @@ internal class KeePassMonicaPasswordStore(
             return collectScopeRows(scope).also { otherScopeRows = scope to it }
         }
 
-        private var rootProjects: Map<String, List<PasswordEntry>>? = null
-        @Volatile private var rootProjectsRequested = false
+        private var rootProjects: Pair<String, Map<String, List<PasswordEntry>>>? = null
+        @Volatile private var requestedMatchMode: String? = null
 
         // Only carry a work hint across revisions, never the old groups or their entries.
-        fun requestRootProjects(entries: List<PasswordEntry>?) {
-            rootProjectsRequested = entries != null && entries === rootRows
+        fun requestRootProjects(entries: List<PasswordEntry>, matchMode: String?) {
+            requestedMatchMode = matchMode?.takeIf { entries === rootRows }
         }
 
-        fun projectsFor(entries: List<PasswordEntry>): Map<String, List<PasswordEntry>>? =
-            rootProjects?.takeIf { entries === rootRows }
+        fun projectsFor(entries: List<PasswordEntry>, matchMode: String): Map<String, List<PasswordEntry>>? =
+            rootProjects?.takeIf { it.first == matchMode && entries === rootRows }?.second
 
         suspend fun prepareListRows(
             previous: Snapshot?,
-            prepareProjects: ((List<PasswordEntry>) -> Map<String, List<PasswordEntry>>?)?,
+            prepareProjects: ((List<PasswordEntry>, String) -> Map<String, List<PasswordEntry>>?)?,
         ) {
             scopeRows(rootScope)
             previous?.otherScopeRows?.first?.let(::scopeRows)
             // Keep the projection inside this exact revision, with the same lifetime as its rows.
-            if (prepareProjects != null && previous?.rootProjectsRequested == true && rootRows.isNotEmpty()) {
+            val mode = previous?.requestedMatchMode ?: return
+            if (prepareProjects != null && rootRows.isNotEmpty()) {
                 rootProjects = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    prepareProjects(rootRows)
+                    try {
+                        prepareProjects(rootRows, mode)?.let { mode to it }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Presentation work must not turn an already committed save into a failure.
+                        null
+                    }
                 }
             }
         }

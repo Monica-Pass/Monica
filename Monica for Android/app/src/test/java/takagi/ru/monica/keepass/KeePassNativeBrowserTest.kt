@@ -201,18 +201,31 @@ class KeePassNativeBrowserTest {
             parentGroupsById = mapOf(1L to browser.rootGroup.identity),
         )
         val first = snapshot("before")
-        first.prepareListRows(null) { error("Initial read must not wait for grouping") }
+        first.prepareListRows(null) { _, _ -> throw AssertionError("Initial read must not wait for grouping") }
         val oldRows = first.scopeRows(scope)
-        first.requestRootProjects(oldRows)
+        first.requestRootProjects(oldRows, "relaxed")
         val saved = snapshot("after")
-        saved.prepareListRows(first) { rows -> rows.groupBy { it.title } }
+        saved.prepareListRows(first) { rows, mode ->
+            assertEquals("relaxed", mode)
+            rows.groupBy { it.title }
+        }
         val current = saved.scopeRows(scope)
-        assertSame(current.single(), saved.projectsFor(current)?.get("after")?.single())
-        assertEquals(null, saved.projectsFor(oldRows))
-        assertEquals(null, saved.projectsFor(current.toList()))
-        saved.requestRootProjects(current)
-        saved.requestRootProjects(null)
-        snapshot("filtered").prepareListRows(saved) { error("Ineligible list must not request grouping") }
+        assertSame(current.single(), saved.projectsFor(current, "relaxed")?.get("after")?.single())
+        assertEquals(null, saved.projectsFor(current, "strict"))
+        assertEquals(null, saved.projectsFor(oldRows, "relaxed"))
+        assertEquals(null, saved.projectsFor(current.toList(), "relaxed"))
+        saved.requestRootProjects(current, "strict")
+        val fallback = snapshot("committed")
+        fallback.prepareListRows(saved) { _, _ -> error("Optional grouping failed") }
+        assertEquals("committed", fallback.scopeRows(scope).single().title)
+        assertEquals(null, fallback.projectsFor(fallback.scopeRows(scope), "strict"))
+        val cancelled = kotlinx.coroutines.CancellationException("cancelled")
+        val failure = runCatching {
+            snapshot("cancelled").prepareListRows(saved) { _, _ -> throw cancelled }
+        }.exceptionOrNull()
+        assertTrue(failure is kotlinx.coroutines.CancellationException)
+        saved.requestRootProjects(current, null)
+        snapshot("filtered").prepareListRows(saved) { _, _ -> throw AssertionError("Filtered rows requested grouping") }
     }
 
     private fun database(): KeePassDatabase = KeePassDatabase.Ver4x.create(

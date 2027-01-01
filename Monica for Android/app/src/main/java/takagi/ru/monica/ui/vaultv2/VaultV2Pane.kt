@@ -2223,9 +2223,10 @@ fun VaultV2Pane(
 			mdbxDatabases.find { it.id == databaseId }
 		}
 	}
-	if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB && !showOverview && !state.isArchiveView) {
+	if (!showOverview && !state.isArchiveView) {
 		DriveForegroundRefresh(nativeListRead, keepassDatabases.find { it.id == selectedKeePassDatabaseId },
-			selectedMdbxDatabase, localKeePassViewModel, mdbxViewModel)
+			selectedMdbxDatabase.takeIf { takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB },
+			localKeePassViewModel, mdbxViewModel)
 	}
 	val mdbxOperationState by (
 		mdbxViewModel?.operationState

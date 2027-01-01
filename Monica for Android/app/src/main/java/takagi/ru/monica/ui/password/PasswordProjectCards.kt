@@ -21,11 +21,11 @@ private fun PasswordGroupingConfig.canExpandProjects() =
         effectiveGroupMode == "none" && effectiveManualStackGroupByEntryId.isEmpty() &&
         effectiveNoStackEntryIds.isEmpty()
 
-internal fun prepareRootProjects(entries: List<PasswordEntry>) =
-    groupExpandedProjects(entries, WebsiteStackMatchMode.STRICT.storageValue)
+internal fun prepareRootProjects(entries: List<PasswordEntry>, websiteStackMatchMode: String) =
+    groupExpandedProjects(entries, websiteStackMatchMode)
 
 internal fun PasswordGroupingConfig.acceptsRootProjects() =
-    websiteStackMatchMode == WebsiteStackMatchMode.STRICT.storageValue && canExpandProjects()
+    canExpandProjects() && WebsiteStackMatchMode.entries.any { it.storageValue == websiteStackMatchMode }
 
 private fun groupExpandedProjects(
     entries: List<PasswordEntry>,

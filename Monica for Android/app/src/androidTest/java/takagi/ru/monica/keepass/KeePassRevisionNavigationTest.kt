@@ -47,7 +47,11 @@ import takagi.ru.monica.viewmodel.*
 class KeePassRevisionNavigationTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun editedRowIsVisibleOnReturnWithSmartGrouping() = runBlocking {
+    @Test fun editedRowIsVisibleOnReturnWithSmartGrouping() = verifyReturn(StackCardMode.AUTO, "smart")
+
+    @Test fun expandedRootUsesOnlyTheSavedRevision() = verifyReturn(StackCardMode.ALWAYS_EXPANDED, "none")
+
+    private fun verifyReturn(mode: StackCardMode, grouping: String) = runBlocking {
         val count = InstrumentationRegistry.getArguments().getString("kdbxRows")?.toInt() ?: 300
         require(count in 1..5000)
         KeePassDeleteInvestigationTest().scenario(databaseTransform = { database ->
@@ -96,7 +100,7 @@ class KeePassRevisionNavigationTest {
                                     PasswordListContent(viewModel = model, settingsViewModel = settings,
                                         securityManager = security, keepassDatabases = libraries.allDatabases.collectAsState().value,
                                         mdbxDatabases = emptyList(), bitwardenVaults = emptyList(), localKeePassViewModel = libraries,
-                                        stackCardMode = StackCardMode.AUTO, groupMode = "smart",
+                                        stackCardMode = mode, groupMode = grouping,
                                         onRenameCategory = {}, onDeleteCategory = {},
                                         onPasswordClick = { row ->
                                             clicked.set(row.id)
@@ -144,6 +148,19 @@ class KeePassRevisionNavigationTest {
                     compose.onAllNodesWithText(title).onFirst().assertIsDisplayed()
                     compose.onNodeWithText("secret-0").assertDoesNotExist()
                     val detailReady = elapsedRealtime()
+                    val committed = requireNotNull(model.monicaKeePassStore).presentationSnapshots.value.getValue(id)
+                    val root = committed.scopeRows(KeePassPasswordNativeScope(id))
+                    val matchMode = settings.settings.value.passwordWebsiteStackMatchMode
+                    val prepared = committed.projectsFor(root, matchMode)
+                    if (mode == StackCardMode.ALWAYS_EXPANDED && count in 9..384) {
+                        val items = requireNotNull(prepared) { "Expanded root was not prepared" }.values.flatten()
+                        assertEquals(count, items.size)
+                        assertEquals(title, items.single { it.id == target.id }.title)
+                        assertNull(committed.projectsFor(root.toList(), matchMode))
+                        assertNull(committed.projectsFor(root, if (matchMode == "strict") "relaxed" else "strict"))
+                    } else {
+                        assertNull(prepared)
+                    }
                     compose.runOnIdle { check(nav.popBackStack()) }
                     waitForRow(title)
                     runner.sendStatus(2, Bundle().apply {

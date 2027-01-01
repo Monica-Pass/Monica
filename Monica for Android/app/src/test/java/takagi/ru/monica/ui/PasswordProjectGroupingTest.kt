@@ -73,13 +73,19 @@ class PasswordProjectGroupingTest {
             entry(index.toLong(), if (index < 3) "project" else null).copy(
                 website = "$index.example", sortOrder = index % 6, isFavorite = index % 5 == 0)
         }
-        assertTrue(config.acceptsRootProjects())
-        assertEquals(buildKotlinPasswordGroups(rows, config).toList(), requireNotNull(prepareRootProjects(rows)).toList())
-        assertFalse(config.copy(websiteStackMatchMode = "relaxed").acceptsRootProjects())
+        for (mode in listOf("strict", "relaxed")) {
+            val active = config.copy(websiteStackMatchMode = mode)
+            assertTrue(active.acceptsRootProjects())
+            assertEquals(buildKotlinPasswordGroups(rows, active).toList(), requireNotNull(prepareRootProjects(rows, mode)).toList())
+        }
+        val related = rows + entry(41).copy(website = "https://login.0.example/path")
+        assertNotNull(prepareRootProjects(related, "strict"))
+        assertNull(prepareRootProjects(related, "relaxed"))
+        assertFalse(config.copy(websiteStackMatchMode = "unknown").acceptsRootProjects())
         assertFalse(config.copy(effectiveStackCardMode = StackCardMode.AUTO).acceptsRootProjects())
         assertFalse(config.copy(effectiveManualStackGroupByEntryId = mapOf(1L to "m")).acceptsRootProjects())
         assertFalse(config.copy(effectiveNoStackEntryIds = setOf(1L)).acceptsRootProjects())
-        assertNull(prepareRootProjects(rows + entry(40).copy(website = "https://0.example/other")))
+        assertNull(prepareRootProjects(rows + entry(40).copy(website = "https://0.example/other"), "strict"))
     }
 
     @Test fun immediateGroupingRequiresSimpleDistinctKeysAndPreservesWorkerOrder() {

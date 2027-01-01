@@ -1360,8 +1360,9 @@ fun PasswordListContent(
     val preparedGroups = snapshot?.let { revision ->
         val eligible = !searching && !hasAdditionalFilters && hasManualStackMetadataForCurrentInputs &&
             groupingConfig.acceptsRootProjects()
-        SideEffect { revision.requestRootProjects(if (eligible) visiblePasswordsForAutoGrouping else null) }
-        if (eligible) revision.projectsFor(visiblePasswordsForAutoGrouping) else null
+        val mode = groupingConfig.websiteStackMatchMode
+        SideEffect { revision.requestRootProjects(visiblePasswordsForAutoGrouping, mode.takeIf { eligible }) }
+        if (eligible) revision.projectsFor(visiblePasswordsForAutoGrouping, mode) else null
     }
     val immediateGroups = preparedGroups ?: remember(groupingSnapshotKey, groupImmediately) {
         if (groupImmediately) buildGroupedPasswordsForEntries(visiblePasswordsForAutoGrouping, groupingConfig) else null
