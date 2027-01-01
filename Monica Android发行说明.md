@@ -86,6 +86,7 @@
 
 ### Dock 与 Android 兼容性
 
+- 使用 Android Gradle 插件 9.3.1 更新 Lint 基线，并修正 Steam 登录验证回归测试因变量改名导致的误报。[#244](https://github.com/Monica-Pass/Monica/pull/244)
 - 在「设置 → Dock 与 FAB」预览和长按排序，为每页配置两个快捷入口，也可把通行密钥单独放入 Dock。搜索快捷键可展开搜索或清空并收起，键盘显示时会移到右上方。「账号与同步」概览可直接上滑或横滑展开。Dock 切页和快捷入口遵循触觉反馈设置。
 - 修复 Android 15 及以上解锁和自动填充调出生物识别弹窗时可能闪退的问题，以及 Android 17 系统按钮和手势条遮挡 Monica 键盘底排的问题。 [#226](https://github.com/Monica-Pass/Monica/pull/226)
 
@@ -173,5 +174,6 @@
 
 ### Dock and Android compatibility
 
+- Refreshed the Lint baseline with Android Gradle Plugin 9.3.1 and fixed a false failure in the Steam login regression test after a variable was renamed. [#244](https://github.com/Monica-Pass/Monica/pull/244)
 - In **Settings → Dock & FAB**, preview and reorder tabs, configure two shortcuts per page and add Passkeys as its own tab. The search shortcut opens or clears and closes search, and moves above the keyboard while it is visible. Swipe up or sideways to expand the Account & Sync overview. Dock tabs and shortcuts follow the haptic feedback setting.
 - Fixed a possible biometric prompt crash during unlock or autofill on Android 15 and later, and fixed system controls covering the bottom row of the Monica keyboard on Android 17. [#226](https://github.com/Monica-Pass/Monica/pull/226)
