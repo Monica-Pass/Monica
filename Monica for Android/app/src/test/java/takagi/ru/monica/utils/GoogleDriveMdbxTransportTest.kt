@@ -585,18 +585,37 @@ class GoogleDriveMdbxTransportTest {
         val second = item("second", "cd", true).under("first")
         MockWebServer().use { server ->
             val drive = bound(server)
-            server.children(bootstrap, sidecar, blobs)
-            server.children(first)
-            server.children(second)
-            server.children(*ids.take(16).mapIndexed { i, name ->
-                item("file-$i", name, size = i + 1L).under("second")
-            }.toTypedArray())
-            server.children()
+            val siblings = java.util.concurrent.CountDownLatch(2)
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val query = request.requestUrl!!.queryParameter("q").orEmpty()
+                    val body = when {
+                        "'sidecar' in parents" in query -> "$bootstrap,$sidecar,$blobs"
+                        "'blob-root' in parents" in query -> first
+                        "'first' in parents" in query -> second
+                        "'second' in parents" in query -> {
+                            siblings.countDown()
+                            if (!siblings.await(3, java.util.concurrent.TimeUnit.SECONDS)) {
+                                return MockResponse().setResponseCode(400)
+                            }
+                            ids.take(16).mapIndexedNotNull { i, name ->
+                                if (name in query) item("file-$i", name, size = i + 1L).under("second") else null
+                            }.joinToString(",")
+                        }
+                        else -> return MockResponse().setResponseCode(400)
+                    }
+                    return MockResponse().setBody("""{"files":[$body]}""")
+                }
+            }
             val results = requireNotNull(drive.statBlobs(paths))
             assertEquals(5, server.requestCount)
             assertEquals(paths.toSet(), results.keys)
             paths.take(16).forEachIndexed { i, path -> assertEquals(i + 1L, results[path]?.sizeBytes) }
             assertNull(results.getValue(paths.last()))
+            repeat(server.requestCount) { assertEquals("GET", server.takeRequest().method) }
+        }
+        MockWebServer().use { server ->
+            val drive = bound(server)
             server.children(bootstrap, sidecar, blobs)
             server.children(first, item("other", "ab", true).under("blob-root"))
             assertTrue(runCatching { drive.statBlobs(paths) }.isFailure)
@@ -605,7 +624,7 @@ class GoogleDriveMdbxTransportTest {
             server.children(bootstrap, sidecar, blobs)
             server.children()
             assertTrue(requireNotNull(drive.statBlobs(paths)).values.all { it == null })
-            assertEquals(10, server.requestCount)
+            assertEquals(5, server.requestCount)
             repeat(server.requestCount) { assertEquals("GET", server.takeRequest().method) }
         }
     }
@@ -738,6 +757,14 @@ class GoogleDriveMdbxTransportTest {
     }
 
     @Test fun pendingSegmentUsesOneScanAndChecksEveryParentBeforeUploading() = runBlocking {
+        checkSegmentPublication(pending = true)
+    }
+
+    @Test fun segmentDiscoveredAtExportAlsoReusesScanAndChecksEveryParent() = runBlocking {
+        checkSegmentPublication(pending = false)
+    }
+
+    private suspend fun checkSegmentPublication(pending: Boolean) {
         val source = tmp.newFile().apply { writeText("immutable segment") }
         val hash = MdbxRemoteSyncPaths.sha256Hex(source)
         val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "client", "new", 0u, hash)
@@ -772,8 +799,9 @@ class GoogleDriveMdbxTransportTest {
                     }
                 }
                 val transport = GoogleDriveMdbxRemoteTransport(files(server), "test-account", "folder-id",
-                    "v.mdbx", "bootstrap", "sidecar", pendingUpload = true, driveLab = BuildConfig.DRIVE_SYNC_LAB)
+                    "v.mdbx", "bootstrap", "sidecar", pendingUpload = pending, driveLab = true)
                 transport.openStreamDirectories(stream)
+                assertEquals(if (pending) 4 else 3, server.requestCount)
                 val result = runCatching { transport.writeFrom(path, source) }
                 if (conflict != "none") {
                     assertTrue(result.isFailure)

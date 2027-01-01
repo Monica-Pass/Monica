@@ -37,6 +37,9 @@ interface MdbxRemoteTransport {
     /** Opt in only when directory listings and independent metadata reads can share this transport. */
     val parallelDirectoryReads: Boolean get() = false
 
+    /** One immutable segment download may run during a local publication. */
+    val parallelSegmentTransfers: Boolean get() = false
+
     suspend fun list(path: String? = null): List<MdbxRemoteObject>
 
     suspend fun ensureDirectory(path: String)

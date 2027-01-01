@@ -808,6 +808,63 @@ class Mdbx2RemoteSyncCoordinatorTest {
     }
 
     @Test
+    fun receiveDownloadsDuringPublicationButOnlyAppliesAfterConfirmation() = runBlocking {
+        val root = tempDirectory("mdbx2-concurrent-transfer")
+        try {
+            val memory = MemoryTransport()
+            val engine = FakeEngine("vault-a", "receiver")
+            val dao = FakeStateDao()
+            val sync = coordinator(root, engine, dao)
+            val remote = "vaults/main.mdbx"
+            sync.registerDownloadedBootstrap(1, remote)
+            publishFixtureSegment(root, memory, remote, "source", "c0", "c1")
+            engine.recordReadAudit()
+            var read = kotlinx.coroutines.CompletableDeferred<Unit>()
+            var failUpload = true
+            val transport = object : MdbxRemoteTransport by memory {
+                override val parallelSegmentTransfers = true
+                override suspend fun openStreamDirectories(streamsRoot: String) = memory.list(streamsRoot)
+                override suspend fun readTo(path: String, destination: File) {
+                    memory.readTo(path, destination)
+                    read.complete(Unit)
+                    if (!failUpload) throw CancellationException("download cancelled")
+                }
+                override suspend fun writeFrom(
+                    path: String, source: File, mode: MdbxRemoteWriteMode, expectedVersion: String?
+                ): MdbxRemoteObject {
+                    kotlinx.coroutines.withTimeout(3000) { read.await() }
+                    assertEquals("c0", engine.checkpoint().commitInventory)
+                    if (failUpload) throw IOException("upload interrupted")
+                    return memory.writeFrom(path, source, mode, expectedVersion)
+                }
+            }
+            val failure = runCatching { sync.synchronize(1, remote, transport) }.exceptionOrNull()
+            assertEquals("upload interrupted", failure?.message)
+            assertEquals("c0", engine.checkpoint().commitInventory)
+            assertNotNull(MdbxSyncStateStore(dao).read(1).pendingSegment)
+            assertTrue(File(root, "receiver/incoming").listFiles().orEmpty().isEmpty())
+
+            // A cancelled download must not lose the receipt of a successful retry.
+            read = kotlinx.coroutines.CompletableDeferred()
+            failUpload = false
+            val cancelled = runCatching { sync.synchronize(1, remote, transport) }.exceptionOrNull()
+            assertTrue(cancelled is CancellationException)
+            assertEquals("c0", engine.checkpoint().commitInventory)
+            assertEquals(null, MdbxSyncStateStore(dao).read(1).pendingSegment)
+            assertTrue(File(root, "receiver/incoming").listFiles().orEmpty().isEmpty())
+
+            val report = sync.synchronize(1, remote, memory)
+            assertEquals(0, report.uploadedSegments)
+            assertEquals(1, report.downloadedSegments)
+            assertEquals(1, report.appliedCommits)
+            assertEquals(3, memory.segmentReads.values.single())
+            assertTrue(File(root, "receiver/incoming").listFiles().orEmpty().isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun parallelListingIsBoundedAndDoesNotApplyIncompleteResults() = runBlocking {
         val root = tempDirectory("mdbx2-parallel-list")
         try {

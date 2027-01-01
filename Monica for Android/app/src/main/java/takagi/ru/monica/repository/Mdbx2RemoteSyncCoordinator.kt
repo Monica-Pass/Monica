@@ -8,10 +8,12 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -214,43 +216,44 @@ internal class Mdbx2RemoteSyncCoordinator(
                 databaseId, remoteVaultPath, transport, engine, state
             )
             state = recoveredBlobs.state
-            var report = Mdbx2RemoteSyncReport()
-            // The fallback walk starts from a fresh root listing. It reads only remote
-            // metadata and never shares the engine or mutates cursors with the publisher.
-            val (publication, discovered) = kotlinx.coroutines.supervisorScope {
-                val walk = roots?.let { devices ->
-                    val next = state.remoteStreams.associate { it.streamId to it.nextSequence }
-                    async { listRemoteSegments(remoteVaultPath, transport, next, devices) }
+            // Only the immutable file transfer may overlap publication. Rust inspection,
+            // application and cursor updates stay in the original order under the vault lock.
+            val next = state.remoteStreams.associate { it.streamId to it.nextSequence }
+            var staged: StagedSegment? = null
+            val (publication, receive) = try {
+                supervisorScope {
+                    val publishing = async(start = CoroutineStart.UNDISPATCHED) {
+                        publishLocalSegments(databaseId, remoteVaultPath, transport, engine, state)
+                    }
+                    val discovered = tree ?: roots?.let { devices ->
+                        if (publishing.isCompleted) progress?.report(VaultSyncStep.SCAN)
+                        listRemoteSegments(remoteVaultPath, transport, next, devices)
+                    }
+                    val first = if (transport.parallelSegmentTransfers && !publishing.isCompleted) {
+                        discovered?.firstOrNull { it.sequence == (next[it.streamKey] ?: 0L) }
+                    } else null
+                    val download = first?.let { segment ->
+                        val file = File.createTempFile("segment-receive-$databaseId-", ".mdbxsync", incomingDirectory)
+                        staged = StagedSegment(segment.path, file)
+                        async { transport.readTo(segment.path, file) }
+                    }
+                    val sent = publishing.await()
+                    if (download?.isCompleted == false) progress?.report(VaultSyncStep.RECEIVE_SEGMENTS)
+                    download?.await()
+                    sent to receiveRemoteSegments(
+                        discovered, databaseId, remoteVaultPath, transport, engine, sent.state, staged
+                    )
                 }
-                val sent = publishLocalSegments(
-                    databaseId = databaseId,
-                    remoteVaultPath = remoteVaultPath,
-                    transport = transport,
-                    engine = engine,
-                    initialState = state
-                )
-                if (walk?.isCompleted == false) progress?.report(VaultSyncStep.SCAN)
-                sent to (tree ?: walk?.await())
+            } finally {
+                staged?.file?.delete()
             }
-            state = publication.state
-            report = report.copy(
-                uploadedSegments = publication.uploadedSegments,
-                uploadedBlobs = publication.uploadedBlobs
-            )
-
-            val receive = receiveRemoteSegments(
-                discovered = discovered,
-                databaseId = databaseId,
-                remoteVaultPath = remoteVaultPath,
-                transport = transport,
-                engine = engine,
-                initialState = state
-            )
             // Network waits allow local reads/edits to append new commits. Only the
             // published segments and safe remote applies may advance this cursor.
             state = receive.state.copy(syncedCommitInventory = receive.syncedCommitInventory)
             stateStore.write(databaseId, state)
-            report.copy(
+            Mdbx2RemoteSyncReport(
+                uploadedSegments = publication.uploadedSegments,
+                uploadedBlobs = publication.uploadedBlobs,
                 vaultId = engine.vaultId,
                 publishedCheckpoint = state.exportCheckpoint,
                 syncedCommitInventory = receive.syncedCommitInventory,
@@ -539,7 +542,8 @@ internal class Mdbx2RemoteSyncCoordinator(
         remoteVaultPath: String,
         transport: MdbxRemoteTransport,
         engine: Mdbx2SyncEngine,
-        initialState: MdbxSyncStateSnapshot
+        initialState: MdbxSyncStateSnapshot,
+        staged: StagedSegment?
     ): ReceiveResult {
         val next = initialState.remoteStreams.associate { it.streamId to it.nextSequence }
         var remaining = (discovered ?: listRemoteSegments(remoteVaultPath, transport, next))
@@ -594,10 +598,11 @@ internal class Mdbx2RemoteSyncCoordinator(
                             break
                         }
                         val cached = downloaded[descriptor.path] ?: run {
-                            val temporary = File.createTempFile("segment-receive-$databaseId-", ".mdbxsync", incomingDirectory)
+                            val ready = staged?.takeIf { it.path == descriptor.path }?.file
+                            val temporary = ready ?: File.createTempFile("segment-receive-$databaseId-", ".mdbxsync", incomingDirectory)
                             try {
                                 progress?.report(VaultSyncStep.RECEIVE_SEGMENTS, downloadedSegments, segmentCount)
-                                transport.readTo(descriptor.path, temporary)
+                                if (ready == null) transport.readTo(descriptor.path, temporary)
                                 downloadedSegments += 1
                                 progress?.report(VaultSyncStep.RECEIVE_SEGMENTS, downloadedSegments, segmentCount)
                                 val info = engine.inspectSegment(temporary)
@@ -1151,6 +1156,8 @@ internal class Mdbx2RemoteSyncCoordinator(
     ) {
         val streamKey: String get() = "$deviceId/$generationId"
     }
+
+    private data class StagedSegment(val path: String, val file: File)
 
     private data class CachedRemoteSegment(
         val file: File,

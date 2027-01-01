@@ -14,6 +14,7 @@ class WebDavMdbxRemoteTransport internal constructor(
     strings: StringResolver
 ) : MdbxRemoteTransport {
     override val parallelDirectoryReads = true
+    override val parallelSegmentTransfers = true
     private val authority = takagi.ru.monica.webdav.WebDavUrlBuilder.authorityOf(serverUrl)
 
     private companion object {

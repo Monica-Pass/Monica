@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.Serializable
@@ -30,6 +31,7 @@ internal class GoogleDriveMdbxRemoteTransport(
     private val driveLab: Boolean = false,
     compact: Boolean = false,
     private var selection: DriveCiphertext? = null,
+    createCompact: Boolean = takagi.ru.monica.BuildConfig.CREATE_COMPACT_DRIVE_MDBX,
 ) : MdbxRemoteTransport, MdbxDirectoryReader, MdbxBootstrapTransport {
     private var objectFolder = if (compact) {
         require(driveLab)
@@ -46,7 +48,7 @@ internal class GoogleDriveMdbxRemoteTransport(
 
     // Consumed once, by the first segment of this pass. No listing survives the next scan.
     private data class PublicationPlan(
-        val ids: Result<List<String>>,
+        val ids: Result<List<String>>?,
         val anchors: Map<Pair<String, String>, DriveItem?>,
         val streams: String,
         val devices: List<DriveItem>,
@@ -83,6 +85,8 @@ internal class GoogleDriveMdbxRemoteTransport(
     fun binding() = GoogleMdbxBinding(account, parent, requireNotNull(bootstrap), requireNotNull(sidecar), objectFolder != null)
 
     override val parallelDirectoryReads = true
+    // Compact folders already couple prefetch to the post-upload verification scan.
+    override val parallelSegmentTransfers get() = objectFolder == null
     override val deferConcurrentReadDeltas get() = pendingUpload && objectFolder != null
 
     /** Only this new registration may consume the listing started alongside local setup. */
@@ -155,12 +159,14 @@ internal class GoogleDriveMdbxRemoteTransport(
         directoryHints[streamsRoot] = directory.id
         val devices = prefetched.remove(directory.id) ?: files.list(directory.id)
         val result = directoryEntries(streamsRoot, devices)
-        if (reserved != null) publicationPlan = PublicationPlan(reserved, entries, directory.id, devices, batch.listings)
+        // An edit or read audit may surface only at export. Reuse this scan even
+        // then, reserving IDs only when a segment actually needs publishing.
+        publicationPlan = PublicationPlan(reserved, entries, directory.id, devices, batch.listings)
         return result
     }
 
     private var creation: Deferred<List<String>>? = null
-    private val createCompact = driveLab && takagi.ru.monica.BuildConfig.CREATE_COMPACT_DRIVE_MDBX
+    private val createCompact = driveLab && createCompact
 
     private suspend fun reserveBootstrap() = coroutineScope {
         val reservation = async { files.reserveIds(if (createCompact) 2 else 5) }
@@ -417,8 +423,14 @@ internal class GoogleDriveMdbxRemoteTransport(
             }
             if (keys.isEmpty()) break
             val children = mutableMapOf<Pair<String, String>, DriveItem?>()
-            for (batch in keys.values.distinct().chunked(MAX_BLOB_KEYS)) {
-                children.putAll(files.children(batch))
+            // Only siblings are independent. Finish and validate the entire level
+            // before using any returned ID as a parent for the next one.
+            val batches = keys.values.distinct().chunked(MAX_BLOB_KEYS)
+            for (window in batches.chunked(MAX_BLOB_QUERIES)) {
+                val results = coroutineScope {
+                    window.map { batch -> async { files.children(batch) } }.awaitAll()
+                }
+                results.forEach { children.putAll(it) }
             }
             current = parts.keys.associateWith { path -> keys[path]?.let { children.getValue(it) } }
         }
@@ -535,6 +547,7 @@ internal class GoogleDriveMdbxRemoteTransport(
     companion object {
         // Bound the encoded Drive query even when every encrypted blob has a different parent.
         private const val MAX_BLOB_KEYS = 16
+        private const val MAX_BLOB_QUERIES = 4
         private const val MAX_LISTED_SEGMENTS = 128
         private const val SEGMENT_DEPTH = 5
         private const val MAX_BINDINGS = 8

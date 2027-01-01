@@ -47,7 +47,8 @@ class GoogleDriveMdbxInstrumentedTest {
         val vault = "test.mdbx"
         val peer = DrivePeer()
         val files = GoogleDriveFiles("fixture", AppLocaleStringResolver(ctx), { "offline-test-token" }, {}, peer.origin, peer.client)
-        val transport = GoogleDriveMdbxRemoteTransport(files,"fixture","root",vault,null,null,creating = true, driveLab = compact)
+        val transport = GoogleDriveMdbxRemoteTransport(files,"fixture","root",vault,null,null,creating = true,
+            driveLab = true, createCompact = compact)
         val sync = Mdbx2RemoteSyncCoordinator(scratch,Mdbx2RepositorySyncSessionProvider(repo),state)
         suspend fun register(file: File) = dao.insertDatabase(LocalMdbxDatabase(name = "Drive fixture", filePath = vault,
             workingCopyPath = file.absolutePath, engineType = MdbxEngineType.RUST_MDBX2.name,
