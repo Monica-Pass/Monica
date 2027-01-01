@@ -333,22 +333,6 @@ data class KeePassWorkspaceSnapshot(
     val passkeys: List<Pair<UUID, PasskeyEntry>> = emptyList(),
 )
 
-/** A null workspace means the exact cached browser instance is still current. */
-internal data class KeePassMonicaWorkspaceRead(
-    val sourceBrowser: KeePassNativeBrowserSnapshot,
-    val workspace: KeePassWorkspaceSnapshot?,
-    val passwordProjection: KeePassMonicaPasswordProjection? = null,
-)
-
-/** Per-store, in-memory projection inputs; never retains database credentials. */
-internal data class KeePassMonicaPasswordProjection(
-    val databaseId: Long,
-    val contexts: List<EntryTraversalContext>,
-    val passwords: List<KeePassEntryData>,
-    val hasRecycleBinMeta: Boolean,
-    val hasReferences: Boolean,
-)
-
 /**
  * Kotpass owns and closes the sink created around the supplied stream while encoding.
  * Do not flush or sync [output] after [KeePassDatabase.encode] returns: the underlying
@@ -1933,62 +1917,29 @@ class KeePassKdbxService(
         previousPasswords: KeePassMonicaPasswordProjection? = null,
     ): Result<KeePassMonicaWorkspaceRead> = withContext(Dispatchers.IO) {
         try {
-            val loaded = loadDatabase(databaseId)
-            val browser = loaded.nativeBrowser.value
-            if (browser === previousBrowser) {
-                Result.success(KeePassMonicaWorkspaceRead(browser, null))
-            } else {
-                val projection = buildMonicaPasswordProjection(loaded, previousPasswords)
-                Result.success(KeePassMonicaWorkspaceRead(browser,
-                    buildWorkspace(loaded, false, null, true, projection.passwords), projection))
-            }
-        } catch (e: Exception) {
-            Result.failure(normalizeError(e))
-        }
+            Result.success(projectMonicaWorkspace(loadDatabase(databaseId), previousBrowser, previousPasswords))
+        } catch (cancelled: CancellationException) { throw cancelled
+        } catch (error: Exception) { Result.failure(normalizeError(error)) }
     }
 
-    private fun buildMonicaPasswordProjection(
+    private suspend fun projectMonicaWorkspace(
         loaded: LoadedDatabase,
-        previous: KeePassMonicaPasswordProjection?,
-    ): KeePassMonicaPasswordProjection {
+        previousBrowser: KeePassNativeBrowserSnapshot?,
+        previousPasswords: KeePassMonicaPasswordProjection?,
+    ): KeePassMonicaWorkspaceRead {
+        val browser = loaded.nativeBrowser.value
+        if (browser === previousBrowser) return KeePassMonicaWorkspaceRead(browser, null)
         val bundle = loaded.projectionBundle.value
-        val contexts = bundle.entries
-        val resolutionContext = bundle.resolutionContext
-        // REF targets can be found by UUID or by matching another field. Until a
-        // dependency index exists, either revision containing REF requires a full
-        // projection. Object identity also makes external reloads rebuild safely.
-        val reusable = previous?.takeIf {
-            it.databaseId == loaded.database.id && !it.hasReferences && resolutionContext == null &&
-                it.hasRecycleBinMeta == bundle.hasRecycleBinMeta &&
-                it.contexts.map { source -> source.entry.uuid }.toSet().size == it.contexts.size &&
-                contexts.map { source -> source.entry.uuid }.toSet().size == contexts.size
-        }
-        if (reusable == null) {
-            return KeePassMonicaPasswordProjection(loaded.database.id, contexts,
-                buildPasswordEntryData(loaded.database.id, loaded.database.name, contexts,
-                    bundle.hasRecycleBinMeta, resolutionContext),
-                bundle.hasRecycleBinMeta, resolutionContext != null)
-        }
-        val oldContexts = reusable.contexts.associateBy { it.entry.uuid }
-        val oldPasswords = reusable.passwords.associateBy { it.entryUuid }
-        val reused = contexts.mapNotNull { current ->
-            val old = oldContexts[current.entry.uuid]
-            oldPasswords[current.entry.uuid.toString()]?.takeIf {
-                old != null && old.entry === current.entry && old.groupPath == current.groupPath &&
-                    old.groupUuid == current.groupUuid && old.isInRecycleBinByMeta == current.isInRecycleBinByMeta
-            }?.let { current.entry.uuid to it }
-        }.toMap()
-        val changed = buildPasswordEntryData(
-            databaseId = loaded.database.id,
-            databaseName = loaded.database.name,
-            entries = contexts.filterNot { it.entry.uuid in reused },
-            hasRecycleBinMeta = bundle.hasRecycleBinMeta,
-            resolutionContext = resolutionContext,
-        ).associateBy { it.entryUuid }
-        val passwords = contexts.mapNotNull { reused[it.entry.uuid] ?: changed[it.entry.uuid.toString()] }
-        return KeePassMonicaPasswordProjection(loaded.database.id, contexts, passwords,
-            bundle.hasRecycleBinMeta, resolutionContext != null)
+        val plan = KeePassProjectionPlan.forRevision(bundle, previousPasswords)
+        val changed = buildPasswordEntryData(loaded.database.id, loaded.database.name,
+            plan.changed, bundle.hasRecycleBinMeta, bundle.resolutionContext)
+        val passwords = plan.inFileOrder(changed)
+        val workspace = buildWorkspace(loaded, false, null, true, passwords, plan.passwordOnly)
+        return KeePassMonicaWorkspaceRead(browser, workspace, KeePassMonicaPasswordProjection(bundle, workspace))
     }
+
+    internal fun isPublishedRevision(databaseId: Long, revision: KeePassSourceRevision): Boolean =
+        nativeRecordCountCache.current(databaseId)?.revision == revision
 
     private suspend fun buildWorkspace(
         loaded: LoadedDatabase,
@@ -1996,6 +1947,7 @@ class KeePassKdbxService(
         allowedSecureItemTypes: Set<ItemType>?,
         includePasskeys: Boolean,
         projectedPasswords: List<KeePassEntryData>? = null,
+        knownPasswordOnly: Set<UUID> = emptySet(),
     ): KeePassWorkspaceSnapshot {
         val database = loaded.database
         val databaseId = database.id
@@ -2009,6 +1961,7 @@ class KeePassKdbxService(
         )
         val secureItems = mutableListOf<KeePassSecureItemData>()
         bundle.entries.forEach { context ->
+            if (context.entry.uuid in knownPasswordOnly) return@forEach
             entryToSecureItemData(
                 entry = context.entry,
                 keePassDatabase = loaded.keePassDatabase,
@@ -2026,7 +1979,8 @@ class KeePassKdbxService(
             passwords = passwords,
             secureItems = secureItems,
             groups = bundle.groups(includeRecycleBinGroups),
-            passkeys = if (!includePasskeys) emptyList() else bundle.entries.filterNot { it.isInRecycleBinByMeta }.mapNotNull { entry ->
+            passkeys = if (!includePasskeys) emptyList() else bundle.entries.mapNotNull { entry ->
+                if (entry.isInRecycleBinByMeta || entry.entry.uuid in knownPasswordOnly) return@mapNotNull null
                 entryToPasskey(entry.entry, databaseId, entry.groupPath, entry.groupUuid, bundle.resolutionContext)
                     ?.let { entry.entry.uuid to it }
             },
@@ -2619,13 +2573,14 @@ class KeePassKdbxService(
         drafts: List<takagi.ru.monica.keepass.KeePassMonicaPasswordDraft>,
         removedUuids: Set<UUID>,
         expectedRevisionToken: String,
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+        previousPasswords: KeePassMonicaPasswordProjection? = null,
+    ): Result<KeePassMonicaWorkspaceRead> = withContext(Dispatchers.IO) {
         try {
             require(drafts.isNotEmpty())
             require(drafts.map { it.uuid }.distinct().size == drafts.size)
             require(drafts.none { it.uuid in removedUuids }) { "An edited credential cannot also be removed" }
             drafts.forEach { validateNativeFieldNames(it.fields) }
-            mutateDatabase(databaseId, deferRemoteUpload = true) { loaded ->
+            val commit = commitDatabase(databaseId, deferRemoteUpload = true) { loaded ->
                 assertNativeRevision(expectedRevisionToken, loaded.nativeSession.value.revisionToken)
                 removedUuids.forEach { requireUniqueNativeEntry(loaded.nativeSession.value, it) }
                 var staged = loaded.keePassDatabase
@@ -2679,7 +2634,9 @@ class KeePassKdbxService(
                 }
                 MutationPlan(updatedDatabase = staged, result = Unit, deferredChanges = pending)
             }
-            Result.success(Unit)
+            // Project the actual committed object, outside the file lock. A later writer
+            // must never be mistaken for the result of this editor's transaction.
+            Result.success(projectMonicaWorkspace(commit.persisted, null, previousPasswords))
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
         } catch (error: Exception) { Result.failure(normalizeError(error)) }
     }
@@ -7061,7 +7018,19 @@ class KeePassKdbxService(
         checkWriteAuthorization: (() -> Unit)? = null,
         verifySourceBeforeWrite: Boolean = false,
         mutation: (LoadedDatabase) -> MutationPlan<T>
-    ): T {
+    ): T = commitDatabase(databaseId, forceSyncWrite, deferRemoteUpload, checkWriteAuthorization,
+        verifySourceBeforeWrite, mutation).result
+
+    private class DatabaseCommit<T>(val result: T, val persisted: LoadedDatabase)
+
+    private suspend fun <T> commitDatabase(
+        databaseId: Long,
+        forceSyncWrite: Boolean = false,
+        deferRemoteUpload: Boolean = false,
+        checkWriteAuthorization: (() -> Unit)? = null,
+        verifySourceBeforeWrite: Boolean = false,
+        mutation: (LoadedDatabase) -> MutationPlan<T>
+    ): DatabaseCommit<T> {
         val request = nativeRecordCountCache.capture(databaseId)
         val mutationContext = currentCoroutineContext()
         val checkMutation: () -> Unit = {
@@ -7078,7 +7047,7 @@ class KeePassKdbxService(
                 val loaded = getCachedLoadedDatabase(databaseId) ?: loadDatabase(databaseId)
                 checkMutation()
                 val plan = mutation(loaded)
-                writeDatabase(
+                val persisted = writeDatabase(
                     database = loaded.database,
                     credentials = loaded.credentials,
                     keePassDatabase = plan.updatedDatabase,
@@ -7089,9 +7058,10 @@ class KeePassKdbxService(
                     deferredChanges = if (deferRemoteUpload) requireNotNull(plan.deferredChanges) else null,
                     checkWriteAuthorization = checkMutation,
                     verifySourceBeforeWrite = verifySourceBeforeWrite,
+                    previousBrowser = loaded.nativeBrowser.takeIf { it.isInitialized() }?.value,
                 )
                 plan.afterWrite?.invoke(loaded.database, plan.updatedDatabase)
-                plan.result
+                DatabaseCommit(plan.result, persisted)
             } catch (e: Exception) {
                 invalidateLoadedDatabaseCache(databaseId)
                 if (e is CancellationException) throw e
@@ -7565,11 +7535,12 @@ class KeePassKdbxService(
         deferredChanges: List<KeePassChangeSet>? = null,
         checkWriteAuthorization: (() -> Unit)? = null,
         verifySourceBeforeWrite: Boolean = false,
-    ) {
+        previousBrowser: KeePassNativeBrowserSnapshot? = null,
+    ): LoadedDatabase {
         val recordCountScope = nativeRecordCountCache.capture(database.id)
         checkWriteAuthorization?.invoke()
         accessPolicy.requireWritable(database.id)
-        encodeDatabaseArtifact(keePassDatabase).use { artifact ->
+        return encodeDatabaseArtifact(keePassDatabase).use { artifact ->
             val encodedRevision = artifact.revision
             if (ENABLE_POST_WRITE_DECODE_VERIFICATION) {
                 decodeDatabase(
@@ -7641,6 +7612,7 @@ class KeePassKdbxService(
                 sourceEtag = resolvedSourceEtag,
                 sourceLastModified = resolvedSourceLastModified,
                 recordCountScope = recordCountScope,
+                previousBrowser = previousBrowser,
             )
         }
     }
@@ -7739,29 +7711,29 @@ class KeePassKdbxService(
         sourceEtag: String?,
         sourceLastModified: String?,
         recordCountScope: KeePassRecordCountCache.Scope,
-    ) {
+        previousBrowser: KeePassNativeBrowserSnapshot? = null,
+    ): LoadedDatabase {
         val nativeSession = nativeSessionCache.deferred(
             databaseId = database.id,
             sourceRevision = sourceRevision,
             database = keePassDatabase,
         )
-        cacheLoadedDatabase(
-            LoadedDatabase(
-                database = database,
-                credentials = credentials,
-                keePassDatabase = keePassDatabase,
-                nativeSession = nativeSession,
-                nativeBrowser = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-                    KeePassNativeBrowserBuilder.build(nativeSession.value)
-                },
-                projectionBundle = nativeProjectionBundleCache.deferred(nativeSession),
-                sourceEtag = sourceEtag,
-                sourceLastModified = sourceLastModified,
-                sourceSignature = currentSourceSignature(database),
-                sourceRevision = sourceRevision,
-            ),
-            recordCountScope,
+        val persisted = LoadedDatabase(
+            database = database,
+            credentials = credentials,
+            keePassDatabase = keePassDatabase,
+            nativeSession = nativeSession,
+            nativeBrowser = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+                KeePassNativeBrowserBuilder.build(nativeSession.value, previous = previousBrowser)
+            },
+            projectionBundle = nativeProjectionBundleCache.deferred(nativeSession),
+            sourceEtag = sourceEtag,
+            sourceLastModified = sourceLastModified,
+            sourceSignature = currentSourceSignature(database),
+            sourceRevision = sourceRevision,
         )
+        cacheLoadedDatabase(persisted, recordCountScope)
+        return persisted
     }
 
     private fun keePassPendingChangeRepository(): KeePassPendingChangeRepository {

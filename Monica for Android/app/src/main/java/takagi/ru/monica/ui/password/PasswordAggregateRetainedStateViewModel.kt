@@ -30,6 +30,7 @@ internal data class PasswordGroupingSnapshotKey(
     val sourceEntries: List<PasswordEntry>,
     val config: PasswordGroupingConfig,
     val scope: MdbxStackScope? = null,
+    val nativeRevision: Any? = null,
 )
 
 internal data class PasswordGroupingSnapshotSeed(
@@ -139,6 +140,7 @@ internal class PasswordAggregateRetainedState {
 private fun PasswordGroupingSnapshotKey.isCompatibleWith(
     other: PasswordGroupingSnapshotKey,
 ): Boolean {
+    if (nativeRevision != null || other.nativeRevision != null) return false
     if (scope != other.scope || sourceEntries != other.sourceEntries) return false
     return config.isStructurallyEqualTo(other.config)
 }

@@ -104,9 +104,20 @@ class KeePassListPresentationUiTest {
                 val row = previous.rows.first()
                 assertSame(store.filterScope(previous.rows, root), store.cachedScopeRows(previous, root))
                 assertTrue(store.filterScope(previous.rows, starred).isEmpty())
+                val beforeDetail = requireNotNull(model.readPasswordDetail(row.id))
+                beforeDetail.requireCurrent()
+                val unchanged = previous.rows.last()
                 val edited = requireNotNull(store.get(row.id, forEdit = true)).copy(title = "Saved revision", isFavorite = true)
                 val saved = store.save(id, listOf(edited), emptyMap()).single()
                 val current = store.presentationSnapshots.value.getValue(id)
+                assertTrue(runCatching { beforeDetail.requireCurrent() }.isFailure)
+                val detail = requireNotNull(model.readPasswordDetail(saved.id))
+                detail.requireCurrent()
+                assertSame(saved, detail.entry)
+                assertSame(current.customFields.getValue(saved.id), detail.fields)
+                assertSame(unchanged, current.rowsById.getValue(unchanged.id))
+                assertSame(previous.sourceBrowser.entries.last(), current.sourceBrowser.entries.last())
+                assertEquals(current.browser.sourceRevision, requireNotNull(store.resumeList(id)).browser.sourceRevision)
                 assertNull(store.cachedScopeRows(previous, root))
                 assertEquals(listOf(saved), store.cachedScopeRows(current, starred))
                 delay(2100)
@@ -214,6 +225,30 @@ class KeePassListPresentationUiTest {
             compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.kp_file_reload)).performClick()
             compose.waitUntil(30_000) { read?.snapshot != null && transition == null }
             assertArrayEquals(original, context.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
+        }
+    }
+
+    @Test fun clearingAnUnpublishedReadRejectsItsLateResult() = runBlocking {
+        KeePassDeleteInvestigationTest().scenario { _, service, id, _, uri ->
+            val store = KeePassMonicaPasswordStore(service)
+            val resolver = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+            takagi.ru.monica.utils.KeePassKdbxService.invalidateProcessCache(id)
+            resolver.call(uri, "block-read", uri.toString(), null)
+            val pending = async(Dispatchers.IO) { runCatching { store.refresh(id) } }
+            try {
+                withTimeout(10_000) {
+                    while (resolver.query(uri, arrayOf("read_blocked"), null, null, null)!!.use {
+                        check(it.moveToFirst())
+                        it.getInt(0) == 0
+                    }) delay(10)
+                }
+                store.clear(id)
+            } finally {
+                resolver.call(uri, "release-read", uri.toString(), null)
+            }
+            assertTrue(pending.await().isFailure)
+            assertNull(store.presentationSnapshots.value[id])
+            assertEquals(300, store.refresh(id).rows.size)
         }
     }
 

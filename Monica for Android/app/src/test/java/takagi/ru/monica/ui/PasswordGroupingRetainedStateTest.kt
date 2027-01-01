@@ -12,6 +12,17 @@ import takagi.ru.monica.ui.password.StackCardMode
 import takagi.ru.monica.viewmodel.CategoryFilter
 
 class PasswordGroupingRetainedStateTest {
+    @Test fun identicalRowsCannotReuseGroupingFromAnotherNativeRevision() {
+        val state = PasswordAggregateRetainedState()
+        val config = PasswordGroupingConfig(false, StackCardMode.AUTO, "smart", "strict", emptySet(), emptyMap(), "Untitled")
+        val key = PasswordGroupingSnapshotKey(emptyList(), config, nativeRevision = Any())
+        assertTrue(state.updateGroupingIfCurrent(state.currentGeneration(), key, emptyMap()))
+        assertTrue(state.groupingSeed(key).isExactMatch)
+        assertFalse(state.groupingSeed(key.copy(nativeRevision = Any())).hasSnapshot)
+        assertFalse(state.groupingSeed(key.copy(nativeRevision = null)).hasSnapshot)
+        assertFalse(state.groupingSeed(key.copy(config = config.copy(effectiveNoStackEntryIds = setOf(1)))).hasSnapshot)
+    }
+
     @Test fun searchReusesOnlyCurrentMdbxRowsWithinTheSameUnlockedSource() {
         val state = PasswordAggregateRetainedState()
         val scope = MdbxStackScope(CategoryFilter.MdbxDatabase(7), "source", 10, 11, 12)

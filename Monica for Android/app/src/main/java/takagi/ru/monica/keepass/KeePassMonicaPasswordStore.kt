@@ -1,6 +1,10 @@
 package takagi.ru.monica.keepass
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
+import takagi.ru.monica.repository.PasswordDetailSnapshot
+import takagi.ru.monica.utils.KeePassMonicaWorkspaceRead
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.CustomField
@@ -16,7 +20,6 @@ import takagi.ru.monica.repository.Mdbx2NativeReadSessions
 import takagi.ru.monica.security.SecurityManager
 import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.KeePassKdbxService
-import takagi.ru.monica.utils.KeePassEntryData
 import takagi.ru.monica.utils.KeePassGroupInfo
 import takagi.ru.monica.utils.KeePassCustomFieldData
 import takagi.ru.monica.utils.KeePassMonicaPasswordProjection
@@ -60,7 +63,9 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     ) {
         // UI cache keys identify this projection without keeping its decrypted rows alive.
         val presentationId = Any()
+        val needsPhotoHydration = secureItems.any { it.itemType == ItemType.BANK_CARD || it.itemType == ItemType.DOCUMENT }
         val rowsById by lazy { rows.associateBy { it.id } }
+        val rowsByUuid by lazy { rows.associateBy { it.keepassEntryUuid } }
         private val rootScope = KeePassPasswordNativeScope(browser.databaseId)
         private val rootRows by lazy { collectScopeRows(rootScope) }
 
@@ -93,6 +98,9 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
     }
 
     private val mutex = Mutex()
+    // clear() revokes in-flight reads even if there is no published snapshot yet.
+    // discardRevoked() only removes old generations and cannot cancel a fresh read.
+    private val readTokens = mutableMapOf<Long, Any>()
     private val snapshots = MutableStateFlow<Map<Long, Snapshot>>(emptyMap())
     val presentationSnapshots = snapshots.asStateFlow()
     private data class ListGrant(val version: Long, val generation: Long)
@@ -140,7 +148,9 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 _fileStates.value[databaseId]?.state == KeePassFileState.RELOAD_FAILED)) return null
         if (!listReady || selected.databaseId != databaseId ||
             !selected.isCurrent() || !isDatabaseAvailable(selected.databaseId)) return null
-        return currentSnapshot(selected.databaseId)
+        return currentSnapshot(selected.databaseId)?.takeIf {
+            service.isPublishedRevision(selected.databaseId, it.browser.sourceRevision)
+        }
     }
 
     @Synchronized
@@ -281,6 +291,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
 
     @Synchronized
     fun clear(databaseId: Long) {
+        readTokens.remove(databaseId)
         if (selection?.databaseId == databaseId) selectList(null)
         listAuthorizations.remove(databaseId)
         historyIdentities.entries.removeAll { it.value.entry.databaseId == databaseId }
@@ -377,41 +388,78 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         }
     }
 
-    private suspend fun load(databaseId: Long): Snapshot {
+    private suspend fun load(databaseId: Long): Snapshot = readAndPublish(databaseId) { previous ->
+        // A cache eviction can remove the encrypted photo even when the file is unchanged.
+        val reusable = previous?.takeUnless { it.needsPhotoHydration }
+        service.loadMonicaWorkspace(databaseId, reusable?.sourceBrowser, previous?.passwordProjection).getOrThrow()
+    }
+
+    private suspend fun commitPasswords(
+        databaseId: Long,
+        prepared: List<KeePassMonicaPasswordDraft>,
+        removed: Set<UUID>,
+        revision: String,
+    ): Snapshot = readAndPublish(databaseId) { previous ->
+        service.saveMonicaPasswordDrafts(databaseId, prepared, removed, revision, previous?.passwordProjection).getOrThrow()
+    }
+
+    /** Callers serialize reads and commits with the store mutex. Both publish one coherent revision. */
+    private suspend fun readAndPublish(
+        databaseId: Long,
+        readRevision: suspend (Snapshot?) -> KeePassMonicaWorkspaceRead,
+    ): Snapshot {
+        val token = synchronized(this) { readTokens.getOrPut(databaseId) { Any() } }
         val generation = SessionManager.lockGeneration.value
         val readGeneration = SecurityManager.dataReadGeneration.value
-        requireReadable(databaseId)
         val lockVersion = KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L
+        requireReadable(databaseId)
         val previous = currentSnapshot(databaseId)
-        // Card/document projections also restore encrypted photo files, which may
-        // be evicted without changing the original KDBX session. Keep rehydrating them.
-        val reusable = previous?.takeIf { snapshot -> snapshot.secureItems.none {
-            it.itemType == ItemType.BANK_CARD || it.itemType == ItemType.DOCUMENT
-        } }
-        val read = service.loadMonicaWorkspace(databaseId, reusable?.sourceBrowser, previous?.passwordProjection).getOrThrow()
-        val workspace = read.workspace
-        if (workspace == null) {
+        val read = readRevision(previous)
+        currentCoroutineContext().ensureActive()
+        check(read.sourceBrowser.databaseId == databaseId)
+        val snapshot = if (read.workspace == null) {
+            checkNotNull(previous).also { check(it.sourceBrowser === read.sourceBrowser) }
+        } else {
+            requireReadable(databaseId)
+            buildSnapshot(read, previous, generation, readGeneration, lockVersion)
+        }
+        currentCoroutineContext().ensureActive()
+        return SessionManager.publishAtGeneration(generation) {
             synchronized(this) {
                 requireReadable(databaseId)
-                check(SessionManager.lockGeneration.value == generation && (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
-                check(SecurityManager.dataReadGeneration.value == readGeneration)
-                check(previous != null && snapshots.value[databaseId] === previous) { "KeePass snapshot was invalidated while reading" }
-                return previous
+                check(readTokens[databaseId] === token) { "KeePass snapshot invalidated" }
+                check(snapshot.isCurrent()) { "KeePass database was locked while reading" }
+                check(service.isPublishedRevision(databaseId, snapshot.browser.sourceRevision)) {
+                    "KeePass revision superseded"
+                }
+                if (snapshot !== previous) {
+                    snapshots.update { it + (databaseId to snapshot) }
+                    _fileStates.update { if (databaseId in it) it else it + (databaseId to KeePassFileNotice(KeePassFileState.READY)) }
+                }
+                snapshot
             }
-        }
+        } ?: error("Monica locked while reading KeePass database")
+    }
+
+    private fun buildSnapshot(
+        read: KeePassMonicaWorkspaceRead,
+        previous: Snapshot?,
+        generation: Long,
+        readGeneration: Long,
+        lockVersion: Long,
+    ): Snapshot {
+        val workspace = requireNotNull(read.workspace)
+        val databaseId = read.sourceBrowser.databaseId
+        check(workspace.sessionRevision == read.sourceBrowser.sourceRevision.sha256) { "KeePass database changed while reading" }
         val browser = read.sourceBrowser.copy(passwordEntryUuids = workspace.passwords.asSequence()
             .filterNot { it.isInRecycleBin }.map { UUID.fromString(it.entryUuid) }.toHashSet())
-        check(workspace.sessionRevision == browser.sourceRevision.sha256) { "KeePass database changed while reading" }
-        check(SessionManager.lockGeneration.value == generation && (KeePassKdbxService.nativeLockVersions.value[databaseId] ?: 0L) == lockVersion) { "KeePass database was locked while reading" }
-        requireReadable(databaseId)
         val tagsById = mutableMapOf<Long, List<String>>()
         val custom = linkedMapOf<Long, List<CustomField>>()
         val parentGroupsById = mutableMapOf<Long, KeePassNativeGroupIdentity>()
         // The service retains the exact source object only for unchanged entries, with
         // the same group and no REF dependencies. Resolve cross-row links afresh below.
-        val prior = previous?.takeIf { takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB }
-        val priorSources = prior?.passwordProjection?.passwords?.associateBy { it.entryUuid }.orEmpty()
-        val priorRows = prior?.rows?.associateBy { it.keepassEntryUuid }.orEmpty()
+        val priorSources = previous?.passwordProjection?.byUuid.orEmpty()
+        val priorRows = previous?.rowsByUuid.orEmpty()
         val rows = workspace.passwords.filterNot { it.isInRecycleBin }.map { source ->
             val uuid = UUID.fromString(requireNotNull(source.entryUuid))
             val identity = KeePassNativeEntryIdentity(databaseId, uuid)
@@ -427,30 +475,12 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
                 record.field("MonicaSsoRefEntryUuid")?.displayValue.isNullOrBlank() &&
                 record.field("MonicaBoundNoteUuid")?.displayValue.isNullOrBlank()
             ) {
-                custom[id] = requireNotNull(prior).customFields.getValue(id)
+                custom[id] = requireNotNull(previous).customFields.getValue(id)
                 return@map unchanged
             }
-            val occurrences = mutableMapOf<String, Int>()
-            custom[id] = source.customFields.filterNot { !it.fromPortableField && it.title in UI_FIELDS }.mapIndexed { index, field ->
-                val count = occurrences.getOrDefault(field.title, 0)
-                occurrences[field.title] = count + 1
-                val slot = if (count == 0) "field:${field.title}" else "repeat-field:$count:${field.title}"
-                CustomField(id = auxiliaryId(identity, slot), entryId = id, title = field.title,
-                    value = field.value, isProtected = field.isProtected, sortOrder = index)
-            }.let { fields -> previous?.customFields?.get(id)?.takeIf { it == fields } ?: fields }
-            source.toRow(id, databaseId).copy(
-                isFavorite = record.field("MonicaIsFavorite")?.displayValue.equals("true", true),
-                passwordGroupId = record.field("MonicaPasswordGroupId")?.displayValue?.takeIf(String::isNotBlank),
-                replicaGroupId = record.field("MonicaReplicaGroupId")?.displayValue?.takeIf(String::isNotBlank),
-                customIconType = record.field("MonicaCustomIconType")?.displayValue ?: "NONE",
-                customIconValue = record.field("MonicaCustomIconValue")?.displayValue?.takeIf(String::isNotBlank),
-                isArchived = record.field("MonicaIsArchived")?.displayValue.equals("true", true),
-                sortOrder = record.field("MonicaSortOrder")?.displayValue?.toIntOrNull() ?: 0,
-                isGroupCover = record.field("MonicaIsGroupCover")?.displayValue.equals("true", true),
-                boundNoteId = record.field("MonicaBoundNoteId")?.displayValue?.toLongOrNull(),
-                categoryId = record.field("MonicaCategoryId")?.displayValue?.toLongOrNull(),
-                passkeyBindings = record.field("MonicaPasskeyBindings")?.displayValue.orEmpty(),
-            )
+            val fields = source.presentationFields(id) { slot -> auxiliaryId(identity, slot) }
+            custom[id] = previous?.customFields?.get(id)?.takeIf { it == fields } ?: fields
+            source.presentationRow(id, databaseId, record)
         }
         val secureRows = workspace.secureItems.filterNot { it.isInRecycleBin }.map { source ->
             val identity = KeePassNativeEntryIdentity(databaseId, UUID.fromString(source.item.keepassEntryUuid))
@@ -471,31 +501,12 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             synchronized(this) { passkeyIdentities[id] = identity }
             row.copy(id = id)
         }
-        val previousRows = previous?.rowsById.orEmpty()
-        val presentedRows = rows.map { row ->
-            if (row === previousRows[row.id]) return@map row
-            val record = browser.entriesByIdentity[KeePassNativeEntryIdentity(databaseId, UUID.fromString(row.keepassEntryUuid))]!!.single()
-            val ssoUuid = record.field("MonicaSsoRefEntryUuid")?.displayValue?.takeIf(String::isNotBlank)
-            val noteUuid = record.field("MonicaBoundNoteUuid")?.displayValue?.takeIf(String::isNotBlank)
-            val legacySso = row.ssoRefEntryId?.let { legacyId -> workspace.passwords.singleOrNull { it.monicaLocalId == legacyId }?.entryUuid }
-            row.copy(ssoRefEntryId = (ssoUuid ?: legacySso)?.let { uuid -> rows.singleOrNull { it.keepassEntryUuid == uuid }?.id } ?: row.ssoRefEntryId,
-                boundNoteId = noteUuid?.let { uuid -> secureRows.singleOrNull { it.itemType == ItemType.NOTE && it.keepassEntryUuid == uuid }?.id } ?: row.boundNoteId)
-                .let { updated -> previousRows[row.id]?.takeIf { it == updated } ?: updated }
-        }
+        val presentedRows = resolveKeePassRowLinks(browser, workspace.passwords, rows, secureRows, previous?.rowsById.orEmpty())
         return Snapshot(browser, presentedRows, custom, secureRows, lockVersion, generation, passkeys,
             read.sourceBrowser, read.passwordProjection, tagsById, parentGroupsById, readGeneration = readGeneration,
-            groups = if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) workspace.groups else emptyList(),
+            groups = workspace.groups,
         ).also { snapshot ->
             snapshot.prepareListRows(previous)
-            SessionManager.publishAtGeneration(generation) {
-                synchronized(this) {
-                    requireReadable(databaseId)
-                    check(SecurityManager.dataReadGeneration.value == readGeneration)
-                    check(snapshot.isCurrent()) { "KeePass database was locked while reading" }
-                    snapshots.update { it + (databaseId to snapshot) }
-                    _fileStates.update { if (databaseId in it) it else it + (databaseId to KeePassFileNotice(KeePassFileState.READY)) }
-                }
-            } ?: error("Monica locked while reading KeePass database")
         }
     }
 
@@ -519,6 +530,20 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val snapshot = snapshots.value[identity.databaseId] ?: return null
         if (!snapshot.isCurrent()) return null
         snapshot.rowsById[id]?.also { if (forEdit) drafts.beginEdit(id, snapshot) }
+    }
+
+    /** Read both halves under one lock. The validator captures only the revision identity. */
+    fun detail(id: Long): PasswordDetailSnapshot? = synchronized(this) {
+        val databaseId = identities[id]?.databaseId ?: return null
+        val snapshot = currentSnapshot(databaseId) ?: return null
+        val row = snapshot.rowsById[id] ?: return null
+        val revision = snapshot.presentationId
+        val sourceRevision = snapshot.browser.sourceRevision
+        if (!service.isPublishedRevision(databaseId, sourceRevision)) return null
+        PasswordDetailSnapshot(row, snapshot.customFields[id].orEmpty(), requireCurrent = {
+            check(currentSnapshot(databaseId)?.presentationId === revision &&
+                service.isPublishedRevision(databaseId, sourceRevision)) { "KeePass detail is out of date" }
+        })
     }
 
     /** All credentials loaded by one editor share the primary entry's opening revision. */
@@ -712,8 +737,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             }
             // Preserve revision checks, recovery copies and atomic replacement of this file.
             // Do not publish an editor draft here: a stale open editor must remain stale.
-            service.saveMonicaPasswordDrafts(databaseId, prepared, emptySet(), snapshot.browser.sourceRevision.sha256).getOrThrow()
-            load(databaseId)
+            commitPasswords(databaseId, prepared, emptySet(), snapshot.browser.sourceRevision.sha256)
         }
         ids.size
     }
@@ -803,11 +827,14 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         val removed = synchronized(this) { removedIds.map {
             requireNotNull(identities[it]).also { identity -> check(identity.databaseId == databaseId) }.entryUuid
         }.toSet() }
-        service.saveMonicaPasswordDrafts(databaseId, prepared, removed, revision).getOrThrow()
-        val after = load(databaseId)
+        val after = commitPasswords(databaseId, prepared, removed, revision)
         return prepared.map { draft ->
-            val id = idFor(KeePassNativeEntryIdentity(databaseId, draft.uuid))
-            requireNotNull(after.rowsById[id]).also { synchronized(this) { drafts[id] = after } }
+            val saved = requireNotNull(after.rowsByUuid[draft.uuid.toString()])
+            synchronized(this) {
+                check(isPublished(after)) { "KeePass save was revoked" }
+                drafts[saved.id] = after
+            }
+            saved
         }
     }
 
@@ -886,17 +913,6 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         check(synchronized(this) { identities[id] == null }) { "KeePass UI identity collision" }
         return id
     }
-
-    private fun KeePassEntryData.toRow(id: Long, databaseId: Long) = PasswordEntry(
-        id = id, title = title, username = username, password = password, website = url, notes = notes,
-        appPackageName = appPackageName, appName = appName, email = email, phone = phone,
-        addressLine = addressLine, city = city, state = state, zipCode = zipCode, country = country,
-        creditCardNumber = creditCardNumber, creditCardHolder = creditCardHolder, creditCardExpiry = creditCardExpiry, creditCardCVV = creditCardCVV,
-        sshKeyData = sshKeyData, authenticatorKey = authenticatorKey, loginType = loginType, ssoProvider = ssoProvider,
-        ssoRefEntryId = ssoRefEntryId, wifiMetadata = wifiMetadata,
-        keepassDatabaseId = databaseId, keepassEntryUuid = entryUuid, keepassGroupPath = groupPath, keepassGroupUuid = groupUuid,
-        createdAt = Date(createdAtMillis ?: 0L), updatedAt = Date(updatedAtMillis ?: 0L),
-    )
 
     companion object {
         private const val ID_BASE = 0x4000000000000000L

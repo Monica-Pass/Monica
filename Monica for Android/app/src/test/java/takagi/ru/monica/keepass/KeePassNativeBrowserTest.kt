@@ -166,6 +166,26 @@ class KeePassNativeBrowserTest {
         assertEquals("Referenced title", browser.entries.last().field("UserName")?.displayValue)
     }
 
+    @Test
+    fun `incremental browser reuses immutable records and resolves references against the new revision`() {
+        val plain = entry("Unchanged")
+        val target = entry("Before")
+        val first = database().modifyParentGroup { copy(entries = listOf(plain, target)) }
+        val before = KeePassNativeBrowserBuilder.build(session(first))
+        val updated = target.copy(fields = EntryFields.of("Title" to EntryValue.Plain("After")))
+        val second = first.modifyParentGroup { copy(entries = listOf(plain, updated)) }
+        val after = KeePassNativeBrowserBuilder.build(session(second), previous = before)
+        assertSame(before.entries.first(), after.entries.first())
+        assertEquals("After", after.entries.last().title)
+        val shortcut = entry("Shortcut", "UserName" to EntryValue.Plain("{REF:T@I:${target.uuid}}"))
+        val withRef = first.modifyParentGroup { copy(entries = listOf(shortcut, target)) }
+        val oldRef = KeePassNativeBrowserBuilder.build(session(withRef))
+        val changed = withRef.modifyParentGroup { copy(entries = listOf(shortcut, updated)) }
+        val refreshed = KeePassNativeBrowserBuilder.build(session(changed), previous = oldRef)
+        assertEquals("Before", oldRef.entries.first().field("UserName")?.displayValue)
+        assertEquals("After", refreshed.entries.first().field("UserName")?.displayValue)
+    }
+
     private fun database(): KeePassDatabase = KeePassDatabase.Ver4x.create(
         rootName = "Root",
         meta = Meta(generator = "Monica native browser test", name = "Native browser"),

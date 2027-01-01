@@ -1463,6 +1463,7 @@ class PasswordViewModel internal constructor(
     fun hasOwnershipConflict(entry: PasswordEntry): Boolean = entry.hasOwnershipConflict()
 
     internal suspend fun readPasswordDetail(id: Long): takagi.ru.monica.repository.PasswordDetailSnapshot? {
+        if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(id)) return monicaKeePassStore?.detail(id)
         repository.readMdbxPasswordDetail(id)?.let { return it }
         val entry = getRawPasswordEntryById(id) ?: return null
         return takagi.ru.monica.repository.PasswordDetailSnapshot(entry, getCustomFieldsByEntryIdSync(id))

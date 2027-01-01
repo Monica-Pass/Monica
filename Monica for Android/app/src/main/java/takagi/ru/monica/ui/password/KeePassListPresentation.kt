@@ -1,5 +1,9 @@
 package takagi.ru.monica.ui.password
 
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.EnterExitState
+import androidx.lifecycle.LifecycleOwner
+import takagi.ru.monica.ui.LocalAnimatedVisibilityScope
 import takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -86,16 +90,15 @@ internal fun rememberKeePassListRead(
         val selection = store.selectList(databaseId) ?: return@LaunchedEffect
         if (databaseId == null || locked) return@LaunchedEffect
         try {
-            withContext(Dispatchers.IO) { store.refresh(databaseId) }
+            // Returning to an already verified selection can consume the committed revision.
+            // Explicit retries, evictions and session changes still go through the reader.
+            val resumed = if (retry == 0) store.resumeList(databaseId) else null
+            if (resumed == null || resumed.needsPhotoHydration) {
+                withContext(Dispatchers.IO) { store.refresh(databaseId) }
+            }
             ensureActive()
             if (currentRequest !== request || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
-            if (store.finishListRead(selection, success = true)) {
-                completed = selection
-                if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) {
-                    // The verified workspace already contains the folders for this exact revision.
-                    store.resumeList(databaseId, selection)?.let { localViewModel.publishListGroups(databaseId, it.groups) }
-                } else localViewModel.refreshGroups(databaseId)
-            }
+            if (store.finishListRead(selection, success = true)) completed = selection
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) {
             ensureActive()
@@ -126,12 +129,25 @@ internal fun rememberKeePassListRead(
             icon = Icons.Default.Lock,
         )
     }
-    return KeePassListRead(databaseId,
-        snapshots[databaseId]?.takeIf {
-            visible && !locked && !failed && store?.resumeList(databaseId, completed) === it &&
-                readGeneration == SecurityManager.dataReadGeneration.value && foreground == Mdbx2NativeReadSessions.foregroundSession.value &&
-                it.appGeneration == generation && it.lockVersion == (versions[databaseId] ?: 0L)
-        },
+    // Prepare the returning list during its entrance, using only the same verified
+    // foreground selection. New reads, unlocks and file actions still require RESUMED.
+    val navigation = LocalAnimatedVisibilityScope.current?.transition
+    val host = (LocalActivity.current as? LifecycleOwner)?.lifecycle
+    val entering = databaseId != null && unlocked && foreground != null &&
+        lifecycleState == Lifecycle.State.STARTED && navigation?.targetState == EnterExitState.Visible &&
+        host?.currentStateAsState()?.value == Lifecycle.State.RESUMED
+    val verified = snapshots[databaseId]?.takeIf {
+        (visible || entering) && !locked && !failed && store?.resumeList(databaseId, completed) === it &&
+            readGeneration == SecurityManager.dataReadGeneration.value && foreground == Mdbx2NativeReadSessions.foregroundSession.value &&
+            it.appGeneration == generation && it.lockVersion == (versions[databaseId] ?: 0L)
+    }
+    LaunchedEffect(verified?.presentationId, localViewModel, visible) {
+        if (verified != null && store?.resumeList(databaseId, completed) === verified &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            localViewModel.publishListGroups(verified.browser.databaseId, verified.groups)
+        }
+    }
+    return KeePassListRead(databaseId, verified,
         versions, generation, visible, locked, failed,
         retry = { retry++ }, unlock = { showUnlock = true }, readGeneration = readGeneration, foreground = foreground)
 }

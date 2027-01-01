@@ -581,6 +581,10 @@ fun PasswordDetailScreen(
             rows.mapNotNull { row ->
                 if (row.id == seed?.entry?.id) seed else {
                     val previous = cached[row.id]
+                    if (takagi.ru.monica.keepass.KeePassMonicaPasswordStore.isUiId(row.id) &&
+                        previous != null && runCatching { previous.requireCurrent() }.isSuccess) {
+                        return@mapNotNull previous
+                    }
                     val projected = takagi.ru.monica.repository.MdbxNativeReference.decode(row.mdbxNativeRef)
                     val loaded = takagi.ru.monica.repository.MdbxNativeReference.decode(previous?.entry?.mdbxNativeRef)
                     if (row.isMdbxEntry() && previous != null && loaded != null &&

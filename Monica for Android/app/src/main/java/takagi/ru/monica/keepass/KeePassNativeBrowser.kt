@@ -174,6 +174,7 @@ internal data class KeePassNativeEntryRecord(
 internal object KeePassNativeBrowserBuilder {
     fun build(
         session: KeePassNativeSession,
+        previous: KeePassNativeBrowserSnapshot? = null,
         resolutionContextBuilder: (Iterable<Entry>) -> takagi.ru.monica.utils.KeePassEntryResolutionContext =
             KeePassFieldReferenceResolver::buildContext
     ): KeePassNativeBrowserSnapshot {
@@ -255,11 +256,21 @@ internal object KeePassNativeBrowserBuilder {
             )
         }
 
+        // Reuse only immutable, self-contained records. References, history, icons and
+        // binaries depend on the new revision's resolution context or resource pools.
+        val reusable = previous?.takeIf { it.databaseId == session.databaseId && resolutionContext == null }
         val entryOccurrence = mutableMapOf<KeePassNativeEntryIdentity, Int>()
         val entries = session.entryNodes.map { node ->
             val occurrenceIndex = entryOccurrence.getOrDefault(node.identity, 0)
             entryOccurrence[node.identity] = occurrenceIndex + 1
             val isTemplate = node.parentGroup in templateGroups || isTemplateEntry(node.entry)
+            val prior = reusable?.entriesByIdentity?.get(node.identity)?.singleOrNull()
+            if (prior != null && prior.nativeEntry === node.entry && node.identity !in session.duplicateEntryIdentities &&
+                prior.parentGroup == node.parentGroup && prior.legacyGroupPath == node.legacyGroupPath &&
+                prior.isInRecycleBin == node.isInRecycleBin && isTemplate == (prior.kind == KeePassNativeEntryKind.TEMPLATE) &&
+                prior.customIconUuid == null && prior.attachments.isEmpty() && prior.history.isEmpty()) {
+                return@map prior
+            }
             node.entry.toRecord(
                 identity = node.identity,
                 occurrenceIndex = occurrenceIndex,
@@ -326,8 +337,10 @@ internal object KeePassNativeBrowserBuilder {
                     binary = binaryPool[reference.hash]
                 )
             },
-            history = history.mapIndexed { index, version ->
-                version.toHistoryVersion(index, resolutionContext, binaryPool, customIcons)
+            history = if (history.isEmpty()) emptyList() else DeferredHistory(history.size) {
+                history.mapIndexed { index, version ->
+                    version.toHistoryVersion(index, resolutionContext, binaryPool, customIcons)
+                }
             },
             tags = tags.toList(),
             customData = customData.toMap(),
@@ -343,6 +356,15 @@ internal object KeePassNativeBrowserBuilder {
             qualityCheck = qualityCheck,
             nativeEntry = this
         )
+    }
+
+    /** Counts and availability are cheap. Materialize this entry's versions on first access. */
+    private class DeferredHistory(
+        override val size: Int,
+        project: () -> List<KeePassNativeHistoryVersion>,
+    ) : AbstractList<KeePassNativeHistoryVersion>() {
+        private val versions by lazy(project)
+        override fun get(index: Int): KeePassNativeHistoryVersion = versions[index]
     }
 
     private fun Entry.toHistoryVersion(

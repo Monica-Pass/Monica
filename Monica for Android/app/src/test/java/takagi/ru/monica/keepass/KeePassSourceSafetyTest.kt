@@ -159,10 +159,12 @@ class KeePassSourceSafetyTest {
         assertTrue(preparation.lineSequence().any {
             it.trim() == "val expectedVersion = syncState?.remoteEtag ?: syncState?.remoteVersionToken"
         })
-        assertTrue(preparation.contains("fileSource.prepareWrite(expectedVersion)"))
+        assertTrue(preparation.contains("fileSource.prepareWrite(expectedVersion, syncState?.baseHash) { checkSyncRegistration(scope, database) }"))
+        assertTrue(preparation.contains("val (decoded, preparedVersion) = coroutineScope"))
+        assertTrue(preparation.contains("local to (prepared?.await() ?: expectedVersion)"))
         assertEquals(
             listOf("workingBytes", "workingHash", "syncState?.baseHash",
-                "expectedVersion", "remoteSource.itemId", "strings"),
+                "preparedVersion", "remoteSource.itemId", "strings"),
             writeArguments(worker)
         )
     }

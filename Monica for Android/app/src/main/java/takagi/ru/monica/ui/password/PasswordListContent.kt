@@ -565,17 +565,7 @@ fun PasswordListContent(
             }
         }
     }
-    val useVerifiedFolders = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB && nativeScope != null
-    val keepassGroupsForSelectedDbFlow = remember(selectedKeePassDatabaseId, localKeePassViewModel, useVerifiedFolders) {
-        selectedKeePassDatabaseId?.let { databaseId ->
-            if (useVerifiedFolders) localKeePassViewModel.cachedGroups(databaseId)
-            else localKeePassViewModel.getGroups(databaseId)
-        } ?: kotlinx.coroutines.flow.flowOf(emptyList())
-    }
-    val keepassGroupsForSelectedDb = key(selectedKeePassDatabaseId) {
-        if (useVerifiedFolders && snapshot == null) emptyList()
-        else keepassGroupsForSelectedDbFlow.collectAsState(initial = snapshot?.groups.orEmpty()).value
-    }
+    val keepassGroupsForSelectedDb = snapshot?.groups.orEmpty()
     val isKeePassDatabaseView = selectedKeePassDatabaseId != null
     val selectedKeePassDatabase = remember(selectedKeePassDatabaseId, keepassDatabases) {
         selectedKeePassDatabaseId?.let { databaseId ->
@@ -1341,37 +1331,22 @@ fun PasswordListContent(
         visiblePasswordEntries,
         manualAggregateStackBuildResult.stackedPasswordIds
     ) {
-        visiblePasswordEntries.filter { it.id !in manualAggregateStackBuildResult.stackedPasswordIds }
+        val stacked = manualAggregateStackBuildResult.stackedPasswordIds
+        if (stacked.isEmpty()) visiblePasswordEntries else visiblePasswordEntries.filter { it.id !in stacked }
     }
-    val groupingSnapshotKey = remember(visiblePasswordsForAutoGrouping, groupingConfig, stackScope) {
+    val groupingSnapshotKey = remember(visiblePasswordsForAutoGrouping, groupingConfig, stackScope, snapshot?.presentationId) {
         PasswordGroupingSnapshotKey(
             sourceEntries = visiblePasswordsForAutoGrouping,
             config = groupingConfig,
             scope = stackScope,
+            nativeRevision = snapshot?.presentationId,
         )
     }
     val groupSource = remember(
-        nativeScope?.databaseId, nativeListRead.readGeneration, nativeListRead.foreground,
+        nativeScope?.databaseId, snapshot?.presentationId, nativeListRead.readGeneration, nativeListRead.foreground,
         selectedMdbxDatabaseId, stackScope?.activePath, stackScope?.lockGeneration,
         stackScope?.readGeneration, canReadGroups,
     ) { Any() }
-    val initialRetainedGroupingSeed = remember(groupSource) {
-        // The retained grouping is safe to show while metadata is being refreshed:
-        // the input snapshot still carries the previous complete list and the
-        // async computation below will replace it once the current data is ready.
-        if (canReadGroups) retainedState.groupingSeed(groupingSnapshotKey)
-            .takeIf { nativeScope == null || it.isExactMatch } else null
-    }
-    // Keep the last complete grouping visible while a new folder is being calculated. Resetting
-    // this state with groupingSnapshotKey causes a full-screen loading flash on every folder hop.
-    var groupedPasswords by remember(groupSource) {
-        mutableStateOf(initialRetainedGroupingSeed?.groups.orEmpty())
-    }
-    var completedGroupingSnapshotKey by remember(groupSource) {
-        mutableStateOf(
-            if (initialRetainedGroupingSeed?.hasSnapshot == true) groupingSnapshotKey else null
-        )
-    }
     // A small verified file or narrow search can use the worker's grouping rules in this frame.
     val groupImmediately = (nativeRows != null || selectedMdbxDatabaseId != null && searchQuery.isNotBlank()) &&
         hasManualStackMetadataForCurrentInputs && visiblePasswordsForAutoGrouping.size <= 8 &&
@@ -1383,64 +1358,18 @@ fun PasswordListContent(
     val immediateGroups = remember(groupingSnapshotKey, groupImmediately) {
         if (groupImmediately) buildGroupedPasswordsForEntries(visiblePasswordsForAutoGrouping, groupingConfig) else null
     }
-    val hasGroupedPasswordsReadyForCurrentInputs = immediateGroups != null ||
-        (hasManualStackMetadataForCurrentInputs && completedGroupingSnapshotKey == groupingSnapshotKey)
-    LaunchedEffect(groupingSnapshotKey, hasManualStackMetadataForCurrentInputs, groupImmediately, groupSource) {
-        val generation = retainedState.currentGeneration()
-        val sourceEntries = visiblePasswordsForAutoGrouping
-        if (!hasManualStackMetadataForCurrentInputs) return@LaunchedEffect
-        if (immediateGroups != null) {
-            groupedPasswords = immediateGroups
-            completedGroupingSnapshotKey = groupingSnapshotKey
-            retainedState.updateGroupingIfCurrent(generation, groupingSnapshotKey, immediateGroups)
-            return@LaunchedEffect
-        }
-        val retainedSeed = aggregateRetainedStateViewModel.retainedState.groupingSeed(groupingSnapshotKey)
-        if (retainedSeed.hasSnapshot && (nativeScope == null || retainedSeed.isExactMatch)) {
-            groupedPasswords = retainedSeed.groups
-            completedGroupingSnapshotKey = groupingSnapshotKey
-            // Compatible snapshots may still have outdated manual-stack metadata.
-            // Only the exact input/configuration match can skip the background work.
-            if (retainedSeed.isExactMatch) return@LaunchedEffect
-        }
-        if (sourceEntries.isEmpty()) {
-            groupedPasswords = emptyMap()
-            completedGroupingSnapshotKey = groupingSnapshotKey
-            aggregateRetainedStateViewModel.retainedState.updateGroupingIfCurrent(
-                expectedGeneration = generation,
-                key = groupingSnapshotKey,
-                groups = emptyMap(),
-            )
-            return@LaunchedEffect
-        }
-        val expandedFile = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
-            (nativeRows != null || selectedMdbxDatabaseId != null)
-        val computedGroups = withContext(Dispatchers.Default) {
-            // Website normalization, project matching and sorting must not run during composition.
-            if (expandedFile) {
-                tryGroupExpandedProjects(sourceEntries, groupingConfig)?.let { return@withContext it }
-            }
-            buildGroupedPasswordsForEntries(sourceEntries, groupingConfig)
-        }
-        if (generation != retainedState.currentGeneration()) return@LaunchedEffect
-        groupedPasswords = computedGroups
-        completedGroupingSnapshotKey = groupingSnapshotKey
-        aggregateRetainedStateViewModel.retainedState.updateGroupingIfCurrent(
-            expectedGeneration = generation,
-            key = groupingSnapshotKey,
-            groups = computedGroups,
-        )
-    }
-
-    val groupedPasswordsForRender = immediateGroups ?: remember(
-        groupedPasswords,
-        hasGroupedPasswordsReadyForCurrentInputs,
-    ) {
-        resolvePasswordGroupsForRender(
-            groupedPasswords = groupedPasswords,
-            hasGroupedPasswordsReadyForCurrentInputs = hasGroupedPasswordsReadyForCurrentInputs,
-        )
-    }
+    val grouping = rememberPasswordGrouping(
+        source = groupSource,
+        inputs = groupingSnapshotKey,
+        retained = retainedState,
+        canRead = canReadGroups && (nativeScope == null || snapshot != null),
+        metadataReady = hasManualStackMetadataForCurrentInputs,
+        immediate = immediateGroups,
+        useExpandedProjects = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
+            (nativeRows != null || selectedMdbxDatabaseId != null),
+    )
+    val groupedPasswordsForRender = grouping.groups
+    val hasGroupedPasswordsReadyForCurrentInputs = grouping.isExactMatch
 
     val shouldRenderPasswordGroups = remember(aggregateUiState.displayedContentTypes) {
         PasswordPageContentType.PASSWORD in aggregateUiState.displayedContentTypes ||
@@ -1457,7 +1386,7 @@ fun PasswordListContent(
     }
     // 首次进入页面后保持稳定态，避免目录切换/返回父级时重复触发首帧门控
     var hasCompletedInitialPasswordListStabilization by rememberSaveable {
-        mutableStateOf(initialRetainedGroupingSeed?.hasSnapshot == true)
+        mutableStateOf(grouping.hasSnapshot)
     }
     val initialRenderState = remember(
         hasCompletedInitialPasswordListStabilization,

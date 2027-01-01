@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.*
@@ -124,11 +125,15 @@ class VaultProjectCardTest {
             }
         }
         compose.onNodeWithTag("password_content_editor").performScrollToNode(hasTestTag("password_editor_add_password"))
-        compose.onNodeWithTag("password_editor_add_password").performClick()
+        // The floating add-account action can overlap this row at large font scales.
+        // Invoke the add-password action on the existing account explicitly.
+        compose.onNodeWithTag("password_editor_add_password").performScrollTo().assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("password_credential_editor_bar").assertDoesNotExist()
         compose.onNodeWithTag("password_content_editor").performScrollToNode(hasTestTag("password_editor_value_1"))
         compose.onNodeWithTag("password_editor_value_1").performTextReplacement("second-synthetic")
         Espresso.closeSoftKeyboard()
-        compose.onNodeWithTag("password_editor_save").performClick()
+        compose.onNodeWithTag("password_editor_save").assertIsEnabled().performClick()
         compose.waitUntil(30_000) { savedId != null }
         val stored = runBlocking { db.passwordEntryDao().getAllPasswordEntriesSync() }.sortedBy { it.id }
         assertEquals(2, stored.size)
