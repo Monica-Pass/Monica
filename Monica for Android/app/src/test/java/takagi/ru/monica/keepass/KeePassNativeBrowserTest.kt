@@ -186,6 +186,35 @@ class KeePassNativeBrowserTest {
         assertEquals("After", refreshed.entries.first().field("UserName")?.displayValue)
     }
 
+    @Test
+    fun rootGroupingOnlyPreparesRequestedRowsFromTheNewRevision() = kotlinx.coroutines.runBlocking {
+        val browser = KeePassNativeBrowserBuilder.build(session(database()))
+        val scope = KeePassPasswordNativeScope(browser.databaseId)
+        fun snapshot(title: String) = KeePassMonicaPasswordStore.Snapshot(
+            browser = browser,
+            rows = listOf(takagi.ru.monica.data.PasswordEntry(
+                id = 1L, title = title, username = "test", password = "unused", website = "",
+                keepassDatabaseId = browser.databaseId,
+            )),
+            customFields = emptyMap(), secureItems = emptyList(), lockVersion = 0, appGeneration = 0,
+            passkeys = emptyList(), tagsById = emptyMap(), readGeneration = 0,
+            parentGroupsById = mapOf(1L to browser.rootGroup.identity),
+        )
+        val first = snapshot("before")
+        first.prepareListRows(null) { error("Initial read must not wait for grouping") }
+        val oldRows = first.scopeRows(scope)
+        first.requestRootProjects(oldRows)
+        val saved = snapshot("after")
+        saved.prepareListRows(first) { rows -> rows.groupBy { it.title } }
+        val current = saved.scopeRows(scope)
+        assertSame(current.single(), saved.projectsFor(current)?.get("after")?.single())
+        assertEquals(null, saved.projectsFor(oldRows))
+        assertEquals(null, saved.projectsFor(current.toList()))
+        saved.requestRootProjects(current)
+        saved.requestRootProjects(null)
+        snapshot("filtered").prepareListRows(saved) { error("Ineligible list must not request grouping") }
+    }
+
     private fun database(): KeePassDatabase = KeePassDatabase.Ver4x.create(
         rootName = "Root",
         meta = Meta(generator = "Monica native browser test", name = "Native browser"),

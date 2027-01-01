@@ -2,6 +2,7 @@ package takagi.ru.monica.ui
 
 import takagi.ru.monica.data.PasswordEntry
 import takagi.ru.monica.ui.password.StackCardMode
+import takagi.ru.monica.ui.password.WebsiteStackMatchMode
 import takagi.ru.monica.ui.password.getGroupKeyForMode
 import takagi.ru.monica.ui.password.getPasswordInfoKey
 
@@ -11,11 +12,26 @@ internal fun tryGroupExpandedProjects(
     entries: List<PasswordEntry>,
     config: PasswordGroupingConfig,
 ): Map<String, List<PasswordEntry>>? {
-    if (entries.size !in 9..384 || config.isLocalOnlyView ||
-        config.effectiveStackCardMode != StackCardMode.ALWAYS_EXPANDED ||
-        config.effectiveGroupMode != "none" || config.effectiveManualStackGroupByEntryId.isNotEmpty() ||
-        config.effectiveNoStackEntryIds.isNotEmpty()
-    ) return null
+    if (!config.canExpandProjects()) return null
+    return groupExpandedProjects(entries, config.websiteStackMatchMode)
+}
+
+private fun PasswordGroupingConfig.canExpandProjects() =
+    !isLocalOnlyView && effectiveStackCardMode == StackCardMode.ALWAYS_EXPANDED &&
+        effectiveGroupMode == "none" && effectiveManualStackGroupByEntryId.isEmpty() &&
+        effectiveNoStackEntryIds.isEmpty()
+
+internal fun prepareRootProjects(entries: List<PasswordEntry>) =
+    groupExpandedProjects(entries, WebsiteStackMatchMode.STRICT.storageValue)
+
+internal fun PasswordGroupingConfig.acceptsRootProjects() =
+    websiteStackMatchMode == WebsiteStackMatchMode.STRICT.storageValue && canExpandProjects()
+
+private fun groupExpandedProjects(
+    entries: List<PasswordEntry>,
+    websiteStackMatchMode: String,
+): Map<String, List<PasswordEntry>>? {
+    if (entries.size !in 9..384) return null
     val keys = HashSet<String>(entries.size)
     var remaining = 32_768L
     for (entry in entries) {
@@ -23,7 +39,7 @@ internal fun tryGroupExpandedProjects(
             entry.appName.length + entry.appPackageName.length + entry.passwordGroupId.orEmpty().length +
             entry.replicaGroupId.orEmpty().length
         if (remaining < 0 || entry.website.length > 256) return null
-        if (!keys.add(getGroupKeyForMode(entry, config.effectiveGroupMode, config.websiteStackMatchMode))) return null
+        if (!keys.add(getGroupKeyForMode(entry, "none", websiteStackMatchMode))) return null
     }
     val ordered = entries.sortedWith(compareByDescending<PasswordEntry> { it.isFavorite }.thenBy { it.sortOrder })
     return buildUnstackedPasswordProjectGroups(ordered)

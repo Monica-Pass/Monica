@@ -4,7 +4,6 @@ import android.content.Context
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
-import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeepassRemoteSource
 import takagi.ru.monica.keepass.KeePassSourceChangedException
@@ -58,9 +57,7 @@ class GoogleDriveKeePassFileSource(
         expectedVersion: String?, baseHash: String?, beforeProbe: suspend () -> Unit,
     ): String? {
         if (itemId.isNullOrBlank() || expectedVersion.isNullOrBlank()) return expectedVersion
-        val digest = baseHash.takeIf { BuildConfig.DRIVE_SYNC_LAB }
-        val version = files.prepareKdbxWrite(itemId, expectedVersion, digest, beforeProbe)
-        return if (BuildConfig.DRIVE_SYNC_LAB) version else expectedVersion
+        return files.prepareKdbxWrite(itemId, expectedVersion, baseHash, beforeProbe)
     }
 
     internal suspend fun writeGuarded(
@@ -97,18 +94,12 @@ class GoogleDriveKeePassFileSource(
         val parent = normalizeOptionalRemotePath(parentPath)
         return files.createKdbx(directory(parent, parentId), name.trim(), bytes, preparationScope, beforeWrite).entry(parent)
     }
-    internal data class NewVault(val entry: FileSourceEntry, val bytes: ByteArray, val current: FileSourceStat?)
+    internal data class NewVault(val entry: FileSourceEntry, val bytes: ByteArray, val current: FileSourceStat)
 
     internal suspend fun createVault(
         parentPath: String, parentId: String?, name: String, preparationScope: CoroutineScope,
         beforeWrite: () -> Unit, produceBytes: () -> ByteArray,
     ): NewVault {
-        if (!BuildConfig.DRIVE_SYNC_LAB) {
-            val bytes = produceBytes()
-            beforeWrite()
-            val entry = createFileInDirectory(parentPath, name, bytes, parentId, preparationScope, beforeWrite)
-            return NewVault(entry, bytes, null)
-        }
         val created = files.createPreparedKdbx(directory(parentPath, parentId), name.trim(),
             preparationScope, beforeWrite, produceBytes)
         return NewVault(created.receipt.entry(parentPath), created.bytes, created.current.toStat())

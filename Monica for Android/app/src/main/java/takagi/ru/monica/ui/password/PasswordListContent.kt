@@ -394,7 +394,7 @@ fun PasswordListContent(
         viewModel.monicaKeePassStore?.cachedScopeRows(snapshot, nativeScope)
     } else null
     // Restart for each snapshot and scope without hashing the entire vault on every recomposition.
-    val nativeRowsKey = remember(snapshot, nativeScope, searching) { Any() }
+    val nativeRowsKey = remember(snapshot?.presentationId, nativeScope, searching) { Any() }
     val nativeRows = cachedRows ?: key(nativeRowsKey) {
         produceState<List<PasswordEntry>?>(null) {
             if (snapshot != null && nativeScope != null) {
@@ -572,17 +572,15 @@ fun PasswordListContent(
             keepassDatabases.find { it.id == databaseId }
         }
     }
-    if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) {
-        takagi.ru.monica.ui.password.DriveForegroundRefresh(nativeListRead, selectedKeePassDatabase,
-            selectedMdbxDatabase.takeIf { mdbxDatabasesLoaded }, localKeePassViewModel, mdbxViewModel)
-    }
+    takagi.ru.monica.ui.password.DriveForegroundRefresh(nativeListRead, selectedKeePassDatabase,
+        selectedMdbxDatabase.takeIf { mdbxDatabasesLoaded && takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB },
+        localKeePassViewModel, mdbxViewModel)
     LaunchedEffect(
         selectedKeePassDatabase?.id,
         selectedKeePassDatabase?.lastSyncStatus
     ) {
         val database = selectedKeePassDatabase ?: return@LaunchedEffect
-        if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
-            database.sourceType == takagi.ru.monica.data.KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE) return@LaunchedEffect
+        if (database.sourceType == takagi.ru.monica.data.KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE) return@LaunchedEffect
         if (database.isRemoteSource()) {
             localKeePassViewModel.autoSyncVisibleRemoteDatabase(database.id)
         }
@@ -1131,6 +1129,7 @@ fun PasswordListContent(
             (appSettings.passwordListCategoryQuickFiltersEnabled && categoryMenuQuickFolderShortcuts.isNotEmpty())
     )
     val preStackFilteredPasswordEntries = remember(
+        nativeRowsKey,
         tagFilter.byId, selectedTags,
         contentBlockTypes,
         nativePasswordCards,
@@ -1157,7 +1156,7 @@ fun PasswordListContent(
         aggregateUiState.hasActiveContentTypeFilter,
         aggregateUiState.contentTypeFilterTypes
     ) {
-        filterPreStackPasswordEntries(
+        val filtered = filterPreStackPasswordEntries(
             passwordEntries = if (!nativeTokens.onlyTokens && selectedTags.isEmpty()) passwordEntries
             else passwordEntries.filter { entry ->
                 (!nativeTokens.onlyTokens || entry.isApiTokenEntry()) &&
@@ -1184,7 +1183,8 @@ fun PasswordListContent(
             hasActiveContentTypeFilter = aggregateUiState.hasActiveContentTypeFilter,
             contentBlockTypes = contentBlockTypes,
             contentTypeFilterTypes = aggregateUiState.contentTypeFilterTypes
-        ) + nativePasswordCards.filterNot {
+        )
+        if (nativePasswordCards.isEmpty()) filtered else filtered + nativePasswordCards.filterNot {
             selectedTags.isNotEmpty() || (quickFilterNeverStack && it.id !in effectiveNoStackEntryIds)
         }
     }
@@ -1246,6 +1246,7 @@ fun PasswordListContent(
         manualAggregateStackBuildResult.stackedItemKeys
     }
     val visiblePasswordEntries = remember(
+        nativeRowsKey,
         preStackFilteredPasswordEntries,
         configuredQuickFilterItems,
         quickFilterManualStackOnly,
@@ -1328,6 +1329,7 @@ fun PasswordListContent(
 
     // 根据分组模式对密码进行分组（后台线程计算，避免阻塞首滑）
     val visiblePasswordsForAutoGrouping = remember(
+        nativeRowsKey,
         visiblePasswordEntries,
         manualAggregateStackBuildResult.stackedPasswordIds
     ) {
@@ -1355,7 +1357,13 @@ fun PasswordListContent(
                 it.username.length + it.email.length + it.phone.length + it.passwordGroupId.orEmpty().length +
                 it.replicaGroupId.orEmpty().length + it.keepassGroupPath.orEmpty().length
         } <= 4096L
-    val immediateGroups = remember(groupingSnapshotKey, groupImmediately) {
+    val preparedGroups = snapshot?.let { revision ->
+        val eligible = !searching && !hasAdditionalFilters && hasManualStackMetadataForCurrentInputs &&
+            groupingConfig.acceptsRootProjects()
+        SideEffect { revision.requestRootProjects(if (eligible) visiblePasswordsForAutoGrouping else null) }
+        if (eligible) revision.projectsFor(visiblePasswordsForAutoGrouping) else null
+    }
+    val immediateGroups = preparedGroups ?: remember(groupingSnapshotKey, groupImmediately) {
         if (groupImmediately) buildGroupedPasswordsForEntries(visiblePasswordsForAutoGrouping, groupingConfig) else null
     }
     val grouping = rememberPasswordGrouping(
@@ -1365,8 +1373,8 @@ fun PasswordListContent(
         canRead = canReadGroups && (nativeScope == null || snapshot != null),
         metadataReady = hasManualStackMetadataForCurrentInputs,
         immediate = immediateGroups,
-        useExpandedProjects = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
-            (nativeRows != null || selectedMdbxDatabaseId != null),
+        useExpandedProjects = nativeRows != null ||
+            (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB && selectedMdbxDatabaseId != null),
     )
     val groupedPasswordsForRender = grouping.groups
     val hasGroupedPasswordsReadyForCurrentInputs = grouping.isExactMatch

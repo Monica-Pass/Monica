@@ -67,6 +67,21 @@ class PasswordProjectGroupingTest {
         assertNull(tryGroupExpandedProjects(rows, expanded))
     }
 
+    @Test fun preparedRootProjectsRequireExactOrderingRules() {
+        val config = expanded.copy(effectiveGroupMode = "none")
+        val rows = List(30) { index ->
+            entry(index.toLong(), if (index < 3) "project" else null).copy(
+                website = "$index.example", sortOrder = index % 6, isFavorite = index % 5 == 0)
+        }
+        assertTrue(config.acceptsRootProjects())
+        assertEquals(buildKotlinPasswordGroups(rows, config).toList(), requireNotNull(prepareRootProjects(rows)).toList())
+        assertFalse(config.copy(websiteStackMatchMode = "relaxed").acceptsRootProjects())
+        assertFalse(config.copy(effectiveStackCardMode = StackCardMode.AUTO).acceptsRootProjects())
+        assertFalse(config.copy(effectiveManualStackGroupByEntryId = mapOf(1L to "m")).acceptsRootProjects())
+        assertFalse(config.copy(effectiveNoStackEntryIds = setOf(1L)).acceptsRootProjects())
+        assertNull(prepareRootProjects(rows + entry(40).copy(website = "https://0.example/other")))
+    }
+
     @Test fun immediateGroupingRequiresSimpleDistinctKeysAndPreservesWorkerOrder() {
         val config = expanded.copy(effectiveGroupMode = "none")
         val rows = List(300) { i ->

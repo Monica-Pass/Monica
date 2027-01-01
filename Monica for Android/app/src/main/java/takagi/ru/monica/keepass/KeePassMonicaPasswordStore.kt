@@ -44,7 +44,11 @@ internal enum class KeePassFileState { READY, BUSY, SAVED, EXTERNAL_RELOADED, RE
 internal class KeePassFileNotice(val state: KeePassFileState)
 
 /** An in-memory presentation adapter. Its IDs are never Room rows or KDBX ownership fields. */
-internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxService, private val security: SecurityManager? = null) {
+internal class KeePassMonicaPasswordStore(
+    private val service: KeePassKdbxService,
+    private val security: SecurityManager? = null,
+    private val prepareProjects: ((List<PasswordEntry>) -> Map<String, List<PasswordEntry>>?)? = null,
+) {
     internal data class Snapshot(
         val browser: KeePassNativeBrowserSnapshot,
         val rows: List<PasswordEntry>,
@@ -81,9 +85,29 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             return collectScopeRows(scope).also { otherScopeRows = scope to it }
         }
 
-        fun prepareListRows(previous: Snapshot?) {
+        private var rootProjects: Map<String, List<PasswordEntry>>? = null
+        @Volatile private var rootProjectsRequested = false
+
+        // Only carry a work hint across revisions, never the old groups or their entries.
+        fun requestRootProjects(entries: List<PasswordEntry>?) {
+            rootProjectsRequested = entries != null && entries === rootRows
+        }
+
+        fun projectsFor(entries: List<PasswordEntry>): Map<String, List<PasswordEntry>>? =
+            rootProjects?.takeIf { entries === rootRows }
+
+        suspend fun prepareListRows(
+            previous: Snapshot?,
+            prepareProjects: ((List<PasswordEntry>) -> Map<String, List<PasswordEntry>>?)?,
+        ) {
             scopeRows(rootScope)
             previous?.otherScopeRows?.first?.let(::scopeRows)
+            // Keep the projection inside this exact revision, with the same lifetime as its rows.
+            if (prepareProjects != null && previous?.rootProjectsRequested == true && rootRows.isNotEmpty()) {
+                rootProjects = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    prepareProjects(rootRows)
+                }
+            }
         }
 
         private fun collectScopeRows(scope: KeePassPasswordNativeScope): List<PasswordEntry> {
@@ -441,7 +465,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
         } ?: error("Monica locked while reading KeePass database")
     }
 
-    private fun buildSnapshot(
+    private suspend fun buildSnapshot(
         read: KeePassMonicaWorkspaceRead,
         previous: Snapshot?,
         generation: Long,
@@ -506,7 +530,7 @@ internal class KeePassMonicaPasswordStore(private val service: KeePassKdbxServic
             read.sourceBrowser, read.passwordProjection, tagsById, parentGroupsById, readGeneration = readGeneration,
             groups = workspace.groups,
         ).also { snapshot ->
-            snapshot.prepareListRows(previous)
+            snapshot.prepareListRows(previous, prepareProjects)
         }
     }
 

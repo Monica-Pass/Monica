@@ -1,6 +1,5 @@
 package takagi.ru.monica.utils
 
-import takagi.ru.monica.BuildConfig
 import takagi.ru.monica.R
 import takagi.ru.monica.keepass.KeePassSourceChangedException
 
@@ -106,7 +105,7 @@ internal suspend fun KeePassFileSource.writeWorkingCopy(
         }
     }
     val current = stat()
-    if (BuildConfig.DRIVE_SYNC_LAB && this is GoogleDriveKeePassFileSource && attemptedWrite &&
+    if (this is GoogleDriveKeePassFileSource && attemptedWrite &&
         workingHash != baseHash && !expectedId.isNullOrBlank() && current.remoteId == expectedId &&
         !current.isDirectory && (current.sizeBytes ?: 0) > 0 &&
         matchesAdvancedDriveRevision(expectedVersion, current.versionToken, baseHash, current.sha256Checksum)) {

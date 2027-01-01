@@ -1949,8 +1949,8 @@ class LocalKeePassViewModel(
         description: String? = null
     ) {
         val generation = SessionManager.lockGeneration.value
-        val session = if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) DriveOpenSession() else null
-        val download = session?.let { driveSelection.claim(accountId, fileId) }
+        val session = DriveOpenSession()
+        val download = driveSelection.claim(accountId, fileId)
         viewModelScope.launch {
             _operationState.value = OperationState.Loading(strings.get(R.string.keepass_operation_connecting, "Google Drive"))
 
@@ -2333,8 +2333,7 @@ class LocalKeePassViewModel(
                 SyncDiagnostics.skipped(taskId, targetLog, triggerLog, "not_remote_or_missing")
                 return@launch
             }
-            val drive = takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB &&
-                database.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE
+            val drive = database.sourceType == KeePassDatabaseSourceType.REMOTE_GOOGLE_DRIVE
             suspend fun autoSyncEnabled(sourceId: Long?) = sourceId != null &&
                 appDatabase.keepassRemoteSourceDao().getSourceById(sourceId)?.autoSyncEnabled == true
             if (drive && !autoSyncEnabled(database.sourceId)) {

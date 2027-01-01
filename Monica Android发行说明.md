@@ -59,7 +59,7 @@
 
 - **新增可选的 WebRTC 同步。** 两台 Android 设备可手动交换连接码，或通过自己的 WebDAV、自建 WebSocket 配对和重连。首次连接需双方核对六位数字，可自行配置 STUN 和 TURN。详见[使用与部署指南](Monica%20for%20Android/docs/webrtc-sync.md)。
 - WebRTC 同步会在核对设备身份的同时清理 WebDAV 临时连接文件，减少配对等待。传输记录和附件时合并小包，断点续传时减少重复读取，仍会校验完整文件。
-- **KDBX 编辑与返回列表。** 保存后，密码列表、目录和详情从同一份已提交的数据库版本读取数据。复用未变更的独立条目，查看历史时再加载对应的版本详情。
+- **KDBX 编辑与返回列表。** 保存后，密码列表、目录和详情从同一份已提交的数据库版本读取数据。复用未变更的独立条目，查看历史时再加载对应的版本详情。在始终展开的根列表中，Monica 可提前为新版本准备卡片顺序，减少返回时的等待。搜索、筛选或更改分组规则后按当前条件显示。
 - **KDBX 列表加载。** 在同一前台会话中返回未变化的密码列表时，已验证的密码和笔记可以一起显示。首次读取时用筛选栏和卡片占位，锁库或切到后台时立即隐藏条目。
 - **远程 KDBX 密码保存。** 新建或编辑密码后，Monica 先写入本机的加密 KDBX 文件并记录待上传的修改，随后返回列表，在后台同步。后台优先检查刚保存的库，再查找其他待上传的库。上传中可以继续编辑。连接中断后会保留待同步内容，重新解锁时会检查未完成的保存。打开列表时复用当前已解锁库的条目和堆叠信息。
 - **Google Drive 同步。** KDBX 写入回执能确认文件、版本、大小和 SHA-256 时，省去整库回读。信息不足时继续核对元数据或下载验证。刷新已同步且内容相同的库时也可跳过下载。新建 KDBX 或打开已解锁的可写库的密码编辑器时，提前检查 Drive 能否拒绝过期写入。
@@ -144,7 +144,7 @@
 
 - **Optional WebRTC sync for Android.** Exchange codes manually or use your own WebDAV or self-hosted WebSocket service to pair and reconnect. Verify six digits on both devices before the first sync. You can supply your own STUN and TURN servers. See the [setup guide in Chinese](Monica%20for%20Android/docs/webrtc-sync.md).
 - WebRTC sync now cleans up temporary WebDAV signaling files while authenticating devices. It batches small writes and reads less data when resuming transfers, while still verifying the entire file.
-- **Editing KDBX entries and returning to the list.** After a save, the password list, folders and details use the same committed database revision. Monica reuses unchanged independent entries and loads version details when you view an entry’s history.
+- **Editing KDBX entries and returning to the list.** After a save, the password list, folders and details use the same committed database revision. Monica reuses unchanged independent entries and loads version details when you view an entry’s history. When cards are always expanded at the vault root, Monica can prepare their order for the new revision before you return. Searches, filters and changes to grouping still use the current selection.
 - **KDBX list loading.** Returning to an unchanged password list in the same foreground session shows verified passwords and notes together. Filter and card placeholders appear during the first read. Locking the vault or leaving the app hides entries immediately.
 - **Saving passwords in remote KDBX files.** Monica writes a new or edited password to the encrypted KDBX file on this device and records the pending change before returning to the list. Monica checks the vault you just saved before looking for other pending uploads. You can keep editing during upload. Pending changes survive connection failures, and Monica checks for interrupted saves at unlock. The list reuses entries and stack information from the current unlocked database.
 - **Google Drive sync.** When a KDBX upload receipt confirms the file ID, revision, size and SHA-256, Monica can skip downloading the file again. Incomplete receipts trigger a metadata check or a full readback. Refreshing an unchanged, synchronized database can also skip the download. Monica starts checking whether Drive rejects stale writes when you create a KDBX vault or open the password editor for an unlocked, writable vault.

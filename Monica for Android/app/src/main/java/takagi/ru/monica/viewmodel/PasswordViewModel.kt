@@ -1,6 +1,7 @@
 package takagi.ru.monica.viewmodel
 
 import takagi.ru.monica.repository.ReviewedBitwardenNotes
+import takagi.ru.monica.ui.prepareRootProjects
 
 import takagi.ru.monica.data.isRemoteSource
 
@@ -465,7 +466,8 @@ class PasswordViewModel internal constructor(
     }
     internal val monicaKeePassStore = if (context != null && localKeePassDatabaseDao != null) {
         takagi.ru.monica.keepass.KeePassMonicaPasswordStore(
-            KeePassKdbxService(context.applicationContext, localKeePassDatabaseDao, securityManager), securityManager
+            KeePassKdbxService(context.applicationContext, localKeePassDatabaseDao, securityManager), securityManager,
+            prepareProjects = ::prepareRootProjects,
         ).also { store ->
             repository.monicaKeePassStore = store
             AttachmentContainer.bindOriginalKeePassStore(store)

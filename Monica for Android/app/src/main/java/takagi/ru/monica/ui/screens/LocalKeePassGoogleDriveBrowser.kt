@@ -451,9 +451,7 @@ fun KeepassGoogleDriveBrowserBottomSheet(
 
     selectedDatabaseEntry?.let { entry ->
         if (!entry.isDirectory && session != null) {
-            if (takagi.ru.monica.BuildConfig.DRIVE_SYNC_LAB) {
-                PrefetchDriveSelection(viewModel.driveSelection, session!!.accountId, entry)
-            }
+            PrefetchDriveSelection(viewModel.driveSelection, session!!.accountId, entry)
             AttachExistingGoogleDriveDatabaseDialog(
                 entry = entry,
                 onDismiss = { selectedDatabaseEntry = null },
