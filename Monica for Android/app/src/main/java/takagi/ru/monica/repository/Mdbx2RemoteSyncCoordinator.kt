@@ -23,6 +23,7 @@ import takagi.ru.monica.data.MdbxSyncStateSnapshot
 import takagi.ru.monica.data.MdbxSyncStateStore
 import takagi.ru.monica.utils.MdbxBootstrapTransport
 import takagi.ru.monica.utils.MdbxDirectoryReader
+import takagi.ru.monica.utils.MAX_PLANNED_SEGMENT_READS
 import takagi.ru.monica.utils.MdbxRemoteObject
 import takagi.ru.monica.utils.MdbxRemoteSyncPaths
 import takagi.ru.monica.utils.MdbxRemoteTransport
@@ -854,8 +855,16 @@ internal class Mdbx2RemoteSyncCoordinator(
             if (descriptor.sequence >= last) result += descriptor
         }
         if (streams.values.any { it.nextSequence > 0 && it.streamId !in verified }) return null
-        result.firstOrNull { it.sequence == (streams[it.streamKey]?.nextSequence ?: 0L) }
-            ?.let { transport.planSegmentRead(it.path) }
+        // A directory can arrive out of order. Find a bounded contiguous prefix
+        // without sorting the whole history again or advancing the persisted cursor.
+        val planned = mutableMapOf<String, Long>()
+        repeat(MAX_PLANNED_SEGMENT_READS) {
+            val segment = result.firstOrNull {
+                it.sequence == (planned[it.streamKey] ?: streams[it.streamKey]?.nextSequence ?: 0L)
+            } ?: return result
+            transport.planSegmentRead(segment.path)
+            planned[segment.streamKey] = segment.sequence + 1
+        }
         return result
     }
 

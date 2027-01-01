@@ -148,6 +148,55 @@ class GoogleDriveMdbxTransportTest {
         }
     }
 
+    @Test fun overlappingPeerReadsShareOneBudgetAndValidateEachRevisionIndependently() = runBlocking {
+        val source = tmp.newFile().apply { writeText("local") }
+        val local = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "local", "g", 0u, "a".repeat(64))
+        val peers = List(4) { MdbxRemoteSyncPaths.segmentPath("v.mdbx", "peer", "g", it.toUInt(), "b".repeat(64)) }
+        val receipt = item("allocated", encoded(local), sha = MdbxRemoteSyncPaths.sha256Hex(source), size = source.length()).under("flat")
+        fun peer(index: Int, text: String, size: Long = text.length.toLong()) = item(
+            "peer$index", encoded(peers[index]), sha = GoogleDriveKeePassSupport.sha256Hex(text.toByteArray()), size = size,
+        ).under("flat")
+        MockWebServer().use { server ->
+            val transport = compact(server)
+            val before = listOf(bootstrap, flat, peer(0, "zero"), peer(1, "first"), peer(2, "big", 1_048_576), peer(3, "four"))
+            val requests = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            val posted = java.util.concurrent.atomic.AtomicBoolean()
+            val reads = java.util.concurrent.CountDownLatch(2)
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val url = requireNotNull(request.requestUrl)
+                    if (url.encodedPath.endsWith("/generateIds")) return MockResponse().setBody("""{"ids":["allocated"]}""")
+                    if (request.method == "POST") {
+                        if (!reads.await(3, java.util.concurrent.TimeUnit.SECONDS)) return MockResponse().setResponseCode(400)
+                        posted.set(true)
+                        return MockResponse().setBody(receipt).setBodyDelay(250, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    }
+                    if (url.queryParameter("q") != null) {
+                        val rows = when {
+                            !posted.get() -> before
+                            url.queryParameter("q")!!.contains(encoded(peers[1])) -> listOf(bootstrap, flat, peer(1, "newer"))
+                            else -> before - peer(1, "first") + peer(1, "newer") + receipt
+                        }
+                        return MockResponse().setBody("""{"files":[${rows.joinToString(",")}] }""")
+                    }
+                    val id = url.pathSegments.last()
+                    requests.add(id)
+                    reads.countDown()
+                    return MockResponse().setBody(if (id == "peer0") "zero" else if (posted.get()) "newer" else "first")
+                }
+            }
+            transport.listStreamTree(MdbxRemoteSyncPaths.streamsRoot("v.mdbx"))
+            peers.forEach(transport::planSegmentRead)
+            transport.writeFrom(local, source)
+            val dest = tmp.newFile()
+            transport.readTo(peers[0], dest)
+            assertEquals("zero", dest.readText())
+            transport.readTo(peers[1], dest)
+            assertEquals("newer", dest.readText())
+            assertEquals(listOf("peer0", "peer1", "peer1"), requests.sorted())
+        }
+    }
+
     @Test fun compactPublicationRejectsACompetingDigestBeforeOrDuringUpload() = runBlocking {
         val src = tmp.newFile().apply { writeText("segment") }
         val path = MdbxRemoteSyncPaths.segmentPath("v.mdbx", "d", "g", 0u, "a".repeat(64))

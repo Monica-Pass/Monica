@@ -22,11 +22,11 @@ internal class DriveMdbxObjectFolder(
     private val prefix = MdbxRemoteSyncPaths.syncRoot(vault) + "/"
     private var listed: Map<String, DriveItem>? = null
     private var reservation: Result<String>? = null
-    private var plannedRead: String? = null
-    private var prefetched: Pair<DriveItem, ByteArray>? = null
+    private val plannedReads = linkedSetOf<String>()
+    private val prefetched = mutableMapOf<DriveItem, ByteArray>()
 
     fun planSegmentRead(path: String) {
-        plannedRead = path.takeIf { it.startsWith(prefix + "streams/") }
+        if (plannedReads.size < MAX_PLANNED_SEGMENT_READS && path.startsWith(prefix + "streams/")) plannedReads += path
     }
 
     private fun checkBinding(named: Map<Pair<String, String>, DriveItem?>) {
@@ -62,8 +62,8 @@ internal class DriveMdbxObjectFolder(
         check(openingBatch == null || !pending)
         listed = null
         reservation = null
-        plannedRead = null
-        prefetched = null
+        plannedReads.clear()
+        prefetched.clear()
         val reserve = if (pending) async {
             try {
                 Result.success(files.reserveIds(1).single())
@@ -104,15 +104,14 @@ internal class DriveMdbxObjectFolder(
 
     suspend fun read(path: String, destination: File) {
         val item = requireNotNull(stat(path))
-        val cached = prefetched?.takeIf { it.first == item }
+        val cached = prefetched.remove(item)
         if (cached == null) {
             files.download(item, destination, verifyListedPath = true) { requireNotNull(lookup(path)) }
             return
         }
-        prefetched = null
         val temp = File.createTempFile(".drive-", ".part", destination.absoluteFile.parentFile)
         try {
-            temp.writeBytes(cached.second)
+            temp.writeBytes(cached)
             currentCoroutineContext().ensureActive()
             Files.move(temp.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally { temp.delete() }
@@ -121,10 +120,9 @@ internal class DriveMdbxObjectFolder(
     suspend fun publish(path: String, source: File): DriveItem {
         val name = objectName(path)
         val segment = path.startsWith(prefix + "streams/")
-        // A pull can become a publication after discovery. Carry only the requested path
-        // across its mandatory rescan. Resolve the file identity from the fresh listing.
-        val peerPath = plannedRead?.takeIf { segment && it != path }
-        if (segment) plannedRead = null
+        // Carry only paths across a pull's mandatory rescan. Resolve IDs from the fresh listing.
+        val peerPaths = if (segment) plannedReads - path else emptySet()
+        if (segment) plannedReads.clear()
         if (segment && reservation == null) {
             // A pull may discover a local edit, or a second segment may be needed. Overlap
             // ID allocation with the fresh conflict check only after a successful first scan.
@@ -145,13 +143,19 @@ internal class DriveMdbxObjectFolder(
             return existing
         }
         val id = reserved?.getOrThrow() ?: files.reserveIds(1).single()
-        val peer = snapshot[peerPath]?.takeIf {
-            it.size != null && it.size in 1L..MAX_PREFETCH_BYTES && !it.version.isNullOrBlank() && it.sha256 != null
+        val peers = mutableMapOf<String, DriveItem>()
+        var remaining = MAX_PREFETCH_BYTES
+        for (peerPath in peerPaths) {
+            val item = snapshot[peerPath] ?: continue
+            val size = item.size ?: continue
+            if (size !in 1L..remaining || item.version.isNullOrBlank() || item.sha256 == null) continue
+            peers[peerPath] = item
+            remaining -= size
         }
         // Only overlap network I/O. Never wait for a speculative GET to finish before
         // checking the upload, and never inspect/apply a segment on the upload coroutine.
-        val (receipt, bytes) = coroutineScope {
-            val incoming = peer?.let { item ->
+        val (receipt, downloads) = coroutineScope {
+            val incoming = peers.mapValues { (_, item) ->
                 async {
                     try { files.selectedBytes(item.id, requireNotNull(item.size).toInt()) }
                     catch (cancelled: CancellationException) { throw cancelled }
@@ -159,8 +163,13 @@ internal class DriveMdbxObjectFolder(
                 }
             }
             val sent = files.uploadReserved(id, ref.sidecar, name, source, groupedNameCheck = true)
-            val ready = incoming?.takeIf { it.isCompleted }?.await()
-            incoming?.cancel()
+            val ready = incoming.mapNotNull { (peerPath, transfer) ->
+                if (transfer.isCompleted) transfer.await()?.let { peerPath to it }
+                else {
+                    transfer.cancel()
+                    null
+                }
+            }
             sent to ready
         }
         // A competing publisher may have created the same sequence under a different digest.
@@ -171,11 +180,14 @@ internal class DriveMdbxObjectFolder(
             requireNotNull(current[path])
         } else requireNotNull(lookup(path))
         check(confirmed.id == id && confirmed.sha256 == receipt.sha256 && confirmed.size == receipt.size)
-        // The full post-upload scan started after the GET finished. It checks the
+        // The full post-upload scan started after these GETs finished. It checks the
         // binding and every sequence, so only that exact, unchanged revision qualifies.
-        if (peer != null && bytes != null && listed?.get(peerPath) == peer &&
-            GoogleDriveKeePassSupport.sha256Hex(bytes) == peer.sha256
-        ) prefetched = peer to bytes
+        for ((peerPath, bytes) in downloads) {
+            val item = peers.getValue(peerPath)
+            if (listed?.get(peerPath) == item &&
+                GoogleDriveKeePassSupport.sha256Hex(bytes) == item.sha256
+            ) prefetched[item] = bytes
+        }
         return confirmed
     }
 

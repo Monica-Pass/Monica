@@ -5,6 +5,8 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.Locale
 
+internal const val MAX_PLANNED_SEGMENT_READS = 3
+
 /**
  * Path-oriented transport boundary used by the MDBX2 incremental coordinator.
  *
@@ -26,7 +28,7 @@ interface MdbxRemoteTransport {
 
     suspend fun stat(path: String): MdbxRemoteObject?
 
-    /** Hint for the next expected immutable segment. Only a later readTo may consume it. */
+    /** One hint per upcoming immutable segment. Only a later readTo may consume it. */
     fun planSegmentRead(path: String) = Unit
 
     /** Leave read-audit deltas generated during an upload for the next pass. */

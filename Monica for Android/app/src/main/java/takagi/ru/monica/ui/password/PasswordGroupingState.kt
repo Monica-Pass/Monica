@@ -34,7 +34,11 @@ internal fun rememberPasswordGrouping(
     if (!canRead) return empty
     val seed = remember(source, inputs, retained) { retained.groupingSeed(inputs) }
     var completed by remember(source) { mutableStateOf<CompletedGrouping?>(null) }
-    val available = immediate ?: seed.groups.takeIf { seed.isExactMatch }
+    val available = immediate ?: seed.groups.takeIf { seed.isExactMatch } ?: remember(inputs, metadataReady) {
+        if (metadataReady && (inputs.nativeRevision != null || inputs.scope != null)) {
+            immediateExpandedProjects(inputs.sourceEntries, inputs.config)
+        } else null
+    }
     LaunchedEffect(source, inputs, metadataReady, available != null, useExpandedProjects) {
         if (!metadataReady) return@LaunchedEffect
         val generation = retained.currentGeneration()

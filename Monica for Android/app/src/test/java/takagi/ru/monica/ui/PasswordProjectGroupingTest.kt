@@ -67,6 +67,23 @@ class PasswordProjectGroupingTest {
         assertNull(tryGroupExpandedProjects(rows, expanded))
     }
 
+    @Test fun immediateGroupingRequiresSimpleDistinctKeysAndPreservesWorkerOrder() {
+        val config = expanded.copy(effectiveGroupMode = "none")
+        val rows = List(300) { i ->
+            entry(i.toLong(), if (i % 9 == 0) "shared" else null).copy(
+                website = "", title = "Entry $i", sortOrder = i % 7, isFavorite = i % 5 == 0,
+            )
+        }
+        val actual = requireNotNull(immediateExpandedProjects(rows, config))
+        assertEquals(buildKotlinPasswordGroups(rows, config).toList(), actual.toList())
+        assertNull(immediateExpandedProjects(rows + rows.first().copy(id = 400), config))
+        assertNull(immediateExpandedProjects(rows + entry(401), config))
+        assertNull(immediateExpandedProjects(rows + entry(402).copy(website = "", notes = "note"), config))
+        assertNull(immediateExpandedProjects(rows, config.copy(effectiveStackCardMode = StackCardMode.AUTO)))
+        assertNull(immediateExpandedProjects(rows, config.copy(effectiveNoStackEntryIds = setOf(1L))))
+        assertNull(immediateExpandedProjects(rows + rows, config))
+    }
+
     @Test fun expandedNativeDecodeCombinesProjectMembersAcrossBucketsAfterValidation() {
         val rows = listOf(entry(1, "project"), entry(2), entry(3, "project"))
         val valid = intArrayOf(1, 2, 0, 2, 0, 1, 1, 1, 2)

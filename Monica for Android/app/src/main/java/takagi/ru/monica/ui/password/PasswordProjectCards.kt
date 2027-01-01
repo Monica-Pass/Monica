@@ -29,6 +29,15 @@ internal fun tryGroupExpandedProjects(
     return buildUnstackedPasswordProjectGroups(ordered)
 }
 
+/** Only run bounded grouping in composition when it requires no URI parsing or note scans. */
+internal fun immediateExpandedProjects(
+    entries: List<PasswordEntry>,
+    config: PasswordGroupingConfig,
+): Map<String, List<PasswordEntry>>? {
+    if (entries.size !in 9..384 || entries.any { it.website.isNotEmpty() || it.notes.isNotEmpty() }) return null
+    return tryGroupExpandedProjects(entries, config)
+}
+
 /** Unstack projects, never the password rows within an explicitly identified project.
  * Keep the existing first-occurrence order and singleton keys; matching content is not identity.
  */

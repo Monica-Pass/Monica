@@ -243,6 +243,16 @@ class KeePassRemoteUploadWorker(
         requestedDatabaseId: Long?,
         skippedDatabaseIds: Set<Long>
     ): Long? = withContext(Dispatchers.IO) {
+        // An editor already identified its vault. Start that transfer before scanning
+        // unrelated registrations and journals. The next drain step still checks them.
+        if (requestedDatabaseId != null && requestedDatabaseId !in skippedDatabaseIds) {
+            val db = PasswordDatabase.getDatabase(applicationContext)
+            val target = db.localKeePassDatabaseDao().getDatabaseById(requestedDatabaseId)
+            if (target != null && target.isRemoteSource()) {
+                val state = db.keepassRemoteSyncStateDao().getState(requestedDatabaseId)
+                if (target.needsUploadOrRecovery(applicationContext, state)) return@withContext target.id
+            }
+        }
         nextPendingDatabaseId(pendingDatabases(applicationContext), requestedDatabaseId, skippedDatabaseIds)
     }
 
@@ -258,9 +268,8 @@ class KeePassRemoteUploadWorker(
             skippedDatabaseIds: Set<Long>,
         ): Long? = pendingDatabases.asSequence()
             .filter { it.id !in skippedDatabaseIds }
-            .sortedWith(compareByDescending<LocalKeePassDatabase> { it.id == requestedDatabaseId }
-                .thenByDescending { it.lastAccessedAt })
-            .firstOrNull()?.id
+            .maxWithOrNull(compareBy<LocalKeePassDatabase> { it.id == requestedDatabaseId }
+                .thenBy { it.lastAccessedAt })?.id
 
         private const val TAG = "KeePassRemoteUploadWorker"
         private const val WORK_NAME = "keepass_remote_upload_queue"
@@ -297,10 +306,11 @@ class KeePassRemoteUploadWorker(
             val remote = database.localKeePassDatabaseDao().getAllDatabasesSync().filter { it.isRemoteSource() }
             if (remote.isEmpty()) return emptyList()
             val states = database.keepassRemoteSyncStateDao().getAllStates().first().associateBy { it.databaseId }
-            return remote.filter {
-                hasPendingUpload(it.lastSyncStatus, states[it.id]) || KeePassWorkingCopyJournal.exists(context, it.id)
-            }
+            return remote.filter { it.needsUploadOrRecovery(context, states[it.id]) }
         }
+
+        private fun LocalKeePassDatabase.needsUploadOrRecovery(context: Context, state: KeepassRemoteSyncState?) =
+            hasPendingUpload(lastSyncStatus, state) || KeePassWorkingCopyJournal.exists(context, id)
 
         suspend fun enqueueIfPending(context: Context) = withContext(Dispatchers.IO) {
             if (!SessionManager.isUnlocked.value) return@withContext
