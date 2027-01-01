@@ -1019,7 +1019,8 @@ class SteamBoundaryGuardTest {
         assertTrue(viewModelSource.contains("private fun SteamAccount.confirmationUnavailableMessage(): String?"))
         assertTrue(viewModelSource.contains("sharedSecret.isBlank() -> appContext.getString(R.string.steam_no_login_missing_shared_secret)"))
         assertTrue(viewModelSource.contains("identitySecret.isNullOrBlank() -> appContext.getString(R.string.steam_no_confirmation_missing_identity_secret)"))
-        assertTrue(viewModelSource.contains("val failureReason = account.loginApprovalUnavailableMessage()"))
+        assertTrue(viewModelSource.contains("val reason = account.loginApprovalUnavailableMessage()"))
+        assertTrue(viewModelSource.contains("if (reason != null) setMessage(reason) else refreshPendingLogins(accountId = account.id)"))
         assertTrue(viewModelSource.contains("account.confirmationUnavailableMessage()?.let"))
 
         listOf(
