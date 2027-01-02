@@ -4,6 +4,7 @@
 
 ## 中文
 
+- 修复设置搜索中 Google Drive 和文件夹备份的自动备份、变更备份选项共用标识的问题。
 - WebRTC 同步可以选择全量备份、KeePass 或 MDBX 已保存的 HTTPS WebDAV 连接，也可以手动填写。选择现有连接时只保存引用，新建连接时读取当前登录信息。
 
 - 导入后可展开查看密码、验证器、笔记、通行密钥、字段和附件等可用计数。区分写入、跳过、失败、警告及待同步状态；无法核实的数量不当作写入成功。
@@ -110,6 +111,7 @@
 
 ## English
 
+- Settings search now distinguishes automatic and change-triggered backups for Google Drive and local folders.
 - WebRTC sync can reuse an HTTPS WebDAV connection from full backups, KeePass or MDBX, or use manual settings. A saved connection is referenced locally and its current credentials are read when connecting.
 
 - Expand import results to review available counts for passwords, authenticators, notes, passkeys, fields and attachments. Writes, skips, failures, warnings and pending sync are distinguished; unverified counts are not reported as successful writes.

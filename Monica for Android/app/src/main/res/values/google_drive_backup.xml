@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Settings search uses the title resource name as its stable key. -->
+    <item type="string" name="google_drive_automatic">@string/folder_backup_automatic</item>
+    <item type="string" name="google_drive_changes">@string/folder_backup_changes</item>
     <string name="google_drive_backup_title">Google Drive Backup</string>
     <string name="google_drive_backup_description">Back up Monica data to a Google Drive folder and restore from backup files there.</string>
     <string name="google_drive_no_folders">No folders found in this Google Drive directory</string>
