@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.data.*
+import takagi.ru.monica.mdbx.MdbxDiagLogger
 import takagi.ru.monica.security.SecurityManager
 import java.io.File
 import java.security.MessageDigest
@@ -120,7 +121,15 @@ internal class MdbxExternalPublicationQueue(context: Context, private val dao: L
                     check(directory.mkdirs())
                     val snapshot = File(directory, "snapshot.mdbx")
                     // This contains native current/history/snapshot blobs. Never build it on the save path.
-                    vault.createBackup(snapshot.path)
+                    try {
+                        vault.createBackup(snapshot.path)
+                    } catch (error: uniffi.mdbx_ffi.MdbxFfiException) {
+                        directory.delete() // Only an empty, unjournaled staging directory.
+                        MdbxDiagLogger.append(
+                            "[MDBX2][external-publish] databaseId=$id stage=snapshot failed type=${error.javaClass.simpleName}"
+                        )
+                        throw error
+                    }
                     MdbxExternalPublicationBaselines.observedRead(identity, vault.info().vaultId,
                         checkpoint.native(), vault.incrementalSyncCheckpoint())
                     val files = materials(directory)

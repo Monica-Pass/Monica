@@ -59,6 +59,7 @@
 
 ### 数据库同步与性能
 
+- 修复了部分设备限制硬链接时，外部 MDBX 文件自动写回失败，新增或编辑后仍显示“未同步”、需要手动同步的问题。
 - 修复外部 MDBX 文件保存密码后，页面刷新结束就提前显示“未同步 1 条”的问题。写回期间会继续显示“同步中”，前一次操作单独取消时也会继续处理之后排队的保存。
 - 修复了两台设备同时编辑 MDBX，或一端查看详情、另一端编辑时，后续同步可能重复上传修改和读取审计记录的问题。附件下载中断后重试时，也会跳过已核实的远端修改。
 - MDBX 通过 Google Drive 分层目录或 WebDAV 双向同步时，上传期间可提前下载一个远端分段，上传确认后再校验并应用。Google Drive 会复用本轮目录查询结果，并行核对多批附件，减少等待。
@@ -152,6 +153,7 @@
 
 ### Database sync and performance
 
+- Fixed automatic saves to external MDBX files on devices that restrict hard links. New and edited entries could stay marked as unsynced until a manual sync.
 - Fixed an early “1 unsynced” message after saving a password to an external MDBX file. The indicator now stays busy while the file is being written, and cancelling one attempt no longer drops a later queued save.
 - Fixed duplicate MDBX uploads of edits and read audit records when two devices edited the vault or one viewed details while the other made an edit. Retrying an interrupted attachment download also skips verified changes already on the server.
 - During two-way MDBX sync over Google Drive (standard folders) or WebDAV, Monica can download one incoming segment while uploading local changes. It verifies and applies the segment after the upload is confirmed. Google Drive reuses the current folder scan and checks independent batches of attachments in parallel.

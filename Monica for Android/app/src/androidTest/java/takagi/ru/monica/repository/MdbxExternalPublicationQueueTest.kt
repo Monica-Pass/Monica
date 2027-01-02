@@ -41,6 +41,42 @@ class MdbxExternalPublicationQueueTest : MdbxAutofillFixture() {
         } finally { temporary.delete() }
     }
 
+    @Test fun automaticRefreshPublishesWhenSnapshotDirectoryDeniesHardLinks() = runBlocking {
+        // Emulated storage can reproduce the link policy of restricted app containers.
+        // Only this synthetic vault's temporary publication state goes there.
+        val cache = context.externalCacheDir
+        org.junit.Assume.assumeNotNull(cache)
+        val root = File(cache, UUID.randomUUID().toString())
+        check(root.mkdir())
+        try {
+            val probe = File(root, "probe").apply { writeText("test") }
+            val denied = try {
+                android.system.Os.link(probe.path, File(root, "link").path)
+                false
+            } catch (error: android.system.ErrnoException) {
+                error.errno == android.system.OsConstants.EACCES || error.errno == android.system.OsConstants.EPERM
+            }
+            org.junit.Assume.assumeTrue("Requires a directory that denies hard links", denied)
+            val restricted = object : android.content.ContextWrapper(context) {
+                override fun getApplicationContext(): android.content.Context = this
+                override fun getNoBackupFilesDir() = root
+            }
+            val f = external()
+            val id = save(f, "Saved once")
+            assertEquals(MdbxSyncStatus.PENDING_UPLOAD.name, row(f).lastSyncStatus)
+            // Reopen with the writer state belonging to this context.
+            Mdbx2NativeReadSessions.clear()
+            val queue = MdbxExternalPublicationQueue(restricted, database.localMdbxDatabaseDao(), security)
+            assertTrue(queue.refresh(row(f), mdbxAttachmentAuthorization()))
+            assertTrue(published().contains(id))
+            assertEquals(MdbxSyncStatus.IN_SYNC.name, row(f).lastSyncStatus)
+        } finally {
+            Mdbx2NativeReadSessions.clear()
+            root.deleteRecursively()
+            context.contentResolver.delete(uri, null, null)
+        }
+    }
+
     @Test fun failedExternalWriteDoesNotFailLocalSaveAndRetryPublishesSameObject() = runBlocking {
         val f = external()
         try {
