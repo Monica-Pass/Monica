@@ -24,7 +24,7 @@
 
 <a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
 
-[ドキュメント](https://monica-pass.github.io/MonicaDocs/) · [寄付・支援](#support) · [はじめに](#getting-started) · [開発ガイド](#development) · [コミュニティとサポート](#community) · [謝辞と出典](#credits) · [貢献者](#contributors)
+[ドキュメント](https://monica-pass.github.io/MonicaDocs/) · [寄付・支援](#support) · [はじめに](#getting-started) · [パスキー](#passkeys) · [開発ガイド](#development) · [コミュニティとサポート](#community) · [謝辞と出典](#credits) · [貢献者](#contributors)
 
 </div>
 
@@ -37,31 +37,29 @@ Monica は **Bitwarden** と **KeePass** を統合するローカルパスワー
 
 <a id="getting-started"></a>
 
-## まずユーザー向け情報
+## はじめに
 
-### Monica が向いているユーザー
-- クラウド依存ではなく、ローカル優先のパスワード管理を求めるユーザー。
-- Bitwarden データと KeePass (`.kdbx`) の両方を扱うユーザー。
-- Android アプリやモバイルブラウザで自動入力を使いたいユーザー。
+1. [Releases](https://github.com/Monica-Pass/Monica/releases) から端末に合う APK をダウンロードします。最近のスマートフォンの多くは `arm64-v8a` に対応しています。
+2. **Android 8.0 以降**の端末にインストールし、初回起動時にマスターパスワードを設定します。ローカルでの利用にクラウドアカウントは不要です。
+3. パスワードを自動入力するには、Monica の **設定 → 自動入力とパスキー** からシステムの自動入力サービスを有効にします。
 
-### できること
-- ログイン情報、カード情報、個人情報、ノート、添付ファイルをローカル暗号化保管。
-- Android で Bitwarden API/同期機能と KeePass (`.kdbx`) 読み書きを両対応。
-- 自前 WebDAV 基盤による任意の同期・バックアップ。
-- アプリ内での TOTP 管理とコード生成。
+### 保管庫と同期
 
-### MDBX ローカルデータベース形式
-MDBX は Monica が開発中のローカル優先暗号化 vault 形式です。単なるパスワード表ではなく、ネストしたフォルダ、添付ファイル、コミット履歴、競合検出、tombstone による削除管理、スナップショット復元、Tiga セキュリティモードを前提に設計されています。
+- ログイン情報、カード、個人情報、メモ、添付ファイルを端末で管理し、TOTP コードを生成できます。
+- Bitwarden アカウントと同期したり、KeePass（`.kdbx`）や Monica（`.mdbx`）のデータベースを直接開いて編集したりできます。
+- WebDAV でのバックアップやリモート保管庫の同期、ペアリング済み端末間の LAN 転送に対応しています。通常版では OneDrive と Google ドライブも利用できます。
 
-他のクライアントで MDBX を接続する場合は、まず [MDBX workspace README](mdbx/README.en.md) と [MDBX client integration guide](mdbx/CLIENT_INTEGRATION_GUIDE.md) を読んでください。完全な形式仕様は [mdbx/docs](mdbx/docs/README.md) にあります。
+<a id="passkeys"></a>
 
-### クイックインストール
+### パスキー（Android 14 以降）
 
-1. [Releases](https://github.com/Monica-Pass/Monica/releases) から最新 APK を取得。
-2. Android 8.0+ にインストールし、マスターパスワードを初期設定。
+Monica の **設定 → 自動入力とパスキー → パスキーとパスワード設定** からシステム設定を開き、Monica を有効にします。対応するサイトやアプリでパスキーの作成またはログインを開始し、選択画面で Monica を選びます。
 
-### 既知の制限
-- システム互換性の都合により、Monica for Android は一部の Xiaomi HyperOS 端末でパスキーを作成できません。酷 U さん提供の解決モジュール [HyperMonica](https://github.com/Wuming155/HyperMonica) をお試しください。
+**Xiaomi HyperOS との互換性**　一部の旧バージョンの中国本土向け HyperOS では、Monica を含むサードパーティの認証情報プロバイダが非表示になったり、選択がリセットされたりします。その場合、パスキー作成時やログイン時に Xiaomi のパスワードマネージャーだけが表示されることがあります。
+
+2026 年 12 月 17 日に配信が始まった[中国本土向け HyperOS 4 第 2 期ベータ版（OS4.0.100.1）](https://www.sina.cn/news/detail/5377141408533680.html) では、本人確認後にサードパーティのパスワードマネージャーからパスキーを自動入力できます。システムの更新後、Monica が有効か確認してください。新しいパスキーを作成できるかどうかは、機種、OS のバージョン、アプリやブラウザによっても異なります。
+
+旧バージョンでプロバイダを選べない場合、root 権限と対応フレームワークを備えた端末では、コミュニティ製の [HyperMonica](https://github.com/Wuming155/HyperMonica) も選択肢です。
 
 ---
 
@@ -128,6 +126,12 @@ Monica が役に立った場合は、継続開発とセキュリティ強化へ�
 <a id="development"></a>
 
 ## 開発者向け情報
+
+### MDBX ローカルデータベース形式
+
+MDBX は Monica の暗号化されたローカル保管庫の形式です。フォルダの階層化、添付ファイル、コミット履歴、競合検出、削除マーカー、スナップショットからの復元、Tiga セキュリティモードに対応しています。
+
+他のクライアントへの組み込みについては、[MDBX の概要](mdbx/README.en.md)、[クライアント統合ガイド](mdbx/CLIENT_INTEGRATION_GUIDE.md)、[形式仕様](mdbx/docs/README.md)をご覧ください。
 
 ### プロジェクト層（現行コード）
 

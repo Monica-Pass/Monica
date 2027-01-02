@@ -24,7 +24,7 @@
 
 <a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
 
-[Documentation](https://monica-pass.github.io/MonicaDocs/) · [Sponsorship and support](#support) · [Get started](#getting-started) · [Development](#development) · [Community and support](#community) · [Acknowledgments and attribution](#credits) · [Contributors](#contributors)
+[Documentation](https://monica-pass.github.io/MonicaDocs/) · [Sponsorship and support](#support) · [Get started](#getting-started) · [Passkeys](#passkeys) · [Development](#development) · [Community and support](#community) · [Acknowledgments and attribution](#credits) · [Contributors](#contributors)
 
 </div>
 
@@ -44,34 +44,29 @@ Website: https://monica-pass.github.io/MonicaDocs/
 
 <a id="getting-started"></a>
 
-## User First
+## Getting started
 
-### Who Monica is for
+1. Download the APK for your device from [Releases](https://github.com/Monica-Pass/Monica/releases). Most recent phones use `arm64-v8a`.
+2. Install Monica on **Android 8.0 or later** and set a master password when you first open it. You can use a local vault without a cloud account.
+3. For password autofill, open **Settings → Autofill & passkeys** in Monica and follow the prompts to enable the system autofill service.
 
-- Users who want local-first password management instead of fully hosted cloud storage.
-- Users who work with both Bitwarden data and KeePass (`.kdbx`) files.
-- Users who need autofill in Android apps and mobile browsers.
+### Vaults and sync
 
-### What you get
+- **Local storage** — Manage logins, cards, identities, private notes and attachments, and generate TOTP codes.
+- **Existing vaults** — Sync a Bitwarden account or open and edit KeePass (`.kdbx`) and Monica (`.mdbx`) databases directly.
+- **Backups and transfers** — Back up data or sync remote vaults over WebDAV, or transfer data between paired devices on your local network. The standard edition also supports OneDrive and Google Drive.
 
-- Encrypted local vault for logins, cards, identity data, notes, and attachments.
-- Dual ecosystem integration: Android includes Bitwarden API/sync capability and KeePass (`.kdbx`) read/write support.
-- Optional WebDAV backup and remote vault sync, OneDrive backup and file access, plus paired local-network transfers.
-- Built-in TOTP management in the same app.
+<a id="passkeys"></a>
 
-### MDBX local database format
-MDBX is Monica's local-first encrypted vault format in progress. It is not just a password table; it is designed around nested folders, attachments, commit history, conflict detection, tombstone-based deletion, snapshot recovery, and Tiga security modes.
+### Passkeys (Android 14 and later)
 
-If you want to integrate MDBX in another client, start with the [MDBX workspace README](mdbx/README.en.md) and the [MDBX client integration guide](mdbx/CLIENT_INTEGRATION_GUIDE.md). The full format specification lives in [mdbx/docs](mdbx/docs/README.md).
+In Monica, open **Settings → Autofill & passkeys → Passkey and Password Settings** and enable Monica in the system settings. Start passkey creation or sign-in on a supported website or app, then select Monica when prompted.
 
-### Quick install
+**Xiaomi HyperOS compatibility** — Some older mainland China builds of HyperOS hide third-party credential providers or reset the selected provider. This affects third-party password managers including Monica. When you create a passkey or sign in, the system may show only Xiaomi’s password manager.
 
-1. Download the latest APK from [Releases](https://github.com/Monica-Pass/Monica/releases).
-2. Install on Android 8.0+ and initialize your master password.
+On December 17, 2026, Xiaomi began the [second HyperOS 4 beta rollout in mainland China (OS4.0.100.1)](https://www.sina.cn/news/detail/5377141408533680.html). This build supports passkey autofill from third-party password managers after authentication. Check for system updates and confirm that Monica is enabled after updating. Support for creating new passkeys also depends on the device, OS build and requesting app or browser.
 
-### Known limitation
-
-- Due to system compatibility constraints, Monica for Android currently cannot create passkeys on some Xiaomi HyperOS devices. You can try [HyperMonica](https://github.com/Wuming155/HyperMonica), a workaround module contributed by a Coolapk community member.
+If an older build still hides third-party providers, users with root access and a compatible framework can consult the community project [HyperMonica](https://github.com/Wuming155/HyperMonica).
 
 ---
 
@@ -142,6 +137,12 @@ Your support mainly funds:
 <a id="development"></a>
 
 ## Developer Notes
+
+### MDBX local database format
+
+MDBX is Monica’s encrypted local vault format. It supports nested folders, attachments, commit history, conflict detection, deletion markers, snapshot recovery and Tiga security modes.
+
+For client integration, see the [MDBX workspace README](mdbx/README.en.md), [client integration guide](mdbx/CLIENT_INTEGRATION_GUIDE.md) and [format specification](mdbx/docs/README.md).
 
 ### Project layers (current code layout)
 

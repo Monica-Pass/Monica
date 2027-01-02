@@ -24,7 +24,7 @@
 
 <a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
 
-[Tài liệu](https://monica-pass.github.io/MonicaDocs/) · [Tài trợ và hỗ trợ](#support) · [Bắt đầu](#getting-started) · [Phát triển](#development) · [Cong Dong Va Ho Tro](#community) · [Lời cảm ơn và nguồn tham khảo](#credits) · [Dong Gop Vien](#contributors)
+[Tài liệu](https://monica-pass.github.io/MonicaDocs/) · [Tài trợ và hỗ trợ](#support) · [Bắt đầu](#getting-started) · [Khóa truy cập](#passkeys) · [Phát triển](#development) · [Cộng đồng và hỗ trợ](#community) · [Lời cảm ơn và nguồn tham khảo](#credits) · [Người đóng góp](#contributors)
 
 </div>
 
@@ -37,31 +37,29 @@ Trang web: https://monica-pass.github.io/MonicaDocs/
 
 <a id="getting-started"></a>
 
-## Thong Tin Cho Nguoi Dung
+## Bắt đầu
 
-### Monica phu hop voi ai
-- Nguoi can quan ly mat khau local-first, khong muon phu thuoc hoan toan vao cloud.
-- Nguoi su dung ca du lieu Bitwarden va file KeePass (`.kdbx`).
-- Nguoi can autofill trong ung dung Android va trinh duyet di dong.
+1. Tải APK phù hợp với thiết bị từ [Releases](https://github.com/Monica-Pass/Monica/releases). Hầu hết điện thoại đời mới dùng `arm64-v8a`.
+2. Cài Monica trên **Android 8.0 trở lên** và đặt mật khẩu chính khi mở ứng dụng lần đầu. Bạn có thể dùng kho cục bộ mà không cần tài khoản đám mây.
+3. Để tự động điền mật khẩu, mở **Cài đặt → Tự động điền và khóa truy cập** trong Monica rồi làm theo hướng dẫn để bật dịch vụ tự động điền của hệ thống.
 
-### Gia tri ban nhan duoc
-- Kho du lieu ma hoa local cho dang nhap, the, thong tin dinh danh, ghi chu va tep.
-- Tich hop hai he sinh thai: Android co kha nang Bitwarden API/sync va doc-ghi KeePass (`.kdbx`).
-- Dong bo/backup tuy chon qua ha tang WebDAV cua chinh ban.
-- Quan ly TOTP tich hop trong cung mot ung dung.
+### Kho dữ liệu và đồng bộ hóa
 
-### Dinh dang co so du lieu local MDBX
-MDBX la dinh dang vault ma hoa, uu tien local dang duoc Monica phat trien. No khong chi la mot bang mat khau; MDBX duoc thiet ke xoay quanh thu muc long nhau, tep dinh kem, lich su commit, phat hien xung dot, chuoi xoa tombstone, khoi phuc snapshot va cac che do bao mat Tiga.
+- Quản lý thông tin đăng nhập, thẻ, thông tin cá nhân, ghi chú riêng tư và tệp đính kèm trên thiết bị, đồng thời tạo mã TOTP.
+- Đồng bộ với tài khoản Bitwarden hoặc mở và chỉnh sửa trực tiếp cơ sở dữ liệu KeePass (`.kdbx`) và Monica (`.mdbx`).
+- Sao lưu hoặc đồng bộ kho từ xa qua WebDAV, hoặc truyền dữ liệu giữa các thiết bị đã ghép đôi trong mạng nội bộ. Bản tiêu chuẩn còn hỗ trợ OneDrive và Google Drive.
 
-Neu ban muon tich hop MDBX vao client khac, hay bat dau voi [MDBX workspace README](mdbx/README.en.md) va [MDBX client integration guide](mdbx/CLIENT_INTEGRATION_GUIDE.md). Dac ta dinh dang day du nam trong [mdbx/docs](mdbx/docs/README.md).
+<a id="passkeys"></a>
 
-### Cai dat nhanh
+### Khóa truy cập (Android 14 trở lên)
 
-1. Tai APK moi nhat tai [Releases](https://github.com/Monica-Pass/Monica/releases).
-2. Cai dat tren Android 8.0+ va khoi tao master password.
+Trong Monica, mở **Cài đặt → Tự động điền và khóa truy cập → Cài đặt Passkey và Mật khẩu** rồi bật Monica trong phần cài đặt hệ thống. Khi tạo khóa truy cập hoặc đăng nhập trên trang web hay ứng dụng có hỗ trợ, hãy chọn Monica khi hệ thống hỏi.
 
-### Gioi han da biet
-- Do han che tuong thich he thong, Monica for Android hien tai khong the tao passkey tren mot so thiet bi Xiaomi HyperOS. Co the thu module [HyperMonica](https://github.com/Wuming155/HyperMonica) do 酷 U cung cap.
+**Khả năng tương thích với Xiaomi HyperOS.** Một số bản HyperOS cũ dành cho Trung Quốc đại lục ẩn nhà cung cấp thông tin xác thực bên thứ ba hoặc đặt lại lựa chọn của người dùng. Điều này ảnh hưởng đến các trình quản lý mật khẩu bên thứ ba, bao gồm cả Monica. Khi tạo khóa truy cập hoặc đăng nhập, bạn có thể chỉ thấy trình quản lý mật khẩu của Xiaomi.
+
+[Bản HyperOS 4 Beta đợt 2 dành cho Trung Quốc đại lục (OS4.0.100.1)](https://www.sina.cn/news/detail/5377141408533680.html) bắt đầu được phát hành ngày 17 tháng 12 năm 2026, cho phép trình quản lý mật khẩu bên thứ ba tự động điền khóa truy cập sau khi xác thực danh tính. Sau khi cập nhật hệ thống, hãy kiểm tra xem Monica đã được bật chưa. Việc tạo khóa mới còn phụ thuộc vào mẫu thiết bị, phiên bản hệ thống, ứng dụng hoặc trình duyệt.
+
+Nếu bản cũ vẫn ẩn nhà cung cấp bên thứ ba, người dùng có quyền root và bộ khung tương thích có thể tham khảo mô-đun [HyperMonica](https://github.com/Wuming155/HyperMonica) của cộng đồng.
 
 ---
 
@@ -127,7 +125,13 @@ Nguon ung ho duoc uu tien cho:
 
 <a id="development"></a>
 
-## Ghi Chu Cho Nha Phat Trien
+## Ghi chú cho nhà phát triển
+
+### Định dạng cơ sở dữ liệu cục bộ MDBX
+
+MDBX là định dạng kho dữ liệu cục bộ được mã hóa của Monica. Định dạng này hỗ trợ thư mục lồng nhau, tệp đính kèm, lịch sử thay đổi, phát hiện xung đột, đánh dấu mục đã xóa, khôi phục từ ảnh chụp nhanh và các chế độ bảo mật Tiga.
+
+Để tích hợp vào ứng dụng khác, hãy xem [tổng quan về MDBX](mdbx/README.en.md), [hướng dẫn tích hợp](mdbx/CLIENT_INTEGRATION_GUIDE.md) và [đặc tả định dạng](mdbx/docs/README.md).
 
 ### Cau truc ma nguon hien tai
 

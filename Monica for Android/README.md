@@ -58,7 +58,7 @@ With a stunning **Material You** interface, seamless **Autofill** integration, a
 *   **KeePass Integration**: Directly **read and write** `.kdbx` files. Use Monica as a modern UI for your existing KeePass databases.
 *   **Chrome Import**: Seamlessly migrate credentials from Google Chrome CSV exports.
 *   **Data Export**: Choose a supported export format and scope. CSV contains plaintext credentials; use an encrypted backup when needed.
-*   **Passkeys**: Android 14+ credential-provider integration is available; supported flows depend on the device, browser and service.
+*   **Passkeys** (Android 14 and later) — [Enable Monica and check Xiaomi HyperOS compatibility](../README_EN.md#passkeys).
 
 ### 🤖 Intelligent Autofill System
 *   **Refactored Engine**: Completely redesigned autofill service for higher compatibility with apps and browsers.

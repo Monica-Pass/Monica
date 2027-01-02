@@ -24,7 +24,7 @@
 
 <a href="https://trendshift.io/repositories/27059"><img src="https://trendshift.io/api/badge/repositories/27059" alt="Monica | Trendshift" width="250" height="55" /></a>
 
-[使用文档](https://monica-pass.github.io/MonicaDocs/) · [赞助与支持](#support) · [快速开始](#getting-started) · [开发指南](#development) · [社区与支持](#community) · [致谢与来源](#credits) · [贡献者](#contributors)
+[使用文档](https://monica-pass.github.io/MonicaDocs/) · [赞助与支持](#support) · [快速开始](#getting-started) · [通行密钥](#passkeys) · [开发指南](#development) · [社区与支持](#community) · [致谢与来源](#credits) · [贡献者](#contributors)
 
 </div>
 
@@ -44,36 +44,29 @@ Monica 是一个聚合 **Bitwarden** 与 **KeePass** 的本地密码库（Local 
 
 <a id="getting-started"></a>
 
-## 用户先看
+## 快速开始
 
-### Monica 适合谁
+1. 在 [Releases](https://github.com/Monica-Pass/Monica/releases) 下载适合设备的 APK。大多数新手机可选 `arm64-v8a`。
+2. 在 **Android 8.0 或更高版本**上安装 Monica，首次打开时设置主密码。本地使用无需注册云账号。
+3. 如需自动填充，打开 Monica 的 **设置 → 自动填充与通行密钥**，按提示启用系统自动填充服务。
 
-- 需要本地优先密码管理，不希望账号数据托管到第三方云。
-- 既使用 Bitwarden，也维护 KeePass (`.kdbx`) 数据。
-- 需要在 Android 应用和手机浏览器中使用自动填充。
+### 密码库与同步
 
-### 你能得到什么
+- **本地使用**　管理登录信息、银行卡、身份信息、私密笔记和附件，也能生成 TOTP 动态验证码。
+- **已有密码库**　可连接 Bitwarden 账号并同步，或直接打开和编辑 KeePass（`.kdbx`）与 Monica（`.mdbx`）数据库。
+- **备份与传输**　可通过 WebDAV 备份或同步远端库，也可与已配对的设备在局域网内传输数据。普通版还支持 OneDrive 和 Google 云端硬盘。
 
-- 本地加密保险箱: 登录信息、银行卡、身份信息、私密笔记、附件。
-- 双生态聚合: Android 端包含 Bitwarden API/同步能力与 KeePass (`.kdbx`) 读写能力。
-- 可选同步与备份: WebDAV 备份及远端库同步、OneDrive 备份与文件访问，以及配对后的局域网传输。
-- 内置 TOTP: 在同一应用内完成密码与二次验证码管理。
+<a id="passkeys"></a>
 
-### MDBX 本地数据库格式
+### 通行密钥（Android 14 及以上）
 
-跨端开发与 AI 适配请先遵守 [Monica MDBX 存储兼容契约](docs/storage/MDBX-CROSS-CLIENT-CONTRACT.zh-CN.md)，其中区分了核心格式、业务类型、未知字段保留和同步验收要求。
-MDBX 是 Monica 正在推进的本地优先加密 vault 格式。它不是简单的密码表，而是围绕嵌套文件夹、附件、提交历史、冲突检测、tombstone 删除链路、快照恢复和 Tiga 安全模式设计的数据库格式。
+在 Monica 的 **设置 → 自动填充与通行密钥 → 通行密钥和密码设置** 中打开系统设置，启用 Monica。随后在支持通行密钥的网站或应用中发起创建或登录，按系统提示选择 Monica。
 
-如果你要在其他客户端接入 MDBX，请先读 [MDBX workspace 说明](mdbx/README.md) 和 [MDBX 客户端接入指南](mdbx/CLIENT_INTEGRATION_GUIDE.zh-CN.md)。完整格式规范在 [mdbx/docs](mdbx/docs/README.zh-CN.md)。
+**小米 HyperOS 兼容性**　部分旧版国行 HyperOS 会隐藏第三方密码管理器的设置入口，或将首选服务重置为小米密码管理器。这会影响包括 Monica 在内的第三方密码管理器，导致创建通行密钥或登录时无法选择它们。
 
-### 快速安装
+2026 年 12 月 17 日开始推送的[国行 HyperOS 4 第二期 Beta（OS4.0.100.1）](https://www.sina.cn/news/detail/5377141408533680.html) 已支持第三方密码管理器在身份验证后自动填充通行密钥。请先检查系统更新，更新后确认 Monica 仍已启用。能否创建新通行密钥还取决于机型、系统版本和发起请求的应用或浏览器。
 
-1. 从 [Releases](https://github.com/Monica-Pass/Monica/releases) 下载最新 APK。
-2. 在 Android 8.0+ 设备安装并初始化主密码。
-
-### 已知限制
-
-- 由于系统兼容性原因，Monica for Android 目前在部分小米 HyperOS 设备上无法创建通行密钥（Passkey）。可以尝试酷 U 提供的解决模块：[HyperMonica](https://github.com/Wuming155/HyperMonica)。
+旧版系统若仍无法选择第三方服务，已取得 root 权限并安装兼容框架的用户可参考社区模块 [HyperMonica](https://github.com/Wuming155/HyperMonica)。
 
 ---
 
@@ -81,7 +74,7 @@ MDBX 是 Monica 正在推进的本地优先加密 vault 格式。它不是简单
 
 ### 核心功能
 
-- 本地 Vault: 所有核心凭据本地加密存储。
+- 默认的本地密码库使用字段级加密保护密码等敏感内容，具体范围见下方安全模型。
 - 聚合导入: 支持 KeePass 数据迁移与 Bitwarden 兼容接入。
 - 智能检索: 按标题、域名、标签快速定位凭据。
 - 生物识别解锁: 使用系统级生物识别能力提升安全与可用性。
@@ -168,6 +161,12 @@ MDBX 是 Monica 正在推进的本地优先加密 vault 格式。它不是简单
 <a id="development"></a>
 
 ## 开发者信息
+
+### MDBX 本地数据库格式
+
+MDBX 是 Monica 的本地加密密码库格式，支持嵌套文件夹、附件、提交历史、冲突检测、删除标记、快照恢复和 Tiga 安全模式。
+
+其他客户端接入时，请先查阅 [MDBX 跨端存储兼容契约](docs/storage/MDBX-CROSS-CLIENT-CONTRACT.zh-CN.md)，了解业务类型、未知字段保留和同步验收要求。另见 [MDBX workspace 说明](mdbx/README.md)、[客户端接入指南](mdbx/CLIENT_INTEGRATION_GUIDE.zh-CN.md)和[完整格式规范](mdbx/docs/README.zh-CN.md)。
 
 ### 项目分层（代码现状）
 

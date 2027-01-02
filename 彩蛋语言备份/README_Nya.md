@@ -63,13 +63,17 @@ MDBX 是 Monica 正在搭的新本地优先加密 vault 格式喵。它不是一
 
 ### 怎么把 Monica 带回家喵
 
-1. 去 [Releases](https://github.com/Monica-Pass/Monica-for-Android/releases) 下载最新 APK 喵。
+1. 去 [Releases](https://github.com/Monica-Pass/Monica/releases) 下载适合设备的 APK 喵。
 2. 在 Android 8.0+ 设备上安装喵。
 3. 初始化主密码喵，然后把它好好记住喵。
 
-### 现在还会有一点点遗憾喵
+### 通行密钥与小米 HyperOS 喵
 
-- 因为系统兼容性原因，Monica for Android 目前在部分小米 HyperOS 设备上可能无法创建通行密钥（Passkey）喵。可以尝试酷 U 提供的解决模块：[HyperMonica](https://github.com/Wuming155/HyperMonica) 喵。
+Android 14 及以上可以在 Monica 的 **设置 → 自动填充与通行密钥 → 通行密钥和密码设置** 里打开系统设置，启用 Monica 喵。
+
+部分旧版国行 HyperOS 会隐藏或重置第三方凭据提供方，包括 Monica 在内的密码管理器都可能遇到这个问题喵。2026 年 12 月 17 日开始推送的[国行 HyperOS 4 第二期 Beta（OS4.0.100.1）](https://www.sina.cn/news/detail/5377141408533680.html) 已支持第三方密码管理器在身份验证后自动填充通行密钥。更新后记得确认 Monica 已启用喵。创建新通行密钥还要看机型、系统版本和使用的应用或浏览器。
+
+旧版系统若仍无法选择第三方服务，已取得 root 权限并安装兼容框架的用户可参考社区模块 [HyperMonica](https://github.com/Wuming155/HyperMonica) 喵。
 
 ---
 
