@@ -1,5 +1,6 @@
 package takagi.ru.monica.autofill_ng
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import takagi.ru.monica.security.launchWithSecureStorage
 
 import takagi.ru.monica.utils.AppLocaleStringResolver
@@ -12,7 +13,6 @@ import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,7 +114,7 @@ class AutofillSaveTransparentActivity : androidx.fragment.app.FragmentActivity()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             MonicaTheme { AutofillSaveLoading(onCancel = { closeSave(AutofillSaveDiagnostics.Event.REVIEW_CANCELED) }) }

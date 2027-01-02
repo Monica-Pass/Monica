@@ -1,5 +1,6 @@
 package takagi.ru.monica.passkey
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import androidx.room.withTransaction
 
 import takagi.ru.monica.security.launchWithSecureStorage
@@ -118,6 +119,7 @@ class PasskeyAuthActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this) { cancelAuthentication() }
         launchWithSecureStorage {

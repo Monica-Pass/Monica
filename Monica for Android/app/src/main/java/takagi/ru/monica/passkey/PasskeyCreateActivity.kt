@@ -1,5 +1,6 @@
 package takagi.ru.monica.passkey
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import takagi.ru.monica.bitwarden.rememberBitwardenVaultRemarks
 import takagi.ru.monica.bitwarden.displayLabel
 import takagi.ru.monica.security.showSecureStorageBlocked
@@ -268,6 +269,7 @@ class PasskeyCreateActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         // A replacement Activity cannot deliver the old instance's pending write.
         // Return a cancellation instead of offering to register a second key.

@@ -1,5 +1,6 @@
 package takagi.ru.monica.autofill_ng
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import android.app.assist.AssistStructure
 import android.content.Intent
 import android.view.autofill.AutofillManager
@@ -70,6 +71,7 @@ class AutofillSaveActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         launchWithSecureStorage { onSecureCreate(savedInstanceState) }
     }

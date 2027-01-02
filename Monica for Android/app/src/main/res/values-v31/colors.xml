@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.Monica" parent="android:Theme.Material.Light.NoActionBar">
         <!-- 系统 Splash 根据日间资源绘制 -->
         <item name="android:windowBackground">@color/monica_startup_background</item>
         <item name="android:windowSplashScreenBackground">@color/monica_startup_background</item>
         <!-- 避免部分平板或厂商系统在应用图标外再绘制一层矩形底板 -->
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
-        <item name="android:statusBarColor">@color/monica_startup_background</item>
-        <item name="android:navigationBarColor">@color/monica_startup_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:enforceStatusBarContrast">false</item>

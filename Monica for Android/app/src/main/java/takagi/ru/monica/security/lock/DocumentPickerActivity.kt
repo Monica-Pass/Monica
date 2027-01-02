@@ -1,5 +1,6 @@
 package takagi.ru.monica.security.lock
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -105,6 +106,7 @@ class DocumentPickerActivity : FragmentActivity() {
     }
 
     override fun onCreate(state: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(state)
         androidx.core.content.ContextCompat.registerReceiver(this, screenOff,
             android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)

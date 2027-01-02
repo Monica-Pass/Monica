@@ -1,5 +1,6 @@
 package takagi.ru.monica.passkey
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import android.content.Context
 import takagi.ru.monica.utils.LocaleHelper
 import takagi.ru.monica.utils.StartupLanguageCache
@@ -20,6 +21,7 @@ class PasskeySettingsActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         setContent {

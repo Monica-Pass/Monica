@@ -1,5 +1,6 @@
 package takagi.ru.monica.passkey.hardware
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import android.app.PendingIntent
 import android.content.*
 import android.hardware.usb.UsbDevice
@@ -10,7 +11,6 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.credentials.*
@@ -74,7 +74,7 @@ class HardwareSecurityKeyActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Protect the initial frame until the persisted preference is available.
         ScreenshotProtectionUtil.enableScreenshotProtection(this)

@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -46,9 +45,8 @@ abstract class BaseMonicaActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
-        configureEdgeToEdgeSystemBars()
         disableSystemAutofillForMonicaUi()
 
         // Do not instantiate SettingsManager here. repeatOnLifecycle reaches
@@ -127,10 +125,4 @@ abstract class BaseMonicaActivity : FragmentActivity() {
             View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
     }
 
-    private fun configureEdgeToEdgeSystemBars() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
-        }
-    }
 }

@@ -1,9 +1,9 @@
 package takagi.ru.monica.passkey
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +75,7 @@ class TrustedBrowsersActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         takagi.ru.monica.utils.ScreenshotProtectionUtil.enableScreenshotProtection(this)
         setContent {
