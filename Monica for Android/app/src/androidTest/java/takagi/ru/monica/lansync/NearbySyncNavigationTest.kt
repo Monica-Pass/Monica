@@ -108,7 +108,7 @@ class NearbySyncNavigationTest {
         compose.waitUntil(10_000) { coordinator.state.value.rtcSettings == original }
         compose.onNodeWithContentDescription(text(R.string.settings)).performClick()
         compose.onNodeWithText(text(R.string.rtc_dav)).performClick()
-        compose.onNodeWithText(text(R.string.webdav_reuse_backup)).assertExists()
+        compose.onNodeWithText(text(R.string.rtc_dav_connection)).assertExists()
         compose.onNode(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo(5f, 3f..60f, 56)))
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(26f) }
         compose.onNodeWithText(localized.getString(R.string.rtc_poll, 26)).assertExists()

@@ -16,4 +16,5 @@
     <string name="rtc_imported">설정을 입력했습니다. 저장하기 전에 확인하세요.</string>
     <string name="rtc_invalid_config">RTC_ENDPOINT, RTC_TOKEN 및 TURN 인증 정보를 확인하세요.</string>
     <string name="rtc_ready_pair">활성화됨 · 페어링 대기 중</string>
+    <string name="rtc_dav_connection">WebDAV 연결 · HTTPS</string>
 </resources>

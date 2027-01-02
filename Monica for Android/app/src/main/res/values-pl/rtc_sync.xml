@@ -16,4 +16,5 @@
     <string name="rtc_imported">Uzupełniono konfigurację. Sprawdź ją przed zapisem.</string>
     <string name="rtc_invalid_config">Sprawdź RTC_ENDPOINT, RTC_TOKEN i dane logowania TURN.</string>
     <string name="rtc_ready_pair">Włączono · Oczekiwanie na parowanie</string>
+    <string name="rtc_dav_connection">Połączenie WebDAV · HTTPS</string>
 </resources>

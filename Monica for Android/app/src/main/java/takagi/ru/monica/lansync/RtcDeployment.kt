@@ -36,6 +36,6 @@ internal fun parseRtcDeployment(text: String, current: RtcSettings): RtcSettings
     } else if (!turn.startsWith("turn:") || user.isBlank() || password.isBlank()) return null
 
     // Credentials always travel with their endpoint, never with a prior draft's server.
-    return current.copy(mode = "ws", useBackup = false, endpoint = endpoint, username = "", password = token,
+    return current.copy(mode = "ws", useBackup = false, davSource = "", endpoint = endpoint, username = "", password = token,
         stun = stun, turn = turn, turnUser = user, turnPassword = password, relayOnly = false)
 }

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
 import takagi.ru.monica.lansync.*
 import takagi.ru.monica.security.SessionManager
@@ -36,10 +37,12 @@ internal fun RtcOptionsScreen(back: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RtcOptions(initial: RtcSettings, back: () -> Unit, save: suspend (RtcSettings) -> Boolean) {
+internal fun RtcOptions(initial: RtcSettings, back: () -> Unit, save: suspend (RtcSettings) -> Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf(initial.copy(enabled = true)) }
+    val connections = if (draft.mode == "dav") rememberRtcDavChoices() else null
+    val missing = draft.selectedDav.isNotEmpty() && connections?.none { it.key == draft.selectedDav } != false
     var advanced by remember { mutableStateOf(false) }
     var pasteMessage by remember { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
@@ -73,7 +76,7 @@ private fun RtcOptions(initial: RtcSettings, back: () -> Unit, save: suspend (Rt
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 val saveLabel = stringResource(if (initial.enabled) R.string.save else R.string.rtc_enable_save)
                 key(draft) {
-                    RtcActions(draft, saveLabel, saving) {
+                    RtcActions(draft, saveLabel, saving, canSave = !draft.enabled || !missing) {
                         saving = true
                         saveError = false
                         val submitted = draft.copy(stun = draft.stun.trim(), turn = draft.turn.trim())
@@ -106,7 +109,7 @@ private fun RtcOptions(initial: RtcSettings, back: () -> Unit, save: suspend (Rt
                         else -> Icons.Default.Dns
                     }
                     RtcChoice(icon, stringResource(rtcModeLabel(mode)), draft.mode == mode) {
-                        if (mode != draft.mode) update(draft.copy(mode = mode, useBackup = false,
+                        if (mode != draft.mode) update(draft.copy(mode = mode, useBackup = false, davSource = "",
                             endpoint = "", username = "", password = ""))
                     }
                 }
@@ -121,17 +124,14 @@ private fun RtcOptions(initial: RtcSettings, back: () -> Unit, save: suspend (Rt
                     style = MaterialTheme.typography.bodyMedium, color = if (pasteMessage == R.string.rtc_imported)
                         MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                 if (draft.mode == "dav") SettingsPanelGroup("") {
-                    SettingsContentRow(Icons.Default.Backup, stringResource(R.string.webdav_reuse_backup), "",
-                        checked = draft.useBackup, onCheckedChange = {
-                            update(draft.copy(useBackup = it, endpoint = "", username = "", password = ""))
-                        })
+                    RtcDavSelector(draft.selectedDav, connections) { update(draft.selectDav(it)) }
                     Column(Modifier.settingsPanelSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.rtc_poll, draft.poll), style = MaterialTheme.typography.titleSmall)
                         MonicaSlider(value = draft.poll.toFloat(), onValueChange = { update(draft.copy(poll = it.roundToInt())) },
                             modifier = Modifier.fillMaxWidth(), valueRange = 3f..60f, steps = 56)
                     }
                 }
-                if (draft.mode != "manual" && !draft.useBackup) {
+                if (draft.mode != "manual" && draft.selectedDav.isEmpty()) {
                     SettingsPanelGroup("") {
                         RtcField(stringResource(R.string.webdav_server_url), draft.endpoint,
                             placeholder = if (draft.mode == "dav") "https://" else "wss://") {
@@ -171,7 +171,53 @@ private fun RtcOptions(initial: RtcSettings, back: () -> Unit, save: suspend (Rt
 }
 
 @Composable
-private fun RtcActions(draft: RtcSettings, saveLabel: String, saving: Boolean, onSave: () -> Unit) {
+internal fun rememberRtcDavChoices(): List<RtcDavChoice>? {
+    val context = LocalContext.current.applicationContext
+    val generation by SessionManager.lockGeneration.collectAsState()
+    return key(generation) {
+        val choices by produceState<List<RtcDavChoice>?>(null) {
+            val loaded = withContext(Dispatchers.IO) { RtcWebDav.choices(context) }
+            SessionManager.publishAtGeneration(generation) { value = loaded }
+        }
+        choices
+    }
+}
+
+@Composable
+private fun RtcDavSelector(selected: String, choices: List<RtcDavChoice>?, select: (String) -> Unit) {
+    var show by remember { mutableStateOf(false) }
+    val title = stringResource(R.string.rtc_dav_connection)
+    val manual = stringResource(R.string.steam_market_price_mode_manual)
+    val backup = stringResource(R.string.preview_full)
+    fun label(choice: RtcDavChoice) = (choice.label.ifEmpty { backup }) + " · " + choice.host
+    val current = when {
+        selected.isEmpty() -> manual
+        choices == null -> stringResource(R.string.loading)
+        else -> choices.find { it.key == selected }?.let(::label) ?: stringResource(R.string.keepass_webdav_not_configured)
+    }
+    SettingsContentRow(Icons.Default.Cloud, title, current, onClick = hapticClick { show = true },
+        trailing = { Icon(Icons.Default.ArrowDropDown, null) })
+    if (show) AlertDialog(onDismissRequest = { show = false }, title = { Text(title) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (choices == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else if (choices.isEmpty()) Text(stringResource(R.string.keepass_webdav_not_configured))
+            choices.orEmpty().forEach { item ->
+                RtcChoice(if (item.key == RtcWebDav.BACKUP) Icons.Default.Backup else Icons.Default.Cloud,
+                    label(item), item.key == selected) {
+                    if (item.key != selected) select(item.key)
+                    show = false
+                }
+            }
+            RtcChoice(Icons.Default.Edit, manual, selected.isEmpty()) {
+                if (selected.isNotEmpty()) select("")
+                show = false
+            }
+        }
+    }, confirmButton = { TextButton(onClick = { show = false }) { Text(stringResource(R.string.cancel)) } })
+}
+
+@Composable
+private fun RtcActions(draft: RtcSettings, saveLabel: String, saving: Boolean, canSave: Boolean, onSave: () -> Unit) {
     val context = LocalContext.current.applicationContext
     var running by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
@@ -205,7 +251,7 @@ private fun RtcActions(draft: RtcSettings, saveLabel: String, saving: Boolean, o
             enabled = !saving, contentPadding = padding) {
             Text(if (running) stringResource(R.string.cancel) else stringResource(R.string.mdbx_test_connection) + " · ICE")
         }
-        Button(onClick = hapticClick(onSave), modifier = button, enabled = !saving, contentPadding = padding) {
+        Button(onClick = hapticClick(onSave), modifier = button, enabled = !saving && canSave, contentPadding = padding) {
             Icon(Icons.Default.Check, null, Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text(saveLabel)
