@@ -3924,6 +3924,12 @@
     <string name="authenticator_layout_description">Wybierz listę kart lub zwarte kafelki w dwóch kolumnach</string>
     <string name="authenticator_layout_standard">Standardowy</string>
     <string name="authenticator_layout_tile">Kafelki</string>
+    <string name="authenticator_sort_title">Sortowanie</string>
+    <string name="authenticator_sort_description">Sortuj wpisy uwierzytelniania ręcznie, według nazwy lub czasu utworzenia</string>
+    <string name="authenticator_sort_manual">Ręcznie</string>
+    <string name="authenticator_sort_name">Nazwa</string>
+    <string name="authenticator_sort_newest">Najnowsze najpierw</string>
+    <string name="authenticator_sort_oldest">Najstarsze najpierw</string>
     <string name="vault_v2_hierarchical_layout_title">Hierarchia folderów sejfu</string>
     <string name="vault_v2_hierarchical_layout_desc">Przeglądaj według źródła i hierarchii folderów. Foldery są widoczne przed wpisami</string>
     <string name="vault_v2_hierarchy_local_source">Lokalnie w Monice</string>

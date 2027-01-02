@@ -3608,6 +3608,12 @@
     <string name="authenticator_layout_description">Выберите обычный список карточек или компактный вид плитками в два столбца</string>
     <string name="authenticator_layout_standard">Стандартный</string>
     <string name="authenticator_layout_tile">Плитки</string>
+    <string name="authenticator_sort_title">Сортировка</string>
+    <string name="authenticator_sort_description">Сортировать записи аутентификатора вручную, по имени или времени создания</string>
+    <string name="authenticator_sort_manual">Вручную</string>
+    <string name="authenticator_sort_name">По имени</string>
+    <string name="authenticator_sort_newest">Сначала новые</string>
+    <string name="authenticator_sort_oldest">Сначала старые</string>
     <string name="authenticator_layout_title">Стиль отображения</string>
     <string name="autofill_active_fill_channel_desc">Уведомления о связанных полях входа, обнаруженных Monica</string>
     <string name="autofill_active_fill_channel_name">Подсказки автозаполнения</string>

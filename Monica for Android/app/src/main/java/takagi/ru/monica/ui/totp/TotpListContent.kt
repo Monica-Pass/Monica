@@ -185,6 +185,8 @@ import takagi.ru.monica.ui.category.rememberCategoryManagementState
 import takagi.ru.monica.viewmodel.PasswordViewModel
 import takagi.ru.monica.viewmodel.TotpViewModel
 import takagi.ru.monica.data.AuthenticatorLayoutMode
+import takagi.ru.monica.data.AuthenticatorSortMode
+import takagi.ru.monica.ui.totp.sortTotpItems
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.ui.gestures.SwipeActions
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
@@ -225,6 +227,7 @@ fun TotpListContent(
     passwordViewModel: PasswordViewModel,
     appSettings: AppSettings,
     onAuthenticatorLayoutModeChange: (AuthenticatorLayoutMode) -> Unit,
+    onAuthenticatorSortModeChange: (AuthenticatorSortMode) -> Unit = {},
     onTotpClick: (Long) -> Unit,
     onDeleteTotp: (takagi.ru.monica.data.SecureItem) -> Unit,
     onQuickScanTotp: () -> Unit,
@@ -406,9 +409,13 @@ fun TotpListContent(
         )
     }
 
-    // 过滤掉待删除的项
-    val filteredTotpItems = remember(totpItems, ui.deletedItemIds.value) {
-        totpItems.filter { it.id !in ui.deletedItemIds.value }
+    // 过滤掉待删除的项，再按所选排序模式展示（手动模式保持保存的拖动顺序）
+    val filteredTotpItems = remember(totpItems, ui.deletedItemIds.value, totpDataById, appSettings.authenticatorSortMode) {
+        sortTotpItems(
+            totpItems.filter { it.id !in ui.deletedItemIds.value },
+            totpDataById,
+            appSettings.authenticatorSortMode
+        )
     }
 
     DisposableEffect(lifecycleOwner, haptic) {
@@ -827,6 +834,36 @@ fun TotpListContent(
                         },
                         onDismissRequest = { showTopActionsMenu = false }
                     ) {
+                        AuthenticatorSortMode.entries.forEach { sortMode ->
+                            TopActionsMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            when (sortMode) {
+                                                AuthenticatorSortMode.MANUAL -> R.string.authenticator_sort_manual
+                                                AuthenticatorSortMode.NAME -> R.string.authenticator_sort_name
+                                                AuthenticatorSortMode.NEWEST -> R.string.authenticator_sort_newest
+                                                AuthenticatorSortMode.OLDEST -> R.string.authenticator_sort_oldest
+                                            }
+                                        )
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        if (appSettings.authenticatorSortMode == sortMode) {
+                                            Icons.Default.Check
+                                        } else {
+                                            Icons.Default.Sort
+                                        },
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    showTopActionsMenu = false
+                                    onAuthenticatorSortModeChange(sortMode)
+                                }
+                            )
+                        }
                         takagi.ru.monica.ui.screens.DatabaseManagerMenuItem(
                             selectedKeePassDatabaseId?.let { takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.KEEPASS, it) }
                                 ?: (currentFilter as? takagi.ru.monica.viewmodel.TotpCategoryFilter.MdbxDatabase)?.let { takagi.ru.monica.credentialexchange.ImportDestination(takagi.ru.monica.credentialexchange.ImportDestinationKind.MDBX, it.databaseId) }
@@ -1117,35 +1154,30 @@ private fun TotpItemsPane(
     lazyListState: androidx.compose.foundation.lazy.LazyListState,
     contentPullOffset: Int
 ) {
-    // 可拖动排序的列表状态
-    // 用于拖动排序的本地列表状态
-    var localTotpItems by remember(filteredTotpItems) {
+    val manualSort = appSettings.authenticatorSortMode == AuthenticatorSortMode.MANUAL
+    var localTotpItems by remember(filteredTotpItems, appSettings.authenticatorSortMode, appSettings.authenticatorLayoutMode) {
         mutableStateOf(filteredTotpItems)
     }
 
-    // 当筛选后的列表变化时同步
-    LaunchedEffect(filteredTotpItems) {
-        localTotpItems = filteredTotpItems
+    // Only a completed move may persist ranks. Entering selection or changing
+    // the layout/filter must never write the displayed order back to storage.
+    fun saveManualOrder() {
+        if (manualSort && isSelectionModeState.value && localTotpItems != filteredTotpItems) {
+            viewModel.updateSortOrders(localTotpItems.mapIndexed { index, item -> item.id to index })
+        }
     }
 
     if (appSettings.authenticatorLayoutMode == AuthenticatorLayoutMode.TILE) {
         val lazyGridState = rememberLazyGridState()
         val reorderableLazyGridState = rememberReorderableLazyGridState(lazyGridState) { from, to ->
-            if (isSelectionModeState.value) {
+            if (manualSort && isSelectionModeState.value) {
                 localTotpItems = localTotpItems.toMutableList().apply {
                     add(to.index, removeAt(from.index))
                 }
             }
         }
-        var gridWasDragging by remember { mutableStateOf(false) }
         LaunchedEffect(reorderableLazyGridState.isAnyItemDragging) {
-            if (reorderableLazyGridState.isAnyItemDragging) {
-                gridWasDragging = true
-            } else if (gridWasDragging && isSelectionModeState.value) {
-                gridWasDragging = false
-                val newOrders = localTotpItems.mapIndexed { index, item -> item.id to index }
-                if (newOrders.isNotEmpty()) viewModel.updateSortOrders(newOrders)
-            }
+            if (!reorderableLazyGridState.isAnyItemDragging) saveManualOrder()
         }
 
         MonicaTileGrid(
@@ -1162,13 +1194,13 @@ private fun TotpItemsPane(
                 ReorderableItem(
                     reorderableLazyGridState,
                     key = item.id,
-                    enabled = isSelectionModeState.value
+                    enabled = manualSort && isSelectionModeState.value
                 ) { isDragging ->
                     val elevation by animateDpAsState(
                         if (isDragging) 8.dp else 0.dp,
                         label = "tile_drag_elevation"
                     )
-                    val dragModifier = if (isSelectionModeState.value) {
+                    val dragModifier = if (manualSort && isSelectionModeState.value) {
                         Modifier.longPressDraggableHandle(
                             onDragStarted = { haptic.performLongPress() },
                             onDragStopped = { haptic.performSuccess() }
@@ -1223,24 +1255,15 @@ private fun TotpItemsPane(
         // Standard authenticator layout
         val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
             // 只在多选模式下允许排序
-            if (isSelectionModeState.value) {
+            if (manualSort && isSelectionModeState.value) {
                 localTotpItems = localTotpItems.toMutableList().apply {
                     add(to.index, removeAt(from.index))
                 }
             }
         }
 
-        // 当拖动结束时保存新顺序
         LaunchedEffect(reorderableLazyListState.isAnyItemDragging) {
-            if (!reorderableLazyListState.isAnyItemDragging && isSelectionModeState.value) {
-                // 拖动结束，保存新顺序到数据库
-                val newOrders = localTotpItems.mapIndexed { index, item ->
-                    item.id to index
-                }
-                if (newOrders.isNotEmpty()) {
-                    viewModel.updateSortOrders(newOrders)
-                }
-            }
+            if (!reorderableLazyListState.isAnyItemDragging) saveManualOrder()
         }
 
         LazyColumn(
@@ -1259,7 +1282,7 @@ private fun TotpItemsPane(
                 ReorderableItem(
                     reorderableLazyListState,
                     key = item.id,
-                    enabled = isSelectionModeState.value
+                    enabled = manualSort && isSelectionModeState.value
                 ) { isDragging ->
                     val elevation by animateDpAsState(
                         if (isDragging) 8.dp else 0.dp,
@@ -1267,7 +1290,7 @@ private fun TotpItemsPane(
                     )
 
                     // 在多选模式下使用拖动手柄
-                    val dragModifier = if (isSelectionModeState.value) {
+                    val dragModifier = if (manualSort && isSelectionModeState.value) {
                         Modifier.longPressDraggableHandle(
                             onDragStarted = {
                                 haptic.performLongPress()

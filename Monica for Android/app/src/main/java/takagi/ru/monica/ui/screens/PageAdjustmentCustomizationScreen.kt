@@ -65,6 +65,7 @@ import takagi.ru.monica.data.AddButtonBehaviorMode
 import takagi.ru.monica.data.AddButtonMenuAction
 import takagi.ru.monica.data.AuthenticatorCardDisplayField
 import takagi.ru.monica.data.AuthenticatorLayoutMode
+import takagi.ru.monica.data.AuthenticatorSortMode
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordCardDisplayField
 import takagi.ru.monica.data.PasswordEntry
@@ -561,6 +562,17 @@ fun AuthenticatorCardAdjustmentScreen(
             listOf(AuthenticatorLayoutMode.STANDARD, AuthenticatorLayoutMode.TILE).forEachIndexed { index, mode ->
                 CustomizationChoice(Setting.AUTHENTICATOR_LAYOUT_TITLE, stringResource(if (mode == AuthenticatorLayoutMode.STANDARD) R.string.authenticator_layout_standard else R.string.authenticator_layout_tile),
                     selected = settings.authenticatorLayoutMode == mode, onClick = { viewModel.updateAuthenticatorLayoutMode(mode) }, index = index, count = 2)
+            }
+        }
+        CustomizationSection(Setting.AUTHENTICATOR_SORT_TITLE, Setting.AUTHENTICATOR_SORT_TITLE.summary()) {
+            AuthenticatorSortMode.entries.forEachIndexed { index, mode ->
+                CustomizationChoice(Setting.AUTHENTICATOR_SORT_TITLE, stringResource(when (mode) {
+                    AuthenticatorSortMode.MANUAL -> R.string.authenticator_sort_manual
+                    AuthenticatorSortMode.NAME -> R.string.authenticator_sort_name
+                    AuthenticatorSortMode.NEWEST -> R.string.authenticator_sort_newest
+                    AuthenticatorSortMode.OLDEST -> R.string.authenticator_sort_oldest
+                }), selected = settings.authenticatorSortMode == mode,
+                    onClick = { viewModel.updateAuthenticatorSortMode(mode) }, index = index, count = AuthenticatorSortMode.entries.size)
             }
         }
         CustomizationSection(Setting.AUTHENTICATOR_CARD_DISPLAY_CONTENT_TITLE, Setting.AUTHENTICATOR_CARD_DISPLAY_CONTENT_TITLE.summary()) {

@@ -587,6 +587,7 @@ data class AppSettings(
     val authenticatorCardDisplayFields: List<AuthenticatorCardDisplayField> = AuthenticatorCardDisplayField.DEFAULT_ORDER, // 验证器卡片显示字段（顺序即展示顺序）
     val authenticatorCardHideCodeByDefault: Boolean = false, // 验证器卡片默认隐藏验证码
     val authenticatorLayoutMode: AuthenticatorLayoutMode = AuthenticatorLayoutMode.STANDARD,
+    val authenticatorSortMode: AuthenticatorSortMode = AuthenticatorSortMode.MANUAL,
     val vaultV2LayoutMode: VaultV2LayoutMode = VaultV2LayoutMode.CLASSIC,
     val vaultListSort: VaultListSort = VaultListSort.TITLE_ASC,
     val autoFocusSearchOnStartup: Boolean = false,
@@ -689,6 +690,19 @@ enum class AuthenticatorLayoutMode {
     companion object {
         fun fromStoredValue(value: String?): AuthenticatorLayoutMode =
             entries.firstOrNull { it.name.equals(value?.trim(), ignoreCase = true) } ?: STANDARD
+    }
+}
+
+/** Authenticator list order. MANUAL keeps the saved drag order (the previous behaviour). */
+enum class AuthenticatorSortMode {
+    MANUAL,
+    NAME,
+    NEWEST,
+    OLDEST;
+
+    companion object {
+        fun fromStoredValue(value: String?): AuthenticatorSortMode =
+            entries.firstOrNull { it.name.equals(value?.trim(), ignoreCase = true) } ?: MANUAL
     }
 }
 

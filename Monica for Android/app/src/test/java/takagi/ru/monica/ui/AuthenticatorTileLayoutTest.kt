@@ -40,7 +40,7 @@ class AuthenticatorTileLayoutTest {
         assertFalse(tileBranch.contains("verticalSpacing ="))
         assertFalse(tileBranch.contains("horizontalSpacing ="))
         assertTrue(tileBranch.contains("rememberReorderableLazyGridState("))
-        assertTrue(tileBranch.contains("enabled = isSelectionMode"))
+        assertTrue(tileBranch.contains("enabled = manualSort && isSelectionModeState.value"))
         assertTrue(tileBranch.contains("onLongClick ="))
         assertFalse("Tile cards must not expose horizontal swipe actions.", tileBranch.contains("SwipeActions("))
     }

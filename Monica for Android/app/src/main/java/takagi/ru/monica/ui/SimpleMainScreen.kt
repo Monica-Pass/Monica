@@ -2158,6 +2158,7 @@ fun SimpleMainScreen(
                         passwordViewModel = passwordViewModel,
                         appSettings = appSettings,
                         onAuthenticatorLayoutModeChange = settingsViewModel::updateAuthenticatorLayoutMode,
+                        onAuthenticatorSortModeChange = settingsViewModel::updateAuthenticatorSortMode,
                         localKeePassViewModel = localKeePassViewModel,
                         onTotpOpen = handleTotpOpen,
                         onNavigateToQuickTotpScan = onNavigateToQuickTotpScan,

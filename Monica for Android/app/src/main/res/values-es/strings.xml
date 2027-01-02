@@ -4310,6 +4310,12 @@
     <string name="authenticator_layout_description">Elige la lista de tarjetas existente o una vista compacta de mosaicos en dos columnas</string>
     <string name="authenticator_layout_standard">Estándar</string>
     <string name="authenticator_layout_tile">Mosaicos</string>
+    <string name="authenticator_sort_title">Ordenación</string>
+    <string name="authenticator_sort_description">Ordenar las entradas del autenticador manualmente, por nombre o por fecha de creación</string>
+    <string name="authenticator_sort_manual">Manual</string>
+    <string name="authenticator_sort_name">Nombre</string>
+    <string name="authenticator_sort_newest">Más recientes primero</string>
+    <string name="authenticator_sort_oldest">Más antiguas primero</string>
     <string name="keepass_native_manager_title">Gestión nativa de KeePass</string>
     <string name="keepass_native_search_hint">Buscar en esta base de datos</string>
     <string name="keepass_native_search_options">Opciones de búsqueda avanzada</string>

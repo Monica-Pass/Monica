@@ -480,6 +480,7 @@ private data class PageAdjustmentSettingsBackupEntry(
     val authenticatorCardDisplayFields: List<String> = emptyList(),
     val authenticatorCardHideCodeByDefault: Boolean = false,
     val authenticatorLayoutMode: String = takagi.ru.monica.data.AuthenticatorLayoutMode.STANDARD.name,
+    val authenticatorSortMode: String = takagi.ru.monica.data.AuthenticatorSortMode.MANUAL.name,
     val vaultV2LayoutMode: String = takagi.ru.monica.data.VaultV2LayoutMode.CLASSIC.name,
     val vaultListSort: String = takagi.ru.monica.data.VaultListSort.TITLE_ASC.name,
     val autoFocusSearchOnStartup: Boolean = false,
@@ -820,6 +821,7 @@ class WebDavHelper(
             authenticatorCardDisplayFields = authenticatorCardDisplayFields,
             authenticatorCardHideCodeByDefault = authenticatorCardHideCodeByDefault,
             authenticatorLayoutMode = authenticatorLayoutMode,
+            authenticatorSortMode = authenticatorSortMode,
             vaultV2LayoutMode = vaultV2LayoutMode,
             vaultListSort = vaultListSort,
             autoFocusSearchOnStartup = autoFocusSearchOnStartup,
@@ -4823,6 +4825,7 @@ class WebDavHelper(
                         pageAdjustmentBackup.authenticatorCardHideCodeByDefault,
                     authenticatorLayoutMode =
                         pageAdjustmentBackup.authenticatorLayoutMode,
+                    authenticatorSortMode = pageAdjustmentBackup.authenticatorSortMode,
                     vaultListSort = pageAdjustmentBackup.vaultListSort,
                     vaultV2LayoutMode =
                         pageAdjustmentBackup.vaultV2LayoutMode,

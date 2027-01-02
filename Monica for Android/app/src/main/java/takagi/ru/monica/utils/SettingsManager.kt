@@ -138,6 +138,7 @@ data class PageAdjustmentSettingsSnapshot(
     val authenticatorCardDisplayFields: List<String> = emptyList(),
     val authenticatorCardHideCodeByDefault: Boolean = false,
     val authenticatorLayoutMode: String = AuthenticatorLayoutMode.STANDARD.name,
+    val authenticatorSortMode: String = takagi.ru.monica.data.AuthenticatorSortMode.MANUAL.name,
     val vaultV2LayoutMode: String = VaultV2LayoutMode.CLASSIC.name,
     val vaultListSort: String = VaultListSort.TITLE_ASC.name,
     val autoFocusSearchOnStartup: Boolean = false,
@@ -257,6 +258,7 @@ class SettingsManager(private val context: Context) {
         private val AUTHENTICATOR_CARD_DISPLAY_FIELDS_KEY = stringPreferencesKey("authenticator_card_display_fields") // 验证器卡片显示字段
         private val AUTHENTICATOR_CARD_HIDE_CODE_BY_DEFAULT_KEY = booleanPreferencesKey("authenticator_card_hide_code_by_default") // 验证器卡片默认隐藏验证码
         private val AUTHENTICATOR_LAYOUT_MODE_KEY = stringPreferencesKey("authenticator_layout_mode")
+        private val AUTHENTICATOR_SORT_MODE_KEY = stringPreferencesKey("authenticator_sort_mode")
         private val VAULT_LIST_SORT_KEY = stringPreferencesKey("vault_list_sort")
         private val VAULT_V2_LAYOUT_MODE_KEY = stringPreferencesKey("vault_v2_layout_mode")
         private val AUTO_FOCUS_SEARCH_ON_STARTUP_KEY = booleanPreferencesKey("auto_focus_search_on_startup")
@@ -728,6 +730,9 @@ class SettingsManager(private val context: Context) {
                 preferences[AUTHENTICATOR_CARD_HIDE_CODE_BY_DEFAULT_KEY] ?: false,
             authenticatorLayoutMode = AuthenticatorLayoutMode.fromStoredValue(
                 preferences[AUTHENTICATOR_LAYOUT_MODE_KEY]
+            ),
+            authenticatorSortMode = takagi.ru.monica.data.AuthenticatorSortMode.fromStoredValue(
+                preferences[AUTHENTICATOR_SORT_MODE_KEY]
             ),
             vaultV2LayoutMode = VaultV2LayoutMode.fromStoredValue(
                 preferences[VAULT_V2_LAYOUT_MODE_KEY]
@@ -1302,6 +1307,12 @@ class SettingsManager(private val context: Context) {
         }
     }
 
+    suspend fun updateAuthenticatorSortMode(mode: takagi.ru.monica.data.AuthenticatorSortMode) {
+        dataStore.edit { preferences ->
+            preferences[AUTHENTICATOR_SORT_MODE_KEY] = mode.name
+        }
+    }
+
     suspend fun updateVaultV2LayoutMode(mode: VaultV2LayoutMode) {
         dataStore.edit { preferences ->
             preferences[VAULT_V2_LAYOUT_MODE_KEY] = mode.name
@@ -1526,6 +1537,7 @@ class SettingsManager(private val context: Context) {
             authenticatorCardDisplayFields = settings.authenticatorCardDisplayFields.map { it.name },
             authenticatorCardHideCodeByDefault = settings.authenticatorCardHideCodeByDefault,
             authenticatorLayoutMode = settings.authenticatorLayoutMode.name,
+            authenticatorSortMode = settings.authenticatorSortMode.name,
             vaultV2LayoutMode = settings.vaultV2LayoutMode.name,
             vaultListSort = settings.vaultListSort.name,
             autoFocusSearchOnStartup = settings.autoFocusSearchOnStartup,
@@ -1725,6 +1737,8 @@ class SettingsManager(private val context: Context) {
                 snapshot.authenticatorCardHideCodeByDefault
             preferences[AUTHENTICATOR_LAYOUT_MODE_KEY] =
                 AuthenticatorLayoutMode.fromStoredValue(snapshot.authenticatorLayoutMode).name
+            preferences[AUTHENTICATOR_SORT_MODE_KEY] =
+                takagi.ru.monica.data.AuthenticatorSortMode.fromStoredValue(snapshot.authenticatorSortMode).name
             preferences[VAULT_LIST_SORT_KEY] = VaultListSort.fromStoredValue(snapshot.vaultListSort).name
             preferences[VAULT_V2_LAYOUT_MODE_KEY] =
                 VaultV2LayoutMode.fromStoredValue(snapshot.vaultV2LayoutMode).name

@@ -3925,6 +3925,12 @@
     <string name="authenticator_layout_description">择原有卡片列表，或紧凑双列磁贴。</string>
     <string name="authenticator_layout_standard">常式</string>
     <string name="authenticator_layout_tile">磁贴</string>
+    <string name="authenticator_sort_title">排序</string>
+    <string name="authenticator_sort_description">以手序、名、時先後列驗證器</string>
+    <string name="authenticator_sort_manual">手序</string>
+    <string name="authenticator_sort_name">名</string>
+    <string name="authenticator_sort_newest">新者先</string>
+    <string name="authenticator_sort_oldest">舊者先</string>
     <string name="vault_v2_hierarchical_layout_title">密府卷夹分层</string>
     <string name="vault_v2_hierarchical_layout_desc">依存储源与卷夹层次阅览，卷夹先于条目。</string>
     <string name="vault_v2_hierarchy_local_source">Monica 本机</string>

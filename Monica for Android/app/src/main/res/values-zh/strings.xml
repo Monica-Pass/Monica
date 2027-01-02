@@ -4096,6 +4096,12 @@
     <string name="authenticator_layout_description">选择现有卡片列表或紧凑的双列磁贴视图</string>
     <string name="authenticator_layout_standard">标准</string>
     <string name="authenticator_layout_tile">磁贴</string>
+    <string name="authenticator_sort_title">排序方式</string>
+    <string name="authenticator_sort_description">按手动顺序、名称或添加时间排列验证器</string>
+    <string name="authenticator_sort_manual">手动</string>
+    <string name="authenticator_sort_name">名称</string>
+    <string name="authenticator_sort_newest">最新优先</string>
+    <string name="authenticator_sort_oldest">最早优先</string>
     <string name="vault_v2_hierarchical_layout_title">密码库分层文件夹布局</string>
     <string name="vault_v2_hierarchical_layout_desc">按存储源与文件夹层级浏览，文件夹显示在条目前</string>
     <string name="vault_v2_hierarchy_local_source">Monica 本地</string>

@@ -136,6 +136,21 @@ class CustomizationChildrenInstrumentedTest {
     private fun row(title: Int) = compose.onNodeWithText(localized.getString(title))
 
 
+    @Test fun authenticatorSortPersistsAndIsIncludedInPageBackup() {
+        show(dark = true, scale = 2f, width = 320) { AuthenticatorCardAdjustmentScreen(settingsModel) {} }
+        compose.waitUntil(10_000) { settingsModel.settings.value == initial }
+        try {
+            row(R.string.authenticator_sort_newest).performScrollTo().assertIsDisplayed().performClick()
+            compose.waitUntil(10_000) { settingsModel.settings.value.authenticatorSortMode.name == "NEWEST" }
+            assertEquals("NEWEST", runBlocking { manager.exportPageAdjustmentSettings() }.authenticatorSortMode)
+            row(R.string.authenticator_sort_manual).performScrollTo().performClick()
+            compose.waitUntil(10_000) { settingsModel.settings.value.authenticatorSortMode.name == "MANUAL" }
+            assertEquals("MANUAL", runBlocking { manager.settingsFlow.first() }.authenticatorSortMode.name)
+        } finally {
+            runBlocking { manager.updateAuthenticatorSortMode(initial.authenticatorSortMode) }
+        }
+    }
+
     @Test fun accountStackingPersistsFromNarrowPasswordSettings() {
         show(dark = true, scale = 2f, width = 320) { PasswordCardAdjustmentScreen(settingsModel) {} }
         compose.waitUntil(10_000) { settingsModel.settings.value == initial }

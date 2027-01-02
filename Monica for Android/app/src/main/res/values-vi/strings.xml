@@ -4170,6 +4170,12 @@
     <string name="authenticator_layout_description">Chọn danh sách thẻ hiện tại hoặc ô xếp hai cột gọn hơn</string>
     <string name="authenticator_layout_standard">Tiêu chuẩn</string>
     <string name="authenticator_layout_tile">Ô xếp</string>
+    <string name="authenticator_sort_title">Thứ tự sắp xếp</string>
+    <string name="authenticator_sort_description">Sắp xếp mục xác thực thủ công, theo tên hoặc thời gian tạo</string>
+    <string name="authenticator_sort_manual">Thủ công</string>
+    <string name="authenticator_sort_name">Tên</string>
+    <string name="authenticator_sort_newest">Mới nhất trước</string>
+    <string name="authenticator_sort_oldest">Cũ nhất trước</string>
     <string name="vault_v2_hierarchical_layout_title">Cây thư mục thư viện mật khẩu</string>
     <string name="vault_v2_hierarchical_layout_desc">Duyệt theo nguồn lưu trữ và cây thư mục, với thư mục hiển thị trước các mục</string>
     <string name="vault_v2_hierarchy_local_source">Monica cục bộ</string>
