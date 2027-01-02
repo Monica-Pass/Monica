@@ -3922,6 +3922,12 @@
     <string name="authenticator_layout_description">Choisissez la liste de cartes existante ou une vue en mosaïque compacte à deux colonnes</string>
     <string name="authenticator_layout_standard">Standard</string>
     <string name="authenticator_layout_tile">Carrelage</string>
+    <string name="authenticator_sort_title">Ordre de tri</string>
+    <string name="authenticator_sort_description">Trier les entrées d'authentification manuellement, par nom ou par date de création</string>
+    <string name="authenticator_sort_manual">Manuel</string>
+    <string name="authenticator_sort_name">Nom</string>
+    <string name="authenticator_sort_newest">Plus récentes d\'abord</string>
+    <string name="authenticator_sort_oldest">Plus anciennes d\'abord</string>
     <string name="vault_v2_hierarchical_layout_title">Arborescence du coffre</string>
     <string name="vault_v2_hierarchical_layout_desc">Parcourez par source de stockage et hiérarchie de dossiers, les dossiers étant affichés avant les éléments.</string>
     <string name="vault_v2_hierarchy_local_source">Monica locale</string>

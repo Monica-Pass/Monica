@@ -4309,6 +4309,12 @@
     <string name="authenticator_layout_description">기존 카드 목록 또는 간결한 2열 타일 보기 선택</string>
     <string name="authenticator_layout_standard">표준</string>
     <string name="authenticator_layout_tile">타일</string>
+    <string name="authenticator_sort_title">정렬 순서</string>
+    <string name="authenticator_sort_description">인증 항목을 수동, 이름 또는 생성 시간 순으로 정렬합니다</string>
+    <string name="authenticator_sort_manual">수동</string>
+    <string name="authenticator_sort_name">이름</string>
+    <string name="authenticator_sort_newest">최신순</string>
+    <string name="authenticator_sort_oldest">오래된순</string>
     <string name="keepass_native_manager_title">네이티브 KeePass 관리</string>
     <string name="keepass_native_search_hint">이 데이터베이스 검색</string>
     <string name="keepass_native_search_options">고급 검색 옵션</string>

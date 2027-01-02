@@ -3784,6 +3784,12 @@
     <string name="authenticator_layout_description">選擇現有卡片列表或緊湊的雙列圖塊視圖</string>
     <string name="authenticator_layout_standard">標準</string>
     <string name="authenticator_layout_tile">圖塊</string>
+    <string name="authenticator_sort_title">排序方式</string>
+    <string name="authenticator_sort_description">依手動順序、名稱或新增時間排列驗證器</string>
+    <string name="authenticator_sort_manual">手動</string>
+    <string name="authenticator_sort_name">名稱</string>
+    <string name="authenticator_sort_newest">最新優先</string>
+    <string name="authenticator_sort_oldest">最早優先</string>
     <string name="vault_v2_hierarchical_layout_title">密碼庫分層資料夾佈局</string>
     <string name="vault_v2_hierarchical_layout_desc">按儲存源與資料夾層級瀏覽，資料夾顯示在條目前</string>
     <string name="vault_v2_hierarchy_local_source">Monica 本地</string>

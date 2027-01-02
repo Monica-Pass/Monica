@@ -3925,6 +3925,12 @@
     <string name="authenticator_layout_description">Pilih daftar kartu yang ada atau tampilan ubin dua kolom yang ringkas</string>
     <string name="authenticator_layout_standard">Standar</string>
     <string name="authenticator_layout_tile">Ubin</string>
+    <string name="authenticator_sort_title">Urutan sortir</string>
+    <string name="authenticator_sort_description">Urutkan entri autentikator secara manual, berdasarkan nama, atau waktu pembuatan</string>
+    <string name="authenticator_sort_manual">Manual</string>
+    <string name="authenticator_sort_name">Nama</string>
+    <string name="authenticator_sort_newest">Terbaru dulu</string>
+    <string name="authenticator_sort_oldest">Terlama dulu</string>
     <string name="vault_v2_hierarchical_layout_title">Hierarki folder perpustakaan kata sandi</string>
     <string name="vault_v2_hierarchical_layout_desc">Telusuri berdasarkan sumber penyimpanan dan hierarki folder, dengan folder ditampilkan sebelum item</string>
     <string name="vault_v2_hierarchy_local_source">Monica lokal</string>

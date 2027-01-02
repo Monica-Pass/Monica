@@ -3925,6 +3925,12 @@
     <string name="authenticator_layout_description">"Escolha a lista de cartões existente ou uma visualização compacta de blocos em duas colunas"</string>
     <string name="authenticator_layout_standard">"Padrão"</string>
     <string name="authenticator_layout_tile">"Blocos"</string>
+    <string name="authenticator_sort_title">Ordenação</string>
+    <string name="authenticator_sort_description">Ordenar as entradas do autenticador manualmente, por nome ou por data de criação</string>
+    <string name="authenticator_sort_manual">Manual</string>
+    <string name="authenticator_sort_name">Nome</string>
+    <string name="authenticator_sort_newest">Mais recentes primeiro</string>
+    <string name="authenticator_sort_oldest">Mais antigas primeiro</string>
     <string name="vault_v2_hierarchical_layout_title">"Hierarquia de pastas da biblioteca de senhas"</string>
     <string name="vault_v2_hierarchical_layout_desc">"Navegar por origem de armazenamento e hierarquia de pastas, com as pastas antes dos itens"</string>
     <string name="vault_v2_hierarchy_local_source">"Monica local"</string>

@@ -4310,6 +4310,12 @@
     <string name="authenticator_layout_description">Wählen Sie die bisherige Kartenliste oder eine kompakte Kachelansicht mit zwei Spalten</string>
     <string name="authenticator_layout_standard">Standard</string>
     <string name="authenticator_layout_tile">Kacheln</string>
+    <string name="authenticator_sort_title">Sortierung</string>
+    <string name="authenticator_sort_description">Authenticator-Einträge manuell, nach Name oder Erstellungszeit ordnen</string>
+    <string name="authenticator_sort_manual">Manuell</string>
+    <string name="authenticator_sort_name">Name</string>
+    <string name="authenticator_sort_newest">Neueste zuerst</string>
+    <string name="authenticator_sort_oldest">Älteste zuerst</string>
     <string name="keepass_native_manager_title">Native KeePass-Verwaltung</string>
     <string name="keepass_native_search_hint">Diese Datenbank durchsuchen</string>
     <string name="keepass_native_search_options">Erweiterte Suchoptionen</string>

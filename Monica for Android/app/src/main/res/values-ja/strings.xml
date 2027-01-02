@@ -4132,6 +4132,12 @@
     <string name="authenticator_layout_description">従来のカード一覧またはコンパクトな 2 列タイル表示を選択</string>
     <string name="authenticator_layout_standard">標準</string>
     <string name="authenticator_layout_tile">タイル</string>
+    <string name="authenticator_sort_title">並び順</string>
+    <string name="authenticator_sort_description">認証エントリーを手動、名前、作成日時の順に並べます</string>
+    <string name="authenticator_sort_manual">手動</string>
+    <string name="authenticator_sort_name">名前</string>
+    <string name="authenticator_sort_newest">新しい順</string>
+    <string name="authenticator_sort_oldest">古い順</string>
     <string name="vault_v2_hierarchical_layout_title">パスワード一覧のフォルダー階層</string>
     <string name="vault_v2_hierarchical_layout_desc">保存元とフォルダー階層で参照し、アイテムより先にフォルダーを表示します</string>
     <string name="vault_v2_hierarchy_local_source">Monica ローカル</string>

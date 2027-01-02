@@ -3925,6 +3925,12 @@
     <string name="authenticator_layout_description">اختر قائمة البطاقات الموجودة أو طريقة عرض مربعة مدمجة مكونة من عمودين</string>
     <string name="authenticator_layout_standard">قياسي</string>
     <string name="authenticator_layout_tile">البلاط</string>
+    <string name="authenticator_sort_title">ترتيب الفرز</string>
+    <string name="authenticator_sort_description">ترتيب عناصر المصادقة يدويًا أو بالاسم أو بوقت الإنشاء</string>
+    <string name="authenticator_sort_manual">يدوي</string>
+    <string name="authenticator_sort_name">الاسم</string>
+    <string name="authenticator_sort_newest">الأحدث أولًا</string>
+    <string name="authenticator_sort_oldest">الأقدم أولًا</string>
     <string name="vault_v2_hierarchical_layout_title">التسلسل الهرمي لمجلدات مكتبة كلمة المرور</string>
     <string name="vault_v2_hierarchical_layout_desc">تصفح حسب مصدر التخزين والتسلسل الهرمي للمجلدات، مع إظهار المجلدات قبل العناصر</string>
     <string name="vault_v2_hierarchy_local_source">Monica محلي</string>

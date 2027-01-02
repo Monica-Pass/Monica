@@ -3925,6 +3925,12 @@
     <string name="authenticator_layout_description">Mevcut kart listesini veya iki sütunlu kompakt döşeme görünümünü seçin</string>
     <string name="authenticator_layout_standard">Standart</string>
     <string name="authenticator_layout_tile">Döşemeler</string>
+    <string name="authenticator_sort_title">Sıralama</string>
+    <string name="authenticator_sort_description">Kimlik doğrulayıcı kayıtlarını elle, ada veya oluşturulma zamanına göre sırala</string>
+    <string name="authenticator_sort_manual">Elle</string>
+    <string name="authenticator_sort_name">Ad</string>
+    <string name="authenticator_sort_newest">Önce en yeni</string>
+    <string name="authenticator_sort_oldest">Önce en eski</string>
     <string name="vault_v2_hierarchical_layout_title">Şifre kitaplığı klasör hiyerarşisi</string>
     <string name="vault_v2_hierarchical_layout_desc">Öğelerden önce gösterilen klasörlerle depolama kaynağına ve klasör hiyerarşisine göre göz atın</string>
     <string name="vault_v2_hierarchy_local_source">Monica yerel</string>

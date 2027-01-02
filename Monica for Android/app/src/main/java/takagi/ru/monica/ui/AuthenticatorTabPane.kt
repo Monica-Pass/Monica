@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.Dp
 import takagi.ru.monica.R
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.AuthenticatorLayoutMode
+import takagi.ru.monica.data.AuthenticatorSortMode
 import takagi.ru.monica.ui.screens.AddEditTotpScreen
 import takagi.ru.monica.viewmodel.PasswordViewModel
 
@@ -24,6 +25,7 @@ internal fun AuthenticatorTabPane(
     passwordViewModel: PasswordViewModel,
     appSettings: AppSettings,
     onAuthenticatorLayoutModeChange: (AuthenticatorLayoutMode) -> Unit,
+    onAuthenticatorSortModeChange: (AuthenticatorSortMode) -> Unit,
     localKeePassViewModel: takagi.ru.monica.viewmodel.LocalKeePassViewModel,
     onTotpOpen: (Long) -> Unit,
     onNavigateToQuickTotpScan: () -> Unit,
@@ -48,6 +50,7 @@ internal fun AuthenticatorTabPane(
             passwordViewModel = passwordViewModel,
             appSettings = appSettings,
             onAuthenticatorLayoutModeChange = onAuthenticatorLayoutModeChange,
+            onAuthenticatorSortModeChange = onAuthenticatorSortModeChange,
             onTotpClick = onTotpOpen,
             onDeleteTotp = { totp ->
                 totpViewModel.deleteTotpItem(totp)

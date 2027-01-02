@@ -4256,6 +4256,12 @@
     <string name="authenticator_layout_description">Choose the existing card list or a compact two-column tile view</string>
     <string name="authenticator_layout_standard">Standard</string>
     <string name="authenticator_layout_tile">Tiles</string>
+    <string name="authenticator_sort_title">Sort order</string>
+    <string name="authenticator_sort_description">Order authenticator entries manually, by name, or by creation time</string>
+    <string name="authenticator_sort_manual">Manual</string>
+    <string name="authenticator_sort_name">Name</string>
+    <string name="authenticator_sort_newest">Newest first</string>
+    <string name="authenticator_sort_oldest">Oldest first</string>
     <string name="vault_v2_hierarchical_layout_title">Password library folder hierarchy</string>
     <string name="vault_v2_hierarchical_layout_desc">Browse by storage source and folder hierarchy, with folders shown before items</string>
     <string name="vault_v2_hierarchy_local_source">Monica local</string>

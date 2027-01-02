@@ -3924,6 +3924,12 @@
     <string name="authenticator_layout_description">"Scegli l\'elenco delle carte esistente o una visualizzazione compatta a due colonne"</string>
     <string name="authenticator_layout_standard">"Standard"</string>
     <string name="authenticator_layout_tile">"Piastrelle"</string>
+    <string name="authenticator_sort_title">Ordinamento</string>
+    <string name="authenticator_sort_description">Ordina le voci dell\'autenticatore manualmente, per nome o per data di creazione</string>
+    <string name="authenticator_sort_manual">Manuale</string>
+    <string name="authenticator_sort_name">Nome</string>
+    <string name="authenticator_sort_newest">Più recenti prima</string>
+    <string name="authenticator_sort_oldest">Meno recenti prima</string>
     <string name="vault_v2_hierarchical_layout_title">"Gerarchia cartella libreria password"</string>
     <string name="vault_v2_hierarchical_layout_desc">"Sfoglia per gerarchia di origine e cartella di archiviazione, con le cartelle mostrate prima degli elementi"</string>
     <string name="vault_v2_hierarchy_local_source">"Monica locale"</string>

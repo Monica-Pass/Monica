@@ -427,6 +427,12 @@ class SettingsViewModel(
         }
     }
 
+    fun updateAuthenticatorSortMode(mode: takagi.ru.monica.data.AuthenticatorSortMode) {
+        viewModelScope.launch {
+            settingsManager.updateAuthenticatorSortMode(mode)
+        }
+    }
+
     fun updateVaultV2LayoutMode(mode: takagi.ru.monica.data.VaultV2LayoutMode) {
         viewModelScope.launch {
             settingsManager.updateVaultV2LayoutMode(mode)
