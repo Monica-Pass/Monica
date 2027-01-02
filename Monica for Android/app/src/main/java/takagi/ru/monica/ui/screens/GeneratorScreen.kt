@@ -1407,9 +1407,7 @@ fun ColorCodedText(
 }
 
 private fun copyToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val clip = ClipData.newPlainText("Generated Text", text)
-    clipboard.setPrimaryClip(clip)
+    takagi.ru.monica.utils.ClipboardUtils.copyToClipboard(context, text, "Generated Text", sensitive = true)
 }
 
 /**

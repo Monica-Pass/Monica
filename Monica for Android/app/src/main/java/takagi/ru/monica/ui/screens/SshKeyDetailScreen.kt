@@ -264,6 +264,7 @@ private fun SshFieldCard(
                         label = label,
                         value = value,
                         displayValue = value,
+                        onCopy = onCopy ?: { ClipboardUtils.copyToClipboard(context, value, label, sensitive = false) },
                         context = context,
                         onCreateSend = onCreateSend
                     )

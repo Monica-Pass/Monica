@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Excluir a chave de acesso de %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Apenas o vínculo é removido. A chave original é mantida.</string>
+    <string name="key_remove_trash">As chaves locais e as chaves MDBX arquivadas podem ser restauradas da lixeira.</string>
+    <string name="key_remove_remote">A exclusão também afeta o cofre do Bitwarden. Não é possível restaurar pela lixeira do Monica.</string>
+    <string name="key_remove_permanent">As chaves excluídas permanentemente não podem ser restauradas da lixeira.</string>
+    <string name="key_remove_counts">Com PRF: %1$d · Não verificadas: %2$d</string>
+    <string name="key_remove_incomplete">O cofre original pode conter outras chaves de acesso.</string>
+    <string name="key_remove_warning">A PRF pode ser necessária para descriptografar dados de sites ou backups. Após a exclusão permanente, talvez nem uma nova chave recupere os dados. Verifique o backup antes.</string>
+</resources>

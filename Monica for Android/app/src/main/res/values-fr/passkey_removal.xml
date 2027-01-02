@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Supprimer la clé d’accès de %1$s (%2$s) ?</string>
+    <string name="key_remove_reference">Seul le lien sera supprimé. La clé d’origine sera conservée.</string>
+    <string name="key_remove_trash">Les clés locales et les clés MDBX archivées sont récupérables dans la corbeille.</string>
+    <string name="key_remove_remote">La suppression affecte aussi le coffre Bitwarden. La corbeille de Monica ne permet pas de l’annuler.</string>
+    <string name="key_remove_permanent">Les clés supprimées définitivement ne sont pas récupérables dans la corbeille.</string>
+    <string name="key_remove_counts">Avec PRF : %1$d · Non vérifiées : %2$d</string>
+    <string name="key_remove_incomplete">Certaines clés du coffre d’origine peuvent ne pas figurer ici.</string>
+    <string name="key_remove_warning">La PRF peut servir à déchiffrer des données de sites ou des sauvegardes. Après suppression définitive, même une nouvelle clé peut ne pas suffire. Vérifiez d’abord votre sauvegarde.</string>
+</resources>

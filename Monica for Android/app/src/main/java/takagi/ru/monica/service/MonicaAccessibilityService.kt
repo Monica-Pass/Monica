@@ -46,7 +46,7 @@ internal fun shouldRestoreTemporaryClipboard(
     expectedLabel: String,
     expectedText: String,
 ): Boolean {
-    return !snapshot.canVerify ||
+    return snapshot.canVerify &&
         (snapshot.label == expectedLabel && snapshot.text == expectedText)
 }
 
@@ -74,6 +74,7 @@ class MonicaAccessibilityService : AccessibilityService() {
     private var temporaryClipboardOriginalWasReadable = false
     private var temporaryClipboardActive = false
     private var temporaryClipboardExpectedText: String? = null
+    private var temporaryClipboardOwner: String? = null
 
     companion object {
         private const val TAG = "MonicaAccessibility"
@@ -901,11 +902,11 @@ class MonicaAccessibilityService : AccessibilityService() {
             }
 
             val generation = temporaryClipboardGeneration + 1L
+            val owner = java.util.UUID.randomUUID().toString()
             val temporaryClip = ClipData.newPlainText(TEMPORARY_CLIPBOARD_LABEL, text).apply {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    description.extras = PersistableBundle().apply {
-                        putBoolean("android.content.extra.IS_SENSITIVE", true)
-                    }
+                description.extras = PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                    putString("monica.temporary.id", owner)
                 }
             }
             val written = runCatching { clipboard.setPrimaryClip(temporaryClip) }.isSuccess
@@ -918,6 +919,7 @@ class MonicaAccessibilityService : AccessibilityService() {
 
             temporaryClipboardGeneration = generation
             temporaryClipboardExpectedText = text
+            temporaryClipboardOwner = owner
             return TemporaryClipboardToken(
                 generation = generation,
                 label = TEMPORARY_CLIPBOARD_LABEL,
@@ -963,12 +965,13 @@ class MonicaAccessibilityService : AccessibilityService() {
                     val currentClip = clipboard.primaryClip
                     TemporaryClipboardSnapshot(
                         text = currentClip
-                            ?.takeIf { it.itemCount > 0 }
+                            ?.takeIf { it.itemCount == 1 }
                             ?.getItemAt(0)
-                            ?.coerceToText(this)
+                            ?.text
                             ?.toString(),
                         label = currentClip?.description?.label?.toString(),
-                        canVerify = true,
+                        canVerify = temporaryClipboardOwner != null &&
+                            currentClip?.description?.extras?.getString("monica.temporary.id") == temporaryClipboardOwner,
                     )
                 }.getOrElse {
                     TemporaryClipboardSnapshot(text = null, label = null, canVerify = false)
@@ -1011,5 +1014,6 @@ class MonicaAccessibilityService : AccessibilityService() {
         temporaryClipboardOriginalWasReadable = false
         temporaryClipboardActive = false
         temporaryClipboardExpectedText = null
+        temporaryClipboardOwner = null
     }
 }

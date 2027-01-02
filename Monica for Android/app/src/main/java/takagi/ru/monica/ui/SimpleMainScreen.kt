@@ -2653,29 +2653,22 @@ fun SimpleMainScreen(
 
     if (pendingPasskeyDelete != null) {
         val passkey = pendingPasskeyDelete!!
-        AlertDialog(
-            onDismissRequest = { pendingPasskeyDelete = null },
-            title = { Text(stringResource(R.string.passkey_delete_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.passkey_delete_message,
-                        passkey.rpName.ifBlank { passkey.rpId },
-                        passkey.userName.ifBlank { "-" }
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = confirmPasskeyDelete) {
-                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingPasskeyDelete = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
+        takagi.ru.monica.ui.passkey.PasskeyDeletionReview(listOf(passkey), { pendingPasskeyDelete = null }) { summary ->
+            takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(
+                itemTitle = passkey.rpName.ifBlank { passkey.rpId },
+                itemType = stringResource(R.string.passkey_title),
+                title = stringResource(R.string.passkey_delete_title),
+                message = stringResource(R.string.key_remove_question, passkey.rpName.ifBlank { passkey.rpId },
+                    passkey.userName.ifBlank { "-" }) + "\n" + summary,
+                biometricEnabled = appSettings.biometricEnabled,
+                skipIdentityVerification = appSettings.disablePasswordVerification,
+                onDismiss = { pendingPasskeyDelete = null },
+                isRequestCurrent = { pendingPasskeyDelete == passkey },
+                onConfirmWithoutVerification = confirmPasskeyDelete,
+                onPasswordVerified = confirmPasskeyDelete,
+                onConfirmWithBiometric = confirmPasskeyDelete,
+            )
+        }
     }
 
 }

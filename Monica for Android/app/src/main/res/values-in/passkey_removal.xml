@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Hapus kunci sandi untuk %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Hanya tautan yang dihapus. Kunci sandi asli tetap ada.</string>
+    <string name="key_remove_trash">Kunci lokal dan kunci MDBX yang diarsipkan dapat dipulihkan dari sampah.</string>
+    <string name="key_remove_remote">Penghapusan juga berlaku di brankas Bitwarden. Kunci tidak dapat dipulihkan dari sampah Monica.</string>
+    <string name="key_remove_permanent">Kunci yang dihapus permanen tidak dapat dipulihkan dari sampah.</string>
+    <string name="key_remove_counts">Dengan PRF: %1$d · Belum terverifikasi: %2$d</string>
+    <string name="key_remove_incomplete">Brankas asli mungkin berisi kunci lain yang tidak tercantum.</string>
+    <string name="key_remove_warning">PRF mungkin diperlukan untuk mendekripsi data situs atau cadangan. Setelah dihapus permanen, kunci baru pun mungkin tidak dapat memulihkannya. Periksa cadangan dahulu.</string>
+</resources>

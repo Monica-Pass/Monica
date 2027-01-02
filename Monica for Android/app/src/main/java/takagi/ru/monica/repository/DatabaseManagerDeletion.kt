@@ -5,6 +5,23 @@ import takagi.ru.monica.credentialexchange.ImportDestination
 import takagi.ru.monica.data.PasskeyEntry
 import takagi.ru.monica.security.SessionManager
 import java.util.Date
+import takagi.ru.monica.passkey.PasskeyImpact
+import takagi.ru.monica.passkey.passkeyImpact
+
+internal suspend fun DatabaseManagerRepository.deletionImpact(location: DatabaseManagerLocation,
+    selected: Set<String>, revision: String, generation: Long): PasskeyImpact {
+    val snapshot = browse(location)
+    check(snapshot.revision == revision)
+    val nodes = databaseManagerSelectionRoots(snapshot.nodes, selected)
+        .flatMap { databaseManagerDescendants(snapshot.nodes, it) }.distinctBy { it.id }
+    if (location.database != ImportDestination.Local) {
+        // Native browser metadata identifies passkeys, but cannot prove PRF is absent.
+        return PasskeyImpact(unknown = nodes.count { it.metadata.equals("passkey", ignoreCase = true) })
+    }
+    val ids = nodes.mapTo(hashSetOf()) { it.id }
+    val rows = db.passkeyDao().getAllPasskeysSync().filter { ImportDestination.Local.contains(it) && "passkey:${it.id}" in ids }
+    return passkeyImpact(context, rows, generation, permanent = true)
+}
 
 /** Keep recoverable content/attachments; remove keys only after the Room transaction commits. */
 internal suspend fun managerDeleteLocal(repo: DatabaseManagerRepository, snapshot: DatabaseManagerSnapshot,

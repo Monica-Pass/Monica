@@ -3126,7 +3126,7 @@ class AutofillFlowInstrumentedTest {
     }
 
     companion object {
-        private val MASTER_PASSWORD: String
+        internal val MASTER_PASSWORD: String
             get() = InstrumentationRegistry.getArguments().getString("syntheticMasterPassword")
                 ?: "Monica-Autofill-Test-2026!"
         private const val NATIVE_TITLE = "Autofill native test credential"

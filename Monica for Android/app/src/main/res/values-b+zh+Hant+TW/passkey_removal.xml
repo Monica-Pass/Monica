@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">要刪除 %1$s（%2$s）的通行密鑰嗎？</string>
+    <string name="key_remove_reference">僅解除關聯，保留原通行密鑰。</string>
+    <string name="key_remove_trash">本機及已封存的 MDBX 通行密鑰可從資源回收筒還原。</string>
+    <string name="key_remove_remote">刪除也會影響 Bitwarden 保管庫，無法從 Monica 資源回收筒還原。</string>
+    <string name="key_remove_permanent">永久刪除的通行密鑰無法從資源回收筒還原。</string>
+    <string name="key_remove_counts">含 PRF：%1$d 個 · 無法確認：%2$d 個</string>
+    <string name="key_remove_incomplete">原生資料庫中可能還有未列出的通行密鑰。</string>
+    <string name="key_remove_warning">PRF 可能用於解密網站資料或備份。永久刪除後，即使重新註冊通行密鑰，也可能無法復原這些資料。請先確認備份可用。</string>
+</resources>

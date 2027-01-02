@@ -1057,53 +1057,60 @@ fun MdbxManagerScreen(
     }
 
     showDeleteDialog?.let { db ->
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = null },
-            shape = RoundedCornerShape(28.dp),
-            icon = {
-                Surface(
-                    modifier = Modifier.size(48.dp),
-                    shape = MaterialShapes.SoftBurst.toShape(),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
+        takagi.ru.monica.ui.passkey.PasskeyDeletionReview(db, { showDeleteDialog = null }, { app, generation ->
+            val dao = takagi.ru.monica.data.PasswordDatabase.getDatabase(app).passkeyDao()
+            val rows = (dao.getAllPasskeysSync() + dao.trashed()).filter { it.mdbxDatabaseId == db.id }
+            // The projection may not include every native object, particularly for locked vaults.
+            takagi.ru.monica.passkey.passkeyImpact(app, rows, generation, permanent = true).copy(incomplete = true)
+        }) {
+            AlertDialog(
+                onDismissRequest = { showDeleteDialog = null },
+                shape = RoundedCornerShape(28.dp),
+                icon = {
+                    Surface(
+                        modifier = Modifier.size(48.dp),
+                        shape = MaterialShapes.SoftBurst.toShape(),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                },
+                title = { Text(stringResource(R.string.mdbx_delete_vault_title)) },
+                text = {
+                    Text(stringResource(R.string.mdbx_delete_vault_message, db.name))
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.deleteVault(db.id)
+                            if ((page as? MdbxManagerPage.DatabasePage)?.databaseId == db.id) {
+                                page = MdbxManagerPage.Hub
+                            }
+                            showDeleteDialog = null
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
                         )
+                    ) {
+                        Text(stringResource(R.string.mdbx_delete))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteDialog = null }) {
+                        Text(stringResource(R.string.mdbx_cancel))
                     }
                 }
-            },
-            title = { Text(stringResource(R.string.mdbx_delete_vault_title)) },
-            text = {
-                Text(stringResource(R.string.mdbx_delete_vault_message, db.name))
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.deleteVault(db.id)
-                        if ((page as? MdbxManagerPage.DatabasePage)?.databaseId == db.id) {
-                            page = MdbxManagerPage.Hub
-                        }
-                        showDeleteDialog = null
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    )
-                ) {
-                    Text(stringResource(R.string.mdbx_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = null }) {
-                    Text(stringResource(R.string.mdbx_cancel))
-                }
-            }
-        )
+            )
+        }
     }
 }
 

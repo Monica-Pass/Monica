@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">¿Eliminar la clave de acceso de %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Solo se quita el vínculo. Se conserva la clave original.</string>
+    <string name="key_remove_trash">Las claves locales y las de MDBX archivadas se pueden recuperar de la papelera.</string>
+    <string name="key_remove_remote">También se elimina de la bóveda de Bitwarden. No se puede recuperar de la papelera de Monica.</string>
+    <string name="key_remove_permanent">Las claves eliminadas definitivamente no se pueden recuperar de la papelera.</string>
+    <string name="key_remove_counts">Con PRF: %1$d · Sin verificar: %2$d</string>
+    <string name="key_remove_incomplete">Puede haber más claves en la bóveda original.</string>
+    <string name="key_remove_warning">La PRF puede descifrar datos de sitios o copias de seguridad. Tras eliminar la clave definitivamente, puede que ni una nueva permita recuperarlos. Verifica primero la copia de seguridad.</string>
+</resources>

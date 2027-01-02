@@ -56,7 +56,7 @@ internal fun WifiDetailContent(entry: PasswordEntry, password: String?) {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
                             DropdownMenu(menu, { menu = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = hapticClick {
-                                    ClipboardUtils.copyToClipboard(context, details.ssid, screenStrings.get(R.string.wifi_ssid_label)); menu = false
+                                    ClipboardUtils.copyToClipboard(context, details.ssid, screenStrings.get(R.string.wifi_ssid_label), sensitive = false); menu = false
                                 })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.wifi_connect_button)) }, enabled = canConnect,
                                     onClick = { menu = false; connect() })

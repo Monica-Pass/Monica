@@ -196,7 +196,7 @@ fun InlinePasswordDetailContent(
                 label = stringResource(R.string.autofill_website_app),
                 value = password.website,
                 icon = Icons.Outlined.Language,
-                onCopy = if (readable) ({ useCurrentSecrets { copyToClipboard(context, screenStrings.get(R.string.autofill_website_app), password.website) } }) else null
+                onCopy = if (readable) ({ useCurrentSecrets { ClipboardUtils.copyToClipboard(context, password.website, screenStrings.get(R.string.autofill_website_app), sensitive = false) } }) else null
             )
         }
         

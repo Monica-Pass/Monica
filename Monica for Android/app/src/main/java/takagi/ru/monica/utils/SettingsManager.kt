@@ -364,6 +364,7 @@ class SettingsManager(private val context: Context) {
             this[AUTHENTICATOR_LAYOUT_MODE_KEY] = AuthenticatorLayoutMode.TILE.name
             this[VALIDATOR_PROGRESS_BAR_STYLE_KEY] = ProgressBarStyle.WAVE.name
             this[COPY_NEXT_CODE_WHEN_EXPIRING_KEY] = true
+            this[CLIPBOARD_AUTO_CLEAR_SECONDS_KEY] = 60
         }
 
         override suspend fun cleanUp() = Unit

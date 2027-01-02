@@ -104,6 +104,7 @@ internal fun PasswordListDialogs(
     viewModel: PasswordViewModel,
     context: Context,
     coroutineScope: kotlinx.coroutines.CoroutineScope,
+    selectedPasskeys: List<takagi.ru.monica.data.PasskeyEntry>,
     onDeleteSelection: suspend (
         targetKeys: Set<String>,
         targetPasswordIds: Set<Long>,
@@ -277,20 +278,22 @@ internal fun PasswordListDialogs(
         val deleteSelection: () -> Unit = {
             viewModel.viewModelScope.launch { executeBatchDelete() }
         }
-        DeleteConfirmDialog(
-            itemTitle = stringResource(R.string.selected_items, selectedCount),
-            biometricEnabled = appSettings.biometricEnabled,
-            skipIdentityVerification = appSettings.disablePasswordVerification,
-            title = stringResource(R.string.verify_identity),
-            message = stringResource(R.string.batch_delete_passwords_message, selectedCount),
-            onDismiss = { onShowBatchDeleteDialogChange(false) },
-            onConfirmWithoutVerification = deleteSelection,
-            onPasswordVerified = deleteSelection,
-            onConfirmWithBiometric = deleteSelection,
-            isRequestCurrent = {
-                showBatchDeleteDialog && selectedItemKeys == targetKeys && selectedPasswords == targetPasswords
-            },
-        )
+        takagi.ru.monica.ui.passkey.PasskeyDeletionReview(selectedPasskeys, { onShowBatchDeleteDialogChange(false) }) { summary ->
+            DeleteConfirmDialog(
+                itemTitle = stringResource(R.string.selected_items, selectedCount),
+                biometricEnabled = appSettings.biometricEnabled,
+                skipIdentityVerification = appSettings.disablePasswordVerification,
+                title = stringResource(R.string.verify_identity),
+                message = stringResource(R.string.batch_delete_passwords_message, selectedCount) + if (summary.isBlank()) "" else "\n$summary",
+                onDismiss = { onShowBatchDeleteDialogChange(false) },
+                onConfirmWithoutVerification = deleteSelection,
+                onPasswordVerified = deleteSelection,
+                onConfirmWithBiometric = deleteSelection,
+                isRequestCurrent = {
+                    showBatchDeleteDialog && selectedItemKeys == targetKeys && selectedPasswords == targetPasswords
+                },
+            )
+        }
     }
 
     itemToDelete?.let { item ->

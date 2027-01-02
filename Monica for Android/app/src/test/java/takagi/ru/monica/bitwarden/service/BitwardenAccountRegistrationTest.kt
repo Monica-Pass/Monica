@@ -41,6 +41,7 @@ class BitwardenAccountRegistrationTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(200).setBody("{\"emailVerificationToken\":null}"))
             server.enqueue(MockResponse().setResponseCode(204))
+            server.enqueue(MockResponse().setResponseCode(404))
             server.enqueue(MockResponse().setResponseCode(204))
             val client = service()
             val ticket = client.startRegistration(server.url("/").toString(), email, "Synthetic", null).getOrThrow()
@@ -52,6 +53,7 @@ class BitwardenAccountRegistrationTest {
             val verification = server.takeRequest()
             assertEquals("/identity/accounts/register/verification-email-clicked", verification.path)
             assertEquals("synthetic-email-token", json.parseToJsonElement(verification.body.readUtf8()).jsonObject["emailVerificationToken"]!!.jsonPrimitive.content)
+            assertEquals("/api/config", server.takeRequest().path)
             val registration = server.takeRequest()
             assertEquals("/identity/accounts/register/finish", registration.path)
             val raw = registration.body.readUtf8()
@@ -82,6 +84,72 @@ class BitwardenAccountRegistrationTest {
             server.enqueue(MockResponse().setResponseCode(403).setBody("{\"message\":\"Registration disabled\"}"))
             assertTrue(service().startRegistration(server.url("/").toString(), email, null, null).isFailure)
             assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test fun vaultwardenSelectsSignedRegistrationByReleaseAndDoesNotRetryRejectedKeys() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("\"synthetic-token\""))
+            server.enqueue(MockResponse().setBody("""{"version":"2026.6.0","server":{"name":"Vaultwarden"}}"""))
+            server.enqueue(MockResponse().setBody("\"1.38.0\""))
+            server.enqueue(MockResponse().setResponseCode(400))
+            val client = service()
+            val ticket = client.startRegistration(server.url("/").toString(), email, null, null).getOrThrow()
+            assertTrue(ticket.readyForPassword)
+            assertTrue(client.finishRegistration(ticket, password, password, null).isFailure)
+            assertEquals("application/json", server.takeRequest().getHeader("Accept"))
+            assertEquals("/api/config", server.takeRequest().path)
+            assertEquals("/api/version", server.takeRequest().path)
+            assertEquals(4, server.requestCount)
+            val finish = server.takeRequest()
+            assertEquals("/identity/accounts/register/finish", finish.path)
+            val body = json.parseToJsonElement(finish.body.readUtf8()).jsonObject
+            assertFalse(body.containsKey("userAsymmetricKeys"))
+            val keys = body.getValue("accountKeys").jsonObject
+            assertEquals(2, keys.getValue("securityState").jsonObject.getValue("securityVersion").jsonPrimitive.int)
+            assertTrue(keys.containsKey("signatureKeyPair"))
+            assertEquals("synthetic-token", body.getValue("emailVerificationToken").jsonPrimitive.content)
+        }
+    }
+
+    @Test fun vaultwardenVersionCheckUsesStableNumericReleases() {
+        listOf("1.37.5", "1.9.0", "1.38.0-rc1", "1.38", "not-a-release").forEach {
+            assertFalse(it, BitwardenRegistrationKeys.supportsVaultwardenV2(it))
+        }
+        listOf("1.38.0", "1.38.10", "1.100.0", "2.0.0").forEach {
+            assertTrue(it, BitwardenRegistrationKeys.supportsVaultwardenV2(it))
+        }
+    }
+
+    @Test fun failedVaultwardenVersionCheckDoesNotPostAnAccountOrFollowConfigUrls() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"EmailVerificationToken":"synthetic-token"}"""))
+            server.enqueue(MockResponse().setBody("""{"server":{"name":"Vaultwarden"},"environment":{"api":"https://invalid.example/"}}"""))
+            server.enqueue(MockResponse().setResponseCode(503))
+            val client = service()
+            val ticket = client.startRegistration(server.url("/team/").toString(), email, null, null).getOrThrow()
+            assertTrue(ticket.readyForPassword)
+            assertTrue(client.finishRegistration(ticket, password, password, null).isFailure)
+            assertEquals(3, server.requestCount)
+            assertEquals("/team/identity/accounts/register/send-verification-email", server.takeRequest().path)
+            for (path in listOf("/team/api/config", "/team/api/version")) {
+                val probe = server.takeRequest()
+                assertEquals(path, probe.path)
+                assertEquals("GET", probe.method)
+                assertNull(probe.getHeader("Authorization"))
+                assertEquals(0L, probe.bodySize)
+            }
+        }
+    }
+
+    @Test fun ambiguousTokenAndNonStringValuesAreNotVerificationCredentials() = runBlocking {
+        MockWebServer().use { server ->
+            val client = service()
+            for (response in listOf("123", "true", "[]", """{"emailVerificationToken":{},"EmailVerificationToken":"token"}""")) {
+                server.enqueue(MockResponse().setBody(response))
+                assertTrue(client.startRegistration(server.url("/").toString(), email, null, null).isFailure)
+            }
+            assertEquals(4, server.requestCount)
         }
     }
 

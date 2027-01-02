@@ -427,9 +427,7 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
     }
 }
 internal fun copyNearbyText(context: Context, value: String, sensitive: Boolean) {
-    val clip = ClipData.newPlainText("Monica", value)
-    if (sensitive) clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
-    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+    takagi.ru.monica.utils.ClipboardUtils.copyToClipboard(context, value, "Monica", sensitive = sensitive)
 }
 @Composable internal fun nearbyError(state: DeviceSyncState): String {
     val error = state.error.orEmpty()

@@ -106,6 +106,33 @@ class PasskeyPortabilityInstrumentedTest {
         compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.passkey_portability_backup_hint)).assertExists()
     }
 
+    @Test fun deletionReviewCountsPrfAndUnknownAndRevokesOnLock() {
+        val session = takagi.ru.monica.security.SessionManager
+        val unlocked = session.isUnlocked.value
+        session.markUnlocked()
+        val key = Base64.getEncoder().encodeToString(KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair().private.encoded)
+        val reg = requireNotNull(PasskeyRegistrationPrf.prepare(org.json.JSONObject().put("prf", org.json.JSONObject()), "AQ", true) { "https://example.invalid" })
+        val targets = listOf(row(reg.bindTo(key)).copy(id = 1), row("").copy(id = 2), row(key).copy(id = 3))
+        val dismissed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val counts = context.getString(takagi.ru.monica.R.string.key_remove_counts, 1, 1)
+        try {
+            compose.setContent { MonicaTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                    takagi.ru.monica.ui.passkey.PasskeyDeletionReview(targets, { dismissed.set(true) }) { summary ->
+                        androidx.compose.material3.Text(summary, Modifier.testTag("confirmed-review"))
+                    }
+                }
+            } }
+            compose.waitUntil(10000) { compose.onAllNodesWithText(counts).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("confirmed-review").assertDoesNotExist()
+            compose.onNodeWithText(context.getString(takagi.ru.monica.R.string.next)).performClick()
+            compose.onNodeWithTag("confirmed-review").assertExists()
+            compose.runOnIdle { session.markLocked() }
+            compose.waitUntil(5000) { dismissed.get() }
+            compose.onNodeWithTag("confirmed-review").assertDoesNotExist()
+        } finally { if (unlocked) session.markUnlocked() else session.markLocked() }
+    }
+
     @Test fun actualAsyncInspectionShowsMissingKeyInsteadOfClaimingLocalOnly() {
         compose.setContent { MonicaTheme {
             val item = row("nonexistent-${javaClass.simpleName}")

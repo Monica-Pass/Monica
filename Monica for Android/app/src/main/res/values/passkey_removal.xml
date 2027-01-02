@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Delete the passkey for %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Only the link is removed. The original passkey is kept.</string>
+    <string name="key_remove_trash">Local and archived MDBX passkeys can be restored from Trash.</string>
+    <string name="key_remove_remote">Removal also affects the Bitwarden vault. Monica Trash cannot restore it.</string>
+    <string name="key_remove_permanent">Permanently removed passkeys cannot be restored from Trash.</string>
+    <string name="key_remove_counts">PRF: %1$d · Unverified: %2$d</string>
+    <string name="key_remove_incomplete">Some native passkeys may not be listed.</string>
+    <string name="key_remove_warning">PRF may unlock website data or backups. After permanent deletion even a new passkey may not recover them. Verify a backup first.</string>
+</resources>

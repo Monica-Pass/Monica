@@ -8,9 +8,64 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import takagi.ru.monica.passkey.*
+import takagi.ru.monica.data.trashPasskey
+import takagi.ru.monica.data.restorePasskey
+import takagi.ru.monica.data.purgePasskey
+import takagi.ru.monica.security.SessionManager
 import takagi.ru.monica.utils.KeePassKdbxService
 
 class CxfPasskeyBlobsDeviceTest {
+    @Test fun encryptedBackupRecoversWebsiteDataAfterPurgingOriginalPrfKey() = runBlocking {
+        val fixture = TransferFixture()
+        try { with(fixture) {
+            val sample = decoded().items.single()
+            val key = sample.passkeys.single().copy(blobs = PasskeyBlobs.parse(PrfMigrationFixture.prfOnly))
+            val wire = CxfCredentialCodec.encode(listOf(sample.copy(logins = emptyList(), passkeys = listOf(key))), "fixture", setOf("passkey"))
+            assertEquals(1, importer.importExchange(CxfCredentialCodec.decode(wire), ImportDestination.Local).imported)
+            val row = importedKeys(ImportDestination.Local).single()
+            val generation = SessionManager.lockGeneration.value
+            val impact = passkeyImpact(context, listOf(row, row.copy(privateKeyAlias = ""),
+                row.copy(syncStatus = "REFERENCE")), generation)
+            assertEquals(setOf(PasskeyRemoval.TRASH, PasskeyRemoval.DETACH), impact.actions)
+            assertEquals(1, impact.prf)
+            assertEquals(1, impact.unknown)
+            fun decrypt(material: String?) {
+                val seeds = requireNotNull(PasskeyBlobMaterial.unpack(material)).blobs.fields.getValue("hmacCredentials").jsonObject
+                val allow = org.json.JSONArray().put(JSONObject().put("id", credentialId).put("type", "public-key"))
+                PrfMigrationFixture.verifyResults(requireNotNull(PasskeyPrf.evaluateVerified(seeds,
+                    PrfMigrationFixture.request(credentialId), credentialId, allow)))
+            }
+            decrypt(PasskeyPrivateKeyStore.resolve(context, row.privateKeyAlias))
+            val file = model.prepareZipBackup(backupEncryptionPassword = "Fixture backup password", source = ImportDestination.Local).getOrThrow().first
+            try {
+                db.trashPasskey(row, generation)
+                assertTrue(importedKeys(ImportDestination.Local).isEmpty())
+                val archived = requireNotNull(db.passkeyDao().trashedById(row.id))
+                val store = takagi.ru.monica.viewmodel.CredentialTrashStore(context.applicationContext as android.app.Application, db, security)
+                val item = store.list(generation).single { it.id == row.id && it.originalData == takagi.ru.monica.viewmodel.CredentialKind.PASSKEY }
+                assertTrue(item.retainUntilReviewed)
+                assertEquals(-1, store.categories(listOf(item), 1).single().items.single().daysRemaining)
+                db.restorePasskey(row.id, requireNotNull(archived.trashedAt), generation)
+                val again = importedKeys(ImportDestination.Local).single()
+                decrypt(PasskeyPrivateKeyStore.resolve(context, again.privateKeyAlias))
+                db.trashPasskey(again, generation)
+                val time = requireNotNull(db.passkeyDao().trashedById(row.id)?.trashedAt)
+                passkeys.cleanupDeletedPasskey(db.purgePasskey(row.id, time, generation))
+                assertNull(db.passkeyDao().trashedById(row.id))
+                assertTrue(importedKeys(ImportDestination.Local).isEmpty())
+                assertNull(PasskeyPrivateKeyStore.resolve(context, row.privateKeyAlias))
+                val target = mdbx()
+                assertTrue(model.importZipBackup(android.net.Uri.fromFile(file), "Fixture backup password", target).getOrThrow() >= 1)
+                val exported = CredentialExchangeExporter(context).prepare(target, setOf("passkey"))
+                val restored = CxfCredentialCodec.decode(exported.json).items.flatMap { it.passkeys }.single { it.credentialId == credentialId }
+                val seeds = restored.blobs!!.fields.getValue("hmacCredentials").jsonObject
+                val allow = org.json.JSONArray().put(JSONObject().put("id", credentialId).put("type", "public-key"))
+                PrfMigrationFixture.verifyResults(requireNotNull(PasskeyPrf.evaluateVerified(seeds,
+                    PrfMigrationFixture.request(credentialId), credentialId, allow)))
+            } finally { file.delete() }
+        } } finally { fixture.close() }
+    }
+
     @Test fun independentWireBatchImportsIntoNativeMdbxAndExportsEveryKey() = runBlocking {
         val fixture = TransferFixture()
         try { with(fixture) {

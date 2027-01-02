@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Удалить ключ доступа для %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Удаляется только связь. Исходный ключ сохраняется.</string>
+    <string name="key_remove_trash">Локальные и архивные ключи MDBX можно восстановить из корзины.</string>
+    <string name="key_remove_remote">Удаление затронет и хранилище Bitwarden. Восстановить ключ из корзины Monica нельзя.</string>
+    <string name="key_remove_permanent">Безвозвратно удалённые ключи нельзя восстановить из корзины.</string>
+    <string name="key_remove_counts">С PRF: %1$d · Не проверено: %2$d</string>
+    <string name="key_remove_incomplete">В исходном хранилище могут быть и другие ключи.</string>
+    <string name="key_remove_warning">PRF может требоваться для расшифровки данных сайта или резервных копий. После окончательного удаления даже новый ключ может не вернуть доступ. Сначала проверьте резервную копию.</string>
+</resources>

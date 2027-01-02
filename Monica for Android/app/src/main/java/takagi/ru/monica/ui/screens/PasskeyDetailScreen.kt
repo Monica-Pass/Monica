@@ -87,20 +87,22 @@ fun PasskeyDetailScreen(
                 else Toast.makeText(context, R.string.legacy_ui_operation_failed, Toast.LENGTH_SHORT).show()
             }
         }
-        takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(
-            itemTitle = target.displayTitle(),
-            itemType = stringResource(R.string.passkey_title),
-            biometricEnabled = current.biometricEnabled,
-            skipIdentityVerification = current.disablePasswordVerification,
-            title = stringResource(R.string.passkey_delete_title),
-            message = stringResource(R.string.passkey_delete_message, target.rpName.ifBlank { target.rpId },
-                target.userDisplayName.ifBlank { target.userName }),
-            onDismiss = { pendingDelete = null },
-            onConfirmWithoutVerification = confirm,
-            onPasswordVerified = confirm,
-            onConfirmWithBiometric = confirm,
-            isRequestCurrent = { pendingDelete == target && passkey == target }
-        )
+        takagi.ru.monica.ui.passkey.PasskeyDeletionReview(listOf(target), { pendingDelete = null }) { summary ->
+            takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(
+                itemTitle = target.displayTitle(),
+                itemType = stringResource(R.string.passkey_title),
+                biometricEnabled = current.biometricEnabled,
+                skipIdentityVerification = current.disablePasswordVerification,
+                title = stringResource(R.string.passkey_delete_title),
+                message = stringResource(R.string.key_remove_question, target.rpName.ifBlank { target.rpId },
+                    target.userDisplayName.ifBlank { target.userName }) + "\n" + summary,
+                onDismiss = { pendingDelete = null },
+                onConfirmWithoutVerification = confirm,
+                onPasswordVerified = confirm,
+                onConfirmWithBiometric = confirm,
+                isRequestCurrent = { pendingDelete == target && passkey == target }
+            )
+        }
     }
 
     Scaffold(

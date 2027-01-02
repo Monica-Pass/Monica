@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">%1$s (%2$s) için geçiş anahtarı silinsin mi?</string>
+    <string name="key_remove_reference">Yalnızca bağlantı kaldırılır. Asıl anahtar korunur.</string>
+    <string name="key_remove_trash">Yerel ve arşivlenmiş MDBX anahtarları çöp kutusundan geri alınabilir.</string>
+    <string name="key_remove_remote">Silme işlemi Bitwarden kasasını da etkiler. Monica çöp kutusundan geri alınamaz.</string>
+    <string name="key_remove_permanent">Kalıcı olarak silinen anahtarlar çöp kutusundan geri alınamaz.</string>
+    <string name="key_remove_counts">PRF içeren: %1$d · Doğrulanamayan: %2$d</string>
+    <string name="key_remove_incomplete">Asıl kasada listelenmeyen anahtarlar olabilir.</string>
+    <string name="key_remove_warning">Site verilerinin veya yedeklerin şifresini çözmek için PRF gerekebilir. Kalıcı silme sonrasında yeni bir anahtar bile verileri kurtaramayabilir. Önce yedeği doğrulayın.</string>
+</resources>

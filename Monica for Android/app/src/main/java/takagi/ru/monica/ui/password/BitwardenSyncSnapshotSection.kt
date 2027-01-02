@@ -563,12 +563,9 @@ private fun SnapshotRawPayload(
                         )
                     }
                     IconButton(onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText(
-                            context.getString(R.string.bitwarden_sync_raw_history_title),
-                            payload
+                        takagi.ru.monica.utils.ClipboardUtils.copyToClipboard(
+                            context, payload, context.getString(R.string.bitwarden_sync_raw_history_title), sensitive = true
                         )
-                        clipboard.setPrimaryClip(clip)
                         Toast.makeText(context, context.getString(R.string.copy), Toast.LENGTH_SHORT).show()
                     }) {
                         Icon(

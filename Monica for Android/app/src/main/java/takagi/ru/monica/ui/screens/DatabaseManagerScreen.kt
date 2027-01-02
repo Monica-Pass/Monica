@@ -39,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import takagi.ru.monica.R
+import takagi.ru.monica.repository.deletionImpact
 import takagi.ru.monica.ui.gestures.SwipeActions
 import takagi.ru.monica.credentialexchange.*
 import takagi.ru.monica.repository.*
@@ -289,23 +290,26 @@ internal fun DatabaseManagerScreen(initialDatabaseKey: String?, mdbxViewModel: M
             onDelete = { actionRequest = null; deleteError = null; deleteRequest = request })
     }
     deleteRequest?.takeIf { foreground && unlocked }?.let { request ->
-        DatabaseManagerDeleteDialog(request.title, request.paneIndex, request.ids.size,
-            request.location.database.kind == ImportDestinationKind.LOCAL, busy, deleteError,
-            onDismiss = { deleteRequest = null; deleteError = null }, onConfirm = {
-                if (!busy) {
-                    busy = true; deleteError = null
-                    scope.launch {
-                        try {
-                            repo.delete(request.location, request.ids, request.revision)
-                            request.pane.clearSelection()
-                            deleteRequest = null
-                            refreshDatabases(request.location.database)
-                        } catch (cancelled: CancellationException) { throw cancelled }
-                        catch (error: Exception) { deleteError = screenStrings.get(R.string.save_failed_with_error, error.message.orEmpty()) }
-                        finally { busy = false; revision++ }
+        takagi.ru.monica.ui.passkey.PasskeyDeletionReview(request, { deleteRequest = null },
+            { _, generation -> repo.deletionImpact(request.location, request.ids, request.revision, generation) }) {
+            DatabaseManagerDeleteDialog(request.title, request.paneIndex, request.ids.size,
+                request.location.database.kind == ImportDestinationKind.LOCAL, busy, deleteError,
+                onDismiss = { deleteRequest = null; deleteError = null }, onConfirm = {
+                    if (!busy) {
+                        busy = true; deleteError = null
+                        scope.launch {
+                            try {
+                                repo.delete(request.location, request.ids, request.revision)
+                                request.pane.clearSelection()
+                                deleteRequest = null
+                                refreshDatabases(request.location.database)
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (error: Exception) { deleteError = screenStrings.get(R.string.save_failed_with_error, error.message.orEmpty()) }
+                            finally { busy = false; revision++ }
+                        }
                     }
-                }
-            })
+                })
+        }
     }
     transferRequest?.let { request ->
         val source = request.source

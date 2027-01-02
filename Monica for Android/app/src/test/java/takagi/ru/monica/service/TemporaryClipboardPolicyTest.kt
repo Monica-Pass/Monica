@@ -36,8 +36,8 @@ class TemporaryClipboardPolicyTest {
     }
 
     @Test
-    fun restoresOrClearsWhenClipboardCannotBeVerified() {
-        assertTrue(
+    fun leavesClipboardAloneWhenOwnershipCannotBeVerified() {
+        assertFalse(
             shouldRestoreTemporaryClipboard(
                 snapshot = TemporaryClipboardSnapshot(
                     text = null,

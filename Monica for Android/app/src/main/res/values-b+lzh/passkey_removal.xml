@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">刪 %1$s（%2$s）之通行鑰乎？</string>
+    <string name="key_remove_reference">惟解其繫，原鑰尚存。</string>
+    <string name="key_remove_trash">本機及已封存之 MDBX 鑰可自回收筒復之。</string>
+    <string name="key_remove_remote">亦刪 Bitwarden 庫中之鑰，Monica 回收筒不可復之。</string>
+    <string name="key_remove_permanent">永刪之鑰，不可自回收筒復之。</string>
+    <string name="key_remove_counts">具 PRF：%1$d · 未明：%2$d</string>
+    <string name="key_remove_incomplete">原庫或有未列之鑰。</string>
+    <string name="key_remove_warning">網站資料或備份或賴 PRF 解密。永刪之後，雖另立新鑰，亦恐難復。請先驗備份可用。</string>
+</resources>

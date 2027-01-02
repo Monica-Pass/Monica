@@ -1032,7 +1032,7 @@ fun PasswordDetailScreen(
                     val data = takagi.ru.monica.data.model.SshKeyDataCodec.decode(entry.sshKeyData)
                     var revealed by remember { mutableStateOf(false) }
                     if (data != null) SshKeyDetailBody(PaddingValues(), data, revealed, { revealed = !revealed },
-                        { label, value -> ClipboardUtils.copyToClipboard(context, value, label, sensitive = true) }, emptyList(), onCreateSend, embedded = true)
+                        { label, value -> ClipboardUtils.copyToClipboard(context, value, label, sensitive = value == data.privateKeyOpenSsh) }, emptyList(), onCreateSend, embedded = true)
                 }
                 if (entry.loginType == "WIFI") item("wifi_core") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2214,7 +2214,7 @@ internal fun BasicInfoCard(
     DetailSectionLayout {
         fields.forEachIndexed { index, (label, value) ->
             DetailGroupItem(index, fields.size) {
-                InfoFieldWithCopy(label = label, value = value, context = context, onCreateSend = onCreateSend)
+                InfoFieldWithCopy(label = label, value = value, context = context, onCreateSend = onCreateSend, sensitive = true)
             }
         }
     }
@@ -2239,7 +2239,7 @@ private fun SsoLoginCard(
         }
         if (refEntry != null) DetailGroupItem(1, 2) {
             Text(refEntry.title, style = MaterialTheme.typography.titleSmall)
-            if (refEntry.username.isNotEmpty()) InfoFieldWithCopy(stringResource(R.string.sso_ref_account), refEntry.username, context = context)
+            if (refEntry.username.isNotEmpty()) InfoFieldWithCopy(stringResource(R.string.sso_ref_account), refEntry.username, context = context, sensitive = true)
         }
     }
 }
@@ -2675,7 +2675,7 @@ internal fun ProjectCredentialDetailCard(
         ?: stringResource(R.string.project_credential), Modifier.testTag("detail_account_${first.id}")) {
         accounts.forEachIndexed { index, (label, value) ->
             DetailGroupItem(index, count) {
-                InfoFieldWithCopy(label, value, context = context, onCreateSend = onCreateSend)
+                InfoFieldWithCopy(label, value, context = context, onCreateSend = onCreateSend, sensitive = true)
             }
         }
         passwordRows.forEachIndexed { index, row -> key(row.id) {

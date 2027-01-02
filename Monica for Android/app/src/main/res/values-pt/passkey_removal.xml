@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Eliminar a chave de acesso de %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Apenas a associação é removida. A chave original é mantida.</string>
+    <string name="key_remove_trash">As chaves locais e as chaves MDBX arquivadas podem ser recuperadas do lixo.</string>
+    <string name="key_remove_remote">A eliminação também afeta o cofre Bitwarden. O lixo do Monica não permite a recuperação.</string>
+    <string name="key_remove_permanent">As chaves eliminadas permanentemente não podem ser recuperadas do lixo.</string>
+    <string name="key_remove_counts">Com PRF: %1$d · Por verificar: %2$d</string>
+    <string name="key_remove_incomplete">O cofre original pode conter outras chaves de acesso.</string>
+    <string name="key_remove_warning">A PRF pode ser necessária para decifrar dados de sites ou cópias de segurança. Após a eliminação permanente, nem uma nova chave poderá garantir a recuperação. Verifique a cópia de segurança primeiro.</string>
+</resources>

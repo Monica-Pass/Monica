@@ -12,11 +12,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import takagi.ru.monica.R
 import takagi.ru.monica.bitwarden.BitwardenVaultIdentity
@@ -94,8 +94,39 @@ internal class BitwardenAccountService(
         } else {
             response.errorBody()?.close()
             checkResponse(response.isSuccessful, response.code())
-            ticket.copy(verifiedEmailToken = response.body()?.emailVerificationToken?.takeIf { it.isNotBlank() })
+            ticket.copy(verifiedEmailToken = registrationToken(response.body()))
         }
+    }
+
+    // Without SMTP Vaultwarden returns a JSON string when we request JSON. A 204 means check email.
+    private fun registrationToken(body: JsonElement?): String? {
+        val value = if (body is JsonObject) {
+            require("emailVerificationToken" !in body || "EmailVerificationToken" !in body)
+            body["emailVerificationToken"] ?: body["EmailVerificationToken"]
+        } else body
+        if (value == null || value == JsonNull) return null
+        require(value is JsonPrimitive && value.isString && value.content.length <= 64 * 1024)
+        return value.content.takeIf { it.isNotBlank() }
+    }
+
+    private suspend fun useV2(ticket: BitwardenRegistrationTicket, environment: BitwardenEnvironment): Boolean {
+        if (ticket.legacy) return false
+        if (environment.preset != BitwardenEnvironmentPreset.CUSTOM) return true
+        val api = apiManager.getVaultApi(environment)
+        val config = api.registrationConfig()
+        config.errorBody()?.close()
+        if (config.code() == 404 || config.code() == 405) return false
+        checkResponse(config.isSuccessful, config.code())
+        val server = config.body()?.get("server") as? JsonObject
+        if (server?.get("name") != JsonPrimitive("Vaultwarden")) return false
+        // config.version is a Bitwarden compatibility number, not the Vaultwarden release.
+        requireCurrent(environment)
+        val version = api.registrationServerVersion()
+        version.errorBody()?.close()
+        checkResponse(version.isSuccessful, version.code())
+        val release = version.body() as? JsonPrimitive
+        require(release != null && release.isString)
+        return BitwardenRegistrationKeys.supportsVaultwardenV2(release.content)
     }
 
     suspend fun verifyRegistration(ticket: BitwardenRegistrationTicket, tokenOrLink: String): Result<BitwardenRegistrationTicket> = accountOperation {
@@ -124,7 +155,9 @@ internal class BitwardenAccountService(
             strings.get(R.string.bitwarden_account_password_requirements)
         }
         require(BitwardenAccountRules.validHint(hint))
-        val request = BitwardenRegistrationKeys.request(ticket, password, hint)
+        val useV2 = useV2(ticket, environment)
+        requireCurrent(environment)
+        val request = BitwardenRegistrationKeys.request(ticket, password, hint, useV2)
         currentCoroutineContext().ensureActive()
         requireCurrent(environment)
         val response = if (ticket.legacy) apiManager.getVaultApi(environment)
@@ -222,8 +255,20 @@ internal object BitwardenAccountInputPolicy {
 }
 
 internal object BitwardenRegistrationKeys {
-    fun request(ticket: BitwardenRegistrationTicket, password: String, hint: String?): JsonObject {
-        if (!ticket.legacy && ticket.environment?.preset in setOf(BitwardenEnvironmentPreset.US, BitwardenEnvironmentPreset.EU)) {
+    fun supportsVaultwardenV2(version: String): Boolean {
+        val parts = Regex("""(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)""")
+            .matchEntire(version)?.destructured ?: return false
+        val (major, minor, patch) = parts
+        val majorNumber = major.toIntOrNull() ?: return false
+        val minorNumber = minor.toIntOrNull() ?: return false
+        if (patch.toIntOrNull() == null) return false
+        return majorNumber > 1 || (majorNumber == 1 && minorNumber >= 38)
+    }
+
+    fun request(ticket: BitwardenRegistrationTicket, password: String, hint: String?,
+                useV2: Boolean = !ticket.legacy && ticket.environment?.preset in
+                    setOf(BitwardenEnvironmentPreset.US, BitwardenEnvironmentPreset.EU)): JsonObject {
+        if (useV2) {
             return BitwardenV2Registration.request(ticket.email, requireNotNull(ticket.verifiedEmailToken), password, hint)
         }
         val master = BitwardenCrypto.deriveMasterKeyPbkdf2(password, ticket.email, 600_000)

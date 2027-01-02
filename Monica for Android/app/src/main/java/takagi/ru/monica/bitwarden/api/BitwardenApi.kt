@@ -19,8 +19,9 @@ interface BitwardenIdentityApi {
     @POST("accounts/prelogin")
     suspend fun preLoginDocument(@Body request: PreLoginRequest): Response<kotlinx.serialization.json.JsonObject>
 
+    @Headers("Accept: application/json")
     @POST("accounts/register/send-verification-email")
-    suspend fun sendRegistrationVerification(@Body request: BitwardenRegistrationStartRequest): Response<BitwardenRegistrationStartResponse>
+    suspend fun sendRegistrationVerification(@Body request: BitwardenRegistrationStartRequest): Response<JsonElement>
 
     @POST("accounts/register/verification-email-clicked")
     suspend fun verifyRegistrationEmail(@Body request: BitwardenRegistrationVerifyRequest): Response<Unit>
@@ -136,6 +137,12 @@ interface BitwardenIdentityApi {
  *       或自托管服务的 /api 路径
  */
 interface BitwardenVaultApi {
+    @GET("config")
+    suspend fun registrationConfig(): Response<JsonObject>
+
+    @GET("version")
+    suspend fun registrationServerVersion(): Response<JsonElement>
+
     @GET("accounts/profile")
     suspend fun profileDocument(@Header("Authorization") authorization: String): Response<kotlinx.serialization.json.JsonObject>
 

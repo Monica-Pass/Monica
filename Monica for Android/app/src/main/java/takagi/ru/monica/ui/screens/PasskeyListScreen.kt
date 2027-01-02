@@ -1201,27 +1201,29 @@ fun PasskeyListScreen(
         val currentTargets = pendingDeletePasskey?.let(::listOf)
             ?: combinedPasskeys.filter { selectedPasskeys.contains(it.managementKey()) }
         val deleteAction = { performDeleteTargets(deleteTargets) }
-        takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(
-            itemTitle = stringResource(R.string.selected_items, deleteTargets.size),
-            itemType = stringResource(R.string.passkey_title),
-            biometricEnabled = appSettings.biometricEnabled,
-            skipIdentityVerification = appSettings.disablePasswordVerification,
-            title = if (singleTarget != null) stringResource(R.string.passkey_delete_title)
-                else stringResource(R.string.delete_item_title, stringResource(R.string.passkey_title)),
-            message = if (singleTarget != null) {
-                stringResource(R.string.passkey_delete_message,
-                    singleTarget.rpName.ifBlank { singleTarget.rpId },
-                    singleTarget.userDisplayName.ifBlank { singleTarget.userName })
-            } else {
-                stringResource(R.string.delete_item_message, stringResource(R.string.passkey_title),
-                    stringResource(R.string.selected_items, deleteTargets.size))
-            },
-            onDismiss = { showDeleteConfirmDialog = false; pendingDeletePasskey = null },
-            onConfirmWithoutVerification = deleteAction,
-            onPasswordVerified = deleteAction,
-            onConfirmWithBiometric = deleteAction,
-            isRequestCurrent = { showDeleteConfirmDialog && currentTargets == deleteTargets && pendingDeletePasskey == singleTarget },
-        )
+        takagi.ru.monica.ui.passkey.PasskeyDeletionReview(deleteTargets, { showDeleteConfirmDialog = false; pendingDeletePasskey = null }) { summary ->
+            takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(
+                itemTitle = stringResource(R.string.selected_items, deleteTargets.size),
+                itemType = stringResource(R.string.passkey_title),
+                biometricEnabled = appSettings.biometricEnabled,
+                skipIdentityVerification = appSettings.disablePasswordVerification,
+                title = if (singleTarget != null) stringResource(R.string.passkey_delete_title)
+                    else stringResource(R.string.delete_item_title, stringResource(R.string.passkey_title)),
+                message = (if (singleTarget != null) {
+                    stringResource(R.string.key_remove_question,
+                        singleTarget.rpName.ifBlank { singleTarget.rpId },
+                        singleTarget.userDisplayName.ifBlank { singleTarget.userName })
+                } else {
+                    stringResource(R.string.delete_item_message, stringResource(R.string.passkey_title),
+                        stringResource(R.string.selected_items, deleteTargets.size))
+                }) + "\n" + summary,
+                onDismiss = { showDeleteConfirmDialog = false; pendingDeletePasskey = null },
+                onConfirmWithoutVerification = deleteAction,
+                onPasswordVerified = deleteAction,
+                onConfirmWithBiometric = deleteAction,
+                isRequestCurrent = { showDeleteConfirmDialog && currentTargets == deleteTargets && pendingDeletePasskey == singleTarget },
+            )
+        }
     }
 
     PasswordEntryPickerBottomSheet(

@@ -45,7 +45,8 @@ data class TrashItem(
     val deletedAt: Date,
     val daysRemaining: Int,  // 剩余天数（-1表示不自动清空）
     val originalData: Any,
-    val nativeDatabaseId: Long? = null
+    val nativeDatabaseId: Long? = null,
+    val retainUntilReviewed: Boolean = false
 ) {
     val selectionKey get() = "${itemType?.name ?: (originalData as CredentialKind).name}_${id}_${deletedAt.time}"
 }
@@ -317,7 +318,8 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
             val result = try {
                 withContext(Dispatchers.IO) {
                     val (passwords, secureItems) = selection()
-                    val extra = targets ?: credentials.list(generation)
+                    // A blanket cleanup cannot stand in for a reviewed set of credential revisions.
+                    val extra = targets ?: credentials.list(generation).filterNot { it.retainUntilReviewed }
                     deletion.delete(passwords, secureItems, generation).getOrThrow()
                     credentials.purge(extra, generation)
                     Result.success(Unit)
@@ -456,7 +458,7 @@ class TrashViewModel(application: Application) : AndroidViewModel(application) {
         val generation = SessionManager.lockGeneration.value
         try {
             withContext(Dispatchers.IO) {
-                credentials.purge(credentials.list(generation).filter { it.deletedAt < cutoff }, generation)
+                credentials.purge(credentials.list(generation).filter { !it.retainUntilReviewed && it.deletedAt < cutoff }, generation)
                 val (passwords, secureItems) = readTrash()
                 deletion.delete(
                     passwords.filter { it.deletedAt != null && it.deletedAt < cutoff },

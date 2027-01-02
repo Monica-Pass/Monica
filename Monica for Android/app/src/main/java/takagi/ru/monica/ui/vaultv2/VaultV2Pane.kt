@@ -4675,26 +4675,30 @@ fun VaultV2Pane(
                         R.string.batch_delete_incomplete_title, Toast.LENGTH_LONG).show()
                     }
 				}
-				takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(
-					itemTitle = stringResource(R.string.selected_items, selectedCount),
-					itemType = stringResource(R.string.vault_batch_delete_item_type),
-					biometricEnabled = biometricEnabled,
-					skipIdentityVerification = appSettings.disablePasswordVerification,
-					onDismiss = { showDeleteConfirmDialog = false },
-					onConfirmWithoutVerification = {
-						showDeleteConfirmDialog = false
-						doDelete()
-					},
-                    onPasswordVerified = {
-                        showDeleteConfirmDialog = false
-                        doDelete()
-                    },
-                    isRequestCurrent = { showDeleteConfirmDialog && selectedItems.toList() == selection },
-					onConfirmWithBiometric = {
-						showDeleteConfirmDialog = false
-						doDelete()
-					}
-				)
+				takagi.ru.monica.ui.passkey.PasskeyDeletionReview(selection.mapNotNull { it.passkeyEntry }, { showDeleteConfirmDialog = false }) { summary ->
+					takagi.ru.monica.ui.common.dialog.DeleteConfirmDialog(
+						itemTitle = stringResource(R.string.selected_items, selectedCount),
+						itemType = stringResource(R.string.vault_batch_delete_item_type),
+                        message = stringResource(R.string.delete_item_message, stringResource(R.string.vault_batch_delete_item_type),
+                            stringResource(R.string.selected_items, selectedCount)) + if (summary.isBlank()) "" else "\n$summary",
+						biometricEnabled = biometricEnabled,
+						skipIdentityVerification = appSettings.disablePasswordVerification,
+						onDismiss = { showDeleteConfirmDialog = false },
+						onConfirmWithoutVerification = {
+							showDeleteConfirmDialog = false
+							doDelete()
+						},
+                        onPasswordVerified = {
+                            showDeleteConfirmDialog = false
+                            doDelete()
+                        },
+                        isRequestCurrent = { showDeleteConfirmDialog && selectedItems.toList() == selection },
+						onConfirmWithBiometric = {
+							showDeleteConfirmDialog = false
+							doDelete()
+						}
+					)
+				}
 			}
 
             val selectedNativeTokens = selectedItems.mapNotNull { it.nativeToken }

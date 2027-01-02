@@ -98,9 +98,7 @@ class NotificationValidatorService : Service() {
     }
 
     private fun copyToClipboard(code: String) {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newPlainText("TOTP Code", code)
-        clipboard.setPrimaryClip(clip)
+        takagi.ru.monica.utils.ClipboardUtils.copyToClipboard(this, code, "TOTP Code", sensitive = true)
         Toast.makeText(this, strings.get(R.string.generator_copied), Toast.LENGTH_SHORT).show()
     }
 

@@ -17,11 +17,6 @@ data class BitwardenRegistrationStartRequest(
 )
 
 @Serializable
-data class BitwardenRegistrationStartResponse(
-    @JsonNames("EmailVerificationToken") val emailVerificationToken: String? = null,
-)
-
-@Serializable
 data class BitwardenRegistrationVerifyRequest(val email: String, val emailVerificationToken: String)
 
 @Serializable

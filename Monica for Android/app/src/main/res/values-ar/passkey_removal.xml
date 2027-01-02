@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">هل تريد حذف مفتاح المرور لـ %1$s (%2$s)؟</string>
+    <string name="key_remove_reference">سيُزال الربط فقط ويبقى المفتاح الأصلي.</string>
+    <string name="key_remove_trash">يمكن استعادة المفاتيح المحلية ومفاتيح MDBX المؤرشفة من سلة المهملات.</string>
+    <string name="key_remove_remote">يؤثر الحذف أيضًا في خزنة Bitwarden. لا يمكن الاستعادة من سلة مهملات Monica.</string>
+    <string name="key_remove_permanent">لا يمكن استعادة المفاتيح المحذوفة نهائيًا من سلة المهملات.</string>
+    <string name="key_remove_counts">مع PRF: %1$d · غير مؤكدة: %2$d</string>
+    <string name="key_remove_incomplete">قد تحتوي الخزنة الأصلية على مفاتيح أخرى غير مدرجة.</string>
+    <string name="key_remove_warning">قد يلزم PRF لفك تشفير بيانات المواقع أو النسخ الاحتياطية. بعد الحذف النهائي قد لا يكفي تسجيل مفتاح جديد لاستعادتها. تحقق من النسخة الاحتياطية أولًا.</string>
+</resources>

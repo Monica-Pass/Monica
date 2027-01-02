@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Eliminare la passkey di %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Viene rimosso solo il collegamento. La passkey originale resta disponibile.</string>
+    <string name="key_remove_trash">Le passkey locali e quelle MDBX archiviate si possono ripristinare dal cestino.</string>
+    <string name="key_remove_remote">La rimozione riguarda anche il caveau Bitwarden. Il cestino di Monica non consente il ripristino.</string>
+    <string name="key_remove_permanent">Le passkey eliminate definitivamente non sono recuperabili dal cestino.</string>
+    <string name="key_remove_counts">Con PRF: %1$d · Non verificate: %2$d</string>
+    <string name="key_remove_incomplete">Il caveau originale potrebbe contenere altre passkey.</string>
+    <string name="key_remove_warning">La PRF può servire a decifrare dati dei siti o backup. Dopo la rimozione definitiva nemmeno una nuova passkey potrebbe recuperarli. Prima verifica il backup.</string>
+</resources>

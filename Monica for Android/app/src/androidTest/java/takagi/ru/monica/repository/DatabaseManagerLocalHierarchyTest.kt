@@ -168,6 +168,11 @@ class DatabaseManagerLocalHierarchyTest {
             val external = f.db.passwordEntryDao().insertPasswordEntry(PasswordEntry(title = "${f.prefix}-external",
                 website = "", username = "", password = "synthetic", categoryId = leaf, mdbxDatabaseId = externalStore.databaseId))
             val snapshot = repo.browse(local)
+            val generation = takagi.ru.monica.security.SessionManager.lockGeneration.value
+            val impact = repo.deletionImpact(local, setOf("local-path:$root", "passkey:$key"), snapshot.revision, generation)
+            assertEquals(1, impact.unknown)
+            assertTrue(impact.needsReview)
+            assertFalse(repo.deletionImpact(local, setOf("password:$outside"), snapshot.revision, generation).needsReview)
             assertTrue(runCatching { repo.delete(local, setOf("local-path:$root"), snapshot.revision) }.isFailure)
             assertFalse(f.db.passwordEntryDao().getPasswordEntryById(pw)!!.isDeleted)
             assertFalse(f.db.passwordEntryDao().getPasswordEntryById(external)!!.isDeleted)

@@ -1204,7 +1204,7 @@ internal fun WalletDetailFieldRow(
             )
             Toast.makeText(context, context.getString(R.string.copied, label), Toast.LENGTH_SHORT).show()
         } else {
-            copyPasswordDetailFieldValue(context, label, copyValue)
+            copyPasswordDetailFieldValue(context, label, copyValue, sensitive = false)
         }
     }
 
@@ -1384,7 +1384,7 @@ private fun performFieldCopy(context: Context, field: WalletDetailFieldEntry) {
         )
         Toast.makeText(context, context.getString(R.string.copied, field.label), Toast.LENGTH_SHORT).show()
     } else {
-        copyPasswordDetailFieldValue(context, field.label, field.copyValue)
+        copyPasswordDetailFieldValue(context, field.label, field.copyValue, sensitive = false)
     }
 }
 

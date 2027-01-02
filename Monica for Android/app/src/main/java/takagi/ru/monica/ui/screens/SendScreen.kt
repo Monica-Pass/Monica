@@ -213,7 +213,6 @@ fun SendScreen(
     val allVaults by bitwardenViewModel.vaults.collectAsState()
     val sendState by bitwardenViewModel.sendState.collectAsState()
     val syncStatusByVault by bitwardenViewModel.syncStatusByVault.collectAsState()
-    val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -504,7 +503,7 @@ fun SendScreen(
                                         vaultServerUrl = vaultServer,
                                         onClick = { onSendClick(send) },
                                         onCopyLink = {
-                                            clipboardManager.setText(AnnotatedString(send.shareUrl))
+                                            takagi.ru.monica.utils.ClipboardUtils.copyToClipboard(context, send.shareUrl, "Send", sensitive = true)
                                         },
                                         onOpenLink = {
                                             runCatching {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Xóa khóa truy cập cho %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Chỉ gỡ liên kết. Khóa gốc được giữ lại.</string>
+    <string name="key_remove_trash">Có thể khôi phục khóa cục bộ và khóa MDBX đã lưu trữ từ thùng rác.</string>
+    <string name="key_remove_remote">Thao tác này cũng xóa khóa trong kho Bitwarden. Không thể khôi phục từ thùng rác Monica.</string>
+    <string name="key_remove_permanent">Không thể khôi phục khóa đã xóa vĩnh viễn từ thùng rác.</string>
+    <string name="key_remove_counts">Có PRF: %1$d · Chưa xác minh: %2$d</string>
+    <string name="key_remove_incomplete">Kho gốc có thể chứa khóa chưa được liệt kê.</string>
+    <string name="key_remove_warning">Có thể cần PRF để giải mã dữ liệu trang web hoặc bản sao lưu. Sau khi xóa vĩnh viễn, ngay cả khóa mới cũng có thể không khôi phục được dữ liệu. Hãy kiểm tra bản sao lưu trước.</string>
+</resources>

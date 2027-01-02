@@ -289,7 +289,7 @@ internal fun PasskeyDetailPane(
                 }
                 Text(
                     text = stringResource(
-                        R.string.passkey_delete_message,
+                        R.string.key_remove_question,
                         displayTitle,
                         passkey.userName.ifBlank { "-" }
                     ),

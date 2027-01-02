@@ -78,6 +78,7 @@ class NewInstallPageDefaultsTest {
             assertTrue(hapticFeedbackEnabled && validatorVibrationEnabled && copyNextCodeWhenExpiring)
             assertEquals(1, hapticFeedbackStrength)
         }
+        assertEquals(60, manager.settingsFlow.first().clipboardAutoClearSeconds)
         assertFalse(manager.settingsFlow.first().isPlusActivated)
         assertTrue(manager.settingsFlow.first().noteGridLayout)
         manager.updateNoteGridLayout(false)
@@ -99,7 +100,8 @@ class NewInstallPageDefaultsTest {
     @Test fun restoredOrPreviouslyUsedFileIsPreservedEvenWithFreshPackageTimes() = runBlocking {
         installation(100, 100)
         // Old defaults can be represented by no keys, only an unrelated key, or a partial customization.
-        val prefs = listOf(emptyPreferences(), preferencesOf(stringPreferencesKey("language") to "ITALIAN"),
+        val interval = androidx.datastore.preferences.core.intPreferencesKey("clipboard_auto_clear_seconds")
+        val prefs = listOf(emptyPreferences(), preferencesOf(interval to 0), preferencesOf(interval to 30), preferencesOf(stringPreferencesKey("language") to "ITALIAN"),
             preferencesOf(booleanPreferencesKey("password_list_quick_filters_enabled") to false,
                 stringPreferencesKey("authenticator_card_display_fields") to "",
                 booleanPreferencesKey("note_grid_layout") to false,

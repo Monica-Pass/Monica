@@ -373,8 +373,8 @@ internal fun FieldBarcodePage(
     )
 }
 
-fun copyPasswordDetailFieldValue(context: Context, label: String, value: String) {
-    ClipboardUtils.copyToClipboard(context, value, label)
+fun copyPasswordDetailFieldValue(context: Context, label: String, value: String, sensitive: Boolean = true) {
+    ClipboardUtils.copyToClipboard(context, value, label, sensitive = sensitive)
     Toast.makeText(context, context.getString(R.string.copied, label), Toast.LENGTH_SHORT).show()
 }
 

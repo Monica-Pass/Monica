@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">%1$s（%2$s）のパスキーを削除しますか？</string>
+    <string name="key_remove_reference">リンクだけを解除し、元のパスキーは残します。</string>
+    <string name="key_remove_trash">ローカルとアーカイブ済みの MDBX パスキーはごみ箱から復元できます。</string>
+    <string name="key_remove_remote">Bitwarden 保管庫からも削除され、Monica のごみ箱からは復元できません。</string>
+    <string name="key_remove_permanent">完全に削除したパスキーはごみ箱から復元できません。</string>
+    <string name="key_remove_counts">PRF あり：%1$d 件 · 未確認：%2$d 件</string>
+    <string name="key_remove_incomplete">元の保管庫に未表示のパスキーがある可能性があります。</string>
+    <string name="key_remove_warning">サイトのデータやバックアップの復号に PRF が必要な場合があります。完全に削除すると、再登録しても復元できないことがあります。先にバックアップを確認してください。</string>
+</resources>

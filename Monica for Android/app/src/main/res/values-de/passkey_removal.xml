@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Passkey für %1$s (%2$s) löschen?</string>
+    <string name="key_remove_reference">Nur die Verknüpfung wird entfernt. Der Passkey bleibt erhalten.</string>
+    <string name="key_remove_trash">Lokale und archivierte MDBX-Passkeys lassen sich aus dem Papierkorb wiederherstellen.</string>
+    <string name="key_remove_remote">Die Löschung betrifft auch den Bitwarden-Tresor. Der Monica-Papierkorb kann sie nicht rückgängig machen.</string>
+    <string name="key_remove_permanent">Endgültig gelöschte Passkeys lassen sich nicht aus dem Papierkorb wiederherstellen.</string>
+    <string name="key_remove_counts">Mit PRF: %1$d · Ungeprüft: %2$d</string>
+    <string name="key_remove_incomplete">Im Originaltresor sind eventuell weitere Passkeys vorhanden.</string>
+    <string name="key_remove_warning">PRF kann zum Entschlüsseln von Websitedaten oder Backups nötig sein. Nach endgültiger Löschung hilft eventuell auch ein neuer Passkey nicht. Prüfe zuerst dein Backup.</string>
+</resources>

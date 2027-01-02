@@ -2081,6 +2081,12 @@ fun PasswordListContent(
         viewModel = viewModel,
         context = context,
         coroutineScope = coroutineScope,
+        selectedPasskeys = if (!showBatchDeleteDialog) emptyList() else
+            resolveSelectedPasswordPageCardItems(passwordPageListItems, selectedItemKeys).mapNotNull { card ->
+                val item = card.toSelectedSupplementaryItemOrNull() ?: return@mapNotNull null
+                if (item.type != PasswordPageContentType.PASSKEY) return@mapNotNull null
+                aggregateUiState.passkeys.singleOrNull { it.id == item.passkeyRecordId }
+            },
         onDeleteSelection = { targetKeys, targetPasswordIds, onProgress ->
             // Resolve only the reviewed selection, even before a selection change recomposes the dialog.
             check(selectedItemKeys == targetKeys) { "Delete selection changed" }

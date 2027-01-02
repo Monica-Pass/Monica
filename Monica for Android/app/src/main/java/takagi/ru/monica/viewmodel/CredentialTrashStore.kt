@@ -36,8 +36,10 @@ internal class CredentialTrashStore(
         if (!SessionManager.isUnlocked.value) return emptyList()
         val items = buildList {
             db.passkeyDao().trashed().forEach { row ->
+                if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation) return emptyList()
                 add(TrashItem(row.id, row.rpName.ifBlank { row.rpId }, null,
-                    Date(checkNotNull(row.trashedAt)), -1, CredentialKind.PASSKEY, row.mdbxDatabaseId))
+                    Date(checkNotNull(row.trashedAt)), -1, CredentialKind.PASSKEY, row.mdbxDatabaseId,
+                    retainUntilReviewed = takagi.ru.monica.passkey.passkeyPrfState(app, row) != takagi.ru.monica.passkey.PrfState.ABSENT))
             }
             accounts.trashed().forEach { row ->
                 val name = runCatching { security.decryptDataIfMonicaCiphertext(row.accountName) }
@@ -52,7 +54,7 @@ internal class CredentialTrashStore(
         items.groupBy { it.originalData as CredentialKind }.map { (kind, group) ->
             val now = System.currentTimeMillis()
             TrashCategory(null, app.getString(kind.label), group.size, group.map {
-                val remaining = if (days <= 0) -1 else
+                val remaining = if (days <= 0 || it.retainUntilReviewed) -1 else
                     (days - TimeUnit.MILLISECONDS.toDays(now - it.deletedAt.time).toInt()).coerceAtLeast(0)
                 it.copy(daysRemaining = remaining)
             })

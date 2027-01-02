@@ -108,7 +108,6 @@ internal fun NativeEntryDetailScreen(
     val context = LocalContext.current
     val settings by remember(context) { SettingsManager(context).settingsFlow }
         .collectAsStateWithLifecycle(initialValue = AppSettings())
-    val clipboard = LocalClipboardManager.current
     val draft = remember(entry.identity, entry.fields) {
         ensureNativeEntryEditorStandardFields(
             buildNativeEntryEditorDraft(
@@ -160,9 +159,9 @@ internal fun NativeEntryDetailScreen(
         }
     }
 
-    fun copyValue(value: String, label: String) {
+    fun copyValue(value: String, label: String, sensitive: Boolean = true) {
         if (value.isBlank()) return
-        clipboard.setText(AnnotatedString(value))
+        takagi.ru.monica.utils.ClipboardUtils.copyToClipboard(context, value, label, sensitive = sensitive)
         copiedLabel = label
     }
 
@@ -358,7 +357,7 @@ internal fun NativeEntryDetailScreen(
                                         label = nativeEntryDetailLabel(field.slot),
                                         revealed = revealed,
                                         onReveal = { revealedIds = if (revealed) revealedIds - field.id else revealedIds + field.id },
-                                        onCopy = { copyValue(value, copyLabel) },
+                                        onCopy = { copyValue(value, copyLabel, field.protected || field.slot == NativeEntryStandardSlot.PASSWORD || field.slot == NativeEntryStandardSlot.USERNAME) },
                                         onOpen = if (target == null) null else ({
                                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
                                         }),
@@ -397,7 +396,7 @@ internal fun NativeEntryDetailScreen(
                         onReveal = {
                             revealedIds = if (field.id in revealedIds) revealedIds - field.id else revealedIds + field.id
                         },
-                        onCopy = { copyValue(field.value, field.name) },
+                        onCopy = { copyValue(field.value, field.name, field.protected || takagi.ru.monica.keepass.KeePassTotpCodec.isSecretField(field.name)) },
                         onOpen = null,
                     )
                 }

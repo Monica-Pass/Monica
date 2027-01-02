@@ -25,8 +25,9 @@ fun InfoFieldWithCopy(
     copyValue: String = value,
     context: Context,
     onCreateSend: ((title: String, text: String) -> Unit)? = null,
+    sensitive: Boolean = false,
 ) {
-    DetailField(label = label, value = copyValue, displayValue = value, context = context, onCreateSend = onCreateSend)
+    DetailField(label = label, sensitive = sensitive, value = copyValue, displayValue = value, context = context, onCreateSend = onCreateSend)
 }
 
 @Composable

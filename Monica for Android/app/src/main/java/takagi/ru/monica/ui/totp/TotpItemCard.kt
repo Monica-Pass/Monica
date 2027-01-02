@@ -42,9 +42,7 @@ internal fun TotpItemCard(
         item = item,
         boundPasswordSummary = boundPasswordSummary,
         onCopyCode = { code ->
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("TOTP Code", code)
-            clipboard.setPrimaryClip(clip)
+            takagi.ru.monica.utils.ClipboardUtils.copyToClipboard(context, code, "TOTP Code", sensitive = true)
             Toast.makeText(context, screenStrings.get(R.string.verification_code_copied), Toast.LENGTH_SHORT).show()
         },
         onToggleSelect = onToggleSelect,

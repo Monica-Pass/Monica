@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_remove_question">Usunąć klucz dostępu do %1$s (%2$s)?</string>
+    <string name="key_remove_reference">Usunięte zostanie tylko powiązanie. Oryginalny klucz pozostanie.</string>
+    <string name="key_remove_trash">Klucze lokalne i zarchiwizowane klucze MDBX można przywrócić z kosza.</string>
+    <string name="key_remove_remote">Usunięcie dotyczy też sejfu Bitwarden. Nie można go cofnąć z kosza Monica.</string>
+    <string name="key_remove_permanent">Trwale usuniętych kluczy nie można przywrócić z kosza.</string>
+    <string name="key_remove_counts">Z PRF: %1$d · Niezweryfikowane: %2$d</string>
+    <string name="key_remove_incomplete">Oryginalny sejf może zawierać inne klucze.</string>
+    <string name="key_remove_warning">PRF może służyć do odszyfrowania danych witryn lub kopii zapasowych. Po trwałym usunięciu nawet nowy klucz może ich nie odzyskać. Najpierw sprawdź kopię zapasową.</string>
+</resources>

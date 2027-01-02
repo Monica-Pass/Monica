@@ -480,6 +480,7 @@ private fun TrashContent(
         ) {
             TrashSelectionBar(
                 selectedCount = selectedItems.size,
+                targets = visibleItems.filter { isItemSelected(it) },
                 onExit = { exitSelectionMode() },
                 onSelectAll = { toggleSelectAll() },
                 onRestore = { restoreSelectedItems() },
@@ -502,30 +503,32 @@ private fun TrashContent(
 
     // 清空回收站确认对话框
     if (showEmptyTrashDialog) {
-        AlertDialog(
-            onDismissRequest = { showEmptyTrashDialog = false },
-            icon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
-            title = { Text(stringResource(R.string.timeline_empty_trash_title)) },
-            text = { Text(stringResource(R.string.timeline_empty_trash_message, scopedItems.size)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.permanentlyDeleteItems(scopedItems) { result ->
-                            showDeleteFailure(result)
-                        }
-                        showEmptyTrashDialog = false
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.error)
-                ) {
-                    Text(stringResource(R.string.timeline_empty_action))
+        takagi.ru.monica.ui.passkey.TrashDeletionReview(scopedItems, { showEmptyTrashDialog = false }) {
+            AlertDialog(
+                onDismissRequest = { showEmptyTrashDialog = false },
+                icon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
+                title = { Text(stringResource(R.string.timeline_empty_trash_title)) },
+                text = { Text(stringResource(R.string.timeline_empty_trash_message, scopedItems.size)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.permanentlyDeleteItems(scopedItems) { result ->
+                                showDeleteFailure(result)
+                            }
+                            showEmptyTrashDialog = false
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.error)
+                    ) {
+                        Text(stringResource(R.string.timeline_empty_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEmptyTrashDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEmptyTrashDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
+            )
+        }
     }
 
     // 条目操作弹窗
@@ -835,6 +838,7 @@ private fun TrashItemCard(
 @Composable
 private fun TrashSelectionBar(
     selectedCount: Int,
+    targets: List<takagi.ru.monica.viewmodel.TrashItem>,
     onExit: () -> Unit,
     onSelectAll: () -> Unit,
     onRestore: () -> Unit,
@@ -854,28 +858,30 @@ private fun TrashSelectionBar(
     )
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            icon = { Icon(Icons.Default.Delete, contentDescription = null) },
-            title = { Text(stringResource(R.string.timeline_permanent_delete_title)) },
-            text = { Text(stringResource(R.string.timeline_permanent_delete_selected_message, selectedCount)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.error)
-                ) {
-                    Text(stringResource(R.string.delete))
+        takagi.ru.monica.ui.passkey.TrashDeletionReview(targets, { showDeleteConfirm = false }) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                icon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                title = { Text(stringResource(R.string.timeline_permanent_delete_title)) },
+                text = { Text(stringResource(R.string.timeline_permanent_delete_selected_message, selectedCount)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDeleteConfirm = false
+                            onDelete()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.error)
+                    ) {
+                        Text(stringResource(R.string.delete))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteConfirm = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
+            )
+        }
     }
 }
 
@@ -1041,29 +1047,31 @@ private fun TrashItemActionSheet(
 
     // 删除确认对话框
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = colorScheme.error) },
-            title = { Text(stringResource(R.string.timeline_permanent_delete_title)) },
-            text = { Text(stringResource(R.string.timeline_permanent_delete_item_message, item.title)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDismiss()
-                        onPermanentDelete()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.error)
-                ) {
-                    Text(stringResource(R.string.delete))
+        takagi.ru.monica.ui.passkey.TrashDeletionReview(listOf(item), { showDeleteConfirm = false }) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = colorScheme.error) },
+                title = { Text(stringResource(R.string.timeline_permanent_delete_title)) },
+                text = { Text(stringResource(R.string.timeline_permanent_delete_item_message, item.title)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDeleteConfirm = false
+                            onDismiss()
+                            onPermanentDelete()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.error)
+                    ) {
+                        Text(stringResource(R.string.delete))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteConfirm = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
+            )
+        }
     }
 }
 

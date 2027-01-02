@@ -258,9 +258,60 @@ class MonicaImeSystemTest {
             waitFor("fixture-field-0") { it.isFocused }
             val strings = takagi.ru.monica.utils.AppLocaleStringResolver(instrumentation.targetContext)
             automation.waitForIdle(200, 5000)
-            var passwordPanel = waitFor(strings.get(takagi.ru.monica.R.string.ime_toolbar_autofill))
-            while (!passwordPanel.isClickable && passwordPanel.parent != null) passwordPanel = passwordPanel.parent
-            assertTrue("Open the password panel", passwordPanel.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            fun openPasswords() {
+                val toolbar = strings.get(takagi.ru.monica.R.string.ime_toolbar_autofill)
+                // A newly bound IME can miss the form's initial show request on API 32.
+                val showDeadline = android.os.SystemClock.uptimeMillis() + 5000
+                while (find(toolbar) == null && android.os.SystemClock.uptimeMillis() < showDeadline) {
+                    if (find("fixture-field-0")?.isFocused == true) tap("fixture-field-0")
+                    android.os.SystemClock.sleep(500)
+                }
+                var passwordPanel = waitFor(toolbar)
+                while (!passwordPanel.isClickable && passwordPanel.parent != null) passwordPanel = passwordPanel.parent
+                assertTrue("Open the password panel", passwordPanel.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            }
+            openPasswords()
+            // The keyboard runs in :ime. An unlocked test Activity cannot authorize that process.
+            val target = instrumentation.targetContext.packageName
+            if (target == "takagi.ru.monica.identitymain334.m3e" &&
+                InstrumentationRegistry.getArguments().getString("identityTaskPackage") == "true" &&
+                data.security.isMasterPasswordSet()) {
+                fun passwordEditor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                    if (node.packageName?.toString() == target && node.isEditable && node.isPassword) return node
+                    for (i in 0 until node.childCount) node.getChild(i)?.let(::passwordEditor)?.let { return it }
+                    return null
+                }
+                val deadline = android.os.SystemClock.uptimeMillis() + 10000
+                while (textNode("ime-work") == null && android.os.SystemClock.uptimeMillis() < deadline) {
+                    val editor = automation.windows.firstNotNullOfOrNull { it.root?.let(::passwordEditor) }
+                    if (editor != null) {
+                        assertTrue(editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply {
+                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                                takagi.ru.monica.autofill_ng.AutofillFlowInstrumentedTest.MASTER_PASSWORD)
+                        }))
+                        automation.waitForIdle(200, 3000)
+                        val label = strings.get(takagi.ru.monica.R.string.unlock)
+                        fun confirm(node: AccessibilityNodeInfo): Boolean {
+                            if (node.packageName?.toString() == target && node.text?.toString() == label) {
+                                val button = generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+                                if (button != null && button.refresh() && button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                            }
+                            return (0 until node.childCount).any { node.getChild(it)?.let(::confirm) == true }
+                        }
+                        while (automation.windows.none { it.root?.let(::confirm) == true }) {
+                            check(android.os.SystemClock.uptimeMillis() < deadline) { "Missing IME unlock button" }
+                            android.os.SystemClock.sleep(100)
+                        }
+                        // The authentication editor changes packages. The IME may return to the
+                        // keyboard instead of exposing accounts automatically in a different app.
+                        waitFor("fixture-field-0") { it.isFocused && it.packageName == instrumentation.context.packageName }
+                        automation.waitForIdle(250, 3000)
+                        if (textNode("ime-work") == null) openPasswords()
+                        break
+                    }
+                    android.os.SystemClock.sleep(100)
+                }
+            }
             clickText("ime-work")
             val work = entries.single { it.username == "ime-work" }
             // Change the persisted value after the candidate was loaded, without opening it again.

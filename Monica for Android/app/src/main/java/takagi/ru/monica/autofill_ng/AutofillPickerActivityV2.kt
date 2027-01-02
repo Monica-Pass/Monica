@@ -1921,7 +1921,7 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
                 context = this,
                 text = text,
                 label = label,
-                sensitive = isSensitive || ClipboardUtils.isCredentialLabel(label)
+                sensitive = isSensitive
             )
             
             val messageRes = if (isSensitive) R.string.password_copied else R.string.username_copied
@@ -2238,7 +2238,7 @@ private fun AutofillPickerContent(
                             AccountFillPolicy.resolveAccountIdentifier(current, securityManager)
                         }
                         if (!securityManager.isDataReadCurrent(generation) || passwordSource?.isCurrent(current) != true) return@launch
-                        if (!account.isNullOrBlank()) onCopy(autofillUsernameLabel, account, false)
+                        if (!account.isNullOrBlank()) onCopy(autofillUsernameLabel, account, true)
                         else android.widget.Toast.makeText(context, autofillCopyAccountUnavailable, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -4181,7 +4181,7 @@ private fun documentCopyActions(data: DocumentData): List<StructuredCopyAction> 
         addCopyAction(stringResource(R.string.issued_by), data.issuedBy)
         addCopyAction(stringResource(R.string.nationality), data.nationality)
         addCopyAction(stringResource(R.string.document_company_label), data.company)
-        addCopyAction(stringResource(R.string.autofill_username), data.username)
+        addCopyAction(stringResource(R.string.autofill_username), data.username, sensitive = true)
     }
 }
 

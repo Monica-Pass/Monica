@@ -15,6 +15,8 @@
 
 ### 密码、通行密钥与自动填充
 
+- 删除通行密钥前会说明是解除关联、移入回收站，还是影响远端或永久删除。若涉及 PRF 或无法核实，会额外提醒检查网站数据和备份。回收站到期时会保留这两类通行密钥，等待手动确认。
+- 全新安装默认在 60 秒后尝试清除复制的敏感内容，包括密码、验证码、API 令牌和私钥。保留已有用户的设置。若系统限制读取，或已复制其他内容，Monica 不会直接清空剪贴板。
 - 注册或登录时，Monica 会隐藏不兼容的物理密钥选项。若最终请求被拒绝，页面会提示原因和重试方式。需要输入 PIN 时，可按键盘上的“完成”提交。
 - 修复生成器和密码详情弹出菜单按下首项或末项时，圆角边缘露出深色空隙的问题。
 - 生成器的六种结果菜单都会在点按处展开并避开屏幕边缘。符号、单词、短语和 PIN 可复制或用于新建条目。SSH 和 GPG 按公钥、私钥分组显示操作，GPG 还支持导出和新建条目。
@@ -60,6 +62,7 @@
 ### 数据库同步与性能
 
 - 修复了部分设备限制硬链接时，外部 MDBX 文件自动写回失败，新增或编辑后仍显示“未同步”、需要手动同步的问题。
+- 适配 Vaultwarden 无邮件验证时的注册响应。识别到 Vaultwarden 1.38.0 及更新的稳定版时，新账号使用 Bitwarden V2 注册；旧账号无需转换。
 - 修复外部 MDBX 文件保存密码后，页面刷新结束就提前显示“未同步 1 条”的问题。写回期间会继续显示“同步中”，前一次操作单独取消时也会继续处理之后排队的保存。
 - 修复了两台设备同时编辑 MDBX，或一端查看详情、另一端编辑时，后续同步可能重复上传修改和读取审计记录的问题。附件下载中断后重试时，也会跳过已核实的远端修改。
 - MDBX 通过 Google Drive 分层目录或 WebDAV 双向同步时，上传期间可提前下载一个远端分段，上传确认后再校验并应用。Google Drive 会复用本轮目录查询结果，并行核对多批附件，减少等待。
@@ -109,6 +112,8 @@
 
 ### Passwords, passkeys and autofill
 
+- Passkey deletion now distinguishes unlinking, Trash, remote removal and permanent deletion. Passkeys with PRF or an unverified status prompt an extra backup check and stay in Trash until manually reviewed.
+- Fresh installations now try to clear sensitive copies after 60 seconds, including passwords, verification codes, API tokens and private keys. Existing settings are preserved. Monica leaves the clipboard alone if access is restricted or a newer copy has replaced the original.
 - Monica hides incompatible security key options during registration and sign-in. If the final request is rejected, Monica explains why and how to retry. When prompted for a PIN, press Done on the keyboard to submit it.
 - Fixed a gap along the rounded edge when pressing the first or last menu item in the generator and password details.
 - All six generator menus open near your tap and adjust to fit the screen. Copy symbols, words, passphrases or PINs, or use them to create an entry. SSH and GPG group public and private key actions separately. GPG also offers export and entry creation.
@@ -154,6 +159,7 @@
 ### Database sync and performance
 
 - Fixed automatic saves to external MDBX files on devices that restrict hard links. New and edited entries could stay marked as unsynced until a manual sync.
+- Registration now handles Vaultwarden responses without email verification. New accounts on detected stable Vaultwarden releases from 1.38.0 use Bitwarden V2 registration. Existing accounts need no conversion.
 - Fixed an early “1 unsynced” message after saving a password to an external MDBX file. The indicator now stays busy while the file is being written, and cancelling one attempt no longer drops a later queued save.
 - Fixed duplicate MDBX uploads of edits and read audit records when two devices edited the vault or one viewed details while the other made an edit. Retrying an interrupted attachment download also skips verified changes already on the server.
 - During two-way MDBX sync over Google Drive (standard folders) or WebDAV, Monica can download one incoming segment while uploading local changes. It verifies and applies the segment after the upload is confirmed. Google Drive reuses the current folder scan and checks independent batches of attachments in parallel.
