@@ -16,4 +16,5 @@
     <string name="rtc_imported">已识别配置，请核对后保存。</string>
     <string name="rtc_invalid_config">请检查 RTC_ENDPOINT、RTC_TOKEN 和 TURN 凭据。</string>
     <string name="rtc_ready_pair">已启用，待配对</string>
+    <string name="rtc_dav_connection">WebDAV 连接 · HTTPS</string>
 </resources>

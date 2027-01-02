@@ -16,4 +16,5 @@
     <string name="rtc_imported">Ayarlar dolduruldu. Kaydetmeden önce kontrol edin.</string>
     <string name="rtc_invalid_config">RTC_ENDPOINT, RTC_TOKEN ve TURN kimlik bilgilerini kontrol edin.</string>
     <string name="rtc_ready_pair">Etkin · Eşleştirme bekleniyor</string>
+    <string name="rtc_dav_connection">WebDAV bağlantısı · HTTPS</string>
 </resources>

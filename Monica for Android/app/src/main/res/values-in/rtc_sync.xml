@@ -16,4 +16,5 @@
     <string name="rtc_imported">Konfigurasi terisi. Periksa sebelum menyimpan.</string>
     <string name="rtc_invalid_config">Periksa RTC_ENDPOINT, RTC_TOKEN, dan kredensial TURN.</string>
     <string name="rtc_ready_pair">Aktif · Menunggu pemasangan</string>
+    <string name="rtc_dav_connection">Koneksi WebDAV · HTTPS</string>
 </resources>

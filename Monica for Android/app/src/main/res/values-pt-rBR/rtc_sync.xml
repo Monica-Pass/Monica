@@ -16,4 +16,5 @@
     <string name="rtc_imported">Configuração preenchida. Confira antes de salvar.</string>
     <string name="rtc_invalid_config">Confira RTC_ENDPOINT, RTC_TOKEN e as credenciais TURN.</string>
     <string name="rtc_ready_pair">Ativo · Aguardando pareamento</string>
+    <string name="rtc_dav_connection">Conexão WebDAV · HTTPS</string>
 </resources>

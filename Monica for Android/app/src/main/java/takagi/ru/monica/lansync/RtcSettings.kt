@@ -9,7 +9,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import takagi.ru.monica.security.SessionManager
-import takagi.ru.monica.utils.WebDavHelper
 
 /** Lives inside the existing encrypted device settings, outside the sync payload. */
 internal data class RtcSettings(
@@ -25,7 +24,8 @@ internal data class RtcSettings(
     val relayOnly: Boolean = false,
     val poll: Int = 5,
     val wifiOnly: Boolean = false,
-    val useBackup: Boolean = false
+    val useBackup: Boolean = false,
+    val davSource: String = ""
 ) {
     override fun toString() = "RtcSettings(enabled=$enabled, mode=$mode)"
 
@@ -61,18 +61,26 @@ internal data class RtcSettings(
         }
     }
 
-    // Resolve the app's current backup login on the coordinator's IO dispatcher.
-    // Never copy backup credentials into editable settings or persist a second copy.
-    fun transport(context: Context): JSONObject {
-        if (mode != "dav" || !useBackup) return json()
-        val helper = WebDavHelper(context)
-        val backup = helper.getCurrentConfig() ?: throw LanSyncException("rtc_config")
-        return json().put("endpoint", backup.serverUrl).put("username", backup.username)
-            .put("password", helper.getCurrentPasswordForEdit())
+    val selectedDav: String get() = when {
+        mode != "dav" -> ""
+        useBackup -> RtcWebDav.BACKUP
+        else -> davSource
     }
 
-    fun json(): JSONObject = JSONObject().put("mode", mode).put("endpoint", endpoint)
-        .put("username", username).put("password", password).put("stun", stun)
+    fun selectDav(key: String) = copy(mode = "dav", useBackup = key == RtcWebDav.BACKUP,
+        davSource = if (key == RtcWebDav.BACKUP) "" else key, endpoint = "", username = "", password = "")
+
+    suspend fun transport(context: Context): JSONObject = if (selectedDav.isEmpty()) json()
+        else RtcWebDav.resolve(context, selectedDav, json())
+
+    fun storedJson(): JSONObject = json().put("enabled", enabled).put("wifi_only", wifiOnly)
+        .put("use_backup", selectedDav == RtcWebDav.BACKUP)
+        .put("dav_source", selectedDav.takeUnless { it == RtcWebDav.BACKUP }.orEmpty())
+
+    fun json(): JSONObject = JSONObject().put("mode", mode)
+        .put("endpoint", if (selectedDav.isEmpty()) endpoint else "")
+        .put("username", if (selectedDav.isEmpty()) username else "")
+        .put("password", if (selectedDav.isEmpty()) password else "").put("stun", stun)
         .put("turn", turn).put("turn_user", turnUser).put("turn_password", turnPassword)
         .put("relay_only", relayOnly).put("poll", poll)
 
@@ -81,7 +89,10 @@ internal data class RtcSettings(
             RtcSettings(it.optBoolean("enabled"), it.getString("mode"), it.optString("endpoint"),
                 it.optString("username"), it.optString("password"), it.optString("stun"),
                 it.optString("turn"), it.optString("turn_user"), it.optString("turn_password"),
-                it.optBoolean("relay_only"), it.optInt("poll", 5), it.optBoolean("wifi_only"), it.optBoolean("use_backup"))
+                it.optBoolean("relay_only"), it.optInt("poll", 5), it.optBoolean("wifi_only"), it.optBoolean("use_backup"),
+                it.optString("dav_source")).let { config ->
+                if (config.selectedDav.isEmpty()) config else config.selectDav(config.selectedDav)
+            }
         } ?: RtcSettings()
     }
 }

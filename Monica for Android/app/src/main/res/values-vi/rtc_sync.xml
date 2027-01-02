@@ -16,4 +16,5 @@
     <string name="rtc_imported">Đã điền cấu hình. Hãy kiểm tra trước khi lưu.</string>
     <string name="rtc_invalid_config">Kiểm tra RTC_ENDPOINT, RTC_TOKEN và thông tin đăng nhập TURN.</string>
     <string name="rtc_ready_pair">Đã bật · Đang chờ ghép nối</string>
+    <string name="rtc_dav_connection">Kết nối WebDAV · HTTPS</string>
 </resources>

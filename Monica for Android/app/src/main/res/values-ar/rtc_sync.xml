@@ -16,4 +16,5 @@
     <string name="rtc_imported">تم ملء الإعدادات. راجعها قبل الحفظ.</string>
     <string name="rtc_invalid_config">تحقق من RTC_ENDPOINT وRTC_TOKEN وبيانات اعتماد TURN.</string>
     <string name="rtc_ready_pair">مفعّل، بانتظار الاقتران</string>
+    <string name="rtc_dav_connection">اتصال WebDAV · HTTPS</string>
 </resources>

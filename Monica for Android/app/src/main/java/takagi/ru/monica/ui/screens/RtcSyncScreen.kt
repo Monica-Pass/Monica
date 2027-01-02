@@ -180,7 +180,8 @@ private fun RtcStatus(state: DeviceSyncState, config: RtcSettings, empty: Boolea
         config.mode == "manual" || !state.enabled -> R.string.nearby_wait_manual
         else -> R.string.nearby_status_ready
     }
-    val host = remember(config.endpoint) { android.net.Uri.parse(config.endpoint).host }
+    val host = if (config.selectedDav.isEmpty()) remember(config.endpoint) { android.net.Uri.parse(config.endpoint).host }
+        else rememberRtcDavChoices()?.firstOrNull { it.key == config.selectedDav }?.host
     val colors = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(28.dp), color = if (config.enabled) colors.primaryContainer else colors.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
