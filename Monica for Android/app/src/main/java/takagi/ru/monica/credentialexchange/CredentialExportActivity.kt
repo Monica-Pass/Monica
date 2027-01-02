@@ -1,5 +1,6 @@
 package takagi.ru.monica.credentialexchange
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -8,7 +9,6 @@ import android.os.SystemClock
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -67,7 +67,7 @@ class CredentialExportActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableMonicaEdgeToEdge()
         ScreenshotProtectionUtil.acquireForcedProtection(window)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)

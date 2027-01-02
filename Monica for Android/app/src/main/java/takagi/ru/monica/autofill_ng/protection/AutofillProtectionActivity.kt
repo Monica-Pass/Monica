@@ -1,10 +1,10 @@
 package takagi.ru.monica.autofill_ng.protection
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,7 +24,7 @@ class AutofillProtectionActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             val settings by remember { SettingsManager(applicationContext).settingsFlow }

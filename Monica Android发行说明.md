@@ -5,6 +5,7 @@
 ## 中文
 
 - WebRTC 同步可以选择全量备份、KeePass 或 MDBX 已保存的 HTTPS WebDAV 连接，也可以手动填写。选择现有连接时只保存引用，新建连接时读取当前登录信息。
+- 自动填充、通行密钥和输入法解锁等页面统一采用透明系统栏。自动填充选择器会避开系统栏、屏幕缺口和软键盘。 [#245](https://github.com/Monica-Pass/Monica/pull/245)
 
 - 导入后可展开查看密码、验证器、笔记、通行密钥、字段和附件等可用计数。区分写入、跳过、失败、警告及待同步状态；无法核实的数量不当作写入成功。
 - 自动填充可在匹配账号的详情中指定首选，按当前应用或网站参考最近填写和使用频次排序。只调整符合现有匹配条件的候选。
@@ -110,6 +111,7 @@
 ## English
 
 - WebRTC sync can reuse an HTTPS WebDAV connection from full backups, KeePass or MDBX, or use manual settings. A saved connection is referenced locally and its current credentials are read when connecting.
+- Autofill, passkey and keyboard unlock screens now use transparent system bars. The autofill picker keeps its controls clear of system bars, display cutouts and the keyboard. [#245](https://github.com/Monica-Pass/Monica/pull/245)
 
 - Expand import results to review available counts for passwords, authenticators, notes, passkeys, fields and attachments. Writes, skips, failures, warnings and pending sync are distinguished; unverified counts are not reported as successful writes.
 - Choose a preferred matching account in Autofill details. Recent fills and frequency help order existing matches for the current app or website.

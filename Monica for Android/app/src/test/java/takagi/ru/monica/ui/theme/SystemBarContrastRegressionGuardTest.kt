@@ -12,12 +12,12 @@ class SystemBarContrastRegressionGuardTest {
 
     @Test
     fun edgeToEdgeSetupDisablesSystemNavigationBarContrastScrim() {
-        val source = projectFile(
-            "app/src/main/java/takagi/ru/monica/ui/base/BaseMonicaActivity.kt"
-        ).readSourceText()
+        val base = projectFile("app/src/main/java/takagi/ru/monica/ui/base/BaseMonicaActivity.kt").readSourceText()
+        assertTrue(base.contains("enableMonicaEdgeToEdge()"))
+        val source = projectFile("app/src/main/java/takagi/ru/monica/ui/base/EdgeToEdge.kt").readSourceText()
 
         val edgeToEdgeIndex = source.indexOf("enableEdgeToEdge()")
-        val systemBarSetupIndex = source.indexOf("configureEdgeToEdgeSystemBars()")
+        val systemBarSetupIndex = source.indexOf("window.isNavigationBarContrastEnforced = false")
 
         assertTrue("Edge-to-edge must be enabled", edgeToEdgeIndex >= 0)
         assertTrue(
@@ -25,7 +25,7 @@ class SystemBarContrastRegressionGuardTest {
             systemBarSetupIndex > edgeToEdgeIndex
         )
         assertTrue(source.contains("window.isNavigationBarContrastEnforced = false"))
-        assertTrue(source.contains("window.isStatusBarContrastEnforced = false"))
+        assertTrue(source.indexOf("window.isStatusBarContrastEnforced = false") > edgeToEdgeIndex)
     }
 
     @Test

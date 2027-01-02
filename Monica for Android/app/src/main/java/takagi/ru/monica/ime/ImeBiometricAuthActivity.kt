@@ -1,5 +1,6 @@
 package takagi.ru.monica.ime
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -31,6 +32,7 @@ class ImeBiometricAuthActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_transparent)
 

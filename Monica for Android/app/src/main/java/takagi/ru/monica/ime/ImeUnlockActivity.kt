@@ -1,5 +1,6 @@
 package takagi.ru.monica.ime
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import takagi.ru.monica.security.launchWithSecureStorage
 import takagi.ru.monica.security.showSecureStorageBlocked
 import takagi.ru.monica.security.ForegroundEntrySettings
@@ -40,6 +41,7 @@ class ImeUnlockActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         entrySettings = ForegroundEntrySettings(lifecycle)
         launchWithSecureStorage {

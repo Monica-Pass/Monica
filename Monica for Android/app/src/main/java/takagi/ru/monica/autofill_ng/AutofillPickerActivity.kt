@@ -1,5 +1,6 @@
 package takagi.ru.monica.autofill_ng
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import takagi.ru.monica.security.launchWithSecureStorage
 
 import android.content.Context
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
@@ -66,6 +68,7 @@ class AutofillPickerActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         launchWithSecureStorage { onSecureCreate(savedInstanceState) }
     }
@@ -217,6 +220,7 @@ private fun LoadingView() {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
@@ -232,6 +236,7 @@ private fun PickerList(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

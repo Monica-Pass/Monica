@@ -1,5 +1,6 @@
 package takagi.ru.monica.autofill_ng
 
+import takagi.ru.monica.ui.base.enableMonicaEdgeToEdge
 import takagi.ru.monica.security.launchWithSecureStorage
 
 import takagi.ru.monica.autofill_ng.auth.AutofillGrantContext
@@ -140,6 +141,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableMonicaEdgeToEdge()
         super.onCreate(savedInstanceState)
         launchWithSecureStorage { onSecureCreate(savedInstanceState) }
     }
