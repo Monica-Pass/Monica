@@ -34,12 +34,12 @@
 
 ## 设计与记录
 
-[本地可编辑 M3E Canvas](../design/autofill-retention-318/README.md)
+本地可编辑 M3E Canvas
 
-- [默认关闭的大字体原生页面](autofill-options-20261007/settings-default-large-font.png)
-- [移除任务后主页面要求密码](autofill-options-20261007/main-requires-password-after-removal.png)
-- [完整设备测试](autofill-options-20261007/final-device.log)
-- [强制停止后新进程检查](autofill-options-20261007/process-restart-device.log)
+- 默认关闭的大字体原生页面（本地截图）
+- 移除任务后主页面要求密码（本地截图）
+- 完整设备测试（本地留存）
+- 强制停止后新进程检查（本地留存）
 
 普通版、F-Droid 当前/下一版及候选的 1.0.318 中英文未发布说明已同步；fastlane 25.txt 已更新，保留 24.txt 和发布历史。
 

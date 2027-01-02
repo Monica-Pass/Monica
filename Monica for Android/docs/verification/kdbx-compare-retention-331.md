@@ -1,6 +1,6 @@
 # KDBX 比较内容保留补充验证
 
-普通 Android 与 canonical F-Droid 的未发布 1.0.331。此记录补充初次 [比较与合并验收](kdbx-compare-331.md)，不替换或隐藏此前失败。两版均已完成下述限定验收与自有测试环境清理。完整计数、方法与产物 SHA-256 见 [结构化结果](kdbx-compare-retention-331-results.json)。
+普通 Android 与 canonical F-Droid 的未发布 1.0.331。此记录补充初次 [比较与合并验收](kdbx-compare-331.md)，不替换或隐藏此前失败。两版均已完成下述限定验收与自有测试环境清理。完整计数、方法与产物 SHA-256 见 结构化结果（本地留存）。
 
 ## 复现与修正
 

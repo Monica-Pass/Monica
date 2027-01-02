@@ -47,7 +47,7 @@
 
 ## 证据与范围
 
-完整原始输出在工作区 `.codex-tasks/glitter-317/`：
+完整原始输出在本地任务目录：
 
 - 普通版：`android-main-acceptance-final.log`、`android-app-acceptance-final.log`、`android-engine-acceptance-final.log`。
 - F-Droid：`android-fdroid-source-build-final.log` 保留真实 cargo 构建；`android-fdroid-acceptance-final.log` 保留 8 分 25 秒强制重编；`android-fdroid-test-contract-build.log` 是最后仅测试契约重建；`android-fdroid-app-acceptance-final.log`、`android-fdroid-engine-acceptance-final.log` 是最终设备结果。
@@ -61,4 +61,4 @@
 
 普通版包含 WebDAV 与 OneDrive 入口；两者的增量同步均只使用当前已认证 handle，过期时保留 pending/错误状态，不绕过认证。
 
-本地可编辑设计及实际渲染见 [Glitter 设计记录](design/glitter-317/README.md)。
+本地可编辑设计及实际渲染见 Glitter 设计记录（本地留存）。

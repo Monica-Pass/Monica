@@ -34,4 +34,4 @@
 - 设备测试使用独立测试用户及合成数据，校验安装包哈希；不删除公共 AVD 数据盘或应用数据。
 - 本轮未使用用户的真实云端账号，未在其 vivo / Android 16 环境复现；通过本地 HTTP 服务和实际 ZIP 加解密验证传输与恢复链路。
 
-可编辑设计见 [本地 M3E Canvas 草图](design/background-transfers-315/README.md)。
+可编辑设计见 本地 M3E Canvas 草图。

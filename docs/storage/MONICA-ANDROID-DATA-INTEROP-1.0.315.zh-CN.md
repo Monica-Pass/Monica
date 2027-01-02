@@ -161,7 +161,7 @@ Passkey payload 包括 `credential_id,rp_id,rp_name,user_id,user_name,user_displ
 
 ## 9. 浏览器拓展静态检查发现与执行顺序
 
-检查目录：`C:/Users/joyins/Desktop/Monica-all/monica-extension`。以下是本轮**静态审查线索**，不是已复现的端到端缺陷，也不是穷尽列表。
+检查范围为浏览器扩展仓库。以下是本轮**静态审查线索**，不是已复现的端到端缺陷，也不是穷尽列表。
 
 | 线索 | 证据入口 | 对目标会话的要求 |
 | --- | --- | --- |
@@ -182,7 +182,7 @@ Android main 是本次基线，不因拓展旧结构而删改 Android 数据。�
 - **只用 Microsoft Edge，不用 Chrome。** Playwright 明确设置 `msedge` channel 或实际 Edge executable，并在报告记录路径/版本；不能默认 Chromium 后称为 Edge。测试真实加载的拓展 popup、side panel、全页、Native Messaging 和锁定重开，不只测试 Vite 普通网页。
 - 设计使用[本地 M3E Canvas](http://127.0.0.1:5186/)：先结合现有流程更新可编辑草图，使用现成 searchBar/textField/select/listItem/button/sheet 等组件，不用说明文字卡片充当 UI；保留草图链接，落实后在 Edge 检查实际渲染。
 - 创建、详情、编辑采用一致内容分组，密钥默认隐藏，OTP/Passkey/备注同时可见，卡面与附件真的能打开；新建内容直接拖动排序，详情遵循顺序。未知内容给安全通用视图；支持窄 popup、侧栏、大字体、键盘与读屏。
-- 复用 `Monica_Issue136_API_32`，先确认是否运行；当前设备序号需现场核实。数据目录 `D:/AndroidSDK/codex-avd/issue-136-vault-navigation-20260914`，不 wipe，不另建测试 AVD。已有互通 runner 应显式传入对应 AVD/serial，避免默认启动另一台。
+- 复用 `Monica_Issue136_API_32`，先确认是否运行；当前设备序号需现场核实。保留现有数据盘，不另建测试 AVD。已有互通 runner 应显式传入对应 AVD/serial，避免默认启动另一台。
 - 使用合成数据和独立远端测试目录，不清空用户库、不重置 Keystore、不使用真实账号密码填充测试网页。不在截图、Console、报告或 fixture 中泄露真实资料。
 
 ## 11. 双向验收矩阵与交付标准

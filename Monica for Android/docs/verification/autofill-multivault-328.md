@@ -70,6 +70,6 @@ KDBX 是真实合成 provider 文件（Argon2d 8MiB、2 iterations、1 paralleli
 
 实际 mapping SHA-256：`ea14baba8c4bed930e2da530eac40915019f3bfa7be7ffac83d2b2cee921ae17`。
 
-分组方法、原始回执摘要与哈希、全部失败、阶段结果和局限见 [结构化结果](autofill-multivault-328-result.json)。公开证据不包含图片、原始 UI 快照、密码、真实账号或机器私有路径；没有提交、推送、标签、发布或 APK 交付。
+分组方法、原始回执摘要与哈希、全部失败、阶段结果和局限见 结构化结果（本地留存）。公开证据不包含图片、原始 UI 快照、密码、真实账号或机器私有路径；没有提交、推送、标签、发布或 APK 交付。
 
 后续 [HyperOS 设置入口](hyperos-settings-328.md) 使用另行构建的 Debug 包验证，不扩大本报告已冻结 R8 包的验收范围。

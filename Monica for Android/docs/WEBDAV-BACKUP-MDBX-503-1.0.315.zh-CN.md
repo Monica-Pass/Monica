@@ -35,4 +35,4 @@
 - 页面刷新归并与失败保留列表完成代码检查；本轮设备用例覆盖 helper／HTTP 链路，没有将其当作页面交互自动化测试。
 - 两版及各自候选目录的本次源码、测试和中英文未发布说明已同步；F-Droid 发行说明不包含 OneDrive。
 
-证据位于工作区 `.codex-tasks/webdav-backup-mdbx-sequence-315/` 和 `.codex-tasks/cloud-request-diagnosis-315/`。
+证据位于本地任务目录。

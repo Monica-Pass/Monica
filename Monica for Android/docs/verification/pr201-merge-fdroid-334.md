@@ -16,7 +16,7 @@ The final lint review found two new direct resource reads in DatabaseManagerScre
 - **F-Droid:** actual Debug main/test and minified Release APKs were generated, with R8 and resource shrinking enabled. All 252 selected JVM tests in 37 classes passed without failures, errors or skips. Device runs passed 11 focused methods (3.044 seconds), 26 transfer/selection/portability methods (27.441 seconds) and 12 editor methods in an isolated guest (10.555 seconds).
 - **Independent WebDAV sandboxes:** each edition published a synthetic two-password MDBX fixture through a loopback WebDAV server, then received it in a new Android user with independent application keys. Both methods passed for both editions. The receiver also asserted it could not decrypt the sender installation's probe ciphertext. Each edition therefore has 51 distinct device methods with passing results across its recorded runs; the ordinary 14-method retest overlaps that count. This is a local synthetic WebDAV check, not a real provider test.
 
-All 7,239 ordinary and 7,252 F-Droid `app/src` files matched their final Debug/build source manifests after verification. APK hashes and run receipts are in [structured results](pr201-merge-fdroid-334-results.json). The combined F-Droid build also includes lint; its final status must be read separately from the successful packaging and functional tests.
+All 7,239 ordinary and 7,252 F-Droid `app/src` files matched their final Debug/build source manifests after verification. APK hashes and run receipts are in structured results (local only). The combined F-Droid build also includes lint; its final status must be read separately from the successful packaging and functional tests.
 
 ## F-Droid minified Release upgrade
 

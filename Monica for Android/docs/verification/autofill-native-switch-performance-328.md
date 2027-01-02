@@ -49,6 +49,6 @@ MuMu API35/x86_64，真实原生文件各 300 条；每轮新建请求 source，
 
 ## 证据与清理
 
-同目录 `autofill-native-switch-performance-328-result.json` 保存本版构建、测试、R8 包/mapping/签名、升级冷读及入口回执摘要；设备最终文本和性能/失败摘录另存。完整原始日志、冻结包及映射仅保留本地任务目录。
+本地记录 `autofill-native-switch-performance-328-result.json` 保存本版构建、测试、R8 包/mapping/签名、升级冷读及入口回执摘要；设备最终文本和性能/失败摘录另存。完整原始日志、冻结包及映射仅保留本地任务目录。
 
 恢复 Android 用户 0，只移除本任务用户 10 和新增探针，保留原用户、原应用、合成历史四条、备份及模拟器数据盘；停止本任务启动的 MuMu index2。公共 API32 AVD 未操作。最大代理并发约束为 2，本轮无子代理。

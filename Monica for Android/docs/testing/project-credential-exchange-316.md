@@ -44,7 +44,7 @@ Bitwarden 使用本地协议测试服务，并非真实外部用户服务器。�
 
 ## 可追溯证据
 
-项目根目录 `.codex-tasks/20261002-credential-exchange-autofill/` 保存脚本、独立接收器源码、成功与失败日志、每轮 APK SHA256、系统设置恢复核验，以及合成表单截图。
+项目根目录本地任务目录保存脚本、独立接收器源码、成功与失败日志、每轮 APK SHA256、系统设置恢复核验，以及合成表单截图。
 
 - `Main-emulator-5554-exchange-system-first.log`：四存储导出和 Google 实际交换通过；另有首轮填充失败。
 - `Main-emulator-5554-grouped-fix2.log`：7/7 通过。

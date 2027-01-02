@@ -32,4 +32,4 @@
 
 画廊：`http://127.0.0.1:8787/index.html`；旧画廊 `8786` 保留。
 
-本地证据：`D:/MonicaEvidence/20261208-atelier-refinements`。任务记录：`.codex-tasks/20261208-atelier-refinements`。
+截图、录像及验证记录保存在本地。

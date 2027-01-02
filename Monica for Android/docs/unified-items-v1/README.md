@@ -4,7 +4,7 @@
 
 [M3E Canvas 设计与预览](canvas/index.md) · [需要审阅的取舍](decisions.md) · [存储与兼容方案](architecture.md) · [交互契约](interactions.md) · [源码依据](source-review.md) · [实施与验收](verification-plan.md)
 
-![紧凑模板与追加按钮、标题滚动收起的两个设计状态](canvas/compact-controls-preview.png)
+紧凑模板与追加按钮、标题滚动收起的两个设计状态（本地截图）
 
 ## 想实现的体验
 

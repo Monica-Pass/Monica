@@ -16,14 +16,14 @@ Maven library metadata was checked against each edition's resolved release graph
 
 Additional bundled text sources:
 
-- [CommonMark 0.22.0](https://github.com/commonmark/commonmark-java/blob/commonmark-parent-0.22.0/LICENSE.txt)
+- CommonMark 0.22.0 (local only)
 - [Argon2Kt 1.6.0](https://github.com/lambdapioneer/argon2kt/blob/v1.6.0/LICENSE)
 - [RE2/J 1.8](https://github.com/google/re2j/blob/re2j-1.8/LICENSE)
 - [Bouncy Castle 1.78](https://github.com/bcgit/bc-java/blob/r1rv78/LICENSE.html) (HTML markup removed for plain-text reading; legal wording retained)
 - [Stratum Auth 1.4.0](https://github.com/stratumauth/app/blob/v1.4.0/LICENSE)
 - [ZXing 3.5.3](https://github.com/zxing/zxing/blob/zxing-3.5.3/LICENSE)
 - [libphonenumber 9.0.17](https://github.com/google/libphonenumber/blob/v9.0.17/LICENSE)
-- [zxcvbn4j](https://github.com/nulab/zxcvbn4j/blob/master/LICENSE.txt)
+- zxcvbn4j (local only)
 - [Shizuku API](https://github.com/RikkaApps/Shizuku-API/blob/master/LICENSE)
 - [Sardine Android](https://github.com/thegrizzlylabs/sardine-android/blob/master/LICENSE)
 - [Microsoft Authentication Library](https://github.com/AzureAD/microsoft-authentication-library-for-android/blob/master/LICENSE) (ordinary edition only)

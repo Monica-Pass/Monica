@@ -28,7 +28,7 @@
 
 ## 证据与边界
 
-本版最终构建的全部 6380 个源码/资源/构建输入与本轮测试冻结相同；安装中的主包及测试包哈希在清理前逐项核验。当前结果见 [机器可读记录](language-issue189-autofill-review-331-results.json)、[#189 设备回执](language-issue189-autofill-review-331-issue189-device.txt)、[自动填充设备回执](language-issue189-autofill-review-331-autofill-device.txt)。既有 [#189 验证](issue189-local-bitwarden-331.md)、[应用绑定验证](autofill-app-bindings-331.md)、[WebDAV 验证](autofill-webdav-bindings-331.md) 的 Release/升级结果属于历史证据，本轮只复核来源和哈希，没有重跑 R8 升级。
+本版最终构建的全部 6380 个源码/资源/构建输入与本轮测试冻结相同；安装中的主包及测试包哈希在清理前逐项核验。相关材料仅在本地留存。当前结果见机器可读记录、#189 设备回执、自动填充设备回执。既有 [#189 验证](issue189-local-bitwarden-331.md)、[应用绑定验证](autofill-app-bindings-331.md)、[WebDAV 验证](autofill-webdav-bindings-331.md) 的 Release/升级结果属于历史证据，本轮只复核来源和哈希，没有重跑 R8 升级。
 
 本轮为 MuMu API35/x86_64、隔离 Debug 包和合成次用户。未验真机/OEM、用户数据库、真实 Bitwarden/WebDAV 云服务，也未做母语人工审校或所有页面视觉验收。语言齐全及定向回归通过不代表整个应用不存在其他问题。
 

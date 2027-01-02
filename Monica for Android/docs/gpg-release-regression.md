@@ -19,12 +19,12 @@
 
 ## 证据
 
-- [Release 生成器成功截图](gpg-release-regression-device/generator-result.png)
-- [生成器保存后的条目](gpg-release-regression-device/saved-generator-entry.png)
-- [重启读取 UI 树](gpg-release-regression-device/reopened-entry.xml)
-- [压缩回归日志](gpg-release-regression-device/r8-device.log)
-- [删除规则的失败对照](gpg-release-regression-device/r8-negative.log)
-- [完整 Release 构建](gpg-release-regression-device/release-build.log)
+- Release 生成器成功截图（本地截图）
+- 生成器保存后的条目（本地截图）
+- 重启读取 UI 树（本地留存）
+- 压缩回归日志（本地留存）
+- 删除规则的失败对照（本地留存）
+- 完整 Release 构建（本地留存）
 - [可重复运行的脚本](../scripts/gpg-release-regression/README.md)
 
 ## 范围与尚存问题

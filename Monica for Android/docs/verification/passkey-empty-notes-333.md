@@ -12,7 +12,7 @@ Final ordinary and F-Droid builds each pass 93 JVM tests and 18 MuMu API 35/x86_
 
 The first broad JVM run had 91/93 passes: two existing tests referenced an obsolete authenticator-data signature and the old location of the account-title UI. Their fixtures were updated to the current signature/screen without removing the flag, identity or title assertions. The initial failure XML and subsequent results remain in local evidence. A temporary source encoding error in the test edit was corrected before the final builds; final Unicode fixtures and source diffs were checked. Negative-control APKs were replaced in the same output location, retaining their hashes and failure logs rather than extra APK copies.
 
-Both editions share the same five changed production/test files. Only one production branch changed. F-Droid metadata and six release-validation script tests pass; release notes describe the fix within the existing Passkeys item. Detailed build times, APK/source hashes and device results accompany this report in `passkey-empty-notes-333.json`.
+Both editions share the same five changed production/test files. Only one production branch changed. F-Droid metadata and six release-validation script tests pass; release notes describe the fix within the existing Passkeys item. Detailed build times, APK/source hashes and device results are retained locally in `passkey-empty-notes-333.json`.
 
 ## Scope and cleanup
 

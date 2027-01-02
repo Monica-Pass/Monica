@@ -41,4 +41,4 @@ LOCAL 不再枚举或打开无关原生 KeePass 库，钱包在解码前按现�
 
 实际 mapping SHA-256：`8f805ccbddb59cdfbe96ba1a97d0a125dbcaf7cbf82ff2fcde6f5471adab1c70`。
 
-方法分组、阶段回执哈希、失败和局限见 [结构化结果](autofill-picker-load-328-result.json)。无截图、主机绝对路径、合成密码或真实账号资料。
+方法分组、阶段回执哈希、失败和局限见 结构化结果（本地留存）。无截图、主机绝对路径、合成密码或真实账号资料。

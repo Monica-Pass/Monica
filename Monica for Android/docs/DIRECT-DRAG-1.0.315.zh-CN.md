@@ -32,7 +32,7 @@
 
 两版冷启动成功。测试前后逐行比对各自 27 张表，原有数据行均未删除或改写。UI 测试本身无持久残留；MDBX 测试各新增一条测试操作日志及其版本快照，其余表内容一致。
 
-测试日志在普通版与 F-Droid 的 `.codex-tasks/direct-drag-315/`，成功结果分别为 `main-verified.log`、`fdroid-verified.log`。早期失败日志保留用于说明边缘滚动问题的复现过程；最终两版均通过。
+测试日志在普通版与 F-Droid 的本地任务目录，成功结果分别为 `main-verified.log`、`fdroid-verified.log`。早期失败日志保留用于说明边缘滚动问题的复现过程；最终两版均通过。
 
 ## 实现维护
 
@@ -44,4 +44,4 @@
 
 ## 设计记录
 
-使用本地 M3E Canvas 的现成 listItem、switch、textField、button 组件。可编辑 JSON、本地草图链接、Canvas 预览和真实 Android 截图位于 [设计目录](design/direct-drag-315/README.md)。没有访问在线 Canvas 站点。
+使用本地 M3E Canvas 的现成 listItem、switch、textField、button 组件。可编辑 JSON、本地草图链接、Canvas 预览和真实 Android 截图位于 设计目录（本地留存）。没有访问在线 Canvas 站点。

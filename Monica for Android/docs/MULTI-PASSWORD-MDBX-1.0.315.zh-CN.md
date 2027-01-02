@@ -18,7 +18,7 @@ MDBX login payload 使用可选 `password_group_id` 字符串；同数据库、�
 
 多选以整个项目为单位：一个勾选框、不显示密码 1/密码 2 按钮，选中数量按项目计数。批量移动和删除仍操作该项目的全部成员记录。
 
-设计草图与截图见 [多密码整项选择](design/multi-password-315/README.md)。在线 Canvas 受已保存浏览器权限限制，保留离线可编辑 JSON 和分享链接；实际界面通过 Compose 截图检查。
+设计草图与截图见 多密码整项选择（本地留存）。在线 Canvas 受已保存浏览器权限限制，保留离线可编辑 JSON 和分享链接；实际界面通过 Compose 截图检查。
 
 ## 验证
 
@@ -26,4 +26,4 @@ MDBX login payload 使用可选 `password_group_id` 字符串；同数据库、�
 
 跨沙箱验证已通过：普通版经真实 HTTP WebDAV 发布 bootstrap 和增量流；F-Droid 下载并重建后，两条密码均正确、项目仍含两个成员，且原实例密钥探针无法在接收端解密。该测试验证独立密钥隔离场景，不代表已经覆盖所有厂商分身实现或真实用户文件。
 
-复现日志保存在工作区 `.codex-tasks/experimental-final-315/`：`main-multipasswordrepro`、`main-multipasswordnestedrepro`、`fdroid-multipasswordeditrepro` 为修复前失败；`main-multipasswordcomplete`、`fdroid-multipasswordcomplete` 为最终通过。
+复现日志保存在本地任务目录：`main-multipasswordrepro`、`main-multipasswordnestedrepro`、`fdroid-multipasswordeditrepro` 为修复前失败；`main-multipasswordcomplete`、`fdroid-multipasswordcomplete` 为最终通过。

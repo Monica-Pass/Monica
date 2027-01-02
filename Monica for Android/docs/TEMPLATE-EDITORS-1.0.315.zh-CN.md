@@ -14,7 +14,7 @@ Wi-Fi、SSH、API Key、GPG、二维码和 API Token 已接入新的 M3E 表单�
 
 紧凑顶栏、经典数据库选择区；使用 Material 3 填充输入框、菜单、开关和按钮。连续字段外侧24dp圆角、相邻4dp；二维码的独立标题和正文使用完整24dp圆角，备注与附件等区块去除旧式外套卡片。API Key/GPG 标题简化为“添加/编辑”，类型由模板按钮呈现。
 
-[可编辑 M3E Canvas 与原生截图](design/template-editors-315/README.md)。在线 Canvas 受工具认证限制未预览；真实 Android 渲染已检查。
+可编辑 M3E Canvas 与原生截图（本地留存）。在线 Canvas 受工具认证限制未预览；真实 Android 渲染已检查。
 
 ## 验证
 

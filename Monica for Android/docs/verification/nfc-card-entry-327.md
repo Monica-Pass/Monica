@@ -29,7 +29,7 @@ EMV 读取器无新增依赖，执行 PPSE／已知支付应用 SELECT、GPO 与
 
 JVM计数来自实际XML：`EmvCardReaderTest`22、`NfcCardDraftTest`13、`SendSearchLinkTest`7。构建命令中的 `*EntryPaymentFormatTest` 未匹配测试类，不额外计数。较早 `main01`（246.053秒、22＋12 JVM）早于最后审查修正，不作为最终源码验证。
 
-最终设备批次实际安装重封装主包及tests05；主包／测试包SHA、每批安装身份、runner结果见同目录 `nfc-card-entry-327-result.json`。47是不同方法的合计，并非一个47项全绿批次；早先钱包／Send结果使用原始候选主包，后续主包每个ZIP成员内容完全相同，相关测试源码未变。
+最终设备批次实际安装重封装主包及tests05；主包／测试包SHA、每批安装身份、runner结果见本地 `nfc-card-entry-327-result.json`。47是不同方法的合计，并非一个47项全绿批次；早先钱包／Send结果使用原始候选主包，后续主包每个ZIP成员内容完全相同，相关测试源码未变。
 
 NFC17项使用真实银行和证件Compose编辑器，核对显式类型保存、DAO精确内容及重开、缺失字段保留、替换取消／确认、证件草稿往返、1.5字号深色提示、锁定／后台／卸载、所有者与路由变化、busy阻断、SavedState排除和无NFC提示。冷／暖标签用公开 `Tag.CREATOR` 构造无服务Parcel，核对extras清除及真实Activity恢复后等待子生命周期注册；最终受控读取失败只能证明入口准入，不是射频读卡。有效期10项包括原9项输入／光标／粘贴断言及新增主动Activity重建后的值、光标和后续输入回归。
 
@@ -63,7 +63,7 @@ NFC17项使用真实银行和证件Compose编辑器，核对显式类型保存�
 
 两版最终各4张、合计8张截图联系表已查看：正常字号浅色替换／证件确认，以及1.5字号深色类型未选／预付卡状态。所检内容无裁切；Toast遮住部分有效期区域，不能据此声称整页无遮挡验收或全语言视觉验收。设计与原生截图仅留忽略目录。F-Droid元数据与6项脚本检查通过，回执为 `raw/fd-metadata-checks.json`、`raw/fd-metadata.txt` 与 `raw/fd-release-tests.txt`。
 
-完整原始日志、源码快照、APK清单、包体审计和诊断保留在工作区相对目录 `.codex-tasks/20261110-nfc-card-entry/`；同目录 `PROGRESS.md`、`report-notes.md`、`raw/apk-size-analysis.md`、`raw/apk-repack-verification-final.json` 与各批次 `raw/*.txt`／`raw/*.json` 为依据。公开精简结果只记录相对证据位置和哈希，不包含机器绝对路径。设计草图、截图和APK只留本地，不复制入库或提供安装包链接。
+完整原始日志、源码快照、APK清单、包体审计和诊断保留在本地任务目录；同目录 `PROGRESS.md`、`report-notes.md`、`raw/apk-size-analysis.md`、`raw/apk-repack-verification-final.json` 与各批次 `raw/*.txt`／`raw/*.json` 为依据。公开精简结果只记录相对证据位置和哈希，不包含机器绝对路径。设计草图、截图和APK只留本地，不复制入库或提供安装包链接。
 
 ## 环境与未覆盖范围
 

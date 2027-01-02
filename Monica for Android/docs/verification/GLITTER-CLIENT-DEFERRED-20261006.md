@@ -25,9 +25,9 @@ Glitter 枚举值仅用于识别格式和旧记录。移除专用内存检查、
 
 覆盖范围：三档滑块实际中间帧、星光裁剪、反馈与减少动画、RTL/键盘、大字体表单、旧保存目标和旧硬件凭据提示、客户端创建拦截、真实 Glitter 文件拒绝后字节不变、原生仍可重新打开 Glitter、普通三档的密码与密钥文件组合解锁、原生条目与附件，以及普通库刷新不产生误同步状态。
 
-本地证据目录为工作区 `.codex-tasks/glitter-client-defer-317/`。构建采用 JDK 17、Debug 与 x86_64 测试 ABI，设备复用公共 API 32 AVD `Monica_Issue136_API_32`。测试仅使用合成数据库。
+本地证据目录为本地任务目录。构建采用 JDK 17、Debug 与 x86_64 测试 ABI，设备复用公共 API 32 AVD `Monica_Issue136_API_32`。测试仅使用合成数据库。
 
-最终构建日志为 `main-final-build.log`、`fdroid-build.log`，设备日志为 `main-final-regression.log`、`fdroid-final-regression.log`。运行器核对安装包 SHA-256、测试数量和设备设置恢复；[验证清单](GLITTER-CLIENT-DEFERRED-20261006.json)保留哈希及测试时间。首轮实际 32 项均通过，但运行器预期数量误填为 27；最终两版均以准确的 32 项重新验收，首轮不计入最终结果。
+最终构建日志为 `main-final-build.log`、`fdroid-build.log`，设备日志为 `main-final-regression.log`、`fdroid-final-regression.log`。运行器核对安装包 SHA-256、测试数量和设备设置恢复；验证清单（本地留存）保留哈希及测试时间。首轮实际 32 项均通过，但运行器预期数量误填为 27；最终两版均以准确的 32 项重新验收，首轮不计入最终结果。
 
 真实 Glitter 文件由保留的原生 API 创建；Android 使用错误密码也会先得到不支持提示，拒绝前后文件字节相同，随后原生 API 仍可用原密码和密钥打开。普通三档的组合凭据创建、重开和编辑回归均通过。
 
@@ -35,4 +35,4 @@ Glitter 枚举值仅用于识别格式和旧记录。移除专用内存检查、
 
 测试结束后已停止本任务启动的公共 AVD，保留注册、配置和数据盘。
 
-设计记录见[三档本地 M3E Canvas](../design/tiga-three-modes-317/README.md)。旧 Glitter 验证文档保留历史并标明已暂缓接入。普通版、F-Droid、候选未发布说明及 F-Droid fastlane 24 已更新，仅按中文和英文分区。
+设计记录见三档本地 M3E Canvas。旧 Glitter 验证文档保留历史并标明已暂缓接入。普通版、F-Droid、候选未发布说明及 F-Droid fastlane 24 已更新，仅按中文和英文分区。

@@ -29,4 +29,4 @@
 - 普通版构建成功；17 项 JVM／Robolectric 定向测试，5 项 API 32 设备测试通过。
 - 设备测试覆盖加密 ZIP 经本地模拟 WebDAV / Graph 上传和下载，再由实际恢复解析器读取；验证多密码、空白字符、备注及 OTP 保留，错误密码／截断文件拒绝恢复，下载失败保留之前的完整文件，失败上传不触发清理。
 - 复用公共 `Monica_Issue136_API_32`，使用隔离用户 10；安装前后校验 APK 哈希，结束恢复原前台用户和设置，保留数据盘。
-- F-Droid 不提供 OneDrive：仅同步 WebDAV 修复，其发行说明不包含 OneDrive。完整证据在工作区 `.codex-tasks/cloud-request-diagnosis-315/verification.json` 和对应构建／设备日志。
+- F-Droid 不提供 OneDrive：仅同步 WebDAV 修复，其发行说明不包含 OneDrive。完整证据在本地任务目录和对应构建／设备日志。

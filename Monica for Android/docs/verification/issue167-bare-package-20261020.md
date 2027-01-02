@@ -18,7 +18,7 @@
 - 索引用例实际调用打包的 Rust JNI，对照未缓存 Kotlin 路径遍历 32 种匹配配置及 5 种域名上下文，验证裸包名在超过 256 条记录时仍可推荐。
 - Debug、AndroidTest 和 Release 构建成功。Release 为构建验证；设备测试运行 Debug 版本。
 
-两版共享实现与测试文件逐字节一致。机器可读结果及文件摘要见同目录 `issue167-bare-package-20261020.json`。
+两版共享实现与测试文件逐字节一致。机器可读结果及文件摘要见本地 `issue167-bare-package-20261020.json`。
 
 ## 范围与环境
 

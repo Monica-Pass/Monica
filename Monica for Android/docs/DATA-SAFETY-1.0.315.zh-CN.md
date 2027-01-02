@@ -38,4 +38,4 @@ R8的Kotlin元数据解析警告仍记录在日志；未修改构建工具版本
 
 旧实验包已恢复原启用状态；临时WsgiDAV服务和ADB反向端口已停止/移除，公共AVD保留。Release采用只供本地验证的调试签名副本覆盖安装，之后恢复最新Debug包；正式产物和签名材料未改动。
 
-四目录同步完成，F-Droid独立HTTP安全开关保留；六份1.0.315未发布说明和F-Droid中英文changelog 22已同步。机器记录见同目录data-safety-315-verification.json，本地详细日志位于工作区.codex-tasks/data-safety-audit-315。未提交、推送或发布。
+四目录同步完成，F-Droid独立HTTP安全开关保留；六份1.0.315未发布说明和F-Droid中英文changelog 22已同步。机器记录见本地 data-safety-315-verification.json，本地详细日志位于本地任务目录。未提交、推送或发布。

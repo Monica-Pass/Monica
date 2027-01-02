@@ -76,6 +76,6 @@ F-Droid 最终 FD-03 的再次保留库升级、新增第三条后冷读和替�
 
 清理前对原 user0 两个应用的只读归档核对已完成：分别 31／29 个文件，所有文件内容与整份 tar SHA-256 均和任务开始前一致。公开证据只包含文件数、相等判断与哈希，不包含原用户文件内容。
 
-清理已完成：仅移除本任务创建的 guest10，恢复原 user0、1080×1920／density280／字号1.0／旋转锁定1、原 Sogou 输入法及 adbd2000；移除任务 reverse 和临时 UI 转储。核对精确脚本及本机监听后停止自有 WebDAV 服务；本任务启动的 MuMu 实例2已确认停止并保留原创建标识与数据盘，原实例0／1保持停止，公共 AVD 未动。首次移除用户失败后的确认重试、服务路径预检修正及模拟器异步停止过程均保留在[清理回执](local-pbkdf-backup-ime-327-cleanup.txt)。
+清理已完成：仅移除本任务创建的 guest10，恢复原 user0、1080×1920／density280／字号1.0／旋转锁定1、原 Sogou 输入法及 adbd2000；移除任务 reverse 和临时 UI 转储。核对精确脚本及本机监听后停止自有 WebDAV 服务；本任务启动的 MuMu 实例2已确认停止并保留原创建标识与数据盘，原实例0／1保持停止，公共 AVD 未动。首次移除用户失败后的确认重试、服务路径预检修正及模拟器异步停止过程均保留在清理回执（本地留存）。
 
-公开安全回执：[结果摘要](local-pbkdf-backup-ime-327-result.json)、[逐方法测试回执](local-pbkdf-backup-ime-327-tests.txt)、[产物与源码核对](local-pbkdf-backup-ime-327-artifacts.json)、[保留数据检查](local-pbkdf-backup-ime-327-retention.json)、[失败与复测说明](local-pbkdf-backup-ime-327-failures.txt)、[F-Droid 元数据和脚本](local-pbkdf-backup-ime-327-metadata.txt)、[清理回执](local-pbkdf-backup-ime-327-cleanup.txt)。这些文件仅含计数、测试方法、错误摘要、相对源码路径和哈希；私有原始日志、数据库／恢复材料、凭据、设备 XML 和图片未复制入库。
+验证资料：结果摘要、逐方法测试回执、产物与源码核对、保留数据检查、失败与复测说明、F-Droid 元数据和脚本、清理回执。相关材料仅在本地留存。这些文件仅含计数、测试方法、错误摘要、相对源码路径和哈希；私有原始日志、数据库／恢复材料、凭据、设备 XML 和图片未复制入库。

@@ -26,4 +26,4 @@
 - F-Droid 1.0.316，versionCode 23；版本字段和新 changelog 检查通过。
 - 发行说明已重置为 1.0.316，包含上述修复及后续完成的改动，并保持未发布；已发布标签和历史 changelog 不变。
 
-上述验证未创建 Git 标签或 GitHub Release。测试记录保存在工作区 `.codex-tasks/otp-visibility-316/validation.json`，设备原始输出保存在 `.codex-tasks/cloud-request-diagnosis-315/*-otp-316-final.log`。
+上述验证未创建 Git 标签或 GitHub Release。测试记录和设备原始输出保存在本地。

@@ -32,6 +32,6 @@
 
 ## 设计
 
-[本地可编辑 M3E Canvas 与原生截图](design/issue-147-crop-rotation/README.md)
+本地可编辑 M3E Canvas 与原生截图
 
-原始测试日志和数据库快照仅保存在工作区 `.codex-tasks/issue-147-crop-rotation/`，不包含在设计文档中。测试使用合成图片，不公开用户卡片信息。
+原始测试日志和数据库快照仅保存在本地任务目录，不包含在设计文档中。测试使用合成图片，不公开用户卡片信息。

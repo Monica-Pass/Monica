@@ -38,7 +38,7 @@ Tests use only synthetic fixture records in the existing isolated user 10 of `Mo
 - Editable local Canvas: `docs/design/database-manager-316/canvas.json`, sharing URL in `canvas-url.txt`; preview at <http://127.0.0.1:5186/database-manager.html> while the local editor is running.
 - Canvas root, portrait dual-pane and wide renders are saved beside the JSON. Device screenshots are copied there after verification.
 - MT Manager's official application was inspected on the shared AVD test user as an interaction reference; no official open-source application implementation was found. This implementation reuses Monica's repositories/components, without copying proprietary code.
-- Logs, APK hashes, settings restoration records and parity review: `.codex-tasks/20261003-unified-database-manager/` at the workspace root.
+- Logs, APK hashes, settings restoration records and parity review: the local evidence directory.
 - Both editions retain their existing differences. F-Droid receives no OneDrive entry; all 16 existing locale configurations have the manager strings.
 
 These checks establish the tested behavior on API 32, not zero risk on every device or malformed external database. No Git commit, GitHub release or APK delivery is part of this task.

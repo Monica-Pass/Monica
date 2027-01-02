@@ -9,4 +9,4 @@
 - **D3 · Send**：仅使用现有 Bitwarden Send；无收藏能力则不显示星标。主操作创建链接，不能只落本地就假成功。
 - **D4 · KeePass 原生条目**：沿用原生字段/保护标志、分组身份和版本校验；非通用 PasswordEntry 转存。模板标记不能丢。
 
-![Canvas 实际渲染](04-other-editors.png)
+Canvas 实际渲染（本地截图）

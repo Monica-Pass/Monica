@@ -25,4 +25,4 @@
 
 ## 界面记录
 
-[可编辑本地 M3E Canvas 与草图](../../design/common-identity-318/README.md)。真实页面截图见同目录 main/ 与 fdroid/；虚拟机结果不代表所有厂商设备与输入法均已覆盖。
+可编辑本地 M3E Canvas 与草图。真实页面截图见同目录 main/ 与 fdroid/；虚拟机结果不代表所有厂商设备与输入法均已覆盖。

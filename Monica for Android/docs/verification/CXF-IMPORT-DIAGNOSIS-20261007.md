@@ -70,18 +70,12 @@
 
 普通版与 F-Droid 的解析器、私钥解析、应用范围处理、目标导入转换、计数 UI 及密码详情文件已比对一致（忽略换行差异）。本轮没有运行 F-Droid 专属测试，也没有运行真实 Google／Bitwarden 应用间传输或导入后的站点认证测试；21 个测试通过不等于这些真实流程已验证。
 
-诊断源码通过临时 Gradle init script 加入 test sourceSet，未改项目构建配置。工作区证据保存在 `.codex-tasks/passkey-import-diagnosis-20261007/`：`probe-src/`、`probe.init.gradle`、`probe-build.log` 和 `test-results.json`。
-
-复现命令（从普通版 Android 工程目录执行）：
+临时诊断探针通过本地 Gradle init script 加载。以下命令从普通版 Android 工程目录执行，仅运行仓库内的回归测试，不包含临时探针。
 
 ```powershell
-$env:JAVA_HOME = 'C:/jdk-17.0.1'
-$env:GRADLE_USER_HOME = 'D:/GradleRepository'
 ./gradlew.bat :app:testDebugUnitTest `
   --tests '*CxfCredentialCodecTest' `
   --tests '*ImportDestinationTest' `
-  --tests '*CxfImportCompatibilityProbeTest' `
-  -I 'C:/Users/joyins/Desktop/Monica-all/.codex-tasks/passkey-import-diagnosis-20261007/probe.init.gradle' `
   -PincludeX86TestAbi --max-workers=2 --console=plain
 ```
 

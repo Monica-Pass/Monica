@@ -44,7 +44,7 @@ JVM 覆盖原 KeePass 套件及本轮新增的 10 个字段/回调边界方法�
 
 安全 guard 分别检查服务中的识别/解密/失败拒绝及回调绑定、新 codec 的 protected payload 和 mixed-TOTP 输出，原 MDBX/BW/WebDAV 断言保留。未通过拼接源码或删除断言来绕过位置变化。本地校验器曾因 Windows 默认 GBK 读取 UTF-8 注释失败，显式 UTF-8 后通过，无生产改动。
 
-两版根/next 中英说明与 FD34 摘要同步，版本号不变；F-Droid 元数据及 6 个脚本测试通过，源码/文档空白检查通过。完整方法列表、源码/APK SHA 与运行数据见 [结果 JSON](keepass-entry-codecs-refactor-327-results.json)。原始构建、XML、runner、失败与独立审查保存在本地任务目录，未将截图、安装包或私有数据入库。
+两版根/next 中英说明与 FD34 摘要同步，版本号不变；F-Droid 元数据及 6 个脚本测试通过，源码/文档空白检查通过。完整方法列表、源码/APK SHA 与运行数据见 结果 JSON（本地留存）。原始构建、XML、runner、失败与独立审查保存在本地任务目录，未将截图、安装包或私有数据入库。
 
 ## 环境与范围
 

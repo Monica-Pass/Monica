@@ -2,7 +2,7 @@
 
 日期：2026-10-07。目标版本：普通版与 F-Droid 1.0.318。
 
-[原始需求](https://github.com/Monica-Pass/Monica/issues/154) · [本地 M3E Canvas 设计](../design/common-info-318/README.md)
+[原始需求](https://github.com/Monica-Pass/Monica/issues/154) · 本地 M3E Canvas 设计
 
 ## 实现
 
@@ -29,7 +29,7 @@
 
 初次设备测试发现测试菜单选择器不唯一、对无滚动父容器请求滚动，以及软键盘下光标浮层影响截图、旧测试宿主丢失 Compose 内容。修正测试定位，采用系统截图，并让相关旧测试复用支持 Activity 重建的调试宿主；保留原断言，完整重跑通过。系统截图进一步发现靠下字段的建议可能落在键盘下方，随后加入实际可视区域边界断言，将测试宿主设为与正式应用一致的 adjustResize，并让建议滚动响应 IME 高度变化。滚动目标另外预留浮动保存按钮的空间，不增加表单间距；最终截图和键盘、保存按钮边界断言均通过。
 
-实际截图：[普通版银行](../design/common-info-318/main/bank-editor.png)、[普通版网址与软键盘](../design/common-info-318/main/password-urls.png)、[小屏大字体](../design/common-info-318/main/url-small-large-text.png)、[F-Droid 证件](../design/common-info-318/fdroid/document-editor.png)。
+实际截图：普通版银行、普通版网址与软键盘、小屏大字体、F-Droid 证件。相关材料仅在本地留存。
 
 ## 发行说明
 

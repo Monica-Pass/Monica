@@ -19,7 +19,7 @@
 - 在 Android Chrome 中访问真实 HTTPS 页面，通过实际触摸、Gboard 建议、Monica 选择器和认证界面填充；Chrome DevTools Protocol 读取填充前后的 DOM，包括开放的 Shadow Root。没有用 JavaScript 写入目标值来充当自动填充成功。
 - 动态地址测试仅用页面 `change` 事件切换 US / DE，触发页面自己的增删或显隐逻辑。动态卡片第二步由手动键入测试卡号触发；该号码已存在于 **before** 快照，不计为 Monica 填充成果。
 - 共覆盖站内 20 个 HTML 页面：18 个有输入控件的页面及首页、成功页。保留 83 个选取资料用例、4 个生成用例、1 个生成取消用例、3 个认证用例，共 91 个操作记录；另保存跨域子框架检查及两个无表单页检查。
-- 每个用例均比较所有输入项的前后值；“selected”仅表示选择了资料，**不等于回填成功**。机器可读摘要见 [results JSON](mozilla-autofill-20261016-results.json)。
+- 每个用例均比较所有输入项的前后值；“selected”仅表示选择了资料，**不等于回填成功**。机器可读摘要见 results JSON（本地留存）。
 
 合成资料的关键差异：姓名 `Jane Quinn Doe`，公司 `Example Test Labs`，邮箱 `address.audit@example.test`，电话 `+12025550142`；街道 `123 Test Street`、第二行 `Suite 45`、城市 `Mountain View`、州 `CA`、邮编 `94043`、国家 `US`。证件另有独立的 first / middle / last name 和第三地址行 `Building 7`。银行卡采用公开测试号 `4242424242424242`、08/2030、测试安全码 123。登录资料绑定 `mozilla.github.io`，与地址邮箱不同。
 
@@ -100,7 +100,7 @@ Relay 页并不证明存在或缺少 Firefox Relay 服务集成：普通邮箱�
 - 最初测试驱动存在软键盘遮挡导致触摸未命中的情况。修正了坐标计算前收起键盘，并复测受影响的动态补填用例；最终摘要不保留那次误判。已有卡号框没有建议的用例正确取得了焦点，并有服务拒绝单字段请求的日志，属于 A6。
 - 测试 harness 只在 AndroidTest APK 中，普通测试未显式启用时跳过。`assembleDebugAndroidTest -PincludeX86TestAbi --offline --max-workers=2` 成功；两个交互会话均正常结束并执行清理。它们的 `OK (1 test)` 仅代表会话／清理完成，不代表网页用例全部通过。另验证无 opt-in 参数时状态为 `-4`（跳过）。
 - 已删除本轮合成密码和附属资料；第二会话恢复了生成历史快照。Android 自动填充恢复 Google，Chrome 恢复“Autofill with Google”并重启、重新检查选中状态；输入法保持 Gboard，返回用户 0，移除两个 adb 转发并停止本任务启动的公共 AVD。保留 AVD 配置和数据盘。
-- 截图、网页原始快照和详细运行日志仅留在本地任务目录 `.codex-tasks/mozilla-autofill-320/`。本报告及 JSON 摘要不依赖截图链接。
+- 截图、网页原始快照和详细运行日志仅留在本地任务目录。本报告及 JSON 摘要不依赖截图链接。
 - 本次没有新增产品功能，所以未将审计或尚未修复的问题写成发行说明中的“已修复”。版本仍为 1.0.320。
 
 ## 重现入口

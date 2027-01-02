@@ -1,0 +1,9 @@
+#!/bin/sh
+# Other worktrees may predate the repository privacy check.
+script=.github/scripts/check_privacy.py
+if git ls-files --error-unmatch -- "$script" >/dev/null 2>&1; then
+    if command -v python3 >/dev/null 2>&1; then
+        exec python3 -I -B "$script"
+    fi
+    exec python -I -B "$script"
+fi

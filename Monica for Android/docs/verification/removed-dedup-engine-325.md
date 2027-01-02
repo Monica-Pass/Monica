@@ -28,4 +28,4 @@ The shared API32 AVD could not allocate an isolated user; existing users/configu
 
 An explicitly user-requested read-only subagent independently reviewed source scope, all preserved affected resource entries, APKs, compatibility and the known failures. Its review does not claim a complete historical R8 Activity/Compose cross-version restore: NavController Bundle restoration and old enum Parcel deserialization are separate tests. Final device and screenshot results were completed by the primary agent.
 
-Structured results and full device/baseline outputs accompany this report as `removed-dedup-engine-325.json` and `removed-dedup-engine-325-evidence.txt`. Raw build logs, initial harness failures and frozen input manifests remain in the local task directory `.codex-tasks/20261106-remove-dedup-engine`.
+Structured results and full device/baseline outputs were retained locally as `removed-dedup-engine-325.json` and `removed-dedup-engine-325-evidence.txt`. Raw build logs, initial harness failures and frozen input manifests remain in the local evidence directory.

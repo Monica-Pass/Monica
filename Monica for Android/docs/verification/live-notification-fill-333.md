@@ -22,7 +22,7 @@ Android can request suggestions again when the same original form regains focus.
 
 ## Verification
 
-Each edition passed 34 JVM tests, 14 device flow/guard cases, one notification-permission-denied case, and three wallet motion cases. See the [verification receipt](live-notification-fill-333-results.json) for methods, run times and APK hashes. Tests use synthetic data on the existing MuMu Android 15 / API 35 x86_64 instance, in a task-owned Android user. Both editions are built and tested separately. Failed intermediate builds and device runs remain in local evidence; the first iterations were not all green.
+Each edition passed 34 JVM tests, 14 device flow/guard cases, one notification-permission-denied case, and three wallet motion cases. See the verification receipt (local only) for methods, run times and APK hashes. Tests use synthetic data on the existing MuMu Android 15 / API 35 x86_64 instance, in a task-owned Android user. Both editions are built and tested separately. Failed intermediate builds and device runs remain in local evidence; the first iterations were not all green.
 
 Failures exposed the old return-only entry, the picker's own verification field replacing the notification, native password fields reporting inputType 129 without isPassword, the original form's returning autofill request, system dropdown focus, and embedded rows' regenerated display timestamps. Test corrections also wait for accessibility unbinding, invoke the real Cancel button after it appears, and focus the intended field using accessibility actions instead of coordinates during rotation.
 

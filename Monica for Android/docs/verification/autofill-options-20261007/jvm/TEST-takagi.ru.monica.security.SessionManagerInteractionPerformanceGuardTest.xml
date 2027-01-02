@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="takagi.ru.monica.security.SessionManagerInteractionPerformanceGuardTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-10-07T11:04:49" hostname="JOYIN" time="0.005">
-  <properties/>
-  <testcase name="timeoutUpdateCannotOverwriteAnUnrestoredPersistedSession" classname="takagi.ru.monica.security.SessionManagerInteractionPerformanceGuardTest" time="0.001"/>
-  <testcase name="criticalLockBoundariesRemainSynchronousAndBackgroundingFlushesActivity" classname="takagi.ru.monica.security.SessionManagerInteractionPerformanceGuardTest" time="0.003"/>
-  <testcase name="interactionRefreshIsThrottledAndUsesAsynchronousPreferencesWrite" classname="takagi.ru.monica.security.SessionManagerInteractionPerformanceGuardTest" time="0.001"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

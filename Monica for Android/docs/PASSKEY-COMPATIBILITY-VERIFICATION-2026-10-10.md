@@ -30,7 +30,7 @@
 
 复现命令：使用 JDK17、仓库 Gradle，运行 `:app:testDebugUnitTest` 并选择验证JSON中的14个Passkey相关测试类；打包 `:app:assembleDebug :app:assembleDebugAndroidTest -PincludeX86TestAbi`。设备测试类为 `credentialexchange.PasskeyCipherUpdateInstrumentedTest` 和 `passkey.PasskeyPortabilityInstrumentedTest`。
 
-本机完整日志、测试XML和源文件摘要位于工作区 `.codex-tasks/passkey-fix-20261010/`，`verification.json` 记录测试计数、相关源码及安装包SHA-256。
+本机完整日志、测试XML和源文件摘要位于本地任务目录，`verification.json` 记录测试计数、相关源码及安装包SHA-256。
 
 ### 边界
 
@@ -40,7 +40,7 @@
 - 对未知旧属性保持历史签名语义，不能推断在其他认证器最初注册时的缺失属性。已知非零计数提示依据当前保存的计数，未新增历史溯源字段。
 - 未提交、推送或发布。普通版及候选的当前未发布说明已更新；F-Droid只更新下一版及候选未发布说明，已发布1.0.318与fastlane25保持原样。用户已有版本标题和其他未提交修改保留。
 
-[本地可编辑设计及截图](design/passkey-portability-319/README.md)
+本地可编辑设计及截图
 
 ## English
 

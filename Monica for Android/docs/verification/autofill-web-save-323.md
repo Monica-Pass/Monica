@@ -59,6 +59,6 @@ HTML 测试页使用正常 input/change 事件报告合成值是否正确；通�
 - 只读核对 [AOSP Android 12 Session.java](https://android.googlesource.com/platform/frameworks/base/+/android-12.0.0_r34/services/autofill/java/com/android/server/autofill/Session.java)，本地副本仅留临时目录，没有引入上游实现代码。
 - 复测真实网页时，应记录浏览器/版本、表单是否由系统识别、是否收到值变化、是否提交会话、系统是否实际发出 SaveRequest，再区分没有系统提示与点击后没进入 Monica。仅修改网页 DOM 的自动化不能证明系统 Autofill 收到了输入。
 
-文本证据：本目录 `autofill-web-save-323-api32.txt`、`autofill-web-save-323-checks.txt`、`autofill-web-save-323-old-package-control.txt` 和 `autofill-web-save-323-negative-jvm.xml`。两版旧包对照及负向 JVM 文本来自同一次普通版验证，不计作各自重复实测。
+文本证据：本地记录 `autofill-web-save-323-api32.txt`、`autofill-web-save-323-checks.txt`、`autofill-web-save-323-old-package-control.txt` 和 `autofill-web-save-323-negative-jvm.xml`。两版旧包对照及负向 JVM 文本来自同一次普通版验证，不计作各自重复实测。
 
 没有本轮 R8、真实手机或真实网站登录验证；未提交、推送、发布、创建标签或交付 APK。清理结果另记 checks 文件，保留公共 AVD 的配置和数据盘。

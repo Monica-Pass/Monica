@@ -1,6 +1,6 @@
 # Identity autofill region data
 
-The optional identity enhancement uses a pinned offline administrative-name table from [modood/Administrative-divisions-of-China](https://github.com/modood/Administrative-divisions-of-China/blob/dc3a1d7acd85ca1b0979543e9259604142c52e8e/dist/pc-code.json).
+The optional identity enhancement uses a pinned offline administrative-name table from modood/Administrative-divisions-of-China (local only).
 
 - Snapshot: dc3a1d7acd85ca1b0979543e9259604142c52e8e (2023-09-13T01:31:33Z).
 - Original pc-code.json SHA256: 809d72fa8f1eca68a6843618ab95a6819f6f42a37ee2d97c573fc5c26d9ad9bd.

@@ -58,4 +58,4 @@
 
 专用克隆实例1已经停止，保留测试盘、合成用户与模块状态便于复核；原 MuMu 实例0运行，shell uid2000，仅原 Owner用户0，无 Monica 包。本任务 ADB15038服务已停止，全局5037服务保留。公共 AVD 未启动、未修改。测试的私有备份、原始日志、黑屏截图与模块构建产物仅留本地；本轮没有提交、推送、标签、发布或额外交付 APK。
 
-本目录配套文件：`omk-mumu-325-results.json` 保留全部运行汇总，`omk-mumu-325-evidence.json` 记录模块与核验哈希，`omk-mumu-325-runners.txt` 保留包括失败在内的回执，`omk-mumu-325-excerpts.txt` 保存模块和构建的选定原文，`omk-mumu-325-cleanup.json` 保存收尾状态。文本副本只规范 CR 和尾空白；原始文件哈希与原始字节留在 `.codex-tasks/20261105-omk-module-mumu/`。
+本地验证记录：`omk-mumu-325-results.json` 保留全部运行汇总，`omk-mumu-325-evidence.json` 记录模块与核验哈希，`omk-mumu-325-runners.txt` 保留包括失败在内的回执，`omk-mumu-325-excerpts.txt` 保存模块和构建的选定原文，`omk-mumu-325-cleanup.json` 保存收尾状态。文本副本只规范 CR 和尾空白；原始文件哈希与原始字节留在本地任务目录。

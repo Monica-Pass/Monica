@@ -56,4 +56,4 @@
 - 未清除应用数据、Keystore 或公共 AVD 数据盘。不承诺未测试旧客户端、新版本格式或其他 Android 版本完全兼容。
 - 普通版首轮连续验收在第 10 项开始时遇到一次 ART `ClassLinker::DoResolveType` SIGSEGV，前 9 项已通过。相同 APK 的两项单独复测及原顺序完整重跑通过，没有改代码或清缓存；根因尚未确定，保留崩溃日志与中断记录，不把首轮计为通过，也不据此保证其他设备绝无崩溃。
 
-逐项日志、安装包及源码哈希见 [验证记录](pending-content-315-verification.json)。设计见 [本地 M3E Canvas 草图](design/pending-content-315/README.md)。
+逐项日志、安装包及源码哈希见 [验证记录](pending-content-315-verification.json)。设计见 本地 M3E Canvas 草图。

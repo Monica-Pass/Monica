@@ -6,7 +6,7 @@ Plus 支付页新增 `Liberapay · EUR` 按钮，使用欧元图标，打开 <ht
 
 主仓库与 F-Droid 的 README、GitHub FUNDING.yml、发行说明已补充入口。GitHub 配置为 `liberapay: JoyinJoester`。
 
-[可编辑 M3E Canvas 草图](design/liberapay-m3e.md) · [Canvas 预览](design/liberapay-canvas.png) · [实际支付页面](liberapay-device/plus-payment.png)
+可编辑 M3E Canvas 草图 · Canvas 预览 · 实际支付页面（本地截图）
 
 ## 验证（2026-09-20）
 
@@ -18,4 +18,4 @@ Plus 支付页新增 `Liberapay · EUR` 按钮，使用欧元图标，打开 <ht
 - 截图检查后已重新启用 Screenshot Protection，并确认 Enabled 状态；已关闭本任务启动的公共虚拟机，保留其配置和数据。
 - F-Droid 相关源码和资源与主 Android 一致；本次未单独构建 F-Droid APK。
 
-构建与跳转证据见 [验证日志](liberapay-device/verification.txt)。
+构建与跳转证据见 验证日志（本地留存）。

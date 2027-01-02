@@ -36,7 +36,7 @@
 
 最终CLI run11两版各16个可靠性场景全部通过：双端修改、离线编辑及真正进程重启、网络恢复、两种冲突选择、较新远端修订拒绝旧授权、双端删除及失败队列恢复、服务器提交后丢回包恢复、上传期间新编辑与迟到确认保护。验收结束82个既存CLI条目的全部持久字段不变；仅两份附件临时URL轮换，独立记录具体差异路径。全量两轮的既存记录检查也通过。最后只读原始与隔离SQLite核对，原40条cipher的所有数据库列完全不变。
 
-完整回执与冻结SHA见同目录 `bitwarden-sync-reliability-325-results.json`、`bitwarden-sync-reliability-325-source.json` 及本前缀的两版设备文本/JVM XML。原始执行日志和带故障注入的本地驱动保留在任务目录，不导出凭据、原始API文档或probe运行数据。
+完整回执与冻结SHA见本地 `bitwarden-sync-reliability-325-results.json`、`bitwarden-sync-reliability-325-source.json` 及本前缀的两版设备文本/JVM XML。原始执行日志和带故障注入的本地驱动保留在任务目录，不导出凭据、原始API文档或probe运行数据。
 
 ## 保留的失败与限制
 

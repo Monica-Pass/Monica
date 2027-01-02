@@ -29,7 +29,7 @@
 
 运行 `:app:assembleDebugAndroidTest -PincludeX86TestAbi --max-workers=2` 成功；设备测试 `diskMergeWithAndWithoutAnActiveListObserver` 通过。测试耗时约 20 秒，包含数据准备及两个场景。测试在 finally 中关闭并删除独立数据库。
 
-日志保存在工作区根目录 `.codex-tasks/dedup-performance-20261007/`：`build.log`、`device.log`、`benchmark.log`。
+日志保存在本地任务目录：`build.log`、`device.log`、`benchmark.log`。
 
 ## 调用链与额外开销
 

@@ -1,3 +1,0 @@
-
-takagi.ru.monica.lansync.NearbyIncrementalTransportTest:..
-takagi.ru.monica.lansync.DeviceAssetStreamingInstrumentedTest:.

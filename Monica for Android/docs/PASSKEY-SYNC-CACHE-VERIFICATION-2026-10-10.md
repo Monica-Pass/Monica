@@ -29,7 +29,7 @@
 
 F-Droid 的已有筛选立即保存测试在排于 Compose 测试之后时出现两次 10 秒等待超时；该测试单独运行通过，保持产品代码和断言不变、改为先执行持久化测试后，两版完整 12 项均通过。原失败日志保留，没有通过增加超时或删除测试掩盖此顺序相关现象；测试框架中的具体顺序影响未进一步定位。
 
-最终日志位于工作区 `.codex-tasks/passkey-page-cache-20261010/`：`main-final-build.log`、`fdroid-final-build.log`、`main-final-device.log`、`fdroid-final-ordered-device.log`。修复前的失败证据为 `main-baseline-device.log`。
+最终日志位于本地任务目录：`main-final-build.log`、`fdroid-final-build.log`、`main-final-device.log`、`fdroid-final-ordered-device.log`。修复前的失败证据为 `main-baseline-device.log`。
 
 设备为已运行的公共 AVD `Monica_Issue136_API_32`（emulator-5554）；直接复用，未新建、启动或停止它。测试使用隔离内存数据库和生成的测试密钥，并恢复筛选设置与屏幕超时。未验证真实云账户的网络同步或系统 Passkey 登录。
 

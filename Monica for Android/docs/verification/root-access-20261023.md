@@ -45,4 +45,4 @@ Root 管理器授予的是系统 Root 能力，命令白名单约束的是 Monic
 
 两版中英文下一版发行说明均已补齐 Root 功能、失败后停用与授权撤销保护。已发布的 1.0.321 归档、fastlane 28.txt、标签和版本配置保持原样；尚未切换新版本。本次仅提交源码、测试与文档；未创建 Release 或额外交付 APK。
 
-详细测试计数及本次源码 SHA-256 见同目录 `root-access-20261023-results.json`。
+详细测试计数及本次源码 SHA-256 见本地 `root-access-20261023-results.json`。

@@ -8,4 +8,4 @@ F-Droid 完整 JVM 1,942 项（1 项跳过）、设备 237 项（1 项跳过）�
 
 主版共享修复重新打包，并通过 **28 项相关 JVM + 40 项设备测试**，无失败或跳过；这不是主版全仓库测试结果。旧 API 35 实验镜像存在未确定根因的崩溃，已用相同 APK 在 API 36 16KB 环境完成上述 Release 对照流程，详情与适用范围见完整报告。
 
-原始记录位于主仓库 `.codex-tasks/20260926-fdroid-verification/`。主版/F-Droid 发行说明与 F-Droid Fastlane 21 已更新。
+原始记录位于主仓库本地任务目录。主版/F-Droid 发行说明与 F-Droid Fastlane 21 已更新。

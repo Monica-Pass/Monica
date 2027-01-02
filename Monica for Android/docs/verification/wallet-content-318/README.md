@@ -16,19 +16,19 @@
 
 普通版回归批次最初为 11/12：测试在输入法收起时点击“添加内容”，未打开预期选项。给测试补充输入法等待后，包含该用例的三个钱包编辑测试全部通过。早期视口外位置比较也已改为先滚动到完整可见位置。一次误重叠的设备运行已取消，不计入通过结果。后续设备批次均串行运行。
 
-结构化结果与 APK 哈希见 [results.json](results.json)。完整构建、失败及复测日志留在工作区 `.codex-tasks/wallet-content-318/`。构建仍有项目原有的废弃 API 等警告。
+结构化结果与 APK 哈希见 `results.json`（本地留存）。完整构建、失败及复测日志留在本地任务目录。构建仍有项目原有的废弃 API 等警告。
 
 ## 实际界面
 
 以下截图均来自原生应用。小屏截图里的粉色字体提示属于 Gboard；即使该提示和键盘同时出现，当前输入与完成按钮仍然可见。
 
-![银行卡内容排序](main-bank-reordered.png)
+银行卡内容排序（本地截图）
 
-![证件内容排序](main-document-reordered.png)
+证件内容排序（本地截图）
 
-![小屏扩展字段与键盘](main-extended-dark-large-keyboard.png)
+小屏扩展字段与键盘（本地截图）
 
-![小屏隐藏字段与键盘](fdroid-custom-dark-large-keyboard.png)
+小屏隐藏字段与键盘（本地截图）
 
 ## 范围
 
@@ -38,4 +38,4 @@
 - 本次验证为 Debug 与 API 32 虚拟机，未运行其他 Android 版本或 Release/R8 测试。
 - 发行说明同步到普通版、F-Droid 和候选的 1.0.318 未发布说明；F-Droid `24.txt` 保持不变。
 
-[本地 M3E Canvas 设计与交互说明](../../design/wallet-content-318/README.md)
+本地 M3E Canvas 设计与交互说明

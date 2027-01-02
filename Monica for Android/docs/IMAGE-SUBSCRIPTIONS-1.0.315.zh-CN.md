@@ -35,7 +35,7 @@
 
 最终构建、故障测试、UI 测试及源码一致性结果见 image-subscriptions-315-verification.json。
 
-[可编辑 M3E Canvas 草图](design/image-subscriptions-315/README.md)。浏览器工具目前认证不可用，在线渲染未验证。
+可编辑 M3E Canvas 草图（本地留存）。浏览器工具目前认证不可用，在线渲染未验证。
 
 ## 最终结果
 

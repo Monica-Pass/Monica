@@ -40,7 +40,7 @@ The portable export fixture uses internal app storage so `adb exec-out run-as` c
 
 ## Reproduction and limits
 
-The main repository's `.codex-tasks/20260926-ime-improvements/raw/` contains `verify.ps1`, `run_database_device.py`, `build-final-verification.log`, `database-device-final.log`, `main-jvm-final.json`, `check_roundtrip_pykeepass.py`, `pykeepass-roundtrip-results.json` and the CLI round-trip scripts/artifacts. The committed instrumentation classes provide the portable regression coverage.
+The local evidence directory contains `verify.ps1`, `run_database_device.py`, `build-final-verification.log`, `database-device-final.log`, `main-jvm-final.json`, `check_roundtrip_pykeepass.py`, `pykeepass-roundtrip-results.json` and the CLI round-trip scripts/artifacts. The committed instrumentation classes provide the portable regression coverage.
 
 Two initial fixture assertions were corrected before the successful 85-test run: the native password payload uses `password_plain`, and the backup warning must be checked in the active locale. Assertions for password content, preserved CLI payloads, backup contents and item counts remain in place.
 

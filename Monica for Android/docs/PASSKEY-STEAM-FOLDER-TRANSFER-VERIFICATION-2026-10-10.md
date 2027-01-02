@@ -24,7 +24,7 @@
 
 使用已运行的公共 AVD `Monica_Issue136_API_32`（Android 32 / x86_64，emulator-5554），未新建或启动虚拟机；测试结束恢复屏幕超时和筛选设置。存储测试使用隔离数据库及生成的测试密钥。未运行 Steam 实网用例，也未验证真实 Bitwarden 云账户或系统 Passkey 登录；这些后端保留既有锁定、Premium、上传验证和同步错误处理。
 
-最终日志位于工作区 `.codex-tasks/transfer-folders-20261010/`：普通版 `main-verified-build.log`、`main-final-package.log`、`main-complete-device.log`；F-Droid `fdroid-build.log`、`fdroid-complete-device.log`。单测统计读取各版 Gradle XML 结果。
+最终日志位于本地任务目录：普通版 `main-verified-build.log`、`main-final-package.log`、`main-complete-device.log`；F-Droid `fdroid-build.log`、`fdroid-complete-device.log`。单测统计读取各版 Gradle XML 结果。
 
 ## 设计与渲染
 

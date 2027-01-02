@@ -1,6 +1,6 @@
 # 自动填充设置与重复填充审计（2026-10-07）
 
-本轮是行为审计：未改变产品实现、版本号或发行说明。临时测试探针与原始证据位于工作区 `.codex-tasks/autofill-audit-20261007/`。历史上已完成的安全修复保持原样。
+本轮是行为审计：未改变产品实现、版本号或发行说明。临时测试探针与原始证据位于本地任务目录。历史上已完成的安全修复保持原样。
 
 ## 结论
 
@@ -95,16 +95,16 @@ F-Droid 设备：上述三种清空/重填路径、保存提示、默认 KeePass
 
 保留的失败尝试：第一次在构建完成前运行得到 0 tests，未计入通过；探针编译遇到非公开 ACTION_AUTOFILL 后改用可观察恢复路径；JUnit 探针返回类型修正为 Unit；WebView 空框未出现长按 Autofill 菜单；原生提交按钮文案大小写修正；使用 Room 写事务没有阻塞读取，改为延迟查询线程后才成功复现默认库清空；OTP 开关会打开系统通知设置，UI 探针需返回应用再继续检查。这些不是已经修复的产品缺陷，也未被抹去。
 
-测试用例源码、每轮日志、APK 哈希、系统状态恢复记录均保留在 `.codex-tasks/autofill-audit-20261007/`。正式记录只截取合成测试的字段状态和请求生命周期，不输出实际用户密码。
+测试用例源码、每轮日志、APK 哈希、系统状态恢复记录均保留在本地任务目录。正式记录只截取合成测试的字段状态和请求生命周期，不输出实际用户密码。
 
 
 可复核证据：
 
-- [普通版键盘、OTP、内联和字段屏蔽回归](autofill-audit-20261007/Main-keyboard-regression-device.log)
-- [F-Droid 五项行为对照](autofill-audit-20261007/Fdroid-repro-final-device.log)
-- [普通版开关存取](autofill-audit-20261007/Main-switches-final-device.log)、[F-Droid 开关存取](autofill-audit-20261007/Fdroid-switches-final-device.log)
-- [设置消费者映射](autofill-audit-20261007/settings-consumers.json)、[JVM 结果](autofill-audit-20261007/jvm-results.json)
-- [系统与服务事件摘要](autofill-audit-20261007/final-trace.txt)
+- 普通版键盘、OTP、内联和字段屏蔽回归（本地留存）
+- F-Droid 五项行为对照（本地留存）
+- 本地记录：普通版开关存取、F-Droid 开关存取
+- 本地记录：设置消费者映射、JVM 结果
+- 系统与服务事件摘要（本地留存）
 
 本轮合计：24 个 JVM 检查；普通版 14 个独立设备用例、F-Droid 6 个独立设备用例完成验证。计数包含确认缺陷的诊断探针，不代表 20 个功能全部正常。早期整轮失败日志中，单个已完成用例按状态码核对；没有把整轮失败计作全部通过。
 

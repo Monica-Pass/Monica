@@ -39,10 +39,10 @@
 
 最终运行结果为 `Main-result.json` 和 `Fdroid-result.json`（各 `completed=true`、`tests=5`），记录所安装应用及测试包的 SHA-256。模拟器测试恢复原 Android 用户及代理设置；任务结束后停止本任务启动的公共 AVD，保留其配置与数据盘。
 
-测试源码：`CxfCredentialCodecTest`、`CredentialExchangeErrorsTest`、`CxfImportUiTest`、`CxfImportCompatibilityInstrumentedTest`。运行日志、测试结果及模拟器截图保存在工作区 `.codex-tasks/cxf-import-fix-20261007/`。
+测试源码：`CxfCredentialCodecTest`、`CredentialExchangeErrorsTest`、`CxfImportUiTest`、`CxfImportCompatibilityInstrumentedTest`。运行日志、测试结果及模拟器截图保存在本地任务目录。
 
 ## 设计与限制
 
-[本地可编辑 M3E Canvas 草图及说明](../design/cxf-import-317/README.md)保留接收分类和密码详情两页设计，源 JSON 和渲染图一并保存。两版原生截图保存在同目录 `main/` 与 `fdroid/`。原生页面继续使用现有滚动容器和操作入口。
+本地可编辑 M3E Canvas 草图及说明保留接收分类和密码详情两页设计，源 JSON 和渲染图一并保存。两版原生截图保存在同目录 `main/` 与 `fdroid/`。原生页面继续使用现有滚动容器和操作入口。
 
 本次未使用真实 Google 密码管理器样本执行系统传输，也没有证明原反馈中的 4 项具体属于哪一类。真实 PRF、Blob 和支付扩展的完整认证能力仍未接入，不能宣称所有 Google Passkey 都已支持。新增原因分类和不含敏感内容的日志可用于后续确认真实反馈。

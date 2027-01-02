@@ -34,7 +34,7 @@ F-Droid main/test APKs and all 18 JVM tests passed in one 15m44s invocation. Its
 
 Reused the public Monica_Issue136_API_32 at port5556 and owned guest13 Monica_LocalNoteBackup325_Test. Stopped it between ordinary tests and the F-Droid build to release memory, then reused the same disk and guest. Final cleanup restored user0, removed only guest13, stopped the owned emulator, and verified preserved users0/10/11/12, AVD registration/config/userdata/qcow2 and unrelated MuMu5554. No application data belonging to another user was cleared.
 
-Adjacent local-note-backup-325-* files contain baseline XML, the initial assertion failure, final JVM summaries/XML, both device runners, frozen source hashes and final results. Full build output and APK hashes remain in .codex-tasks/20261105-onedrive-note-counts/. Ordinary build uses the previously compiled BUILD_TIME label through a local init script; no tasks/checks are skipped. F-Droid uses its normal empty build timestamp. Screenshots and private reporter files are not copied into these reports.
+Local note backup logs contain baseline XML, the initial assertion failure, final JVM summaries/XML, both device runners, frozen source hashes and final results. Full build output and APK hashes remain in the local evidence directory. Ordinary build uses the previously compiled BUILD_TIME label through a local init script; no tasks/checks are skipped. F-Droid uses its normal empty build timestamp. Screenshots and private reporter files are not copied into these reports.
 
 ## Limits
 

@@ -1,6 +1,0 @@
-
-takagi.ru.monica.keepass.KeePassStackContentRegressionTest:..........
-
-Time: 16.617
-
-OK (10 tests)

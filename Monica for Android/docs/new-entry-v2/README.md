@@ -10,7 +10,7 @@
 
 [可编辑 Canvas 索引与预览](canvas/index.md) · [源码研究](source-review.md) · [兼容与性能验收](verification-plan.md)
 
-![分区添加更多与多项状态（M3E Canvas 设计稿）](canvas/01-password-flow.png)
+分区添加更多与多项状态（M3E Canvas 设计稿）（本地截图）
 
 [本轮设计检查记录](design-validation.md)
 

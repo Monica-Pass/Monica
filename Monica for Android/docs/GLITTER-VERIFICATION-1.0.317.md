@@ -62,7 +62,7 @@ F-Droid 的源码构建成功（15 分 31 秒），之后显式重新编译受�
 
 热态列表相对 Sky / Power 约快 46.4 / 46.3 倍。Glitter 三轮热态 p50 为 1.677 / 1.473 / 1.466 ms，p95 为 1.753 / 1.614 / 1.686 ms；不是单个最好成绩。每轮 300 次分页命中，保留标题/页元数据约 3.51 MiB（预算上限 96 MiB）；这不含 KDF 的 512 MiB 工作内存、SQLite 和客户端开销。每轮更新后读取和策略授权的秘密读取均验证成功。
 
-原始逐次样本：[最终 JSONL](verification/glitter-317/glitter-benchmark-acceptance-final.jsonl)。复现：在原生目录运行 `cargo run --release -p mdbx-ffi --example glitter_benchmark -- 3000 3`；精确测量应先构建，再在停止其他本任务负载后直接执行生成的程序。
+原始逐次样本：最终 JSONL（本地留存）。复现：在原生目录运行 `cargo run --release -p mdbx-ffi --example glitter_benchmark -- 3000 3`；精确测量应先构建，再在停止其他本任务负载后直接执行生成的程序。
 
 初版只缓存标题时，热列表中位数约 Glitter 73.57 ms、Sky 73.07 ms、Power 72.62 ms，没有稳定优势；该失败结果保留为 `glitter-benchmark-final.jsonl`（历史文件名中的 final 不代表最终版本）。分页缓存诊断 `glitter-page-benchmark-final.jsonl` 明显改善，但与 Kotlin 编译重叠，因此不作为最终性能结论。两份历史数据与最终数据一起保存。
 
@@ -73,9 +73,9 @@ F-Droid 的源码构建成功（15 分 31 秒），之后显式重新编译受�
 - 原生契约：`mdbx/docs/TIGA-GLITTER.md`；F-Droid 带同源副本。
 - 两版引擎目录中的 `GLITTER_SOURCE_MANIFEST.json` 固定源文件原始 SHA-256、基线提交和可重放补丁。
 - 主版 `MDBX3_RUNTIME_PROVENANCE.json` 与 F-Droid `MDBX3_SOURCE_PROVENANCE.json` 记录当前运行库信息；旧验证留在 `.pre-glitter.json`，不沿用为本次结果。
-- 原始构建/测试日志保留在工作区 `.codex-tasks/glitter-317/`。最终关键结果、失败尝试与性能逐次样本同时保存到本报告旁的 `verification/glitter-317/`，并由 provenance 记录哈希。
+- 原始构建/测试日志保留在本地任务目录。最终关键结果、失败尝试与性能逐次样本保存在本地，并由 provenance 记录哈希。
 - 两版共六个产品 APK 均逐个从压缩包读取 `libmdbx_ffi.so` 计算 SHA-256，确认等于各自构建输入；剥离前后 GNU build ID 一致。详见 `packaged-runtime-acceptance-final.json`。普通版 versionCode 12、F-Droid 24；版本保持 1.0.317（普通版 Debug 附既有每日构建后缀）。
-- 可编辑本地设计及预览见 [设计记录](design/glitter-317/README.md)。生产 `FLAG_SECURE` 不因截图测试关闭。
+- 可编辑本地设计及预览见 设计记录（本地留存）。生产 `FLAG_SECURE` 不因截图测试关闭。
 
 ## 尚需实体手机完成的验收
 

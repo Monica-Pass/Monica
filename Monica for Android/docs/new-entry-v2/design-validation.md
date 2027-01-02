@@ -8,7 +8,7 @@
 - 预览图是 M3E Canvas 设计稿，不是 Android 运行截图。拖拽动效、键盘焦点、TalkBack、Rust 收益与数据库读写留待实施后验收。
 - 本轮没有启动 Gradle/JDK 或 Android 虚拟机，没有构建、安装、付款、提交、推送或修改 CLI/F-Droid 功能代码。
 
-[渲染检查结果](canvas/render-check.json) · [暗色单页](canvas/password-detail.png) · [浅色单页](canvas/password-detail-light.png)
+[渲染检查结果](canvas/render-check.json) · 暗色单页（本地截图） · 浅色单页（本地截图）
 
 ## v2：根据分区多项追加反馈修订
 
@@ -28,7 +28,7 @@
 
 v4 的固定顶栏类型控件已被替换：类型选择是一整行正文选项，放在大标题下；滚动时选择行离开视口，大标题收进顶栏。所有受影响的旧画布同步更新，7 张画布/28 个状态已重新在 M3E Canvas 渲染，文案检查无缺失、页面脚本无错误。
 
-当前预览：[标题下的类型选择](canvas/type-below-title.png)、[滚动后的标题](canvas/collapsed-title.png)。新建统一项目的模板使用相同布局，见 [新方案](../unified-items-v1/README.md)。这次仅更新设计文件；未运行 Android 构建/测试，不将原生动效与布局说成已经实现。
+当前预览：标题下的类型选择（本地截图）、滚动后的标题（本地截图）。新建统一项目的模板使用相同布局，见 [新方案](../unified-items-v1/README.md)。这次仅更新设计文件；未运行 Android 构建/测试，不将原生动效与布局说成已经实现。
 
 ## v6：紧凑居左的选择和追加按钮
 

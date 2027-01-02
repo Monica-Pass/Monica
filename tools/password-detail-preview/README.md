@@ -4,7 +4,7 @@
 
 本目录是单独的 Gradle 根工程，未被 `Monica for Android/settings.gradle` 引用，没有接入正式应用导航或业务逻辑。收藏可切换虚构本地状态；编辑、归档、删除等仅保留预览入口，不写入数据库。早期详情稿中的二维码为占位；独立的 [二维码 / 条形码弹窗](CODE-SHEET.md) 使用可解码的合成码图，两者是独立方案。
 
-从本目录使用现有 Wrapper 构建：`../../Monica\ for\ Android/gradlew -p . :preview:assembleDebug`。Windows PowerShell 使用 `& '../../Monica for Android/gradlew.bat' -p . :preview:assembleDebug`。需要 Android SDK 37、JDK 17 和项目声明的 Gradle/Compose 依赖。可传 `-PpreviewBuildRoot=D:/MonicaEvidence/password-detail-preview/build` 将构建产物直接写到 D 盘。
+从本目录使用现有 Wrapper 构建：`../../Monica\ for\ Android/gradlew -p . :preview:assembleDebug`。Windows PowerShell 使用 `& '../../Monica for Android/gradlew.bat' -p . :preview:assembleDebug`。需要 Android SDK 37、JDK 17 和项目声明的 Gradle/Compose 依赖。可传 `-PpreviewBuildRoot=<absolute-build-path>` 将构建产物写入指定的绝对路径。
 
 ## Android 自动填充下拉菜单
 

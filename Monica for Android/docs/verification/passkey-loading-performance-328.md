@@ -20,7 +20,7 @@ Passkey 认证入口把初始 Room 查询及 credential ID 兼容遍历移到 IO
 
 15 秒是逻辑截止时间，不能硬中断忽略取消的底层 DAO；超时后即使它迟到返回也不能发布记录。本轮慢 DAO 用 latch 包住真实 Room 查询，旧普通和 FD 主线程心跳在 1000 ms 窗口内均未响应且 `query_on_main=true`；新普通观测 5 ms / 9 ms 且 `query_on_main=false`。这是确定性阻塞对照，不是承诺用户登录提速倍数。
 
-最终普通 `passkey-main-green-02` 12/12 通过，runner 288.967 秒；FD `passkey-fd-green-01` 12/12 通过，runner 334.771 秒。分别使用普通 `runtime-main-apk-03`、FD `runtime-fd-apk-02` 的测试包，原始运行回执记录主包 SHA，测试包对应由冻结回执和实际安装顺序核对；没有拿后续笔记测试包代替本轮 Passkey 产物。完整 app/test/source 哈希在 [结果记录](passkey-loading-performance-328-result.json)。最终通过不覆盖先前失败记录，也不称首次整批全绿。
+最终普通 `passkey-main-green-02` 12/12 通过，runner 288.967 秒；FD `passkey-fd-green-01` 12/12 通过，runner 334.771 秒。分别使用普通 `runtime-main-apk-03`、FD `runtime-fd-apk-02` 的测试包，原始运行回执记录主包 SHA，测试包对应由冻结回执和实际安装顺序核对；没有拿后续笔记测试包代替本轮 Passkey 产物。完整 app/test/source 哈希在 结果记录（本地留存）。最终通过不覆盖先前失败记录，也不称首次整批全绿。
 
 12 项覆盖查询响应、Back/Home、锁代、重建、规范化精确选择、删除/重复项拒绝、平台 challenge 不匹配、DAO 失败、逻辑超时，以及显示后删除在签名前重读被拒绝。最后一项反射调用只做负向拒绝验证，不代表完成真实密码/生物认证或成功签名。
 

@@ -14,6 +14,6 @@
 | pageSwitchHotPathsDoNotRunAuthOrBitwardenSyncWorkOnMainThread | 页面切换源码断言 |
 | autofillPasswordSelectionReturnPathDoesNotBlockMainThread | 自动填充源码断言 |
 
-普通版的两项 Bitwarden 测试文件被既有 `bitwarden/` 忽略规则匹配，本次显式纳入版本控制。测试结果详见同目录 `PASSKEY-COMPATIBILITY-20261006.json`；完整构建、测试及基线快照保留于工作区 `.codex-tasks/publish-passkey-317/`。
+普通版的两项 Bitwarden 测试文件被既有 `bitwarden/` 忽略规则匹配，本次显式纳入版本控制。测试结果详见本地 `PASSKEY-COMPATIBILITY-20261006.json`；完整构建、测试及基线快照保留于本地任务目录。
 
 本轮包含 JVM/Robolectric（请求策略和映射使用 API 34）及 Debug 构建，未复测 Android 14 真机系统凭据面板和生物识别硬件交互。

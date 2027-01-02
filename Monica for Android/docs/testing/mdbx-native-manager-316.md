@@ -16,7 +16,7 @@ Both editions passed the final checks:
 | Main | 9 / 9 | 10 / 10 | Production and instrumentation APKs passed |
 | F-Droid | 9 / 9 | 10 / 10 | Production and instrumentation APKs passed |
 
-The final device logs and installed APK SHA-256 records are in `.codex-tasks/20261003-mdbx-native-manager/{Main,Fdroid}-emulator-5554-verified.log[.json]`. The prior active user (0), input/autofill settings and screen timeout were restored. The already running shared AVD remains available. No APK was copied to a delivery directory.
+The final device logs and installed APK SHA-256 records are in the local evidence directory. The prior active user (0), input/autofill settings and screen timeout were restored. The already running shared AVD remains available. No APK was copied to a delivery directory.
 
 The native fixture starts from a CLI-authored vault containing an unknown custom type, API-token schema versions 1 and 7, login schema version 9 and real synthetic attachments. Thirteen additional object categories contain multiple credentials, multiple passwords, OTP data, nested unknown objects, booleans, nulls and a high-precision decimal. All 17 objects are renamed and reopened; object type, schema version, collection, JSON values and attachment bytes must remain unchanged. Stale revisions must be rejected, and repeated browsing must not create commits.
 

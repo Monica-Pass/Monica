@@ -43,4 +43,4 @@ Android 基准仍为 `90005c8c608c952093a4522ffa507a562e2e39a4`。按顺序应�
 
 默认运行 `MdbxCliContractInstrumentedTest` 无需外部准备。动态往返由 CLI `scripts/check_android_contract.py` 驱动，参数和示例见 CLI 文档 `docs/mdbx-review-fixes-2026-09-28.md`。测试只使用合成凭据，输出与损坏负例位于独立目录。
 
-本机完整日志在 `C:/Users/joyins/Desktop/Monica-all/mdbx-cli-review-evidence-20260928`，包括 `FIX-RESULTS.json`、`fix-core-tests.log`、两版 `fix-*-build-tests.log`、`fix-*-device-*.log`、`fixed-*-return`、`fixed-source-verification.json` 和 `fixed-fdroid-normalization.json`。该目录是本地证据，不是安装包交付目录。
+构建、设备测试及源文件校验记录由维护者在本地保存。

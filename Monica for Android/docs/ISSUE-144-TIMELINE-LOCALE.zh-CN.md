@@ -27,4 +27,4 @@
 - 复用公共 `Monica_Issue136_API_32`（API 32 / x86_64）；未复测用户的实体 Android 15 设备，未执行本轮 Release/R8 构建。
 - 两版源码与各自候选一致；相较此前接入记录，本轮只变更日期资源、测试入口可见性和新增测试。F-Droid 1.0.315 / versionCode 22 元数据检查通过。
 
-本地证据位于工作区 `.codex-tasks/issue-144-timeline-315/`：`red-test-results.xml`、两版构建和设备日志、`validation-final.json`。下载的用户原始日志仅保存在该工作区任务目录中，不复制到仓库文档。
+本地证据位于本地任务目录：`red-test-results.xml`、两版构建和设备日志、`validation-final.json`。下载的用户原始日志仅保存在该工作区任务目录中，不复制到仓库文档。

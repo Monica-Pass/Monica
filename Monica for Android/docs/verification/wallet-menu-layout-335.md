@@ -21,4 +21,4 @@ Verified 2026-12-12 in the ordinary and canonical F-Droid editions.
 
 MuMu API 35/x86_64, isolated debug package IDs, synthetic data in task-owned Android user 15. No user database was opened. This does not establish physical-device/OEM/R8 coverage. The test user was removed (the first immediate removal failed; a forced stop followed by removal succeeded), user 0 and the original 454x454 display override were restored, and MuMu remains running.
 
-Detailed logs, build results, source/APK hashes and storage records are local in `.codex-tasks/20261212-wallet-menu-shift`; images and the four unique final acceptance APKs are in `D:/MonicaEvidence/20261212-wallet-menu-shift`. Reused incremental build directories and original failure logs are retained. No installer delivery or release publication.
+Logs, package hashes and screenshots were retained locally.

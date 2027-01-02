@@ -30,7 +30,7 @@
 - The name-utils page is a name-splitting demonstration rather than an ordinary form; no suggestion is expected or claimed. HTTP Basic Authentication is unsupported by this GitHub Pages fixture. No website backend sign-in or submission was tested.
 - An earlier sweep stopped after Chrome's GPU-channel timeout. Interrupted/invalid snapshots were rerun where needed, not counted as successful cases. The host driver also waits for a new document and for asynchronous authentication/fill completion.
 
-- Follow-up summary contains 84 selection attempts across 18 input pages: 80 returned a selected entry, and 4 offered no suggestion (the name utility plus three pre-filled password entry points). Selection is not itself a correctness assertion. Dynamic card expiry, three textarea entry points, single-line addresses and password-only retries were checked against actual resulting values. See [machine-readable observations](wallet-profile-fields-20261016-results.json).
+- Follow-up summary contains 84 selection attempts across 18 input pages: 80 returned a selected entry, and 4 offered no suggestion (the name utility plus three pre-filled password entry points). Selection is not itself a correctness assertion. Dynamic card expiry, three textarea entry points, single-line addresses and password-only retries were checked against actual resulting values. See machine-readable observations (local only).
 - A first request after emulator inactivity also exceeded Android's service response timeout during class verification; a subsequent request succeeded. This report does not claim cold-start timing is guaranteed on all devices.
 
 ## Scope and evidence

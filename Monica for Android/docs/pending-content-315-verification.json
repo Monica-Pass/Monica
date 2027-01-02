@@ -2,7 +2,7 @@
   "version": "1.0.315-unreleased",
   "recordedAt": "2026-09-30T19:28:38.203569+08:00",
   "status": "passed",
-  "device": "Monica_Issue136_API_32 / emulator-5554 / Android32 / x86_64",
+  "device": "Android32 / x86_64 emulator",
   "editions": {
     "main": {
       "buildLogSha256": "9ac1a98f602b75e0c27a5d1375047fd4cc3b6be419441bcc6d549b9d5ff5d2b4",
@@ -266,7 +266,7 @@
     "hostTests": 59,
     "lateFailureRerun": 1,
     "checksums": {
-      "library": "C:\\Users\\joyins\\Desktop\\Monica-all\\.codex-tasks\\pending-content-315\\native-composite-move\\source\\target\\debug\\deps\\mdbx_ffi.dll",
+      "library": "target/debug/deps/mdbx_ffi.dll",
       "profile": "mdbx2-uniffi-bindings-v1",
       "status": "compatible",
       "uniffi_contract_version": 30,

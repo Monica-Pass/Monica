@@ -45,6 +45,6 @@ F-Droid 的 333 发行只提供源码。[商店索引](https://f-droid.org/api/v
 
 1. 两版唯一在 333 通过、在 334 失败的同名方法是 `MdbxAutofillReaderTest#urlRulesDistinguishMissingFromInvalidAndDuplicateMetadata`。按上面的兼容约定，分别验证「完全一致的副本可读」与「冲突或损坏的副本拒绝」，不能简单删除负向断言。
 2. 两版各有三条 UI 改动行上的 Compose 资源诊断：码图预览错误提示、复制反馈、设置页安全分析的无障碍标签。另有受信任浏览器保存失败反馈与旧报告无法一一配对。应检查系统语言或配置改变时文案是否刷新。F-Droid 的两条致命翻译错误也须单独处理。
-3. 对照[本仓全部 lint 错误位置](release-acceptance-334-lint.tsv)和结构化结果中的每个失败方法，继续处理权限、API 级别、界面和存储检查。清单保留同一行上的多条诊断；「落在改动行」不是引入原因。任何产品或测试修正都要在新候选上重新验证。
+3. 对照本仓全部 lint 错误位置（本地留存）和结构化结果中的每个失败方法，继续处理权限、API 级别、界面和存储检查。清单保留同一行上的多条诊断；「落在改动行」不是引入原因。任何产品或测试修正都要在新候选上重新验证。
 
-这是 MuMu API 35 的合成数据验收，未覆盖物理 ARM 设备、所有 OEM、真实用户库、真实 Bitwarden/NodeWarden 账号、F-Droid 商店签名或在线自动更新发现。产品代码与本轮验收记录独立。完整的逐项 JVM 名称、lint 规则/变化行、APK 摘要和签名在 [结构化结果](release-acceptance-334-results.json) 中。
+这是 MuMu API 35 的合成数据验收，未覆盖物理 ARM 设备、所有 OEM、真实用户库、真实 Bitwarden/NodeWarden 账号、F-Droid 商店签名或在线自动更新发现。产品代码与本轮验收记录独立。完整的逐项 JVM 名称、lint 规则/变化行、APK 摘要和签名在 结构化结果（本地留存） 中。

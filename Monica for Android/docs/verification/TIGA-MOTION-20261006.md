@@ -11,7 +11,7 @@
 - 读取当前触感设置；减少动画时星光静止、切档立即完成，拖动仍然跟手。后台停止星光循环。
 - 保留四档含义、键盘和 RTL 支持；远端创建仍只有 Sky、Multi、Power 三档。
 
-设计使用[本地 M3E Canvas 草图](../design/tiga-motion-317/README.md)，原始布局保存在该目录的 `canvas.json`。
+设计使用本地 M3E Canvas 草图，原始布局保存在该目录的 `canvas.json`。
 
 ## 最终验证
 
@@ -33,9 +33,9 @@
 
 ## 证据与复现
 
-本地日志目录：工作区 `.codex-tasks/tiga-motion-317/`。
+本地日志目录：本地任务目录。
 
-可随文档保存的[最终验证清单](TIGA-MOTION-20261006.json)包含两版的安装包及源码哈希、测试时间和数量。
+最终验证清单（本地留存）包含两版的安装包及源码哈希、测试时间和数量。
 
 - `main-final-build.log` / `fdroid-final-build.log`：最终构建与 JVM 测试。
 - `main-final-motion.log` / `fdroid-final-motion.log`：最终设备回归。
@@ -48,11 +48,11 @@
 ./gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests '*MdbxTigaModeAvailabilityTest' -PincludeX86TestAbi --console=plain
 ```
 
-设备回归运行器：`.codex-tasks/tiga-motion-317/run-android.ps1`，`ExpectedTests=16`，分别传入 `Edition=main` 和 `Edition=fdroid`。测试类为 `MdbxTigaSliderTest` 及 `MdbxLayoutReachabilityTest` 的 `allSixProductionFormsKeepSubmissionVisibleWithLargeText`、`remoteGlitterIsUnavailableWhileSkyMultiPowerRemainSelectable`、`glitterCreateUsesPasswordKeyAndAllowsExternalDirectoryWithoutExtraAuthorization`。
+设备回归运行器：本地任务目录，`ExpectedTests=16`，分别传入 `Edition=main` 和 `Edition=fdroid`。测试类为 `MdbxTigaSliderTest` 及 `MdbxLayoutReachabilityTest` 的 `allSixProductionFormsKeepSubmissionVisibleWithLargeText`、`remoteGlitterIsUnavailableWhileSkyMultiPowerRemainSelectable`、`glitterCreateUsesPasswordKeyAndAllowsExternalDirectoryWithoutExtraAuthorization`。
 
-普通版最终测试包生成的[点击过渡预览](../design/tiga-motion-317/main/click-transition.gif)和[两档之间按住滑块](../design/tiga-motion-317/main/held-between-detents.png)已检查。GIF 来自受控测试时钟的截图序列，首尾有展示停留时间，不作为实际帧率或性能基准。
+普通版最终测试包生成的点击过渡预览和两档之间按住滑块已检查。相关材料仅在本地留存。GIF 来自受控测试时钟的截图序列，首尾有展示停留时间，不作为实际帧率或性能基准。
 
-F-Droid 同样保留最终包的[点击过渡预览](../design/tiga-motion-317/fdroid/click-transition.gif)及[跟手截图](../design/tiga-motion-317/fdroid/held-between-detents.png)。普通版、F-Droid 和两个候选副本的 1.0.317 未发布说明已更新，F-Droid fastlane 24 中英文说明均未超过 500 字符。
+F-Droid 同样保留最终包的点击过渡预览及跟手截图。相关材料仅在本地留存。普通版、F-Droid 和两个候选副本的 1.0.317 未发布说明已更新，F-Droid fastlane 24 中英文说明均未超过 500 字符。
 
 虚拟机验证了触感调用、去重和设置响应；真实手机的马达手感尚未实测。
 

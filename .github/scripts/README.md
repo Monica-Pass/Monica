@@ -1,5 +1,13 @@
 # 脚本说明
 
+## 提交前隐私检查
+
+在仓库根目录运行 `python -I -B .github/scripts/check_privacy.py`，检查 Git 暂存区中新增、改名或修改的文件。加 `--all` 可按 GitHub Actions 的方式检查整个暂存区。脚本使用 Python 3 标准库和 Git，命中时只打印文件名和类别。
+
+本地可将 [pre-commit](../hooks/pre-commit) 复制到 `git rev-parse --git-path hooks` 返回的目录，并确保文件可执行。已有钩子时将检查命令并入原脚本。使用自定义 `core.hooksPath` 时请在对应目录安装。
+
+验证报告保留复现条件、结果和限制。旧报告提到的原始日志、哈希清单、设备输出和截图保存在本地。公开测试样例使用合成数据。检查覆盖常见凭据格式、个人目录、会话标识和原始验证产物，图片和原生库需另行复核。
+
 ## README 自动更新脚本（爱发电）
 
 `update_afdian_sponsors.py` 从爱发电开放接口读取支持者和订单数据，并更新项目根目录 `README.md` 中的 `afdian-sponsors` 标记区块。

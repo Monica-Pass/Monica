@@ -16,7 +16,7 @@
 
 图标沿用当前应用的笑脸锁、黄色钥匙和四色点缀，转换为无位图嵌入、无外部链接、无脚本的矢量版本。图标自身带深色背景，`icon_light` 和 `icon_dark` 使用相同资源。PNG 只供人工预览，不写入资料库条目。
 
-![矢量图标预览](monica-pass-preview.png)
+![矢量图标预览](monica-pass.svg)
 
 ## Telegram 显示为什么还需要等待
 
@@ -34,7 +34,7 @@ Monica 已在注册响应中发送自身 AAGUID。本次补充的是公开品牌
 - 四份 Android 注册实现中的 16 字节 AAGUID 均与条目 UUID 一致；原有 Android 运行时代码未修改。
 - 仅资料库专用副本创建了提交与 PR，未把 Monica 主仓库的其他未提交工作上传。
 
-本地证据：工作区 `.codex-tasks/passkey-provider-registry/validation.json`、`pr-body.md` 和专用 `upstream/` 副本。
+本地证据：本地任务目录、`pr-body.md` 和专用 `upstream/` 副本。
 
 ## 参考
 
@@ -42,4 +42,4 @@ Monica 已在注册响应中发送自身 AAGUID。本次补充的是公开品牌
 - [Telegram Passkey 数据字段](https://core.telegram.org/constructor/passkey)
 - [Telegram 列表渲染实现](https://github.com/DrKLO/Telegram/blob/dc780e81ed1261c369c27870e8e0999a1eb0b600/TMessagesProj/src/main/java/org/telegram/ui/PasskeysActivity.java)
 - [上游资料格式与贡献说明](https://github.com/passkeydeveloper/passkey-authenticator-aaguids)
-- [本地可编辑品牌草图](../design/passkey-registry-brand/README.md)
+- 本地可编辑品牌草图

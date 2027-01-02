@@ -57,4 +57,4 @@
 
 仅公共 API32/x86_64 AVD、合成数据、隔离包、debug 测试签名；没有真实用户库、其他 API/OEM/实体设备、正式发行签名或真实远端账号验收。只卸载本任务在 user 0 安装的 8 个隔离包，核对原用户 0/10/11/12/14、其他包、字号/密度/输入法均保留；核验 SHA 后删除两份自有公有备份及 UI 转储，私有合成加密备份留本地。停止原任务启动的公共 AVD，配置/注册文件 SHA 不变、原数据盘保留。详细清理见结果 JSON。没有提交、推送、打标签、发布或交付 APK。
 
-结果：[local-manager-folders-328-result.json](local-manager-folders-328-result.json)。原始成功/失败回执、构建日志、测试源码、mapping、合成加密备份与完整 UI 记录留在本地任务 `20261114-local-manager-folders-328`。
+结果：`local-manager-folders-328-result.json`（本地留存）。原始成功/失败回执、构建日志、测试源码、mapping、合成加密备份与完整 UI 记录留在本地任务 `20261114-local-manager-folders-328`。

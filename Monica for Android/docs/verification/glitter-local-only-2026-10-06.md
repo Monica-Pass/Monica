@@ -32,7 +32,7 @@
 | 旧模式原生同步 / F-Droid API 32 | 1/1 通过，61.377 秒；覆盖 Sky / Multi / Power 的读取、重开与同步 |
 | 最终真实 UI | F-Droid API 32：14/14 通过，30.494 秒；Pixel 6：24/24 通过，49.576 秒（布局、四档/三档滑块、剪贴板保护） |
 
-原始证据保存在项目根 `.codex-tasks/glitter-cli-onedrive/`，包括 `local-only-*-build*.log`、`local-only-packaged-runtime.json` 及对应设备 `.log` / `.log.json`。所有凭据和数据库均为隔离的合成测试数据；没有读取或记录用户账号密码。
+原始证据保存在项目根本地任务目录，包括 `local-only-*-build*.log`、`local-only-packaged-runtime.json` 及对应设备 `.log` / `.log.json`。所有凭据和数据库均为隔离的合成测试数据；没有读取或记录用户账号密码。
 
 旧模式回归使用真实原生数据库和隔离内存传输，不冒充本轮真实云服务验收。所有设备测试均无失败/跳过，APK 哈希在安装后核对；本轮不进行 Glitter 云上传。
 
@@ -59,4 +59,4 @@
 
 设备收尾：Pixel 6 上删除了本任务合成的旧密钥文件与诊断 XML，主机对应临时密钥已删除；卸载本任务新增的独立原生引擎测试包，保留 Monica 用户应用及数据。公共 AVD 已停止，内存大小仅用临时启动参数，未改保存配置。全部 runner 的应用用户/屏幕超时恢复检查为 true。
 
-界面使用本地 M3E Canvas 更新并检查，编辑链接与草图在 [设计说明](../design/glitter-317/README.md)。
+界面使用本地 M3E Canvas 更新并检查，编辑链接与草图在 设计说明（本地留存）。

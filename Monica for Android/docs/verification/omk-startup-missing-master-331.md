@@ -73,6 +73,6 @@
 
 ## 证据与清理
 
-公开摘要见同目录 `omk-startup-missing-master-331-results.json`。私有原始记录保存在工作区 `.codex-tasks/20261121-omk-startup-recovery/`，包括各阶段 runner 输出、UI 节点、诊断日志、路由、文件哈希及清理回执；不随本报告公开原库、密钥或私有归档。
+公开摘要见本地 `omk-startup-missing-master-331-results.json`。私有原始记录保存在本地任务目录，包括各阶段 runner 输出、UI 节点、诊断日志、路由、文件哈希及清理回执；不随本报告公开原库、密钥或私有归档。
 
 清理前已将本轮合成应用数据和导出 ZIP 归档并核验 tar 可读：9,260,544 字节，275 项。OMK 作用范围精确恢复原四项，`injector.toml` 与 `config.toml` SHA-256 均与开始一致。切回用户 0，仅删除本轮 13/14/15，包注册与初始集合一致；adbd 恢复 uid 2000，仅停止本轮启动的实例 1 和 ADB 15064，原实例 0 保持运行。所有原用户、模块、配置和数据盘保留。

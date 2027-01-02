@@ -39,7 +39,7 @@ checks used `--rerun-tasks`. The final launcher adjustment preserves symlink
 filenames; native tasks were rerun afterward, without repeating unchanged
 Kotlin/R8 work. Artifact hashes and launcher source hashes are in the companion
 JSON. Local raw logs and executable probes are retained under
-`.codex-tasks/rust-release-build-320/` in the parent workspace.
+the local evidence directory.
 
 ## Scope and limits
 

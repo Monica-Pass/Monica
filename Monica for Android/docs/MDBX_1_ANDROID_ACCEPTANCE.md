@@ -21,15 +21,15 @@
 git diff --check -- "Monica for Android/app/src/main/java/takagi/ru/monica" "Monica for Android/app/src/main/res" "Monica for Android/app/src/test/java/takagi/ru/monica/repository/MdbxAndroidIntegrationGuardTest.kt"
 ```
 
-已在 `Pixel_Fold_API_35` 模拟器上通过：
+在 PowerShell 中将 `ANDROID_HOME` 指向 Android SDK，并将 `ANDROID_SERIAL` 设为目标模拟器序列号。以下命令已在 `Pixel_Fold_API_35` 模拟器上通过：
 
 ```powershell
-& 'D:\AndroidSDK\platform-tools\adb.exe' -s emulator-5554 shell am instrument -w -r -e class takagi.ru.monica.repository.MdbxVaultStoreInstrumentedCompatibilityTest takagi.ru.monica.test/androidx.test.runner.AndroidJUnitRunner
+& "$env:ANDROID_HOME/platform-tools/adb.exe" -s $env:ANDROID_SERIAL shell am instrument -w -r -e class takagi.ru.monica.repository.MdbxVaultStoreInstrumentedCompatibilityTest takagi.ru.monica.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 结果：`OK (4 tests)`。
 
-说明：默认 PATH 中的 `C:\Windows\System32\adb.exe` 无法启动 daemon；设备验收应优先使用 `D:\AndroidSDK\platform-tools\adb.exe`。`connectedDebugAndroidTest` 当前在 UTP 安装阶段报 `List of APKs is empty`，但手动安装 debug APK 与 androidTest APK 后，instrumentation 测试本身已通过。
+说明：使用 Android SDK 自带的 adb。`connectedDebugAndroidTest` 当前在 UTP 安装阶段报 `List of APKs is empty`，但手动安装 debug APK 与 androidTest APK 后，instrumentation 测试本身已通过。
 
 `MdbxAndroidIntegrationGuardTest` 覆盖：
 

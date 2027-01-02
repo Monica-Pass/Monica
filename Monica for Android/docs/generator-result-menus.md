@@ -7,7 +7,7 @@
 - GPG：保留已有点击卡片／三点打开复制、导出、创建条目的菜单。
 - 从生成器打开的普通密码编辑页和 GPG 编辑页使用独立全屏 Dialog，隔离宿主刷新 FAB，草稿保持内存状态。使用现有编辑器和保存路径。
 
-[可编辑 M3E Canvas](design/ssh-generator-actions-m3e.md)
+可编辑 M3E Canvas（本地留存）
 
 ## 验证
 
@@ -15,10 +15,10 @@ Debug 应用和测试包构建通过。公共 Android 32 x86_64 虚拟机、320d
 
 SSH 本次菜单实现复制公钥、指纹、私钥；文件导出和从 SSH 结果创建条目尚不在该菜单中。GPG 原有导出操作保留。
 
-- [实际密码页面菜单](generator-menus-device/password-menu-page.png)
-- [SSH 菜单](generator-menus-device/generator-menus/ssh-menu.png)
-- [PIN 菜单](generator-menus-device/generator-menus/pin-menu.png)
-- [首轮设备日志](generator-menus-device/device-initial.log)
-- [用户名草稿最终测试](generator-menus-device/draft-final.log)
+- 实际密码页面菜单（本地截图）
+- SSH 菜单（本地截图）
+- PIN 菜单（本地截图）
+- 首轮设备日志（本地留存）
+- 用户名草稿最终测试（本地留存）
 
 本轮验证 Debug 包；未重建 Release 或 F-Droid 包。之前 GPG 的 R8 保留规则保持不变。测试没有新增或更改生产数据库格式。

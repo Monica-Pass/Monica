@@ -26,12 +26,10 @@ Steam 列表筛选已复用密码与 Passkey 页的 `UnifiedCategoryFilterChipMe
 
 首轮扩展回归纠正了遗留源码断言：它们仍期待旧的 Steam 表版本、旧传输方法与独立菜单。实际迁移、源记录保留、目标写入失败与复制独立性另由行为测试覆盖。首轮设备测试有三处脚本预期不符；修正 KeePass 路径显示文本及共用菜单展开控件后，四项界面测试重跑全部通过，其余六项存储／恢复用例已在首轮通过。F-Droid 在最终代码和脚本上一次执行十项设备用例全部通过。
 
-本地日志位于工作区 `.codex-tasks/steam-folder-filter-20261010/`：`main-verified-build.log`、`main-device-rebuild.log`、`main-first-device.log`、`main-ui-verified-device.log`、`fdroid-build.log`、`fdroid-verified-device.log`。
+本地日志位于本地任务目录：`main-verified-build.log`、`main-device-rebuild.log`、`main-first-device.log`、`main-ui-verified-device.log`、`fdroid-build.log`、`fdroid-verified-device.log`。
 
 ## 同步与发布记录
 
 相同改动已应用于普通版、F-Droid 及两个集成候选目录；采用增量同步，保留候选原有的其他界面差异。两个候选目录未单独打包。四份未发布说明均补充中英文条目。普通版保持 1.0.318／12，F-Droid 构建版本保持 1.0.318／25；F-Droid 新改动写入下一版说明，已发布归档及 fastlane 25.txt 未修改。未发布、未上传安装包。
 
 本地 M3E Canvas 草图 JSON、分享链接和设备截图保存在普通版 `docs/design/steam-folder-filter-20261010/`，分享链接为该目录下 `canvas-url.txt`，使用 `http://127.0.0.1:5186/`。已检查草图及真实 Compose 菜单渲染；这些文件均只保留本地，本记录不嵌入截图。
-
-已按用户授权向浏览器插件会话 `01a10669-d865-7bd3-8328-d3a8db40211e` 发送最新筛选行为及此前 Passkey／Steam 传输规则，供插件继续对齐。

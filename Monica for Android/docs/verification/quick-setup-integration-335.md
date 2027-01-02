@@ -27,6 +27,6 @@ These results cover MuMu API 35/x86_64 Debug and synthetic data, not a new R8 bu
 
 ## Local evidence and cleanup
 
-Scripts, original failures, hashes and compact results: .codex-tasks/20261212-quick-setup-integration. Four distinct final application/test APKs and local captures: D:/MonicaEvidence/20261212-quick-setup-integration. Shared incremental builds were reused on F:.
+Build logs, hashes, packages and captures were kept locally.
 
 Only the task-created Android user 14 was removed; the original owner and 454x454 display override were restored. Initial immediate user removal failed; explicit stop followed by removal succeeded. MuMu remains running. Final packages are unique and needed for this acceptance; no extra delivery copy was created. Protected prior evidence and unknown historical files were retained.

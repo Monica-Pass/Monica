@@ -27,6 +27,6 @@ EntryContentPanel 的原生 Dialog 属于 LazyColumn 子项。输入框获得焦
 - 测试使用内存数据库与合成内容。测试脚本曾因在非主线程调用列表测量触发测试环境错误，已改为 Dispatchers.Main 后重新确认基线；这里仅保存修正后的有效结果。
 - 生产代码没有新增诊断日志；窗口采样只在测试中运行。
 
-结果见本目录 baseline-ui.log、baseline-repeat-ui.log、fixed-ui.log 与 window-trace.txt。
+基线和修复后的设备日志、窗口跟踪记录均保存在本地。
 
 仍需用户机型与系统版本，并在相同设备上回测，确认原录屏中的闪烁是否完全消失。

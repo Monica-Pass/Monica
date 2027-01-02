@@ -24,9 +24,9 @@
 
 ## 证据与清理
 
-- [结构化结果](indonesian-turkish-331-results.json)
-- [最终设备回执](indonesian-turkish-331-device.txt)
-- [JVM 方法清单](indonesian-turkish-331-jvm.txt)
+- 结构化结果（本地留存）
+- 最终设备回执（本地留存）
+- JVM 方法清单（本地留存）
 - 主 APK SHA-256：`5776775594402edc31c497f5c3b7aa835e08cca7b053e936bddb083047cf3d4d`
 - 测试 APK SHA-256：`93cb605a62125ed605824033906fa747bc8f84a61c91568a8f2957cfadd3a441`
 

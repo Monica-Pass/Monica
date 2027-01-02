@@ -42,6 +42,6 @@
 
 此前公共 AVD 空间不足导致的中断已解决：按用户授权扩容原数据盘，复用同一台 Android32 x86_64 AVD 并保留数据，无需新建 AVD。历史失败与中断仍保留在验证 JSON 的历史记录中，不计为通过。
 
-已有真实渲染截图见 [编辑面板](design/qr-template-315/template-editor.png)、[生成二维码](design/qr-template-315/template-generated-qr.png) 和 [深色大字体错误状态](design/qr-template-315/template-error-dark-large-text.png)。本轮另外通过两版 MDBX 本机真实 WebDAV 附件／移动／冲突同步；未执行真实 OneDrive 服务测试，不能以此证明所有云端模板流程通过。
+真实渲染截图覆盖编辑面板、生成二维码 和 深色大字体错误状态。相关材料仅在本地留存。本轮另外通过两版 MDBX 本机真实 WebDAV 附件／移动／冲突同步；未执行真实 OneDrive 服务测试，不能以此证明所有云端模板流程通过。
 
-证据与兼容性边界见 [模板验证记录](qr-template-315-verification.json) 和 [最终整体验证](pending-content-315-verification.json)。保留[可编辑 Canvas 草图](design/qr-template-315/canvas.json)，以后通过本地 M3E Canvas 使用。
+证据与兼容性边界见模板验证记录和 [最终整体验证](pending-content-315-verification.json)。保留可编辑 Canvas 草图，以后通过本地 M3E Canvas 使用。

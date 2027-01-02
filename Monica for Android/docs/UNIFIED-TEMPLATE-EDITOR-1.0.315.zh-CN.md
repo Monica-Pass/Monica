@@ -23,7 +23,7 @@ Wi-Fi、SSH、API Key 和 GPG 复用密码页的图标／标题、按需内容�
 
 ## 设计与边界
 
-- [可编辑 M3E Canvas](design/unified-template-editor-315/README.md) 使用现成表单、列表和按钮组件。网站／网址为独立完整圆角。密码详情直接复用卡包 `WalletStackCard`／`WalletStackBrowser`／`WalletStackOverlayHost`，没有新增第二套卡叠实现。已检查真实原生截图；在线 Canvas 因连接器报 `unsupported Codex auth method: apikey` 无法渲染。
+- 可编辑 M3E Canvas（本地留存） 使用现成表单、列表和按钮组件。网站／网址为独立完整圆角。密码详情直接复用卡包 `WalletStackCard`／`WalletStackBrowser`／`WalletStackOverlayHost`，没有新增第二套卡叠实现。已检查真实原生截图；在线 Canvas 因连接器报 `unsupported Codex auth method: apikey` 无法渲染。
 - 内嵌技术块使用完整页面及共用核心编辑组件，公共附件和其他内容归父项目；不递归嵌套另一套“添加内容”。原生 API Token 的附件 owner 及带资产卡片复制仍待接入，相关入口隐藏，不宣称与密码模板完全同能力。
 - 本次未执行真实 WebDAV／OneDrive 跨设备往返。用户新报 MDBX＋WebDAV 无操作显示未同步，按要求留到这轮编辑器收尾之后排查。
 - 所有更改归入 1.0.315 未发布说明；本轮未提交、推送或发布。

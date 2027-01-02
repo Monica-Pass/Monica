@@ -49,7 +49,7 @@ Encrypted archive upload/download/decrypt round trips passed through local HTTP 
 
 Both Debug and R8-minified Release builds completed. The x86_64 release outputs were copied/signature-wrapped with the standard local debug key **only for the isolated smoke test**, then cover-installed over the recovered fixtures. Both real `MainActivity` flows accepted the fixture master password and opened the vault with its native token visible; the crash log was empty. No production signing, upload or release publication was performed. The ordinary R8 build emitted Kotlin-metadata compatibility warnings but completed successfully; this run does not claim that all unrelated application code paths were exercised under R8.
 
-Native screenshots: [recovery error](../design/local-vault-recovery-316/main-local-recovery-error.png), [large-text dark screen](../design/local-vault-recovery-316/fdroid-secure-startup-dark.png). Editable local design: [Canvas source](../design/local-vault-recovery-316/canvas.json), [local editor URL](../design/local-vault-recovery-316/canvas-url.txt).
+Local screenshots cover recovery errors and the dark theme with large text. Editable local design: Canvas source (local only), local editor URL.
 
 ## Backup findings fixed during the corpus test
 

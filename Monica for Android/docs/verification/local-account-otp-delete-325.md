@@ -40,7 +40,7 @@
 
 ## 证据与环境
 
-本地任务目录：.codex-tasks/20261105-local-project-edit/。原始用户日志含无关私有历史，不复制进仓库；用户截图和测试图片不入库。本报告旁已同步同名前缀的负向、旧格式和两版最终 API32 文本回执、两版 JVM JSON 汇总、源码 SHA256 与完成记录；原始日志和 XML 留在本地任务/构建目录。
+原始用户日志含无关私有历史，不复制进仓库；用户截图和测试图片不入库。本地保留了同名前缀的负向、旧格式和两版最终 API32 文本回执、两版 JVM JSON 汇总、源码 SHA256 与完成记录；原始日志和 XML 留在本地任务/构建目录。
 
 复用公共 Monica_Issue136_API_32，保留原盘；本任务启动 emulator-5556 并创建 guest14 Monica_LocalProject325_Test。原用户 0/10/11/12 和无关 MuMu emulator-5554 保留。最终已核对 guest14 名称后切回 user0，停止并移除本任务 guest14，确认原用户 0/10/11/12 保留；只停止本任务启动的 emulator-5556。最终 ADB 仍列出原 MuMu emulator-5554，公共 AVD 注册、配置及 userdata/qcow2 数据盘保留。
 

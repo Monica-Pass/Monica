@@ -8,7 +8,7 @@
 - Google Play services：`26.33.32 (190800-974685114)`。
 - JDK 17；使用现有隔离构建目录，生成 arm64-v8a、armeabi-v7a、x86_64 Debug APK。
 - 数据和账号均为合成测试夹具。测试结束只清理各自创建的记录、数据库、附件和密钥引用。
-- 详细日志与原生截图保存在工作区 `.codex-tasks/credential-exchange-import-20260915/`。
+- 详细日志与原生截图保存在本地任务目录。
 
 ## 检查范围
 
@@ -71,7 +71,7 @@ KDBX 和 MDBX 检查读取真实落盘内容；Bitwarden 检查调用实际加�
 
 ## 2026-09-16 互操作修复补充
 
-本次针对用户报告的系统交接失败单独检查，没有重跑或重新累计上面的 19 个数据库与 UI 场景。证据保存在 `.codex-tasks/credential-exchange-interop-20260916/`。
+本次针对用户报告的系统交接失败单独检查，没有重跑或重新累计上面的 19 个数据库与 UI 场景。证据保存在本地任务目录。
 
 已证实的根因：AndroidX 的无扩展名传输文件由 FileProvider 推断为 `application/octet-stream`，而原导出 Activity 仅声明 `content` scheme。旧 Debug 18 在 Google 的真实选择器中可见，但选中后 Google 进程报 `ActivityNotFoundException`；使用 SDK 实际 URI 的回归同样无法解析到导出 Activity。补充 MIME 过滤器后，该回归在 Debug 19 通过，独立应用选中 Monica 后能进入包含接收方、来源数据库和“Verify and export”的导出页面。这里只验证到身份验证前的页面，没有向测试应用导出已有保险库数据。
 
@@ -87,7 +87,7 @@ KDBX 和 MDBX 检查读取真实落盘内容；Bitwarden 检查调用实际加�
 
 AndroidX 注册、Google 运行时预检、独立新测试包在系统选择器中的双向可见性均已观察到。因此当前环境的故障不能归结为“Monica 一律被 Google 包名白名单阻止”，但这些证据不证明所有设备或服务端开放批次都相同。用户手机上的原始导入失败没有在本环境复现；仍需使用新包的错误分类核对，不能把本次合成传输当作 Google／Bitwarden／1Password 真实账号互传验收。
 
-交付包保存在 `.codex-tasks/credential-exchange-interop-20260916/apk/Monica-Android-arm64-v8a-1.0.311-26091612-19.APK`，通过 APK v2 签名校验。SHA-256：
+交付包保存在本地任务目录，通过 APK v2 签名校验。SHA-256：
 
 ```text
 44BDE3AA52DEBA6951D84C682FDF09D18444A75D822A965C2B756E7AE65EF7E9
@@ -97,7 +97,7 @@ AndroidX 注册、Google 运行时预检、独立新测试包在系统选择器�
 
 用户后续日志显示，混淆后的版本在 `REGISTER` 和 `IMPORT` 两处均报 `PROVIDER_CONFIGURATION`，尚未读取待导入数据。实际 Release 的 Manifest 保留了 SDK 适配类名，但 R8 已将 `ProviderEventsApiProviderPlayServices` 整类删除；因此 `ProviderFactory` 的反射加载失败。此前 Debug 不启用混淆，未覆盖这个差异。
 
-修复在 `app/proguard-rules.pro` 中仅保留该类及公开的 `Context` 构造函数，完整规则见实现文档。没有关闭 Release 压缩，没有更改 Passkey 签名、计数、私钥或目标数据库映射。证据保存在 `.codex-tasks/credential-exchange-release-discovery-20260916/`。
+修复在 `app/proguard-rules.pro` 中仅保留该类及公开的 `Context` 构造函数，完整规则见实现文档。没有关闭 Release 压缩，没有更改 Passkey 签名、计数、私钥或目标数据库映射。证据保存在本地任务目录。
 
 本次验证区分三个层次：
 
@@ -107,7 +107,7 @@ AndroidX 注册、Google 运行时预检、独立新测试包在系统选择器�
 
 完整 Release 包的导入页面未完成本轮操作，公共 AVD 的既有 Monica 主密码不可用；本轮没有重置它。上面的同 SDK 运行对比与完整 APK 检查用于锁定这次初始化缺陷，不能替代用户真机或 Google／Bitwarden／1Password 真实账号迁移验收。前述数据库导入回归没有在本轮重复执行或累计。
 
-交付的是启用 R8 和资源压缩、使用既有 Debug 签名的 Release 验证包；不是普通 Debug 构建。路径为 `.codex-tasks/credential-exchange-release-discovery-20260916/apk/Monica-Android-arm64-v8a-1.0.311-26091612-20.APK`，APK v2 签名检查通过，SHA-256：
+交付的是启用 R8 和资源压缩、使用既有 Debug 签名的 Release 验证包；不是普通 Debug 构建。路径为本地任务目录，APK v2 签名检查通过，SHA-256：
 
 ```text
 AF6FF08BCE8C2948597B8699D9D2500EF6C7C77C9E2AD845C7B51F30A76BE44D

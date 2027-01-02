@@ -8,7 +8,7 @@
 - 正常列表保留 Next，实际卡片边缘间距为 8dp；删除了原先叠加的第二份 Spacer。
 - 隐藏当前验证码时同时遮罩下一组，复制返回完整原始码。
 
-[可编辑 M3E Canvas](design/authenticator-card-layout-m3e.md)
+可编辑 M3E Canvas（本地留存）
 
 ## 修复原因
 
@@ -25,8 +25,8 @@ Debug 应用和测试包构建通过（15 分 31 秒）。公共 API 32 x86_64�
 现有回归覆盖普通字号和大字号的等高、142dp 外框、当前码完整、下一组缩小与隐藏、空账号自然上移、复制及隐私遮罩，并直接测量生产列表的间距与菜单操作。设备复用 Monica_Issue136_API_32，不新建 AVD。
 
 
-- [普通字号](authenticator-final-device/authenticator-tile-1.0-1.png)
-- [1.3 倍字号：缩小预览](authenticator-final-device/authenticator-tile-1.3-1.png)
-- [1.5 倍字号：隐藏预览](authenticator-final-device/authenticator-tile-1.5-1.png)
+- 普通字号（本地截图）
+- 1.3 倍字号：缩小预览（本地截图）
+- 1.5 倍字号：隐藏预览（本地截图）
 
 F-Droid 已同步共享源码、测试和设计记录；未单独构建 F-Droid 二进制包。构建和设备日志保留在本机 `.codex-tmp/authenticator-adaptive-{build,device,interaction-retry}.log`。

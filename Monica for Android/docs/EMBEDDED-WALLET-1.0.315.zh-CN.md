@@ -17,7 +17,7 @@
 
 ## 验证范围
 
-最终构建、单元测试、设备测试、APK 哈希和源文件哈希见同目录 `embedded-wallet-315-integration-verification.json`。设备测试使用公共 API 32 模拟器，保留现有数据和显示设置。
+最终构建、单元测试、设备测试、APK 哈希和源文件哈希见本地 `embedded-wallet-315-integration-verification.json`。设备测试使用公共 API 32 模拟器，保留现有数据和显示设置。
 
 覆盖：完整文件字节、重复保存、两个目标密码、删除来源后读取、真实卡面图片解码、未知字段、Markdown 图片引用、Local/KeePass/MDBX 延后发布、完整银行卡/笔记编辑器，以及密码页面选择副本和打开独立详情。
 
@@ -25,4 +25,4 @@
 
 ## 设计与页面
 
-保留 [可编辑 M3E Canvas 及草图](design/embedded-wallet-315/README.md)。页面复用原生完整编辑器与 CardFaceArtwork；测试图片在 `docs/design/embedded-wallet-315/native/`。字体缩放为测试设备原有的 1.5，使用测试资料，不含真实用户数据。
+保留 可编辑 M3E Canvas 及草图（本地留存）。页面复用原生完整编辑器与 CardFaceArtwork；测试图片在 `docs/design/embedded-wallet-315/native/`。字体缩放为测试设备原有的 1.5，使用测试资料，不含真实用户数据。

@@ -28,9 +28,9 @@
 
 ## 设计与测试
 
-[本地 M3E Canvas 草图](http://127.0.0.1:5186/live-updates-315.html)；可编辑源与完整分享链接保存在 [design/live-updates-315](design/live-updates-315)。通知最终由系统绘制，草图用于检查信息层级、权限行和操作状态。
+[本地 M3E Canvas 草图](http://127.0.0.1:5186/live-updates-315.html)；可编辑源与完整分享链接保存在 design/live-updates-315（本地留存）。通知最终由系统绘制，草图用于检查信息层级、权限行和操作状态。
 
-验证记录见 [live-updates-315-verification.json](live-updates-315-verification.json)，包含实际安装 APK 的 SHA-256、测试结果、源码摘要和系统提升标记。
+验证记录见 `live-updates-315-verification.json`（本地留存），包含实际安装 APK 的 SHA-256、测试结果、源码摘要和系统提升标记。
 
 | 验证 | 普通版 | F-Droid |
 | --- | --- | --- |
@@ -42,7 +42,7 @@
 
 API 32 覆盖通知复制、替换、关闭、到期、权限入口按版本隐藏，以及真实表单下拉填充、输入法内联填充、关闭 OTP 通知后的正常填充。API 36.1 覆盖真实系统提升、权限页面跳转和通知生命周期；设备指纹为 `google/sdk_gphone64_x86_64/emu64xa:16/BE4B.251210.005/14574095:userdebug/dev-keys`。普通版另通过早期 API 36 的四项普通通知回退测试，该结果不算作实况提升验证。
 
-代表性系统截图：[OTP](design/live-updates-315/main-qpr2-live-updates-otp-api36.png)、[顺序复制](design/live-updates-315/fdroid-qpr2-live-updates-smart-copy-api36.png)、[权限管理](design/live-updates-315/main-qpr2-live-updates-permissions-api36.png)、[Android 12 回退](design/live-updates-315/main-live-updates-smart-copy-api32.png)。系统决定是否显示状态条胶囊及其外观，不能据此保证所有厂商设备均显示相同的“灵动岛”。
+代表性系统截图：OTP、顺序复制、权限管理、Android 12 回退。相关材料仅在本地留存。系统决定是否显示状态条胶囊及其外观，不能据此保证所有厂商设备均显示相同的“灵动岛”。
 
 测试环境中发现并解决了三类问题，保留原始失败记录：API 36.1 默认图形路径使系统 SurfaceFlinger 在 Monica 启动前崩溃，复用该 AVD 并启用 `-gpu swiftshader -feature Minigbm,Vulkan` 后恢复；Espresso 3.6.1 调用已移除的系统方法，只升级测试依赖到 Espresso 3.7.0／AndroidX test ext-junit 1.3.0；初次 API 32 截图后读取剪贴板丢失焦点，补充恢复窗口焦点后完整回归通过。截图还会等待系统通知内容出现，避免将展开动画前的画面当成通知截图。
 

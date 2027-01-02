@@ -44,7 +44,7 @@ Windows、JDK 17、项目 Gradle Wrapper，串行执行两次完整 `:app:assemb
 | x86_64 | `f52d74248b129a4e0569376bef23d18b24b1305796935ac4e2c108791f0e5323` |
 | arm64-v8a | `9fcf0b124f31528452c7613bdcb0be05c2a22b6acae27d3fa678762925c9e404` |
 
-构建脚本 SHA-256：`60be72e90695a575945c71bc30f894b69d70b1e08f55bedac960b8c0f4aa1a5d`。生成 BuildConfig SHA-256：`370054c2d5e368bef6f515a1e35203ff169d358ba25d3c5aece5bcdfb9c7dcd3`。结构化结果见 [stable-debug-build-328-result.json](stable-debug-build-328-result.json)，完整命令与原始日志保留在本地任务证据中。
+构建脚本 SHA-256：`60be72e90695a575945c71bc30f894b69d70b1e08f55bedac960b8c0f4aa1a5d`。生成 BuildConfig SHA-256：`370054c2d5e368bef6f515a1e35203ff169d358ba25d3c5aece5bcdfb9c7dcd3`。结构化结果见 `stable-debug-build-328-result.json`（本地留存），完整命令与原始日志保留在本地任务证据中。
 
 ## 验证边界
 

@@ -66,4 +66,4 @@
 - `mdbx-native-editor-328-device.txt`：两版最终设备 runner 原文。
 - `mdbx-native-editor-328-rust.txt`：原生测试原文。
 - `mdbx-native-editor-328-guard-baseline.json`：历史源码断言失败与 HEAD 对照。
-- 本地任务 `.codex-tasks/20261117-mdbx-native-editor-328/` 保留原始失败日志、映射、源输入清单及完整升级探针；安装包只作为本地验证证据保存。
+- 本地任务目录保留原始失败日志、映射、源输入清单及完整升级探针；安装包只作为本地验证证据保存。

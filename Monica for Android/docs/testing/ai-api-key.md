@@ -19,11 +19,11 @@ The database tests use synthetic temporary vaults. Bitwarden requests go to the 
 2. Bitwarden's old non-empty fallback restored an API Key's cleared website. API Key synchronization now accepts empty URLs and recognizes the type when updating older password projections.
 3. A failed second destination could leave a successful first copy. The API Key editor retains its draft and stable replica identity across retries and checks the number of completed destinations.
 
-Initial and final test logs are retained under `.codex-tasks/20260926-ai-api-key/raw/` at the main repository root. A first test-source compile error and two test-harness assumptions (locale and Android 13 clipboard extras) were corrected before the final successful run. This is focused feature validation, not a claim that the entire repository test suite passed.
+Initial and final test logs are retained under the local evidence directory. A first test-source compile error and two test-harness assumptions (locale and Android 13 clipboard extras) were corrected before the final successful run. This is focused feature validation, not a claim that the entire repository test suite passed.
 
 ## Design and synchronization
 
-See [editable M3E Canvas design and native screenshots](../design/ai-api-key-m3e.md). English, Simplified Chinese and Traditional Chinese strings are included; other locales use the default strings.
+See editable M3E Canvas design and native screenshots (local only). English, Simplified Chinese and Traditional Chinese strings are included; other locales use the default strings.
 
 The task's source/test/resource changes and documentation are synchronized to F-Droid while preserving its existing differences. Both release notes and F-Droid Fastlane `21.txt` are updated (English 485 characters, Chinese 410). Historical `20.txt` is unchanged. **F-Droid was not built or functionally tested**, as requested.
 

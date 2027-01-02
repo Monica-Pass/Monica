@@ -43,4 +43,4 @@
 
 本轮不重复运行已确认存在第三方检测器迁移异常的全量 lint；此前限制见 `design/content-editor/FINAL-VALIDATION-1.0.315.md`。
 
-证据索引：工作区 `.codex-tasks/local-otp-integrity-315/validation.json` 保存 JVM 计数与设备 APK 身份；`source-audit.json` 保存本轮源文件哈希、未删除原文件和 main HEAD 未变的核对结果。详细构建/设备日志位于 `.codex-tasks/experimental-final-315/local-otp-*` 及 `*-localotp*-device.log`。负向测试日志中有预期失败，应以最终 verified 日志为验收结果。
+证据索引：本地任务目录保存 JVM 计数与设备 APK 身份；`source-audit.json` 保存本轮源文件哈希、未删除原文件和 main HEAD 未变的核对结果。详细构建/设备日志位于本地任务目录 及 `*-localotp*-device.log`。负向测试日志中有预期失败，应以最终 verified 日志为验收结果。

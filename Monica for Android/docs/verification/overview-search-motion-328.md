@@ -21,4 +21,4 @@
 
 恢复原用户0及原动画倍率0.5，只移除自有用户10。立即删除第一次失败，确认用户停止后重试成功，原用户保留。本任务启动的MuMu2已停止，数据盘及公共AVD配置保留，预先运行的Canvas服务保留。无提交、推送、标签、发布或APK交付。
 
-详细构建、测试回执和SHA见同目录 `overview-search-motion-328-evidence.json`；原始日志另存本地任务目录。
+详细构建、测试回执和SHA见本地 `overview-search-motion-328-evidence.json`；原始日志另存本地任务目录。

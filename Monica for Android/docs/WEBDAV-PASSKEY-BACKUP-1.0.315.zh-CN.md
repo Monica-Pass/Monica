@@ -28,7 +28,7 @@
 
 测试只插入并清理 UUID 标识的测试条目和测试密钥，上传测试使用实例内配置，不修改设备保存的 WebDAV 设置。失败备份在联网上传之前被阻止。本轮使用假的远端客户端捕获真实加密上传产物，没有连接真实 WebDAV 服务，也没有取得用户实际数据库。
 
-最终两版构建及设备结果、APK 哈希记录见同目录 `webdav-passkey-315-verification.json`。共享测试设备为 `Monica_Issue136_API_32`，复用原有运行实例。
+最终两版构建及设备结果、APK 哈希记录见本地 `webdav-passkey-315-verification.json`。共享测试设备为 `Monica_Issue136_API_32`，复用原有运行实例。
 
 ## 后续诊断
 

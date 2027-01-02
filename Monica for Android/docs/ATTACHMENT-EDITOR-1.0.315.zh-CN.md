@@ -9,7 +9,7 @@
 
 ## 设计
 
-[可编辑 Canvas 草图与原生截图](design/attachment-editor-315/README.md)。在线 Canvas 被保存的浏览器权限阻止，未绕过限制，保留组件化 JSON 和分享链接。原生渲染单独检查。
+可编辑 Canvas 草图与原生截图（本地留存）。在线 Canvas 被保存的浏览器权限阻止，未绕过限制，保留组件化 JSON 和分享链接。原生渲染单独检查。
 
 ## 验证
 

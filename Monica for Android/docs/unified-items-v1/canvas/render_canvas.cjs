@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { chromium } = require('C:/Users/joyins/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const { chromium } = require('playwright');
 const base = __dirname;
 const previous = path.resolve(base, '../../new-entry-v2/canvas');
 const onlyBoard = process.argv[2];

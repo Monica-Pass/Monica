@@ -37,4 +37,4 @@
 
 复用公共 Monica_Issue136_API_32。仅使用本任务创建的隔离访客与合成q输入；最终恢复原用户、移除自有访客并停止本轮启动的AVD，保留公共配置、数据盘和其他用户。未清主用户数据、提交、推送、发布或交付APK。
 
-同目录 `ime-key-haptics-323-tests.txt` 保留负向与最终设备记录，`ime-key-haptics-323-checks.txt` 保留构建/单元/哈希及实际窗口请求证据。原始系统dump与截图只在本地任务目录，不入库。
+本地记录 `ime-key-haptics-323-tests.txt` 保留负向与最终设备记录，`ime-key-haptics-323-checks.txt` 保留构建/单元/哈希及实际窗口请求证据。原始系统dump与截图只在本地任务目录，不入库。

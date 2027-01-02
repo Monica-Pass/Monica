@@ -51,7 +51,7 @@ AOSP Android 14 的 `BackgroundActivityStartController.checkBackgroundActivitySt
 | Gboard 分步密码候选与保存 | 候选等待超时，未到保存；最终两次相同 | 通过 |
 | 无 instrumentation、进程冷启动、Gboard 手动填写后的系统保存 → 验证 → 编辑页 | 通过 | 通过 |
 
-本轮只重建测试 APK，复用前序已构建安装的主 APK，没有新增主程序或 Release 构建。两版保存 Service、保存 Activity 和最终测试源码三文件哈希一致。早期失败、最终执行与外部冷启动结果保存在同目录 `autofill-hyperos-save-323-api32.txt`，构建/哈希/清理结果保存在 `autofill-hyperos-save-323-checks.txt`。
+本轮只重建测试 APK，复用前序已构建安装的主 APK，没有新增主程序或 Release 构建。两版保存 Service、保存 Activity 和最终测试源码三文件哈希一致。早期失败、最终执行与外部冷启动结果保存在本地记录 `autofill-hyperos-save-323-api32.txt`，构建/哈希/清理结果保存在 `autofill-hyperos-save-323-checks.txt`。
 
 ## 故障机下一步
 

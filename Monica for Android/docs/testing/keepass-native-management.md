@@ -43,7 +43,7 @@ The final JVM selection was:
   --tests 'takagi.ru.monica.ui.*Totp*'
 ```
 
-The device run selected these three classes through `takagi.ru.monica.test/androidx.test.runner.AndroidJUnitRunner`. Local reproduction options, final logs and synthetic encrypted artifacts are retained under the main repository's `.codex-tasks/20260925-kdbx-native-compatibility/raw/`:
+The device run selected these three classes through `takagi.ru.monica.test/androidx.test.runner.AndroidJUnitRunner`. Local reproduction options, final logs and synthetic encrypted artifacts are retained under the local evidence directory:
 
 - `verify_main_kdbx.ps1` and `management-final-build-3.log`.
 - `final-jvm-results.json` and `management-device-final-2.log`.
@@ -53,5 +53,5 @@ An additional broader run included `MultiPasswordSaveRegressionGuardTest`: 355/3
 
 The reporter's original database and live cloud-provider accounts were unavailable. Testing uses synthetic encrypted fixtures and MockWebServer, not a claim of every third-party plugin or KeePassDX feature being covered. F-Droid receives the same task source changes, dependency declaration, release notes and design/test records. Its previously deferred validation completed on 2026-09-26, including additional native-content fixes and independent Release file reads; see the [F-Droid follow-up report](fdroid-1.0.314-verification.md). Earlier unrelated variant edits are preserved.
 
-Design: [editable M3E Canvas and rendered draft](../design/keepass-native-management-m3e.md).
+Design: editable M3E Canvas and rendered draft (local only).
 References: [KeePass placeholders](https://keepass.info/help/base/placeholders.html), [field references](https://keepass.info/help/base/fieldrefs.html), and KeePassDX OtpEntryFields / OtpElement source. Local custom fields use `{S:Name}`; `REF` target `O` is unsupported by KeePass itself and remains search-only.

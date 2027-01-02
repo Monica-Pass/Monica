@@ -11,13 +11,13 @@
 
 合计 126 项，两版分别运行相同覆盖；中间重跑不累计。最后的预填字段修正已包含在两版最终安装包及全部 45 项设备回归中。验收范围为上述 API 32 x86_64 AVD 上的 Debug 构建；实体手机及 Release 构建未在本轮测试。
 
-完整构建与历次回归记录保留在工作区 `.codex-tasks/glitter-add-password/`。可随文档查看的证据：
+完整构建与历次回归记录保留在本地任务目录。可随文档查看的证据：
 
-- [最终结果与 APK 校验记录](glitter-creation-20261006/results.json)
-- [普通版设备日志](glitter-creation-20261006/main-final-acceptance.log)、[F-Droid 设备日志](glitter-creation-20261006/fdroid-acceptance.log)
-- [普通版耗时](glitter-creation-20261006/main-timing.log)、[F-Droid 耗时](glitter-creation-20261006/fdroid-timing.log)
-- [普通版小屏大字体](glitter-creation-20261006/main-small-large-text.png)、[F-Droid 小屏大字体](glitter-creation-20261006/fdroid-small-large-text.png)
-- [本地 M3E Canvas 可编辑设计及源文件](../design/glitter-317/README.md)
+- 最终结果与 APK 校验记录（本地留存）
+- 本地记录：普通版设备日志、F-Droid 设备日志
+- 本地记录：普通版耗时、F-Droid 耗时
+- 普通版小屏大字体（本地截图）、F-Droid 小屏大字体（本地截图）
+- 本地 M3E Canvas 可编辑设计及源文件
 
 保存按钮在 320dp 宽、560dp 高、1.8 倍字体的布局中保持可见并成功保存。测试结束恢复 Android 用户和屏幕超时。本任务修改的源文件通过 `git diff --check`，资源 XML 可解析，两版对应修复已核对，保留各自功能差异；42 个源文件的 SHA-256 在最终构建后未变化。普通版、F-Droid、候选版的 1.0.317 未发布说明及 F-Droid changelog 已更新，未修改已发布历史。
 
@@ -41,7 +41,7 @@
 - 新增公开入口测试：当前筛选、显式目标、文件夹、外部文件、显式普通本地目标、混合目标、缺失数据库、旧凭据、锁屏草稿、页面重建、失效文件夹、小屏大字体、会话复用。
 - 既有真实 Glitter 两因子、原生 CRUD、加密备份、外部文件与生命周期测试；原生登录/附件编辑与复制保护回归。
 - JVM 会话缓存、普通副本隔离与 Glitter 凭据策略测试。
-- 日志位于工作区 `.codex-tasks/glitter-add-password/`。`red-confirmed.log` 为三项预期失败的修复前回归；`red-diagnostics.log` 包含相同保存异常与耗时。
+- 日志位于本地任务目录。`red-confirmed.log` 为三项预期失败的修复前回归；`red-diagnostics.log` 包含相同保存异常与耗时。
 - 初次 `red-public-screen.log` 的失败是测试尚未适配两种保存按钮布局，不作为业务复现证据。
 
 ### 设备回归范围

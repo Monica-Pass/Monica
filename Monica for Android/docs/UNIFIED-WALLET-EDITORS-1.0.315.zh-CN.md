@@ -32,7 +32,7 @@
 
 ## 记录
 
-- [可编辑本地 Canvas 草图](design/unified-wallet-editors-315/README.md)
-- [实际渲染概览](design/unified-wallet-editors-315/android-overview.jpg)
+- 可编辑本地 Canvas 草图
+- 实际渲染概览（本地留存）
 - `unified-wallet-editors-315-verification.json`：构建、设备测试及源码校验信息。
-- 工作区 `.codex-tasks/unified-wallet-editors-315/` 保留构建、设备测试、启动日志和本次修改前快照。
+- 本地任务目录保留构建、设备测试、启动日志和本次修改前快照。

@@ -20,13 +20,13 @@
 - 两版冷启动成功；测试前后各 27 张 Room 表的行数和内容指纹完全一致，没有遗留测试记录或改写既有数据。
 - 普通版的 13 项结果由主套件与修正测试定位后的两项复跑合并确认。旧回归测试在大字体下假定三行同时可见，且自动定位未避开悬浮按钮；按对应显示条件验证，并修正滚动／异步等待步骤。初始诊断失败日志保留，不代表最终状态。
 
-证据目录：工作区 `.codex-tasks/copy-card-picker-315/`。普通版最终结果 `main-verified-results.json`、`main-final-device.log`、`main-copy-ui-verified.log`；F-Droid `fdroid-final-device.log`、`fdroid-large-font.log`；数据比对 `data-check/comparison.json`，冷启动 `cold-start.log`。原始数据库快照仅留在本地任务目录，不放入文档或提交。
+证据目录：本地任务目录。普通版最终结果 `main-verified-results.json`、`main-final-device.log`、`main-copy-ui-verified.log`；F-Droid `fdroid-final-device.log`、`fdroid-large-font.log`；数据比对 `data-check/comparison.json`，冷启动 `cold-start.log`。原始数据库快照仅留在本地任务目录，不放入文档或提交。
 
 ## 设计与截图
 
-[可编辑本地 M3E Canvas 草图](design/copy-card-picker-315/README.md)
+可编辑本地 M3E Canvas 草图
 
-![普通版实际渲染](design/copy-card-picker-315/android-preview.png)
+普通版实际渲染（本地留存）
 
 原始深浅主题截图位于 `docs/design/copy-card-picker-315/android/`，F-Droid 截图位于同目录下 `fdroid/`。
 

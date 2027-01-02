@@ -22,6 +22,6 @@
 
 ## 证据与边界
 
-[设备测试记录与 APK 身份](keepass-mixed-315-verification.json) 保存每次运行前后核对的应用及测试包哈希。新增测试位于 `KeePassNativeCompatibilityInstrumentedTest`。详细日志位于共享工作区 `.codex-tasks/experimental-final-315/*-keepassmixed-device.log`。
+设备测试记录与 APK 身份（本地留存） 保存每次运行前后核对的应用及测试包哈希。新增测试位于 `KeePassNativeCompatibilityInstrumentedTest`。详细日志位于共享本地任务目录。
 
 本次验证覆盖原生文件读取、兼容投影与编辑保存模型，没有重新执行整个 UI 测试集、Release 构建或全量 lint。页面列表的备注筛选条件另经源码核查，未发现按非空备注隐藏通行密钥的逻辑。普通版和 F-Droid 的 1.0.315 发行说明已同步记录本次复核，未将它描述为新功能或新增运行时修复。

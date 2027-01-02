@@ -9,6 +9,6 @@
 - 复用 API 32 公共 AVD、隔离用户 10。首次 F-Droid 检查遇到用户切换未稳定，未开始用例；重新运行通过。结束核对前台用户 0、键盘、自动填充与无障碍设置均恢复，未清除数据。
 - 未另测 Android 26 真机或重跑全量备份。截图已检查浅色、深色、大字体；不以这些测试宣称全部设备验证完成。
 
-[本地 Canvas 及原生截图](design/totp-compact-315/README.md)。工作区 `.codex-tasks/totp-compact-315/verification.json` 和日志保留构建、安装包 SHA-256 与设备测试证据。
+本地 Canvas 及原生截图。本地任务目录和日志保留构建、安装包 SHA-256 与设备测试证据。
 
 先完成验证器后，已在后续独立改动移除自动填充设置分割线，详见 `design/autofill-no-dividers-315/README.md`。没有提交、推送或发布版本。

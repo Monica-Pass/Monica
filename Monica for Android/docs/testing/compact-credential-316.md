@@ -6,6 +6,6 @@
 
 参考本地 Keyguard 的 FlatDropdownLayout/FlatItemLayout 和 popup 布局。可编辑设计在 ../design/compact-credential-316/canvas.json；本地链接 http://127.0.0.1:5186/compact-credential.html 。
 
-测试包含触点两次点击的实际屏幕坐标变化、菜单边界、复制回调、大字体复制/显隐、旧单账号、附加账号的全部密码行及保存重开。详细构建/测试记录保存在工作区 .codex-tasks/20261003-compact-credential-detail/ 。未修改存储模型。
+测试包含触点两次点击的实际屏幕坐标变化、菜单边界、复制回调、大字体复制/显隐、旧单账号、附加账号的全部密码行及保存重开。详细构建/测试记录保存在工作区 本地任务目录。未修改存储模型。
 
 最终结果：普通版、F-Droid均打包成功，各5项设备测试通过；公共API32模拟器用户与系统设置已恢复。

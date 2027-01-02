@@ -24,7 +24,7 @@ The running public Android 32 x86_64 AVD `Monica_Issue136_API_32` was reused. Ex
 
 Builds compiled changed sources while reusing existing BuildConfig identities. Versions remain 1.0.323 (ordinary code12, F-Droid code30). No minified Release or physical-device run was added. Root bilingual release notes and F-Droid fastlane 30 were updated. No commit, push, release, or APK delivery was performed.
 
-Companion evidence: `plus-payment-confirmation-323-build-evidence.json` and each flavor's `plus-payment-confirmation-323-*-device.txt`.
+Local evidence: `plus-payment-confirmation-323-build-evidence.json` and each flavor's `plus-payment-confirmation-323-*-device.txt`.
 
 ## Localization completion — 2026-10-30
 

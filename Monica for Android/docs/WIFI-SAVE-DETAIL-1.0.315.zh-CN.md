@@ -23,11 +23,11 @@
 
 ## 设计与截图
 
-[本地 M3E Canvas 可编辑草图](design/wifi-save-detail-315/README.md)
+本地 M3E Canvas 可编辑草图
 
-- [新建页](design/wifi-save-detail-315/wifi-editor.png)
-- [详情页](design/wifi-save-detail-315/wifi-detail.png)
-- [Wi-Fi 二维码](design/wifi-save-detail-315/wifi-detail-qr.png)
-- [真实系统 Wi-Fi 设置](design/wifi-save-detail-315/wifi-system-settings.png)
+- 新建页（本地留存）
+- 详情页（本地留存）
+- Wi-Fi 二维码（本地留存）
+- 真实系统 Wi-Fi 设置（本地留存）
 
-构建、复现与设备测试原始日志在工作区 `.codex-tasks/wifi-save-detail-315/`，`verification.json` 记录源文件 SHA-256、测试 APK SHA-256 和恢复设置情况。
+构建、复现与设备测试原始日志在本地任务目录，`verification.json` 记录源文件 SHA-256、测试 APK SHA-256 和恢复设置情况。

@@ -8,12 +8,12 @@
 
 ## 设计与验证
 
-[可编辑 Canvas 草图与访问说明](design/password-detail-m3e-315/README.md)。在线 Canvas 受已保存的浏览器权限限制，没有绕过，也没有把在线渲染计为已验证。采用本地已有组件文档制作草图，并检查 Android 原生截图。
+可编辑 Canvas 草图与访问说明（本地留存）。在线 Canvas 受已保存的浏览器权限限制，没有绕过，也没有把在线渲染计为已验证。采用本地已有组件文档制作草图，并检查 Android 原生截图。
 
-原生截图：[卡片堆叠](design/password-detail-m3e-315/main-wallet-stack-large.png)、[附件轮播](design/password-detail-m3e-315/main-carousel-large-dark.png)、[字段分组](design/password-detail-m3e-315/main-fields-large-light.png)。
+原生截图：卡片堆叠、附件轮播、字段分组。相关材料仅在本地留存。
 
 普通版及 F-Droid 均构建成功，各通过 9 项 Android 32 设备测试：真实加密图片缩略图/预览、远端图片不自动下载、轮播滑动/重试入口/忙碌状态/动态列表、字段菜单、堆叠顺序与收起、完整字段弹层、实际密码详情页的个人/地址内容、保护字段重新遮蔽、窄屏大字体复制与菜单。APK 哈希在测试前后核对，使用合成数据，清理本次夹具并保留公共虚拟机。
 
 本次未改动远端传输协议，未把这组 UI 回归描述为新的真实 WebDAV/Bitwarden 服务器验证。
 
-验证记录：[password-detail-m3e-315-verification.json](password-detail-m3e-315-verification.json)。未提交或推送。
+验证记录：`password-detail-m3e-315-verification.json`（本地留存）。未提交或推送。

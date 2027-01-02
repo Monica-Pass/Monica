@@ -25,7 +25,7 @@ On MuMu API 35 / x86_64, the final Debug APK passed **49 distinct device methods
 
 The actual Release upgrade from `1.0.334-26120512-99` to `1.0.334-26120812-91` used the same isolated package and test signing certificate, without uninstalling or clearing data between versions. Android app ID 10098 and first-install time were unchanged. The original master password unlocked the upgraded vault and the old record's username/password were revealed successfully. A subsequent edit saved correctly. Importing the old encrypted backup reported **1 imported, 0 skipped, 0 failed**; account grouping then displayed both the edited and restored passwords under the edited title. Both values remained readable after cold restart. A new record was created in that cold process, saved and reopened; a second cold process read the new record and both restored/edited passwords. Process IDs changed from 24732 to 25697 to 26173.
 
-See [structured results and hashes](pr201-transfer-review-334-results.json), [focused device receipt](pr201-transfer-review-334-final-focused.txt), [transfer receipt](pr201-transfer-review-334-final-transfer-regressions.txt) and [editor receipt](pr201-transfer-review-334-final-editor.txt). Tests use synthetic data only. Real user databases and the previously supplied WebDAV account were not used. UI XML and the encrypted synthetic backup remain local; they are not committed.
+Structured results, hashes and device test logs were retained locally. Tests use synthetic data only. Real user databases and the previously supplied WebDAV account were not used. UI XML and the encrypted synthetic backup remain local; they are not committed.
 
 Failures retained during this review:
 

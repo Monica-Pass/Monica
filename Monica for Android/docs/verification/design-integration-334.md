@@ -25,7 +25,7 @@ All runs below used synthetic data on MuMu, Android 15 (API 35), x86_64. Release
 | Reopened settings after cold unlock, 960 × 400 and 1.5× text | Passed | Passed |
 | In-place minified upgrade, backup restore and cold read | Passed | Passed |
 
-The change covers 78 implementation/resource/test paths per edition. 72 match across editions after newline normalization; the others preserve variant differences, including the absence of OneDrive in F-Droid. 308 new values across 22 configuration folders were checked per edition. Detailed class counts and build identities accompany this report in `design-integration-334-results.json`.
+The change covers 78 implementation/resource/test paths per edition. 72 match across editions after newline normalization; the others preserve variant differences, including the absence of OneDrive in F-Droid. 308 new values across 22 configuration folders were checked per edition. Detailed class counts and build identities are retained locally in `design-integration-334-results.json`.
 
 One additional change updated the adaptive test's post-unlock expectation from the old permanent input to the search button. The updated test source compiled in both variants. The last row of that scenario was exercised separately using ADB against the same app binaries: start searching, stop the isolated app, unlock the new process and reopen Settings in landscape with 1.5× text. Both showed the button and no input until search opens. This separate check is not included in the count of 72, and the entire historical resize suite was not rerun.
 

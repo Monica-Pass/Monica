@@ -8,4 +8,4 @@ Keys are hidden by default. Copy uses Monica's sensitive clipboard behavior. Edi
 
 The existing native MDBX API Token feature remains available for gateway/CLI credentials; its payload and compatibility rules are unchanged.
 
-See [editable M3E design](design/ai-api-key-m3e.md) and [verification](testing/ai-api-key.md).
+See editable M3E design (local only) and [verification](testing/ai-api-key.md).

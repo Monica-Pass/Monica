@@ -20,7 +20,7 @@
 
 - 最终普通版 Debug 主程序/测试包构建成功（5m3s），F-Droid 成功（1m4s）；此前分别为 8m19s／3m32s。两次编译错误均为新上移类型或 heightIn 缺失导入，修正后通过；不是设备运行故障。
 - 两版各 25 项 JVM 检查通过：现有 UUID 合并器 15 项、文件写入安全 10 项。
-- 两版各完整 34 项 API32 设备回归通过：最终普通版 68.635s，F-Droid 44.688s（前序完整套件分别为 86.296s／46.997s）。覆盖当前文件 6 项、外部重载 13 项、远端冲突 11 项、真实 Compose 状态/菜单 4 项；完整日志见同目录 `keepass-path-merge-323-main-api32.txt` 和 `keepass-path-merge-323-fdroid-api32.txt`。
+- 两版各完整 34 项 API32 设备回归通过：最终普通版 68.635s，F-Droid 44.688s（前序完整套件分别为 86.296s／46.997s）。覆盖当前文件 6 项、外部重载 13 项、远端冲突 11 项、真实 Compose 状态/菜单 4 项；完整日志见本地 `keepass-path-merge-323-main-api32.txt` 和 `keepass-path-merge-323-fdroid-api32.txt`。
 - 当前文件用例直接读写合成 content URI：外部编辑与删除、双方新增、损坏文件、只读、已锁定、合并中再次替换文件。WebDAV 使用 MockWebServer，实际 GET/PUT/If-Match 校验远端新条目、第三客户端版本变化、基线/工作副本与队列推进；不是云账号实测。
 - Compose 用例点击生产 KeePassFileMenuItems/rememberKeePassFileActions，确认无源库选择/密码输入，实际合并成功后自动恢复路径；检查旧通知不会清除新结果。原生路径/状态组件在 1.5 倍字号下验证展开/收缩的中间高度与下方列表位置，锁定后两者立即移除。
 - 13 个共享生产/夹具文件一致；沿用现有多语言资源，本轮没有新增文案。两版相关 diff-check 通过。

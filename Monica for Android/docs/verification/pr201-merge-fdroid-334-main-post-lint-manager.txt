@@ -1,9 +1,0 @@
-takagi.ru.monica.repository.DatabaseManagerTransferTest:..............
-
-
-
-Time: 14.868
-
-
-
-OK (14 tests)

@@ -1,0 +1,20 @@
+name: Repository privacy
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check tracked files for private data and generated reports
+        run: python3 -I -B .github/scripts/check_privacy.py --all

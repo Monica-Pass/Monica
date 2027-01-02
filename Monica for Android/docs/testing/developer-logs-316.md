@@ -28,7 +28,7 @@ Device checks cover whole-stack search and copy; source/severity combinations an
 
 Screenshots are in `../design/developer-logs-316/main/` and `fdroid/`; `native-preview.png` shows Chinese settings, Chinese logs and large dark text. At large fonts on narrow screens, footer buttons stack to avoid cramped wrapping. Canvas project and screenshots remain available alongside the native previews.
 
-Build, device, identity/hash and restoration records are at workspace root `.codex-tasks/20261003-developer-logs/`. Final device runs: `Main-emulator-5554-final.log` and `Fdroid-emulator-5554-verified.log`. Scoped JVM XML is copied into `raw/main-unit/` and `raw/fdroid-unit/`.
+Build, device, identity/hash and restoration records are in the local evidence directory. Final device runs: `Main-emulator-5554-final.log` and `Fdroid-emulator-5554-verified.log`. Scoped JVM XML is copied into `raw/main-unit/` and `raw/fdroid-unit/`.
 
 Earlier failed attempts remain recorded: screenshot test dependency fixed; initial sleeping emulator prevented six UI cases from mounting; a language-only test context needed the existing ActivityResultRegistryOwner; one intermediate build saw tests ahead of the production source snapshot and was rerun. These failures were resolved before the final runs. Screenshot capture now waits for the compositor rather than accepting a blank frame.
 

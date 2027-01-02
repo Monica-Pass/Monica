@@ -28,6 +28,6 @@
 
 ## 记录
 
-可编辑草图及原生截图：[设计目录](design/qr-content-sheet-315/README.md)。
+可编辑草图及原生截图：设计目录（本地留存）。
 
-工作区 `.codex-tasks/qr-content-sheet-315/` 保留构建日志、两版 `*-emulator-5554-complete.log`、安装包校验记录及 `verification.json`。本任务没有提交或推送代码，也未发布版本。
+本地任务目录保留构建日志、两版 `*-emulator-5554-complete.log`、安装包校验记录及 `verification.json`。本任务没有提交或推送代码，也未发布版本。

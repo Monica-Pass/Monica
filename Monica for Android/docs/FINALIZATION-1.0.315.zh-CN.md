@@ -10,10 +10,10 @@
 
 ## 验证索引
 
-- [实验功能接入、MDBX/CLI 契约、存储与 UI 验收](design/content-editor/FINAL-VALIDATION-1.0.315.md)：普通版 93 项、F-Droid 94 项设备测试通过，涵盖真实 MDBX/KDBX 文件、关闭重开、冲突、未知类型、字段和附件保留。
+- 实验功能接入、MDBX/CLI 契约、存储与 UI 验收（本地留存）：普通版 93 项、F-Droid 94 项设备测试通过，涵盖真实 MDBX/KDBX 文件、关闭重开、冲突、未知类型、字段和附件保留。
 - [本地 OTP、覆盖恢复与并发迁移](LOCAL-OTP-INTEGRITY-1.0.315.zh-CN.md)：失败和取消回滚、不同密钥/参数/未知字段保留；最终设备回归普通版 20 项、F-Droid 24 项通过。
 - [旧版 Android 自动填充](AUTOFILL-INPUT-FOCUS-1.0.315.zh-CN.md)：API 29 / F-Droid 的 5 项输入测试、API 32 / 普通版的 22 项完整流程通过。最后一次全量 JVM 为普通版 1979 通过、F-Droid 1980 通过，各跳过 1 项需要真实 Steam 文件的在线测试。
-- [设置子页面设计、Canvas 与截图](design/settings-customization-permissions/README.md)：两版 Debug 和 AndroidTest 构建、各 16 项定向 JVM 测试通过；普通版 17 项、F-Droid 18 项页面及搜索设备测试通过，另有普通版 6 项横屏和 1 项权限变体补测。
+- 设置子页面设计、Canvas 与截图（本地留存）：两版 Debug 和 AndroidTest 构建、各 16 项定向 JVM 测试通过；普通版 17 项、F-Droid 18 项页面及搜索设备测试通过，另有普通版 6 项横屏和 1 项权限变体补测。
 
 ## 保留的验证边界
 

@@ -4,7 +4,7 @@ The keyboard now loads a small password projection, retains its search/sort inde
 
 Autofill settings contain two independent, default-off options: shuffle number keys, and hide number popups/pressed highlights. A dedicated multiprocess DataStore lets the settings activity and the `:ime` service observe the same values. Digits stay in place while typing; turning shuffle off restores the standard order. Password inputs suppress key previews.
 
-The native layout follows the [editable M3E design](../design/monica-keyboard-m3e.md): equal letter widths, a centered second row, symmetric Shift/Delete, rounded ordinary keys, capsule Enter/mode keys, a uniform numeric grid and bounded landscape width. Delete repeat, swipe-to-clear, undo, Shift, Enter, mode switching and the existing vault panels remain covered.
+The native layout follows the editable M3E design (local only): equal letter widths, a centered second row, symmetric Shift/Delete, rounded ordinary keys, capsule Enter/mode keys, a uniform numeric grid and bounded landscape width. Delete repeat, swipe-to-clear, undo, Shift, Enter, mode switching and the existing vault panels remain covered.
 
 ## Final checks
 
@@ -30,6 +30,6 @@ The same service loader and sort path were measured on the shared AVD with 3,000
 
 The uncached path improved by **78.4%** in this fixture. Final loader samples were 4,101 / 3,814 / 3,750 ms and already include index preparation; the separate sorter measurement must not be added again. Cached queries reuse normalized fields and sort keys, and never repeat a Room load or ICU transliteration.
 
-Main task evidence is retained in `.codex-tasks/20260926-ime-improvements/raw/` at the main repository root: `build-final-verification.log`, `main-jvm-final.json`, `device-keyboard-final.log`, `performance-final.json` and `native-final/`. This is focused validation, not an assertion that every repository test was run.
+Main task evidence is retained in the local evidence directory: `build-final-verification.log`, `main-jvm-final.json`, `device-keyboard-final.log`, `performance-final.json` and `native-final/`. This is focused validation, not an assertion that every repository test was run.
 
 Source, tests, the DataStore catalog version, release notes and design/test records are synchronized to F-Droid. The previously deferred F-Droid build and functional validation completed on 2026-09-26; see the [F-Droid follow-up report](fdroid-1.0.314-verification.md) for exact counts, the separate emulator benchmark and limits.

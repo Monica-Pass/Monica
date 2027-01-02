@@ -2,7 +2,7 @@
 
 Italian is available in Settings and Quick Setup through Language.ITALIAN, using the `it` locale (including `it-IT` resource matching). It is appended to the enum; settings continue to persist enum names, and the startup cache uses the existing path.
 
-The language option reads “超级马里奥语” in Simplified/Traditional Chinese, Classical Chinese and Nya. Other locales display the recognizable native name “Italiano”. The existing language dialog layout is unchanged. The editable M3E sketch is linked in [design/language-selection-m3e.md](design/language-selection-m3e.md).
+The language option reads “超级马里奥语” in Simplified/Traditional Chinese, Classical Chinese and Nya. Other locales display the recognizable native name “Italiano”. The existing language dialog layout is unchanged. The editable M3E sketch is linked in design/language-selection-m3e.md（本地留存）.
 
 The pack covers all 6,157 translatable resources across 33 XML files, including GPG, credential exchange, backup, database management and runtime errors. Existing non-translatable native language names/brands continue to use their defaults. Italian plurals include one, many and other.
 

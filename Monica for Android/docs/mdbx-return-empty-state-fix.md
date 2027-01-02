@@ -13,6 +13,6 @@
 
 - Debug 与 AndroidTest APK 完整构建成功。
 - 公共 Android 32 x86_64 虚拟机上 3 项测试通过（10.178 秒）：返回动画中间帧（顶部返回 + 系统返回）、来源列表滚动位置保留、真实空列表的全部打开/新建入口。
-- [返回中间帧](mdbx-return-device/mid-transition.png) 中详情与列表正常交叠，没有“暂无 MDBX Vault”；[动画结束](mdbx-return-device/settled.png) 后列表与底部操作正常。
+- 返回中间帧（本地截图） 中详情与列表正常交叠，没有“暂无 MDBX Vault”；动画结束（本地截图） 后列表与底部操作正常。
 - 主仓库与 F-Droid 同步修复及发行说明，保留 F-Droid 原有来源菜单差异；F-Droid 未单独构建。
 - 日志：工作区 `.codex-tmp/mdbx-return-baseline.log`、`mdbx-return-fixed.log`、`mdbx-return-build.log`。

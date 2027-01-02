@@ -44,7 +44,7 @@
 
 基线与优化后的普通版及测试 APK 均已构建，含默认两个 ARM 架构和测试用 x86_64。比较构建复用基线的 BuildConfig（`-x :app:generateDebugBuildConfig`）和 `-PdailySeq=01`，避免仅构建时间变化触发额外全量编译；版本仍为 `1.0.321` / versionCode `12`。生产 Kotlin 编译任务照常执行，不跳过实现编译。
 
-本地完整命令与日志保存在工作区 `.codex-tasks/password-performance-20261025/`。首次滚动测试驱动在非主线程执行滚动，导致布局重入；改为主线程调用后，基线完整重跑，仅保留上述两项预期性能失败。
+本地完整命令与日志保存在本地任务目录。首次滚动测试驱动在非主线程执行滚动，导致布局重入；改为主线程调用后，基线完整重跑，仅保留上述两项预期性能失败。
 
 主要证据为 `baseline-device.txt`、`optimized-device.txt`、`optimized-package.log`、`targeted-unit.log`、`targeted-unit-results/`、`broad-unit-results/` 和 `baseline-guards-verified.log`。发行说明已追加到下一版中英文记录，已发布版本说明保持原样。
 

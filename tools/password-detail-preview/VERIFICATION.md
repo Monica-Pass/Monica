@@ -22,6 +22,6 @@ Review-only native Compose implementations authored by Claude Code with `--model
 
 These are exploratory design candidates, not approved production UI. Some compact labels truncate at 1.5× font size; long values wrap and content remains scrollable. No real accounts, cloud providers, physical devices, production security integration, release/R8 build, or full accessibility certification were exercised.
 
-Screenshots remain local under `D:/MonicaEvidence/20261208-password-detail-design/screenshots`; they are not committed. `index.html` in the same evidence folder is a standalone gallery with light/dark, eight scenarios, large text, lower content and sheet comparisons. The local preview server is bound to loopback only. Build logs, CC invocation/results, source hashes, screenshot manifest, interaction receipts and restored-device baseline are in the matching `.codex-tasks/20261208-password-detail-design` directory.
+Screenshots, recordings and build logs were kept locally.
 
 Verified APK SHA256: `e24daa8aea3175e3f1bf09eb73fc23c2b081012dff40699d614831d1ee3f2f82`. One current review APK remains in its original build output; no duplicate delivery package or mapping was created.

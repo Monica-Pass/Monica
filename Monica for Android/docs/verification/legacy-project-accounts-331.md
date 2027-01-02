@@ -33,4 +33,4 @@
 
 仅移除本任务隔离用户及六个隔离测试包，恢复原 user0，保留原用户 0/10/11/12/16、原应用、密度与数据盘。MuMu 保持运行。没有提交、推送、标签、发布或 APK 交付。
 
-结构化结果、APK/源码哈希和各最终测试回执见同目录 legacy-project-accounts-331-results.json；全部原始日志、失败对照和运行脚本保留在本机 .codex-tasks/20261125-android-legacy-accounts-331。
+结构化结果、APK/源码哈希和各最终测试回执见本地 legacy-project-accounts-331-results.json；全部原始日志、失败对照和运行脚本保留在本机 本地任务目录。
