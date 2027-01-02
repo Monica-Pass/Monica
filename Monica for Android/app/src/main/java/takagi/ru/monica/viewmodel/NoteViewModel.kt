@@ -481,7 +481,8 @@ class NoteViewModel internal constructor(
         bitwardenVaultId: Long? = null,
         bitwardenFolderId: String? = null,
         replicaGroupId: String? = null,
-        expectedMdbxRef: String? = null
+        expectedMdbxRef: String? = null,
+        onCommitted: () -> Unit = {},
     ) {
         viewModelScope.launch {
             // 获取旧笔记以检测变化
@@ -565,7 +566,7 @@ class NoteViewModel internal constructor(
                 ?.let { extractImageRefs(it) - extractImageRefs(item) }
                 .orEmpty()
             cleanupUnreferencedNoteImagesInternal(removedImageIds)
-            
+            onCommitted()
         }
     }
 
@@ -581,6 +582,7 @@ class NoteViewModel internal constructor(
         imagePaths: String = "",
         targets: List<StorageTarget>,
         expectedMdbxRef: String? = null,
+        onSingleCommitted: () -> Unit = {},
         onPrimaryCreated: suspend (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -610,7 +612,10 @@ class NoteViewModel internal constructor(
 
             var remainingCreates = distinctTargets.size
             suspend fun onCopyCreated(newId: Long, primary: Boolean) {
-                if (primary) onPrimaryCreated(newId)
+                if (primary) {
+                    onPrimaryCreated(newId)
+                    if (distinctTargets.size == 1) onSingleCommitted()
+                }
                 if (id == null && --remainingCreates == 0) transferContext?.let {
                     takagi.ru.monica.utils.SettingsManager(it).rememberCreatedLocation(currentTarget,
                         takagi.ru.monica.utils.SettingsManager.StorageTargetScope.NOTE)
@@ -636,6 +641,7 @@ class NoteViewModel internal constructor(
                         updateNote(
                             expectedMdbxRef = expectedMdbxRef,
                             id = existingItem.id,
+                            onCommitted = { if (distinctTargets.size == 1) onSingleCommitted() },
                             content = content,
                             title = title,
                             tags = tags,
@@ -668,6 +674,7 @@ class NoteViewModel internal constructor(
                         updateNote(
                             expectedMdbxRef = expectedMdbxRef,
                             id = existingItem.id,
+                            onCommitted = { if (distinctTargets.size == 1) onSingleCommitted() },
                             content = content,
                             title = title,
                             tags = tags,
@@ -701,6 +708,7 @@ class NoteViewModel internal constructor(
                         updateNote(
                             expectedMdbxRef = expectedMdbxRef,
                             id = existingItem.id,
+                            onCommitted = { if (distinctTargets.size == 1) onSingleCommitted() },
                             content = content,
                             title = title,
                             tags = tags,
@@ -734,6 +742,7 @@ class NoteViewModel internal constructor(
                         updateNote(
                             expectedMdbxRef = expectedMdbxRef,
                             id = existingItem.id,
+                            onCommitted = { if (distinctTargets.size == 1) onSingleCommitted() },
                             content = content,
                             title = title,
                             tags = tags,

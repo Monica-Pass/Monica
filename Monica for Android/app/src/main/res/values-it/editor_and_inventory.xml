@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Scritti / letti</string>
+    <string name="transfer_warnings_count">Avvisi: %1$d</string>
+    <string name="transfer_limits">Totale originale non verificato. Controlla le voci mancanti prima di riprovare.</string>
+    <string name="key_inventory">Compatibilità passkey</string>
+    <string name="key_inventory_sources">Limitate o non verificate / visibili</string>
+    <string name="key_inventory_help">Gli algoritmi dipendono dal sito. Registra e prova la nuova chiave prima di rimuovere la vecchia.</string>
+    <string name="fill_preferred">Preferisci questo account qui</string>
+    <string name="recovery_title">Ripristinare la bozza?</string>
+    <string name="recovery_scope">Testo cifrato su questo dispositivo, disponibile per 24 ore. Controlla allegati e codici prima di salvare.</string>
+    <string name="recovery_conflict">Il record o il modulo è cambiato. Bozza conservata senza sovrascrivere nulla.</string>
+</resources>

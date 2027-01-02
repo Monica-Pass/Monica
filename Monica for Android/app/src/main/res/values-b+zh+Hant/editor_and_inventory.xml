@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">已寫入 / 已解析</string>
+    <string name="transfer_warnings_count">警告：%1$d 項</string>
+    <string name="transfer_limits">無法核實原始總數。請先檢查未寫入的項目，再決定是否重試。</string>
+    <string name="key_inventory">通行密鑰相容性</string>
+    <string name="key_inventory_sources">移轉受限或未核實 / 目前可見</string>
+    <string name="key_inventory_help">演算法取決於網站支援。請先在網站註冊並測試新密鑰，再移除舊密鑰。</string>
+    <string name="fill_preferred">在此優先使用這個帳號</string>
+    <string name="recovery_title">還原草稿？</string>
+    <string name="recovery_scope">文字草稿僅在本機加密儲存，24 小時內可還原。儲存前請核對附件和驗證碼。</string>
+    <string name="recovery_conflict">原始記錄或表單已變更。草稿已保留，未覆寫目前內容。</string>
+</resources>

@@ -155,6 +155,7 @@ internal fun SecurityAnalysisScreen(
         riskTitle
     }
     val state = CenterState(
+        keyScope = selected,
         title = stringResource(R.string.center_title), back = stringResource(R.string.back),
         scope = scopeDisplayName(selected ?: SecurityAnalysisScopeOption.all(), context),
         score = analysisData.securityScore.takeIf { analysisData.analysisProgress == 100 },

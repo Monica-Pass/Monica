@@ -1,5 +1,6 @@
 package takagi.ru.monica.credentialexchange
 
+import takagi.ru.monica.R
 import takagi.ru.monica.passkey.PasskeyBlobMaterial
 
 import android.content.Context
@@ -28,7 +29,39 @@ data class ImportResultSummary(
     val failed: Int,
     val queuedToBitwarden: Boolean,
     val skippedDuringDecode: Map<CxfCredentialCodec.SkipReason, Int> = emptyMap(),
+    val breakdown: List<ImportCount> = emptyList(),
+    val warnings: Int = 0,
 )
+
+data class ImportCount(val label: Int, val decoded: Int, val written: Int?, val skipped: Int = 0, val failed: Int = 0)
+
+internal fun takagi.ru.monica.utils.RestoreApplyStats.summary(content: BackupContent,
+    skippedBeforeWrite: Int = 0, parseFailures: Int = 0, queued: Boolean = false,
+    extraFailures: Int = supplementalErrors, warnings: Int = 0, local: Boolean = !queued): ImportResultSummary = ImportResultSummary(
+    totalImported(), skippedBeforeWrite + passwordSkipped + secureItemSkipped + passkeySkipped + nativeTokenSkipped,
+    parseFailures + passwordFailed + secureItemFailed + passkeyFailed + steamAccountFailed + nativeTokenFailed + extraFailures,
+    queued && totalImported() > 0, warnings = warnings,
+    breakdown = listOf(
+        ImportCount(R.string.backup_content_passwords, content.passwords.size, passwordImported, passwordSkipped, passwordFailed),
+        ImportCount(R.string.backup_component_secure_items, content.secureItems.size, secureItemImported, secureItemSkipped, secureItemFailed),
+        ImportCount(R.string.backup_content_passkeys, content.passkeys.size, passkeyImported, passkeySkipped, passkeyFailed),
+        ImportCount(R.string.nav_steam, content.steamMaFiles.size, steamAccountImported, failed = steamAccountFailed),
+        ImportCount(R.string.content_block_api_token, content.nativeTokens.size, nativeTokenImported, nativeTokenSkipped, nativeTokenFailed),
+        ImportCount(R.string.custom_fields, content.customFieldsMap.values.sumOf { it.size }, fieldsWritten.takeIf { local }),
+        ImportCount(R.string.password_history_title, content.passwordHistory.size, historyWritten.takeIf { local }),
+        ImportCount(R.string.attachments, if (content.portableAttachments.isNotEmpty) content.portableAttachments.entries.size
+            else content.attachments.size, attachmentsWritten.takeIf { local }),
+    ).filter { it.decoded > 0 || it.failed > 0 } + secureBreakdown(
+        content.secureItems.map { it.itemType }, secureWrittenByType.takeIf { it.values.sum() == secureItemImported }),
+)
+
+internal fun secureBreakdown(types: List<String>, written: Map<String, Int>?): List<ImportCount> =
+    mapOf("TOTP" to R.string.backup_content_authenticators, "NOTE" to R.string.backup_content_notes,
+        "DOCUMENT" to R.string.backup_content_documents, "BANK_CARD" to R.string.backup_content_bank_cards)
+        .mapNotNull { (type, label) ->
+            val count = types.count { it == type }
+            if (count == 0) null else ImportCount(label, count, written?.getOrDefault(type, 0))
+        }
 
 class TargetedImportCoordinator(
     private val context: Context,
@@ -42,6 +75,7 @@ class TargetedImportCoordinator(
         skippedBeforeWrite: Int = 0,
         parseFailures: Int = 0,
         progress: TransferProgressReporter = defaultProgress,
+        warnings: Int = 0,
     ): ImportResultSummary = withContext(Dispatchers.IO) {
         importMutex.withLock {
             val writer = ImportDestinationWriter(context, destination, passwords, secureItems, progress)
@@ -56,12 +90,8 @@ class TargetedImportCoordinator(
                 destinationWriter = writer,
                 progress = progress,
             )
-            ImportResultSummary(
-                imported = stats.totalImported(),
-                skipped = skippedBeforeWrite + stats.passwordSkipped + stats.secureItemSkipped + stats.passkeySkipped + stats.nativeTokenSkipped,
-                failed = parseFailures + stats.passwordFailed + stats.secureItemFailed + stats.passkeyFailed + stats.steamAccountFailed + stats.nativeTokenFailed + writer.supplementalFailures,
-                queuedToBitwarden = writer.isBitwarden && stats.totalImported() > 0,
-            )
+            stats.summary(content, skippedBeforeWrite, parseFailures, writer.isBitwarden, writer.supplementalFailures, warnings,
+                local = destination.kind == ImportDestinationKind.LOCAL)
         }
     }
 

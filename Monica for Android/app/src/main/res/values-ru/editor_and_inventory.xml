@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Записано / прочитано</string>
+    <string name="transfer_warnings_count">Предупреждения: %1$d</string>
+    <string name="transfer_limits">Исходное количество не проверено. Перед повтором проверьте пропуски.</string>
+    <string name="key_inventory">Совместимость ключей доступа</string>
+    <string name="key_inventory_sources">Ограничены или не проверены / видимые</string>
+    <string name="key_inventory_help">Алгоритмы зависят от сайта. Сначала зарегистрируйте и проверьте новый ключ, затем удалите старый.</string>
+    <string name="fill_preferred">Предпочитать этот аккаунт здесь</string>
+    <string name="recovery_title">Восстановить черновик?</string>
+    <string name="recovery_scope">Текст зашифрован на этом устройстве и доступен 24 часа. Перед сохранением проверьте вложения и коды.</string>
+    <string name="recovery_conflict">Запись или форма изменилась. Черновик сохранён, данные не перезаписаны.</string>
+</resources>

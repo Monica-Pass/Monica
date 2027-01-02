@@ -44,6 +44,7 @@ internal object AutofillPickerSuggestions {
                     defaultUriMatchDisabled = uri.disableMatch,
                 ), urlRules = urlRules)
         } finally { matcher.clear() }
-        return (supplied.orEmpty() + matched).distinctBy { it.id }
+        val ordered = preferences.orderMatches(matched, packageName, args.webDomain, args.webScheme)
+        return (supplied.orEmpty() + ordered).distinctBy { it.id }
     }
 }

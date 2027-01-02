@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Zapisano / odczytano</string>
+    <string name="transfer_warnings_count">Ostrzeżenia: %1$d</string>
+    <string name="transfer_limits">Pierwotna liczba niezweryfikowana. Przed ponowieniem sprawdź braki.</string>
+    <string name="key_inventory">Zgodność kluczy dostępu</string>
+    <string name="key_inventory_sources">Ograniczone lub niesprawdzone / widoczne</string>
+    <string name="key_inventory_help">Algorytmy zależą od witryny. Zarejestruj i sprawdź nowy klucz przed usunięciem starego.</string>
+    <string name="fill_preferred">Preferuj tutaj to konto</string>
+    <string name="recovery_title">Przywrócić szkic?</string>
+    <string name="recovery_scope">Tekst zaszyfrowano na tym urządzeniu na 24 godziny. Przed zapisem sprawdź załączniki i kody.</string>
+    <string name="recovery_conflict">Wpis lub formularz zmienił się. Szkic zachowano, nic nie nadpisano.</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Escritos / leídos</string>
+    <string name="transfer_warnings_count">Avisos: %1$d</string>
+    <string name="transfer_limits">Total original sin verificar. Revisa lo que falta antes de reintentar.</string>
+    <string name="key_inventory">Compatibilidad de claves de acceso</string>
+    <string name="key_inventory_sources">Limitadas o sin verificar / visibles</string>
+    <string name="key_inventory_help">Los algoritmos dependen del sitio. Registra y prueba la clave nueva antes de quitar la anterior.</string>
+    <string name="fill_preferred">Preferir esta cuenta aquí</string>
+    <string name="recovery_title">¿Restaurar borrador?</string>
+    <string name="recovery_scope">Texto cifrado en este dispositivo, disponible durante 24 horas. Revisa adjuntos y códigos antes de guardar.</string>
+    <string name="recovery_conflict">El registro o formulario cambió. Se conservó el borrador sin sobrescribir nada.</string>
+</resources>

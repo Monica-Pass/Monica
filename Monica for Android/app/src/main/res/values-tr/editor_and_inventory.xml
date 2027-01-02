@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Yazılan / okunan</string>
+    <string name="transfer_warnings_count">Uyarılar: %1$d</string>
+    <string name="transfer_limits">Özgün toplam doğrulanmadı. Tekrar denemeden önce eksikleri kontrol edin.</string>
+    <string name="key_inventory">Geçiş anahtarı uyumu</string>
+    <string name="key_inventory_sources">Kısıtlı veya doğrulanmamış / görünür</string>
+    <string name="key_inventory_help">Algoritmalar siteye bağlıdır. Eski anahtarı kaldırmadan önce yenisini kaydedip deneyin.</string>
+    <string name="fill_preferred">Burada bu hesabı tercih et</string>
+    <string name="recovery_title">Taslak geri yüklensin mi?</string>
+    <string name="recovery_scope">Metin bu cihazda şifrelenir ve 24 saat kullanılabilir. Kaydetmeden önce ekleri ve kodları kontrol edin.</string>
+    <string name="recovery_conflict">Kayıt veya form değişti. Taslak korundu ve verilerin üzerine yazılmadı.</string>
+</resources>

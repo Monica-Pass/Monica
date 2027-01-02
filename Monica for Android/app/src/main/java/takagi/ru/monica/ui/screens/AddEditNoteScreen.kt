@@ -424,7 +424,11 @@ fun AddEditNoteScreen(
         }
     }
 
+    var noteReady by remember(noteId) { mutableStateOf(false) }
+    var restoredLegacy by remember(noteId) { mutableStateOf(false) }
+    var verifyLegacy by remember(noteId) { mutableStateOf(false) }
     LaunchedEffect(noteId, isEditing) {
+        editorViewModel.manageRecovery(securityManager.isMasterPasswordSet() || embeddedDraft != null)
         if (embeddedDraft != null) {
             editorViewModel.loadForEdit(embeddedDraft.displayItem())
             return@LaunchedEffect
@@ -432,14 +436,16 @@ fun AddEditNoteScreen(
         if (!isEditing) {
             hasInitializedReplicaTargets = false
             editorViewModel.resetForNewNote()
-            showRestoreNewNoteDraftDialog = draftStore.hasDraft(noteId)
+            showRestoreNewNoteDraftDialog = kotlinx.coroutines.withContext(Dispatchers.IO) { draftStore.hasDraft(noteId) }
+            noteReady = true
             return@LaunchedEffect
         }
         showRestoreNewNoteDraftDialog = false
         val note = viewModel.getNoteById(noteId)
         note?.let {
             editorViewModel.loadForEdit(it)
-            editorViewModel.restoreDraft(noteId)
+            showRestoreNewNoteDraftDialog = kotlinx.coroutines.withContext(Dispatchers.IO) { draftStore.hasDraft(noteId) }
+            noteReady = true
             hasInitializedReplicaTargets = false
         }
     }
@@ -469,16 +475,28 @@ fun AddEditNoteScreen(
         }
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, noteId, editorViewModel) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                editorViewModel.saveDraftImmediate(noteId)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    val draftTarget = editorState.selectedStorageTargets.singleOrNull()
+    var restoredRevision by remember(noteId) { mutableStateOf(false) }
+    val recovery = EditorRecovery("note:" + noteId + ":" + draftTarget?.stableKey,
+        remember(editorState.currentNote) { editorState.currentNote?.let {
+            recoveryDigest(listOf(it.createdAt.time, it.updatedAt.time, it.title, it.itemData, it.notes, it.mdbxNativeRef).joinToString())
+        }.orEmpty() },
+        noteReady && embeddedDraft == null && draftTarget != null && !showRestoreNewNoteDraftDialog && !verifyLegacy &&
+            (if (isEditing) hasInitializedReplicaTargets && editorState.currentNote?.id == noteId &&
+                editorState.currentNote?.toStorageTarget()?.stableKey == draftTarget.stableKey else editorState.hasAppliedInitialStorage),
+        securityManager, unchanged = { !isEditing || viewModel.getNoteById(noteId) == editorState.currentNote },
+        snapshot = { RecoveryForm(editorState.title, editorState.contentField.text, editorState.isFavorite,
+            editorState.customFields.map(::RecoveryField), tags = editorState.tagsText) },
+        apply = { draft ->
+            editorViewModel.recoverForm(draft.title, draft.text, draft.tags, draft.fields.map { it.decode() }, draft.favorite)
+            restoredRevision = true
+        })
+    if (verifyLegacy) takagi.ru.monica.ui.components.SecondaryPasswordVerificationDialog(securityManager,
+        requirePassword = securityManager.isMasterPasswordSet(), onDismiss = { verifyLegacy = false }, onSuccess = {
+            verifyLegacy = false
+            editorViewModel.restoreDraft(noteId)
+            restoredLegacy = true
+        })
 
     LaunchedEffect(isEditing, allNotes, editorState.currentNote?.id, hasInitializedReplicaTargets) {
         if (!isEditing || hasInitializedReplicaTargets) return@LaunchedEffect
@@ -584,7 +602,7 @@ fun AddEditNoteScreen(
         animateEditorModeChange(false)
     }
 
-    fun saveNote(shouldNavigateBack: Boolean = true) {
+    fun commitNote(shouldNavigateBack: Boolean) {
         if (!editorViewModel.tryStartSaving()) return
         val currentState = editorViewModel.uiState.value
         val payload = editorViewModel.buildSavePayload(isMarkdown = isMarkdown)
@@ -640,6 +658,10 @@ fun AddEditNoteScreen(
             createdAt = currentState.createdAt,
             imagePaths = payload.imagePathsJson,
             targets = effectiveTargets,
+            onSingleCommitted = {
+                if (shouldNavigateBack) EditorRecoveryStore.retire(recovery)
+                if (restoredLegacy || !securityManager.isMasterPasswordSet()) editorViewModel.clearDraft(noteId)
+            },
             onPrimaryCreated = if (shouldFlushAttachmentDrafts) {
                 { newId ->
                     val savedItem = viewModel.getNoteById(newId)
@@ -684,9 +706,22 @@ fun AddEditNoteScreen(
             viewModel.cleanupUnreferencedNoteImages(currentState.deletedImagePaths)
         }
         editorViewModel.stopSaving()
-        editorViewModel.clearDraft(noteId)
         if (shouldNavigateBack && !shouldFlushAttachmentDrafts) {
             onNavigateBack()
+        }
+    }
+
+    fun saveNote(shouldNavigateBack: Boolean = true) {
+        if (!isEditing || !(restoredRevision || restoredLegacy)) return commitNote(shouldNavigateBack)
+        val generation = takagi.ru.monica.security.SessionManager.lockGeneration.value
+        scope.launch {
+            val unchanged = try { viewModel.getNoteById(noteId) == editorState.currentNote }
+                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Exception) { false }
+            if (!takagi.ru.monica.security.SessionManager.isUnlocked.value ||
+                generation != takagi.ru.monica.security.SessionManager.lockGeneration.value) return@launch
+            if (unchanged) commitNote(shouldNavigateBack)
+            else Toast.makeText(context, R.string.recovery_conflict, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -864,7 +899,7 @@ fun AddEditNoteScreen(
                 TextButton(
                     onClick = {
                         showRestoreNewNoteDraftDialog = false
-                        editorViewModel.restoreDraft(noteId)
+                        verifyLegacy = true
                     }
                 ) {
                     Text(stringResource(R.string.note_draft_restore_action))

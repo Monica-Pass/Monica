@@ -654,14 +654,13 @@ class MonicaAutofillServiceNg : AutofillService() {
                     AutofillHostPolicy.allowsBrowserSuggestion(packageName, webDomain, parsed.webScheme, it.website)
             }
             candidatePasswordCount = scopedPasswords.size
-            currentCandidates = scopedPasswords
             val allowSubdomainToggle = autofillPreferences.isBitwardenSubdomainMatchEnabled.first()
             val uriStrategy = autofillPreferences.domainMatchStrategy.first()
             val uriConfig = AutofillSuggestionPolicy.resolveUriStrategyConfig(uriStrategy, allowSubdomainToggle)
             run {
                 val requestMatcher = if (useOpenKeePassMenu && scopedPasswords.any { it.keepassEntryUuid != null && AutofillPasswordSource.isNative(it) })
                     BitwardenLikeAutofillMatcherNg(cacheMetadata = false) else matcher
-                val rankedMatches = requestMatcher.match(
+                val matched = requestMatcher.match(
                     entries = scopedPasswords,
                     packageName = packageName,
                     webDomain = webDomain,
@@ -679,9 +678,11 @@ class MonicaAutofillServiceNg : AutofillService() {
                     urlRules = if (canReadNative) nativeSource.urlRules(scopedPasswords)
                         else PasswordUrlRuleStore.load(urlRulesDao, scopedPasswords.map { it.id }),
                 )
+                val rankedMatches = if (otpOnly) matched else autofillPreferences.orderMatches(matched, packageName, webDomain, parsed.webScheme)
+                currentCandidates = rankedMatches
                 val passwordOnlyLastFilledEntry = if (isPasswordOnlyLogin) {
                     resolveLastFilledEntry(
-                        entries = scopedPasswords,
+                        entries = rankedMatches,
                         interactionContext = interactionContext,
                     )
                 } else {

@@ -46,6 +46,8 @@ fun InlinePasswordDetailContent(
     modifier: Modifier = Modifier,
     onAccessibilityFill: (() -> Unit)? = null,
     showFrameworkFillActions: Boolean = true,
+    preferred: Boolean? = null,
+    onPreferred: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val screenStrings = rememberScreenStrings()
@@ -168,6 +170,12 @@ fun InlinePasswordDetailContent(
             }
         }
         
+        if (preferred != null && readable) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.fill_preferred), Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = preferred, onCheckedChange = { if (canUseSecrets()) onPreferred(it) })
+            }
+        }
         // 用户名字段
         DetailField(
             label = stringResource(R.string.autofill_username),

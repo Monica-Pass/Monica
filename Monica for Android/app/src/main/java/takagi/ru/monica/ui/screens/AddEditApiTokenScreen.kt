@@ -81,13 +81,6 @@ fun AddEditApiTokenScreen(
             }
         }
     }
-    LaunchedEffect(state.saved) {
-        state.saved?.let { saved ->
-            if (!editing) takagi.ru.monica.utils.SettingsManager(context).rememberCreatedLocation(
-                takagi.ru.monica.data.model.StorageTarget.Mdbx(saved.databaseId, saved.collectionId.takeUnless { saved.isRootCollection }))
-            onSaved(saved)
-        }
-    }
     var showDiscard by remember { mutableStateOf(false) }
     var pendingType by remember { mutableStateOf<EntryTypeChipOption?>(null) }
     var revealToken by remember { mutableStateOf(false) }
@@ -128,6 +121,22 @@ fun AddEditApiTokenScreen(
     var editingWallet by remember { mutableStateOf<EmbeddedWalletContent.Snapshot?>(null) }
     val room = remember(context) { takagi.ru.monica.data.PasswordDatabase.getDatabase(context) }
     val security = takagi.ru.monica.ui.rememberUiSecurityManager()
+    val recovery = EditorRecovery("token:" + state.databaseId + ":" + (entryId ?: "new") + ":" + state.folderId,
+        state.original?.let { recoveryDigest(it.nativeRef.orEmpty() + ":" + it.summary.updatedAt) }.orEmpty(),
+        supported && state.databaseId != null && databases.any { it.id == state.databaseId } && !state.loading &&
+            (!editing || state.original?.nativeRef != null) && state.pendingAttachments.isEmpty() && state.removedAttachmentIds.isEmpty(),
+        security, unchanged = {
+            entryId == null || mdbxViewModel.readNativeApiToken(requireNotNull(state.databaseId), entryId).nativeRef == state.original?.nativeRef
+        }, snapshot = { RecoveryForm(state.title, notes, state.isFavorite, customFields.map(::RecoveryField), payload = state.payload) },
+        apply = { draft -> model.restoreText(state, draft.title, draft.payload, draft.favorite, draft.text, draft.fields.map { it.decode() }) })
+    LaunchedEffect(state.saved) {
+        state.saved?.let { saved ->
+            if (!editing) takagi.ru.monica.utils.SettingsManager(context).rememberCreatedLocation(
+                takagi.ru.monica.data.model.StorageTarget.Mdbx(saved.databaseId, saved.collectionId.takeUnless { saved.isRootCollection }))
+            EditorRecoveryStore.retire(recovery)
+            onSaved(saved)
+        }
+    }
     val walletRepository = remember(room, security) { takagi.ru.monica.repository.SecureItemRepository(room.secureItemDao(), decryptSensitiveValue = security::decryptDataIfMonicaCiphertext) }
     val banks = androidx.lifecycle.viewmodel.compose.viewModel<takagi.ru.monica.viewmodel.BankCardViewModel>(key = "native-token-wallet-cards") {
         takagi.ru.monica.viewmodel.BankCardViewModel(walletRepository, context, room.localKeePassDatabaseDao(), security,
@@ -350,6 +359,7 @@ fun AddEditApiTokenScreen(
         text = { Text(stringResource(R.string.api_token_discard_message)) },
         dismissButton = { TextButton(onClick = { showDiscard = false }) { Text(stringResource(R.string.cancel)) } },
         confirmButton = { TextButton(onClick = {
+            EditorRecoveryStore.retire(recovery)
             showDiscard = false
             pendingType?.let { switchTemplate(it) } ?: onNavigateBack()
         }) { Text(stringResource(R.string.api_token_discard)) } })

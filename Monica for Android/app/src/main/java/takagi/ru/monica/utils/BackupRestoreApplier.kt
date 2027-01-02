@@ -42,6 +42,11 @@ data class RestoreApplyStats(
     val nativeTokenImported: Int = 0,
     val nativeTokenSkipped: Int = 0,
     val nativeTokenFailed: Int = 0,
+    val fieldsWritten: Int = 0,
+    val historyWritten: Int = 0,
+    val attachmentsWritten: Int = 0,
+    val supplementalErrors: Int = 0,
+    val secureWrittenByType: Map<String, Int> = emptyMap(),
 ) {
     fun totalImported(): Int = passwordImported + secureItemImported + passkeyImported + steamAccountImported + nativeTokenImported
 }
@@ -138,7 +143,12 @@ object BackupRestoreApplier {
         bindingStartedUnlocked: Boolean,
         progress: TransferProgressReporter,
     ): RestoreApplyStats {
+        var customFieldCount = 0
+        var historyCount = 0
+        var attachmentRestored = 0
+        var supplementalErrors = 0
         fun supplementalFailure() {
+            supplementalErrors++
             destinationWriter?.recordSupplementalFailure()
             check(!restoreResult.overwriteLocal) { "Replacement supplemental data could not be restored" }
         }
@@ -320,6 +330,7 @@ object BackupRestoreApplier {
                     if (e is CancellationException || restoreResult.overwriteLocal) {
                         throw e
                     }
+                    supplementalFailure()
                     android.util.Log.w(logTag, "Failed to update ssoRefEntryId: ${e.javaClass.simpleName}")
                 }
             }
@@ -327,7 +338,6 @@ object BackupRestoreApplier {
 
         if (content.customFieldsMap.isNotEmpty()) {
             val customFieldDao = PasswordDatabase.getDatabase(context).customFieldDao()
-            var customFieldCount = 0
             val restoredFieldIds = mutableSetOf<Long>()
 
             content.customFieldsMap.forEach { (originalId, fields) ->
@@ -369,7 +379,6 @@ object BackupRestoreApplier {
         // 对应 spec Requirement 9.5 / 9.6。
         if (content.portableAttachments.isNotEmpty) {
             val attachmentDao = PasswordDatabase.getDatabase(context).attachmentDao()
-            var attachmentRestored = 0
             var attachmentSkipped = 0
             var attachmentMissingPayload = 0
             var attachmentUnmappedParent = 0
@@ -422,7 +431,6 @@ object BackupRestoreApplier {
         } else if (content.attachments.isNotEmpty()) {
             val attachmentDao = PasswordDatabase.getDatabase(context).attachmentDao()
             val storageDir = java.io.File(context.filesDir, "secure_attachments")
-            var attachmentRestored = 0
             var attachmentSkipped = 0
             var attachmentMissingBlob = 0
             var attachmentUnmappedParent = 0
@@ -477,7 +485,6 @@ object BackupRestoreApplier {
         }
 
         if (passwordHistory.isNotEmpty()) {
-            var historyCount = 0
             passwordHistory.forEach { historyEntry ->
                 val mappedEntryId = passwordIdMap[historyEntry.entryId] ?: return@forEach
                 if (destinationWriter != null && !destinationWriter.isNewPassword(mappedEntryId)) return@forEach
@@ -500,6 +507,7 @@ object BackupRestoreApplier {
                     if (e is CancellationException || restoreResult.overwriteLocal) {
                         throw e
                     }
+                    supplementalFailure()
                     android.util.Log.w(
                         logTag,
                         "Failed to restore password history: ${e.javaClass.simpleName}"
@@ -512,6 +520,7 @@ object BackupRestoreApplier {
             }
         }
 
+        val secureWritten = mutableMapOf<String, Int>()
         var secureItemCount = 0
         var secureItemSkipped = 0
         var secureItemFailed = 0
@@ -628,6 +637,7 @@ object BackupRestoreApplier {
                     if (newId > 0L) {
                         secureItemIdMap[exportItem.id] = newId
                     }
+                    secureWritten[itemType.name] = (secureWritten[itemType.name] ?: 0) + 1
                     secureItemCount++
                 } else {
                     secureItemIdMap[exportItem.id] = existingItem.id
@@ -758,7 +768,7 @@ object BackupRestoreApplier {
             }
         }
 
-        restoreSecureItemAttachments(
+        attachmentRestored += restoreSecureItemAttachments(
             context = context,
             content = content,
             secureItemIdMap = secureItemIdMap,
@@ -834,6 +844,11 @@ object BackupRestoreApplier {
             nativeTokenImported = nativeTokenImported,
             nativeTokenSkipped = nativeTokenSkipped,
             nativeTokenFailed = nativeTokenFailed,
+            fieldsWritten = customFieldCount,
+            historyWritten = historyCount,
+            attachmentsWritten = attachmentRestored,
+            supplementalErrors = supplementalErrors,
+            secureWrittenByType = secureWritten,
             failedPasswordDetails = failedPasswordDetails,
             failedSecureItemDetails = failedSecureItemDetails
         )
@@ -846,7 +861,7 @@ private suspend fun restoreSecureItemAttachments(
     secureItemIdMap: Map<Long, Long>,
     logTag: String,
     onFailure: () -> Unit = {}
-) {
+): Int {
     val attachmentDao = PasswordDatabase.getDatabase(context).attachmentDao()
     var restored = 0
     var skipped = 0
@@ -958,6 +973,7 @@ private suspend fun restoreSecureItemAttachments(
             "Restored secure-item attachments: restored=$restored skipped=$skipped missingPayload=$missingPayload unmappedParent=$unmappedParent"
         )
     }
+    return restored
 }
 
 private fun encodeSecureItemDataForLocalStorage(

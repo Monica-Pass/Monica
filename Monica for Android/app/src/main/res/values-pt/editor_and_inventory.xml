@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Gravados / lidos</string>
+    <string name="transfer_warnings_count">Avisos: %1$d</string>
+    <string name="transfer_limits">Total original não verificado. Confira os itens em falta antes de tentar novamente.</string>
+    <string name="key_inventory">Compatibilidade de chaves de acesso</string>
+    <string name="key_inventory_sources">Limitadas ou não verificadas / visíveis</string>
+    <string name="key_inventory_help">Os algoritmos dependem do site. Registe e teste a nova chave antes de remover a anterior.</string>
+    <string name="fill_preferred">Preferir esta conta aqui</string>
+    <string name="recovery_title">Restaurar rascunho?</string>
+    <string name="recovery_scope">Texto cifrado neste dispositivo, disponível durante 24 horas. Confira os anexos e códigos antes de guardar.</string>
+    <string name="recovery_conflict">O registo ou formulário mudou. Rascunho mantido sem substituir dados.</string>
+</resources>

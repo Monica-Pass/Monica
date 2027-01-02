@@ -408,6 +408,7 @@ class FillResponseBuilderNg(
             passwordId = passwordId,
             applicationId = request.packageName,
             webDomain = extractWebDomain(request.uri),
+            webScheme = request.webScheme,
             interactionIdentifier = request.interactionIdentifier,
             interactionIdentifierAliases = ArrayList(request.interactionIdentifierAliases),
             autofillIds = ArrayList(targets.map { it.autofillId }),

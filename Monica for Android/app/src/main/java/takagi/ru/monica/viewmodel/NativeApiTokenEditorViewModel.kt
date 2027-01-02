@@ -49,7 +49,7 @@ internal data class NativeApiTokenEditorState(
         }
 }
 
-/** Drafts live only in memory; neither the token nor JSON is put in SavedStateHandle. */
+/** The active form stays in memory; recovery is encrypted outside SavedStateHandle. */
 internal class NativeApiTokenEditorViewModel(
     private val databases: MdbxViewModel,
     private val initialDatabaseId: Long?,
@@ -176,6 +176,17 @@ internal class NativeApiTokenEditorViewModel(
         if (state.value.saving || (entryId != null && databaseId != initialDatabaseId)) return
         mutableState.update { it.copy(databaseId = databaseId, folderId = folderId,
             changed = it.changed || !initial, failed = false) }
+    }
+
+    fun restoreText(expected: NativeApiTokenEditorState, title: String, payload: String, favorite: Boolean,
+        notes: String, fields: List<CustomFieldDraft>) {
+        val current = state.value
+        check(current == expected && !current.saving && !current.loading && SessionManager.isUnlocked.value)
+        val metadata = ApiTokenMetadata.withCustomFields(ApiTokenMetadata.withNotes(current.metadata, notes), fields)
+        check(ApiTokenMetadata.isValid(metadata))
+        ApiTokenPayload.decodeDraft(payload)
+        mutableState.value = current.copy(title = title, payload = payload, isFavorite = favorite,
+            metadata = metadata, changed = true, failed = false)
     }
 
     fun changeTitle(title: String) {

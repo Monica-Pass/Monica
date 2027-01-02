@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Đã ghi / đã đọc</string>
+    <string name="transfer_warnings_count">Cảnh báo: %1$d</string>
+    <string name="transfer_limits">Chưa xác minh tổng số ban đầu. Kiểm tra mục thiếu trước khi thử lại.</string>
+    <string name="key_inventory">Khả năng tương thích của khoá truy cập</string>
+    <string name="key_inventory_sources">Hạn chế hoặc chưa xác minh / hiển thị</string>
+    <string name="key_inventory_help">Thuật toán tuỳ thuộc trang web. Đăng ký và thử khoá mới trước khi xoá khoá cũ.</string>
+    <string name="fill_preferred">Ưu tiên tài khoản này tại đây</string>
+    <string name="recovery_title">Khôi phục bản nháp?</string>
+    <string name="recovery_scope">Văn bản được mã hoá trên thiết bị này trong 24 giờ. Kiểm tra tệp đính kèm và mã trước khi lưu.</string>
+    <string name="recovery_conflict">Bản ghi hoặc biểu mẫu đã thay đổi. Đã giữ bản nháp và không ghi đè.</string>
+</resources>

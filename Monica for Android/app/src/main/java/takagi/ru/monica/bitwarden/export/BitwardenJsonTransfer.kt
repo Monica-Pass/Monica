@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.bitwarden.repository.BitwardenRepository
+import takagi.ru.monica.R
 import takagi.ru.monica.credentialexchange.*
 import takagi.ru.monica.data.*
 import takagi.ru.monica.passkey.PasskeyCredentialIdCodec
@@ -163,7 +164,16 @@ internal class BitwardenJsonTransfer(context: Context) {
                     currentCoroutineContext().ensureActive(); requireCurrent(epoch)
                 }
                 committed = true
-                ImportResultSummary(converted.size, current.skippedItems, 0, false)
+                val secureTypes = local.mapNotNull { it.secureItem?.itemType?.name }
+                fun count(label: Int, size: Int) = ImportCount(label, size, size)
+                ImportResultSummary(converted.size, current.skippedItems, 0, false, breakdown = listOf(
+                    count(R.string.backup_content_passwords, local.count { it.password != null }),
+                    count(R.string.backup_component_secure_items, local.count { it.secureItem != null }),
+                    count(R.string.backup_content_passkeys, local.sumOf { it.passkeys.size }),
+                    count(R.string.custom_fields, local.sumOf { it.fields.size }),
+                    count(R.string.password_history_title, local.sumOf { it.history.size }),
+                    count(R.string.v2_local_folders, document.folders.size),
+                ).filter { it.decoded > 0 } + secureBreakdown(secureTypes, secureTypes.groupingBy { it }.eachCount()))
             } finally {
                 if (!committed && protectedRefs.isNotEmpty()) withContext(NonCancellable) {
                     // A reference can already be shared by another source; remove only proven unreferenced keys.

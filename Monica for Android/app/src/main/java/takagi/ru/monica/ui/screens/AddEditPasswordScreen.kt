@@ -516,7 +516,8 @@ fun AddEditPasswordScreen(
     // Only fresh entry fields may seed a reopened edit. A saved Android Bundle has no vault revision.
     val draftRegistry = androidx.compose.runtime.saveable.LocalSaveableStateRegistry.current
     CompositionLocalProvider(androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides
-        if (passwordId != null || initialDraft?.allowTypeSwitch == true) null else draftRegistry) {
+        if (passwordId != null || initialDraft?.allowTypeSwitch == true || selectedTemplate.isNullOrBlank() ||
+            selectedTemplate.equals("PASSWORD", ignoreCase = true)) null else draftRegistry) {
     key(passwordId) {
         val isEditing = passwordId != null && passwordId > 0
         val selectedStorageTargets = rememberDraftStorageTargets(creating = !isEditing) {
@@ -2479,6 +2480,62 @@ private fun PasswordEntryEditor(
         (!isBarcodeMode || barcodePayload.isNotBlank()) &&
         !isSaving &&
         !hasOwnershipConflict
+    val localTarget = selectedStorageTargets.singleOrNull() as? StorageTarget.MonicaLocal
+    val recoveryRevision = remember(source) {
+        source?.inputs?.let { input ->
+            recoveryDigest(input.members.sortedBy { it.id }.joinToString("|") { row ->
+                listOf(row.id, row.createdAt.time, row.updatedAt.time, row.passwordGroupId,
+                    row.title, row.username, row.password, row.notes, row.website,
+                    input.fields[row.id]?.sortedBy { it.id }?.map { listOf(it.id, it.title, it.value, it.isProtected, it.sortOrder) }).joinToString(":")
+            })
+        }.orEmpty()
+    }
+    var restoredRevision by remember(source) { mutableStateOf(false) }
+    val recovery = EditorRecovery("password:" + (passwordId ?: "new") + ":" + localTarget?.stableKey,
+        recoveryRevision, sourceVerified && isPasswordCredentialMode && initialDraft == null && autofillPasswordUpdate == null &&
+            localTarget != null && entry?.isLocalOnlyEntry() != false && !projectCredentialLoadFailed &&
+            unreadablePasswordIds.isEmpty() && !hasOwnershipConflict && !urlRulesLoadFailed && !hasSavedSuccessfully &&
+            walletDrafts.pendingIds().isEmpty(), securityManager,
+        unchanged = { passwordId == null || readPasswordEditorSource(viewModel, securityManager, passwordId, false).inputs == source?.inputs },
+        snapshot = {
+            RecoveryForm(title, notes, isFavorite, customFields.map(::RecoveryField),
+                users = credentialUsernames.toList(), passwords = passwords.toList(), primary = username,
+                urls = websiteUrls.toList(), modes = websiteMatchModes.toList(), sections = requestedContentSections.toList(),
+                accountNotes = credentialMetadataDrafts.mapIndexed { i, draft -> if (i == 0) primaryProjectGroup.note else draft.credentialNote },
+                accountFields = credentialMetadataDrafts.map { it.credentialCustomFields.map(::RecoveryField) },
+                groups = extraCredentialGroups.map { group -> RecoveryGroup(group.id, group.username, group.label, group.note,
+                    group.passwords.map { it.value }, group.passwords.map { it.id }) })
+        }, apply = { form ->
+            require(form.users.isNotEmpty() && form.passwords.isNotEmpty() && (form.users.size == 1 || form.users.size == form.passwords.size))
+            require(form.urls.size == form.modes.size && form.modes.all { mode -> PasswordUrlRules.Mode.entries.any { it.name == mode } })
+            val fields = form.fields.map { it.decode() }
+            val scoped = form.accountFields.map { group -> group.map { it.decode() } }
+            val groups = form.groups.map { saved ->
+                val prior = extraCredentialGroups.firstOrNull { it.id == saved.id }
+                require(saved.passwords.size == saved.passwordIds.size && saved.passwords.isNotEmpty())
+                (prior ?: ProjectCredentialGroup.Group(id = saved.id)).copy(username = saved.username, note = saved.note,
+                    label = saved.label, passwords = saved.passwordIds.mapIndexed { index, id ->
+                        (prior?.passwords?.firstOrNull { it.id == id } ?: ProjectCredentialGroup.Password(id = id)).copy(value = saved.passwords[index])
+                    })
+            }
+            title = form.title; notes = form.text; isFavorite = form.favorite; username = form.primary
+            hasAutoFilled = true; hasLoadedPresets = true
+            websiteUrls.clear(); websiteUrls.addAll(form.urls); website = encodePasswordWebsiteUrls(form.urls)
+            websiteMatchModes.clear(); websiteMatchModes.addAll(form.modes)
+            credentialUsernames.clear(); credentialUsernames.addAll(form.users)
+            passwords.clear(); passwords.addAll(form.passwords)
+            ensureCredentialScopedDraftCount()
+            credentialMetadataDrafts.forEachIndexed { i, draft ->
+                draft.credentialNote = form.accountNotes.getOrNull(i).orEmpty()
+                draft.credentialCustomFields.clear(); draft.credentialCustomFields.addAll(scoped.getOrNull(i).orEmpty())
+            }
+            primaryProjectGroup = primaryProjectGroup.copy(note = form.accountNotes.firstOrNull().orEmpty())
+            extraCredentialGroups.clear(); extraCredentialGroups.addAll(groups)
+            requestedContentSections.clear(); requestedContentSections.addAll(form.sections)
+            customFields.clear(); customFields.addAll(fields); customFieldsExpanded = fields.isNotEmpty()
+            resetPasswordFieldTransientState()
+            restoredRevision = true
+        })
     fun findBlockedKeePassOperation(): KeePassOperationBlockUiState? {
         selectedStorageTargets.forEach { target ->
             val keepassTarget = target as? StorageTarget.KeePass ?: return@forEach
@@ -2761,6 +2818,7 @@ private fun PasswordEntryEditor(
                         }
                             check(pendingAttachmentOwners.all { it.second.isEmpty() })
                             if (!isEditing) settingsManager.rememberCreatedLocation(storageTargetsForSave.first())
+                            EditorRecoveryStore.retire(recovery)
                             hasSavedSuccessfully = true
                             retryWalletSave = null
                             if (awaitingBitwardenUnlock) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
@@ -3150,11 +3208,26 @@ private fun PasswordEntryEditor(
         }
     }
 
+    val checkedSave: () -> Unit = {
+        if (!restoredRevision || passwordId == null) handleSave()
+        else {
+            val generation = takagi.ru.monica.security.SessionManager.lockGeneration.value
+            coroutineScope.launch {
+                val unchanged = try {
+                    readPasswordEditorSource(viewModel, securityManager, passwordId, false).inputs == source?.inputs
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { false }
+                if (!takagi.ru.monica.security.SessionManager.isUnlocked.value ||
+                    generation != takagi.ru.monica.security.SessionManager.lockGeneration.value) return@launch
+                if (unchanged) handleSave() else Toast.makeText(context, R.string.recovery_conflict, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val requestSave = if (isEditing) {
         val bitwardenRepository = remember(context) { BitwardenRepository.getInstance(context) }
         takagi.ru.monica.ui.password.withBitwardenSaveUnlock(
             passwordId, originalAttachmentVaultId, bitwardenRepository, bitwardenVaults,
-            targets = ::buildStorageTargetsForSave, onSave = handleSave,
+            targets = ::buildStorageTargetsForSave, onSave = checkedSave,
         )
     } else handleSave
 

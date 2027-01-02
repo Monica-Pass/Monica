@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">書き込み済み / 解析済み</string>
+    <string name="transfer_warnings_count">警告：%1$d 件</string>
+    <string name="transfer_limits">元の総数は未確認です。不足分を確認してから再試行してください。</string>
+    <string name="key_inventory">パスキーの互換性</string>
+    <string name="key_inventory_sources">移行制限あり・未確認 / 表示中</string>
+    <string name="key_inventory_help">対応する方式はサイトによって異なります。古いキーを削除する前に新しいキーを登録し、動作を確認してください。</string>
+    <string name="fill_preferred">ここではこのアカウントを優先</string>
+    <string name="recovery_title">下書きを復元しますか？</string>
+    <string name="recovery_scope">テキストはこの端末で暗号化され、24 時間以内に復元できます。保存前に添付と認証コードを確認してください。</string>
+    <string name="recovery_conflict">元の記録またはフォームが変更されました。下書きを保持し、上書きしていません。</string>
+</resources>

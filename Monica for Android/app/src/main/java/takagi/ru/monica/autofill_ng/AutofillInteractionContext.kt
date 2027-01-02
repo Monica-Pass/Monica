@@ -70,7 +70,7 @@ object AutofillInteractionContextResolver {
     ): List<PasswordEntry> {
         if (lastFilled == null) return entries
         val reordered = linkedMapOf<Long, PasswordEntry>()
-        reordered[lastFilled.id] = lastFilled
+        reordered[lastFilled.id] = entries.firstOrNull { it.id == lastFilled.id } ?: return entries
         entries.forEach { entry -> reordered.putIfAbsent(entry.id, entry) }
         return reordered.values.toList()
     }

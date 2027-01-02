@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Écrits / lus</string>
+    <string name="transfer_warnings_count">Alertes : %1$d</string>
+    <string name="transfer_limits">Total initial non vérifié. Vérifiez les éléments manquants avant de réessayer.</string>
+    <string name="key_inventory">Compatibilité des clés d’accès</string>
+    <string name="key_inventory_sources">Limitées ou non vérifiées / visibles</string>
+    <string name="key_inventory_help">Les algorithmes dépendent du site. Enregistrez et testez la nouvelle clé avant de retirer l’ancienne.</string>
+    <string name="fill_preferred">Préférer ce compte ici</string>
+    <string name="recovery_title">Restaurer le brouillon ?</string>
+    <string name="recovery_scope">Texte chiffré sur cet appareil, disponible 24 h. Vérifiez les pièces jointes et les codes avant d’enregistrer.</string>
+    <string name="recovery_conflict">La fiche ou le formulaire a changé. Brouillon conservé, sans écrasement.</string>
+</resources>

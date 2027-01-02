@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">المكتوب / المقروء</string>
+    <string name="transfer_warnings_count">تحذيرات: %1$d</string>
+    <string name="transfer_limits">العدد الأصلي غير مؤكد. راجع العناصر المفقودة قبل إعادة المحاولة.</string>
+    <string name="key_inventory">توافق مفاتيح المرور</string>
+    <string name="key_inventory_sources">مقيّدة أو غير مؤكدة / ظاهرة</string>
+    <string name="key_inventory_help">تعتمد الخوارزميات على الموقع. سجّل المفتاح الجديد واختبره قبل إزالة القديم.</string>
+    <string name="fill_preferred">تفضيل هذا الحساب هنا</string>
+    <string name="recovery_title">استعادة المسودة؟</string>
+    <string name="recovery_scope">النص مشفّر على هذا الجهاز ومتاح لمدة 24 ساعة. راجع المرفقات والرموز قبل الحفظ.</string>
+    <string name="recovery_conflict">تغيّر السجل أو النموذج. احتُفظ بالمسودة دون الكتابة فوق البيانات.</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Ditulis / dibaca</string>
+    <string name="transfer_warnings_count">Peringatan: %1$d</string>
+    <string name="transfer_limits">Jumlah awal belum terverifikasi. Periksa item yang hilang sebelum mencoba lagi.</string>
+    <string name="key_inventory">Kompatibilitas kunci sandi</string>
+    <string name="key_inventory_sources">Terbatas atau belum diverifikasi / terlihat</string>
+    <string name="key_inventory_help">Algoritma bergantung pada situs. Daftarkan dan uji kunci baru sebelum menghapus kunci lama.</string>
+    <string name="fill_preferred">Utamakan akun ini di sini</string>
+    <string name="recovery_title">Pulihkan draf?</string>
+    <string name="recovery_scope">Teks dienkripsi di perangkat ini dan tersedia selama 24 jam. Periksa lampiran dan kode sebelum menyimpan.</string>
+    <string name="recovery_conflict">Data atau formulir berubah. Draf disimpan tanpa menimpa data.</string>
+</resources>

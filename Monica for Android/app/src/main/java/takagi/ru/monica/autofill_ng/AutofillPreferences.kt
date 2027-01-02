@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -38,6 +39,28 @@ class AutofillPreferences(private val context: Context) {
 
     
     companion object {
+        private val deliveries = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+        private val deliveryLock = kotlinx.coroutines.sync.Mutex()
+
+        // Only queue identifiers. Never keep a finishing Activity or the filled secret alive.
+        internal fun delivered(context: Context, id: Long, app: String?, domain: String?, scheme: String?,
+            remember: Boolean, primary: String?, aliases: List<String>?, signature: String?) {
+            val prefs = AutofillPreferences(context.applicationContext)
+            val identifier = (listOfNotNull(primary) + aliases.orEmpty()).firstOrNull { it.isNotBlank() }
+            deliveries.launch {
+                deliveryLock.lock()
+                try {
+                    if (remember) {
+                        if (identifier != null) prefs.completeAutofillInteraction(identifier, id)
+                        prefs.recordChoice(app, domain, scheme, id)
+                    }
+                    if (!signature.isNullOrBlank()) prefs.markFieldSignatureLearned(signature)
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Optional learning cannot invalidate a published fill. */ }
+                finally { deliveryLock.unlock() }
+            }
+        }
+
         private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "autofill_settings")
         
         // 配置键
@@ -927,6 +950,25 @@ class AutofillPreferences(private val context: Context) {
             lastFilledPasswordId = lastFilledPasswordId,
             lastFilledAt = lastFilledAt
         )
+    }
+
+    private val accountOrderKey = stringPreferencesKey("autofill_target_account_order_v1")
+
+    internal suspend fun recordChoice(app: String?, domain: String?, scheme: String?, id: Long, pin: Boolean? = null) {
+        val key = AccountOrder.target(app, domain, scheme) ?: return
+        context.dataStore.edit { prefs ->
+            prefs[accountOrderKey] = AccountOrder.update(prefs[accountOrderKey].orEmpty(), key, id, System.currentTimeMillis(), pin)
+        }
+    }
+
+    internal suspend fun preferredAccount(key: String): Long? = AccountOrder.preferred(
+        context.dataStore.data.first()[accountOrderKey].orEmpty(), key, System.currentTimeMillis())
+
+    internal suspend fun orderMatches(entries: List<takagi.ru.monica.data.PasswordEntry>, app: String?, domain: String?, scheme: String?): List<takagi.ru.monica.data.PasswordEntry> {
+        if (entries.size < 2) return entries
+        val key = AccountOrder.target(app, domain, scheme) ?: return entries
+        val raw = try { context.dataStore.data.first()[accountOrderKey] } catch (_: IOException) { null } ?: return entries
+        return AccountOrder.rank(raw, key, entries, app, domain, scheme, System.currentTimeMillis())
     }
 
     suspend fun setLastFilledCredential(identifier: String, passwordId: Long) {

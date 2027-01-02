@@ -63,6 +63,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
                         putLong("password_id", args.passwordId)
                         putString("application_id", args.applicationId)
                         putString("web_domain", args.webDomain)
+                        putString("web_scheme", args.webScheme)
                         putString("interaction_id", args.interactionIdentifier)
                         putStringArrayList("aliases", args.interactionIdentifierAliases)
                         putParcelableArrayList("autofill_ids", args.autofillIds)
@@ -104,6 +105,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
         val nativeGeneration: Long? = null,
         val nativeStorage: NativeAutofillStorage = NativeAutofillStorage.KEEPASS,
         val textRules: ArrayList<Int>? = null,
+        val webScheme: String? = null,
     ) : Parcelable {
         fun nativeSelection(): NativeAutofillSelection? {
             val idMatchesStorage = when (nativeStorage) {
@@ -323,16 +325,6 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             fields = fields
         ) { null }.build()
 
-        withContext(Dispatchers.IO) {
-            if (callbackArgs.rememberLastFilled) {
-                rememberLastFilledCredential(
-                    passwordId = passwordEntry.id,
-                    primaryIdentifier = callbackArgs.interactionIdentifier,
-                    aliases = callbackArgs.interactionIdentifierAliases.orEmpty(),
-                )
-            }
-            rememberLearnedFieldSignature(callbackArgs.fieldSignatureKey)
-        }
         if (resultPublished || isFinishing || isDestroyed || rejectBlockedRequest()) return
 
         if (authenticationVerified) {
@@ -383,6 +375,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             }
         )
         resultPublished = true
+        rememberDelivered(callbackArgs)
         if (resolvedTargets.hints.withIndex().any { (i, hint) ->
                 hint.equals(FieldHint.PASSWORD.name, true) && resolvedTargets.ids.getOrNull(i) in filledValues
             } && resolvedTargets.hints.none { it.equals(FieldHint.OTP_CODE.name, true) || it == "one-time-code" }
@@ -426,6 +419,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             }
         })
         resultPublished = true
+        rememberDelivered(args)
         AutofillOtpActions.launchAfterFill(applicationContext, args.passwordId, generation = generation)
         finishWithoutAnimation()
     }
@@ -447,6 +441,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
                         passwordId = bundle.getLong("password_id"),
                         applicationId = bundle.getString("application_id"),
                         webDomain = bundle.getString("web_domain"),
+                        webScheme = bundle.getString("web_scheme"),
                         interactionIdentifier = bundle.getString("interaction_id"),
                         interactionIdentifierAliases = bundle.getStringArrayList("aliases"),
                         autofillIds = bundle.getParcelableArrayList("autofill_ids"),
@@ -611,33 +606,9 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
         return filledValues
     }
 
-    private suspend fun rememberLastFilledCredential(
-        passwordId: Long,
-        primaryIdentifier: String?,
-        aliases: List<String>,
-    ) {
-        val normalizedIdentifiers = buildList {
-            primaryIdentifier
-                ?.trim()
-                ?.lowercase()
-                ?.takeIf { it.isNotBlank() }
-                ?.let(::add)
-            aliases
-                .asSequence()
-                .map { it.trim().lowercase() }
-                .filter { it.isNotBlank() }
-                .forEach(::add)
-        }.distinct()
-        if (normalizedIdentifiers.isEmpty()) return
-
-        val preferences = AutofillPreferences(applicationContext)
-        preferences.completeAutofillInteraction(normalizedIdentifiers.first(), passwordId)
-    }
-
-    private suspend fun rememberLearnedFieldSignature(fieldSignatureKey: String?) {
-        val signatureKey = fieldSignatureKey?.trim()?.lowercase().orEmpty()
-        if (signatureKey.isBlank()) return
-        AutofillPreferences(applicationContext).markFieldSignatureLearned(signatureKey)
+    private fun rememberDelivered(args: Args) {
+        AutofillPreferences.delivered(applicationContext, args.passwordId, args.applicationId, args.webDomain,
+            args.webScheme, args.rememberLastFilled, args.interactionIdentifier, args.interactionIdentifierAliases, args.fieldSignatureKey)
     }
 
     private fun isNativeId(id: Long): Boolean = AutofillPasswordSource.isNativeId(id)
@@ -654,7 +625,7 @@ class AutofillCipherCallbackActivity : AppCompatActivity() {
             return
         }
         val pickerArgs = AutofillPickerActivityV2.Args(
-            applicationId = args.applicationId, webDomain = args.webDomain,
+            applicationId = args.applicationId, webDomain = args.webDomain, webScheme = args.webScheme,
             interactionIdentifier = args.interactionIdentifier,
             interactionIdentifierAliases = args.interactionIdentifierAliases,
             autofillIds = args.autofillIds, autofillHints = args.autofillHints, textRules = args.textRules,

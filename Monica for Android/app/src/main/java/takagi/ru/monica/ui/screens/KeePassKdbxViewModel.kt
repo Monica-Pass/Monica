@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import takagi.ru.monica.R
+import takagi.ru.monica.credentialexchange.ImportCount
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.KeePassDatabaseCreationOptions
 import takagi.ru.monica.data.KeePassStorageLocation
@@ -506,6 +507,13 @@ class KeePassKdbxViewModel {
                 creationOptions = creationOptions
             )
             
+            var updatedCount = 0
+            var decodedOtp = 0
+            var decodedFields = 0
+            var fieldsWritten = 0
+            var skipped = 0
+            var failed = 0
+            var warnings = 0
             var passwordImportedCount = 0
             var totpImportedCount = 0
             
@@ -530,6 +538,7 @@ class KeePassKdbxViewModel {
 
                     // Monica 安全项映射条目不应按密码导入。
                     if (monicaItemType.isNotBlank()) {
+                        skipped++
                         return@forEach
                     }
                     
@@ -538,7 +547,9 @@ class KeePassKdbxViewModel {
                     val totpSeed = getFieldValue("TOTP Seed")
                     val totpSettings = getFieldValue("TOTP Settings")
                     val hasTotpPayload = otpField.isNotEmpty() || totpSeed.isNotEmpty()
+                    if (hasTotpPayload) decodedOtp++
                     val shouldImportPassword = isImportablePasswordEntry(entry, resolutionContext, hasTotpPayload)
+                    if (!shouldImportPassword && !hasTotpPayload) skipped++
 
                     // 先导入密码，便于后续 TOTP 绑定到同一账号。
                     var passwordIdForBinding: Long? = null
@@ -583,6 +594,8 @@ class KeePassKdbxViewModel {
                                 updatedAt = sourceDates.second
                             )
                             passwordDao.update(updated)
+                            updatedCount++
+                            passwordImportedCount++
                             Log.d(TAG, "Updated existing password during KDBX import")
                             existingEntry.id
                         } else {
@@ -631,6 +644,7 @@ class KeePassKdbxViewModel {
                                     try {
                                         val fieldContent = fieldValue.content
                                         if (fieldContent.isNotEmpty()) {
+                                            decodedFields++
                                             val isProtected = fieldValue is EntryValue.Encrypted
                                             importedCustomFields += CustomField(
                                                 id = 0,
@@ -642,6 +656,7 @@ class KeePassKdbxViewModel {
                                             )
                                         }
                                     } catch (e: Exception) {
+                                        warnings++
                                         Log.w(TAG, "Failed to import custom field '$fieldKey': ${e.message}")
                                     }
                                 }
@@ -649,7 +664,7 @@ class KeePassKdbxViewModel {
 
                             if (importedCustomFields.isNotEmpty()) {
                                 if (isNewPasswordEntry) {
-                                    importedCustomFields.forEach { customFieldDao.insert(it) }
+                                    importedCustomFields.forEach { customFieldDao.insert(it); fieldsWritten++ }
                                 } else {
                                     val existingFields = customFieldDao.getFieldsByEntryIdSync(insertedPasswordId)
                                     val existingByTitle = existingFields.associateBy { it.title.lowercase(Locale.ROOT) }
@@ -666,6 +681,7 @@ class KeePassKdbxViewModel {
                                         } else {
                                             customFieldDao.insert(imported)
                                         }
+                                        fieldsWritten++
                                     }
                                 }
                             }
@@ -692,6 +708,7 @@ class KeePassKdbxViewModel {
                             null
                         }
                         
+                        if (totpData == null) failed++
                         if (totpData != null) {
                             val boundTotpData = if (passwordIdForBinding != null) {
                                 totpData.copy(boundPasswordId = passwordIdForBinding)
@@ -714,6 +731,8 @@ class KeePassKdbxViewModel {
                                     updatedAt = Date()
                                 )
                                 secureItemDao.updateItem(updatedItem)
+                                updatedCount++
+                                totpImportedCount++
                                 Log.d(TAG, "Updated existing TOTP during KDBX import")
                             } else {
                                 val secureItem = SecureItem(
@@ -736,13 +755,23 @@ class KeePassKdbxViewModel {
                         }
                     }
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    failed++
                     Log.w(TAG, "Failed to import entry: ${e.message}")
                 }
             }
             
             val totalImported = passwordImportedCount + totpImportedCount
             Log.d(TAG, "KDBX import completed: $passwordImportedCount passwords, $totpImportedCount TOTP entries")
-            totalImported
+            takagi.ru.monica.transfer.DatabaseExportJobs.reportImportSummary(
+                takagi.ru.monica.credentialexchange.ImportResultSummary(totalImported, skipped, failed, false,
+                    breakdown = listOf(
+                        ImportCount(R.string.backup_content_passwords, keepassCredentialCount, passwordImportedCount),
+                        ImportCount(R.string.backup_content_authenticators, decodedOtp, totpImportedCount),
+                        ImportCount(R.string.custom_fields, decodedFields, fieldsWritten),
+                    ).filter { it.decoded > 0 || it.written != 0 }, warnings = warnings))
+            // Existing callers expect only newly inserted rows, even on a successful reimport.
+            totalImported - updatedCount
         } catch (e: Exception) {
             Log.e(TAG, "KDBX parsing failed", e)
             throw e.toKeePassOperationException(AppLocaleStringResolver(context))

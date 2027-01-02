@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Geschrieben / gelesen</string>
+    <string name="transfer_warnings_count">Warnungen: %1$d</string>
+    <string name="transfer_limits">Die ursprüngliche Anzahl ist ungeprüft. Vor einem neuen Versuch fehlende Einträge prüfen.</string>
+    <string name="key_inventory">Passkey-Kompatibilität</string>
+    <string name="key_inventory_sources">Eingeschränkt oder ungeprüft / sichtbar</string>
+    <string name="key_inventory_help">Die Website bestimmt die verfügbaren Algorithmen. Erst den neuen Schlüssel registrieren und testen, dann den alten entfernen.</string>
+    <string name="fill_preferred">Dieses Konto hier bevorzugen</string>
+    <string name="recovery_title">Entwurf wiederherstellen?</string>
+    <string name="recovery_scope">Text ist auf diesem Gerät verschlüsselt und 24 Stunden abrufbar. Vor dem Speichern Anhänge und Codes prüfen.</string>
+    <string name="recovery_conflict">Eintrag oder Formular geändert. Entwurf behalten, nichts überschrieben.</string>
+</resources>

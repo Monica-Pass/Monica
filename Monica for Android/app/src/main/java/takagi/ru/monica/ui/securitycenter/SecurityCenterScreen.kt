@@ -99,6 +99,7 @@ internal data class CenterState(
     val scan: String, val scanning: Boolean, val motion: Boolean, val strengthTitle: String,
     val strengths: List<StrengthBand>, val reviewTitle: String, val issues: List<CenterIssue>,
     val autoLabel: String, val auto: Boolean,
+    val keyScope: takagi.ru.monica.data.SecurityAnalysisScopeOption? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -164,6 +165,7 @@ internal fun SecurityCenterScreen(
                 HeroCard(state, onScan)
                 if (state.strengths.isNotEmpty()) StrengthCard(state)
                 if (state.issues.isNotEmpty()) IssueGroup(state, onIssue)
+                state.keyScope?.let { PasskeyOverviewCard(it) }
                 AutoScanRow(state.autoLabel, state.auto, state.motion, onAuto)
                 Spacer(Modifier.height(4.dp))
             }

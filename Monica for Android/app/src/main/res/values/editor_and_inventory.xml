@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">Written / decoded</string>
+    <string name="transfer_warnings_count">Warnings: %1$d</string>
+    <string name="transfer_limits">Original totals are not verified. Check missing items before retrying.</string>
+    <string name="key_inventory">Passkey compatibility</string>
+    <string name="key_inventory_sources">Limited or unverified / visible</string>
+    <string name="key_inventory_help">Algorithms depend on the site. To switch, register and test a new key before removing the old one.</string>
+    <string name="fill_preferred">Prefer this account here</string>
+    <string name="recovery_title">Restore draft?</string>
+    <string name="recovery_scope">Encrypted text on this device, available for 24 hours. Check attachments and codes before saving.</string>
+    <string name="recovery_conflict">The record or form changed. The draft was kept and nothing was overwritten.</string>
+</resources>

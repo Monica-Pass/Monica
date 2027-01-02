@@ -28,6 +28,7 @@ import takagi.ru.monica.R
 import takagi.ru.monica.credentialexchange.CxfCredentialCodec
 import takagi.ru.monica.credentialexchange.ImportDestination
 import takagi.ru.monica.credentialexchange.ImportResultSummary
+import takagi.ru.monica.credentialexchange.summary
 import takagi.ru.monica.credentialexchange.TargetedImportCoordinator
 import takagi.ru.monica.utils.BackupContent
 import takagi.ru.monica.utils.CustomFieldBackupEntry
@@ -1563,6 +1564,7 @@ class DataExportImportViewModel(
                             targetedImporter.apply(
                                 restoreResult.content, destination,
                                 parseFailures = restoreResult.report.failedItems.size,
+                                warnings = restoreResult.report.warnings.size,
                             )
                         }
                         val stats = BackupRestoreApplier.applyRestoreResult(
@@ -1575,6 +1577,10 @@ class DataExportImportViewModel(
                             progress = importProgressReporter,
                         )
 
+                        val summary = stats.summary(restoreResult.content, parseFailures = restoreResult.report.failedItems.size,
+                            warnings = restoreResult.report.warnings.size)
+                        _lastImportSummary.value = summary
+                        DatabaseExportJobs.reportImportSummary(summary)
                         Result.success(stats.totalImported())
                     },
                     onFailure = { error ->

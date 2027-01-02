@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">已錄 / 已析</string>
+    <string name="transfer_warnings_count">警示：%1$d</string>
+    <string name="transfer_limits">原數未明。請核所缺，再試。</string>
+    <string name="key_inventory">通行密鑰相容性</string>
+    <string name="key_inventory_sources">遷移有限或未核 / 可見</string>
+    <string name="key_inventory_help">算法視網站而定。欲更之，先註冊試用新鑰，後去舊鑰。</string>
+    <string name="fill_preferred">此處先用此帳</string>
+    <string name="recovery_title">復草稿乎？</string>
+    <string name="recovery_scope">文稿密存本機，一日內可復。存前請核附件及驗證碼。</string>
+    <string name="recovery_conflict">原錄或表已改。草稿仍存，未覆今文。</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">기록됨 / 분석됨</string>
+    <string name="transfer_warnings_count">경고 %1$d개</string>
+    <string name="transfer_limits">원래 총수는 확인되지 않았습니다. 누락 항목을 확인한 뒤 다시 시도하세요.</string>
+    <string name="key_inventory">패스키 호환성</string>
+    <string name="key_inventory_sources">이전 제한 또는 미확인 / 표시됨</string>
+    <string name="key_inventory_help">지원 알고리즘은 사이트마다 다릅니다. 기존 키를 삭제하기 전에 새 키를 등록하고 테스트하세요.</string>
+    <string name="fill_preferred">여기서 이 계정 우선 사용</string>
+    <string name="recovery_title">초안을 복원할까요?</string>
+    <string name="recovery_scope">텍스트는 이 기기에 암호화되어 24시간 동안 복원할 수 있습니다. 저장 전에 첨부 파일과 인증 코드를 확인하세요.</string>
+    <string name="recovery_conflict">기록이나 양식이 변경되어 초안을 유지하고 덮어쓰지 않았습니다.</string>
+</resources>

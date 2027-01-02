@@ -4,6 +4,11 @@
 
 ## 中文
 
+- 导入后可展开查看密码、验证器、笔记、通行密钥、字段和附件等可用计数。区分写入、跳过、失败、警告及待同步状态；无法核实的数量不当作写入成功。
+- 自动填充可在匹配账号的详情中指定首选，按当前应用或网站参考最近填写和使用频次排序。只调整符合现有匹配条件的候选。
+- 安全中心新增通行密钥兼容性概览，可查看算法分布、PRF、各来源迁移限制及重新注册建议。
+- 设置主密码后，单目标本地密码（含多账号和自定义字段）、单目标笔记及 MDBX 原生 API Token 支持本机加密文字草稿。24 小时内可重新验证后恢复，原记录变化时提示冲突；附件和验证码请另行核对。
+
 ### 备份与数据保护
 
 - 构建 Android 原生库时将开发机绝对路径替换为通用路径，避免在安装包中包含开发者的本机用户名。
@@ -101,6 +106,11 @@
 - 修复 Android 15 及以上解锁和自动填充调出生物识别弹窗时可能闪退的问题，以及 Android 17 系统按钮和手势条遮挡 Monica 键盘底排的问题。 [#226](https://github.com/Monica-Pass/Monica/pull/226)
 
 ## English
+
+- Expand import results to review available counts for passwords, authenticators, notes, passkeys, fields and attachments. Writes, skips, failures, warnings and pending sync are distinguished; unverified counts are not reported as successful writes.
+- Choose a preferred matching account in Autofill details. Recent fills and frequency help order existing matches for the current app or website.
+- Security Center shows passkey algorithms, PRF, migration limits by source and guidance on registering a replacement.
+- With a master password set, encrypted text drafts are available for local passwords (including multiple accounts and custom fields), single-destination notes and native MDBX API tokens. Verify again within 24 hours to restore. Changes to the original trigger a conflict prompt. Check attachments and verification codes separately.
 
 ### Backups and data protection
 

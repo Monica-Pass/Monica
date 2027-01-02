@@ -455,7 +455,20 @@ class NoteEditorViewModel(
         )
     }
 
+    private var managedRecovery = false
+
+    internal fun manageRecovery(enabled: Boolean) {
+        managedRecovery = enabled
+        draftSaveJob?.cancel()
+    }
+
+    internal fun recoverForm(title: String, content: String, tags: String, fields: List<CustomFieldDraft>, favorite: Boolean) {
+        applyContentField(TextFieldValue(content))
+        _uiState.update { it.copy(title = title, tagsText = tags, customFields = fields, isFavorite = favorite) }
+    }
+
     private fun scheduleDraftSave() {
+        if (managedRecovery) return
         if (!persistDrafts) return
         draftSaveJob?.cancel()
         val draftNoteId = currentNoteId

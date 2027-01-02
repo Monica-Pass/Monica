@@ -1846,14 +1846,9 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
             normalizedHint.contains("一次性")
     }
 
-    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
     private fun launchPasswordAutofillSideEffects(password: PasswordEntry) {
-        kotlinx.coroutines.GlobalScope.launch(Dispatchers.Default) {
-            if (args.rememberLastFilled) {
-                rememberLastFilledCredential(password.id)
-            }
-            rememberLearnedFieldSignature()
-        }
+        AutofillPreferences.delivered(applicationContext, password.id, args.applicationId, args.webDomain,
+            args.webScheme, args.rememberLastFilled, args.interactionIdentifier, args.interactionIdentifierAliases, args.fieldSignatureKey)
     }
 
     private suspend fun generateOtpCodeForPassword(password: PasswordEntry): String? {
@@ -1861,50 +1856,6 @@ class AutofillPickerActivityV2 : BaseMonicaActivity() {
         return TotpGenerator.generateOtp(data).takeIf { it.isNotBlank() }
     }
 
-    private suspend fun rememberLastFilledCredential(passwordId: Long) {
-        val normalizedIdentifiers = buildList {
-            args.interactionIdentifier
-                ?.trim()
-                ?.lowercase()
-                ?.takeIf { it.isNotBlank() }
-                ?.let(::add)
-            args.interactionIdentifierAliases
-                ?.asSequence()
-                ?.map { it.trim().lowercase() }
-                ?.filter { it.isNotBlank() }
-                ?.forEach(::add)
-        }.distinct()
-        val primaryIdentifier = normalizedIdentifiers.firstOrNull() ?: return
-        try {
-            android.util.Log.i(
-                "AutofillPickerV2",
-                "Persisting last-filled credential: passwordId=$passwordId, primaryId=$primaryIdentifier"
-            )
-            AutofillLogger.i(
-                "PICKER",
-                "Persisting last-filled credential: passwordId=$passwordId, primaryId=$primaryIdentifier"
-            )
-            withContext(Dispatchers.IO) {
-                val preferences = AutofillPreferences(applicationContext)
-                preferences.completeAutofillInteraction(primaryIdentifier, passwordId)
-            }
-        } catch (e: Exception) {
-            AutofillLogger.e("PICKER", "Failed to persist last-filled credential", e)
-        }
-    }
-
-    private suspend fun rememberLearnedFieldSignature() {
-        val signatureKey = args.fieldSignatureKey?.trim()?.lowercase().orEmpty()
-        if (signatureKey.isBlank()) return
-        try {
-            withContext(Dispatchers.IO) {
-                AutofillPreferences(applicationContext).markFieldSignatureLearned(signatureKey)
-            }
-        } catch (e: Exception) {
-            AutofillLogger.e("PICKER", "Failed to persist learned field signature", e)
-        }
-    }
-    
     /**
      * 复制内容到剪贴板
      */
@@ -3534,7 +3485,31 @@ private fun AutofillPickerContent(
         
         "detail" -> {
             selectedPassword?.let { password ->
+                val target = remember(args) { AccountOrder.target(args.applicationId, args.webDomain, args.webScheme) }
+                var preferred by remember(target, password.id) { mutableStateOf<Boolean?>(null) }
+                LaunchedEffect(target, password.id) {
+                    if (target != null && !args.isSaveMode && suggestedPasswords.any { it.id == password.id }) {
+                        try { preferred = autofillPreferences.preferredAccount(target) == password.id }
+                        catch (_: java.io.IOException) { preferred = null }
+                    }
+                }
                 InlinePasswordDetailContent(
+                    preferred = preferred,
+                    onPreferred = { pin ->
+                        coroutineScope.launch {
+                            if (!canPublishCredentials() || passwordSource?.isCurrent(password) != true) return@launch
+                            try {
+                                autofillPreferences.recordChoice(args.applicationId, args.webDomain, args.webScheme, password.id, pin)
+                                val reordered = autofillPreferences.orderMatches(suggestedPasswords, args.applicationId, args.webDomain, args.webScheme)
+                                if (canPublishCredentials() && passwordSource?.isCurrent(password) == true) {
+                                    preferred = pin
+                                    suggestedPasswords = reordered
+                                }
+                            } catch (_: java.io.IOException) {
+                                android.widget.Toast.makeText(context, R.string.save_failed, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
                     password = password,
                     securityManager = securityManager,
                     authorizationGeneration = authorizationGeneration,

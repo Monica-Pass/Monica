@@ -1,0 +1,12 @@
+<resources>
+    <string name="transfer_decoded">已写入 / 已解析</string>
+    <string name="transfer_warnings_count">警告：%1$d 项</string>
+    <string name="transfer_limits">无法核实原始总数。请先检查未写入的项目，再决定是否重试。</string>
+    <string name="key_inventory">通行密钥兼容性</string>
+    <string name="key_inventory_sources">迁移受限或未核实 / 当前可见</string>
+    <string name="key_inventory_help">算法由网站支持情况决定。如需更换，请先在网站上注册并测试新密钥，再移除旧密钥。</string>
+    <string name="fill_preferred">在此优先使用这个账号</string>
+    <string name="recovery_title">恢复草稿？</string>
+    <string name="recovery_scope">文字草稿仅在本机加密保存，24 小时内可恢复。保存前请核对附件和验证码。</string>
+    <string name="recovery_conflict">原记录或表单已变化。草稿已保留，没有覆盖当前内容。</string>
+</resources>

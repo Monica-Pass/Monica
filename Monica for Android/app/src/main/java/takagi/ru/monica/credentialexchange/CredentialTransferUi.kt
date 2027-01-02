@@ -415,7 +415,8 @@ fun TransferDestinationField(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TransferSummary(summary: ImportResultSummary) {
-    val allSucceeded = summary.failed == 0
+    val allSucceeded = summary.failed == 0 && summary.skipped == 0 && summary.warnings == 0 &&
+        !summary.queuedToBitwarden && summary.breakdown.isNotEmpty() && summary.breakdown.all { it.decoded == it.written }
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = if (allSucceeded) {
@@ -478,6 +479,25 @@ fun TransferSummary(summary: ImportResultSummary) {
                     }
                 }
             }
+            var expanded by remember(summary) { mutableStateOf(false) }
+            if (summary.breakdown.isNotEmpty()) {
+                androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(if (expanded) R.string.collapse else R.string.details))
+                }
+                if (expanded) {
+                    Text(stringResource(R.string.transfer_decoded), style = MaterialTheme.typography.labelLarge)
+                    summary.breakdown.forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(row.label), Modifier.weight(1f))
+                            Text((row.written?.toString() ?: "—") + " / " + row.decoded)
+                        }
+                        if (row.skipped + row.failed > 0) Text(stringResource(R.string.exchange_result,
+                            row.written ?: 0, row.skipped, row.failed), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (summary.warnings > 0) Text(stringResource(R.string.transfer_warnings_count, summary.warnings))
+            if (expanded || !allSucceeded) Text(stringResource(R.string.transfer_limits), style = MaterialTheme.typography.bodySmall)
             if (summary.failed > 0) {
                 Text(
                     text = stringResource(R.string.exchange_import_partial),
