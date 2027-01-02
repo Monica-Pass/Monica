@@ -3923,7 +3923,7 @@
     <string name="authenticator_layout_standard">Standard</string>
     <string name="authenticator_layout_tile">Carrelage</string>
     <string name="authenticator_sort_title">Ordre de tri</string>
-    <string name="authenticator_sort_description">Trier les entrées d'authentification manuellement, par nom ou par date de création</string>
+    <string name="authenticator_sort_description">Trier les entrées d\'authentification manuellement, par nom ou par date de création</string>
     <string name="authenticator_sort_manual">Manuel</string>
     <string name="authenticator_sort_name">Nom</string>
     <string name="authenticator_sort_newest">Plus récentes d\'abord</string>

@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import takagi.ru.monica.R
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.data.AuthenticatorLayoutMode
+import takagi.ru.monica.data.AuthenticatorSortMode
 import takagi.ru.monica.data.ItemType
 import takagi.ru.monica.data.PasswordDatabase
 import takagi.ru.monica.data.SecureItem
@@ -74,7 +75,8 @@ class TotpListInteractionTest {
         val singleDeletes = mutableListOf<Long>()
         var authenticatorScans = 0
         val selectedLayout = mutableStateOf(layout)
-        val first = "PR138 Alpha"
+        val sort = mutableStateOf(AuthenticatorSortMode.MANUAL)
+        val first = "PR138 Zulu"
         val second = "PR138 Beta"
         try {
             val ids = listOf(first, second).mapIndexed { index, title ->
@@ -85,7 +87,7 @@ class TotpListInteractionTest {
                         itemData = Json.encodeToString(
                             TotpData(secret = "JBSWY3DPEHPK3PXP", issuer = title, accountName = "fixture@example.test")
                         ),
-                        sortOrder = index
+                        sortOrder = index + 10
                     )
                 )
             }
@@ -97,12 +99,14 @@ class TotpListInteractionTest {
                         passwordViewModel = passwordModel,
                         appSettings = AppSettings(
                             authenticatorLayoutMode = selectedLayout.value,
+                            authenticatorSortMode = sort.value,
                             biometricEnabled = false,
                             disablePasswordVerification = true,
                             iconCardsEnabled = false,
                             validatorVibrationEnabled = false
                         ),
                         onAuthenticatorLayoutModeChange = { selectedLayout.value = it },
+                        onAuthenticatorSortModeChange = { sort.value = it },
                         onTotpClick = {},
                         onDeleteTotp = { singleDeletes += it.id },
                         onQuickScanTotp = { authenticatorScans++ },
@@ -116,6 +120,17 @@ class TotpListInteractionTest {
             awaitCard(second)
             compose.onAllNodesWithContentDescription(context.getString(R.string.more_options)).onFirst().performClick()
             compose.onNodeWithText(context.getString(R.string.passkey_scan_qr_menu_title)).assertDoesNotExist()
+            for ((label, expectedFirst) in listOf(R.string.authenticator_sort_name to second, R.string.authenticator_sort_manual to first)) {
+                compose.onNodeWithText(context.getString(label)).performScrollTo().performClick()
+                compose.onNode(isPopup()).assertDoesNotExist()
+                compose.waitForIdle()
+                val a = card(first).fetchSemanticsNode().boundsInRoot
+                val b = card(second).fetchSemanticsNode().boundsInRoot
+                val firstLeads = if (layout == AuthenticatorLayoutMode.STANDARD) a.top < b.top else a.left < b.left
+                assertEquals(expectedFirst == first, firstLeads)
+                assertEquals(listOf(10, 11), ids.map { database.secureItemDao().getItemById(it)?.sortOrder })
+                compose.onAllNodesWithContentDescription(context.getString(R.string.more_options)).onFirst().performClick()
+            }
             repeat(2) {
                 val next = if (selectedLayout.value == AuthenticatorLayoutMode.STANDARD)
                     AuthenticatorLayoutMode.TILE else AuthenticatorLayoutMode.STANDARD

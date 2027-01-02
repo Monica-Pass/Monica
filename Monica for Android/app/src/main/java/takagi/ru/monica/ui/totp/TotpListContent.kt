@@ -186,6 +186,7 @@ import takagi.ru.monica.viewmodel.PasswordViewModel
 import takagi.ru.monica.viewmodel.TotpViewModel
 import takagi.ru.monica.data.AuthenticatorLayoutMode
 import takagi.ru.monica.data.AuthenticatorSortMode
+import takagi.ru.monica.ui.totp.sortTotpItems
 import takagi.ru.monica.data.AppSettings
 import takagi.ru.monica.ui.gestures.SwipeActions
 import takagi.ru.monica.ui.haptic.rememberHapticFeedback
@@ -1153,20 +1154,18 @@ private fun TotpItemsPane(
     lazyListState: androidx.compose.foundation.lazy.LazyListState,
     contentPullOffset: Int
 ) {
-    // 可拖动排序的列表状态
-    // 用于拖动排序的本地列表状态
-    var localTotpItems by remember(filteredTotpItems) {
+    val manualSort = appSettings.authenticatorSortMode == AuthenticatorSortMode.MANUAL
+    var localTotpItems by remember(filteredTotpItems, appSettings.authenticatorSortMode, appSettings.authenticatorLayoutMode) {
         mutableStateOf(filteredTotpItems)
     }
 
-    // 当筛选后的列表变化时同步
-    LaunchedEffect(filteredTotpItems) {
-        localTotpItems = filteredTotpItems
+    // Only a completed move may persist ranks. Entering selection or changing
+    // the layout/filter must never write the displayed order back to storage.
+    fun saveManualOrder() {
+        if (manualSort && isSelectionModeState.value && localTotpItems != filteredTotpItems) {
+            viewModel.updateSortOrders(localTotpItems.mapIndexed { index, item -> item.id to index })
+        }
     }
-
-    // Dragging only makes sense for the saved manual order; automatic modes
-    // must not rewrite manual ranks from a sorted view.
-    val manualSort = appSettings.authenticatorSortMode == AuthenticatorSortMode.MANUAL
 
     if (appSettings.authenticatorLayoutMode == AuthenticatorLayoutMode.TILE) {
         val lazyGridState = rememberLazyGridState()
@@ -1177,15 +1176,8 @@ private fun TotpItemsPane(
                 }
             }
         }
-        var gridWasDragging by remember { mutableStateOf(false) }
         LaunchedEffect(reorderableLazyGridState.isAnyItemDragging) {
-            if (reorderableLazyGridState.isAnyItemDragging) {
-                gridWasDragging = true
-            } else if (gridWasDragging && manualSort && isSelectionModeState.value) {
-                gridWasDragging = false
-                val newOrders = localTotpItems.mapIndexed { index, item -> item.id to index }
-                if (newOrders.isNotEmpty()) viewModel.updateSortOrders(newOrders)
-            }
+            if (!reorderableLazyGridState.isAnyItemDragging) saveManualOrder()
         }
 
         MonicaTileGrid(
@@ -1270,17 +1262,8 @@ private fun TotpItemsPane(
             }
         }
 
-        // 当拖动结束时保存新顺序
         LaunchedEffect(reorderableLazyListState.isAnyItemDragging) {
-            if (!reorderableLazyListState.isAnyItemDragging && manualSort && isSelectionModeState.value) {
-                // 拖动结束，保存新顺序到数据库
-                val newOrders = localTotpItems.mapIndexed { index, item ->
-                    item.id to index
-                }
-                if (newOrders.isNotEmpty()) {
-                    viewModel.updateSortOrders(newOrders)
-                }
-            }
+            if (!reorderableLazyListState.isAnyItemDragging) saveManualOrder()
         }
 
         LazyColumn(
