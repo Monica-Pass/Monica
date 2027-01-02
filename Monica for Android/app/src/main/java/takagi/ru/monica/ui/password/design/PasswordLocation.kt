@@ -46,8 +46,6 @@ import takagi.ru.monica.viewmodel.CategoryFilter
 import takagi.ru.monica.viewmodel.LocalKeePassViewModel
 import takagi.ru.monica.data.*
 import takagi.ru.monica.sync.*
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal fun SyncTaskStatus.isCurrentForKeePass(databaseId: Long, lastSuccessAt: Long?): Boolean {
     if ((target as? SyncTarget.KeePassDatabase)?.databaseId != databaseId) return false
@@ -94,12 +92,7 @@ private fun pathSync(mdbx: MdbxPathSyncState?, keepass: QuickStatusKeePassSyncSt
     }
     if (mdbx == null) return null
     if (mdbx.provider != null) return remoteMdbxStatus(mdbx, mdbx.provider)
-    val running by remember(mdbx.databaseId) {
-        val target = SyncTarget.MdbxVault(mdbx.databaseId)
-        SyncTaskRunner.statuses.map { tasks ->
-            tasks.values.any { it.target == target && it.phase == SyncPhase.RUNNING }
-        }.distinctUntilChanged()
-    }.collectAsState(initial = false)
+    val running = mdbxBackgroundSyncing(mdbx.databaseId)
     val busy = mdbx.isSyncing || running
     val conflict = mdbx.lastSyncStatus == MdbxSyncStatus.CONFLICT.name
     val error = !busy && (conflict || mdbx.lastSyncStatus == MdbxSyncStatus.FAILED.name)

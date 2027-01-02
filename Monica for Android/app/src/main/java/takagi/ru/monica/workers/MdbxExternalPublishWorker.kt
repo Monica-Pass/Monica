@@ -3,6 +3,9 @@ package takagi.ru.monica.workers
 import android.content.Context
 import androidx.work.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import takagi.ru.monica.data.*
@@ -18,6 +21,7 @@ class MdbxExternalPublishWorker(context: Context, params: WorkerParameters) : Co
         val dao = PasswordDatabase.getDatabase(applicationContext).localMdbxDatabaseDao()
         val row = dao.getDatabaseById(id) ?: return Result.success()
         if (!eligible(row) || MdbxOperationJournal.source(row) != inputData.getString("source")) return Result.success()
+        track(id, currentCoroutineContext().job)
         return try {
             if (MdbxExternalPublicationQueue(applicationContext, dao, SecurityManager(applicationContext)).drain(row, authorize))
                 Result.success() else Result.retry()
@@ -28,7 +32,22 @@ class MdbxExternalPublishWorker(context: Context, params: WorkerParameters) : Co
     companion object {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val mutex = Mutex()
-        private val foreground = MdbxForegroundSyncQueue(scope)
+        // A page refresh and an external document write have different lifetimes. Include
+        // the debounce and coalesced follow-up, but never the durable retry backoff.
+        private val active = MutableStateFlow<Map<Long, Int>>(emptyMap())
+        internal val publications = active.asStateFlow()
+        private val foreground = MdbxForegroundSyncQueue(scope, onBatchStarted = ::track)
+
+        private fun track(id: Long, job: Job) {
+            active.update { it + (id to ((it[id] ?: 0) + 1)) }
+            job.invokeOnCompletion {
+                active.update { counts ->
+                    val remaining = counts.getValue(id) - 1
+                    if (remaining == 0) counts - id else counts + (id to remaining)
+                }
+            }
+        }
+
         internal fun eligible(row: LocalMdbxDatabase) = row.isUsable &&
             row.engineTypeEnum == MdbxEngineType.RUST_MDBX2 && row.sourceTypeEnum == MdbxSourceType.LOCAL_EXTERNAL
         fun enqueue(context: Context, id: Long) {

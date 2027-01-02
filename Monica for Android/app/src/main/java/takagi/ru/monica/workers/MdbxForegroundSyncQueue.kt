@@ -3,11 +3,17 @@ package takagi.ru.monica.workers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** One active attempt and at most one follow-up per vault. Durable workers own retries. */
-internal class MdbxForegroundSyncQueue(private val scope: CoroutineScope, private val settleMillis: Long = 300) {
+internal class MdbxForegroundSyncQueue(
+    private val scope: CoroutineScope,
+    private val settleMillis: Long = 300,
+    private val onBatchStarted: (Long, Job) -> Unit = { _, _ -> },
+) {
     private class Pending(var next: (suspend () -> Unit)?) {
         var job: Job? = null
     }
@@ -30,7 +36,10 @@ internal class MdbxForegroundSyncQueue(private val scope: CoroutineScope, privat
                         delay(settleMillis)
                         val next = synchronized(pending) { request.next.also { request.next = null } }
                         try { next?.invoke() }
-                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: CancellationException) {
+                            // A cancelled attempt must not discard an independent newer save.
+                            currentCoroutineContext().ensureActive()
+                        }
                         catch (_: Exception) { /* The durable job and native recovery material remain. */ }
                         val again = synchronized(pending) {
                             if (request.next != null) true else {
@@ -43,7 +52,7 @@ internal class MdbxForegroundSyncQueue(private val scope: CoroutineScope, privat
                 } finally {
                     synchronized(pending) { if (pending[id] === request) pending.remove(id) }
                 }
-            }
+            }.also { onBatchStarted(id, it) }
         }
     }
 }

@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import takagi.ru.monica.R
 import takagi.ru.monica.data.KeePassSyncPhase
 import takagi.ru.monica.data.KeePassSyncStatus
@@ -66,6 +66,7 @@ import takagi.ru.monica.sync.SyncErrorKind
 import takagi.ru.monica.sync.SyncPhase
 import takagi.ru.monica.sync.SyncTarget
 import takagi.ru.monica.sync.SyncTaskRunner
+import takagi.ru.monica.workers.MdbxExternalPublishWorker
 import takagi.ru.monica.ui.components.FolderStatusBar
 import takagi.ru.monica.ui.components.FolderTone
 import takagi.ru.monica.ui.components.LocalExpansionAnimationsEnabled
@@ -393,14 +394,21 @@ private fun buildQuickStatusSourceLabel(
 }
 
 @Composable
+internal fun mdbxBackgroundSyncing(databaseId: Long): Boolean = key(databaseId) {
+    val publications = MdbxExternalPublishWorker.publications
+    val running by remember(databaseId) {
+        val target = SyncTarget.MdbxVault(databaseId)
+        combine(SyncTaskRunner.statuses, publications) { statuses, writes ->
+            databaseId in writes || statuses.values.any { it.target == target && it.phase == SyncPhase.RUNNING }
+        }.distinctUntilChanged()
+    }.collectAsState(initial = databaseId in publications.value)
+    running
+}
+
+@Composable
 internal fun MdbxPathSyncActions(state: MdbxPathSyncState, modifier: Modifier = Modifier) {
     key(state.databaseId) {
-        val backgroundSyncing by remember(state.databaseId) {
-            val target = SyncTarget.MdbxVault(state.databaseId)
-            SyncTaskRunner.statuses.map { statuses ->
-                statuses.values.any { it.target == target && it.phase == SyncPhase.RUNNING }
-            }.distinctUntilChanged()
-        }.collectAsState(initial = false)
+        val backgroundSyncing = mdbxBackgroundSyncing(state.databaseId)
         CompositionLocalProvider(LocalExpansionAnimationsEnabled provides localExpressiveMotionEnabled()) {
             MdbxSyncCapsule(state, busy = state.isSyncing || backgroundSyncing, modifier = modifier)
         }

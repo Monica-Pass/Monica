@@ -13,6 +13,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MdbxAutoSyncQueueTest {
+    @Test fun cancelledAttemptDoesNotDropANewerSaveOrEndItsBusyState() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val started = CompletableDeferred<Unit>()
+        val cancelFirst = CompletableDeferred<Unit>()
+        val saved = CompletableDeferred<Unit>()
+        val batch = CompletableDeferred<kotlinx.coroutines.Job>()
+        val queue = MdbxForegroundSyncQueue(scope, 0) { id, job ->
+            assertEquals(7L, id)
+            assertTrue(batch.complete(job))
+        }
+        try {
+            queue.enqueue(7) {
+                started.complete(Unit)
+                cancelFirst.await()
+                throw kotlinx.coroutines.CancellationException("only this attempt")
+            }
+            withTimeout(5_000) { started.await() }
+            queue.enqueue(7) { saved.complete(Unit) }
+            cancelFirst.complete(Unit)
+            withTimeout(5_000) { batch.await().join() }
+            assertTrue(saved.isCompleted)
+        } finally { scope.cancel() }
+    }
+
     @Test fun completedDriveScanOnlyCoversTheSameVisibleSessionAndBinding() {
         val scan = MdbxAutoSyncWorker.Companion.VisiblePull(4, 7, 100, retry = false, sourceId = 88)
         assertTrue(scan.covers(4, 7, 10099, retrying = false, drive = true, source = 88))
