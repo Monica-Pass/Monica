@@ -72,8 +72,8 @@ class SteamMiniProfileBackgroundTest {
     @Test
     fun convertsSteamId64ToPublicMiniProfileAccountId() {
         assertEquals(
-            1_910_742_929L,
-            SteamMiniProfileBackgroundService.steamIdToAccountId("76561199871008657")
+            123_456_789L,
+            SteamMiniProfileBackgroundService.steamIdToAccountId("76561198083722517")
         )
         assertNull(SteamMiniProfileBackgroundService.steamIdToAccountId("WR428"))
     }

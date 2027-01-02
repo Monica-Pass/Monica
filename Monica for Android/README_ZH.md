@@ -315,7 +315,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ## 👨‍💻 作者
 
 **JoyinJoester**
-- Email: lichaoran8@gmail.com
+- Email: joyin8888@foxmail.com
 - GitHub: [@JoyinJoester](https://github.com/JoyinJoester)
 
 ---
@@ -348,7 +348,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 如果您觉得这个项目有帮助,请给一个 ⭐️ Star!
 
 有问题或建议?
-- 📧 Email: lichaoran8@gmail.com
+- 📧 Email: joyin8888@foxmail.com
 - 💬 Issues: [GitHub Issues](https://github.com/Monica-Pass/Monica/issues)
 
 ---

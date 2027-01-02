@@ -20,8 +20,14 @@
     "api": 26,
     "ndk": "28.2.13676358",
     "rustflags": "-C link-arg=-Wl,--build-id=sha1",
-    "main": "cargo ndk and llvm-strip --strip-all --keep-section=.note.gnu.build-id",
-    "fdroid": "Gradle buildMdbxFfiFromSource from vendored Mdbx-ffi"
+    "main": "cargo ndk 4.1.2 with --locked and --remap-path-prefix for native and slash-normalized paths, then llvm-strip --strip-all --keep-section=.note.gnu.build-id",
+    "fdroid": "Gradle buildMdbxFfiFromSource from vendored Mdbx-ffi",
+    "main_path_remaps": {
+      "CARGO_HOME": "/cargo",
+      "source root": "/mdbx",
+      "build root": "/build",
+      "NDK root": "/ndk"
+    }
   },
   "binding": {
     "sha256": "394421db010f3a0e2c1e075ef2831750cade397b6b78ad66d8b640fb1aa398ed",
@@ -29,24 +35,26 @@
     "uniffi_contract_version": 30
   },
   "validation": {
-    "release": "MuMu API 35 x86_64, isolated same-signature R8 upgrade, synthetic Multi vault, edit, cold restart, portable backup reopen and incremental sync receipt",
-    "artifacts": "SHA-256 of libmdbx_ffi.so inside each release APK"
+    "source": "Pinned Android tree and all 223 inputs verified before rebuilding.",
+    "exports": "All 1020 dynamic exports match the previous build on each ABI.",
+    "artifacts": "Compared all three packaged MDBX libraries byte-for-byte in the mdbx-engine instrumentation APK.",
+    "device": "MuMu x86_64: MdbxEngineSmokeTest (create, read, update, delete, reopen). ARM variants verified at build time only."
   },
   "main_native_artifacts": {
     "x86_64": {
-      "bytes": 9488384,
-      "sha256": "1b55b9cc47f7de325d08d93a07a4413e99846000f403d0568c1329d91781305b",
-      "build_id": "fbaaac6c420becf91d4f16ec0bc177794872b325"
+      "bytes": 9482480,
+      "sha256": "72d47695e38d97992e61ca801146815b53e0166fad599db31bd01cd07bd7c032",
+      "build_id": "6c1df9f364d3a8f9a0c018f7e4e0345b56d950c3"
     },
     "arm64-v8a": {
-      "bytes": 8200696,
-      "sha256": "d8d87645eccba1ec8e6eb883d51335df841c137c86318ee5cb9d2ae7feceb8e4",
-      "build_id": "d50accaa4afb517c761820f7a147a8cf406c7b87"
+      "bytes": 8194808,
+      "sha256": "52f4eef44d3653aa6e82d8569d232dd08692e93945bd9c44dbe8d1c3ca05140f",
+      "build_id": "7a3c19b349d25505840214084b208adaf294f543"
     },
     "armeabi-v7a": {
-      "bytes": 5974864,
-      "sha256": "943e3f25e7efef6042a654c6c862c02b67226b0787b380c00c4d8d6deccecfec",
-      "build_id": "eda981eb830470f515e8e8f429479780d86a85f9"
+      "bytes": 5968960,
+      "sha256": "84cb870b7581a1e2020f32bd1a35d44f5e90bf2267048ee5bcb6d6ce641f4030",
+      "build_id": "ad28facb66e5dff0a19b75b4a36b19178be61ad6"
     }
   },
   "fdroid_native_artifacts": {
@@ -65,5 +73,6 @@
       "sha256": "8133db923119e79e4f10ef0d223c0fdc703658deb825933eea60792154caa9a5",
       "build_id": "eda981eb830470f515e8e8f429479780d86a85f9"
     }
-  }
+  },
+  "historical_validation_applies_to_current_binary": false
 }

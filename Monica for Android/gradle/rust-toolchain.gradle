@@ -34,6 +34,18 @@ ext.rustCargoProcess = { List<String> arguments, File workingDirectory, File sdk
     if (!environment.get('ANDROID_HOME') && !environment.get('ANDROID_SDK_ROOT')) {
         environment.put('ANDROID_HOME', sdkDirectory.absolutePath)
     }
+    // Rust embeds source locations in panic messages even after stripping symbols.
+    // Use Cargo's argument separator so paths containing spaces stay intact.
+    def separator = Character.toString((char) 31)
+    def encoded = environment.get('CARGO_ENCODED_RUSTFLAGS')
+    def flags = encoded != null ? encoded.tokenize(separator) :
+            (environment.get('RUSTFLAGS') ?: '').tokenize(' ')
+    [ (System.getProperty('user.home')): '/builder',
+      (cargoBin.parentFile.absolutePath): '/cargo',
+      (rootDir.absolutePath): '/monica' ].each { source, destination ->
+        flags.add("--remap-path-prefix=${source}=${destination}".toString())
+    }
+    environment.put('CARGO_ENCODED_RUSTFLAGS', flags.join(separator))
     builder.command([cargo.absolutePath] + arguments)
     builder
 }

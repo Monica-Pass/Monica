@@ -17,9 +17,9 @@ class SteamSearchFiltersTest {
 
     private val account = SteamAccount(
         id = 1L,
-        steamId = "76561199871008657",
-        accountName = "joyinsana1",
-        displayName = "Joyin Steam",
+        steamId = "76561198083722517",
+        accountName = "sampleplayer1",
+        displayName = "Example Steam",
         deviceId = "android:test",
         sharedSecret = "secret",
         identitySecret = "identity",
@@ -39,9 +39,9 @@ class SteamSearchFiltersTest {
     fun accountSearchCoversNameDisplayNameAndSteamId() {
         val accounts = listOf(account)
 
-        assertEquals(accounts, filterSteamAccounts(accounts, " JOYINSANA1 "))
-        assertEquals(accounts, filterSteamAccounts(accounts, "joyin steam"))
-        assertEquals(accounts, filterSteamAccounts(accounts, "008657"))
+        assertEquals(accounts, filterSteamAccounts(accounts, " SAMPLEPLAYER1 "))
+        assertEquals(accounts, filterSteamAccounts(accounts, "example steam"))
+        assertEquals(accounts, filterSteamAccounts(accounts, "722517"))
         assertEquals(emptyList<SteamAccount>(), filterSteamAccounts(accounts, "missing"))
     }
 

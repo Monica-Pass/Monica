@@ -645,7 +645,7 @@ private fun HeroChip(label: String) {
 private fun SendItemCard(
     send: BitwardenSend,
     selected: Boolean,
-    /** 例如 "joyinsana@163.com" 或 displayName。空串时不展示账号信息。 */
+    /** 例如 "alex@example.com" 或 displayName。空串时不展示账号信息。 */
     vaultLabel: String,
     /** 当前 vault 的 serverUrl，仅用于展开后的细节展示。空串时省略。 */
     vaultServerUrl: String,

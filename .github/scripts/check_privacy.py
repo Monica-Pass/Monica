@@ -62,6 +62,11 @@ def check(path, data):
     issue = path_issue(path)
     if issue:
         yield issue
+    # Rust panic locations survive symbol stripping in release libraries.
+    if path.endswith('.so') and data.startswith(b'\x7fELF'):
+        if RULES['local user directory'].search(data) or RULES['private workspace'].search(data):
+            yield 'local build path in native library'
+        return
     if data.startswith((b'\xff\xfe', b'\xfe\xff')):
         data = data.decode('utf-16', errors='replace').encode()
     elif b'\0' in data[:8192]:

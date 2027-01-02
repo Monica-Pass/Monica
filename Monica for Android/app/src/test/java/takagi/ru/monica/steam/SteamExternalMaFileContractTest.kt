@@ -68,7 +68,7 @@ class SteamExternalMaFileContractTest {
     fun generatedAttachmentNameIsSafeAndKeepsMaFileExtension() {
         val account = SteamAccount(
             id = 1,
-            steamId = "76561199871008657",
+            steamId = "76561198083722517",
             accountName = "bad/name:*?",
             displayName = "Steam",
             deviceId = "",

@@ -6,6 +6,8 @@
 
 ### 备份与数据保护
 
+- 构建 Android 原生库时将开发机绝对路径替换为通用路径，避免在安装包中包含开发者的本机用户名。
+
 - **旧备份损坏时保留本机数据。** 旧版 ZIP 中的密码、安全笔记、验证器、银行卡或证件 CSV 有记录无法读取，或密码 JSON 与 CSV 内容不一致时，Monica 会在替换文件、设置和本地数据前停止。合并可恢复可读记录，并在报告中列出失败项。旧密码 CSV 也能正确读取引号外的空格，保留受保护的自定义字段和原有备注。
 - **验证器和附件备份更完整。** 补齐验证器自定义图标和回收站图片，修正归档时间并减少重复恢复产生的副本。接收旧局域网同步包时，如果验证器字段无法解密，会保留原记录。已无法读取的旧记录需从原设备或有效备份恢复。
 - WebDAV 支持部分 Seafile 服务器的目录尾斜杠重定向，鉴权失败时会显示 HTTP 状态码。缺少必需文件时停止上传。重试备份会重新检查通行密钥，新出现的失败项需要再次确认。 [#221](https://github.com/Monica-Pass/Monica/issues/221) · [#222](https://github.com/Monica-Pass/Monica/pull/222)
@@ -96,6 +98,8 @@
 ## English
 
 ### Backups and data protection
+
+- Android native builds now replace local source paths with generic paths to keep developer account names out of packaged libraries.
 
 - **Keep local data when a legacy backup is damaged.** If an older ZIP has unreadable CSV records for passwords, secure notes, authenticators, bank cards or IDs, or the password JSON and CSV disagree, Monica stops before replacing files, settings or local data. Merge restore can recover readable records and lists failures in the report. The legacy password reader also handles spaces outside quotes and preserves protected custom fields and original notes.
 - **More complete backups for authenticators and attachments.** Backups now include custom authenticator icons and Trash images. Restore recognizes archived passwords correctly and creates fewer duplicate records. Incoming legacy Wi-Fi sync packages leave existing records in place if authenticator fields cannot be decrypted. Recover already unreadable records from the original device or a valid backup.

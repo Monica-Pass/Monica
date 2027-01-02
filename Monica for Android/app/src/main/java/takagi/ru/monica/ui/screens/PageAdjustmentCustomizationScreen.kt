@@ -395,7 +395,7 @@ fun PasswordCardAdjustmentScreen(
         PasswordEntry(
             title = "GitHub - Monica-all",
             website = "github.com",
-            username = "joyins",
+            username = "alex",
             password = "******",
             appName = "GitHub",
             authenticatorKey = "JBSWY3DPEHPK3PXP"
@@ -541,7 +541,7 @@ fun AuthenticatorCardAdjustmentScreen(
                 TotpData(
                     secret = "JBSWY3DPEHPK3PXP",
                     issuer = "GitHub",
-                    accountName = "joyins@example.com",
+                    accountName = "alex@example.com",
                     link = "github.com"
                 )
             )
