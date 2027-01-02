@@ -3,9 +3,14 @@ package takagi.ru.monica.lansync
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.NavHostController
@@ -42,34 +47,88 @@ class NearbySyncNavigationTest {
     @Test fun webRtcSettingsPairingCancellationAndLock() {
         SessionManager.markUnlocked()
         val coordinator = DeviceSyncCoordinator.get(compose.activity)
-        compose.setContent { MonicaTheme {
-            nav = rememberNavController()
-            NavHost(nav, startDestination = Screen.SyncBackup.route) {
-                composable(Screen.SyncBackup.route) {
-                    takagi.ru.monica.ui.screens.SyncBackupScreen(onNavigateBack = {},
-                        onNavigateToRtcSync = { nav.navigate(Screen.RtcSync.route) })
+        val config = Configuration(compose.activity.resources.configuration)
+        InstrumentationRegistry.getArguments().getString("rtcLocale")?.let { config.setLocale(java.util.Locale.forLanguageTag(it)) }
+        val localized = compose.activity.createConfigurationContext(config)
+        fun text(id: Int) = localized.getString(id)
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides config,
+                LocalResources provides localized.resources) {
+                MonicaTheme {
+                    nav = rememberNavController()
+                    NavHost(nav, startDestination = Screen.SyncBackup.route) {
+                        composable(Screen.SyncBackup.route) {
+                            takagi.ru.monica.ui.screens.SyncBackupScreen(onNavigateBack = {},
+                                onNavigateToRtcSync = { nav.navigate(Screen.RtcSync.route) })
+                        }
+                        nearbySyncDestinations(nav)
+                    }
                 }
-                nearbySyncDestinations(nav)
             }
-        } }
+        }
         compose.onNodeWithText(text(R.string.rtc_title)).performScrollTo().performClick()
         compose.waitUntil(15_000) { coordinator.state.value.rtcSettings != null }
         compose.runOnIdle { assertEquals(Screen.RtcSync.route, nav.currentDestination?.route) }
         val original = requireNotNull(coordinator.state.value.rtcSettings)
         check(!original.enabled && original.mode == "manual") { "Requires a fresh isolated application ID" }
-        compose.onNodeWithText(text(R.string.rtc_manual), substring = true).performClick()
+        fun captureRtc(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("capture") != "true") return
+            compose.waitForIdle()
+            InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300, 5_000)
+            capture("rtc-$name")
+        }
+        captureRtc("off")
+        compose.onNodeWithText(text(R.string.nearby_add_device)).assertHasNoClickAction()
+        compose.onNodeWithText(text(R.string.device_sync_show_qr)).performClick()
+        compose.runOnIdle { assertEquals(Screen.RtcOptions.route, nav.currentDestination?.route) }
         compose.onNodeWithText(text(R.string.rtc_ws)).performClick()
         compose.onNodeWithText(text(R.string.rtc_token)).assertExists()
+        compose.onNodeWithText(text(R.string.rtc_enable_save)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text(R.string.rtc_error)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(original, coordinator.state.value.rtcSettings)
+        compose.runOnIdle {
+            val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
+            val sample = "RTC_ENDPOINT=wss://rtc.example.org/rtc\nRTC_TOKEN=sample-only\n" +
+                "STUN=stun:stun.example.org:3478\nTURN=turn:turn.example.org:3478\nTURN_USER=test\nTURN_PASSWORD=sample"
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("fixture", sample))
+        }
+        compose.onNodeWithText(text(R.string.rtc_paste_config)).performClick()
+        compose.onNodeWithText(text(R.string.rtc_imported)).assertExists()
+        compose.onNodeWithText("wss://rtc.example.org/rtc").assertExists()
+        compose.onNodeWithText("turn:turn.example.org:3478").assertExists()
+        captureRtc("import")
+        compose.onNodeWithText(text(R.string.rtc_enable_save)).performClick()
+        compose.waitUntil(10_000) { coordinator.state.value.rtcSettings?.mode == "ws" }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("rtc.example.org", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text(R.string.rtc_ready_pair)).assertExists()
+        captureRtc("ws")
+        coordinator.configureRtc(original)
+        compose.waitUntil(10_000) { coordinator.state.value.rtcSettings == original }
+        compose.onNodeWithContentDescription(text(R.string.settings)).performClick()
         compose.onNodeWithText(text(R.string.rtc_dav)).performClick()
         compose.onNodeWithText(text(R.string.webdav_reuse_backup)).assertExists()
+        compose.onNode(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo(5f, 3f..60f, 56)))
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(26f) }
+        compose.onNodeWithText(localized.getString(R.string.rtc_poll, 26)).assertExists()
+        captureRtc("dav")
         compose.onNodeWithText(text(R.string.rtc_manual)).performClick()
-        compose.onNodeWithContentDescription(text(R.string.rtc_title)).performClick()
-        compose.onNodeWithText(text(R.string.mdbx_test_connection), substring = true).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.mdbx_test_connection), substring = true).performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithText(text(R.string.mdbx_connection_success), substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.rtc_enable_save)).performClick()
         compose.waitUntil(10_000) { coordinator.state.value.rtcSettings?.enabled == true }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text(R.string.rtc_ready_pair)).fetchSemanticsNodes().isNotEmpty() }
+        captureRtc("ready")
+        compose.onNodeWithText(text(R.string.nearby_add_device)).assertHasNoClickAction()
+        compose.onNodeWithText(text(R.string.device_sync_show_qr)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.lan_scan)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.device_sync_use_link)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.lan_pairing_code)).assertExists()
+        captureRtc("link")
+        compose.onNodeWithText(text(R.string.cancel)).performClick()
         repeat(2) { round ->
             compose.onNodeWithText(text(R.string.device_sync_show_qr)).performScrollTo().performClick()
             compose.waitUntil(30_000) { coordinator.state.value.rtcCode.isNotEmpty() || coordinator.state.value.error != null }

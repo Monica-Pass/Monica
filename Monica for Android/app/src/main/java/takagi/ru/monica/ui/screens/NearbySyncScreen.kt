@@ -377,7 +377,7 @@ internal fun NearbySyncContent(state: DeviceSyncState, actions: NearbySyncAction
                     if (state.enabled) frequencyName(state.intervalSeconds) else stringResource(R.string.nearby_frequency_disabled),
                     onClick = { sheet = "frequency" }, enabled = state.enabled)
             }
-            NearbyPairedDevices(state.peers) { ids ->
+            if (rtcPanel == null || state.peers.isNotEmpty()) NearbyPairedDevices(state.peers) { ids ->
                 actions.forgetDevices?.invoke(ids) ?: ids.forEach(actions.forget)
             }
             if (rtcPanel == null && networkGranted) SettingsPanelGroup(stringResource(R.string.nearby_add_device)) {

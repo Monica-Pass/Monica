@@ -10,4 +10,10 @@
     <string name="rtc_token">アクセストークン</string>
     <string name="rtc_dav">WebDAV</string>
     <string name="rtc_poll">%1$d 秒ごとに WebDAV を確認</string>
+    <string name="rtc_method">接続方法</string>
+    <string name="rtc_enable_save">保存して有効にする</string>
+    <string name="rtc_paste_config">自前サーバーの設定を貼り付け</string>
+    <string name="rtc_imported">設定を入力しました。保存前に確認してください。</string>
+    <string name="rtc_invalid_config">RTC_ENDPOINT、RTC_TOKEN、TURN の認証情報を確認してください。</string>
+    <string name="rtc_ready_pair">有効・ペアリング待ち</string>
 </resources>

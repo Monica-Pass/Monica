@@ -10,4 +10,10 @@
     <string name="rtc_token">Token de acesso</string>
     <string name="rtc_dav">WebDAV</string>
     <string name="rtc_poll">Verificar o WebDAV a cada %1$d segundos</string>
+    <string name="rtc_method">Método de ligação</string>
+    <string name="rtc_enable_save">Guardar e ativar</string>
+    <string name="rtc_paste_config">Colar configuração do servidor</string>
+    <string name="rtc_imported">Configuração preenchida. Verifique antes de guardar.</string>
+    <string name="rtc_invalid_config">Verifique RTC_ENDPOINT, RTC_TOKEN e as credenciais TURN.</string>
+    <string name="rtc_ready_pair">Ativo · A aguardar emparelhamento</string>
 </resources>

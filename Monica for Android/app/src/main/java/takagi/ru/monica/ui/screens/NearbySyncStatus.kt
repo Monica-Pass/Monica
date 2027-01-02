@@ -192,7 +192,7 @@ internal fun NearbySyncStatus(state: DeviceSyncState, diagnostics: () -> Unit, c
 
 /** Reads only transport type: no SSID, IP address or nearby-device identity. */
 @Composable
-private fun rememberNearbyNetwork(): State<Int> {
+internal fun rememberNearbyNetwork(): State<Int> {
     val context = LocalContext.current
     return produceState(R.string.nearby_network_unknown, context) {
         val manager = context.getSystemService(ConnectivityManager::class.java)

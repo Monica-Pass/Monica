@@ -10,4 +10,10 @@
     <string name="rtc_token">رمز الوصول</string>
     <string name="rtc_dav">WebDAV</string>
     <string name="rtc_poll">تحقق من WebDAV كل %1$d ثانية</string>
+    <string name="rtc_method">طريقة الاتصال</string>
+    <string name="rtc_enable_save">حفظ وتفعيل</string>
+    <string name="rtc_paste_config">لصق إعدادات الخادم الخاص</string>
+    <string name="rtc_imported">تم ملء الإعدادات. راجعها قبل الحفظ.</string>
+    <string name="rtc_invalid_config">تحقق من RTC_ENDPOINT وRTC_TOKEN وبيانات اعتماد TURN.</string>
+    <string name="rtc_ready_pair">مفعّل، بانتظار الاقتران</string>
 </resources>

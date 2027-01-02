@@ -10,4 +10,10 @@
     <string name="rtc_token">存取權杖</string>
     <string name="rtc_dav">WebDAV</string>
     <string name="rtc_poll">每 %1$d 秒檢查 WebDAV</string>
+    <string name="rtc_method">連線方式</string>
+    <string name="rtc_enable_save">儲存並啟用</string>
+    <string name="rtc_paste_config">貼上自架伺服器設定</string>
+    <string name="rtc_imported">已填入設定，請核對後儲存。</string>
+    <string name="rtc_invalid_config">請檢查 RTC_ENDPOINT、RTC_TOKEN 和 TURN 憑證。</string>
+    <string name="rtc_ready_pair">已啟用，等待配對</string>
 </resources>

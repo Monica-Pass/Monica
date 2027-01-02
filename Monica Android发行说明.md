@@ -67,6 +67,7 @@
 - 修复了两台设备同时编辑 MDBX，或一端查看详情、另一端编辑时，后续同步可能重复上传修改和读取审计记录的问题。附件下载中断后重试时，也会跳过已核实的远端修改。
 - MDBX 通过 Google Drive 分层目录或 WebDAV 双向同步时，上传期间可提前下载一个远端分段，上传确认后再校验并应用。Google Drive 会复用本轮目录查询结果，并行核对多批附件，减少等待。
 - **新增可选的 WebRTC 同步。** 两台 Android 设备可手动交换连接码，或通过自己的 WebDAV、自建 WebSocket 配对和重连。首次连接需双方核对六位数字，可自行配置 STUN 和 TURN。详见[使用与部署指南](Monica%20for%20Android/docs/webrtc-sync.md)。
+- WebRTC 同步现在会显示启用、配对和连接状态。「添加设备」下直接列出二维码、扫码和配对链接。全屏设置支持粘贴整段自部署配置，WebDAV 检查间隔使用生成器同款滑块。
 - WebRTC 同步会在核对设备身份的同时清理 WebDAV 临时连接文件，减少配对等待。传输记录和附件时合并小包，断点续传时减少重复读取，仍会校验完整文件。
 - **KDBX 编辑与返回列表。** 保存后，密码列表、目录和详情从同一份已提交的数据库版本读取数据。复用未变更的独立条目，查看历史时再加载对应的版本详情。在始终展开的根列表中，严格和宽松两种网站匹配模式均可提前为新版本准备卡片顺序，减少返回时的等待。搜索、筛选或更改分组规则后按当前条件显示。
 - **KDBX 列表加载。** 在同一前台会话中返回未变化的密码列表时，已验证的密码和笔记可以一起显示。首次读取时用筛选栏和卡片占位，锁库或切到后台时立即隐藏条目。
@@ -164,6 +165,7 @@
 - Fixed duplicate MDBX uploads of edits and read audit records when two devices edited the vault or one viewed details while the other made an edit. Retrying an interrupted attachment download also skips verified changes already on the server.
 - During two-way MDBX sync over Google Drive (standard folders) or WebDAV, Monica can download one incoming segment while uploading local changes. It verifies and applies the segment after the upload is confirmed. Google Drive reuses the current folder scan and checks independent batches of attachments in parallel.
 - **Optional WebRTC sync for Android.** Exchange codes manually or use your own WebDAV or self-hosted WebSocket service to pair and reconnect. Verify six digits on both devices before the first sync. You can supply your own STUN and TURN servers. See the [setup guide in Chinese](Monica%20for%20Android/docs/webrtc-sync.md).
+- WebRTC sync shows setup, pairing and connection status. Add device shows the QR, scanner and pairing link actions together. Full-screen settings accept a pasted server configuration and use the generator slider for the WebDAV polling interval.
 - WebRTC sync now cleans up temporary WebDAV signaling files while authenticating devices. It batches small writes and reads less data when resuming transfers, while still verifying the entire file.
 - **Editing KDBX entries and returning to the list.** After a save, the password list, folders and details use the same committed database revision. Monica reuses unchanged independent entries and loads version details when you view an entry’s history. When cards are always expanded at the vault root, Monica can prepare their order before you return with either strict or relaxed website matching. Searches, filters and changes to grouping still use the current selection.
 - **KDBX list loading.** Returning to an unchanged password list in the same foreground session shows verified passwords and notes together. Filter and card placeholders appear during the first read. Locking the vault or leaving the app hides entries immediately.

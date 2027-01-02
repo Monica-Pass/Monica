@@ -10,4 +10,10 @@
     <string name="rtc_token">Token akses</string>
     <string name="rtc_dav">WebDAV</string>
     <string name="rtc_poll">Periksa WebDAV setiap %1$d detik</string>
+    <string name="rtc_method">Metode koneksi</string>
+    <string name="rtc_enable_save">Simpan dan aktifkan</string>
+    <string name="rtc_paste_config">Tempel konfigurasi server sendiri</string>
+    <string name="rtc_imported">Konfigurasi terisi. Periksa sebelum menyimpan.</string>
+    <string name="rtc_invalid_config">Periksa RTC_ENDPOINT, RTC_TOKEN, dan kredensial TURN.</string>
+    <string name="rtc_ready_pair">Aktif · Menunggu pemasangan</string>
 </resources>

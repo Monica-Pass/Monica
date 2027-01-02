@@ -10,4 +10,10 @@
     <string name="rtc_token">Erişim belirteci</string>
     <string name="rtc_dav">WebDAV</string>
     <string name="rtc_poll">WebDAV her %1$d saniyede bir kontrol edilsin</string>
+    <string name="rtc_method">Bağlantı yöntemi</string>
+    <string name="rtc_enable_save">Kaydet ve etkinleştir</string>
+    <string name="rtc_paste_config">Sunucu ayarlarını yapıştır</string>
+    <string name="rtc_imported">Ayarlar dolduruldu. Kaydetmeden önce kontrol edin.</string>
+    <string name="rtc_invalid_config">RTC_ENDPOINT, RTC_TOKEN ve TURN kimlik bilgilerini kontrol edin.</string>
+    <string name="rtc_ready_pair">Etkin · Eşleştirme bekleniyor</string>
 </resources>

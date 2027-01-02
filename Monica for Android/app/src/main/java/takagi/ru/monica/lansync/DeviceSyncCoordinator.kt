@@ -42,7 +42,7 @@ internal data class DeviceSyncState(
     val appVisible: Boolean = true, val nearbyAppCount: Int = 0, val nearbyDiscoveryAvailable: Boolean = true,
     val deletionReview: DeviceDeletionReview? = null,
     val rtcCode: String = "", val rtcCheck: String = "", val rtcBusy: Boolean = false,
-    val rtcSettings: RtcSettings? = null,
+    val rtcSettings: RtcSettings? = null, val rtcStage: String? = null,
     val skippedItems: List<NearbySkippedItem> = emptyList()
 ) {
     override fun toString() = "DeviceSyncState(phase=$phase, error=$error, operation=$failureOperation)"
@@ -243,6 +243,8 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
             appVisible = appVisible.value, nearbyAppCount = presence.online.value.size,
             rtcCode = if (visible) rtcTransfer?.rtcCode.orEmpty() else "",
             rtcCheck = if (visible) rtcTransfer?.rtcCheck.orEmpty() else "",
+            rtcStage = (rtcTransfer ?: transfers.values.firstOrNull { it.rtc && it.stage != "rtc_idle" }
+                ?: transfers.values.firstOrNull { it.rtc })?.stage,
             rtcSettings = settings?.rtc?.takeIf { visible }, rtcBusy = transfers.values.any {
                 it.rtc && (!it.automaticRtc || it.stage !in setOf("connecting", "rtc_connecting"))
             },
@@ -292,16 +294,22 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
     private fun action(block: suspend () -> Unit) {
         start()
         val generation = SessionManager.lockGeneration.value
-        scope.launch {
-            gate.withLock {
-                try {
-                    if (SessionManager.isUnlocked.value && SessionManager.lockGeneration.value == generation) block()
-                    wake.trySend(Unit)
-                }
-                catch (cancelled: CancellationException) { throw cancelled }
-                catch (failure: Exception) { recordFailure(failure, if (pairing) phase else "preparing") }
-                finally { publish() }
-            }
+        scope.launch { runAction(generation, block) }
+    }
+
+    private suspend fun runAction(generation: Long, block: suspend () -> Unit): Boolean = gate.withLock {
+        try {
+            if (!SessionManager.isUnlocked.value || SessionManager.lockGeneration.value != generation) return@withLock false
+            block()
+            wake.trySend(Unit)
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            recordFailure(failure, if (pairing) phase else "preparing")
+            false
+        } finally {
+            publish()
         }
     }
 
@@ -486,11 +494,19 @@ internal class DeviceSyncCoordinator private constructor(context: Context) {
         }
     }
 
-    fun configureRtc(config: RtcSettings) = action {
-        if (!appVisible.value || pairing) return@action
+    fun configureRtc(config: RtcSettings): Deferred<Boolean> {
+        start()
+        val generation = SessionManager.lockGeneration.value
+        return scope.async {
+            runAction(generation) { saveRtc(config) }
+        }
+    }
+
+    private suspend fun saveRtc(config: RtcSettings) {
+        if (!appVisible.value || pairing) throw LanSyncException("rtc_config")
         if (config.enabled) RustLanSync.request(JSONObject().put("operation", "rtc_validate").put("rtc", config.transport(app)))
         val settings = settings()
-        if (!appVisible.value) return@action
+        if (!appVisible.value || !SessionManager.isUnlocked.value) throw LanSyncException("rtc_config")
         val previous = settings.rtc
         settings.rtc = config
         try { store.save(settings) } catch (failure: Exception) { settings.rtc = previous; throw failure }

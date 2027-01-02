@@ -12,6 +12,12 @@ import takagi.ru.monica.ui.navigation.easyNotesScreenEnter
 import takagi.ru.monica.ui.navigation.easyNotesScreenExit
 import takagi.ru.monica.ui.screens.LanSyncScannerScreen
 import takagi.ru.monica.ui.screens.LanSyncScreen
+import takagi.ru.monica.ui.screens.RtcSyncScreen
+import takagi.ru.monica.ui.screens.RtcOptionsScreen
+import takagi.ru.monica.ui.navigation.parallaxEnterFromLeft
+import takagi.ru.monica.ui.navigation.parallaxExitToLeft
+import takagi.ru.monica.ui.navigation.slideInFromRight
+import takagi.ru.monica.ui.navigation.slideOutToRight
 import takagi.ru.monica.lansync.DeviceSyncCoordinator
 import takagi.ru.monica.ui.password.NearbySyncMenuActions
 
@@ -28,8 +34,22 @@ internal fun rememberNearbySyncMenu(navController: NavHostController): NearbySyn
 
 /** A separate scanner destination keeps both toolbar and system Back on the pairing page. */
 fun NavGraphBuilder.nearbySyncDestinations(navController: NavHostController) {
-    composable(Screen.RtcSync.route) {
-        takagi.ru.monica.ui.screens.RtcSyncScreen { navController.popBackStack() }
+    composable(Screen.RtcSync.route,
+        enterTransition = { easyNotesScreenEnter() }, exitTransition = { parallaxExitToLeft() },
+        popEnterTransition = { parallaxEnterFromLeft() }, popExitTransition = { easyNotesScreenExit() }) {
+        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+            RtcSyncScreen(onNavigateBack = { navController.popBackStack() },
+                onSettings = { navController.navigate(Screen.RtcOptions.route) { launchSingleTop = true } })
+        }
+    }
+    composable(Screen.RtcOptions.route,
+        enterTransition = { slideInFromRight() }, exitTransition = { slideOutToRight() },
+        popEnterTransition = { slideInFromRight() }, popExitTransition = { slideOutToRight() }) {
+        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+            RtcOptionsScreen {
+                if (navController.currentDestination?.route == Screen.RtcOptions.route) navController.popBackStack()
+            }
+        }
     }
     composable(Screen.LanSync.route,
         enterTransition = { easyNotesScreenEnter() }, exitTransition = { easyNotesScreenExit() },

@@ -244,6 +244,7 @@ sealed class Screen(val route: String) {
     object AddButtonCustomization : Screen("add_button_customization") // 兼容旧路由：已并入密码列表自定义
     object SyncBackup : Screen("sync_backup")  // 同步与备份页面路由
     object RtcSync : Screen("rtc_sync")
+    object RtcOptions : Screen("rtc_options")
     object LanSync : Screen("lan_sync")
     object LanSyncScanner : Screen("lan_sync_scanner")
     object LocalKeePass : Screen("local_keepass")  // 本地 KeePass 数据库页面
