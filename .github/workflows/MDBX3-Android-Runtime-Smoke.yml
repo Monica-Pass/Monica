@@ -65,7 +65,7 @@ jobs:
           set -euo pipefail
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          rustup target add x86_64-linux-android
 
           ndk_path="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
           if [ ! -d "$ndk_path" ]; then
@@ -124,7 +124,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew \
+          # Keep the MDBX candidate on 1.86. The app's WebRTC dependencies need Rust >= 1.87.
+          rustup toolchain install stable --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          RUSTUP_TOOLCHAIN=stable ./gradlew \
             :app:assembleDebug \
             :app:assembleDebugAndroidTest \
             --no-daemon \

@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 
 /// Version 1: [version, favorite, order, id, updated_at, ...]. No secrets or strings.
 pub(crate) fn sort_indices(batch: &[i64], tie_by_id: bool) -> Option<Vec<i32>> {
-    if batch.first() != Some(&1) || (batch.len() - 1) % 4 != 0 {
+    if batch.first() != Some(&1) || !(batch.len() - 1).is_multiple_of(4) {
         return None;
     }
     let rows = &batch[1..];

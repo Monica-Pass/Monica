@@ -10,18 +10,31 @@
 
 ## Android 构建
 
+JNI 和设备同步模块需要 **Rust 1.87 或更新版本**。在 Android 工程根目录执行以下命令；先确认 `rust-jni` 实际使用的编译器版本，Android Studio 和终端可能使用不同的工具链。
+
 ```bash
+(cd rust-jni && rustc --version)
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 cargo install cargo-ndk --version 4.1.2 --locked
 # Run from the Android project root (Windows: gradlew.bat).
 ./gradlew :app:assembleRelease
 ```
 
+如果 `webrtc-util` 或 `sdp` 报 `E0658: unsigned_is_multiple_of`，请更新 Rust。需要为其他工程保留旧版时，可只为以下两个目录选择已安装的新版工具链（示例使用 1.94.0）：
+
+```bash
+rustup toolchain install 1.94.0 --profile minimal
+rustup target add --toolchain 1.94.0 aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+rustup override set --path rust-jni 1.94.0
+rustup override set --path rust-lan-sync 1.94.0
+./gradlew :app:buildMonicaRustJniFromSource
+```
+
 Gradle 打包时从当前源码构建 JNI，输出到 `app/build/monicaRustJniLibs`。生成的 `.so` 是构建产物，不应手工提交。
 
 Android Studio 未继承 Rust 的 `PATH` 时，构建会依次查找 `PATH`、`CARGO_HOME/bin`（未设置时为用户目录的 `.cargo/bin`），并补全子进程的 Rust 工具路径。自定义安装可使用 `-PcargoExecutable=/absolute/path/to/cargo`（Windows 指向 `cargo.exe`）；显式路径无效时直接报错。SDK 沿用现有环境配置，未配置环境变量时使用 Android 插件解析出的 SDK（例如 `local.properties` 中的 `sdk.dir`）。仍需预先安装 Rust、上述 Android targets、`cargo-ndk` 和 Android NDK，构建不会自动安装工具或回退到旧 `.so`。
 
-Gradle resolves Cargo from `PATH`, then `CARGO_HOME/bin` (or the user's `.cargo/bin`), and supplies that directory to child tools. Use `-PcargoExecutable=<path>` for a custom installation. Existing SDK/NDK environment settings are preserved; otherwise the SDK comes from Android Gradle Plugin configuration. Rust, Android targets, cargo-ndk and the NDK must already be installed.
+Gradle resolves Cargo from `PATH`, then `CARGO_HOME/bin` (or the user's `.cargo/bin`), and supplies that directory to child tools. Use `-PcargoExecutable=<path>` for a custom installation. Existing SDK/NDK environment settings are preserved; otherwise the SDK comes from Android Gradle Plugin configuration. Install Rust 1.87 or newer, Android targets, cargo-ndk and the NDK before building. For `E0658: unsigned_is_multiple_of` in WebRTC, use the directory overrides above to keep other projects on their existing toolchains.
 
 ## 卡包首屏排序
 
