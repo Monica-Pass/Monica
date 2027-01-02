@@ -10,6 +10,12 @@ description = "Android JNI bridge for Monica runtime and cryptographic cores"
 # Keep standalone Android builds independent of a parent checkout's Cargo workspace.
 [workspace]
 
+# Deduplicate code across the JNI and sync crates without lowering optimization
+# or disabling panic unwinding at the JNI boundary.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
 [lib]
 path = "src/lib.rs"
 crate-type = ["cdylib"]
